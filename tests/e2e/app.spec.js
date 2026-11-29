@@ -1048,7 +1048,7 @@ test('說中與不像：各系統說的個性和測驗逐句對照，固定順�
   await expect(page.locator('#quiz-card')).toBeInViewport();
 });
 
-test('人生專題：財運講正財偏財是哪一型、8 種賺錢方式的適合程度和原因、未來 10 年；切換專題會記住；從綜合解讀連得過來；不連外', async ({ page, baseURL }) => {
+test('人生專題：財運逐點講（結論＋為什麼＋怎麼做）、看不懂的名詞有白話、8 種賺錢方式比一比、未來 10 年；切換專題會記住；從綜合解讀連得過來；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-11-29T10:00:00+08:00'));
   await seed(page);
   const urls = [];
@@ -1064,17 +1064,23 @@ test('人生專題：財運講正財偏財是哪一型、8 種賺錢方式的適
   const intro = page.locator('#topic-intro');
   await expect(intro.getByRole('heading', { name: '我的人生專題' })).toBeVisible();
   const m = page.locator('#topic-master');
-  // 範例盤：八字財星不明顯、紫微財帛宮天同太陰 → 正財型（紫微的看法）
-  await expect(m.locator('.master-verdict')).toContainText('你是「正財型」（紫微的看法）');
+  // 範例盤：八字財星不明顯、紫微財帛宮天同太陰 → 正財型（採用紫微的看法）；斷語一句話
+  await expect(m.locator('.master-verdict')).toHaveText('正財型 老師看你的財運：正財型，接得住，要靠方法守。');
   await expect(m.locator('.master-verdict .badge')).toHaveText('正財型');
-  await expect(m.locator('.master-verdict br')).toHaveCount(4); // 一件事一行
-  await expect(m.locator('.reasons li', { hasText: '錢從哪裡來｜八字' })).toBeVisible();
-  // 正財偏財的白話放在結論上面
-  await m.locator('#topic-terms > summary').click();
-  await expect(m.locator('#topic-terms')).toContainText('偏財：不固定、看機會的錢');
-  // 推薦做法第一項打開：最適合的賺錢方式
-  await expect(m.locator('details.remedy[open] > summary')).toHaveText('最適合你的賺錢方式');
-  await expect(m.locator('details.remedy[open] li').first()).toContainText('本業薪水');
+  // 重點逐點講：原因（為什麼）就寫在結論底下，不用到依據裡找（使用者回饋）
+  const pts = m.locator('ol.points > li');
+  await expect(pts).toHaveCount(5);
+  await expect(pts.first().locator('.pt-claim')).toHaveText('正財型：錢主要靠穩定的工作和專業累積');
+  await expect(pts.first()).toContainText('為什麼八字裡代表錢的字叫財星：正財是穩定、可預期的錢');
+  await expect(pts.first()).toContainText('所以採用紫微的看法');
+  await expect(pts.nth(2)).toContainText('怎麼做命裡沒有財庫：把「制度」當財庫');
+  // 看不懂的名詞：固定在標題下面，點開有白話
+  const gl = m.locator(':scope > details.glossary');
+  await gl.locator('summary').click();
+  await expect(gl.locator('dt', { hasText: /^財星$/ })).toBeVisible();
+  await expect(gl).toContainText('被日主剋的五行（正財、偏財）：代表錢和資源');
+  // 推薦做法：守財一步一步來
+  await expect(m.locator('details.remedy[open] > summary')).toHaveText('守財做法，一步一步來');
   // 8 種賺錢方式全部比一比（收起來）：每一項有適合程度，彩券只當娛樂
   await m.locator('#topic-channels > summary').click();
   const ch = m.locator('.channel-list > li');
@@ -1091,7 +1097,7 @@ test('人生專題：財運講正財偏財是哪一型、8 種賺錢方式的適
   const sel = intro.getByRole('combobox', { name: '選擇專題' });
   await sel.selectOption('helpers');
   await expect(m.getByRole('heading', { name: '我的貴人與人際' })).toBeVisible();
-  await expect(m.locator('.master-verdict')).toContainText('屬兔、蛇、牛、羊的人比較容易幫你');
+  await expect(m.locator('.master-verdict')).toContainText('屬兔、蛇、牛、羊的人比較會幫你');
   await expect(m.locator('.channel-list')).toHaveCount(0);
   await sel.selectOption('health');
   await expect(m).toContainText('不能取代醫療');

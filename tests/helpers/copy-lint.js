@@ -12,6 +12,15 @@ export function sim(a, b) {
   return n / Math.min(A.size, B.size);
 }
 const body = (s) => String(s || '').replace(/^[^｜：]{1,10}[｜：]/, '');
+/** a 的雙字組有多少比例出現在 b 裡（「為什麼」有多少只是結論的字）：1 表示 a 全部是 b 講過的 */
+export function cover(a, b) {
+  const grams = (x) => { const t = String(x || '').replace(/[\s，。、；：！？「」（）｜—…,.;:!?()0-9]/g, ''); const out = new Set(); for (let i = 0; i < t.length - 1; i += 1) out.add(t.slice(i, i + 2)); return out; };
+  const A = grams(a); const B = grams(b);
+  if (!A.size) return 0;
+  let n = 0;
+  for (const g of A) if (B.has(g)) n += 1;
+  return n / A.size;
+}
 
 /**
  * @param m 老師解盤的結果 { verdict, points, why, remedies, boosts }
@@ -30,10 +39,11 @@ export function lintMaster(m, { minPoints = 2 } = {}) {
     if (!p.claim || p.claim.length > 40) problems.push(`結論要短（40 字內）：${p.claim}`);
     if (!['good', 'bad', 'info'].includes(p.tone)) problems.push(`tone 要是 good／bad／info：${p.claim}`);
     if (!p.because || p.because.length < 10) problems.push(`沒有寫為什麼：${p.claim}`);
-    else if (sim(p.claim, p.because) >= 0.6) problems.push(`為什麼只是把結論再說一次：${p.claim}／${p.because}`);
+    // 為什麼大半是結論講過的字 → 沒有新的原因（為什麼本來就會用到結論的關鍵字，所以看的是「為什麼」裡有多少是重複的）
+    else if (cover(p.because, p.claim) >= 0.5) problems.push(`為什麼只是把結論再說一次：${p.claim}／${p.because}`);
   }
   for (const w of m.why || []) {
-    for (const p of pts) if (p.because && sim(body(w.text), p.because) >= 0.6) problems.push(`細節和重點重複：${w.text}`);
+    for (const p of pts) if (p.because && cover(body(w.text), p.because) >= 0.6) problems.push(`細節和重點重複：${w.text}`);
   }
   return problems;
 }

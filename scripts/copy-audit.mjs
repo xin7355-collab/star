@@ -6,7 +6,8 @@
 //
 //   A 唸標題：摺疊標題、小標底下第一句只是把標題的字再說一次（沒有新的資訊）。
 //   B 結論和依據重複：老師解盤的結論一行，和「依據」裡某一行講的幾乎一樣——結論沒講原因，或依據沒有多講。
-//   C 術語沒白話：結論或依據裡出現命理術語，整張卡都沒有用白話解釋它是什麼。
+//   C 術語沒白話：結論或依據裡出現命理術語，整張卡都沒有用白話解釋它是什麼（卡片的「看不懂的名詞」算有解釋）。
+//   D 壞掉的字：undefined、null、NaN、[object Object] 出現在畫面上。
 //
 // 用法：node scripts/copy-audit.mjs              印出摘要；全部的卡片文字和問題寫到 test-results/copy-audit.json
 //       node scripts/copy-audit.mjs --fail       有任何問題就以失敗結束（給 CI 用）
@@ -16,6 +17,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { JARGON, hasGloss } from './copy-rules.mjs';
+import { ALIAS } from '../js/core/glossary.js';
 import { QUESTIONS, scoreQuiz, itemsOf } from '../js/core/quiz.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -62,7 +64,12 @@ function grab(viewId) {
       const next = h3.nextElementSibling;
       sections.push({ head: clean(h3.textContent), body: next ? clean(next.textContent).slice(0, 400) : '' });
     }
-    cards.push({ title, verdict, why, sections, text: clean(card.innerText).slice(0, 12000) });
+    // 老師解盤的重點（結論＋為什麼＋怎麼做）和每張卡自動列的名詞白話
+    const points = [...card.querySelectorAll('ol.points > li')].filter((li) => li.closest('section.card, .master-inline') === card)
+      .map((li) => ({ claim: clean((li.querySelector('.pt-claim') || {}).textContent), lines: [...li.querySelectorAll('.pt-line')].map((x) => clean(x.textContent)) }));
+    const gl = card.querySelector(':scope > details.glossary');
+    const glossary = gl ? [...gl.querySelectorAll('dt')].map((dt) => clean(dt.textContent)) : [];
+    cards.push({ title, verdict, why, points, glossary, sections, text: clean(card.innerText).slice(0, 12000) });
   }
   return cards;
 }
@@ -176,10 +183,13 @@ export function analyze(cards) {
         if (s >= 0.5) push({ kind: 'B', card, text: `結論「${v}」≈ 依據「${w}」（${Math.round(s * 100)}%）` });
       }
     }
-    // C：結論、依據裡的術語，整張卡都沒有白話解釋
-    const top = [...c.verdict, ...c.why].join('\n');
-    const terms = JARGON.filter((t) => top.includes(t) && !hasGloss(c.text, t));
+    // C：結論、重點、依據裡的術語，整張卡都沒有白話解釋
+    const top = [...c.verdict, ...c.why, ...(c.points || []).flatMap((p) => [p.claim, ...p.lines])].join('\n');
+    const terms = JARGON.filter((t) => top.includes(t) && !(c.glossary || []).includes(ALIAS[t] || t) && !hasGloss(c.text, t));
     if (terms.length) push({ kind: 'C', card, text: terms.join('、') });
+    // D：壞掉的字
+    const broken = c.text.match(/.{0,12}(undefined|NaN|\[object Object\]|(?<![a-zA-Z])null(?![a-zA-Z])).{0,12}/);
+    if (broken) push({ kind: 'D', card, text: broken[0] });
   }
   return issues;
 }
@@ -190,8 +200,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   mkdirSync(OUT, { recursive: true });
   writeFileSync(`${OUT}/copy-audit.json`, JSON.stringify({ cards: shots, issues, errors }, null, 1));
   const by = (k) => issues.filter((x) => x.kind === k);
-  console.log(`文案稽核：${shots.length} 張卡；唸標題 ${by('A').length}、結論和依據重複 ${by('B').length}、術語沒白話 ${by('C').length} 張卡`);
+  console.log(`文案稽核：${shots.length} 張卡；唸標題 ${by('A').length}、結論和依據重複 ${by('B').length}、術語沒白話 ${by('C').length} 張卡、壞掉的字 ${by('D').length}`);
   if (errors.length) console.log(`頁面錯誤 ${errors.length} 個：${errors.slice(0, 3).join('；')}`);
-  for (const k of ['A', 'B', 'C']) for (const x of by(k).slice(0, 400)) console.log(`${k}　${x.card}\n　　${x.text}`);
+  for (const k of ['D', 'A', 'B', 'C']) for (const x of by(k).slice(0, 400)) console.log(`${k}　${x.card}\n　　${x.text}`);
   if (process.argv.includes('--fail') && (issues.length || errors.length)) process.exit(1);
 }

@@ -57,12 +57,10 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
       title: `${p.name}的${label}`,
       sub: '好幾個系統一起看：一致才下結論，附推薦做法和時機',
       badge: { text: m.badge, cls: 'good' },
-      // 結論一件事一行（core 用換行分開）
-      verdict: m.verdict.split('\n').flatMap((t, i) => (i ? [h('br'), t] : [t])),
-      // 使用者問的就是「正財、偏財是什麼」：白話放在結論上面，點開就看得到
-      lead: m.terms ? [h('details', { class: 'more', id: 'topic-terms' }, h('summary', { text: '正財、偏財是什麼意思？' }), h('ul', { class: 'plain small' }, m.terms.map((t) => h('li', { text: t }))))] : [],
+      // 斷語一句話；原因和做法逐點寫在重點裡（使用者回饋：原因不要藏在依據裡）
+      verdict: m.verdict,
+      points: m.points,
       why: m.why,
-      whyTitle: '依據',
       remedies: m.remedies,
       remedyTitle: '推薦做法',
       boosts: m.boosts,

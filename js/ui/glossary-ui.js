@@ -1,7 +1,8 @@
 // 每張卡自動加「看不懂的名詞」：卡片裡用到的命理術語（財星、喜用、化忌、三方四正…）一次列出白話。
 // 使用者回饋（2026-11-29）：「敘述都沒有講清楚，感覺在唸標題」——文案稽核找到 121 張卡用了術語卻沒有解釋。
 // 一張一張補會漏、新的卡也會再漏，所以在畫面層統一做：任何一張卡畫好或內容換掉，就重新比對一次。
-// 位置固定在卡片標題正下方（每張卡同一個地方找得到說明），預設收起來，不搶內容。
+// 位置固定在卡片標題正下方（每張卡同一個地方找得到說明），預設收起來，不搶內容；
+// 不寫個數：一張卡二十幾個名詞時，「25 個」看起來很嚇人，反而不想點。
 
 import { h } from './dom.js';
 import { termsIn } from '../core/glossary.js';
@@ -29,7 +30,7 @@ export function attachGlossary(card) {
   if (old) old.remove();
   if (!terms.length) return;
   const box = h('details', { class: 'more glossary', 'data-key': key, open: wasOpen },
-    h('summary', { text: `看不懂的名詞（${terms.length} 個）` }),
+    h('summary', { text: '看不懂的名詞？點開看白話' }),
     h('dl', { class: 'gloss' }, terms.map((t) => [h('dt', { text: t.term }), h('dd', { text: t.text })])));
   const head = card.querySelector(':scope > .card-head');
   if (head) head.after(box); else card.prepend(box);
