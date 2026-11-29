@@ -445,13 +445,14 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   // 銀河印記的老師解盤：五個位置對「你」是什麼（誰幫你、你缺什麼、迷惘時往哪走）
   const sm = page.locator('#maya-self-master');
   await expect(sm.locator('.master-verdict')).toContainText('老師看你的銀河印記：你是「超頻紅月」');
-  await expect(sm.locator('.master-verdict')).toContainText('最好的幫手是擅長「忠誠與陪伴」的人（支持位），最大的功課是「推動改變」（挑戰位）');
-  await expect(sm.locator('li', { hasText: '支持位「超頻白狗」' })).toBeVisible();
+  // 重點逐點講：誰幫你、你缺什麼，原因（哪個位置的哪個印記）就寫在那一點底下
+  await expect(sm.locator('ol.points > li', { hasText: '最好的幫手是擅長「忠誠與陪伴」的人' })).toContainText('支持位「超頻白狗」');
+  await expect(sm.locator('ol.points > li', { hasText: '最大的功課是「推動改變」' })).toContainText('挑戰位「超頻藍風暴」');
   // 瑪雅密碼的老師解盤在摺疊裡（另一套算法，不和 KIN 混在一起看）
   await dv.locator('details.maya-code > summary').click();
   const cm = page.locator('#maya-code-master');
-  await expect(cm.locator('.master-verdict')).toContainText('外表和內心一致（表象 D、小宇宙 E 都是「承擔」）');
-  await expect(cm.locator('.master-verdict')).toContainText('卡關時別只用「包容、把事情收好尾」這個老方法，改成「回到初心想清楚」看看');
+  await expect(cm.locator('ol.points > li', { hasText: '外表和內心一致' })).toContainText('都是「承擔」');
+  await expect(cm.locator('ol.points > li', { hasText: '卡關時換個方法：「回到初心想清楚」' })).toContainText('「包容、把事情收好尾」是你的老習慣');
   // 瑪雅曆（13 月亮曆）：1990-08-15＝KIN 109 超頻紅月；五大神諭照規則算（引導同色、支持相加 19、挑戰差 10、隱藏相加 261）
   await expect(dv.locator('.kin-no')).toHaveText('KIN 109');
   await expect(dv.locator('.kin-title')).toHaveText('超頻紅月');
