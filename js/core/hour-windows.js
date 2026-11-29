@@ -1,5 +1,7 @@
-// 時辰不確定模式的時辰候選和「大概時段」。
-// 純資料、不 import 別的模組：records.js（App 一開就載入）要用它驗證存檔，不能把八字、紫微函式庫一起拉進來。
+// 時辰不確定模式的時辰候選、「大概時段」、推測時辰與人生大事的存檔格式。
+// 只 import 時區換算（tz.js）：records.js、app.js（App 一開就載入）要用它驗證存檔、套用推測的時辰，不能把八字、紫微函式庫一起拉進來。
+
+import { offsetMinutes } from './tz.js';
 
 /**
  * 13 個候選：子時跨午夜，0–1 點（早子）和 23–24 點（晚子）在「23 點換日」的派別是不同的日柱，紫微也分成兩個序號，所以分開列。
@@ -48,3 +50,95 @@ export const HOUR_WINDOWS = [
 
 /** 存檔白名單：只收清單裡的代碼，不認得就當「不知道」 */
 export const sanitizeHourWindow = (v) => (typeof v === 'string' && v && HOUR_WINDOWS.some((w) => w.id === v) ? v : '');
+
+
+// ── 候選時辰換成排盤用的出生資料（時辰對照、推測時辰都用）
+
+/** 出生那年的標準時差（分鐘）：冬、夏各取一次，小的那個是標準時間（同 bazi.js baziClock） */
+const stdOffset = (y, tz) => Math.min(offsetMinutes(Date.UTC(y, 0, 1, 12), tz), offsetMinutes(Date.UTC(y, 6, 1, 12), tz));
+
+/**
+ * 候選時辰的出生資料：h、mi 是排盤用的標準時間。出生那天如果是日光節約時間，換成當時的鐘面時間再交給排盤
+ * （排盤會再扣回去）；晚子時加一小時可能變成隔天的鐘面時間，日期也一起換。
+ */
+export function slotInput(input, slot) {
+  const { y, m, d } = input.date;
+  const std = stdOffset(y, input.tz);
+  const utcMs = Date.UTC(y, m - 1, d, slot.h, slot.mi) - std * 60000;
+  const off = offsetMinutes(utcMs, input.tz);
+  const local = new Date(utcMs + off * 60000);
+  return {
+    utcMs,
+    input: {
+      ...input,
+      date: { y: local.getUTCFullYear(), m: local.getUTCMonth() + 1, d: local.getUTCDate() },
+      time: { h: local.getUTCHours(), mi: local.getUTCMinutes() },
+      // 日光節約結束那一小時會出現兩次：用第一次（還是夏令）或第二次（已回標準）由實際時差決定
+      fold: off > std ? 0 : 1,
+    },
+  };
+}
+
+/** 出生那天是不是日光節約時間（畫面要提醒：出生證明上的鐘面時間要減 1 小時才是這裡的範圍） */
+export function isDstDay(input) {
+  const { y, m, d } = input.date;
+  return offsetMinutes(Date.UTC(y, m - 1, d, 4), input.tz) > stdOffset(y, input.tz);
+}
+
+// ── 推測的時辰（使用者要求：早期常晚報戶口、沒有出生紀錄，想用推測的）
+// 存在名單的 hourGuess，不改出生資料（raw）：「我的」編輯表單存檔會重建 raw，推測的時間放進 raw 會悄悄變成「真的時間」。
+
+export const GUESS_BY = { quiz: '個性（測驗）', events: '人生大事' };
+
+/** 推測時辰的白名單：時辰代碼、用了哪些線索、哪一天推的 */
+export function sanitizeHourGuess(g) {
+  if (!g || typeof g !== 'object') return null;
+  if (!HOUR_SLOTS.some((s) => s.id === g.slot)) return null;
+  const by = Array.isArray(g.by) ? [...new Set(g.by.filter((x) => Object.hasOwn(GUESS_BY, x)))] : [];
+  if (!by.length) return null;
+  const at = typeof g.at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(g.at) ? g.at : '';
+  return { slot: g.slot, by, at };
+}
+
+/**
+ * 沒有出生時間、但採用了推測的時辰：用那個時辰的正中間排盤，並在出生資料上標 timeGuess，
+ * 畫面看到它就提醒「時間是推測的」。base 是沒有時間的出生資料（readRaw 的結果）
+ */
+export function applyHourGuess(base, guess) {
+  const slot = guess ? HOUR_SLOTS.find((s) => s.id === guess.slot) : null;
+  if (!base || base.time || !slot) return base;
+  const { input } = slotInput({ ...base, tz: base.tz || 'Asia/Taipei' }, slot);
+  return { ...input, timeGuess: { slot: slot.id, label: slot.label, name: slot.name, range: slot.range, by: guess.by } };
+}
+
+// ── 人生大事（推測時辰的另一種線索）：哪一年發生什麼事，對到紫微的哪一宮
+// pol：好事看流年化祿、化權、化科進那一宮，壞事看流年化忌，兩種都可能的看四化任何一個；minAge：隨機年份對照時的最小年齡
+export const LIFE_EVENTS = [
+  { id: 'marry', label: '結婚', palace: '夫妻', pol: 'good', minAge: 16 },
+  { id: 'split', label: '分手或離婚', palace: '夫妻', pol: 'bad', minAge: 16 },
+  { id: 'child', label: '生小孩', palace: '子女', pol: 'good', minAge: 16 },
+  { id: 'job', label: '換工作或創業', palace: '官祿', pol: 'any', minAge: 15 },
+  { id: 'promote', label: '升遷、考上學校或證照', palace: '官祿', pol: 'good', minAge: 12 },
+  { id: 'move', label: '搬家或買房', palace: '田宅', pol: 'any', minAge: 1 },
+  { id: 'abroad', label: '出國或到外地生活', palace: '遷移', pol: 'any', minAge: 1 },
+  { id: 'ill', label: '重病、開刀或受傷', palace: '疾厄', pol: 'bad', minAge: 0 },
+  { id: 'loss', label: '破財或負債', palace: '財帛', pol: 'bad', minAge: 16 },
+  { id: 'gain', label: '賺到一大筆錢', palace: '財帛', pol: 'good', minAge: 16 },
+  { id: 'elder', label: '家中長輩重病或離世', palace: '父母', pol: 'bad', minAge: 0 },
+];
+export const LIFE_EVENTS_MAX = 12;
+
+/** 人生大事的白名單：只收清單裡的事、合理的西元年，同一件事同一年只留一次，最多 12 件 */
+export function sanitizeLifeEvents(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const e of list) {
+    if (!e || typeof e !== 'object' || !LIFE_EVENTS.some((x) => x.id === e.type)) continue;
+    const year = Number(e.year);
+    if (!Number.isInteger(year) || year < 1900 || year > 2200) continue;
+    if (out.some((x) => x.type === e.type && x.year === year)) continue;
+    out.push({ type: e.type, year });
+    if (out.length >= LIFE_EVENTS_MAX) break;
+  }
+  return out.sort((a, b) => a.year - b.year);
+}

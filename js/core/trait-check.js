@@ -35,6 +35,8 @@ export const VERDICT = {
   half: { label: '一半一半', tone: 'tone-info' },
   miss: { label: '不像', tone: 'tone-bad' },
   na: { label: '測不到', tone: 'muted' },
+  // 時辰是用測驗推出來的：上升星座、紫微命宮就是照測驗挑的，本來就會像，拿來對照是循環論證
+  circ: { label: '不算（時辰是用測驗推的）', tone: 'muted' },
 };
 
 const nameOf = (c) => (c.k === 'b5' ? BIG5[c.t].name : RIASEC[c.t].name);
@@ -53,18 +55,18 @@ export function verdictOf(tag, quiz) {
 
 /**
  * @param said buildReading 的 said：[{ system, source, tags }]
- * @param quiz 測驗結果（sanitizeQuiz 過的）
+ * @param quiz 測驗結果（sanitizeQuiz 過的）；circular：時辰是用測驗推的（跟著時辰變的說法標「不算」）
  * @returns {{systems, counts, base}|null} base：13 個特質裡量得到的有幾個、其中和你相符的有幾個（隨便挑也會說中的比例）
  */
-export function traitCheck(said, quiz) {
+export function traitCheck(said, quiz, { circular = false } = {}) {
   if (!quiz || !Array.isArray(said)) return null;
-  const empty = () => ({ hit: 0, half: 0, miss: 0, na: 0 });
+  const empty = () => ({ hit: 0, half: 0, miss: 0, na: 0, circ: 0 });
   const counts = empty();
   const systems = [];
   for (const system of SYSTEM_ORDER) {
     const items = said.filter((x) => x.system === system).map((x) => ({
       source: x.source.includes('：') ? x.source.split('：').slice(1).join('：') : x.source,
-      tags: x.tags.map((tag) => ({ tag, label: TAGS[tag].label, ...verdictOf(tag, quiz) })),
+      tags: x.tags.map((tag) => ({ tag, label: TAGS[tag].label, ...(circular && x.hour ? { verdict: 'circ', detail: '這個時辰是照測驗挑的' } : verdictOf(tag, quiz)) })),
     }));
     if (!items.length) continue;
     const c = empty();

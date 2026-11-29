@@ -146,13 +146,14 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   // ── 1. 收集特質標籤（said：每個系統說了哪些特質，「說中與不像」拿來和測驗逐句對照）
   const votes = {};
   const said = [];
-  const vote = (system, tags, source) => {
-    said.push({ system, source, tags });
+  // hour：這句跟著出生時辰變（上升星座、紫微命宮）。時辰是用測驗推出來的話，這些說法本來就會像測驗，不能拿來當證據
+  const vote = (system, tags, source, hour = false) => {
+    said.push({ system, source, tags, ...(hour ? { hour: true } : {}) });
     for (const t of tags) (votes[t] ||= []).push(source);
   };
   const sun = natal ? natal.sun.sign : null;
   if (sun !== null) vote('占星', SIGN_DETAIL[sun].tags, `占星：太陽${signName(sun)}`);
-  if (natal && natal.rising !== undefined && natal.rising !== null) vote('占星', SIGN_DETAIL[natal.rising].tags, `占星：上升${signName(natal.rising)}`);
+  if (natal && natal.rising !== undefined && natal.rising !== null) vote('占星', SIGN_DETAIL[natal.rising].tags, `占星：上升${signName(natal.rising)}`, true);
   let dom = null;
   if (bazi && bazi.ok) {
     vote('八字', DAYMASTER[bazi.dayMaster.gan].tags, `八字：日主${bazi.dayMaster.gan}${bazi.dayMaster.wx}`);
@@ -161,7 +162,7 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   }
   if (zw) {
     const { stars } = palaceStars(zw, '命宮');
-    for (const s of stars) if (ZIWEI_STARS[s.name]) vote('紫微', ZIWEI_STARS[s.name].tags, `紫微：命宮${s.name}`);
+    for (const s of stars) if (ZIWEI_STARS[s.name]) vote('紫微', ZIWEI_STARS[s.name].tags, `紫微：命宮${s.name}`, true);
   }
   vote('生命靈數', LIFEPATH_DETAIL[lp].tags, `生命靈數 ${lp}`);
   if (kin) vote('瑪雅', SEAL_TAGS[kin.seal.n], `瑪雅：銀河印記${kin.title}`);

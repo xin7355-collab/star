@@ -12,6 +12,7 @@ import { loadProfile } from './profile.js';
 import { wuxingWheel, loader } from '../ui/charts.js';
 import { shareFile } from '../ui/poster.js';
 import { masterCard } from '../ui/master.js';
+import { GUESS_BY } from '../core/hour-windows.js';
 import { baziMaster, ziweiMaster, yearMaster, numerologyMaster } from '../core/master-texts.js';
 import { MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS } from '../core/schools.js';
 
@@ -122,7 +123,8 @@ export function mountDestiny(root, ctx) {
     // 派別設定一起帶：瑪雅曆算法、紫微派別與年分界（各工具、綜合解讀用同一份）
     const opts = { gender: p.gender || null, sect: settings.sect, solarTime: settings.solarTime, today: zoneToday(DEFAULT_TZ), mayaCount: settings.mayaCount, ziweiSchool: settings.ziweiSchool, ziweiYear: settings.ziweiYear };
     // 新工具放在各自的檔案，用到才載入；共用存紀錄按鈕與多胞胎瑪雅設定
-    const kit = { ctx, actions, mayaTime: mayaTwinTime(p, input) };
+    // focus：存檔會整頁重畫，畫完捲回這張卡；onTool：換到別的工具（例如「去做測驗」）
+    const kit = { ctx, actions, mayaTime: mayaTwinTime(p, input), focus: (id) => { focusAfter = id; }, onTool: (id, f) => switchTool(id, f) };
     const draw = {
       reading: () => drawReading(p, input, opts),
       career: () => import('./tool-career.js').then((m) => m.drawCareer(p, input, opts, kit)),
@@ -139,10 +141,16 @@ export function mountDestiny(root, ctx) {
       numerology: () => drawNumerology(p, input, opts),
       chenggu: () => drawChenggu(p, input, opts),
     }[tool];
+    // 出生時間是推測的（時辰不確定工具採用的）：每個工具最上面先講清楚，時辰工具自己會顯示，不重複
+    const guessNote = input.timeGuess && tool !== 'hours'
+      ? h('section', { class: 'card', id: 'guess-note' },
+        h('p', { class: 'warn', text: `出生時間是推測的：${input.timeGuess.name}時（${input.timeGuess.range}），依${input.timeGuess.by.map((b) => GUESS_BY[b]).join('、')}推測。和時辰有關的結論（上升星座、紫微、八字時柱、稱骨）只能參考。` }),
+        h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small ghost', text: '改推測或取消', onclick: () => switchTool('hours', 'hours-guess') })))
+      : null;
     draw()
       .then((nodes) => {
         if (my !== token) return;
-        fill(out, ...reveal([].concat(nodes)));
+        fill(out, ...reveal([guessNote, ...[].concat(nodes)].filter(Boolean)));
         if (focusAfter) {
           const id = focusAfter;
           focusAfter = null;
@@ -1051,36 +1059,67 @@ export function mountDestiny(root, ctx) {
 
   // ── 綜合解讀：星座、八字、紫微、生命靈數、瑪雅、姓名、稱骨一起看
   // 說中與不像：各系統說的個性和測驗逐句對照（固定順序，不排行；附「隨便挑也會說中多少」）
-  function traitCheckCard(p, r, TC) {
+  // 測驗和命盤不一樣的地方：打開哪幾個特質記在這裡（改一題就存檔、整頁重畫，不記的話改一題就全部收起來）。
+  // 只記同一個人的：換人還沿用，對方的同一項會一打開就是開的，一點反而收起來（E2E 抓到）
+  const openDiff = new Set();
+  let openDiffFor = null;
+  function traitCheckCard(p, r, TC, QA, QE, { circular = false } = {}) {
+    if (openDiffFor !== p.id) {
+      openDiff.clear();
+      openDiffFor = p.id;
+    }
     const head = cardHead(h, 'sparkle', '說中與不像', '各系統說你的個性，和測驗逐句對照');
     if (!p.quiz) {
       return h('section', { class: 'card', id: 'trait-check' }, head,
         h('p', { text: '做了「興趣與性格測驗」（56 題、約 6 分鐘）之後，這裡會逐句對照各系統說你的個性：哪幾句和測驗一樣、哪幾句不像。' }),
         h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small', text: '去做測驗', onclick: () => switchTool('career', 'quiz-card') })));
     }
-    const c = TC.traitCheck(r.said, p.quiz);
-    const total = c.counts.hit + c.counts.half + c.counts.miss + c.counts.na;
-    const counts = (x) => `說中 ${x.hit}・一半 ${x.half}・不像 ${x.miss}${x.na ? `・測不到 ${x.na}` : ''}`;
+    const c = TC.traitCheck(r.said, p.quiz, { circular });
+    // 總句數連「不算」的一起數：只數其他的，加起來會對不上（例如「9 句裡…不算 4」）
+    const total = c.counts.hit + c.counts.half + c.counts.miss + c.counts.na + c.counts.circ;
+    const counts = (x) => `說中 ${x.hit}・一半 ${x.half}・不像 ${x.miss}${x.na ? `・測不到 ${x.na}` : ''}${x.circ ? `・不算 ${x.circ}` : ''}`;
+    // 和命盤不一樣的特質：逐題看你選了什麼、可不可靠，直接改那一題（使用者要求）
+    const diffs = QA.quizDiffs(r.said, p.quiz, { skip: (x) => circular && x.hour });
+    const pick = (i, v, tag) => {
+      openDiff.add(tag);
+      focusAfter = `tc-diff-${tag}`;
+      const res = QE.saveAnswer(ctx, p, i, v);
+      if (!res.ok) return ctx.toast(res.error);
+      ctx.toast(`第 ${i + 1} 題已改，分數重算好了`);
+    };
+    const item = (a) => QE.diffItem(a, {
+      open: openDiff.has(a.tag), onPick: pick, verdictLabel: TC.VERDICT[a.verdict].label,
+      onToggle: (tag, open) => (open ? openDiff.add(tag) : openDiff.delete(tag)),
+    });
     return h('section', { class: 'card', id: 'trait-check' }, head,
       h('p', { text: `${total} 句裡：${counts(c.counts)}。` }),
       h('p', { class: 'small', text: `對照：13 個特質裡測驗量得到 ${c.base.testable} 個，有 ${c.base.hits} 個和你相符——隨便挑一個特質，也有大約 ${c.base.pct}% 會說中。一個系統的說中比例沒有明顯高過這個數字，就和隨便猜差不多。` }),
+      circular ? h('p', { class: 'hint', text: '出生時間是用測驗推的：上升星座、紫微命宮就是照測驗挑出來的，本來就會像，標「不算」。' }) : null,
+      h('div', { id: 'tc-diff' },
+        h('h3', { text: '測驗和命盤不一樣的地方' }),
+        h('p', { class: 'small', text: '點開一項：看測驗是看哪幾題、你選了什麼，是答得模稜兩可、前後矛盾，還是真的不像。覺得哪一題答錯了，直接改，分數馬上重算。' }),
+        diffs.miss.length ? diffs.miss.map(item) : h('p', { class: 'muted small', text: '沒有「不像」的特質：命盤說的和測驗沒有衝突。' }),
+        diffs.half.length ? h('details', { class: 'more', id: 'tc-half' }, h('summary', { text: `一半一半的（${diffs.half.length} 項）` }), diffs.half.map(item)) : null),
       c.systems.map((sys) => h('div', { class: 'tc-sys' },
         h('h3', {}, sys.system, ' ', h('span', { class: 'muted small', text: counts(sys.counts) })),
         h('ul', { class: 'reasons' }, sys.items.flatMap((it) => it.tags.map((t) => h('li', { class: TC.VERDICT[t.verdict].tone },
           h('b', { text: `${it.source}說你「${t.label}」：` }), h('span', { text: TC.VERDICT[t.verdict].label }), h('span', { class: 'muted small', text: `（${t.detail}）` }))))))),
       h('details', { class: 'more' }, h('summary', { text: '怎麼比的、能說明什麼' }),
         h('p', { class: 'small', text: '每個特質對到測驗量得到的面向（例如「有主見、能帶頭」看企業型和外向性），換成「越高越像」的分數平均：60 以上說中、40 以下不像、中間一半一半。財運、桃花、獨立自主這類測驗量不到，標「測不到」。對照方式是本 App 整理的。' }),
-        h('p', { class: 'small', text: '用法：說中的建議可以多參考，不像的就當提醒、不用硬套。系統照固定順序列、不排名次：描述本來就模糊，比的句子越多，總有一個系統剛好說中很多，一個人的結果分不出是準還是運氣。上升星座、紫微命宮要有出生時間才會列進來；也不會反過來用測驗去猜時辰。' })),
+        h('p', { class: 'small', text: '用法：說中的建議可以多參考，不像的就當提醒、不用硬套。系統照固定順序列、不排名次：描述本來就模糊，比的句子越多，總有一個系統剛好說中很多，一個人的結果分不出是準還是運氣。上升星座、紫微命宮要有出生時間才會列進來；時辰如果是用測驗推的，這兩項標「不算」。' })),
       h('p', { class: 'muted small', text: `測驗日期：${p.quiz.at || '（沒有紀錄）'}。` }));
   }
 
   async function drawReading(p, input, opts) {
-    const [prof, TC, SY] = await Promise.all([loadProfile(ctx, p, input, opts, { mayaTime: mayaTwinTime(p, input) }), import('../core/trait-check.js'), import('../core/synthesis.js')]);
+    const [prof, TC, SY, QA, QE] = await Promise.all([loadProfile(ctx, p, input, opts, { mayaTime: mayaTwinTime(p, input) }), import('../core/trait-check.js'), import('../core/synthesis.js'),
+      import('../core/quiz-audit.js'), import('./quiz-edit.js')]);
     const r = prof.reading;
     const { missing, edgeNote } = prof;
     const who = p.self ? '你' : p.name;
+    // 時辰是用測驗推出來的：上升、紫微命宮照測驗挑的，不能再拿來和測驗互相證明
+    const circular = !!(input.timeGuess && input.timeGuess.by.includes('quiz'));
     // 老師解盤：只採用兩個以上系統一致的說法；有測驗就用測驗當裁判（使用者回饋「綜合解讀只是各別加起來」）
-    const syn = SY.synthesize(r, { quiz: p.quiz || null, name: who, year: opts.today.y });
+    const syn = SY.synthesize(r, { quiz: p.quiz || null, name: who, year: opts.today.y, circular });
     const areas = r.areas.map((a) => h(
       'details',
       { class: 'area' },
@@ -1104,7 +1143,9 @@ export function mountDestiny(root, ctx) {
       remedyTitle: '要注意的地方',
       boosts: syn.boosts,
       extra: [
-        syn.conflicts.length ? [h('h3', { text: '說法不一致的地方' }), h('ul', { class: 'reasons syn-conflicts' }, syn.conflicts.map((t) => h('li', { class: 'tone-info', text: t })))] : null,
+        syn.notes.map((t) => h('p', { class: 'hint', text: t })),
+        syn.conflicts.length ? [h('h3', { text: '說法不一致的地方' }), h('ul', { class: 'reasons syn-conflicts' }, syn.conflicts.map((t) => h('li', { class: 'tone-info', text: t }))),
+          p.quiz ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small ghost', text: '看測驗哪幾題不一樣', onclick: () => document.getElementById('tc-diff')?.scrollIntoView({ block: 'start' }) })) : null] : null,
         syn.singles.length ? h('details', { class: 'more', id: 'syn-singles' }, h('summary', { text: `只有一個系統提到的（${syn.singles.length} 項，沒寫進結論）` }),
           h('ul', { class: 'plain small' }, syn.singles.map((x) => h('li', {}, h('b', { text: `${x.label}：` }), h('span', { text: x.text }))))) : null,
         !p.quiz ? h('div', { class: 'actions' }, h('span', { class: 'muted small', text: '做了興趣與性格測驗，這裡會用測驗當裁判：命盤說你有、測驗說不像的，不寫成你的特質。' }), h('button', { type: 'button', class: 'btn small ghost', text: '去做測驗', onclick: () => switchTool('career', 'quiz-card') })) : null,
@@ -1127,7 +1168,7 @@ export function mountDestiny(root, ctx) {
     });
     const cards = [
       master,
-      traitCheckCard(p, r, TC),
+      traitCheckCard(p, r, TC, QA, QE, { circular }),
       h('section', { class: 'card', id: 'reading-systems' }, cardHead(h, 'star', '各系統怎麼說（原始資料）', '老師解盤的依據：點開看每個系統的原文'), areas,
         h('p', { class: 'hint', text: '解讀文字由本 App 撰寫，命理與星座僅供參考；健康相關請以醫師意見為準。' }),
         actions(p, 'reading', '綜合解讀', syn.verdict, { title: `${p.name}的老師解盤`, subtitle: `${syn.systems.length} 個系統合起來看`, lines: syn.posterLines })),

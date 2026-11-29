@@ -7,7 +7,7 @@
 //
 // 這個模組會載入八字與紫微的函式庫，只在使用者打開「時辰不確定」工具時才載入。
 
-import { HOUR_SLOTS, HOUR_WINDOWS, slotOfHour } from './hour-windows.js';
+import { HOUR_SLOTS, HOUR_WINDOWS, slotOfHour, slotInput, isDstDay } from './hour-windows.js';
 import { buildBazi, baziClock, yongShen } from './bazi.js';
 import { geju } from './geju.js';
 import { buildZiwei } from './ziwei.js';
@@ -15,38 +15,6 @@ import { positionsAt, anglesAt } from './astro.js';
 import { SIGNS, signOfLongitude } from './zodiac.js';
 import { chengGu } from './chenggu.js';
 import { solarToLunar } from './calendar.js';
-import { offsetMinutes } from './tz.js';
-
-/** 出生那年的標準時差（分鐘）：冬、夏各取一次，小的那個是標準時間（同 bazi.js baziClock） */
-const stdOffset = (y, tz) => Math.min(offsetMinutes(Date.UTC(y, 0, 1, 12), tz), offsetMinutes(Date.UTC(y, 6, 1, 12), tz));
-
-/**
- * 候選時辰的出生資料：h、mi 是排盤用的標準時間。出生那天如果是日光節約時間，換成當時的鐘面時間再交給排盤
- * （排盤會再扣回去）；晚子時加一小時可能變成隔天的鐘面時間，日期也一起換。
- */
-export function slotInput(input, slot) {
-  const { y, m, d } = input.date;
-  const std = stdOffset(y, input.tz);
-  const utcMs = Date.UTC(y, m - 1, d, slot.h, slot.mi) - std * 60000;
-  const off = offsetMinutes(utcMs, input.tz);
-  const local = new Date(utcMs + off * 60000);
-  return {
-    utcMs,
-    input: {
-      ...input,
-      date: { y: local.getUTCFullYear(), m: local.getUTCMonth() + 1, d: local.getUTCDate() },
-      time: { h: local.getUTCHours(), mi: local.getUTCMinutes() },
-      // 日光節約結束那一小時會出現兩次：用第一次（還是夏令）或第二次（已回標準）由實際時差決定
-      fold: off > std ? 0 : 1,
-    },
-  };
-}
-
-/** 出生那天是不是日光節約時間（畫面要提醒：出生證明上的鐘面時間要減 1 小時才是這裡的範圍） */
-export function isDstDay(input) {
-  const { y, m, d } = input.date;
-  return offsetMinutes(Date.UTC(y, m - 1, d, 4), input.tz) > stdOffset(y, input.tz);
-}
 
 /**
  * 13 個時辰各排一次。
@@ -88,11 +56,16 @@ export function hourCandidates(input, { gender = '', sect = 1, place = null, tod
       if (zw.ok) {
         const ming = zw.palaces.find((p) => p.name === '命宮');
         const body = zw.palaces.find((p) => p.isBody);
+        // 推測時辰用：命宮主星（空宮借對宮，和綜合解讀同一個看法）、每一宮的位置與大限（人生大事對照流年、大限）
+        const opp = zw.palaces.find((p) => p.index === (ming.index + 6) % 12);
         ziwei = {
           ming: ming && ming.major.length ? ming.major.map((s) => s.name).join('、') : '空宮',
           branch: zw.soulBranch,
           body: body ? body.name : '',
           ju: zw.fiveElementsClass,
+          stars: (ming.major.length ? ming.major : opp.major).map((s) => s.name),
+          borrowed: !ming.major.length,
+          palaces: zw.palaces.map((p) => ({ index: p.index, name: p.name, branch: p.branch, decadal: p.decadal, stars: [...p.major, ...p.minor].map((s) => s.name) })),
         };
       }
     }
@@ -172,4 +145,4 @@ export function knownSlot(input, { solarTime = 'standard' } = {}) {
   return clk.ok ? slotOfHour(clk.clock.h) : null;
 }
 
-export { HOUR_SLOTS, HOUR_WINDOWS };
+export { HOUR_SLOTS, HOUR_WINDOWS, slotInput, isDstDay };

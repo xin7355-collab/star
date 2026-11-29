@@ -43,7 +43,7 @@ const partsText = (o) => o.parts.map((x) => `${x.label} ${x.value}`).join('・')
 // 時間軸上標記建議路線的那一年
 const MARK_TEXT = { stay: '建議衝刺', move: '建議換環境', start: '正式投入', side: '建議轉換', prep: '建議轉換', switch: '建議轉換', try: '建議轉換', pension: '建議轉換' };
 
-export async function drawCareer(p, input, opts, { ctx, actions, mayaTime }) {
+export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus = () => {} }) {
   const [prof, C, { buildLifeline }, { yongShen }] = await Promise.all([
     loadProfile(ctx, p, input, opts, { mayaTime, withName: false }), import('../core/career.js'), import('../core/lifeline.js'), import('../core/bazi.js')]);
   const r = C.buildCareer({ natal: prof.natal, bazi: prof.bazi, ziwei: prof.ziwei, birth: input.date, bloodType: p.bloodType || '', today: opts.today, lifePathNumber: prof.lifePathNumber });
@@ -351,7 +351,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime }) {
     actions(p, 'career', '工作與方向', summary));
 
   // 興趣與性格測驗：做完自動存；工作表單有沒存的變更就一起存（存檔會整頁重畫）
-  const quizEl = quizCard({ p, who, ctx, today: opts.today, pendingCareer: () => (JSON.stringify(clean()) !== JSON.stringify(savedOf()) ? sanitizeCareer(state) : null) });
+  const quizEl = quizCard({ p, who, ctx, today: opts.today, focus, pendingCareer: () => (JSON.stringify(clean()) !== JSON.stringify(savedOf()) ? sanitizeCareer(state) : null) });
 
   paintTargets();
   paintService();

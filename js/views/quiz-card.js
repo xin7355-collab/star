@@ -1,6 +1,7 @@
 // 興趣與性格測驗的卡片（工作與未來方向裡）：還沒做 → 說明＋開始；作答中 → 一題一頁、可以上一題、隨時停；做完 → 結果。
 // 一題一頁：56 題排成一長串，手機上會漏答、找不到做到哪；作答進度存在這支手機，關掉 App 再回來可以接著做。
-// 做完自動存進名單（只存分數）：做了 5 分鐘的測驗，因為忘了按儲存而不見，最傷。
+// 做完自動存進名單（分數和每一題的答案）：做了 5 分鐘的測驗，因為忘了按儲存而不見，最傷。
+// 結果下面可以逐題看、逐題改（使用者要求：測驗和命盤不一樣時，想知道是哪一題、直接改那一題）。
 
 import { h, fill } from '../ui/dom.js';
 import { cardHead } from '../ui/icons.js';
@@ -9,16 +10,20 @@ import {
   QUESTIONS, INTEREST_SCALE, PERSONALITY_SCALE, RIASEC, RIASEC_ORDER, BIG5, BIG5_ORDER, INTEREST_ITEMS,
   scoreQuiz, hollandCode, big5Level, eiOf, mbtiOf,
 } from '../core/quiz.js';
+import { allAnswers, saveAnswer } from './quiz-edit.js';
 
 const DRAFT_KEY = 'quiz-draft';
 const isAnswer = (a) => Number.isInteger(a) && a >= 1 && a <= 5;
+// 「逐題看、改答案」打開了沒：改一題就存檔、整頁重畫，不記的話改一題就收起來
+let editOpen = false;
 const isoDate = (t) => `${t.y}-${String(t.m).padStart(2, '0')}-${String(t.d).padStart(2, '0')}`;
 
 /**
- * @param {{p:object, who:string, ctx:object, today:{y:number,m:number,d:number}, pendingCareer?:()=>object|null}} o
+ * @param {{p:object, who:string, ctx:object, today:{y:number,m:number,d:number}, pendingCareer?:()=>object|null, focus?:(id:string)=>void}} o
  *   pendingCareer：工作表單有沒存的變更就回傳它（存測驗會讓整頁重畫，一起存才不會把剛選的工作洗掉）
+ *   focus：存檔整頁重畫後捲回這個區塊
  */
-export function quizCard({ p, who, ctx, today, pendingCareer = () => null }) {
+export function quizCard({ p, who, ctx, today, pendingCareer = () => null, focus = () => {} }) {
   const body = h('div', { class: 'quiz-body' });
   const card = h('section', { class: 'card', id: 'quiz-card' },
     cardHead(h, 'sparkle', `${who}的興趣與性格`, '測驗：職業興趣（何倫六型）＋五大性格'), body);
@@ -115,7 +120,25 @@ export function quizCard({ p, who, ctx, today, pendingCareer = () => null }) {
         // 綜合解讀的「說中與不像」：各系統說的個性和這份結果逐句對照
         h('button', { type: 'button', class: 'btn small', text: '看各系統說中幾句', onclick: () => ctx.go('destiny', { tool: 'reading', focus: 'trait-check' }) }),
         h('button', { type: 'button', class: 'btn small ghost', text: '重新測驗', onclick: () => { answers = []; keep(); ask(0); } })),
+      editBlock(r),
       note());
+  }
+
+  // 逐題看、改答案：改一題就照新的答案重算、存起來（舊版結果沒存答案的題目顯示「還沒答」，答完那一項就照答案重算）
+  function editBlock(r) {
+    const missing = Array.isArray(r.answers) ? r.answers.filter((a) => !isAnswer(a)).length : QUESTIONS.length;
+    return h('details', { class: 'more', id: 'quiz-edit', open: editOpen, ontoggle: (e) => { editOpen = e.target.open; } },
+      h('summary', { text: '逐題看、改答案' }),
+      missing ? h('p', { class: 'hint', text: `這份結果有 ${missing} 題沒有存答案（舊版只存分數）：每一項的題目都答完，那一項就會照新的答案重算。` }) : null,
+      h('p', { class: 'small', text: '選中間（普通、一半一半）的題目越多，那一項的分數越接近 50、越看不出傾向；反向題（例如「我話不多」）要注意別看反了。' }),
+      allAnswers(r, (i, v) => {
+        editOpen = true;
+        focus('quiz-edit');
+        const career = pendingCareer();
+        const res = saveAnswer(ctx, p, i, v, career ? { career } : {});
+        if (!res.ok) return ctx.toast(res.error);
+        ctx.toast(`第 ${i + 1} 題已改，分數重算好了`);
+      }));
   }
 
   // E 人／I 人：使用者問「E 人 I 人有用嗎」。有用的部分是外向性（五大性格的一項），拿來挑工作型態；
@@ -141,7 +164,7 @@ export function quizCard({ p, who, ctx, today, pendingCareer = () => null }) {
   const note = () => h('details', { class: 'more' }, h('summary', { text: '這個測驗怎麼來的' }),
     h('p', { class: 'small', text: '職業興趣：題目是本 App 依何倫（Holland）職業興趣理論寫的簡易版，沒有經過正式常模驗證，結果請當自我了解的參考。常見的正式量表（例如 O*NET）授權不允許翻譯改作，所以沒有使用。' }),
     h('p', { class: 'small', text: '性格：五大性格用 Mini-IPIP 的 20 題（Donnellan 等人，2006；國際性格題庫 IPIP 的公開題目），中文由本 App 翻譯。' }),
-    h('p', { class: 'small', text: '測驗不是診斷，也不決定你能做什麼；只存分數在這支手機，不存每一題的答案。' }));
+    h('p', { class: 'small', text: '測驗不是診斷，也不決定你能做什麼；分數和每一題的答案都只存在這支手機，可以回頭逐題改。' }));
 
   if (p.quiz && !(answers.length && answers.length < QUESTIONS.length)) showResult(p.quiz);
   else intro();

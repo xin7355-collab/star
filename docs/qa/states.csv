@@ -374,3 +374,15 @@ AR 星空,data_view,long_content,DONE,code:css/app.css .ar-list-items 最多 28v
 瑪雅密碼老師解盤,data_view,populated,DONE,e2e:命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生命靈數、稱骨都算得出來,
 瑪雅密碼老師解盤,data_view,empty,DONE,code:js/core/maya-master.js 例外年份 A、B 不適用時照實寫、斷語只講其他位置,
 生命靈數老師解盤,data_view,populated,DONE,e2e:命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生命靈數、稱骨都算得出來,
+推測時辰,data_view,empty,DONE,code:js/views/tool-hours.js 沒有測驗也沒有人生大事時說「加上人生大事，或先做測驗」；沒有性別時說明人生大事要用紫微,
+推測時辰,data_view,populated,DONE,e2e:推測時辰：沒有出生時間的人用測驗和人生大事排序（附比亂猜好多少），採用後命盤各工具用推測的時辰並標示、上升和紫微命宮不拿來證明個性；名單標出來；可以取消,
+推測時辰,data_view,long_content,DONE,npm run qa:design（long-hours：13 個時辰排序、依據收在摺疊）,
+推測時辰,data_view,loading,NA,,和時辰對照同一次計算（約 0.4 秒），畫面沿用命盤的「排盤中…」
+人生大事新增,form,validation_error,DONE,e2e:推測時辰：沒有出生時間的人用測驗和人生大事排序（附比亂猜好多少），採用後命盤各工具用推測的時辰並標示、上升和紫微命宮不拿來證明個性；名單標出來；可以取消,年份不在出生到今年之間：提示正確的範圍
+人生大事新增,form,default,DONE,code:js/views/tool-hours.js 種類下拉＋西元年＋加入；重複的同一件事同一年不再加,
+推測時辰提醒,data_view,populated,DONE,e2e:推測時辰：沒有出生時間的人用測驗和人生大事排序（附比亂猜好多少），採用後命盤各工具用推測的時辰並標示、上升和紫微命宮不拿來證明個性；名單標出來；可以取消,命盤每個工具最上面
+測驗逐題對照,data_view,empty,DONE,code:js/views/destiny.js 沒有「不像」的特質時說「命盤說的和測驗沒有衝突」,
+測驗逐題對照,data_view,populated,DONE,e2e:測驗和命盤不一樣：逐題看答案（和命盤相反、反向題矛盾），直接改那一題會重算、記住打開的地方；舊版只存分數的結果可以只補答那一項,
+測驗逐題對照,data_view,long_content,DONE,npm run qa:design（long-reading：逐題答案、矛盾標記全部展開）,
+測驗逐題對照,data_view,error,DONE,code:js/views/destiny.js 存檔失敗跳出原因、答案不動,
+測驗答案修改,control,focus_visible,DONE,npm run qa:design（long-reading、long-career：每一題的下拉選單鍵盤 Tab 實測）,

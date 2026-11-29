@@ -68,6 +68,22 @@ export function buildZiwei(input, { gender, solarTime = 'standard', at = null, s
   return withConfig({ school, yearDivide, sect }, () => chartOf(input, { gender, solarTime, at, school }));
 }
 
+/**
+ * 流年四化表（天干 → [化祿, 化權, 化科, 化忌] 的星）：依目前的紫微派別設定向 iztro 取得，不自己背表
+ * （各派的庚、壬等年有不同說法）。推測時辰比對人生大事時，每一年的流年四化只看那一年的天干。
+ */
+export function yearMutagenTable({ school = 'default', yearDivide = 'normal', sect = 1 } = {}) {
+  return withConfig({ school, yearDivide, sect }, () => {
+    const chart = astro.bySolar('1990-6-15', 6, '男', true, 'zh-TW');
+    const out = {};
+    for (let y = 2000; y < 2010; y += 1) {
+      const hs = chart.horoscope(`${y}-7-1`);
+      out[hs.yearly.heavenlyStem] = [...hs.yearly.mutagen];
+    }
+    return out;
+  });
+}
+
 function chartOf(input, { gender, solarTime, at, school }) {
   const clk = baziClock(input, { solarTime });
   if (!clk.ok) return clk;

@@ -13,6 +13,7 @@ import { mountToday } from './views/today.js';
 import { startUpdateWatcher } from './ui/update.js';
 import { enterView, applyMotion } from './ui/motion.js';
 import { zoneToday, DEFAULT_TZ } from './core/tz.js';
+import { applyHourGuess } from './core/hour-windows.js';
 
 const VIEWS = ['today', 'fortune', 'destiny', 'oracle', 'me'];
 const TITLES = { today: '今日', fortune: '時運', destiny: '命盤', oracle: '占卜', me: '我的' };
@@ -78,14 +79,23 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ── 狀態
-function inputOf(person) {
+/**
+ * 排盤用的出生資料。沒有出生時間、但採用了推測的時辰（person.hourGuess）時，用那個時辰排盤並標 timeGuess；
+ * guess:false 拿原本沒有時間的資料（時辰對照、推測時辰本身要用）。
+ */
+function inputOf(person, { guess = true } = {}) {
   const r = person ? readRaw(person.raw) : { ok: false };
-  return r.ok ? r.value : null;
+  if (!r.ok) return null;
+  if (!guess || !person.hourGuess || person.raw.knowTime) return r.value;
+  // 沒填時間時 readRaw 不給出生地和時區：借一個時間讀出來，日期還是用原本的（晚子時、日光節約的換日由 applyHourGuess 處理）
+  const placed = readRaw({ ...person.raw, knowTime: true, time: '12:00' });
+  const base = placed.ok ? { ...placed.value, date: r.value.date, time: null } : r.value;
+  return applyHourGuess(base, person.hourGuess);
 }
 
 function natalOf(person) {
   if (!person) return null;
-  const key = `${person.id}|${JSON.stringify(person.raw)}`;
+  const key = `${person.id}|${JSON.stringify(person.raw)}|${person.hourGuess && !person.raw.knowTime ? person.hourGuess.slot : ''}`;
   if (!natalCache.has(key)) {
     const input = inputOf(person);
     const n = input ? buildNatal(input) : null;

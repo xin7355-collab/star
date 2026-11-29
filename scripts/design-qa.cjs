@@ -184,7 +184,8 @@ async function tour(browser, width, prefix, opts) {
   await page.waitForSelector('#job-ability .pension-note');
   files.push(await snap(page, `${prefix}career-mil`, width));
   // 測驗：作答中的一題
-  await page.locator('#quiz-card').getByRole('button', { name: '開始測驗' }).click();
+  // 長內容組正在看的人已經做過測驗：按「重新測驗」進到作答畫面
+  await page.locator('#quiz-card').getByRole('button', { name: /^(開始測驗|重新測驗)$/ }).click();
   await page.waitForSelector('#quiz-card .quiz-opt');
   files.push(await snap(page, `${prefix}career-quiz`, width));
   // 存過之後：「修改或重新填寫」按鈕、「全部清除，重新填寫」
@@ -253,8 +254,21 @@ async function tour(browser, width, prefix, opts) {
   return files;
 }
 
+// 長內容組正在看的人（第 3 個）：有逐題答案的測驗（企業型都不喜歡、外向性正反題都選像我、情緒穩定都選中間）
+// 和三件人生大事——綜合解讀的「測驗和命盤不一樣」、時辰對照的推測排序才有內容可以量
+async function withQuizAndEvents(people) {
+  const { QUESTIONS, scoreQuiz, itemsOf } = await import('../js/core/quiz.js');
+  const answers = QUESTIONS.map(() => 4);
+  for (const i of itemsOf('ri', 'E')) answers[i] = 1;
+  for (const i of itemsOf('b5', 'E')) answers[i] = 5;
+  for (const i of itemsOf('b5', 'S')) answers[i] = 3;
+  const quiz = scoreQuiz(answers, '2027-12-01');
+  return people.map((p, i) => (i === 2 ? { ...p, quiz, lifeEvents: [{ type: 'marry', year: 1988 }, { type: 'child', year: 1990 }, { type: 'job', year: 2000 }] } : p));
+}
+
 async function capture(browser, group) {
   const files = [];
+  const LONG = await withQuizAndEvents(LONG_PEOPLE);
   if (group === 'standard') {
     for (const width of [320, 390]) {
       // 第一次使用（空白狀態）
@@ -269,9 +283,9 @@ async function capture(browser, group) {
       files.push(...(await tour(browser, width, '', { people: [ME] })));
     }
   } else if (group === 'long') {
-    for (const width of [320, 390]) files.push(...(await tour(browser, width, 'long-', { people: LONG_PEOPLE, history: LONG_HISTORY, fixedTime: '2027-12-31T10:00:00+08:00', mockAi: true })));
+    for (const width of [320, 390]) files.push(...(await tour(browser, width, 'long-', { people: LONG, history: LONG_HISTORY, fixedTime: '2027-12-31T10:00:00+08:00', mockAi: true })));
   } else if (group === 'wide') {
-    files.push(...(await tour(browser, 1440, 'wide-', { people: LONG_PEOPLE, history: LONG_HISTORY, fixedTime: '2027-12-31T10:00:00+08:00', mockAi: true })));
+    files.push(...(await tour(browser, 1440, 'wide-', { people: LONG, history: LONG_HISTORY, fixedTime: '2027-12-31T10:00:00+08:00', mockAi: true })));
   } else {
     throw new Error(`不認得的組別「${group}」，請用 standard、long 或 wide`);
   }

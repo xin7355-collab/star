@@ -119,8 +119,9 @@ test('綜合分數：做了測驗多興趣、性格兩項；喜歡的類型分�
   assert.deepEqual(plan.quiz.code.split(''), ['R', 'I', 'C']);
 });
 
-test('存檔白名單：只收版本、日期、0～100 的整數分數；不合法整筆不收；經由名單存檔也保留', () => {
+test('存檔白名單：只收版本、日期、0～100 的整數分數、每一題 1～5 的答案；不合法整筆不收；經由名單存檔也保留', () => {
   const r = scoreQuiz(QUESTIONS.map(() => 4), '2026-11-27');
+  assert.equal(r.answers.length, QUESTIONS.length);
   assert.deepEqual(sanitizeQuiz(r), r);
   assert.equal(sanitizeQuiz({ ...r, v: 99 }), null);
   assert.equal(sanitizeQuiz({ ...r, riasec: { ...r.riasec, R: 101 } }), null);
@@ -128,5 +129,10 @@ test('存檔白名單：只收版本、日期、0～100 的整數分數；不合
   assert.equal(sanitizeQuiz({ ...r, at: '<script>' }).at, '');
   assert.equal(sanitizeQuiz(null), null);
   const person = sanitizePerson({ id: 'p-0123456789abcdef', name: '我', raw: { calendar: 'solar', era: 'ad', year: 1990, month: 8, day: 15, leap: false, knowTime: false, placeId: 'taipei', tz: 'Asia/Taipei' }, quiz: { ...r, answers: [1, 2, 3] } });
-  assert.deepEqual(person.quiz, r, '每一題的答案不存');
+  // 答案的長度不對：答案整個不收，分數照舊（使用者要能逐題改，所以合法的答案要存）
+  const { answers, ...scores } = r;
+  assert.deepEqual(person.quiz, scores, '長度不對的答案不收');
+  assert.equal(answers.length, QUESTIONS.length);
+  const kept = sanitizePerson({ id: 'p-0123456789abcdef', name: '我', raw: { calendar: 'solar', era: 'ad', year: 1990, month: 8, day: 15, leap: false, knowTime: false, placeId: 'taipei', tz: 'Asia/Taipei' }, quiz: r });
+  assert.deepEqual(kept.quiz, r, '合法的答案存起來');
 });

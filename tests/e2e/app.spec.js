@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
+import { QUESTIONS, scoreQuiz, itemsOf } from '../../js/core/quiz.js';
 
 const SERVE = fileURLToPath(new URL('../../scripts/serve.mjs', import.meta.url));
 
@@ -1013,7 +1014,8 @@ test('興趣與性格測驗：一題一頁、可以上一題、先停下次接�
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('star.v1.people'))[0].quiz);
   expect(saved.riasec).toEqual({ R: 100, I: 100, A: 25, S: 25, E: 25, C: 25 });
   expect(saved.big5).toEqual({ E: 50, A: 50, C: 50, S: 50, O: 50 });
-  expect(saved.answers).toBeUndefined();
+  // 每一題的答案也存（使用者要能逐題看、直接改那一題）
+  expect(saved.answers).toHaveLength(56);
   expect(await page.evaluate(() => localStorage.getItem('star.v1.quiz-draft'))).toBeNull();
   // 測驗結果 → 綜合解讀的「說中與不像」：換工具、捲到那張卡
   await result.getByRole('button', { name: '看各系統說中幾句' }).click();
@@ -1080,9 +1082,109 @@ test('時辰不確定：不知道出生時間的人看 13 個時辰對照，只�
   await page.reload();
   await tab(page, 'destiny');
   await expect(dv.getByRole('combobox', { name: '大概的時段' })).toHaveValue('morning');
-  // 說明：怎麼找到真正的時間、為什麼不幫你猜
-  await page.locator('#hours-help summary', { hasText: '為什麼不用個性或測驗幫我猜時辰' }).click();
-  await expect(page.locator('#hours-help')).toContainText('循環');
+  // 說明：怎麼找到真正的時間（早期的八字帖、命書，晚報戶口的日期）；推測準不準
+  await expect(page.locator('#hours-help')).toContainText('庚帖');
+  await expect(page.locator('#hours-help')).toContainText('晚報戶口');
+  await page.locator('#guess-limits summary').click();
+  await expect(page.locator('#guess-limits')).toContainText('打亂重算 300 次');
+});
+
+test('推測時辰：沒有出生時間的人用測驗和人生大事排序（附比亂猜好多少），採用後命盤各工具用推測的時辰並標示、上升和紫微命宮不拿來證明個性；名單標出來；可以取消', async ({ page }) => {
+  const answers = QUESTIONS.map(() => 4);
+  const quiz = scoreQuiz(answers, '2026-11-29');
+  const MOM = { ...ME, id: 'p-00000000000000aa', name: '媽媽', fullName: '', self: false, relation: 'parent', gender: '女', quiz,
+    raw: { ...ME.raw, year: 72, month: 5, day: 20, knowTime: false, time: '' } };
+  await seed(page, [ME, MOM]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  await page.locator('#who').selectOption({ label: '媽媽' });
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  await tool.selectOption('hours');
+  const card = page.locator('#hours-guess');
+  await expect(card).toContainText('線索一：個性');
+  // 人生大事：選種類、填西元年；年份不合理有提示
+  await card.getByRole('combobox', { name: '哪一種人生大事' }).selectOption('marry');
+  await card.getByRole('spinbutton', { name: '哪一年（西元）' }).fill('1970');
+  await card.getByRole('button', { name: '加入' }).click();
+  await expect(page.locator('#toast')).toContainText('年份請填西元 1983～2026 之間');
+  for (const [type, year] of [['marry', '2008'], ['child', '2010'], ['job', '2015']]) {
+    await card.getByRole('combobox', { name: '哪一種人生大事' }).selectOption(type);
+    await card.getByRole('spinbutton', { name: '哪一年（西元）' }).fill(year);
+    await card.getByRole('button', { name: '加入' }).click();
+    await expect(card.locator('.event-list li', { hasText: year })).toBeVisible();
+  }
+  // 兩條線索都附「比亂猜好多少」，13 個時辰都排到
+  await expect(card.locator('li', { hasText: '個性（測驗）：' })).toContainText('把資料打亂重算 300 次');
+  await expect(card.locator('li', { hasText: '人生大事（3 件）：' })).toContainText('把資料打亂重算 300 次');
+  await expect(card.locator('.guess-row')).toHaveCount(13);
+  await card.locator('.guess-row').first().locator('summary', { hasText: '看依據' }).click();
+  await expect(card.locator('.guess-row').first()).toContainText('2008 結婚：');
+  // 採用第一名
+  const first = card.locator('.guess-row').first();
+  const name = (await first.locator('.hour-head b').innerText()).trim();
+  await first.getByRole('button', { name: `用${name}當推測時辰` }).click();
+  await expect(card.locator('.guess-now')).toContainText(`目前採用的推測：${name}`);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('star.v1.people')).find((x) => x.name === '媽媽'));
+  expect(saved.hourGuess.by).toEqual(['quiz', 'events']);
+  expect(saved.raw.knowTime).toBe(false); // 不改出生資料
+  expect(saved.lifeEvents).toEqual([{ type: 'marry', year: 2008 }, { type: 'child', year: 2010 }, { type: 'job', year: 2015 }]);
+  // 八字有時柱，最上面講清楚時間是推測的
+  await tool.selectOption('bazi');
+  await expect(page.locator('#guess-note')).toContainText(`出生時間是推測的：${name}`);
+  await expect(dv.locator('table.pillars thead th')).toHaveText(['', '年柱', '月柱', '日柱', '時柱']);
+  await expect(dv.locator('table.pillars tr.big').first().locator('td').nth(3)).not.toHaveText('—');
+  // 綜合解讀：時辰是用測驗推的，上升、紫微命宮標「不算」
+  await tool.selectOption('reading');
+  await expect(page.locator('#trait-check')).toContainText('不算（時辰是用測驗推的）');
+  await expect(dv.locator('section.master').first()).toContainText('出生時間是用測驗推的');
+  // 名單上也標出來
+  await tab(page, 'me');
+  await expect(page.locator('#view-me .people-main', { hasText: '媽媽' })).toContainText(`時辰推測：${name}`);
+  // 取消推測：回到不知道時間
+  await tab(page, 'destiny');
+  await tool.selectOption('hours');
+  await card.getByRole('button', { name: '取消推測（回到不知道時間）' }).click();
+  await expect(card.locator('.guess-now')).toHaveCount(0);
+  await tool.selectOption('bazi');
+  await expect(page.locator('#guess-note')).toHaveCount(0);
+});
+
+test('測驗和命盤不一樣：逐題看答案（和命盤相反、反向題矛盾），直接改那一題會重算、記住打開的地方；舊版只存分數的結果可以只補答那一項', async ({ page }) => {
+  const answers = QUESTIONS.map(() => 4);
+  for (const i of itemsOf('ri', 'E')) answers[i] = 1; // 企業型都很不喜歡
+  for (const i of itemsOf('b5', 'E')) answers[i] = 5; // 外向性正反題都選非常像我（矛盾）
+  const quiz = scoreQuiz(answers, '2026-11-29');
+  const OLD = { v: 1, at: '2026-11-20', riasec: { R: 50, I: 50, A: 50, S: 50, E: 10, C: 50 }, big5: { E: 20, A: 50, C: 50, S: 50, O: 50 } };
+  const MOM = { ...ME, id: 'p-00000000000000aa', name: '媽媽', fullName: '', self: false, relation: 'parent', quiz: OLD };
+  await seed(page, [{ ...ME, quiz }, MOM]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const diff = page.locator('#tc-diff-lead');
+  // 太陽獅子座說有主見、能帶頭；測驗企業型 0、外向性 50 → 不像
+  await expect(diff.locator('summary')).toContainText('「有主見、能帶頭」');
+  await diff.locator('summary').click();
+  await expect(diff).toContainText('企業型 0：你的答案很一致地說不是這樣（6 題和命盤相反）');
+  await expect(diff).toContainText('外向性：第 37、47 題和第 42、52 題意思相反');
+  await expect(diff.locator('li.contra')).toHaveCount(4);
+  // 直接改第 5 題：分數重算、這一項還是打開的
+  await diff.getByRole('combobox', { name: /^第 5 題：/ }).selectOption('5');
+  await expect(page.locator('#toast')).toContainText('第 5 題已改');
+  await expect(page.locator('#tc-diff-lead')).toHaveJSProperty('open', true);
+  await expect(page.locator('#tc-diff-lead h4').first()).toContainText('企業型 17 分');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('star.v1.people'))[0].quiz);
+  expect(saved.answers[4]).toBe(5);
+  expect(saved.riasec.E).toBe(17);
+  // 舊版結果：只有分數 → 題目顯示「還沒答」，補答那一項的題目
+  await page.locator('#who').selectOption({ label: '媽媽' });
+  const old = page.locator('#tc-diff-lead');
+  await old.locator('summary').click();
+  await expect(old).toContainText('還有 6 題沒有答案');
+  await old.getByRole('combobox', { name: /^第 5 題：/ }).selectOption('2');
+  await expect(page.locator('#tc-diff-lead h4').first()).toContainText('已答 1／6 題');
+  const mom = await page.evaluate(() => JSON.parse(localStorage.getItem('star.v1.people')).find((x) => x.name === '媽媽').quiz);
+  expect(mom.answers.filter((a) => a !== null)).toEqual([2]);
+  expect(mom.riasec.E).toBe(10); // 這一項還沒答完：分數維持原本的
 });
 
 test('占卜：樂透選號（今日固定、隨機一組、機率表、存紀錄）', async ({ page }) => {

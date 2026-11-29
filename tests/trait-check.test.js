@@ -24,7 +24,7 @@ test('每個特質都有對照（量不到的明寫 null），檢查項目只用
   }
   // 財運、桃花、獨立不是測驗量得到的，不硬算
   for (const t of ['wealth', 'romance', 'independent']) assert.equal(TAG_CHECKS[t], null);
-  assert.deepEqual(Object.keys(VERDICT), ['hit', 'half', 'miss', 'na']);
+  assert.deepEqual(Object.keys(VERDICT), ['hit', 'half', 'miss', 'na', 'circ']);
 });
 
 test('逐項判斷：60 以上說中、40 以下不像、中間一半一半；細膩敏感看的是情緒穩定偏低', () => {

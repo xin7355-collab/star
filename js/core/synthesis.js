@@ -65,11 +65,13 @@ const byStrength = (score) => (a, b) => score(b) - score(a) || TAG_ORDER.indexOf
 
 /**
  * @param reading buildReading 的結果（要有 said、signals）
- * @param {{quiz?:object|null, name?:string, year?:number}} o quiz：興趣與性格測驗（sanitizeQuiz 過的）
+ * @param {{quiz?:object|null, name?:string, year?:number, circular?:boolean}} o quiz：興趣與性格測驗（sanitizeQuiz 過的）；
+ *   circular：出生時辰是用測驗推的（跟著時辰變的說法不算）
  */
-export function synthesize(reading, { quiz = null, name = '你', year = null } = {}) {
+export function synthesize(reading, { quiz = null, name = '你', year = null, circular = false } = {}) {
   const W = name && name !== '你' ? name : '你';
-  const said = reading.said || [];
+  // 時辰是用測驗推出來的：上升星座、紫微命宮是照測驗挑的，再拿來和測驗「互相證明」就是循環論證，整句不用
+  const said = (reading.said || []).filter((x) => !(circular && x.hour));
   const sig = reading.signals || { year: [], career: [], loveStyle: [], loveFate: [], wealth: [], decade: [] };
   const systems = [...new Set(said.map((x) => x.system))];
 
@@ -236,7 +238,11 @@ export function synthesize(reading, { quiz = null, name = '你', year = null } =
   const singles = traits.filter((e) => e.weight < 2).sort(byStrength((e) => e.weight))
     .map((e) => ({ label: e.label, text: `${sourcesText(e.sources)}${e.systems.length > 1 ? '（含血型的流行文化說法，算半個系統）' : ''}` }));
 
+  const notes = circular && (reading.said || []).some((x) => x.hour)
+    ? ['出生時間是用測驗推的：上升星座、紫微命宮就是照測驗挑出來的，本來就會像測驗，這裡不拿來當證據。']
+    : [];
   return {
+    notes,
     badge: core.length ? { text: `核心：${core[0].label.split('、')[0]}`, cls: 'good' } : { text: '說法分散', cls: 'alt' },
     verdict,
     why,

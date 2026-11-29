@@ -3,7 +3,8 @@
 //    題目是本 App 依何倫理論自己寫的 36 題（每型 6 題，台灣的工作情境）。最常用的 O*NET 興趣量表是 CC BY-ND 授權，
 //    不允許改作，翻成中文就違反授權，所以不用；自編題目沒有經過常模驗證，結果是「自我了解的參考」，畫面上照實標示。
 // 2. 性格：五大性格的 Mini-IPIP 20 題（Donnellan 等人 2006；IPIP 題庫為公開領域，可以自由翻譯使用），中文是本 App 自譯。
-// 結果只存在這支手機（名單的 quiz 欄位，只存分數）。
+// 結果只存在這支手機（名單的 quiz 欄位：分數＋每一題的答案）。使用者要能看「測驗哪一題和命盤不一樣」、直接改那一題，
+// 所以改存每題答案（舊版只存分數的結果照樣能用，缺的答案是 null，可以只重做某一項的題目補上）。
 // 怎麼用：不混進命理的「天賦」投票（上一版那樣做，使用者看不出測驗有沒有算進去），
 // 而是變成兩個獨立的指標，和每一個工作直接比：興趣相符（何倫六型）、性格相符（五大性格），一起進「綜合推薦」。
 // 文字不寫宿命、恐嚇、打包票的字（tests/wording.test.js）。
@@ -75,22 +76,46 @@ export const QUESTIONS = [
 ];
 
 const pct = (sum, n) => Math.round(((sum - n) / (n * 4)) * 100); // 每題 1～5 分 → 0～100
+export const isAnswer = (a) => Number.isInteger(a) && a >= 1 && a <= 5;
+
+/** 某一項（何倫的一型或五大性格的一項）是第幾題：k＝'ri'（何倫）或 'b5'（五大性格） */
+export function itemsOf(k, t) {
+  const out = [];
+  QUESTIONS.forEach((q, i) => {
+    if ((k === 'ri' && q.part === 'interest' && q.type === t) || (k === 'b5' && q.part === 'personality' && q.trait === t)) out.push(i);
+  });
+  return out;
+}
+
+/** 一題的「越高越像這一項」分數：性格的反向題要倒過來算 */
+export const itemValue = (q, a) => (q.part === 'personality' && q.r ? 6 - a : a);
+
+/** 一項的分數（這一項的題目都答了才算，否則回傳 null） */
+function dimScore(k, t, answers) {
+  const idx = itemsOf(k, t);
+  if (!idx.every((i) => isAnswer(answers[i]))) return null;
+  return pct(idx.reduce((sum, i) => sum + itemValue(QUESTIONS[i], answers[i]), 0), idx.length);
+}
 
 /**
- * 計分。answers：和 QUESTIONS 同順序的 1～5（必須全部作答）
- * @returns {{v:number, at:string, riasec:Record<string,number>, big5:Record<string,number>}|null}
+ * 計分。answers：和 QUESTIONS 同順序的 1～5（必須全部作答）；結果連每一題的答案一起存，之後可以逐題改
+ * @returns {{v:number, at:string, riasec:Record<string,number>, big5:Record<string,number>, answers:number[]}|null}
  */
 export function scoreQuiz(answers, at = '') {
-  if (!Array.isArray(answers) || answers.length !== QUESTIONS.length || !answers.every((a) => Number.isInteger(a) && a >= 1 && a <= 5)) return null;
-  const riasec = Object.fromEntries(RIASEC_ORDER.map((t) => [t, 0]));
-  const big5 = Object.fromEntries(BIG5_ORDER.map((t) => [t, 0]));
-  QUESTIONS.forEach((q, i) => {
-    if (q.part === 'interest') riasec[q.type] += answers[i];
-    else big5[q.trait] += q.r ? 6 - answers[i] : answers[i];
-  });
-  for (const t of RIASEC_ORDER) riasec[t] = pct(riasec[t], 6);
-  for (const t of BIG5_ORDER) big5[t] = pct(big5[t], 4);
-  return { v: QUIZ_VERSION, at, riasec, big5 };
+  if (!Array.isArray(answers) || answers.length !== QUESTIONS.length || !answers.every(isAnswer)) return null;
+  const riasec = Object.fromEntries(RIASEC_ORDER.map((t) => [t, dimScore('ri', t, answers)]));
+  const big5 = Object.fromEntries(BIG5_ORDER.map((t) => [t, dimScore('b5', t, answers)]));
+  return { v: QUIZ_VERSION, at, riasec, big5, answers: [...answers] };
+}
+
+/**
+ * 改了某幾題的答案（或舊版結果補做了某一項的題目）之後重算：題目都答了的項目照答案重算，其他項目維持原本的分數。
+ * answers 可以有 null（舊版結果沒存的題目）
+ */
+export function rescoreQuiz(quiz, answers) {
+  const riasec = Object.fromEntries(RIASEC_ORDER.map((t) => [t, dimScore('ri', t, answers) ?? quiz.riasec[t]]));
+  const big5 = Object.fromEntries(BIG5_ORDER.map((t) => [t, dimScore('b5', t, answers) ?? quiz.big5[t]]));
+  return { ...quiz, riasec, big5, answers: answers.map((a) => (isAnswer(a) ? a : null)) };
 }
 
 /**
@@ -162,7 +187,10 @@ export function mbtiOf(result) {
   return pick(result.big5.E, 'E', 'I') + pick(result.big5.O, 'N', 'S') + pick(result.big5.A, 'F', 'T') + pick(result.big5.C, 'J', 'P');
 }
 
-/** 存進名單前的白名單：只收分數（0～100 的整數）和日期 */
+/**
+ * 存進名單前的白名單：分數（0～100 的整數）、日期、每一題的答案（1～5 或 null）。
+ * 答案和分數對不上時以答案為準（題目都答了的項目重算），避免改過的答案和顯示的分數不一致
+ */
 export function sanitizeQuiz(raw) {
   if (!raw || typeof raw !== 'object' || raw.v !== QUIZ_VERSION) return null;
   const nums = (obj, keys) => {
@@ -179,5 +207,7 @@ export function sanitizeQuiz(raw) {
   const big5 = nums(raw.big5, BIG5_ORDER);
   if (!riasec || !big5) return null;
   const at = typeof raw.at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.at) ? raw.at : '';
-  return { v: QUIZ_VERSION, at, riasec, big5 };
+  const base = { v: QUIZ_VERSION, at, riasec, big5 };
+  const answers = Array.isArray(raw.answers) && raw.answers.length === QUESTIONS.length ? raw.answers.map((a) => (isAnswer(a) ? a : null)) : null;
+  return answers && answers.some(isAnswer) ? rescoreQuiz(base, answers) : base;
 }

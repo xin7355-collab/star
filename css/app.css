@@ -1312,6 +1312,25 @@ details.job-form[open] > summary::after { content: '▴'; }
 .job-ability .badge, .job-recs .badge { white-space: nowrap; }
 /* 時辰對照：每個時辰一列，時柱、上升、紫微命宮分兩行小字（320 寬放不下表格） */
 .hour-list { list-style: none; margin: 8px 0 0; padding: 0; }
+/* 推測時辰：目前採用的推測、人生大事清單與新增列、候選排序 */
+.guess-now { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--gold); border-radius: var(--radius-s); background: var(--track); }
+.event-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-top: 1px solid var(--divider); }
+.event-add { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; margin: 8px 0; }
+.event-add select, .event-add input { min-width: 0; min-height: 44px; }
+.guess-list { margin: 8px 0 0; padding-left: 1.4em; }
+.guess-row { padding: 8px 0; border-top: 1px solid var(--divider); }
+.guess-row.adopted { border-left: 3px solid var(--good); padding-left: 10px; }
+.guess-row > .btn { margin-top: 6px; }
+/* 測驗和命盤不一樣的地方：逐題看答案、直接改 */
+details.tc-diff { margin: 8px 0; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-s); }
+details.tc-diff > summary { cursor: pointer; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+details.tc-diff[open] { padding-bottom: 8px; }
+.tc-check h4 { margin: 10px 0 4px; font-size: 15px; }
+.quiz-items { margin: 0; padding-left: 1.4em; }
+.quiz-items > li { padding: 6px 0; border-top: 1px solid var(--divider); }
+.quiz-items > li.contra { border-left: 3px solid var(--poor); padding-left: 8px; }
+.quiz-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.quiz-pick select { min-height: 44px; max-width: 100%; }
 .hour-row { padding: 10px 0; border-top: 1px solid var(--divider); }
 .hour-row.known { border-left: 3px solid var(--good); padding-left: 10px; }
 .hour-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 2px; }

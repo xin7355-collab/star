@@ -5,7 +5,7 @@
 import { sanitizePalm } from './palm.js';
 import { sanitizeQuiz } from './quiz.js';
 import { sanitizeCareer } from './jobs.js';
-import { sanitizeHourWindow } from './hour-windows.js';
+import { sanitizeHourWindow, sanitizeHourGuess, sanitizeLifeEvents } from './hour-windows.js';
 
 export const SCHEMA = 1;
 export const LIMITS = { people: 50, history: 300, name: 20, title: 60, summary: 400, detailBytes: 4000 };
@@ -145,6 +145,15 @@ export function sanitizePerson(p) {
     ...(() => {
       const hourWindow = raw.knowTime ? '' : sanitizeHourWindow(p.hourWindow);
       return hourWindow ? { hourWindow } : {};
+    })(),
+    // 推測的時辰（沒有出生時間時才用；填了真的時間就丟掉推測）和人生大事（推測時辰的線索，只存事件種類和年份）
+    ...(() => {
+      const hourGuess = raw.knowTime ? null : sanitizeHourGuess(p.hourGuess);
+      return hourGuess ? { hourGuess } : {};
+    })(),
+    ...(() => {
+      const lifeEvents = sanitizeLifeEvents(p.lifeEvents);
+      return lifeEvents.length ? { lifeEvents } : {};
     })(),
     raw,
     createdAt: isoTime(p.createdAt) || new Date().toISOString(),
