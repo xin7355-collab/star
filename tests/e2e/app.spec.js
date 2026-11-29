@@ -394,9 +394,11 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(dv.locator('table.pillars tr.big').first()).toContainText('庚甲壬癸');
   // 八字的老師怎麼看是讀盤：日主像什麼、喜用是哪一種十神（白話）、十神最多的是幫手還是負擔、格局
   const bzm = dv.locator('section.master');
-  await expect(bzm.locator('.master-verdict')).toContainText('日主壬水（像大江大海），而且力量很足，所以最需要的是「火」——對你來說是「財」');
-  await expect(bzm.locator('.master-verdict')).toContainText('格局是偏印格');
-  await expect(bzm.locator('details.remedy summary').first()).toHaveText('補「火」（財）：把能力變現、務實累積');
+  await expect(bzm.locator('.master-verdict')).toContainText('壬水、能量足，最需要「火」——資源、金錢和實際成果');
+  // 原因逐點寫在結論底下：為什麼是身強、為什麼最需要火、格局怎麼來的
+  await expect(bzm.locator('ol.points > li', { hasText: '最需要「火」' })).toContainText('火對日主水來說是「財」');
+  await expect(bzm.locator('ol.points > li', { hasText: '格局是偏印格' })).toBeVisible();
+  await expect(bzm.locator('details.remedy summary').first()).toHaveText('補運：多接觸「火」，其次是「木」');
   // 格局：申月本氣庚透年干 → 偏印格；印章與成敗說明都在
   await expect(dv.locator('.geju-head h3')).toContainText('格局：偏印格');
   await expect(dv.locator('.seal')).toHaveText('偏印格');
@@ -424,10 +426,11 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(dv.locator('section.card:not(.master) ul.reasons li', { hasText: '機月同梁' })).toBeVisible();
   // 紫微的老師怎麼看是讀盤：命宮主星＋格局和三方四正一起講＋生年祿忌＋現在的大限
   const zm = dv.locator('section.master');
-  await expect(zm.locator('.master-verdict')).toContainText('命宮天機、天梁');
-  await expect(zm.locator('.master-verdict')).toContainText('命宮有機月同梁（吉格）');
-  await expect(zm.locator('.master-verdict')).toContainText('化祿在夫妻宮、化忌在財帛宮');
-  await expect(zm.locator('.master-verdict')).toContainText(/現在走.+大限/);
+  await expect(zm.locator('.master-verdict')).toContainText('聰明反應快、善於規劃與出點子；感情是福氣，錢是功課。');
+  await expect(zm.locator('ol.points')).toContainText('坐的是天機、天梁');
+  await expect(zm.locator('ol.points')).toContainText('命宮格局是機月同梁（吉格）');
+  await expect(zm.locator('ol.points')).toContainText('化祿（好運、順利的記號）落在夫妻宮，化忌（卡關、放不下的記號）落在財帛宮');
+  await expect(zm.locator('ol.points')).toContainText(/現在這十年（\d+–\d+ 歲）/);
   await dv.locator('.palace', { hasText: '財帛' }).click();
   await expect(dv.locator('.palace-detail h3')).toContainText('財帛');
   await expect(dv.locator('.palace-detail')).toContainText('同陰同宮');
@@ -471,7 +474,7 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await tool.selectOption('numerology');
   // 生命靈數的老師解盤：主命數 6 在九宮格是空缺 → 從零練起（不再同時給「別把責任都扛在身上」這種相反的建議）
   const nm = dv.locator('section.master');
-  await expect(nm.locator('.master-verdict')).toContainText('主命數 6 在九宮格裡是空缺');
+  await expect(nm.locator('.master-verdict')).toContainText('主命數 6「照顧者」，但它在生日數字裡空缺，課題要從零練起');
   await expect(nm.locator('details.remedy summary', { hasText: '主命數 6 的功課' })).toHaveCount(0);
   // 圓環只放主命數（整串放進去在 iPhone 會超出圓環），加總過程寫在旁邊
   await expect(dv.locator('.score-ring b')).toHaveText('6');

@@ -6,6 +6,7 @@ import { addDays, isoWeekday, daysInMonth, isoDate } from './date.js';
 import { localToUtcLenient, DEFAULT_TZ } from './tz.js';
 import { positionsAt, BODY_NAME } from './astro.js';
 import { SIGNS, SIGN_ASPECTS, signDistance } from './zodiac.js';
+import { WEIGHTS } from './fortune-weights.js';
 
 export const PERIODS = [
   { id: 'today', label: '今日' },
@@ -27,14 +28,6 @@ export const AREAS = [
 
 const TRANSIT_KEYS = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'];
 
-// 各領域參考哪些行星與權重
-const WEIGHTS = {
-  overall: { Sun: 1.0, Moon: 1.2, Mercury: 0.5, Venus: 0.5, Mars: 0.5, Jupiter: 0.9, Saturn: 0.8 },
-  love: { Venus: 1.6, Moon: 1.0, Mars: 0.6 },
-  career: { Sun: 1.0, Mercury: 0.6, Mars: 0.8, Jupiter: 1.0, Saturn: 1.2 },
-  money: { Venus: 1.0, Moon: 0.4, Jupiter: 1.4, Saturn: 0.6 },
-  health: { Sun: 0.8, Moon: 1.0, Mars: 1.2, Saturn: 0.5 },
-};
 
 const PLANET_CLASS = {
   Sun: 'neutral', Moon: 'neutral', Mercury: 'neutral',
