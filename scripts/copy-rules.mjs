@@ -1,7 +1,5 @@
-// 文案稽核的術語規則：哪些字算術語（和老師解盤自動列的名詞白話用同一份清單），以及卡片上有沒有用白話解釋過它。
-import { TERMS, ALIAS } from '../js/core/glossary.js';
-
-export const JARGON = TERMS;
+// 文案稽核的術語規則：卡片上有沒有用白話解釋過某個術語（哪些字算術語由 js/core/glossary.js 的 termsIn 決定）。
+import { ALIAS } from '../js/core/glossary.js';
 
 /**
  * 這張卡有沒有解釋過這個術語：名詞白話裡的「術語：…」、括號接白話「食傷（才華、表達）」、

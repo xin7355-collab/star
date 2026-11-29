@@ -55,6 +55,10 @@ jobs:
       - name: design-qa 版面稽核
         if: always()
         run: npm run qa:design
+      # 使用者回饋「敘述沒講清楚、像在唸標題」之後加的：每張卡的結論、重點、依據不能重複，術語要有白話，不能有 undefined
+      - name: 文案稽核（唸標題、結論和依據重複、術語沒白話、壞掉的字）
+        if: always()
+        run: npm run qa:copy
       - uses: actions/upload-artifact@v7
         if: always()
         with:

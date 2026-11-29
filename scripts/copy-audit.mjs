@@ -16,8 +16,8 @@ import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { JARGON, hasGloss } from './copy-rules.mjs';
-import { ALIAS } from '../js/core/glossary.js';
+import { hasGloss } from './copy-rules.mjs';
+import { termsIn } from '../js/core/glossary.js';
 import { QUESTIONS, scoreQuiz, itemsOf } from '../js/core/quiz.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -153,7 +153,16 @@ async function crawl() {
 // ── 判斷規則 ────────────────────────────────────────────────────────────
 
 /** 兩段字的相似度：雙字組的重疊比例（中文沒有空白分詞，雙字組最穩） */
-const grams = (s) => { const t = s.replace(/[\s，。、；：！？「」（）｜—…,.;:!?()]/g, ''); const out = new Set(); for (let i = 0; i < t.length - 1; i += 1) out.add(t.slice(i, i + 2)); return out; };
+// 數字不算（年份、分數一樣不代表講的是同一件事：「2026 年整體偏順」和「2026 年只有八字提到…」）
+const grams = (s) => { const t = s.replace(/[\s，。、；：！？「」（）｜—…,.;:!?()0-9]/g, ''); const out = new Set(); for (let i = 0; i < t.length - 1; i += 1) out.add(t.slice(i, i + 2)); return out; };
+/** a 有多少比例是 b 已經講過的字（依據有多少只是重複結論） */
+function cover(a, b) {
+  const A = grams(a); const B = grams(b);
+  if (A.size < 4) return 0;
+  let n = 0;
+  for (const g of A) if (B.has(g)) n += 1;
+  return n / A.size;
+}
 function sim(a, b) {
   const A = grams(a); const B = grams(b);
   if (!A.size || !B.size) return 0;
@@ -176,16 +185,21 @@ export function analyze(cards) {
       const first = sentences(s.body)[0] || s.body.slice(0, 40);
       if (first && first.length <= s.head.length + 14 && sim(s.head, first) >= 0.6) push({ kind: 'A', card, text: `「${s.head}」底下：${first}` });
     }
-    // B：結論一句和依據一行講的幾乎一樣
+    // B：依據一行大半是結論講過的字（依據沒有多講）；重點的「為什麼」大半是結論的字（沒有給原因）
     for (const v of c.verdict.flatMap(sentences)) {
       for (const w of c.why) {
-        const s = sim(body(v), body(w));
-        if (s >= 0.5) push({ kind: 'B', card, text: `結論「${v}」≈ 依據「${w}」（${Math.round(s * 100)}%）` });
+        const s = cover(body(w), v);
+        if (s >= 0.6) push({ kind: 'B', card, text: `結論「${v}」≈ 依據「${w}」（${Math.round(s * 100)}%）` });
       }
+    }
+    for (const p of c.points || []) {
+      const why = (p.lines[0] || '').replace(/^為什麼/, '');
+      if (why && cover(why, p.claim) >= 0.5) push({ kind: 'B', card, text: `重點「${p.claim}」的為什麼只重複結論：${why}` });
     }
     // C：結論、重點、依據裡的術語，整張卡都沒有白話解釋
     const top = [...c.verdict, ...c.why, ...(c.points || []).flatMap((p) => [p.claim, ...p.lines])].join('\n');
-    const terms = JARGON.filter((t) => top.includes(t) && !(c.glossary || []).includes(ALIAS[t] || t) && !hasGloss(c.text, t));
+    // 和名詞白話用同一套比對（長的先比：「流年命宮」不會再被算成「命宮」沒解釋）
+    const terms = termsIn(top).map((t) => t.term).filter((t) => !(c.glossary || []).includes(t) && !hasGloss(c.text, t));
     if (terms.length) push({ kind: 'C', card, text: terms.join('、') });
     // D：壞掉的字
     const broken = c.text.match(/.{0,12}(undefined|NaN|\[object Object\]|(?<![a-zA-Z])null(?![a-zA-Z])).{0,12}/);

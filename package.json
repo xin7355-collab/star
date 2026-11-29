@@ -10,7 +10,8 @@
     "build:mediapipe": "node scripts/fetch-mediapipe.mjs",
     "build": "npm run build:vendor && npm run build:worker",
     "test:e2e": "playwright test --trace off",
-    "qa:design": "node scripts/design-qa.cjs"
+    "qa:design": "node scripts/design-qa.cjs",
+    "qa:copy": "node scripts/copy-audit.mjs --fail"
   },
   "engines": {
     "node": ">=20"
