@@ -73,7 +73,9 @@ export function mountDestiny(root, ctx) {
   let token = 0;
   // 換工具後要捲到的卡片（例如測驗結果的「看各系統說中幾句」）：工具是非同步畫的，畫完才捲得到
   let focusAfter = null;
+  // 換工具（工具格、搭配看的按鈕、別的分頁連過來）都算「選過了」：工具格收起來
   const switchTool = (id, focus = null) => {
+    gridOpen = false;
     tool = id;
     save('destinyTool', tool);
     focusAfter = focus;
@@ -94,7 +96,8 @@ export function mountDestiny(root, ctx) {
     const p = ctx.getActive() || people[0];
     const settings = ctx.getSettings();
 
-    const toolSel = h('select', { 'aria-label': '選擇命理工具', onchange: (e) => { tool = e.target.value; save('destinyTool', tool); render(); } }, TOOLS.map((t) => h('option', { value: t.id, text: t.label })));
+    // 用哪一種方式換工具（下拉選單或工具格）都算「選過了」：工具格收起來，不再每一頁都占掉第一屏的一大塊
+    const toolSel = h('select', { 'aria-label': '選擇命理工具', onchange: (e) => { gridOpen = false; tool = e.target.value; save('destinyTool', tool); render(); } }, TOOLS.map((t) => h('option', { value: t.id, text: t.label })));
     toolSel.value = tool;
 
     root.append(
@@ -108,7 +111,7 @@ export function mountDestiny(root, ctx) {
             h('span', { class: 'tool-group-label', text: g.label }),
             h('div', { class: 'tool-chips' }, g.ids.map((id) => h('button', {
               type: 'button', class: `tool-chip${id === tool ? ' on' : ''}`, text: TOOL_SHORT[id], 'aria-current': id === tool ? 'true' : null,
-              onclick: () => { gridOpen = false; switchTool(id); },
+              onclick: () => switchTool(id),
             }))))))),
         h(
           'details',
@@ -355,14 +358,7 @@ export function mountDestiny(root, ctx) {
       remedies: m.remedies,
       boosts: m.boosts,
       combos: m.combos,
-      onGo: (view, opts) => {
-        if (view === 'destiny' && opts && opts.tool) {
-          tool = opts.tool;
-          save('destinyTool', tool);
-          render();
-          window.scrollTo(0, 0);
-        } else ctx.go(view, opts);
-      },
+      onGo: (view, opts) => (view === 'destiny' && opts && opts.tool ? switchTool(opts.tool) : ctx.go(view, opts)),
     });
   }
 

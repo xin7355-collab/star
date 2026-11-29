@@ -210,7 +210,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--gold); outl
 .btn:active { transform: scale(0.97); }
 /* 送出中：避免重複按（design-qa submitting／busy） */
 .btn:disabled { opacity: 0.6; cursor: progress; transform: none; }
-.link { background: none; border: 0; color: var(--gold); font-size: 15px; padding: 10px 4px; min-height: 44px; cursor: pointer; font-family: inherit; }
+.link { background: none; border: 0; color: var(--gold); font-size: 15px; padding: 10px 4px; min-height: 44px; min-width: 44px; cursor: pointer; font-family: inherit; }
 .link.danger { color: var(--poor); }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
@@ -736,7 +736,9 @@ blockquote.poem { margin: 12px 0; padding: 12px 14px; border-left: 3px solid var
 /* 手機：吉時條改成兩排（7＋6），每格約 44pt 寬。
    以前只有 ≤379 寬才換兩排，390 寬的 iPhone 13～16 一排 13 格、每格只有 22pt，很容易點到隔壁的時段（介面健檢 P2-1） */
 @media (max-width: 480px) {
-  .hours { grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 6px; }
+  /* 欄距 2px：390 寬（iPhone 12～16）每格 44.6pt，達到 Apple 建議的 44pt（3px 時 43.7） */
+  .hours { grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: 2px; row-gap: 6px; }
+  .heat { column-gap: 2px; }
   .hour { min-height: 52px; font-size: 12px; }
 }
 @media (max-width: 359px) {
