@@ -10,6 +10,7 @@ import { h } from './dom.js';
 import { cardHead } from './icons.js';
 
 const TONE = { good: 'tone-good', bad: 'tone-bad', info: 'tone-info' };
+const WHY_DEFAULT = '為什麼這樣說';
 
 /**
  * lead：斷語上面要先放的東西（例如配對的「你們現在的關係」切換：斷語和建議都跟著它變，要先選）
@@ -22,7 +23,7 @@ const TONE = { good: 'tone-good', bad: 'tone-bad', info: 'tone-info' };
  *   onGo?:(view:string, opts:object)=>void}} o
  */
 /* inline：放在別的卡片裡面（例如瑪雅密碼的摺疊區塊），不再包一層卡片；id 給 design-qa 和捲動定位用 */
-export function masterCard({ title = '老師怎麼看', sub = '斷語、原因、化解，一次講清楚', badge = null, verdict, lead = [], points = [], pointsTitle = '重點：為什麼、怎麼做', why = [], remedies = [], boosts = [], extra = [], combos = [], onGo = null, whyTitle = '為什麼這樣說', remedyTitle = '怎麼化解', boostTitle = '好的地方怎麼用', inline = false, id = null }) {
+export function masterCard({ title = '老師怎麼看', sub = '斷語、原因、化解，一次講清楚', badge = null, verdict, lead = [], points = [], pointsTitle = '重點：為什麼、怎麼做', why = [], remedies = [], boosts = [], extra = [], combos = [], onGo = null, whyTitle = WHY_DEFAULT, remedyTitle = '怎麼化解', boostTitle = '好的地方怎麼用', inline = false, id = null }) {
   const pts = (points || []).filter((p) => p && p.claim);
   return h(
     inline ? 'div' : 'section',
@@ -38,7 +39,7 @@ export function masterCard({ title = '老師怎麼看', sub = '斷語、原因�
         p.so ? h('p', { class: 'pt-line' }, h('span', { class: 'pt-k so', text: '怎麼做' }), h('span', { text: p.so })) : null))),
     ] : null,
     // 有逐點的重點時，依據只是「怎麼算出來的」細節：收起來，不和重點搶位置
-    why.length && pts.length ? h('details', { class: 'more' }, h('summary', { text: '細節：怎麼看出來的' }), h('ul', { class: 'reasons' }, why.map((w) => h('li', { class: TONE[w.tone] || 'tone-info', text: w.text })))) : null,
+    why.length && pts.length ? h('details', { class: 'more' }, h('summary', { text: whyTitle === WHY_DEFAULT ? '細節：怎麼看出來的' : whyTitle }), h('ul', { class: 'reasons' }, why.map((w) => h('li', { class: TONE[w.tone] || 'tone-info', text: w.text })))) : null,
     why.length && !pts.length ? [h('h3', { text: whyTitle }), h('ul', { class: 'reasons' }, why.map((w) => h('li', { class: TONE[w.tone] || 'tone-info', text: w.text })))] : null,
     // 化解一項一項收起來（第一項打開）：手機上一張卡太長會找不到後面的「下一步」
     remedies.length ? [

@@ -1143,7 +1143,7 @@ export function mountDestiny(root, ctx) {
       verdict: syn.verdict,
       points: syn.points,
       why: syn.why,
-      whyTitle: '各方面怎麼看（括號是依據）',
+      whyTitle: '今年只有一個系統提到的事',
       remedies: syn.remedies,
       remedyTitle: '要注意的地方',
       boosts: syn.boosts,

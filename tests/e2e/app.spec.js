@@ -373,11 +373,11 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   const dv = page.locator('#view-destiny');
   // 預設是綜合解讀：最上面是老師解盤（只採用兩個以上系統一致的說法，括號寫依據），七個面向收在「各系統怎麼說」
   const syn = dv.locator('section.master').first();
-  await expect(syn.locator('.master-verdict')).toContainText('老師看你的整體命盤：你最明顯的特質是「愛思考、會分析」和「會照顧人、重家庭」（各有 3 個系統一致）');
-  await expect(syn.locator('.master-verdict')).toContainText('一句話：你適合');
-  await expect(syn.locator('li', { hasText: '個性「愛思考、會分析」' })).toContainText('紫微（命宮天機）');
-  await expect(syn.locator('li', { hasText: '事業：' })).toContainText('最多系統指向');
-  await expect(syn.locator('li', { hasText: /^2026 年：/ })).toBeVisible();
+  // 斷語一句話；重點逐點講，每一點的原因（哪幾個系統、哪一項）寫在那一點底下（使用者回饋：不要像在唸標題）
+  await expect(syn.locator('.master-verdict')).toContainText('老師看你的整體命盤：你最明顯的是「愛思考、會分析」和「會照顧人、重家庭」，適合');
+  await expect(syn.locator('ol.points > li', { hasText: '最明顯的特質：「愛思考、會分析」' })).toContainText('紫微（命宮天機）');
+  await expect(syn.locator('ol.points > li', { hasText: '適合的工作方向：' })).toContainText('都指向這一類');
+  await expect(syn.locator('ol.points > li', { hasText: /\d{4} 年整體/ })).toBeVisible();
   // 只有一個系統說的不進結論，收在摺疊裡
   await expect(syn.locator('#syn-singles summary')).toContainText('只有一個系統提到的');
   await expect(syn).not.toContainText(/undefined|null|NaN/);
@@ -725,7 +725,7 @@ test('配對：老師怎麼看——星盤＋八字合婚一起看，依關係�
   await expect(card.getByRole('heading', { name: '老師怎麼看' })).toBeVisible();
   await expect(card.locator('.sub')).toHaveText('星盤合盤＋八字合婚一起看');
   await expect(card.locator('.master-verdict')).toContainText('老師看我和小美這一對：');
-  await expect(card.locator('ul.reasons li').filter({ hasText: '八字合婚：' })).toHaveCount(1);
+  await expect(card.locator('ol.points > li').filter({ hasText: '八字合婚：' })).toHaveCount(1);
   await expect(card.getByRole('heading', { name: '兩個人都順的日子（約會、告白、重要的談話）' })).toBeVisible();
   // 關係狀態：換了就換建議（記在這支手機）
   const status = card.getByRole('radiogroup', { name: '你們現在的關係' });

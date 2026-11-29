@@ -77,6 +77,29 @@ const VERDICT = {
   work: '是「要用心經營」的組合：不是不合，是相處要多花一點力氣。方法對了，一樣走得長長久久。',
   hard: '先天的拉扯比較多。老師不會叫你們分開，但要說實話：這段關係要比別人多付出，值不值得、做不做得到，要你們自己決定。',
 };
+// 相位是兩顆星之間的角度：講原因時順便用白話說角度代表什麼（術語第一次出現就解釋）
+const ASPECT_GLOSS = { 合相: '兩顆星疊在一起，影響互相放大', 六分相: '60°，互相幫忙的角度', 三分相: '120°，最順的角度', 四分相: '90°，互相拉扯的角度', 對分相: '180°，互相吸引又拉扯' };
+/** 兩句話是不是在講同一件事（雙字組重疊比例）：相位的白話和這一項的通用說明很像時只留一句 */
+function same(a, b) {
+  const g = (t) => { const x = t.replace(/[\s，。、；：！？「」（）]/g, ''); const o = new Set(); for (let i = 0; i < x.length - 1; i += 1) o.add(x.slice(i, i + 2)); return o; };
+  const A = g(a); const B = g(b);
+  let n = 0;
+  for (const k of A) if (B.has(k)) n += 1;
+  return A.size && B.size ? n / Math.min(A.size, B.size) >= 0.25 : false;
+}
+/** 相位的原因＋這一項的通用說明；兩句在講同一件事（例如都在說情緒不同步）時只留相位那一句 */
+const withTheme = (r, text) => (r.text && same(r.text, text) ? `${r.lead}${r.text}` : `${r.lead}${r.text}${text}`);
+
+/** 星盤上這一項最關鍵的相位（strong：最加分的；weak：最扣分的）→ 一句白話的原因 */
+function aspectReason(astro, themeId, strong) {
+  const list = (astro.aspects || []).filter((x) => x.theme === themeId && (strong ? x.effect > 0 : x.effect < 0))
+    .sort((p, q) => (strong ? q.effect - p.effect : p.effect - q.effect));
+  const x = list[0];
+  if (!x) return { lead: strong ? '' : '兩張星盤在這一項幾乎沒有互相加分的相位，分數偏低。', text: '' };
+  const name = Object.keys(ASPECT_GLOSS).find((k) => x.title.includes(` ${k} `));
+  return { lead: `星盤上最關鍵的是「${x.title.replace(/ /g, '')}」${name ? `（${name}：${ASPECT_GLOSS[name]}）` : ''}：`, text: x.text };
+}
+
 const SPARK = '星盤看你們很來電，八字看過日子的習慣、誰主導容易卡：談戀愛甜，住在一起才是真正的功課。';
 const SLOW = '星盤看個性差得多，八字卻是互相幫忙的組合：一開始不一定來電，越相處越覺得對方可靠，是「日久見真情」型。';
 
@@ -167,32 +190,49 @@ export function coupleReading({ astro, bazi = null, status = 'couple', names, wa
   else if (b !== null && a <= 1 && b >= 2) pattern = 'slow';
   const verdict = `老師看${A}和${B}這一對：${pattern === 'spark' ? SPARK : pattern === 'slow' ? SLOW : VERDICT[level]}`;
 
+  // 重點：每一點是「結論＋為什麼（哪個相位、八字哪一點）＋怎麼做」；細節（四項分數、算法）收起來
+  // 使用者回饋（2026-11-29）：以前「依據」只寫「星盤・情感默契最好：情緒很合拍…」，看不出為什麼
+  const points = [];
   const why = [];
   const remedies = [];
   const boosts = [];
   if (astro.mode === 'aspects') {
     const bands = [...astro.bands].sort((x, y) => y.score - x.score);
-    const top = bands[0];
-    if (top.score >= 60) {
-      why.push({ tone: 'good', text: `星盤・${THEME[top.id].name}最好：${THEME[top.id].strong}` });
-      if (top.score >= 70) boosts.push(THEME[top.id].use);
+    // 強項：60 分以上的前兩項；弱項：60 分以下的最後兩項
+    for (const t of bands.filter((x) => x.score >= 60).slice(0, 2)) {
+      points.push({ tone: 'good', claim: `${THEME[t.id].name}是你們的強項（${t.score} 分）`, because: withTheme(aspectReason(astro, t.id, true), THEME[t.id].strong), so: THEME[t.id].use });
     }
-    // 最弱的兩項（低於 60 才算弱）
     for (const w of bands.slice(-2).reverse().filter((x) => x.score < 60)) {
-      why.push({ tone: 'bad', text: `星盤・${THEME[w.id].name}比較弱：${THEME[w.id].weak}` });
+      points.push({ tone: 'bad', claim: `${THEME[w.id].name}要多經營（${w.score} 分）`, because: withTheme(aspectReason(astro, w.id, false), THEME[w.id].weak), so: THEME[w.id].fix.steps[0] });
       remedies.push(THEME[w.id].fix);
     }
+    why.push({ tone: 'info', text: `星盤四項分數（滿分 100，60 分以上算強）：${astro.bands.map((x) => `${THEME[x.id].name} ${x.score}`).join('、')}。算法：${astro.basis}。` });
   } else if (astro.story) {
     const steps = SIGN_ASPECTS.findIndex((x) => x.name === astro.story.aspect);
-    why.push({ tone: steps === 2 || steps === 4 ? 'good' : steps === 0 ? 'info' : 'bad', text: `太陽星座：${astro.story.summary}${astro.story.flavor}` });
-    if (QUICK_FIX[steps]) remedies.push(QUICK_FIX[steps]);
-    else boosts.push('星座相位順，相處起來輕鬆；把這份輕鬆拿來一起做新的事，感情才不會停在原地。');
+    const fix = QUICK_FIX[steps];
+    points.push({
+      tone: steps === 2 || steps === 4 ? 'good' : steps === 0 ? 'info' : 'bad',
+      claim: `太陽星座是${astro.story.aspect}（${astro.story.elements}）`,
+      because: `${astro.story.summary}${astro.story.flavor}`,
+      so: fix ? fix.steps[0] : '相處起來輕鬆：把這份輕鬆拿來一起做新的事，感情才不會停在原地。',
+    });
+    if (fix) remedies.push(fix);
+    // 快速配對只看太陽星座：老實說看得比較粗，告訴他怎麼看得更準
+    points.push({ tone: 'info', claim: '想看得更準：用「精準」配對', because: '快速配對只比兩個人的太陽星座，代表個性的大方向；精準配對會用兩張完整星盤的度數相位，再加上八字合婚。', so: '在名單填好兩個人的生日（知道出生時間更好），選「精準」重新配對。' });
   }
 
   if (bazi) {
     const { pair, a: ma, b: mb } = bazi;
-    why.push({ tone: pair.tone === 'good' ? 'good' : pair.tone === 'care' ? 'bad' : 'info', text: `八字合婚：${pair.label}。` });
-    for (const note of pair.notes.filter((x) => x.tone !== 'info').slice(0, 3)) why.push({ tone: note.tone, text: note.text });
+    const keyNotes = pair.notes.filter((x) => x.tone !== 'info').slice(0, 3);
+    const baziPoint = {
+      tone: pair.tone === 'good' ? 'good' : pair.tone === 'care' ? 'bad' : 'info',
+      claim: `八字合婚：${pair.label}`,
+      because: keyNotes.length ? keyNotes.map((x) => x.text.replace(/[。]$/, '')).join('；') + '。'
+        : `八字合婚看兩個人的日主（出生那天代表自己的字）：${ma.name}是${ma.dm}、${mb.name}是${mb.dm}，沒有明顯互相加分或卡住的地方。`,
+      so: '',
+    };
+    points.push(baziPoint);
+    for (const note of pair.notes.filter((x) => x.tone === 'info').slice(0, 2)) why.push({ tone: 'info', text: `八字合婚的細節：${note.text}` });
     // 通關：一方的日主五行剋另一方
     if (pair.bridge) {
       const [X, Y] = KE[ma.dm] === mb.dm ? [ma.dm, mb.dm] : [mb.dm, ma.dm];
@@ -225,6 +265,12 @@ export function coupleReading({ astro, bazi = null, status = 'couple', names, wa
       const giver = SHENG[ma.dm] === mb.dm ? ma.name : mb.name;
       boosts.push(`${giver}天生比較會照顧對方：被照顧的那方多說謝謝、也主動分擔，關係會更穩。`);
     }
+    // 八字那一點的做法：有化解就用第一步（完整的步驟在「怎麼化解」），沒有就用加分的做法
+    const baziFix = remedies.find((r) => /通關|生肖相沖|天剋地沖|相處容易累/.test(r.title));
+    // 通關、生肖相沖的第一步是民俗說法，第二步才是具體做的事；其他化解第一步就是做法
+    if (baziFix) baziPoint.so = baziFix.steps[/通關|生肖相沖/.test(baziFix.title) ? 1 : 0];
+    else if (boosts.length) baziPoint.so = boosts.shift();
+    else baziPoint.so = '一起出門、一起規劃的事多做，默契會越來越好。';
   }
 
   // 今年要多體諒誰（交往中、已婚才講：還在認識不用背對方的流年）
@@ -236,6 +282,7 @@ export function coupleReading({ astro, bazi = null, status = 'couple', names, wa
     levelLabel: LEVELS.find((x) => x.id === level).label,
     pattern,
     verdict,
+    points: points.slice(0, 6),
     why: why.slice(0, 6),
     remedies: remedies.slice(0, 4),
     boosts: boosts.slice(0, 3),

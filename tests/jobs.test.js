@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { JOB_GROUPS, NATURES, jobOf, jobFit, sanitizeCareer, careerPlan, careerMaster, changeTiming, recommendJobs, overallOf, MAX_TARGETS, TENURES, PRIORITIES, RUNWAYS, TRAIT_KEYS, fitPct, aiNoteOf } from '../js/core/jobs.js';
+import { lintMaster } from './helpers/copy-lint.js';
 import { NATURES as CAREER_NATURES, buildCareer, careerTimeline, TIMELINE_MODE } from '../js/core/career.js';
 import { EMERGING } from '../js/core/emerging.js';
 import { sanitizePerson } from '../js/core/records.js';
@@ -131,12 +132,24 @@ test('會計想轉 AI 工程師（跨很大）：先經過跳板工作（資料�
   // 沒填最在意的事、能撐多久：準備好再換；總評一段話講完天賦、現況、路線、時機
   assert.equal(r.path.id, 'prep');
   assert.equal(r.path.year, 2027);
-  const m = careerMaster(r, [{ label: '專業技術型', desc: '把一門技術做深。', edge: '專精、可靠', trap: '只顧技術' }]);
-  assert.match(m.verdict, /^老師看你：命理看天賦偏「專業技術型」/);
-  assert.match(m.verdict, /現在的「會計」綜合 \d+（命理適合度 \d+，要多花力氣）/);
-  assert.match(m.verdict, /建議：準備好再換到「AI 工程師」。2027 年是比較好的時機。/);
+  const m = careerMaster(r, [{ label: '專業技術型', desc: '把一門技術做深。', edge: '專精、可靠', trap: '只顧技術', sources: ['八字：正印格', '生命靈數 7'] }]);
+  // 斷語一句話；天賦、現況、路線、時機逐點講，原因寫在每一點底下
+  assert.equal(m.verdict, '老師看你的工作——建議：準備好再換到「AI 工程師」。2027 年是比較好的時機。');
   assert.equal(m.badge, '準備好再換');
-  assert.deepEqual(m.remedies.map((x) => x.title), ['建議路線：準備好再換到「AI 工程師」', '這幾年先別裸辭']);
+  assert.equal(m.points[0].claim, '天賦：專業技術型');
+  assert.match(m.points[0].because, /^八字：正印格、生命靈數 7都指向這一型。把一門技術做深。$/);
+  assert.match(careerMaster(r, [{ label: '專業技術型', desc: '把一門技術做深。', edge: '專精', trap: '', sources: ['八字：偏印格'] }]).points[0].because, /^八字：偏印格指向這一型/); // 只有一個依據不說「都」
+  const cur = m.points.find((p) => /^現在的「會計」：綜合 \d+$/.test(p.claim));
+  assert.equal(cur.tone, 'bad'); // 命理看要多花力氣
+  assert.match(cur.because, /^綜合分數由這幾項算出來：命理天賦 \d+.*；命理看是「要多花力氣」。$/);
+  const route = m.points.find((p) => p.claim === '建議路線：準備好再換到「AI 工程師」');
+  assert.match(route.because, /比現在的工作更適合你，但還沒準備好：先補能力/); // 沒填技能、證照：算不出準備度，只講方向
+  assert.equal(route.so, r.path.steps[0]);
+  const when = m.points.find((p) => p.claim === '2027 年是比較好的時機');
+  assert.match(when.so, /^正式離職排在 2027 年；.+ 年是要小心的年份，那幾年先別裸辭/);
+  // 「先別裸辭」已經寫在時機那一點的做法，化解只留完整的路線步驟
+  assert.deepEqual(m.remedies.map((x) => x.title), ['建議路線：準備好再換到「AI 工程師」']);
+  assert.deepEqual(lintMaster(m), []);
   assert.ok(m.remedies[0].steps.some((t) => /先到「.+」累積經驗/.test(t)), '跨很大要有跳板');
   assert.ok(m.combos.every((c) => Array.isArray(c.go) && c.go.length === 2));
 });
@@ -163,17 +176,24 @@ test('沒有想做的工作：留下往上走（衝的年份爭取升遷加薪�
   assert.equal(stay.path.id, 'stay');
   assert.equal(stay.path.year, 2027); // 2027 小順以上又有傷官（轉換）的訊號
   assert.ok(stay.path.steps.some((t) => /2027 年：衝的年份，爭取升遷、加薪/.test(t)));
-  assert.match(careerMaster(stay, []).verdict, /2027 年是衝的年份/);
+  const sm = careerMaster(stay, []);
+  assert.match(sm.verdict, /2027 年是衝的年份/);
+  assert.ok(sm.points.some((p) => p.claim === '2027 年是衝的年份'));
+  assert.deepEqual(lintMaster(sm), []);
   const none = careerPlan({ ranked: RANKED, ys: YS, years: YEARS });
   assert.equal(none.path, null);
-  assert.match(careerMaster(none, [{ label: '專業技術型', desc: '把一門技術做深。', edge: '專精', trap: '' }]).verdict, /先在上面填你的狀況/);
+  const nm = careerMaster(none, [{ label: '專業技術型', desc: '把一門技術做深。', edge: '專精', trap: '' }]);
+  assert.match(nm.verdict, /先在上面填你的狀況/);
+  assert.deepEqual(lintMaster(nm), []);
 });
 
 test('想換的沒有比現在適合：直說，路線是「先換環境，不急著換行」；想換的對你都要多花力氣：不說方向對', () => {
   const worse = careerPlan({ current: 'swe', targets: ['admin'], ranked: RANKED, ys: YS, years: YEARS, age: 36 });
   assert.ok(worse.notes.some((n) => n.tone === 'bad' && /換公司、換部門/.test(n.text)));
   assert.equal(worse.path.id, 'move');
-  assert.match(careerMaster(worse, []).verdict, /建議：先換環境，不急著換行/);
+  const wm = careerMaster(worse, []);
+  assert.match(wm.verdict, /建議：先換環境，不急著換行/);
+  assert.match(wm.points.find((p) => /^建議路線/.test(p.claim)).because, /綜合分數都沒有比現在的「軟體工程師」高出 5 分以上/);
   const both = careerPlan({ current: 'accountant', targets: ['admin'], ranked: RANKED, ys: YS, age: 36 });
   assert.ok(!both.notes.some((n) => /方向是對的/.test(n.text)), '兩個都不適合時，比現在稍好不等於方向對');
   assert.ok(both.notes.some((n) => /例行的部分容易被 AI 自動化/.test(n.text))); // 行政 AI 影響高
@@ -254,7 +274,8 @@ test('用實際的命盤跑一次：每一行都是真的文字', () => {
   assert.ok(tl.slice(0, 3).every((y) => y.detail && y.detail.doList.length));
   assert.ok(tl.every((y) => (y.mode === 'hold') === (y.level === '注意' || y.level === '小心')));
   const m = careerMaster(plan, r.natures);
-  const lines = [m.verdict, ...m.why.map((w) => w.text), ...m.remedies.flatMap((x) => [x.title, ...x.steps]), ...m.boosts,
+  assert.deepEqual(lintMaster(m), []);
+  const lines = [m.verdict, ...m.points.flatMap((p) => [p.claim, p.because, p.so]), ...m.why.map((w) => w.text), ...m.remedies.flatMap((x) => [x.title, ...x.steps]), ...m.boosts,
     ...plan.items.flatMap((it) => [...it.fit.why, ...it.plan, it.ai.note]), ...plan.recommend.flatMap((s) => s.fit.why)];
   for (const t of lines) assert.ok(typeof t === 'string' && t.length > 4 && !/undefined|null|NaN/.test(t), t);
 });

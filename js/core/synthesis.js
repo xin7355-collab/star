@@ -18,7 +18,13 @@ const TAG_ORDER = Object.keys(TAGS);
 const WEIGHT = { 血型: 0.5 };
 const weightOf = (systems) => systems.reduce((a, s) => a + (WEIGHT[s] ?? 1), 0);
 const LOVE_FATE = { low: '感情要主動經營，來得晚一點也沒關係', mid: '感情能自然發展，不用急', high: '異性緣好、機會多，選擇時多看人品' };
-const WEALTH = { pian: '偏財有緣：本業以外的投資、副業、獎金機會比一般人多，記得設停損、只用閒錢', zheng: '正財型：穩定收入加上長期理財最適合你，投機的勝率不高' };
+const FATE_CLAIM = { low: '緣分要主動經營', mid: '緣分能自然發展', high: '異性緣好、機會多' };
+// 下一步大運的方向（結論只講方向，前後兩步的好壞寫在「為什麼」）
+const NEXT_WORD = { good: '運勢轉順', bad: '要開始守', mixed: '運勢有起伏', neutral: '運勢轉平穩' };
+const WEALTH = {
+  pian: { claim: '財運：偏財有緣', meaning: '偏財是本業以外、看機會的錢（獎金、投資、副業），這類機會比一般人多。', so: '本業以外的機會可以留意，但要設停損、只用閒錢；細節看「人生專題」的財運。' },
+  zheng: { claim: '財運：正財型', meaning: '正財是穩定、可預期的錢（薪水、固定客戶），錢主要靠它慢慢累積。', so: '穩定收入加上長期理財最適合，投機的勝率不高；細節看「人生專題」的財運。' },
+};
 const TONE_WORD = { good: '順', bad: '辛苦', mixed: '好壞參半', neutral: '平穩' };
 
 /**
@@ -170,69 +176,144 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   }
   const nextYun = dec.find((d) => d.system === '八字' && d.next && year && d.next.startYear - year <= 3 && d.next.startYear > year && d.next.tone !== d.tone);
 
-  // ── 斷語：一段話講完（誰、適合做什麼、最大的功課、今年）
+  // ── 斷語：一句話（最明顯的特質、適合的工作、今年）；每一件事的原因和做法逐點寫在 points。
+  // 使用者回饋（2026-11-29）：以前斷語把依據的標籤串成一段、依據再講一次同一句，讀起來像在唸標題，
+  // 真正的原因要到依據裡才看得到。現在斷語只講結論，原因寫在每一點底下，依據只放細節。
   const yearLabel = year ? `${year} 年` : '今年';
-  const ev = (e) => `${e.systems.length} 個系統一致${e.check && e.check.verdict === 'hit' ? '、測驗也說中' : ''}`;
-  let verdict = `老師看${W}的整體命盤：`;
-  if (core.length) {
-    const evidence = !core[1] ? ev(core[0]) : ev(core[0]) === ev(core[1]) ? `各有 ${ev(core[0])}` : `${ev(core[0])}；${ev(core[1])}`;
-    verdict += `${W}最明顯的特質是「${core[0].label}」${core[1] ? `和「${core[1].label}」` : ''}（${evidence}）。`;
-  } else if (quizOnly.length) {
-    verdict += `各系統的說法很分散，沒有一個特質被兩個以上系統同時說到；${W}的測驗最明顯的是「${quizOnly.map((x) => x.label).join('」「')}」，先以測驗為準。`;
-  } else {
-    verdict += '各系統的說法很分散，沒有一個特質被兩個以上系統同時說到，不適合用一句話定型。';
-  }
+  const yearWord = YEAR_VERDICT[overall];
   const jobs = (careerTop.length ? careerTop : lead).map((e) => TRAIT_TEXT[e.tag].job);
-  const oneLine = lead.length ? `一句話：${W}適合${jobs.join('，或')}的工作；最大的功課是${TRAIT_TEXT[lead[0].tag].riskShort}。` : '';
-  let yearLine = `${yearLabel}${YEAR_VERDICT[overall]}`;
+  let verdict = `老師看${W}的整體命盤：`;
+  if (core.length) verdict += `${W}最明顯的是「${core[0].label}」${core[1] ? `和「${core[1].label}」` : ''}，適合${jobs.join('，或')}的工作；`;
+  else if (quizOnly.length) verdict += `各系統的說法很分散，先以測驗最明顯的「${quizOnly.map((x) => x.label).join('」「')}」為準；`;
+  else verdict += '各系統的說法很分散，不適合用一句話定型；';
+  verdict += `${yearLabel}${yearWord}。`;
+  // 存成圖卡用的短句（圖卡每行最多四行字，整段放不下）
+  const oneLine = lead.length ? `${W}適合${jobs.join('，或')}的工作；最大的功課是${TRAIT_TEXT[lead[0].tag].riskShort}。` : '';
+  let yearLine = `${yearLabel}${yearWord}`;
   if (hotBad.length) yearLine += `，最該花心思的是「${hotBad[0].theme}」（${hotBad[0].bad.map((x) => x.system).join('、')}都點名）`;
   else if (hotGood.length) yearLine += `，最有機會的是「${hotGood[0].theme}」（${hotGood[0].good.map((x) => x.system).join('、')}都指向）`;
   yearLine += '。';
-  verdict += oneLine + yearLine;
-  // 存成圖卡用的短句（圖卡每行最多四行字，整段斷語放不下）
-  const posterLines = [lead.length ? `最明顯：「${lead.map((e) => e.label).join('」「')}」` : '各系統說法分散', oneLine.replace(/^一句話：/, ''), yearLine].filter(Boolean);
+  const posterLines = [lead.length ? `最明顯：「${lead.map((e) => e.label).join('」「')}」` : '各系統說法分散', oneLine, yearLine].filter(Boolean);
 
-  // ── 為什麼這樣說：每一項只寫結論和依據
-  const why = [];
-  for (const e of core) why.push({ tone: 'good', text: `個性「${e.label}」：${sourcesText(e.sources)}，${e.systems.length} 個系統一致${e.check ? `；${checkText(e.check)}` : ''}。` });
-  for (const x of quizOnly) why.push({ tone: 'info', text: `測驗說你「${x.label}」：${x.detail}（命盤沒有一致的說法）。` });
+  // ── 重點：每一點是「結論＋為什麼（哪幾個系統、哪一項）＋怎麼做」
+  const points = [];
+  for (const e of core) {
+    points.push({
+      tone: 'good',
+      claim: `最明顯的特質：「${e.label}」`,
+      because: `${e.systems.length} 個系統各自算，都說到這一點：${sourcesText(e.sources)}${e.check ? `；${checkText(e.check)}` : ''}。好處是${TRAIT_TEXT[e.tag].edge.replace(/你/g, W)}。`,
+      so: `工作和任務挑「${TRAIT_TEXT[e.tag].job}」的，最容易做出成績。`,
+    });
+  }
+  for (const x of quizOnly) {
+    points.push({
+      tone: 'info',
+      claim: `測驗最明顯：「${x.label}」`,
+      because: `各系統的說法很分散，沒有一個特質被兩個以上系統同時說到；${W}的測驗在這一項分數很明顯（${x.detail}），所以先以測驗為準。`,
+      so: `工作和任務挑「${TRAIT_TEXT[x.tag].job}」的，最容易發揮。`,
+    });
+  }
   if (careerTop.length) {
-    const c = careerTop[0];
-    why.push({ tone: 'info', text: `事業：最多系統指向「${TAGS[c.tag].career}」（${c.systems.join('、')}）${careerTop[1] ? `；其次是「${TAGS[careerTop[1].tag].career}」（${careerTop[1].systems.join('、')}）` : ''}。具體職業和薪水看「工作與未來方向」。` });
+    const [c, c2] = careerTop;
+    points.push({
+      tone: 'info',
+      claim: `適合的工作方向：${TAGS[c.tag].career}`,
+      because: `${sourcesText(c.sources)}都指向這一類（${c.systems.length} 個系統一致）${c2 ? `；其次是「${TAGS[c2.tag].career}」（${c2.systems.join('、')}）` : ''}。`,
+      so: '具體的職業、真實薪資和準備度，看「工作與未來方向」。',
+    });
   } else {
-    why.push({ tone: 'info', text: '事業：各系統指的方向不一樣，沒有兩個以上系統一致的結論；可以做興趣測驗，或看「工作與未來方向」的綜合推薦。' });
+    points.push({
+      tone: 'info',
+      claim: '工作方向：各系統沒有一致的答案',
+      because: '每個系統指的工作類型都不一樣，沒有兩個以上系統說到同一類，所以這裡不下結論。',
+      so: quiz ? '看「工作與未來方向」的綜合推薦，它會把測驗一起算進去。' : '做「興趣與性格測驗」，或看「工作與未來方向」的綜合推薦。',
+    });
   }
-  if (wealth) why.push({ tone: 'info', text: `財運：${WEALTH[wealth.kind]}（${wealth.by.map((w) => `${w.system}${w.source}`).join('、')}）。` });
+  if (wealth) {
+    const w = WEALTH[wealth.kind];
+    points.push({ tone: 'info', claim: w.claim, because: `八字和紫微都這樣看（${wealth.by.map((x) => `${x.system}：${x.source}`).join('；')}）。${w.meaning}`, so: w.so });
+  }
   if (loveTop || fate) {
-    const parts = [];
-    if (loveTop) parts.push(`${TAGS[loveTop.tag].love}（${sourcesText(loveTop.sources, true)}）`);
-    if (fate) parts.push(`${LOVE_FATE[fate.level]}（${fate.by.map((f) => `${f.system}${f.source}`).join('、')}）`);
-    why.push({ tone: 'info', text: `感情：${parts.join('；')}。` });
+    const style = loveTop ? `「${TAGS[loveTop.tag].label}」` : '';
+    points.push({
+      tone: fate && fate.level === 'low' ? 'info' : 'good',
+      claim: style && fate ? `感情裡${style}，${FATE_CLAIM[fate.level]}` : style ? `感情裡${style}` : `感情：${FATE_CLAIM[fate.level]}`,
+      because: `${[loveTop && `愛的方式：${sourcesText(loveTop.sources)}都說到這一點`, fate && `緣分：${fate.by.map((f) => `${f.system}${f.source}`).join('、')}，兩邊說法一致`].filter(Boolean).join('；')}。`,
+      so: `${[loveTop && TAGS[loveTop.tag].love, fate && LOVE_FATE[fate.level]].filter(Boolean).join('；')}。兩個人合不合，用「占卜 → 配對」一起看。`,
+    });
   }
+  // 今年：哪幾個系統說順、說要小心；被兩個以上系統點名的事，連同各自的原因寫出來
+  const sysOf = (list) => [...new Set(list.map((x) => x.system))].join('、');
+  const evidOf = (list) => list.map((x) => (x.reason ? `${x.system}（${x.reason}）` : x.system)).join('、');
+  let yearPoint = null;
   if (sig.year.length) {
     const goods = toneSystems('good');
     const bads = toneSystems('bad');
     const mixed = toneSystems('mixed');
-    const tones = [goods.length && `說順的有${goods.join('、')}`, bads.length && `說要小心的有${bads.join('、')}`, mixed.length && `${mixed.join('、')}好壞參半`].filter(Boolean).join('；');
-    const lines = [];
-    for (const t of hotBad) lines.push(`要小心「${t.theme}」（${evid(t.bad)}）`);
-    for (const t of hotGood) lines.push(`有機會「${t.theme}」（${evid(t.good)}）`);
-    for (const t of hotFocus) lines.push(`「${t.theme}」有變數、要多留意（${evid(t.all)}）`);
-    why.push({ tone: overall === 'bad' ? 'bad' : overall === 'good' ? 'good' : 'info', text: `${yearLabel}：${YEAR_VERDICT[overall]}${tones ? `（${tones}）` : ''}。${lines.length ? `${lines.join('；')}。` : '各系統點名的事都不一樣，沒有一件被兩個以上系統同時提到。'}` });
+    const tones = [goods.length && `說順的有${goods.join('、')}`, bads.length && `說要小心的有${bads.join('、')}`, mixed.length && `${mixed.join('、')}說好壞參半`].filter(Boolean).join('；');
+    const named = [
+      ...hotBad.map((t) => `「${t.theme}」：${evidOf(t.bad)}都點名要小心`),
+      ...hotGood.map((t) => `「${t.theme}」：${evidOf(t.good)}都點名有機會`),
+      ...hotFocus.map((t) => `「${t.theme}」有變數：${sysOf(t.all)}都提到`),
+    ];
+    const useTheme = !hotBad.length && hotGood.length && THEME_USE[hotGood[0].theme] ? hotGood[0].theme : null;
+    yearPoint = {
+      tone: overall === 'bad' ? 'bad' : overall === 'good' ? 'good' : 'info',
+      claim: `${yearLabel}${yearWord}${hotBad.length ? `，最該花心思的是「${hotBad[0].theme}」` : hotGood.length ? `，最有機會的是「${hotGood[0].theme}」` : ''}`,
+      because: `${tones ? `各系統對這一年的看法：${tones}。` : ''}${named.length ? `${named.join('；')}。` : '各系統點名的事都不一樣，沒有一件被兩個以上系統同時提到。'}`,
+      so: hotBad.length && THEME_FIX[hotBad[0].theme] ? THEME_FIX[hotBad[0].theme][0] : useTheme ? THEME_USE[useTheme] : '照平常的步調就好；每個月的起伏看「時運」，逐年的細節看「人生時間軸」。',
+      useTheme,
+    };
+    points.push(yearPoint);
   }
-  if (decade) {
-    why.push({ tone: decade.tone === 'good' ? 'good' : 'bad', text: `這十年：${decade.by.map((d) => `${d.system}${d.source}`).join('、')}都說${TONE_WORD[decade.tone]}，${decade.tone === 'good' ? '想做的大事（創業、換跑道、置產）適合在這幾年做' : '以守成、累積實力為主，重大決定多想一步'}。` });
+  if (decade || nextYun) {
+    const parts = [];
+    const todo = [];
+    if (decade) {
+      parts.push(`${decade.by.map((d) => `${d.system}${d.source}`).join('、')}兩邊都說${TONE_WORD[decade.tone]}`);
+      todo.push(decade.tone === 'good' ? '想做的大事（創業、換跑道、置產）適合排在這幾年' : '以守成、累積實力為主，重大決定多想一步');
+    }
+    if (nextYun) {
+      const y = nextYun.next.startYear;
+      parts.push(`八字的大運是每 10 年換一次的運勢階段：現在這一步是「${TONE_WORD[nextYun.tone]}」，${y} 年起的${nextYun.next.source}是「${TONE_WORD[nextYun.next.tone]}」`);
+      todo.push(nextYun.next.tone === 'bad' ? `${y} 年前先存糧、打底：存好緊急預備金、把專業做穩` : nextYun.next.tone === 'good' ? `${y} 年起運勢轉好：現在先準備，機會來了接得住` : `${y} 年前把手上的事收好尾，換運時從容一點`);
+    }
+    const dp = {
+      tone: decade ? (decade.tone === 'good' ? 'good' : 'bad') : nextYun.next.tone === 'bad' ? 'bad' : nextYun.next.tone === 'good' ? 'good' : 'info',
+      claim: decade ? `這十年${decade.tone === 'good' ? '整體順' : '以守為主'}${nextYun ? `，${nextYun.next.startYear} 年起換運` : ''}` : `${nextYun.next.startYear} 年起換大運，${NEXT_WORD[nextYun.next.tone] || '運勢有變化'}`,
+      because: `${parts.join('；')}。`,
+      so: `${todo.join('；')}。`,
+    };
+    // 最多 6 點：放不下時併進今年那一點（同樣是「時機」）
+    if (points.length < 6 || !yearPoint) points.push(dp);
+    else { yearPoint.because += `另外，${dp.because}`; yearPoint.so += `${/[。！？]$/.test(yearPoint.so) ? '' : '。'}${dp.so}`; }
   }
-  if (nextYun) why.push({ tone: 'info', text: `${nextYun.next.startYear} 年起換${nextYun.next.source}（八字）：從「${TONE_WORD[nextYun.tone]}」轉為「${TONE_WORD[nextYun.next.tone]}」，提早準備。` });
+
+  // ── 細節（收起來）：今年只有一個系統提到的事和原因；被兩個以上系統點名的已經寫在重點裡
+  const hot = new Set([...hotBad, ...hotGood, ...hotFocus].map((t) => t.theme));
+  const why = [];
+  for (const s of sig.year) {
+    const seen = new Set();
+    const parts = [];
+    const add = (t, word) => {
+      if (hot.has(t) || seen.has(t)) return;
+      seen.add(t);
+      parts.push(`${t}${word}${s.reasons && s.reasons[t] ? `（${s.reasons[t]}）` : ''}`);
+    };
+    for (const t of s.good) add(t, s.bad.includes(t) ? '有變數' : '有機會');
+    for (const t of s.bad) add(t, '要小心');
+    for (const t of s.focus) add(t, '有變數');
+    if (parts.length) why.push({ tone: s.tone === 'good' ? 'good' : s.tone === 'bad' ? 'bad' : 'info', text: `${yearLabel}只有${s.system}提到：${parts.join('、')}。` });
+  }
 
   // ── 化解：最大的盲點、今年最該小心的事
   const remedies = [];
   for (const e of lead.slice(0, 2)) remedies.push({ title: `盲點：${TRAIT_TEXT[e.tag].riskShort}`, steps: [`${TRAIT_TEXT[e.tag].risk}。`, ...TRAIT_TEXT[e.tag].fix] });
   if (hotBad.length) remedies.push({ title: `${yearLabel}要小心：${hotBad[0].theme}`, steps: THEME_FIX[hotBad[0].theme] || [] });
+  // 加分：重點裡沒用到的「今年有機會」主題（第一個已經寫在今年那一點的做法裡）
   const boosts = [];
-  for (const e of lead) boosts.push(`「${e.label}」：${TRAIT_TEXT[e.tag].edge}。用在${TRAIT_TEXT[e.tag].job}的地方，最容易做出成績。`);
-  for (const t of hotGood) if (THEME_USE[t.theme]) boosts.push(`${yearLabel}${THEME_USE[t.theme]}`);
-  if (decade && decade.tone === 'good') boosts.push('這十年兩個系統都說順：把握時間做長期的布局。');
+  for (const t of hotGood) if (THEME_USE[t.theme] && (!yearPoint || t.theme !== yearPoint.useTheme)) boosts.push(`${yearLabel}${THEME_USE[t.theme]}`);
+  if (yearPoint) delete yearPoint.useTheme;
 
   // 只有一個系統說的（沒寫進結論），列出來參考
   const singles = traits.filter((e) => e.weight < 2).sort(byStrength((e) => e.weight))
@@ -245,6 +326,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     notes,
     badge: core.length ? { text: `核心：${core[0].label.split('、')[0]}`, cls: 'good' } : { text: '說法分散', cls: 'alt' },
     verdict,
+    points,
     why,
     remedies: remedies.slice(0, 3),
     boosts,

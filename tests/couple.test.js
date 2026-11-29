@@ -8,6 +8,9 @@ import { personalDirections } from '../js/core/fengshui.js';
 import { memberOf, pairOf, familyOverview, BRIDGE } from '../js/core/family.js';
 import { coupleReading, sharedDays, STATUSES, RED_FLAGS, LEVELS } from '../js/core/couple.js';
 import { chooseDays } from '../js/core/timing.js';
+import { scorePair, relationStory } from '../js/core/synastry.js';
+import { buildNatal } from '../js/core/natal.js';
+import { lintMaster } from './helpers/copy-lint.js';
 
 const TODAY = { y: 2026, m: 11, d: 24 };
 const at = (date, time) => ({ date, time, lat: 25.04, lon: 121.5, tz: 'Asia/Taipei' });
@@ -53,12 +56,15 @@ test('星盤和八字都好 → 斷語是好組合；星盤好、八字容易摩
   assert.match(hard.verdict, /不會叫你們分開/);
 });
 
-test('弱的星盤項目逐項給化解（最弱的兩項，低於 60 才算）；強的項目給「怎麼用」', () => {
+test('星盤逐點講：強項（60 分以上的前兩項）附怎麼用、弱項（最弱的兩項，低於 60 才算）附化解；四項分數放細節', () => {
   const r = coupleReading({ astro: astro(62, bands(52, 78, 61, 48)), status: 'couple', names: ['A', 'B'] });
+  assert.deepEqual(r.points.map((p) => p.claim), ['吸引力是你們的強項（78 分）', '溝通理解是你們的強項（61 分）', '長久穩定要多經營（48 分）', '情感默契要多經營（52 分）']);
+  assert.match(r.points[0].so, /吸引力是天生的優勢/);
+  assert.equal(r.points[2].tone, 'bad');
+  assert.equal(r.points[2].so, r.remedies[0].steps[0]); // 做法的第一步；完整三步在化解
   assert.deepEqual(r.remedies.map((x) => x.title), ['化解：長期壓力大', '化解：情緒不同步']);
   for (const x of r.remedies) assert.ok(x.steps.length >= 3);
-  assert.ok(r.boosts.some((t) => /吸引力是天生的優勢/.test(t)));
-  assert.ok(r.why.some((w) => w.tone === 'good' && /吸引力最好/.test(w.text)));
+  assert.match(r.why[0].text, /^星盤四項分數（滿分 100，60 分以上算強）：情感默契 52、吸引力 78、溝通理解 61、長久穩定 48/);
 });
 
 test('八字合婚的化解：通關五行（家裡擺什麼、一起做什麼）、生肖六沖的民俗化解（雙方的六合生肖）', () => {
@@ -80,7 +86,9 @@ test('只有太陽星座（快速配對）：照星座相位給化解，四分�
   assert.equal(r.remedies[0].title, '化解：情緒不同步');
   const trine = coupleReading({ astro: { total: 90, label: '', bands: [], story: { aspect: '三分相', summary: '三分相。', flavor: '' } }, status: 'dating', names: ['A', 'B'] });
   assert.equal(trine.remedies.length, 0);
-  assert.ok(trine.boosts.length >= 1);
+  assert.match(trine.points[0].so, /一起做新的事/);
+  // 只看太陽星座看得比較粗：老實說，並告訴他怎麼看得更準
+  assert.equal(trine.points[1].claim, '想看得更準：用「精準」配對');
 });
 
 test('依關係狀態給不同的下一步：還在認識問「要不要繼續」（三件事）、交往中談婚前五件事、已婚不談分談經營（附家庭教育專線）', () => {
@@ -137,4 +145,19 @@ test('兩個人都順的日子：兩人都沒被排除、分數都至少 60，�
   const fake = (iso, score, marks = []) => ({ iso, label: iso, score, marks, reasons: [{ tone: 'good', text: '宜' }], ganzhi: '' });
   const s = sharedDays([fake('d1', 90), fake('d2', 80), fake('d3', 95, ['歲破'])], [fake('d1', 50), fake('d2', 70), fake('d3', 90)]);
   assert.deepEqual(s.map((d) => d.iso), ['d2']);
+});
+
+test('文案檢查：真的星盤合盤（度數相位）＋八字合婚、只有太陽星座的快速配對，斷語一句話、每一點都有原因和做法', () => {
+  const natal = (date, time) => buildNatal({ date, time, tz: 'Asia/Taipei', place: { lat: 25.04, lon: 121.5 }, fold: null });
+  const a = { name: '小明', natal: natal({ y: 1990, m: 8, d: 15 }, { h: 6, mi: 20 }) };
+  const b = { name: '小美', natal: natal({ y: 1962, m: 11, d: 20 }, null) };
+  for (const status of ['dating', 'couple', 'married']) {
+    const r = coupleReading({ astro: scorePair(a, b), bazi: baziOf(ME, MOM), status, names: ['小明', '小美'] });
+    assert.deepEqual(lintMaster(r), [], status);
+    // 原因寫的是兩張星盤上實際的相位（誰的哪顆星、什麼角度）
+    assert.ok(r.points.filter((p) => /要多經營|強項/.test(p.claim)).every((p) => /星盤上最關鍵的是「小明的|小美的|幾乎沒有/.test(p.because)));
+    assert.ok(r.points.some((p) => /^八字合婚：/.test(p.claim) && p.so));
+  }
+  const quick = coupleReading({ astro: { total: 70, label: '', bands: [], story: relationStory(0, 4) }, status: 'dating', names: ['A', 'B'] });
+  assert.deepEqual(lintMaster(quick), []);
 });

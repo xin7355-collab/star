@@ -68,7 +68,9 @@ export const PERSONAL_YEAR_SIGNAL = {
 };
 
 /** 今年整體 */
-export const YEAR_VERDICT = { good: '整體偏順', bad: '整體要穩著走', mixed: '好壞參半' };
+// calm：各系統的訊號都不明顯（例如不知道出生時間、只剩一兩個系統說「好壞參半」）。
+// 以前少了這一項，不知道出生時間的人綜合解讀會出現「2026 年undefined」（2026-11-29 文案稽核抓到）
+export const YEAR_VERDICT = { good: '整體偏順', bad: '整體要穩著走', mixed: '好壞參半', calm: '整體平穩，沒有明顯的起伏' };
 
 /** 今年要小心的主題：兩步做得到的做法 */
 export const THEME_FIX = {

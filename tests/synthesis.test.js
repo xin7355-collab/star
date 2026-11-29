@@ -11,6 +11,7 @@ import { computeMaya } from '../js/core/maya.js';
 import { TRAIT_TEXT, THEMES, THEME_FIX, THEME_USE, PALACE_THEME, PILLAR_THEME, SHISHEN_YEAR, PERSONAL_YEAR_SIGNAL, GEJU_TAGS, RIASEC_TAG, TENSIONS } from '../js/core/synthesis-texts.js';
 import { TAGS } from '../js/core/reading-texts.js';
 import { GEJU_INFO } from '../js/core/geju.js';
+import { lintMaster } from './helpers/copy-lint.js';
 
 const INPUT = { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
 const TODAY = { y: 2026, m: 11, d: 28 };
@@ -19,7 +20,7 @@ const quizOf = (big5, riasec = {}) => ({ v: 1, big5: { E: 50, A: 50, C: 50, S: 5
 const empty = { year: [], career: [], loveStyle: [], loveFate: [], wealth: [], decade: [] };
 /** 只用指定的「各系統說了什麼」和訊號組一份解讀（測規則用，不必排真的盤） */
 const fake = (said, signals = {}) => ({ said, signals: { ...empty, ...signals } });
-const texts = (m) => [m.verdict, ...m.why.map((w) => w.text), ...m.remedies.flatMap((r) => [r.title, ...r.steps]), ...m.boosts, ...m.conflicts, ...m.singles.map((x) => x.text), ...m.posterLines];
+const texts = (m) => [m.verdict, ...m.points.flatMap((p) => [p.claim, p.because, p.so]), ...m.why.map((w) => w.text), ...m.remedies.flatMap((r) => [r.title, ...r.steps]), ...m.boosts, ...m.conflicts, ...m.singles.map((x) => x.text), ...m.posterLines];
 
 test('文字表齊全：13 個特質都有長處、盲點、兩步做法；主題都有化解和用法；對照表只對到存在的特質、主題、格局', () => {
   assert.deepEqual(Object.keys(TRAIT_TEXT).sort(), Object.keys(TAGS).sort());
@@ -64,15 +65,25 @@ test('綜合解讀的訊號：「幾個系統」算的是系統不是句子；�
   assert.equal(noGender.signals.loveFate.length, 0);
 });
 
-test('完整的盤：斷語講特質（幾個系統一致）、一句話（適合的工作、最大的功課）、今年；每個結論都附依據，沒有任何空值', () => {
+test('完整的盤：斷語一句話（特質、適合的工作、今年）；重點逐點寫結論、為什麼（哪幾個系統、哪一項）、怎麼做；沒有任何空值', () => {
   const m = synthesize(full(), { year: 2026 });
-  assert.match(m.verdict, /^老師看你的整體命盤：你最明顯的特質是「愛思考、會分析」和「會照顧人、重家庭」（各有 3 個系統一致）。一句話：你適合/);
-  assert.match(m.verdict, /2026 年整體偏順，最有機會的是「錢」（八字、紫微都指向）。$/);
+  assert.equal(m.verdict, '老師看你的整體命盤：你最明顯的是「愛思考、會分析」和「會照顧人、重家庭」，適合動腦分析、規劃，或照顧、幫助人的工作；2026 年整體偏順。');
   assert.deepEqual(m.core, ['analytic', 'caring']);
-  assert.match(m.why[0].text, /^個性「愛思考、會分析」：占星（上升處女座）、八字（日主壬水）、紫微（命宮天機），3 個系統一致。$/);
-  assert.ok(m.why.some((w) => /^事業：最多系統指向「研究、分析、技術、規劃類工作」/.test(w.text)));
-  assert.ok(m.why.some((w) => /^財運：正財型/.test(w.text)));
-  assert.ok(m.why.some((w) => /^2028 年起換大運戊子（八字）：從「好壞參半」轉為「辛苦」/.test(w.text)));
+  // 原因寫在每一點底下：不用再到依據裡找（使用者回饋：「感覺在唸標題，還要看依據裡面才會講」）
+  assert.equal(m.points[0].claim, '最明顯的特質：「愛思考、會分析」');
+  assert.match(m.points[0].because, /^3 個系統各自算，都說到這一點：占星（上升處女座）、八字（日主壬水）、紫微（命宮天機）。好處是看得透、會抓重點/);
+  assert.match(m.points[0].so, /挑「動腦分析、規劃」的/);
+  assert.ok(m.points.some((p) => p.claim === '適合的工作方向：研究、分析、技術、規劃類工作' && /偏印格/.test(p.because)));
+  assert.ok(m.points.some((p) => p.claim === '財運：正財型' && /八字和紫微都這樣看/.test(p.because)));
+  const yp = m.points.find((p) => /^2026 年/.test(p.claim));
+  assert.equal(yp.claim, '2026 年整體偏順，最有機會的是「錢」');
+  assert.match(yp.because, /「錢」：八字（丙午是偏財年）、紫微（流年化祿在財帛）都點名有機會/);
+  // 最多 6 點：換大運的提醒併進今年那一點
+  assert.ok(m.points.length <= 6);
+  assert.match(yp.because, /2028 年起的大運戊子是「辛苦」/);
+  // 細節只放只有一個系統提到的事，不重複重點
+  assert.ok(m.why.every((w) => /^2026 年只有.+提到：/.test(w.text)));
+  assert.deepEqual(lintMaster(m), []);
   assert.deepEqual(m.remedies.map((r) => r.title), ['盲點：想太多、做太慢', '盲點：顧別人、忘了自己']);
   assert.deepEqual(m.year, { overall: 'good', hotBad: [], hotGood: ['錢'], focus: ['家庭'] });
   for (const t of texts(m)) assert.ok(t && !/undefined|null|NaN/.test(t), t);
@@ -110,17 +121,18 @@ test('測驗當裁判：命盤說有、測驗說不像的特質不寫成你的�
   const quiz = quizOf({ O: 20, A: 75 }, { I: 15, S: 70 });
   const m = synthesize(fake(said, { career: [{ system: '八字', source: '八字：偏印格', tags: ['analytic', 'independent'] }] }), { year: 2026, quiz });
   assert.deepEqual(m.core, ['caring']);
-  assert.match(m.verdict, /「會照顧人、重家庭」（2 個系統一致、測驗也說中）/);
+  assert.match(m.verdict, /最明顯的是「會照顧人、重家庭」/);
+  assert.match(m.points[0].because, /^2 個系統各自算.+；測驗也說中/);
   assert.ok(m.conflicts.some((t) => /命盤說你「愛思考、會分析」（占星、紫微），測驗不像（研究型 15、開放性 20）/.test(t)));
   // 事業：分析型有三個系統，但測驗說不像，不拿來當結論
-  assert.ok(!m.why.some((w) => /研究、分析、技術/.test(w.text)));
-  assert.ok(m.why.some((w) => /^事業：最多系統指向「教育、醫療、照顧/.test(w.text)));
+  assert.ok(!m.points.some((p) => /研究、分析、技術/.test(p.claim)));
+  assert.ok(m.points.some((p) => /^適合的工作方向：教育、醫療、照顧/.test(p.claim)));
 });
 
 test('命盤沒有一致的特質：有測驗就先用測驗最明顯的兩項（標明是測驗說的）', () => {
   const m = synthesize(fake([{ system: '占星', source: '占星：太陽牡羊座', tags: ['lead', 'adventurous'] }]), { year: 2026, quiz: quizOf({ C: 90, S: 85 }, { C: 80 }) });
-  assert.match(m.verdict, /測驗最明顯的是「穩重踏實」「自律負責、守規矩」，先以測驗為準/);
-  assert.ok(m.why.some((w) => /^測驗說你「穩重踏實」/.test(w.text)));
+  assert.match(m.verdict, /先以測驗最明顯的「穩重踏實」「自律負責、守規矩」為準/);
+  assert.ok(m.points.some((p) => p.claim === '測驗最明顯：「穩重踏實」' && /沒有一個特質被兩個以上系統同時說到/.test(p.because)));
 });
 
 test('方向相反的特質兩邊都有人說：照實講；有測驗就看測驗偏哪邊，另一邊不寫成你的特質', () => {
@@ -151,15 +163,21 @@ test('今年：兩個以上系統點名同一件事才是重點；同一個系�
   }), { year: 2027 });
   assert.equal(m.year.overall, 'bad');
   assert.deepEqual(m.year.hotBad, ['工作']);
-  assert.match(m.verdict, /2027 年整體要穩著走，最該花心思的是「工作」（八字、紫微都點名）。/);
+  assert.match(m.verdict, /2027 年整體要穩著走。$/);
+  const yp = m.points.find((p) => /^2027 年/.test(p.claim));
+  assert.equal(yp.tone, 'bad');
+  assert.equal(yp.claim, '2027 年整體要穩著走，最該花心思的是「工作」');
+  assert.match(yp.because, /「工作」：八字（八字點名工作）、紫微（紫微點名工作）都點名要小心/);
+  assert.equal(yp.so, THEME_FIX.工作[0]);
   assert.deepEqual(m.remedies.map((r) => r.title), ['2027 年要小心：工作']);
   assert.deepEqual(m.remedies[0].steps, THEME_FIX.工作);
-  assert.ok(m.why.some((w) => w.tone === 'bad' && /要小心「工作」（八字：八字點名工作；紫微：紫微點名工作）/.test(w.text)));
+  // 只有一個系統點名的（八字的變動）放在細節
+  assert.ok(m.why.some((w) => /^2027 年只有八字提到：變動要小心（八字點名變動）/.test(w.text)));
   const mixed = synthesize(fake([], { year: [sig('八字', 'good', ['感情'], ['感情']), sig('紫微', 'neutral', [], ['人際'])] }), { year: 2027 });
   assert.deepEqual(mixed.year.hotBad, []);
   assert.deepEqual(mixed.year.focus, []);
   assert.equal(mixed.year.overall, 'calm');
-  assert.ok(mixed.why.some((w) => /沒有一件被兩個以上系統同時提到/.test(w.text)));
+  assert.ok(mixed.points.some((p) => /沒有一件被兩個以上系統同時提到/.test(p.because)));
 });
 
 test('財運、感情緣分、這十年：兩個系統一致才下結論，相反就列在「說法不一致」', () => {
@@ -168,19 +186,49 @@ test('財運、感情緣分、這十年：兩個系統一致才下結論，相�
     loveFate: [{ system: '八字', level: 'low', source: '財星不明顯' }, { system: '紫微', level: 'low', source: '夫妻宮三方四正偏辛苦' }],
     decade: [{ system: '八字', tone: 'good', source: '大運甲子（2020–2029）' }, { system: '紫微', tone: 'good', source: '官祿大限（35–44 歲）' }],
   }), { year: 2026 });
-  assert.ok(agree.why.some((w) => /^財運：偏財有緣/.test(w.text)));
-  assert.ok(agree.why.some((w) => /^感情：感情要主動經營/.test(w.text)));
-  assert.ok(agree.why.some((w) => /^這十年：八字大運甲子（2020–2029）、紫微官祿大限（35–44 歲）都說順/.test(w.text)));
+  assert.ok(agree.points.some((p) => p.claim === '財運：偏財有緣' && /八字：偏財星 2 個；紫微：財帛宮偏財型/.test(p.because)));
+  assert.ok(agree.points.some((p) => p.claim === '感情：緣分要主動經營' && /八字財星不明顯、紫微夫妻宮三方四正偏辛苦，兩邊說法一致/.test(p.because)));
+  assert.ok(agree.points.some((p) => p.claim === '這十年整體順' && /八字大運甲子（2020–2029）、紫微官祿大限（35–44 歲）兩邊都說順/.test(p.because)));
   const clash = synthesize(fake([], {
     wealth: [{ system: '八字', kind: 'pian', source: '偏財星 2 個' }, { system: '紫微', kind: 'zheng', source: '財帛宮正財型' }],
     loveFate: [{ system: '八字', level: 'low', source: '財星不明顯' }, { system: '紫微', level: 'high', source: '夫妻宮三方四正偏吉' }],
     decade: [{ system: '八字', tone: 'good', source: '大運甲子' }, { system: '紫微', tone: 'bad', source: '官祿大限' }],
   }), { year: 2026 });
-  assert.ok(!clash.why.some((w) => /^財運|^感情|^這十年/.test(w.text)));
+  assert.ok(!clash.points.some((p) => /^財運|^感情|^這十年/.test(p.claim)));
   assert.equal(clash.conflicts.length, 3);
   assert.ok(clash.conflicts.some((t) => /^財運：八字看是偏財.*紫微看是正財/.test(t)));
   // 一個說好、一個平平：不下結論，也不算互相矛盾
   const quiet = synthesize(fake([], { decade: [{ system: '八字', tone: 'good', source: '大運甲子' }, { system: '紫微', tone: 'neutral', source: '官祿大限' }] }), { year: 2026 });
-  assert.ok(!quiet.why.some((w) => /^這十年/.test(w.text)));
+  assert.ok(!quiet.points.some((p) => /^這十年/.test(p.claim)));
   assert.equal(quiet.conflicts.length, 0);
+});
+
+test('不知道出生時間：今年各系統的訊號都不明顯時寫「整體平穩」，不會出現 undefined（2026-11-29 文案稽核抓到）', () => {
+  // 1958-03-09 不知道時間：沒有紫微、上升，今年只剩生命靈數說「好壞參半」→ 整體是 calm；以前 YEAR_VERDICT 少了 calm
+  const D = { date: { y: 1958, m: 3, d: 9 }, time: null, tz: 'Asia/Taipei', place: null, fold: null };
+  const r = buildReading({ natal: buildNatal(D), bazi: buildBazi(D, { gender: '男', today: TODAY }), birth: D.date, maya: computeMaya(D.date), today: TODAY, gender: '男', bloodType: 'B' });
+  const m = synthesize(r, { year: 2026, name: '爸爸' });
+  assert.equal(m.year.overall, 'calm');
+  assert.match(m.verdict, /2026 年整體平穩，沒有明顯的起伏。$/);
+  assert.ok(m.points.some((p) => p.claim === '2026 年整體平穩，沒有明顯的起伏'));
+  for (const t of texts(m)) assert.doesNotMatch(t, /undefined|null|NaN/, t);
+  // 看別人的盤：好處的句子用名字，不是「你」
+  assert.ok(m.points.filter((p) => /^最明顯的特質/.test(p.claim)).every((p) => !/你/.test(p.because)));
+});
+
+test('文案檢查：三種常見的盤（有時間的男生、有時間的女生、不知道時間的長輩）斷語一句話、每一點都有原因、細節不重複重點', () => {
+  const T = { y: 2026, m: 11, d: 29 };
+  const cases = [
+    [{ date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null }, '男'],
+    [{ date: { y: 1985, m: 1, d: 1 }, time: { h: 10, mi: 0 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null }, '女'],
+    [{ date: { y: 1958, m: 3, d: 9 }, time: null, tz: 'Asia/Taipei', place: null, fold: null }, '男'],
+  ];
+  for (const [I, g] of cases) {
+    const r = buildReading({ natal: buildNatal(I), bazi: buildBazi(I, { gender: g, today: T }), ziwei: I.time ? buildZiwei(I, { gender: g, at: T }) : null, birth: I.date, maya: computeMaya(I.date), today: T, gender: g, bloodType: 'A' });
+    for (const quiz of [null, quizOf({ C: 85, A: 70 }, { I: 80, S: 65 })]) {
+      const m = synthesize(r, { year: 2026, quiz });
+      assert.deepEqual(lintMaster(m), [], `${I.date.y}-${I.date.m}-${I.date.d}${quiz ? '（有測驗）' : ''}`);
+      assert.ok(m.points.length >= 3 && m.points.length <= 6);
+    }
+  }
 });
