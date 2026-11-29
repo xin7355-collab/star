@@ -716,7 +716,6 @@ export function mountDestiny(root, ctx) {
             muts.length ? h('span', { class: 'pal-map-mg' }, muts.map((m) => h('span', { class: `mg ${MUTAGEN_CLASS[m]}`, text: m.slice(1) }))) : null);
           }),
           h('div', { class: 'pal-map-center', 'aria-hidden': 'true' }, h('b', { text: '12 宮' }), h('span', { text: '每一宮管人生的一件事；點一宮看放大說明' })))),
-      h('p', { class: 'hint', text: '格子的字太小：點任一宮，下面會放大說明這一宮管什麼、有哪些星、化祿化忌在不在這裡。' }),
       grid,
       h('div', { class: 'legend small' }, h('span', { class: 'mg mg-lu', text: '祿' }), ' 化祿 ', h('span', { class: 'mg mg-quan', text: '權' }), ' 化權 ', h('span', { class: 'mg mg-ke', text: '科' }), ' 化科 ', h('span', { class: 'mg mg-ji', text: '忌' }), ' 化忌・', h('span', { class: 'legend-box decadal' }), ' 目前大限・', h('span', { class: 'legend-box yearly' }), ' 今年流年'),
       hs ? h('p', { class: 'small', text: `今年流年四化：${hs.yearlyMutagen.map((s, i) => `${s}化${'祿權科忌'[i]}`).join('、')}` }) : null,

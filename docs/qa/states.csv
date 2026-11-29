@@ -396,10 +396,18 @@ AR 星空,data_view,long_content,DONE,code:css/app.css .ar-list-items 最多 28v
 老師解盤重點,data_view,populated,DONE,e2e:人生專題：財運逐點講（結論＋為什麼＋怎麼做）、看不懂的名詞有白話、8 種賺錢方式比一比、未來 10 年；切換專題會記住；從綜合解讀連得過來；不連外,每一點都有為什麼和怎麼做
 老師解盤重點,data_view,long_content,DONE,npm run qa:design（long-reading、long-topics：重點全部展開、長名字）,
 老師解盤重點,data_view,empty,DONE,code:js/ui/master.js 沒有重點時沿用舊的依據清單,
-看不懂的名詞,control,default,DONE,e2e:人生專題：財運逐點講（結論＋為什麼＋怎麼做）、看不懂的名詞有白話、8 種賺錢方式比一比、未來 10 年；切換專題會記住；從綜合解讀連得過來；不連外,每張卡固定在標題下面、預設收起
+看不懂的名詞,control,default,DONE,e2e:找東西更快：每頁的「跳到」標籤、往上滑才出現的回到頂端、名詞白話只在講解型的卡；命盤工具格（第一次打開展開、分三組、點了切換並收起）、紫微 12 宮大字地圖、八字十神關係圖,講解型的卡在標題右邊的「名詞白話」按鈕（沒有標題的卡放最下面）、預設收起；表單、工具選單、今日分數卡不放
 看不懂的名詞,control,focus_visible,DONE,npm run qa:design（134 張快照，鍵盤 Tab 走得到、焦點看得到）,
 看不懂的名詞,data_view,empty,NA,,這張卡沒有用到術語就不出現
 文案,data_view,populated,DONE,code:scripts/copy-audit.mjs（npm run qa:copy：315 張卡沒有唸標題、重複、術語沒白話、壞掉的字）,
 匯入牌圖指定,form,default,DONE,e2e:塔羅：自訂牌組（檔名認牌、對不到的看縮圖指定是哪張牌、逐張換圖、牌背、改回內建、匯出 zip、移除）,檔名對不到的照片（相簿的 IMG_1234）依檔名順序預設、每張可改
 匯入牌圖指定,form,validation_error,DONE,code:js/views/tarot.js 同一張牌選兩次時提示是哪一張、套用按鈕停用,
 匯入牌圖指定,data_view,loading,DONE,code:js/views/tarot.js「準備預覽 i／n…」一次縮一張,
+命盤工具格,control,default,DONE,e2e:找東西更快：每頁的「跳到」標籤、往上滑才出現的回到頂端、名詞白話只在講解型的卡；命盤工具格（第一次打開展開、分三組、點了切換並收起）、紫微 12 宮大字地圖、八字十神關係圖,第一次打開展開；15 個工具分整體看、生活應用、單一系統；目前的工具標出來（aria-current）；選過一次就收起
+命盤工具格,control,focus_visible,DONE,npm run qa:design（鍵盤 Tab 走得到、焦點看得到）,
+跳到標籤,control,default,DONE,e2e:找東西更快：每頁的「跳到」標籤、往上滑才出現的回到頂端、名詞白話只在講解型的卡；命盤工具格（第一次打開展開、分三組、點了切換並收起）、紫微 12 宮大字地圖、八字十神關係圖,一頁 3 張以上有標題的卡才出現；點了捲到那張卡、焦點移到標題
+跳到標籤,data_view,empty,NA,,卡片少於 3 張不出現
+回到頂端,control,default,DONE,e2e:找東西更快：每頁的「跳到」標籤、往上滑才出現的回到頂端、名詞白話只在講解型的卡；命盤工具格（第一次打開展開、分三組、點了切換並收起）、紫微 12 宮大字地圖、八字十神關係圖,滑超過兩屏而且往上滑才出現，往下滑收起（不擋字）；頁面底部多留按鈕高度
+紫微宮位地圖,control,default,DONE,e2e:找東西更快：每頁的「跳到」標籤、往上滑才出現的回到頂端、名詞白話只在講解型的卡；命盤工具格（第一次打開展開、分三組、點了切換並收起）、紫微 12 宮大字地圖、八字十神關係圖,點任一宮捲到下面的放大說明；有化祿、化忌的宮標出來
+十神關係圖,data_view,populated,DONE,e2e:找東西更快：每頁的「跳到」標籤、往上滑才出現的回到頂端、名詞白話只在講解型的卡；命盤工具格（第一次打開展開、分三組、點了切換並收起）、紫微 12 宮大字地圖、八字十神關係圖；tests/shishen-chart.test.js,圖的內容寫在 aria-label；喜用、忌神除了框線顏色也寫字
+十神關係圖,data_view,error,DONE,code:js/ui/shishen-chart.js 八字排不出來回傳 null、整張卡不顯示,

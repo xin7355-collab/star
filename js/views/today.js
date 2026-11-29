@@ -142,14 +142,15 @@ export function mountToday(root, ctx) {
     const sign = data.signIndex !== null ? SIGNS[data.signIndex] : null;
     return h(
       'section',
-      { class: 'card feature', id: 'today-hero', 'data-no-glossary': '' },
+      { class: 'card feature', id: 'today-hero' },
       h('div', { class: 'kicker', text: 'TODAY ・ 今日運勢' }),
       h('p', { class: 'muted small', text: dateLine(data) }),
       h('div', { class: 'score-hero' }, ring, h('div', {}, h('h2', { text: heroTitle(person) }), sign ? h('p', { class: 'muted small', text: `${sign.glyph} ${sign.name}` }) : null, h('p', { class: 'summary', text: daily.advice }))),
       speakButton(data),
       h(
         'details',
-        { class: 'more' },
+        // 正財、喜用這些術語只出現在這裡：名詞白話放在這個摺疊的最後（不在第一屏多一顆按鈕）
+        { class: 'more', 'data-gloss-here': '' },
         h('summary', { text: '這個分數怎麼來的' }),
         partsList(daily.parts),
         h('p', { class: 'hint', text: '以星座日運為底，再依八字流日、農民曆黃道黑道、生命靈數流日數加減分。娛樂參考，不是科學預測。' }),

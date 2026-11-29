@@ -585,7 +585,7 @@ test('多胞胎：第 2 個出生時紫微借兄弟宮，解讀說明哪裡一�
   await page.goto('/');
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
-  await expect(dv.getByText('多胞胎怎麼看')).toBeVisible();
+  await expect(dv.getByRole('heading', { name: '多胞胎怎麼看' })).toBeVisible();
   await expect(dv.getByText(/上升星座平均每 2 小時換一個/)).toBeVisible();
   // 填了出生順序就要自動把出生時分加進瑪雅曆（否則兩個雙胞胎的瑪雅結果一模一樣）；各系統原文收在「各系統怎麼說」
   await dv.locator('details.area > summary', { hasText: '個性' }).click();
@@ -1085,6 +1085,10 @@ test('人生專題：財運逐點講（結論＋為什麼＋怎麼做）、看�
   await expect(gl).toContainText('被日主剋的五行（正財、偏財）：代表錢和資源');
   // 推薦做法：守財一步一步來
   await expect(m.locator('details.remedy[open] > summary')).toHaveText('守財做法，一步一步來');
+  // 財運附十神關係圖（預設打開）：財星就是「你剋的」那一格，份數和上面「正財 N、偏財 N」的加總一致
+  const ssc = m.locator('#topic-ssc[open] svg.ssc');
+  await expect(ssc).toHaveAttribute('aria-label', /你剋的火是「財」（錢、資源）0\.5 份，是喜用。$/);
+  await expect(m.locator('#topic-ssc')).toContainText('正財、偏財的份數加起來就是這一格的份數');
   // 8 種賺錢方式全部比一比（收起來）：每一項有適合程度，彩券只當娛樂
   await m.locator('#topic-channels > summary').click();
   const ch = m.locator('.channel-list > li');
@@ -1422,7 +1426,7 @@ test('命盤：工作與方向、開運佈置（財庫、財位、九宮飛星�
   await expect(dv.locator('details.em').first()).toContainText('怎麼開始：');
   await expect(dv.getByText(/大運 丁亥/)).toBeVisible();
   await tool.selectOption('fengshui');
-  await expect(dv.getByText('怎麼改善：開運佈置重點')).toBeVisible();
+  await expect(dv.getByRole('heading', { name: '怎麼改善：開運佈置重點' })).toBeVisible();
   await expect(dv.locator('.luoshu .ls-cell')).toHaveCount(9);
   // 大字是年星（小字「本月五黃」是月星，不算）
   await expect(dv.locator('.ls-cell', { has: page.locator('b', { hasText: '五黃' }) })).toContainText('南');
@@ -1530,7 +1534,7 @@ test('今日：遇到困難直接到解惑，幸運小物直接到財位與開�
   await tab(page, 'today');
   await tv.getByRole('button', { name: '財位與開運擺設' }).click();
   await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toHaveValue('fengshui');
-  await expect(page.getByText('怎麼改善：開運佈置重點')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '怎麼改善：開運佈置重點' })).toBeVisible();
 });
 
 test('今日：今天的瑪雅印記、和主印記的關係、下次銀河生日；直接到瑪雅曆，瑪雅密碼預設收起', async ({ page }) => {
@@ -1751,6 +1755,66 @@ test('AR 星空：跟著手機轉、對準月亮看說明、iPhone 指南針換�
   await ar.getByRole('button', { name: '關閉' }).click();
   expect(requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url))).toEqual([]);
   expect(requests.filter((r) => r.method !== 'GET')).toEqual([]);
+});
+
+test('找東西更快：每頁的「跳到」標籤、往上滑才出現的回到頂端、名詞白話只在講解型的卡；命盤工具格（第一次打開展開、分三組、點了切換並收起）、紫微 12 宮大字地圖、八字十神關係圖', async ({ page }) => {
+  await seed(page);
+  await page.goto('/');
+  const tv = page.locator('#view-today');
+  // 今日：最上面一排「跳到」，點了捲到那張卡、焦點移到那張卡的標題（讀螢幕軟體也跟著到）
+  const jump = tv.locator('nav.jump');
+  await expect(jump.locator('.jump-chip').first()).toHaveText('老師怎麼看今天');
+  await jump.locator('.jump-chip', { hasText: '吉時表' }).click();
+  await expect(page.locator(':focus')).toHaveText('吉時表：什麼時間做什麼');
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+  // 名詞白話：分數卡第一屏不多一顆按鈕，放在「這個分數怎麼來的」裡面（正財、喜用只出現在那裡）；
+  // 老師解盤的卡在標題右邊，點開才列出名詞
+  await expect(tv.locator('#today-hero .gloss-btn')).toBeHidden();
+  await tv.locator('#today-hero details > summary', { hasText: '這個分數怎麼來的' }).click();
+  await expect(tv.locator('#today-hero details[open] > .gloss-foot > .gloss-btn')).toBeVisible();
+  const master = tv.locator('section.master').first();
+  const gloss = master.locator(':scope > .card-head > .gloss-btn');
+  await expect(gloss).toHaveAttribute('aria-expanded', 'false');
+  await gloss.click();
+  await expect(gloss).toHaveAttribute('aria-expanded', 'true');
+  await expect(master.locator(':scope > .gloss-panel dt').first()).toBeVisible();
+  // 回到頂端：往下滑（在讀）不出現、不擋字；往上滑才出現；按了回到最上面
+  const toTop = page.locator('.to-top');
+  await page.evaluate(() => window.scrollTo(0, innerHeight * 4));
+  await page.waitForTimeout(150);
+  await expect(toTop).toBeHidden();
+  await page.evaluate(() => window.scrollBy(0, -200));
+  await expect(toTop).toBeVisible();
+  await toTop.click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(toTop).toBeHidden();
+
+  // 命盤：第一次打開，15 個工具分三組攤開；目前的工具標出來；工具選單那張卡不放名詞白話
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const grid = dv.locator('#tool-grid');
+  await expect(grid).toHaveAttribute('open', '');
+  await expect(grid.locator('.tool-group-label')).toHaveText(['整體看', '生活應用', '單一系統']);
+  await expect(grid.locator('.tool-chip')).toHaveCount(15);
+  await expect(grid.locator('.tool-chip[aria-current="true"]')).toHaveText('綜合解讀');
+  await expect(dv.locator('section.controls .gloss-btn')).toHaveCount(0);
+  // 點「八字」：切過去、工具格收起來（選過一次就不再占第一屏），上面的下拉選單同步
+  await grid.locator('.tool-chip', { hasText: '八字' }).click();
+  await expect(dv.getByRole('combobox', { name: '選擇命理工具' })).toHaveValue('bazi');
+  await expect(dv.locator('#tool-grid')).not.toHaveAttribute('open', '');
+  // 十神關係圖：中間是日主，五類字各有幾份、喜用還是忌神；圖的內容寫在 aria-label（讀螢幕軟體念得出來）
+  await expect(dv.locator('#bazi-shishen svg.ssc')).toHaveAttribute('aria-label', /^十神關係圖：你的日主是壬水（身強）。生你的金是「印」（貴人、學習）1\.5 份，是忌神；.*你剋的火是「財」（錢、資源）0\.5 份，是喜用。$/);
+  await expect(dv.locator('nav.jump .jump-chip')).toHaveText(['老師怎麼看', '十神關係圖', '八字命盤']);
+  // 紫微：12 宮大字地圖（宮名＋管什麼），點「財帛」捲到下面的放大說明
+  await dv.locator('#tool-grid > summary').click();
+  await dv.locator('#tool-grid .tool-chip', { hasText: '紫微' }).click();
+  const map = dv.locator('#palace-map');
+  await map.locator('summary').click();
+  await expect(map.locator('.pal-map-cell')).toHaveCount(12);
+  await expect(map.getByRole('button', { name: /^財帛：管/ })).toContainText('賺錢花錢');
+  await map.getByRole('button', { name: /^財帛：管/ }).click();
+  await expect(dv.locator('.palace-detail h3')).toContainText('財帛');
+  await expect(dv.locator('.palace-detail h3')).toBeInViewport();
 });
 
 test('版面：320px 寬的手機，各分頁與面板都沒有水平捲動、沒有「null／undefined」字樣', async ({ page }) => {

@@ -5,7 +5,9 @@
 // 第二次介面健檢（P4-1）：第一版是一整行「看不懂的名詞？點開看白話」放在每張卡最上面，今日頁就出現 7 次，
 // 沒有標題的卡還排在標題前面（第一次打開時，「輸入你的生日」上面第一行就是它）。改成：
 // - 有卡片標題的卡：標題右邊一個小按鈕「名詞白話」，點了在標題下面展開；沒有卡片標題的卡放在最下面。
-// - 表單、命盤工具選單、今日分數卡不放（data-no-glossary）。
+// - 術語只出現在某個摺疊裡的卡（今日分數卡的「這個分數怎麼來的」）：在那個摺疊加 data-gloss-here，按鈕放進摺疊的最後，
+//   第一屏的分數卡不多一顆按鈕，打開看分數怎麼來時名詞就在旁邊。
+// - 表單、命盤工具選單不放（data-no-glossary）。
 // - 不寫個數：一張卡二十幾個名詞時「25 個」看起來嚇人，反而不想點。
 
 import { h } from './dom.js';
@@ -27,15 +29,18 @@ function cardText(card) {
 /** 比對一張卡用到的術語，放上（或更新、拿掉）名詞白話；術語沒變就不動（打開的狀態保留） */
 export function attachGlossary(card) {
   if (!card.isConnected || card.matches('[data-no-glossary]')) return;
-  const oldBtn = card.querySelector(':scope > .card-head > .gloss-btn, :scope > .gloss-foot > .gloss-btn');
-  const oldPanel = card.querySelector(':scope > .gloss-panel, :scope > .gloss-foot > .gloss-panel');
+  // 只找屬於這張卡的（卡片裡如果還包著別張卡，不能動到那張卡的名詞白話）
+  const own = (sel) => [...card.querySelectorAll(sel)].find((el) => el.closest('section.card') === card) || null;
+  const here = own('[data-gloss-here]');
+  const oldBtn = own(':scope > .card-head > .gloss-btn, .gloss-foot > .gloss-btn');
+  const oldPanel = own(':scope > .gloss-panel, .gloss-foot > .gloss-panel');
   const terms = termsIn(cardText(card));
   const key = terms.map((t) => t.term).join('、');
   if (oldBtn && oldBtn.dataset.key === key) return;
   const wasOpen = !!(oldBtn && oldBtn.getAttribute('aria-expanded') === 'true');
   if (oldBtn) oldBtn.remove();
   if (oldPanel) oldPanel.remove();
-  card.querySelector(':scope > .gloss-foot')?.remove();
+  own('.gloss-foot')?.remove();
   if (!terms.length) return;
   seq += 1;
   const id = `gloss-${seq}`;
@@ -47,7 +52,9 @@ export function attachGlossary(card) {
     onclick: () => { const open = btn.getAttribute('aria-expanded') !== 'true'; btn.setAttribute('aria-expanded', String(open)); panel.hidden = !open; },
   });
   const head = card.querySelector(':scope > .card-head');
-  if (head) {
+  if (here) {
+    here.append(h('div', { class: 'gloss-foot' }, btn, panel));
+  } else if (head) {
     head.append(btn);
     head.after(panel);
   } else {

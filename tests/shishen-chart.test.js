@@ -55,3 +55,13 @@ test('八字排不出來時不畫', () => {
   assert.equal(shishenGraph(null), null);
   assert.equal(shishenGraph({ ok: false }), null);
 });
+
+test('財運的圖說「正財、偏財的份數加起來就是這一格的份數」：和人生專題寫的「正財 N、偏財 N」用同一套算法，三種人都對得起來', async () => {
+  const { natalWealth } = await import('../js/core/windfall.js');
+  for (const [input, gender] of CASES) {
+    const bazi = buildBazi(input, { gender, today: TODAY });
+    const nw = natalWealth(bazi);
+    const cai = shishenGraph(bazi).nodes.find((n) => n.role === '財');
+    assert.equal(nw.zheng + nw.pian, cai.amount, `${input.date.y} 年：正財 ${nw.zheng}＋偏財 ${nw.pian} 應該等於圖上的財 ${cai.amount}`);
+  }
+});

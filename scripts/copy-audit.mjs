@@ -67,7 +67,7 @@ function grab(viewId) {
     // 老師解盤的重點（結論＋為什麼＋怎麼做）和每張卡自動列的名詞白話
     const points = [...card.querySelectorAll('ol.points > li')].filter((li) => li.closest('section.card, .master-inline') === card)
       .map((li) => ({ claim: clean((li.querySelector('.pt-claim') || {}).textContent), lines: [...li.querySelectorAll('.pt-line')].map((x) => clean(x.textContent)) }));
-    const gl = card.querySelector(':scope > .gloss-panel, :scope > .gloss-foot > .gloss-panel');
+    const gl = card.querySelector(':scope > .gloss-panel, .gloss-foot > .gloss-panel');
     const glossary = gl ? [...gl.querySelectorAll('dt')].map((dt) => clean(dt.textContent)) : [];
     cards.push({ title, verdict, why, points, glossary, sections, text: clean(card.innerText).slice(0, 12000) });
   }
