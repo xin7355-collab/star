@@ -58,7 +58,8 @@ async function run() {
   const proc = spawn(process.execPath, [`${ROOT}scripts/serve.mjs`, '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
   const url = await new Promise((resolve) => proc.stdout.on('data', (d) => { const m = String(d).match(/http:\/\/127\.0\.0\.1:\d+\//); if (m) resolve(m[0]); }));
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1, locale: 'zh-TW', timezoneId: 'Asia/Taipei' });
+  // 量的是動畫播完後的版面：開「減少動態效果」（有些裝飾動畫很長，等它播完一頁要幾十秒）
+  const ctx = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1, locale: 'zh-TW', timezoneId: 'Asia/Taipei', reducedMotion: 'reduce' });
   await ctx.addInitScript((people) => {
     if (!localStorage.getItem('star.v1.people')) {
       localStorage.setItem('star.v1.people', JSON.stringify(people));
@@ -70,7 +71,7 @@ async function run() {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const rows = [];
-  const settle = () => page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => null))));
+  const settle = () => page.evaluate(() => Promise.race([Promise.all(document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => null))), new Promise((r) => setTimeout(r, 3000))]));
   const shot = async (name, viewId, extra = {}) => {
     await settle();
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -80,7 +81,7 @@ async function run() {
   };
   const tab = async (v) => { await page.locator(`.tabbar [data-view="${v}"]`).click(); await page.waitForTimeout(300); };
   // 第一次打開（還沒有任何資料）
-  const fresh = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1, locale: 'zh-TW', timezoneId: 'Asia/Taipei' });
+  const fresh = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1, locale: 'zh-TW', timezoneId: 'Asia/Taipei', reducedMotion: 'reduce' });
   const fp = await fresh.newPage();
   await fp.goto(url);
   await fp.waitForTimeout(800);
