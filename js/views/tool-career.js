@@ -222,6 +222,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       sub: '天賦、現況、建議路線、時機',
       badge: m.badge ? { text: m.badge, cls: m.badge === '留下往上走' ? 'good' : m.badge === '先換環境' ? 'alt' : '' } : null,
       verdict: m.verdict,
+      points: m.points,
       why: m.why,
       remedies: m.remedies,
       boosts: m.boosts,

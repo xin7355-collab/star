@@ -1268,6 +1268,22 @@ body.ar-open { overflow: hidden; }
 .master ul.combos li { display: grid; grid-template-columns: 8.5em 1fr; align-items: center; gap: 10px; }
 .master ul.combos .btn { width: 100%; }
 .master details.red-flags summary { color: var(--poor); }
+/* 老師解盤的重點：每一點＝結論＋為什麼＋怎麼做（原因就寫在結論底下，不用再到依據裡找）；編號圈的顏色是好壞，文字本身也講得出好壞 */
+.master ol.points { list-style: none; margin: 6px 0 4px; padding: 0; display: grid; gap: 10px; counter-reset: pt; }
+.master ol.points > li { position: relative; padding: 10px 12px 10px 42px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--track); counter-increment: pt; }
+.master ol.points > li::before { content: counter(pt); position: absolute; left: 10px; top: 11px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; color: var(--on-accent); background: var(--accent2); }
+.master ol.points > li.tone-good::before { background: var(--good); }
+.master ol.points > li.tone-bad::before { background: var(--poor); }
+.master .pt-claim { display: block; font-size: 16px; line-height: 1.55; }
+.master .pt-line { margin: 6px 0 0; font-size: 15px; line-height: 1.75; }
+.master .pt-k { display: inline-block; margin-right: 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; font-size: 12px; font-weight: 700; line-height: 1.6; color: var(--muted); vertical-align: 1px; }
+.master .pt-k.so { color: var(--gold); border-color: var(--gold); }
+/* 每張卡的「看不懂的名詞」：固定在標題下面，預設收起來 */
+details.more.glossary { margin-top: 0; border-top: 0; padding-top: 0; }
+details.more.glossary summary { font-size: 14px; }
+dl.gloss { margin: 2px 0 10px; display: grid; gap: 2px; font-size: 14px; line-height: 1.65; }
+dl.gloss dt { margin-top: 6px; font-weight: 700; color: var(--gold); }
+dl.gloss dd { margin: 0; color: var(--text); }
 
 /* 工作與未來方向（js/views/tool-career.js） */
 .job-targets { display: grid; gap: 8px; }

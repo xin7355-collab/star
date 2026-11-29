@@ -321,6 +321,7 @@ export function mountDestiny(root, ctx) {
       sub,
       badge: m.badge ? { text: m.badge, cls: /順|成格/.test(m.badge) ? 'good' : /小心|注意/.test(m.badge) ? 'danger' : 'alt' } : null,
       verdict: m.verdict,
+      points: m.points,
       why: m.why,
       remedies: m.remedies,
       boosts: m.boosts,
@@ -740,7 +741,7 @@ export function mountDestiny(root, ctx) {
         r.exception ? h('p', { class: 'hint', text: '1910–1921、2010–2021 年出生：依規則 A、B 不適用，C 為 10。' }) : null,
         (() => {
           const cm = MM.mayaCodeMaster(r, { name: p.self ? '你' : p.name });
-          return masterCard({ title: '老師怎麼看（瑪雅密碼）', sub: '五個位置合起來看：主題、外表和內心、天生和課題', badge: cm.badge, verdict: cm.verdict, why: cm.why, whyTitle: '每個位置對你來說', remedies: cm.remedies, remedyTitle: '卡關時怎麼辦', boosts: cm.boosts, inline: true, id: 'maya-code-master' });
+          return masterCard({ title: '老師怎麼看（瑪雅密碼）', sub: '五個位置合起來看：主題、外表和內心、天生和課題', badge: cm.badge, verdict: cm.verdict, points: cm.points, why: cm.why, whyTitle: '每個位置對你來說', remedies: cm.remedies, remedyTitle: '卡關時怎麼辦', boosts: cm.boosts, inline: true, id: 'maya-code-master' });
         })(),
         h('details', { class: 'more' }, h('summary', { text: '每個位置的定義（通用說明）' }), h('ul', { class: 'plain' }, r.items.map((it) => h('li', {}, h('b', { text: MAYA_POSITION_TEXT[it.key] }), it.keyword ? h('div', { class: 'muted', text: `你的數字 ${it.value}「${it.keyword}」：${MAYA_KEYWORD_TEXT[it.keyword]}` }) : null)))),
         h('label', { class: 'check', for: 'maya-twin' }, twinBox, h('span', { text: input.time ? '雙胞胎分流（加上出生的時＋分）' : '雙胞胎分流需要出生時間' })),
@@ -762,6 +763,7 @@ export function mountDestiny(root, ctx) {
       badge: sm.badge,
       lead: count === 'traditional' ? [h('p', { class: 'hint', text: '目前用傳統馬雅曆算圖騰；神諭位置是 13 月亮曆的規則（混合做法）。' })] : [],
       verdict: sm.verdict,
+      points: sm.points,
       why: sm.why,
       whyTitle: '五個位置各代表什麼（對你來說）',
       remedies: sm.remedies,
@@ -848,6 +850,7 @@ export function mountDestiny(root, ctx) {
           sub: '銀河印記＋瑪雅密碼一起看',
           badge: m.badge,
           verdict: m.verdict,
+          points: m.points,
           why: m.why,
           remedies: m.remedies,
           remedyTitle: '卡住時怎麼辦',
@@ -1139,6 +1142,7 @@ export function mountDestiny(root, ctx) {
       badge: syn.badge,
       lead: edgeNote ? [h('p', { class: 'warn', text: edgeNote })] : [],
       verdict: syn.verdict,
+      points: syn.points,
       why: syn.why,
       whyTitle: '各方面怎麼看（括號是依據）',
       remedies: syn.remedies,

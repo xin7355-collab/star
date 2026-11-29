@@ -116,6 +116,7 @@ export function mountToday(root, ctx) {
       sub: '今天哪裡順、哪裡卡，卡的地方怎麼化解',
       badge: { text: m.badge, cls: data.daily.level === '大吉' || data.daily.level === '小吉' ? 'good' : data.daily.level === '宜守' ? 'danger' : 'alt' },
       verdict: m.verdict,
+      points: m.points,
       why: m.why,
       remedies: m.remedies,
       boosts: m.boosts,

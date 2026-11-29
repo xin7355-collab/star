@@ -14,6 +14,7 @@ import { startUpdateWatcher } from './ui/update.js';
 import { enterView, applyMotion } from './ui/motion.js';
 import { zoneToday, DEFAULT_TZ } from './core/tz.js';
 import { applyHourGuess } from './core/hour-windows.js';
+import { watchGlossary } from './ui/glossary-ui.js';
 
 const VIEWS = ['today', 'fortune', 'destiny', 'oracle', 'me'];
 const TITLES = { today: '今日', fortune: '時運', destiny: '命盤', oracle: '占卜', me: '我的' };
@@ -268,6 +269,8 @@ const ctx = {
   },
 };
 
+// 每張卡用到的術語自動列出白話（要在畫第一張卡之前就開始盯）
+watchGlossary($('#main'));
 mountMe($('#view-me'), ctx);
 viewApis.today = mountToday($('#view-today'), ctx);
 ['me', 'today'].forEach((v) => mounted.add(v));

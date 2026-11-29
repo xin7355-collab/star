@@ -277,6 +277,7 @@ export function mountMatch(root, ctx) {
         sub: bazi ? '星盤合盤＋八字合婚一起看' : people.every((p) => p.input) ? '星盤合盤' : '只看太陽星座；用「精準」選有生日的人，會加上八字合婚',
         badge: { text: m.levelLabel, cls: m.level === 'great' || m.level === 'good' ? 'good' : m.level === 'hard' ? 'danger' : 'alt' },
         verdict: m.verdict,
+        points: m.points,
         why: m.why,
         remedies: m.remedies,
         boosts: m.boosts,

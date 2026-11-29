@@ -172,6 +172,7 @@ export function mountFortune(root, ctx) {
       sub: `${sign.name}・${periodLabel(period, f.dates)}：弱的地方怎麼補、強的地方怎麼用`,
       badge: { text: pm.badge, cls: pm.badge === '順' ? 'good' : pm.badge === '宜守' ? 'danger' : 'alt' },
       verdict: pm.verdict,
+      points: pm.points,
       why: pm.why,
       remedies: pm.remedies,
       boosts: pm.boosts,

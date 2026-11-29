@@ -1,0 +1,197 @@
+// 文案稽核（介面健檢的一部分）：用真的瀏覽器打開每一頁、每個命盤工具、每個專題，把每張卡的字抓下來，
+// 找三種「看了還是不懂」的寫法。
+//
+// 使用者回饋（2026-11-29，人生專題 → 財運的截圖）：「敘述都沒有講清楚，感覺在唸標題，反而還要看依據裡面才會講；
+// 不止是這裡，把 App 都找出來。」
+//
+//   A 唸標題：摺疊標題、小標底下第一句只是把標題的字再說一次（沒有新的資訊）。
+//   B 結論和依據重複：老師解盤的結論一行，和「依據」裡某一行講的幾乎一樣——結論沒講原因，或依據沒有多講。
+//   C 術語沒白話：結論或依據裡出現命理術語，整張卡都沒有用白話解釋它是什麼。
+//
+// 用法：node scripts/copy-audit.mjs              印出摘要；全部的卡片文字和問題寫到 test-results/copy-audit.json
+//       node scripts/copy-audit.mjs --fail       有任何問題就以失敗結束（給 CI 用）
+// 只在本機跑：資料是寫死的範例人物，不連外。
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { JARGON, hasGloss } from './copy-rules.mjs';
+import { QUESTIONS, scoreQuiz, itemsOf } from '../js/core/quiz.js';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const OUT = `${ROOT}test-results`;
+const hex = (n) => n.toString(16).padStart(16, '0');
+const raw = (year, month, day, time) => ({ calendar: 'solar', era: 'ad', year, month, day, leap: false, knowTime: !!time, time: time || '', placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+const answers = QUESTIONS.map(() => 4);
+for (const i of itemsOf('ri', 'I')) answers[i] = 5;
+for (const i of itemsOf('b5', 'C')) answers[i] = QUESTIONS[i].r ? 2 : 5;
+// 三種常見的人：有時間的男生（範例盤）、有時間的女生、不知道出生時間的長輩
+const PEOPLE = [
+  { id: `p-${hex(1)}`, name: '我', fullName: '王小明', gender: '男', bloodType: 'O', self: true, createdAt: '2026-11-24T00:00:00.000Z', raw: raw(1990, 8, 15, '06:20'), quiz: scoreQuiz(answers, '2026-11-20') },
+  { id: `p-${hex(2)}`, name: '姊姊', fullName: '王小美', gender: '女', bloodType: 'A', relation: 'sibling', createdAt: '2026-11-24T00:00:00.000Z', raw: raw(1985, 1, 1, '10:00') },
+  { id: `p-${hex(3)}`, name: '爸爸', fullName: '王大同', gender: '男', bloodType: 'B', relation: 'parent', createdAt: '2026-11-24T00:00:00.000Z', raw: raw(1958, 3, 9, '') },
+];
+
+async function server() {
+  const proc = spawn(process.execPath, [`${ROOT}scripts/serve.mjs`, '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const url = await new Promise((resolve) => proc.stdout.on('data', (d) => { const m = String(d).match(/http:\/\/127\.0\.0\.1:\d+\//); if (m) resolve(m[0]); }));
+  return { url, stop: () => proc.kill() };
+}
+
+/** 畫面上目前這一頁的每張卡：標題、結論（一行一句）、依據、每個小標或摺疊標題和它底下的第一段 */
+function grab(viewId) {
+  const root = document.querySelector(`#view-${viewId}`);
+  const clean = (t) => (t || '').replace(/\s+/g, ' ').trim();
+  const cards = [];
+  for (const card of root.querySelectorAll('section.card, .master-inline')) {
+    if (!card.getClientRects().length) continue;
+    const title = clean((card.querySelector('h2') || {}).textContent);
+    const v = card.querySelector(':scope > .master-verdict, :scope .master-verdict');
+    const verdict = v && v.closest('section.card, .master-inline') === card ? v.innerText.split('\n').map(clean).filter(Boolean) : [];
+    const why = [...card.querySelectorAll('ul.reasons > li')].filter((li) => li.closest('section.card, .master-inline') === card).map((li) => clean(li.textContent));
+    const sections = [];
+    for (const d of card.querySelectorAll('details')) {
+      if (d.closest('section.card, .master-inline') !== card) continue;
+      const s = d.querySelector(':scope > summary');
+      if (!s) continue;
+      const body = [...d.children].filter((c) => c !== s).map((c) => clean(c.textContent)).join(' ');
+      sections.push({ head: clean(s.textContent), body: body.slice(0, 400) });
+    }
+    for (const h3 of card.querySelectorAll('h3')) {
+      if (h3.closest('section.card, .master-inline') !== card) continue;
+      const next = h3.nextElementSibling;
+      sections.push({ head: clean(h3.textContent), body: next ? clean(next.textContent).slice(0, 400) : '' });
+    }
+    cards.push({ title, verdict, why, sections, text: clean(card.innerText).slice(0, 12000) });
+  }
+  return cards;
+}
+
+const settle = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+async function openAll(page) {
+  await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { if (!d.closest('[hidden]')) d.open = true; }));
+  await settle(page);
+}
+
+async function crawl() {
+  const { url, stop } = await server();
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'zh-TW', timezoneId: 'Asia/Taipei', reducedMotion: 'reduce' });
+  await ctx.addInitScript((people) => {
+    if (!localStorage.getItem('star.v1.people')) {
+      localStorage.setItem('star.v1.people', JSON.stringify(people));
+      localStorage.setItem('star.v1.settings', JSON.stringify({ activeId: people[0].id, sect: 1, solarTime: 'standard' }));
+    }
+  }, PEOPLE);
+  const page = await ctx.newPage();
+  await page.clock.setFixedTime(new Date('2026-11-29T10:00:00+08:00'));
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(url);
+  const shots = [];
+  const take = async (where, viewId) => { await openAll(page); for (const c of await page.evaluate(grab, viewId)) shots.push({ where, ...c }); };
+  const tab = async (v) => { await page.locator(`.tabbar [data-view="${v}"]`).click(); await page.waitForTimeout(250); };
+  for (const p of PEOPLE) {
+    await tab('today');
+    await page.locator('#who').selectOption(p.id).catch(() => {});
+    await page.waitForSelector('#view-today section.card');
+    await take(`${p.name}｜今日`, 'today');
+    await tab('fortune');
+    await page.waitForSelector('#view-fortune .chip-row');
+    await take(`${p.name}｜時運`, 'fortune');
+    await tab('destiny');
+    const sel = page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' });
+    const tools = await sel.locator('option').evaluateAll((os) => os.map((o) => [o.value, o.textContent]));
+    for (const [id, label] of tools) {
+      if (id === 'palm') continue; // 掌紋要先拍照或選線形，沒有固定的結論可以比
+      await sel.selectOption(id);
+      await page.waitForFunction(() => !document.querySelector('#view-destiny .destiny-out .loader'), null, { timeout: 30000 });
+      await settle(page);
+      if (id === 'topics') {
+        const ts = page.locator('#topic-intro').getByRole('combobox', { name: '選擇專題' });
+        for (const [tid, tl] of await ts.locator('option').evaluateAll((os) => os.map((o) => [o.value, o.textContent]))) {
+          await ts.selectOption(tid);
+          await settle(page);
+          await take(`${p.name}｜命盤｜${label}｜${tl}`, 'destiny');
+        }
+      } else await take(`${p.name}｜命盤｜${label}`, 'destiny');
+    }
+  }
+  // 占卜：解惑起一卦、配對兩個人、塔羅抽三張、樂透
+  await tab('oracle');
+  await page.locator('#view-oracle .seg label', { hasText: '解惑' }).click();
+  await page.locator('#oracle-jiehuo').getByRole('button', { name: '起卦' }).click();
+  await page.waitForSelector('#oracle-jiehuo .hexa');
+  await take('占卜｜解惑', 'oracle');
+  await page.locator('#view-oracle .seg label', { hasText: '配對' }).click();
+  await page.locator('#oracle-match .seg label', { hasText: '精準' }).click();
+  await page.locator('#oracle-match select').nth(1).selectOption(PEOPLE[1].id);
+  await page.locator('#oracle-match').getByRole('button', { name: '開始配對' }).click();
+  await page.waitForSelector('#oracle-match .match-result h2');
+  await take('占卜｜配對', 'oracle');
+  await page.locator('#view-oracle .seg label', { hasText: '塔羅' }).click();
+  await page.locator('#oracle-tarot').getByRole('button', { name: '洗牌並抽牌' }).click();
+  await page.waitForSelector('#oracle-tarot ol.tarot-list li');
+  await take('占卜｜塔羅', 'oracle');
+  await page.locator('#view-oracle .seg label', { hasText: '樂透' }).click();
+  await page.waitForSelector('#oracle-lotto .balls');
+  await take('占卜｜樂透', 'oracle');
+  await tab('me');
+  await take('我的', 'me');
+  await browser.close();
+  stop();
+  return { shots, errors };
+}
+
+// ── 判斷規則 ────────────────────────────────────────────────────────────
+
+/** 兩段字的相似度：雙字組的重疊比例（中文沒有空白分詞，雙字組最穩） */
+const grams = (s) => { const t = s.replace(/[\s，。、；：！？「」（）｜—…,.;:!?()]/g, ''); const out = new Set(); for (let i = 0; i < t.length - 1; i += 1) out.add(t.slice(i, i + 2)); return out; };
+function sim(a, b) {
+  const A = grams(a); const B = grams(b);
+  if (!A.size || !B.size) return 0;
+  let n = 0;
+  for (const g of A) if (B.has(g)) n += 1;
+  return n / Math.min(A.size, B.size);
+}
+/** 去掉「錢從哪裡來｜」「接不接得住：」這種開頭的標籤，只比內容 */
+const body = (s) => s.replace(/^[^｜：]{1,10}[｜：]/, '').replace(/^[^｜：]{1,10}[｜：]/, '');
+const sentences = (s) => s.split(/(?<=[。；！？])/).map((x) => x.trim()).filter((x) => x.length >= 6);
+
+export function analyze(cards) {
+  const issues = [];
+  const seen = new Set();
+  const push = (x) => { const k = `${x.kind}|${x.card}|${x.text}`; if (!seen.has(k)) { seen.add(k); issues.push(x); } };
+  for (const c of cards) {
+    const card = `${c.where}｜${c.title}`;
+    // A：標題底下第一句只是在唸標題
+    for (const s of c.sections) {
+      const first = sentences(s.body)[0] || s.body.slice(0, 40);
+      if (first && first.length <= s.head.length + 14 && sim(s.head, first) >= 0.6) push({ kind: 'A', card, text: `「${s.head}」底下：${first}` });
+    }
+    // B：結論一句和依據一行講的幾乎一樣
+    for (const v of c.verdict.flatMap(sentences)) {
+      for (const w of c.why) {
+        const s = sim(body(v), body(w));
+        if (s >= 0.5) push({ kind: 'B', card, text: `結論「${v}」≈ 依據「${w}」（${Math.round(s * 100)}%）` });
+      }
+    }
+    // C：結論、依據裡的術語，整張卡都沒有白話解釋
+    const top = [...c.verdict, ...c.why].join('\n');
+    const terms = JARGON.filter((t) => top.includes(t) && !hasGloss(c.text, t));
+    if (terms.length) push({ kind: 'C', card, text: terms.join('、') });
+  }
+  return issues;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { shots, errors } = await crawl();
+  const issues = analyze(shots);
+  mkdirSync(OUT, { recursive: true });
+  writeFileSync(`${OUT}/copy-audit.json`, JSON.stringify({ cards: shots, issues, errors }, null, 1));
+  const by = (k) => issues.filter((x) => x.kind === k);
+  console.log(`文案稽核：${shots.length} 張卡；唸標題 ${by('A').length}、結論和依據重複 ${by('B').length}、術語沒白話 ${by('C').length} 張卡`);
+  if (errors.length) console.log(`頁面錯誤 ${errors.length} 個：${errors.slice(0, 3).join('；')}`);
+  for (const k of ['A', 'B', 'C']) for (const x of by(k).slice(0, 400)) console.log(`${k}　${x.card}\n　　${x.text}`);
+  if (process.argv.includes('--fail') && (issues.length || errors.length)) process.exit(1);
+}
