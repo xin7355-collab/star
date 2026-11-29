@@ -23,7 +23,7 @@ import { quizCard } from './quiz-card.js';
 import { EMERGING, EMERGING_NOTE } from '../core/emerging.js';
 import {
   TENURES, PRIORITIES, RUNWAYS, MAX_TARGETS, TRAIT_KEYS, TRAIT_LEVEL,
-  sanitizeCareer, careerPlan, careerMaster, jobOf, jobMeta, aiNoteOf, wageText, DISTANCE, OVERALL_PARTS, WAGE_SOURCE,
+  sanitizeCareer, careerPlan, careerMaster, jobOf, jobMeta, aiNoteOf, wageText, refineOf, DISTANCE, OVERALL_PARTS, WAGE_SOURCE,
 } from '../core/jobs.js';
 import {
   MODES, SERVICES, MIL_ORGS, RANKS, YEARS, EDUS, MAJORS, STUDY_TIMES, WHENS, SKILL_GROUPS, CERT_GROUPS, MAX_SKILLS, MAX_CERTS,
@@ -90,14 +90,18 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       refresh(true);
     },
   }).el));
-  const curSel = jobPicker({ label: '目前的工作', value: state.current, withStatus: true, group: pickers, onPick: (v) => {
+  const setCurrent = (v) => {
     state.current = v;
     state.targets = state.targets.filter((t) => t !== v);
     // 換成不是軍警公職的工作：身分、年資清掉（不然會拿軍職的月退規則去算一般工作）
     if (!asksService(jobOf(v))) Object.assign(state, { service: '', org: '', rank: '', svcYears: '' });
     paintService();
     refresh(true);
-  } }).el;
+  };
+  // 目前的工作的挑選器放在框裡：在選項卡「改選更細的一種」時要用新的值重畫
+  const curSel = h('div', { class: 'cur-pick' });
+  const paintCur = () => fill(curSel, jobPicker({ label: '目前的工作', value: state.current, withStatus: true, group: pickers, onPick: setCurrent }).el);
+  paintCur();
   const field = (label, el) => h('div', { class: 'field' }, h('span', { class: 'field-label', text: label }), el);
   const hasSaved = !!sanitizeCareer(p.career);
 
@@ -173,6 +177,30 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     } })
     : null);
   const abilityBox = h('div', { class: 'job-ability' });
+  // 官方分類太粗（例如攤販：賣什麼差很多）時，換成更細的一種。改的是畫面上的選擇，和其他欄位一樣按「存」才進名單
+  const refineTo = (fromId, toId) => {
+    if (!toId || toId === fromId) return;
+    if (state.current === fromId) {
+      setCurrent(toId);
+      paintCur();
+    } else {
+      state.targets = state.targets.map((t) => (t === fromId ? toId : t)).filter((t, k, a) => t !== state.current && a.indexOf(t) === k);
+      refresh(true);
+    }
+    formCard.querySelector('details.job-form').open = true;
+    ctx.toast(`已改成「${jobOf(toId).name}」，記得按「${saveBtn.textContent}」`);
+  };
+  const refineBlock = (job) => {
+    const rf = refineOf(job);
+    if (!rf) return null;
+    const taken = [state.current, ...state.targets];
+    return h('div', { class: 'refine', id: `refine-${job.id}` },
+      h('p', { class: 'small', text: rf.note }),
+      h('div', { class: 'field' }, h('span', { class: 'field-label', text: '賣什麼？改選更細的一種' }),
+        h('select', { 'aria-label': `${job.name}：改選更細的一種`, onchange: (e) => refineTo(job.id, e.target.value) },
+          h('option', { value: '', text: '（選一種）' }),
+          rf.options.map((o) => h('option', { value: o.id, text: o.name, disabled: taken.includes(o.id) })))));
+  };
 
   // 綜合分數攤開；命理的適合度變成其中一項（徽章標「命理」，不然「很適合」會被當成整體的結論）
   function optionBlock(job, { tag, fit, overall, item }) {
@@ -180,6 +208,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       h('div', { class: 'opt-head' }, h('b', { text: job.name }), h('span', { class: 'badge', text: tag }), h('span', { class: `badge ${FIT_CLASS[fit.level]}`, text: `命理${fit.level}` }),
         item && item.distance !== 'start' ? h('span', { class: 'muted small', text: `轉換：${DISTANCE[item.distance]}` }) : null),
       h('p', { class: 'muted small opt-meta', text: jobMeta(job, { detail: true }) }),
+      refineBlock(job),
       scoreBar('綜合', overall.score),
       h('p', { class: 'muted small opt-parts', text: partsText(overall) }),
       h('p', { class: 'small opt-wage' }, h('b', { text: '收入：' }), h('span', { text: wageText(job) })),

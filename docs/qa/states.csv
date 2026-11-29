@@ -415,3 +415,7 @@ AR 星空,data_view,long_content,DONE,code:css/app.css .ar-list-items 最多 28v
 線條插圖,data_view,loading,DONE,code:js/ui/illustration.js 先占好 5:4 的位置、滑到附近才載入和畫（圖出來時版面不跳）,
 線條插圖,data_view,error,DONE,code:js/ui/illustration.js 離線又還沒快取到時留空外框（插圖是裝飾，不影響內容）,
 線條插圖,data_view,populated,DONE,e2e:第一次使用（望遠鏡、索引盒）、人生專題（換專題就換圖）、塔羅還沒抽牌；tests/illos.test.js,裝飾：讀螢幕軟體跳過；減少動態效果或動畫關閉時靜止
+改選更細的工作,control,default,DONE,e2e:擺攤與小販照賣什麼分：官方「街頭非餐飲小販」是沿街叫賣，選項卡說清楚並可改選賣什麼，分數跟著換、存的是新的；打「擺攤」找得到,官方攤販三類（5211、5212、9402）的選項卡說明這一類指什麼，下拉改選照賣什麼分的一種
+改選更細的工作,control,success,DONE,e2e:擺攤與小販照賣什麼分：官方「街頭非餐飲小販」是沿街叫賣，選項卡說清楚並可改選賣什麼，分數跟著換、存的是新的；打「擺攤」找得到,換掉原本那一個（想做的工作或現在的工作）、表單打開提醒按「存」
+改選更細的工作,control,disabled,DONE,code:js/views/tool-career.js 已經選了的工作在下拉裡停用（不能重複）,
+改選更細的工作,data_view,empty,NA,,不是攤販三類的工作不出現

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { SOC_NAMES, SOC_TREE, MINOR, UNIT, SOC_OF, ALIASES, COMMON_ALIASES } from '../js/core/occupations.js';
 import {
   JOB_GROUPS, NATURES, jobOf, jobFit, jobMeta, sanitizeCareer, careerPlan, searchJobs, recommendJobs, aiNoteOf, COMMON_COUNT, OFFICIAL_COUNT,
+  wageText, refineOf,
 } from '../js/core/jobs.js';
 import { EMERGING } from '../js/core/emerging.js';
 
@@ -33,7 +34,7 @@ test('官方清單完整：10 大類、39 中類、125 小類、380 細類；每
   assert.equal(SOC_TREE.reduce((a, m) => a + m.subs.reduce((b, s) => b + s.units.length, 0), 0), 380);
   assert.equal(SOC_TREE.at(-1).code, '0'); // 軍人排最後（照官方）
   assert.equal(OFFICIAL_COUNT, 380);
-  // 常見工作：原本 82 個＋AI 應用開發＋軍警海巡專長 21 個（官方的軍人只有一個細類）
+  // 常見工作：原本 82 個＋AI 應用開發＋軍警海巡專長 21 個（官方的軍人只有一個細類）＋擺攤與小販照賣什麼分 11 個
   assert.equal(COMMON_COUNT, JOB_GROUPS.flatMap((g) => g.jobs).filter((x) => !x.status).length);
   assert.ok(COMMON_COUNT >= 100);
 });
@@ -174,4 +175,36 @@ test('綜合推薦從全部工作挑（常見工作＋官方職業），沿用�
   assert.ok(s.some((x) => x.job.official) && s.some((x) => !x.job.official));
   assert.ok(s.every((x) => !x.job.like), '2512 這種沿用「軟體工程師」的不重複出現');
   assert.equal(new Set(s.map((x) => x.job.id)).size, s.length);
+});
+
+test('擺攤與小販照「賣什麼」細分（使用者回饋：街頭小販有很多種，沒區分算不準）：五行、性質不同，同一個人分數差很多；官方三類講清楚、可以改選更細的一種', () => {
+  const kinds = JOB_GROUPS.find((g) => g.id === 'vendor').jobs.map((x) => jobOf(x.id));
+  assert.equal(kinds.length, 11);
+  // 每一種都對到官方三類之一（固定攤位 5211、賣吃的 5212、沿街叫賣 9402）；賣什麼的五行五種都有
+  for (const x of kinds) assert.ok(['5211', '5212', '9402'].includes(x.soc), x.id);
+  assert.deepEqual(new Set(kinds.flatMap((x) => x.wx)), new Set(WX));
+  assert.deepEqual(['stall_wear', 'stall_jewelry', 'stall_3c', 'stall_goods', 'stall_pet'].map((id) => jobOf(id).wx[0]), ['木', '金', '火', '土', '水']);
+  // 同一個人（喜用火、木；忌金、水）：賣 3C 電器（火）和賣水族（水）命理分數差很多——原本一律「土 水」，分不出來
+  const fitOf = (id) => jobFit(jobOf(id), { ranked: RANKED, ys: YS }).score;
+  assert.ok(fitOf('stall_3c') - fitOf('stall_pet') >= 4, `${fitOf('stall_3c')} vs ${fitOf('stall_pet')}`);
+  assert.deepEqual(jobOf('stall_craft').natures, ['create', 'free']); // 手作靠作品，不是推銷
+  // 官方 9402 是沒有固定攤位、沿街叫賣的那種：沿用「流動叫賣」，選項卡提醒固定擺攤、賣吃的要改選
+  assert.equal(jobOf('9402').like, 'hawker');
+  const r = refineOf(jobOf('9402'));
+  assert.match(r.note, /沿街叫賣/);
+  assert.ok(r.options.some((o) => o.id === 'stall_wear') && r.options.some((o) => o.id === 'stall_food'));
+  assert.ok(!r.options.some((o) => o.id === 'hawker'));
+  assert.deepEqual(refineOf(jobOf('5212')).options.map((o) => o.id), ['stall_food', 'stall_drink']);
+  assert.equal(refineOf(jobOf('5211')).options.length, 8);
+  assert.equal(refineOf(jobOf('2512')), null);
+  assert.equal(refineOf(jobOf('stall_wear')), null);
+  // 收入：自己做生意，講清楚調查沒有數字，再附本 App 的估計
+  assert.match(wageText(jobOf('stall_food')), /^擺攤是自己做生意.*（本 App 估計收入中等）$/);
+  assert.match(wageText(jobOf('9402')), /^擺攤是自己做生意.*（本 App 估計收入偏低）$/);
+  // 打「擺攤」「夜市」「市集」找得到（原本「擺攤」什麼都找不到、「夜市」只帶出賣吃的那一類）
+  const ids = (q) => searchJobs(q, { limit: 50 }).hits.map((x) => x.job.id);
+  assert.ok(ids('擺攤').includes('stall_wear') && ids('擺攤').includes('5211'));
+  assert.ok(ids('夜市').includes('stall_game') && ids('夜市').includes('stall_food'));
+  assert.ok(ids('市集').includes('stall_craft'));
+  assert.ok(ids('玉蘭花').includes('hawker'));
 });

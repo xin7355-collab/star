@@ -1437,6 +1437,10 @@ details.job-form[open] > summary::after { content: '▴'; }
 .job-hit[aria-current="true"] { border-color: var(--gold); }
 .job-browse { display: grid; gap: 8px; }
 .opt-meta { margin: 0 0 6px; }
+/* 官方分類太粗（攤販）：說明這一類指什麼＋改選更細的一種；淡底框起來，和分數分開 */
+.refine { margin: 4px 0 10px; padding: 8px 12px 4px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg2); }
+.refine p { margin: 0 0 6px; }
+.refine .field { margin-bottom: 6px; }
 .opt-parts { margin: 4px 0 2px; }
 .opt-wage { margin: 2px 0 4px; }
 .ready-line { margin: 2px 0 8px; }

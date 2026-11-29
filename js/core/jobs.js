@@ -5,7 +5,8 @@
 // 判斷依據：
 // - 適合程度和「新興產業」同一套（emerging.js）：工作性質（八字格局、紫微官祿、星座、生命靈數、血型投票排出的前 4 名）
 //   有沒有對上這個工作，加上這個工作的行業五行是不是你的喜用。
-// - 選單有兩種：常見工作（82 個，寫得最細）和官方職業分類的全部 380 個細類（occupations.js，使用者回饋「選單沒有包含全部」）。
+// - 選單有兩種：常見工作（寫得最細，軍職、擺攤這種官方分得太粗的再細分）和官方職業分類的全部 380 個細類
+//   （occupations.js，使用者回饋「選單沒有包含全部」）。
 //   兩種都能選、能比；官方職業的性質、五行、AI 影響是本 App 依小類歸類的，同一種工作沿用常見工作的寫法（like）。
 // - 工作的性質、五行、AI 影響是本 App 依工作內容歸類的（2026 年台灣的情況），不是官方內容。
 // - 換跑道的時機看人生時間軸（lifeline.js）：變動的訊號（傷官、七殺、偏印、食神、偏財年，沖月支，交大運，
@@ -171,6 +172,24 @@ export const JOB_GROUPS = [
     j('startup', '創業', ['free', 'manage'], ['火', '土'], '找市場、找錢、找人、扛風險', '先用最小成本驗證有人買單，保留一年生活費。', 0),
     j('shop', '開小店', ['free', 'sales'], ['土', '火'], '選址、成本、服務', '先到同類店家工作或擺市集測試，再租店面。', 0),
   ] },
+  // 擺攤、小販（使用者回饋：「街頭小販有很多種，目前都沒有區分，這樣算起來準嗎？」）。官方只分三類：
+  // 5211 攤販及市場銷售＝固定攤位（夜市、市集、菜市場）、5212 街頭餐飲＝賣吃的、9402 街頭非餐飲小販＝沒有固定攤位、沿街叫賣。
+  // 但賣什麼決定行業五行（布料屬木、金屬屬金、電器和娛樂屬火、陶瓷雜貨屬土、水族飲料屬水），也決定靠的是開口推銷、
+  // 手藝還是作品——命理天賦（五行）、興趣和性格（工作性質）的分數都會差很多，所以照「賣什麼」細分，官方代碼照實對（SOC_OF）。
+  // 收入沒有調查數字（自己做生意），高中低是本 App 的估計：熱門品項、吃的喝的估中等，其他估偏低
+  { id: 'vendor', name: '擺攤與小販（照賣什麼分）', jobs: [
+    j('stall_wear', '擺攤：服飾、包包、鞋子', ['sales', 'free'], ['木'], '挑貨眼光、穿搭建議、進貨與庫存、議價', '先跟批發商小量進貨，在週末市集或網路試賣；夜市固定攤位多半要排隊、抽籤或頂讓，先租短期攤位試水溫。', 0),
+    j('stall_jewelry', '擺攤：飾品、配件、眼鏡手錶', ['sales', 'free'], ['金'], '選品眼光、陳列、介紹材質、進貨與庫存', '從飾品批發小量進貨，在週末市集試賣；想做自己的款式可以學串珠、金工。', 0),
+    j('stall_3c', '擺攤：3C 配件、電器小物', ['sales', 'expert'], ['火'], '產品知識、現場示範、售後處理、比價進貨', '先到 3C 配件店工作，熟悉產品和批貨管道，再小量進貨擺攤；會貼膜、簡單維修能提高客單價。', 0),
+    j('stall_goods', '擺攤：生活雜貨、玩具、陶瓷', ['sales', 'free'], ['土'], '選品、陳列、進貨與庫存、招呼客人', '從批發市場小量進貨，先在市集或菜市場周邊試賣，看哪些東西賣得動再加量。', 0),
+    j('stall_plant', '擺攤：花卉植栽、蔬果農產', ['sales', 'mobile'], ['木'], '照顧植物或保鮮、早起進貨、體力、經營熟客', '從花市、果菜市場批貨，或跟農友合作代售；早市、假日花市是常見的起點。', 0),
+    j('stall_pet', '擺攤：水族、寵物用品', ['sales', 'care'], ['水'], '照顧活體的知識、衛生、介紹用法', '先到水族館或寵物用品店工作，學照顧和進貨；擺攤以用品、小魚水草為主（賣貓狗要有特定寵物業許可）。', 0),
+    j('stall_game', '夜市遊戲攤（套圈圈、射氣球、彈珠台）', ['public', 'free'], ['火'], '炒熱氣氛、招呼人群、獎品成本控管', '先到夜市遊戲攤幫忙，學獎品配置和成本；夜市攤位多半要排隊、抽籤或頂讓。', 0),
+    j('stall_craft', '市集手作、文創（賣自己做的東西）', ['create', 'free'], ['木', '火'], '手藝、設計、拍照與社群經營、定價', '先做出 10～20 件作品，在週末創意市集試賣、看客人反應；同時經營 IG 或網路商店，市集帶客、網路回購。', 0),
+    j('stall_food', '小吃攤、餐車', ['expert', 'free'], ['火', '土'], '拿手餐點、出餐速度、成本控管、食品衛生', '先在同類小吃店打工學手藝和流程，再從市集、夜市短期攤位或餐車試賣；各縣市對攤販、食品衛生有規定，開賣前先問清楚。', 0),
+    j('stall_drink', '飲料攤、咖啡車', ['expert', 'free'], ['水', '火'], '調配手藝、出杯速度、成本控管、食品衛生', '先到飲料店或咖啡店學調配和流程，再從市集、活動的短期攤位試賣；各縣市對攤販、食品衛生有規定，開賣前先問清楚。', 0),
+    j('hawker', '流動叫賣（玉蘭花、口香糖、氣球、雨傘）', ['sales', 'mobile'], ['土', '水'], '開口推銷、體力、看人潮', '門檻低、可以直接做；沒有固定攤位，各縣市對沿街販售有規定，想穩定就往固定攤位或門市走。', 0),
+  ] },
   // 官方分類的軍人只有一個細類（0100），看不出專長；轉換時最有用的是「專長在民間對應什麼」（work-profile.js 的 MIL_CIVIL）
   { id: 'military', name: '軍職、警察與海巡', jobs: [
     j('mil_comm', '軍職：通信、電子、資訊', ['expert', 'stable'], ['火', '金'], '無線電與網路設備操作維修、資訊系統、排除故障', '志願役招募或軍校的通信、電子、資訊專長，部隊有專長訓練。', 1),
@@ -226,6 +245,9 @@ const TRAITS = {
   performer: [1, 1, 3, 1, 'content'], musician: [1, 1, 3, 2, null], writer: [1, 1, 3, 3, 'content'],
   farmer: [1, 2, 3, 2, null], pet: [1, 2, 2, 2, null],
   freelancer: [2, 1, 3, 2, null], startup: [3, 1, 3, 1, null], shop: [2, 1, 3, 1, null],
+  stall_wear: [2, 1, 3, 1, null], stall_jewelry: [2, 1, 3, 1, null], stall_3c: [2, 1, 3, 1, null], stall_goods: [1, 1, 3, 1, null],
+  stall_plant: [1, 1, 3, 2, null], stall_pet: [1, 1, 3, 2, null], stall_game: [2, 1, 3, 1, null], stall_craft: [1, 1, 3, 2, null],
+  stall_food: [2, 1, 3, 1, null], stall_drink: [2, 1, 3, 1, null], hawker: [1, 1, 3, 1, null],
   ai_builder: [2, 1, 3, 2, 'ai'],
   mil_comm: [2, 3, 1, 2, null], mil_admin: [2, 3, 1, 2, null], mil_logi: [2, 3, 1, 2, null], mil_fin: [2, 3, 1, 2, null], mil_pol: [2, 3, 1, 2, null],
   mil_med: [2, 3, 1, 1, 'health'], mil_eng: [2, 3, 1, 1, null], mil_mech: [2, 3, 1, 2, null], mil_avia: [2, 3, 1, 1, null], mil_ship: [2, 3, 1, 1, null],
@@ -289,11 +311,14 @@ for (const [name, month, year, codes] of WAGE_ROWS) {
 // 法官、檢察官也是依俸表；5409「其他保安服務」有救生員這類民間工作，不算公職（沒有對到的資料就照實寫沒有）
 const GOV_SOC = ['1112', '2612', '2613', '5401', '5402', '5403'];
 const TEACHER_SOC = ['2310', '2320', '2331', '2340'];
+// 攤販（固定攤位、賣吃的、沿街叫賣）：自己做生意，調查只有受雇的人
+const VENDOR_SOC = ['5211', '5212', '9402'];
 function wageOf(x) {
   if (Object.prototype.hasOwnProperty.call(WAGE_FOR, x.id)) return WAGE_FOR[x.id] ? WAGE_BY_NAME.get(WAGE_FOR[x.id]) : { none: NO_WAGE.self };
   if (x.soc === '0100') return { none: NO_WAGE.mil };
   if (x.soc && (GOV_SOC.includes(x.soc) || x.soc.startsWith('335') || ['civil', 'police'].includes(x.id) || x.group === 'military')) return { none: NO_WAGE.gov };
   if (x.soc && TEACHER_SOC.includes(x.soc)) return { none: NO_WAGE.teacher };
+  if (x.soc && VENDOR_SOC.includes(x.soc)) return { none: NO_WAGE.stall };
   if (x.soc) for (const n of [4, 3, 2]) if (WAGE_BY_CODE.has(x.soc.slice(0, n))) return WAGE_BY_CODE.get(x.soc.slice(0, n));
   return { none: x.soc ? NO_WAGE.none : NO_WAGE.broad };
 }
@@ -319,6 +344,19 @@ export function wageText(job) {
 
 const BY_ID = new Map([...CURATED, ...OFFICIAL].map((x) => [x.id, x]));
 export const jobOf = (id) => BY_ID.get(id) || null;
+
+// 官方分類太粗、賣什麼差很多的三類：選項卡上說明這一類到底指什麼，給下拉改選更細的一種（照賣什麼分的常見工作）
+const STALLS = JOB_GROUPS.find((g) => g.id === 'vendor').jobs.map((x) => x.id);
+const REFINE = {
+  5211: { note: '固定攤位（夜市、市集、菜市場）賣東西。賣什麼會改變行業五行、工作性質和收入：改選更細的一種，分數比較準。', ids: STALLS.filter((id) => SOC_OF[id] === '5211') },
+  5212: { note: '賣吃的、喝的攤位或餐車。賣什麼會改變行業五行和要的手藝：改選更細的一種，分數比較準。', ids: STALLS.filter((id) => SOC_OF[id] === '5212') },
+  9402: { note: '官方的這一類是沒有固定攤位、沿街叫賣的小販（例如路口賣玉蘭花）。在夜市、市集固定擺攤，或是賣吃的，請改選更細的一種：賣什麼會改變行業五行和收入，分數才準。', ids: STALLS },
+};
+/** 官方分類太粗時：{ note, options:[{id,name}] }（options 不含自己）；不用細分的回傳 null */
+export function refineOf(job) {
+  const r = job && REFINE[job.id];
+  return r ? { note: r.note, options: r.ids.filter((id) => id !== job.like).map((id) => ({ id, name: BY_ID.get(id).name })) } : null;
+}
 export const COMMON_COUNT = CURATED.filter((x) => !x.status).length;
 export const OFFICIAL_COUNT = OFFICIAL.length;
 
@@ -559,7 +597,7 @@ const GROUP_BRIDGE = {
   tech: ['data', 'it_admin', 'product'], semi: ['qa', 'pmc'], biz: ['project', 'admin'], sales: ['marketing', 'ecom'],
   finance: ['accountant', 'advisor'], creative: ['marketing', 'editor', 'video'], edu: ['tutor', 'trainer'], health: ['caregiver'],
   mind: ['social'], public: ['admin'], service: ['restaurant', 'hotel'], engineering: ['machinist'], logistics: ['logistics'],
-  arts: ['creator'], nature: ['pet'], freelance: ['freelancer'], science: ['researcher', 'data'], military: [],
+  arts: ['creator'], nature: ['pet'], freelance: ['freelancer'], science: ['researcher', 'data'], military: [], vendor: ['retail'],
 };
 
 /**

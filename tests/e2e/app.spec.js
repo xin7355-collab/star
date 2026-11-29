@@ -911,6 +911,46 @@ test('工作選單包含官方職業分類全部職業：口語搜尋、注音�
   expect(saved).toMatchObject({ current: '8321', targets: ['2142', '0100'] });
 });
 
+test('擺攤與小販照賣什麼分：官方「街頭非餐飲小販」是沿街叫賣，選項卡說清楚並可改選賣什麼，分數跟著換、存的是新的；打「擺攤」找得到', async ({ page }) => {
+  await seed(page, [{ ...ME, career: { current: '4110', targets: ['9402'] } }]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  await page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' }).selectOption('career');
+  const opts = page.locator('#job-compare');
+  const card = opts.locator('.opt', { hasText: '街頭非餐飲小販' });
+  // 官方這一類講清楚是什麼：沒有固定攤位、沿街叫賣；收入說明是自己做生意
+  await expect(card.locator('.refine')).toContainText('沒有固定攤位、沿街叫賣');
+  await expect(card.locator('.opt-wage')).toContainText('擺攤是自己做生意');
+  const pick = card.getByRole('combobox', { name: '街頭非餐飲小販：改選更細的一種' });
+  await expect(pick.locator('option')).toHaveCount(11); // （選一種）＋ 10 種（不含流動叫賣，就是這一類本身）
+  const scoreOf = (loc) => loc.locator('.bar-head b').first().textContent().then(Number);
+  const before = await scoreOf(card);
+  await pick.selectOption('stall_wear');
+  // 換成「擺攤：服飾…」：舊的那張卡不見、新卡標官方 5211、不再有改選（已經是細的）
+  const wear = opts.locator('.opt', { hasText: '擺攤：服飾、包包、鞋子' });
+  await expect(wear.locator('.opt-meta')).toHaveText('常見工作・官方分類 5211 攤販及市場銷售人員');
+  await expect(opts.locator('.opt', { hasText: '街頭非餐飲小販' })).toHaveCount(0);
+  await expect(wear.locator('.refine')).toHaveCount(0);
+  await expect(wear.locator('.opt-wage')).toContainText('本 App 估計收入中等');
+  // 賣衣服（木）和沿街叫賣（土、水）五行、性質不同：分數變了，為什麼也跟著講
+  expect(await scoreOf(wear)).not.toBe(before);
+  await wear.locator('summary', { hasText: '為什麼' }).click();
+  await expect(wear.locator('ul.reasons')).toContainText('行業屬木');
+  // 改的是畫面上的選擇：表單打開，按「存」才進名單
+  const form = page.locator('#job-plan');
+  await expect(form.locator('details.job-form')).toHaveAttribute('open', '');
+  await expect(form.locator('.job-summary')).toContainText('想做：擺攤：服飾、包包、鞋子');
+  await form.getByRole('button', { name: '存到我的資料' }).click();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('star.v1.people'))[0].career);
+  expect(saved).toMatchObject({ current: '4110', targets: ['stall_wear'] });
+  // 選單打「擺攤」找得到細分的和官方的固定攤位（原本找不到任何東西）；存檔後表單收起，先打開
+  await form.locator('#job-form > summary').click();
+  await form.getByRole('button', { name: /^想做的工作 2/ }).click();
+  await form.getByRole('searchbox', { name: '搜尋想做的工作 2' }).fill('擺攤');
+  await expect(form.locator('.job-hit', { has: page.locator('b', { hasText: '擺攤：飾品、配件、眼鏡手錶' }) })).toBeVisible();
+  await expect(form.locator('.job-hit', { has: page.locator('b', { hasText: /^攤販及市場銷售人員$/ }) })).toBeVisible();
+});
+
 test('軍職海巡：通電資訊專長、身分與年資（月退門檻）、技能證照（準備度）、民間對照與轉換管道，存檔後還在', async ({ page }) => {
   // 月退的年份照今年算：固定時鐘
   await page.clock.setFixedTime(new Date('2026-11-27T10:00:00+08:00'));
