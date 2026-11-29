@@ -1,0 +1,66 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "綜合解讀怎麼把各系統合起來",
+    "locale": "zh-TW",
+    "quality_profile": "showcase",
+    "legend": {
+      "entries": {
+        "backend": { "label": "各系統、整理" },
+        "security": { "label": "判斷" },
+        "database": { "label": "不寫進結論" },
+        "messagebus": { "label": "時間" },
+        "frontend": { "label": "你看到的解讀" }
+      }
+    },
+    "output": "docs/diagrams/synthesis-how/synthesis-how.html"
+  },
+  "lanes": [
+    { "id": "main", "label": "寫進結論的路" },
+    { "id": "aside", "label": "沒寫進結論的", "variant": "exception" },
+    { "id": "time", "label": "今年、這十年" }
+  ],
+  "mainPath": ["systems", "group", "count", "quiz", "tension", "master"],
+  "nodes": [
+    { "id": "systems", "lane": "main", "col": 0, "type": "backend", "label": "各系統各自算", "sublabel": "占星、八字、紫微、生命靈數、瑪雅", "tag": "血型算半個" },
+    { "id": "group", "lane": "main", "col": 1, "type": "backend", "label": "說到同一件事的放一起", "sublabel": "例如「愛思考」「會照顧人」" },
+    { "id": "count", "lane": "main", "col": 2, "type": "security", "label": "兩個以上系統一致？", "sublabel": "血型 0.5，加起來要到 2", "icon": "decision" },
+    { "id": "quiz", "lane": "main", "col": 3, "type": "security", "label": "測驗當裁判", "sublabel": "做過測驗才有", "tag": "說不像就不寫", "icon": "person" },
+    { "id": "tension", "lane": "main", "col": 4, "type": "backend", "label": "方向相反照實講", "sublabel": "求穩和求變都有人說", "tag": "有測驗看測驗" },
+    { "id": "master", "lane": "main", "col": 5, "type": "frontend", "label": "老師解盤", "sublabel": "斷語一句話", "tag": "重點：為什麼、怎麼做", "icon": "flag" },
+    { "id": "single", "lane": "aside", "col": 2, "type": "database", "label": "只有一個系統提到", "sublabel": "收在摺疊，當參考" },
+    { "id": "conflict", "lane": "aside", "col": 3, "type": "database", "label": "說法不一致", "sublabel": "命盤說有、測驗說不像" },
+    { "id": "year", "lane": "time", "col": 3, "type": "messagebus", "label": "今年、這十年", "sublabel": "兩個以上系統點名同一件事", "tag": "才算重點", "icon": "calendar" }
+  ],
+  "edges": [
+    { "id": "s-systems-group", "from": "systems", "to": "group", "label": "列出特質" },
+    { "id": "s-group-count", "from": "group", "to": "count", "label": "數系統" },
+    { "id": "s-count-quiz", "from": "count", "to": "quiz", "label": "一致", "variant": "emphasis" },
+    { "id": "s-count-single", "from": "count", "to": "single", "label": "只有一個", "role": "branch", "variant": "dashed" },
+    { "id": "s-quiz-tension", "from": "quiz", "to": "tension", "label": "測驗沒反對", "variant": "emphasis" },
+    { "id": "s-quiz-conflict", "from": "quiz", "to": "conflict", "label": "測驗說不像", "role": "branch", "variant": "dashed" },
+    { "id": "s-tension-master", "from": "tension", "to": "master", "label": "寫成重點", "variant": "emphasis" },
+    { "id": "s-systems-year", "from": "systems", "to": "year", "label": "各系統的流年", "role": "branch" },
+    { "id": "s-year-master", "from": "year", "to": "master", "label": "今年的重點" }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "誰有投票權",
+      "items": [
+        "占星、八字、紫微、生命靈數、瑪雅各算一個系統",
+        "血型性格是流行文化，算半個：和一個系統一起說還不夠",
+        "姓名、稱骨只放在「各系統怎麼說」的原始資料，不投票"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "避免算錯的兩條規則",
+      "items": [
+        "同一個系統對同一件事又說好又說壞，算「有變數」",
+        "出生時間是用測驗推的時候，跟著時辰變的說法（上升星座、紫微命宮）不拿來證明個性：那本來就是照測驗挑的"
+      ]
+    }
+  ]
+}

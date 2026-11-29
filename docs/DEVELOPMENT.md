@@ -19,6 +19,7 @@
 | `node scripts/gen-preload.mjs` | 重新產生 `index.html` 的 modulepreload 清單 | |
 | `python3 scripts/gen-zh-map.py` | 重新產生簡轉繁對照表 `js/core/zh-data.js` | `pip install -r requirements-dev.txt` |
 | `python3 scripts/gen-kangxi.py` | 重新產生康熙筆畫與讀音 `js/core/kangxi-data.js`（自動下載 cjk-unihan 0.0.3、核對 sha512） | npm |
+| `node scripts/diagrams.mjs` | 重做使用說明的圖解 `docs/img/*.svg`（來源 `docs/diagrams/*/candidate.json`，archify 檢查沒過就不蓋掉舊圖；App 規則改了要一起改）；`selftest` 只測瘦身與檢查 | npm |
 
 ## 改前端時的規則
 
@@ -93,6 +94,7 @@ worker/               Cloudflare Worker（AI 代理，選用）
 scripts/              打包、產生清單與資料、本機伺服器、design-qa
 tests/                單元測試；tests/e2e/ 手機尺寸端對端測試
 docs/qa/              design-qa 狀態表、豁免、簽核、效能紀錄
+docs/diagrams/        使用說明圖解的來源（archify），匯出的 SVG 在 docs/img/
 .claude/skills/       開發用技能（見下）
 ```
 

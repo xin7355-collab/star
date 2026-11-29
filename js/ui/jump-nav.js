@@ -20,7 +20,9 @@ export function jumpNav(cards, { name = '' } = {}) {
   const strip = (t) => (name && t.startsWith(`${name}的`) ? t.slice(name.length + 1) : t);
   return h('nav', { class: 'jump', 'aria-label': '這一頁有哪些段落' },
     h('span', { class: 'jump-label', text: '跳到' }),
-    h('div', { class: 'jump-row' }, items.map((x) => h('button', {
+    // 用鍵盤（或 iPad 外接鍵盤、讀螢幕軟體）一個一個往右移時，把那顆完整捲進來：Chrome 看到標籤還露出幾 px
+    // 就當作「看得到」不捲，焦點會停在看不到的地方（design-qa 量到的 FOCUS_OBSCURED，WCAG 2.4.11）
+    h('div', { class: 'jump-row', onfocusin: (e) => { if (e.target.classList.contains('jump-chip')) e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } }, items.map((x) => h('button', {
       type: 'button', class: 'jump-chip', text: strip(x.title),
       onclick: () => {
         x.card.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });

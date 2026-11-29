@@ -1,0 +1,74 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "八字怎麼看：從生日到老師解盤",
+    "locale": "zh-TW",
+    "quality_profile": "showcase",
+    "legend": {
+      "entries": {
+        "external": { "label": "你給的資料" },
+        "backend": { "label": "排盤、計算" },
+        "security": { "label": "判斷喜忌" },
+        "messagebus": { "label": "時間" },
+        "frontend": { "label": "你看到的解讀" }
+      }
+    },
+    "output": "docs/diagrams/bazi-how/bazi-how.html"
+  },
+  "lanes": [
+    { "id": "chart", "label": "先排盤" },
+    { "id": "judge", "label": "看強弱和喜忌" },
+    { "id": "gods", "label": "十神：每個字對你代表什麼" },
+    { "id": "time", "label": "時間：這十年、今年" }
+  ],
+  "mainPath": ["birth", "pillars", "dm", "wuxing", "yongshen", "master"],
+  "nodes": [
+    { "id": "birth", "lane": "chart", "col": 0, "type": "external", "label": "出生年月日時", "sublabel": "國曆或農曆都可以", "tag": "有時辰最準", "icon": "calendar" },
+    { "id": "pillars", "lane": "chart", "col": 1, "type": "backend", "label": "四柱八字", "sublabel": "年月日時各一組天干地支", "tag": "一共八個字" },
+    { "id": "dm", "lane": "chart", "col": 2, "type": "backend", "label": "日主", "sublabel": "出生那天的天干", "tag": "代表你自己", "icon": "person" },
+    { "id": "wuxing", "lane": "judge", "col": 3, "type": "backend", "label": "五行和強弱", "sublabel": "數木火土金水", "tag": "身強或身弱" },
+    { "id": "yongshen", "lane": "judge", "col": 4, "type": "security", "label": "喜用神、忌神", "sublabel": "要多補、要少碰的五行", "icon": "decision" },
+    { "id": "master", "lane": "judge", "col": 5, "type": "frontend", "label": "老師解盤", "sublabel": "斷語一句話", "tag": "重點：為什麼、怎麼做", "icon": "flag" },
+    { "id": "shishen", "lane": "gods", "col": 3, "type": "backend", "label": "十神分五類", "sublabel": "比劫、食傷、財、官殺、印", "tag": "看哪一類最多" },
+    { "id": "dayun", "lane": "time", "col": 3, "type": "messagebus", "label": "大運", "sublabel": "從月柱推，十年換一步", "icon": "clock" },
+    { "id": "liunian", "lane": "time", "col": 4, "type": "messagebus", "label": "流年", "sublabel": "干支各自對照喜忌", "icon": "calendar" }
+  ],
+  "edges": [
+    { "id": "e-birth-pillars", "from": "birth", "to": "pillars", "label": "排盤" },
+    { "id": "e-pillars-dm", "from": "pillars", "to": "dm", "label": "找出你" },
+    { "id": "e-dm-wuxing", "from": "dm", "to": "wuxing", "label": "和七個字比" },
+    { "id": "e-wuxing-ys", "from": "wuxing", "to": "yongshen", "label": "強洩弱補", "variant": "emphasis" },
+    { "id": "e-ys-master", "from": "yongshen", "to": "master", "label": "補什麼", "variant": "emphasis" },
+    { "id": "e-dm-shishen", "from": "dm", "to": "shishen", "label": "逐字比", "role": "branch" },
+    { "id": "e-shishen-master", "from": "shishen", "to": "master", "label": "幫手或負擔", "role": "branch" },
+    { "id": "e-pillars-dayun", "from": "pillars", "to": "dayun", "label": "月柱", "role": "branch", "variant": "dashed" },
+    { "id": "e-dayun-liunian", "from": "dayun", "to": "liunian", "label": "再看每年", "variant": "dashed" },
+    { "id": "e-liunian-master", "from": "liunian", "to": "master", "label": "這十年、今年順不順", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "amber",
+      "title": "十神的白話",
+      "items": [
+        "比劫：朋友、同儕、競爭",
+        "食傷：才華、表達、作品",
+        "財：錢和資源（男命也看伴侶）",
+        "官殺：規矩、壓力、上司（女命也看伴侶）",
+        "印：貴人、長輩、學習"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "老師解盤讀哪幾件事",
+      "items": [
+        "身強還是身弱：扛不扛得住",
+        "喜用是哪一類十神：需要貴人、夥伴、舞台、資源還是目標",
+        "十神最多的那一類，是幫手還是負擔",
+        "格局的主軸，現在和下一步的大運",
+        "斷語一句話；每一點寫結論、為什麼（盤面上的證據）、怎麼做",
+        "術語在括號裡給白話；用到術語的卡，標題旁有「名詞白話」"
+      ]
+    }
+  ]
+}
