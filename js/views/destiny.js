@@ -12,6 +12,7 @@ import { loadProfile } from './profile.js';
 import { wuxingWheel, loader } from '../ui/charts.js';
 import { shareFile } from '../ui/poster.js';
 import { masterCard } from '../ui/master.js';
+import { jumpNav } from '../ui/jump-nav.js';
 import { GUESS_BY } from '../core/hour-windows.js';
 import { baziMaster, ziweiMaster, yearMaster, numerologyMaster } from '../core/master-texts.js';
 import { MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS } from '../core/schools.js';
@@ -19,6 +20,13 @@ import { MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS } from '../core/schools.js';
 // 匿名試算的名字：只放在這次開著的 App 記憶體裡，不存檔、不進紀錄，換人也保留（不屬於任何人）；重開 App 就清掉
 const trial = { names: [], bazi: false };
 
+// 15 個工具分三組：第一次用的人一眼看到全部（以前只有一個下拉選單，看不到還有人生專題、開運佈置、掌紋）
+const TOOL_GROUPS = [
+  { label: '整體看', ids: ['reading', 'topics', 'liunian', 'career'] },
+  { label: '生活應用', ids: ['fengshui', 'family', 'hours', 'palm'] },
+  { label: '單一系統', ids: ['bazi', 'ziwei', 'maya', 'numerology', 'name', 'blood', 'chenggu'] },
+];
+const TOOL_SHORT = { reading: '綜合解讀', topics: '人生專題', liunian: '人生時間軸', career: '工作方向', fengshui: '開運佈置', family: '家人關係', hours: '時辰對照', palm: '掌紋', bazi: '八字', ziwei: '紫微', maya: '瑪雅曆', numerology: '生命靈數', name: '姓名分析', blood: '血型', chenggu: '稱骨' };
 const TOOLS = [
   { id: 'reading', label: '綜合解讀（多系統一起看）' },
   { id: 'topics', label: '人生專題（財運正偏財、感情、貴人…）' },
@@ -38,6 +46,8 @@ const TOOLS = [
 ];
 // 紫微某一宮要看星曜的哪一段白話
 const PALACE_FIELD = { 命宮: 'ming', 官祿: 'career', 夫妻: 'love', 財帛: 'wealth' };
+// 12 宮各管什麼的地圖用的短說法（格子裡放得下、手機上 13px 以上讀得到）
+const PALACE_SHORT = { 命宮: '你自己', 兄弟: '手足、同事', 夫妻: '感情婚姻', 子女: '子女晚輩', 財帛: '賺錢花錢', 疾厄: '身體', 遷移: '出外', 僕役: '朋友人脈', 官祿: '工作', 田宅: '家和房子', 福德: '心情享受', 父母: '長輩上司' };
 const WX_CLASS = { 木: 'wx-wood', 火: 'wx-fire', 土: 'wx-earth', 金: 'wx-metal', 水: 'wx-water' };
 const MUTAGEN_CLASS = { 化祿: 'mg-lu', 化權: 'mg-quan', 化科: 'mg-ke', 化忌: 'mg-ji' };
 // 干支喜忌的顏色：兩個都忌＝紅、有喜而沒有忌＝綠、其他＝中性
@@ -47,6 +57,8 @@ const PATTERN_TONE = { good: 'tone-good', bad: 'tone-bad', mixed: 'tone-info' };
 const toneCls = (t) => (!t ? 'tone-info' : t.gan === '忌' && t.zhi === '忌' ? 'tone-bad' : (t.gan === '喜' || t.zhi === '喜') && t.gan !== '忌' && t.zhi !== '忌' ? 'tone-good' : 'tone-info');
 
 export function mountDestiny(root, ctx) {
+  // 第一次打開命盤（還沒選過工具）：全部工具的格子預設打開
+  let gridOpen = load('destinyTool', null) === null;
   let tool = load('destinyTool', 'reading');
   if (!TOOLS.some((t) => t.id === tool)) tool = 'reading';
   let compareId = null;
@@ -88,8 +100,16 @@ export function mountDestiny(root, ctx) {
     root.append(
       h(
         'section',
-        { class: 'card controls' },
+        { class: 'card controls', 'data-no-glossary': '' },
         h('div', { class: 'field' }, h('span', { class: 'field-label', text: people.length > 1 ? `工具（正在看：${p.name}，換人在右上角）` : '工具' }), toolSel),
+        h('details', { class: 'more first tool-grid', id: 'tool-grid', open: gridOpen, ontoggle: (e) => { gridOpen = e.target.open; } },
+          h('summary', { text: `看全部工具（${TOOLS.length} 個）` }),
+          h('nav', { 'aria-label': '全部命理工具' }, TOOL_GROUPS.map((g) => h('div', { class: 'tool-group' },
+            h('span', { class: 'tool-group-label', text: g.label }),
+            h('div', { class: 'tool-chips' }, g.ids.map((id) => h('button', {
+              type: 'button', class: `tool-chip${id === tool ? ' on' : ''}`, text: TOOL_SHORT[id], 'aria-current': id === tool ? 'true' : null,
+              onclick: () => { gridOpen = false; switchTool(id); },
+            }))))))),
         h(
           'details',
           { class: 'more', id: 'chart-settings', open: settingsOpen, ontoggle: (e) => { settingsOpen = e.target.open; } },
@@ -152,7 +172,10 @@ export function mountDestiny(root, ctx) {
     draw()
       .then((nodes) => {
         if (my !== token) return;
-        fill(out, ...reveal([guessNote, ...[].concat(nodes)].filter(Boolean)));
+        const cards = [guessNote, ...[].concat(nodes)].filter(Boolean);
+        // 長頁面最上面列「跳到」：這一頁有哪幾張卡，點了直接捲過去（第二次介面健檢 P5-1）
+        const jump = jumpNav(cards.flat(Infinity), { name: p.name });
+        fill(out, ...reveal([jump, ...cards].filter(Boolean)));
         if (focusAfter) {
           const id = focusAfter;
           focusAfter = null;
@@ -220,7 +243,7 @@ export function mountDestiny(root, ctx) {
   }
 
   async function drawBazi(p, input, opts) {
-    const [{ buildBazi, WUXING, yongShen, ganzhiTone, shensha }, { dominantShishen }, { DAYMASTER, SHISHEN_GROUPS }, { geju }] = await Promise.all([import('../core/bazi.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/geju.js')]);
+    const [{ buildBazi, WUXING, yongShen, ganzhiTone, shensha }, { dominantShishen }, { DAYMASTER, SHISHEN_GROUPS }, { geju }, { shishenChart }] = await Promise.all([import('../core/bazi.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/geju.js'), import('../ui/shishen-chart.js')]);
     const b = buildBazi(input, opts);
     if (!b.ok) return warnCard(b.error, true);
     const dom = dominantShishen(b);
@@ -271,7 +294,13 @@ export function mountDestiny(root, ctx) {
       )
       : h('p', { class: 'hint', text: '在「我的」幫這個人選性別，就能排大運。' });
     const gz = cols.filter(Boolean).map((c) => c.gan + c.zhi).join(' ');
-    return [bm ? masterOf(bm) : null, h(
+    // 十神關係圖：老師解盤講的「財、官、印、食傷、比劫」是哪一類字，一張圖看懂（使用者回饋：財星、喜用看字不懂）
+    const ssc = shishenChart(b);
+    const sscCard = ssc ? h('section', { class: 'card', id: 'bazi-shishen' },
+      cardHead(h, 'star', '十神關係圖', '八字裡每一類字對你代表什麼'),
+      playWhenVisible(ssc),
+      h('p', { class: 'muted small', text: '綠框是喜用（這一類多一點對你有幫助），紅框是忌神（太多反而是負擔）；「有幾份」是八字裡這一類字的數量，天干算 1、藏干算 0.5。' })) : null;
+    return [bm ? masterOf(bm) : null, sscCard, h(
       'section',
       { class: 'card' },
       h('h2', { text: `${p.name}的八字命盤` }),
@@ -672,10 +701,26 @@ export function mountDestiny(root, ctx) {
       z.uncertain.map((t) => h('p', { class: 'warn', text: t })),
       z.notes.map((t) => h('p', { class: 'hint', text: t })),
       twins && twins.shift ? h('p', { class: 'warn', text: `多胞胎第 ${p.birthOrder} 個出生：依「${ctx.getSettings().twinMethod === 'travel' && p.birthOrder === 2 ? '老二借遷移宮' : '弟妹借兄弟宮'}」的看法，宮名已輪轉（點宮位可看原本是哪一宮）。兩派沒有定論，可在上方「排盤設定」切換。` }) : null,
+      // 命盤格子裡的字只有 11px：先給一張「12 宮各管什麼」的大字地圖，點宮位直接到下面的放大說明（第二次介面健檢 P6-1）
+      h('details', { class: 'more first pal-map-box', id: 'palace-map' },
+        h('summary', { text: '12 宮各管什麼（大字地圖）' }),
+        h('div', { class: 'pal-map', role: 'group', 'aria-label': '12 宮各管什麼' },
+          z.palaces.map((pal) => {
+            const muts = [...pal.major, ...pal.minor].map((x) => x.mutagen).filter((m) => m === '化祿' || m === '化忌');
+            return h('button', {
+              type: 'button', class: `pal-map-cell${pal.name === '命宮' ? ' soul' : ''}`,
+              style: { gridRow: String(pal.grid[0] + 1), gridColumn: String(pal.grid[1] + 1) },
+              'aria-label': `${pal.name}：管${PALACE_DOMAIN[pal.name] || PALACE_SHORT[pal.name] || ''}${muts.length ? `，有${muts.join('、')}` : ''}，點了看放大說明`,
+              onclick: () => showPalace(pal),
+            }, h('b', { text: pal.name }), h('span', { text: PALACE_SHORT[pal.name] || '' }),
+            muts.length ? h('span', { class: 'pal-map-mg' }, muts.map((m) => h('span', { class: `mg ${MUTAGEN_CLASS[m]}`, text: m.slice(1) }))) : null);
+          }),
+          h('div', { class: 'pal-map-center', 'aria-hidden': 'true' }, h('b', { text: '12 宮' }), h('span', { text: '每一宮管人生的一件事；點一宮看放大說明' })))),
+      h('p', { class: 'hint', text: '格子的字太小：點任一宮，下面會放大說明這一宮管什麼、有哪些星、化祿化忌在不在這裡。' }),
       grid,
       h('div', { class: 'legend small' }, h('span', { class: 'mg mg-lu', text: '祿' }), ' 化祿 ', h('span', { class: 'mg mg-quan', text: '權' }), ' 化權 ', h('span', { class: 'mg mg-ke', text: '科' }), ' 化科 ', h('span', { class: 'mg mg-ji', text: '忌' }), ' 化忌・', h('span', { class: 'legend-box decadal' }), ' 目前大限・', h('span', { class: 'legend-box yearly' }), ' 今年流年'),
       hs ? h('p', { class: 'small', text: `今年流年四化：${hs.yearlyMutagen.map((s, i) => `${s}化${'祿權科忌'[i]}`).join('、')}` }) : null,
-      h('p', { class: 'hint', text: '點任一宮：下方顯示星曜解說，命盤上畫出它的三方四正。' }),
+      h('p', { class: 'hint', text: '點任一宮：下方放大顯示星曜解說，命盤上畫出它的三方四正。' }),
       detail,
       h('h3', { text: '命宮格局' }),
       (() => {

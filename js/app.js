@@ -15,6 +15,7 @@ import { enterView, applyMotion } from './ui/motion.js';
 import { zoneToday, DEFAULT_TZ } from './core/tz.js';
 import { applyHourGuess } from './core/hour-windows.js';
 import { watchGlossary } from './ui/glossary-ui.js';
+import { mountToTop } from './ui/jump-nav.js';
 
 const VIEWS = ['today', 'fortune', 'destiny', 'oracle', 'me'];
 const TITLES = { today: '今日', fortune: '時運', destiny: '命盤', oracle: '占卜', me: '我的' };
@@ -271,6 +272,8 @@ const ctx = {
 
 // 每張卡用到的術語自動列出白話（要在畫第一張卡之前就開始盯）
 watchGlossary($('#main'));
+// 往下滑超過兩屏才出現的「回到頂端」（長頁面，第二次介面健檢 P5-1）
+mountToTop();
 mountMe($('#view-me'), ctx);
 viewApis.today = mountToday($('#view-today'), ctx);
 ['me', 'today'].forEach((v) => mounted.add(v));

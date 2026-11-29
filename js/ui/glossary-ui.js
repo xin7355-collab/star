@@ -1,14 +1,19 @@
-// 每張卡自動加「看不懂的名詞」：卡片裡用到的命理術語（財星、喜用、化忌、三方四正…）一次列出白話。
+// 每張卡自動附「名詞白話」：卡片裡用到的命理術語（財星、喜用、化忌、三方四正…）一次列出白話。
 // 使用者回饋（2026-11-29）：「敘述都沒有講清楚，感覺在唸標題」——文案稽核找到 121 張卡用了術語卻沒有解釋。
 // 一張一張補會漏、新的卡也會再漏，所以在畫面層統一做：任何一張卡畫好或內容換掉，就重新比對一次。
-// 位置固定在卡片標題正下方（每張卡同一個地方找得到說明），預設收起來，不搶內容；
-// 不寫個數：一張卡二十幾個名詞時，「25 個」看起來很嚇人，反而不想點。
+//
+// 第二次介面健檢（P4-1）：第一版是一整行「看不懂的名詞？點開看白話」放在每張卡最上面，今日頁就出現 7 次，
+// 沒有標題的卡還排在標題前面（第一次打開時，「輸入你的生日」上面第一行就是它）。改成：
+// - 有卡片標題的卡：標題右邊一個小按鈕「名詞白話」，點了在標題下面展開；沒有卡片標題的卡放在最下面。
+// - 表單、命盤工具選單、今日分數卡不放（data-no-glossary）。
+// - 不寫個數：一張卡二十幾個名詞時「25 個」看起來嚇人，反而不想點。
 
 import { h } from './dom.js';
 import { termsIn } from '../core/glossary.js';
 
-// 這些地方的字不算：圖表裡的小標籤、選單選項、按鈕、輸入框，以及名詞表自己
-const SKIP = 'svg, select, option, button, input, textarea, script, style, details.glossary, [data-no-glossary]';
+// 這些地方的字不算：圖表裡的小標籤、選單選項、按鈕、輸入框，以及名詞白話自己
+const SKIP = 'svg, select, option, button, input, textarea, script, style, .gloss-panel, [data-no-glossary]';
+let seq = 0;
 
 function cardText(card) {
   const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT, {
@@ -22,18 +27,32 @@ function cardText(card) {
 /** 比對一張卡用到的術語，放上（或更新、拿掉）名詞白話；術語沒變就不動（打開的狀態保留） */
 export function attachGlossary(card) {
   if (!card.isConnected || card.matches('[data-no-glossary]')) return;
-  const old = card.querySelector(':scope > details.glossary');
+  const oldBtn = card.querySelector(':scope > .card-head > .gloss-btn, :scope > .gloss-foot > .gloss-btn');
+  const oldPanel = card.querySelector(':scope > .gloss-panel, :scope > .gloss-foot > .gloss-panel');
   const terms = termsIn(cardText(card));
   const key = terms.map((t) => t.term).join('、');
-  if (old && old.dataset.key === key) return;
-  const wasOpen = !!(old && old.open);
-  if (old) old.remove();
+  if (oldBtn && oldBtn.dataset.key === key) return;
+  const wasOpen = !!(oldBtn && oldBtn.getAttribute('aria-expanded') === 'true');
+  if (oldBtn) oldBtn.remove();
+  if (oldPanel) oldPanel.remove();
+  card.querySelector(':scope > .gloss-foot')?.remove();
   if (!terms.length) return;
-  const box = h('details', { class: 'more glossary', 'data-key': key, open: wasOpen },
-    h('summary', { text: '看不懂的名詞？點開看白話' }),
+  seq += 1;
+  const id = `gloss-${seq}`;
+  const panel = h('div', { class: 'gloss-panel', id, hidden: !wasOpen },
     h('dl', { class: 'gloss' }, terms.map((t) => [h('dt', { text: t.term }), h('dd', { text: t.text })])));
+  const btn = h('button', {
+    type: 'button', class: 'gloss-btn', 'data-key': key, 'aria-expanded': String(wasOpen), 'aria-controls': id,
+    'aria-label': '看不懂的名詞：點開看白話', text: '名詞白話',
+    onclick: () => { const open = btn.getAttribute('aria-expanded') !== 'true'; btn.setAttribute('aria-expanded', String(open)); panel.hidden = !open; },
+  });
   const head = card.querySelector(':scope > .card-head');
-  if (head) head.after(box); else card.prepend(box);
+  if (head) {
+    head.append(btn);
+    head.after(panel);
+  } else {
+    card.append(h('div', { class: 'gloss-foot' }, btn, panel));
+  }
 }
 
 /** 盯著整個 App：卡片新增或內容改變時，下一個畫面更新前重新比對（同一張卡一次只算一次） */
@@ -47,7 +66,7 @@ export function watchGlossary(root) {
   };
   const queue = (el) => {
     if (!el || el.nodeType !== 1) return;
-    if (el.closest('details.glossary')) return; // 名詞表自己的變化不用再算
+    if (el.closest('.gloss-panel, .gloss-btn, .gloss-foot')) return; // 名詞白話自己的變化不用再算
     const card = el.closest('section.card');
     if (card) pending.add(card);
     if (el.querySelectorAll) el.querySelectorAll('section.card').forEach((c) => pending.add(c));

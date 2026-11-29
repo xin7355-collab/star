@@ -62,6 +62,8 @@ const ASSETS = [
   './js/ui/compass-live.js',
   './js/ui/master.js',
   './js/ui/glossary-ui.js',
+  './js/ui/shishen-chart.js',
+  './js/ui/jump-nav.js',
   './js/ui/orientation.js',
   './js/ui/ar-sky.js',
   './js/ui/hand-detect.js',

@@ -47,7 +47,7 @@ function measure(viewId) {
     controls: ctrls.length,
     details: details.length,
     detailsClosed: details.filter((d) => !d.open).length,
-    glossaries: [...root.querySelectorAll('details.glossary')].filter(vis).length,
+    glossaries: [...root.querySelectorAll('.gloss-btn')].filter(vis).length,
     minFont, small12, small14, smallEx, svgMinFont: svgMin === 99 ? null : Math.round(svgMin * 10) / 10,
     tiny: tiny.length, tinyEx: tiny.slice(0, 6),
   };

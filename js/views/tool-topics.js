@@ -11,8 +11,8 @@ import { loadProfile } from './profile.js';
 const FIT = (n) => (n >= 2 ? ['很適合', 'tone-good'] : n >= 1 ? ['適合', 'tone-good'] : n <= -2 ? ['不建議', 'tone-bad'] : n <= -1 ? ['不太建議', 'tone-bad'] : ['普通', 'tone-info']);
 
 export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
-  const [prof, T, Z, MK, MT] = await Promise.all([
-    loadProfile(ctx, p, input, opts, { withName: false }), import('../core/topics.js'), import('../core/ziwei.js'), import('../core/maya-kin.js'), import('../core/maya-texts.js')]);
+  const [prof, T, Z, MK, MT, SC] = await Promise.all([
+    loadProfile(ctx, p, input, opts, { withName: false }), import('../core/topics.js'), import('../core/ziwei.js'), import('../core/maya-kin.js'), import('../core/maya-texts.js'), import('../ui/shishen-chart.js')]);
   const who = p.self ? '你' : p.name;
   // 瑪雅支持位：貴人專題用一句話（瑪雅的規則在 maya-master，這裡只拿結果）
   const kin = MK.mayaKin(input.date, opts.mayaCount);
@@ -46,6 +46,12 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
         c.note ? h('div', { class: 'muted small', text: c.note }) : null);
     })));
 
+  const moneyChart = () => {
+    const svg = SC.shishenChart(prof.bazi);
+    return svg ? h('details', { class: 'more', id: 'topic-ssc', open: true }, h('summary', { text: '看圖：財星是哪一類字' }), svg,
+      h('p', { class: 'muted small', text: '財星就是圖右下「你剋的」那一格：裡面跟日主陰陽不同的字算正財、陰陽相同的算偏財，所以正財、偏財的份數加起來就是這一格的份數。' })) : null;
+  };
+
   function paint() {
     const m = T.buildTopic(topic, C, { name: who });
     const label = T.TOPIC_LIST.find((t) => t.id === topic).label;
@@ -66,6 +72,8 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
       boosts: m.boosts,
       boostTitle: '加分的做法',
       extra: [
+        // 財運：正財、偏財都是「你剋的」那一類字——用十神關係圖看財在你八字裡有幾份、是喜用還是忌神
+        topic === 'money' ? moneyChart() : null,
         m.channels ? channelsBlock(m.channels) : null,
         yearsBlock(m.years),
         m.notes.map((t) => h('p', { class: 'hint', text: t })),

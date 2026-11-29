@@ -124,7 +124,8 @@ export function mountMe(root, ctx) {
     };
     return h(
       'section',
-      { class: 'card' },
+      // 表單不放名詞白話：第一次打開時「看不懂的名詞」排在「輸入你的生日」上面，很怪（介面健檢 P4-1）
+      { class: 'card', 'data-no-glossary': '' },
       h('h2', { text: first ? '輸入你的生日' : person ? `編輯：${person.name}` : '新增家人朋友' }),
       h('p', { class: 'hint', text: '資料只存在這支手機，不會上傳。' }),
       form.el,

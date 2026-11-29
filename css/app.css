@@ -11,7 +11,8 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.65;
-  padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 24px);
+  /* 底部多留 80px（不是 24px）：滑到最底時，最後一張卡的按鈕不會被右下角的「回到頂端」蓋住（16 間距＋48 按鈕＋16） */
+  padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 80px);
   /* 名字、紀錄、AI 短評可能有很長、沒有空格的英文或網址，不斷行會撐出水平捲動（長內容快照實測 3356px）；
      word-break 是 iOS 15.4 以前的退路 */
   word-break: break-word;
@@ -50,7 +51,7 @@ html {
   scroll-padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 24px);
 }
 html:has(body[data-view="fortune"]) { scroll-padding-bottom: calc(var(--tabbar-h) + var(--period-h) + var(--safe-b) + 24px); }
-body[data-view="fortune"] { padding-bottom: calc(var(--tabbar-h) + var(--period-h) + var(--safe-b) + 24px); }
+body[data-view="fortune"] { padding-bottom: calc(var(--tabbar-h) + var(--period-h) + var(--safe-b) + 80px); }
 
 .topbar {
   position: sticky;
@@ -172,7 +173,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--gold); outl
 .seg label {
   flex: 1;
   text-align: center;
-  min-height: 40px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -203,7 +204,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--gold); outl
 }
 .btn.primary { background: var(--gold); color: var(--on-accent); border: 0; font-weight: 800; flex: 1; box-shadow: 0 8px 22px rgba(233, 196, 106, 0.25); }
 .btn.ghost { background: transparent; }
-.btn.small { min-height: 40px; padding: 8px 14px; font-size: 15px; }
+.btn.small { min-height: 44px; padding: 8px 14px; font-size: 15px; }
 .btn:active { transform: scale(0.97); }
 /* 送出中：避免重複按（design-qa submitting／busy） */
 .btn:disabled { opacity: 0.6; cursor: progress; transform: none; }
@@ -278,7 +279,8 @@ tbody th { font-weight: 600; }
 .cg-seg.s3 { background: var(--sys-maya); }
 .cg-stages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 6px 0 8px; }
 .cg-stage { border: 1px solid var(--line); border-radius: 12px; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; background: var(--bg2); }
-.cg-stage small { color: var(--muted); }
+.cg-stage small { color: var(--muted); font-size: 12px; }
+.cg-seg small { font-size: 12px; }
 /* 新興產業：AI 建議一個框，產業一列一列可以點開 */
 .ai-box { border: 1px solid var(--gold); border-radius: 14px; padding: 4px 12px; margin: 8px 0 12px; background: var(--accent-soft); }
 .ai-box h3 { margin: 8px 0 4px; }
@@ -326,7 +328,7 @@ ol.months { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-dir
 .sign-btn.selected { border-color: var(--gold); background: var(--selected-bg); box-shadow: 0 0 0 2px var(--accent-ring), 0 8px 20px rgba(233, 196, 106, 0.15); }
 .me-badge {
   position: absolute; top: 4px; right: 4px;
-  font-size: 11px; line-height: 1; padding: 3px 5px;
+  font-size: 12px; line-height: 1; padding: 3px 5px;
   border-radius: 8px; background: var(--accent2); color: var(--on-accent); font-weight: 800;
 }
 .fortune-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
@@ -423,7 +425,7 @@ body:not([data-view="fortune"]) .period-slot { display: none; }
   animation: rise 0.4s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 18ms);
 }
 .heat button span { white-space: nowrap; }
-.heat button small { font-size: 11px; color: var(--text); opacity: 1; font-variant-numeric: tabular-nums; }
+.heat button small { font-size: 12px; color: var(--text); opacity: 1; font-variant-numeric: tabular-nums; }
 .heat .h0 { background: var(--heat-0); }
 .heat .h1 { background: var(--heat-1); }
 .heat .h2 { background: var(--heat-2); }
@@ -705,6 +707,16 @@ blockquote.poem { margin: 12px 0; padding: 12px 14px; border-left: 3px solid var
 .legend-box.decadal { background: var(--highlight-bg); border: 1px solid var(--line); }
 .legend-box.yearly { border: 2px dashed var(--mid); }
 .palace-detail { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
+/* 12 宮各管什麼的大字地圖：位置和命盤一樣（4×4、中間空兩格），字 13px 以上；化祿綠、化忌紅（也有文字） */
+.pal-map { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(4, auto); gap: 4px; margin: 8px 0 4px; }
+.pal-map-cell { min-height: 64px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg2); color: var(--text); font: inherit; cursor: pointer; text-align: center; }
+.pal-map-cell b { font-size: 15px; }
+.pal-map-cell > span { font-size: 13px; color: var(--muted); line-height: 1.3; }
+.pal-map-cell.soul { border-color: var(--gold); }
+.pal-map-cell:active { opacity: 0.7; }
+.pal-map-mg { display: flex; gap: 3px; }
+.pal-map-center { grid-row: 2 / 4; grid-column: 2 / 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; text-align: center; border: 1px dashed var(--line); border-radius: 10px; }
+.pal-map-center span { font-size: 13px; color: var(--muted); }
 .palace-detail h4 { margin: 16px 0 6px; font-size: 15px; color: var(--gold); }
 /* 三方四正：被選的宮金框、三方三宮淡金底；連線在中央資料區從本宮畫出去（減少動態效果時直接顯示） */
 .palace.sf-self { border-color: var(--gold); box-shadow: 0 0 0 2px var(--accent-ring); }
@@ -719,10 +731,11 @@ blockquote.poem { margin: 12px 0; padding: 12px 14px; border-left: 3px solid var
 .sf-verdict { padding: 8px 12px; border-radius: var(--radius-s); background: var(--bg2); border-left: 3px solid var(--accent2); }
 .sf-verdict.good { border-left-color: var(--good); }
 .sf-verdict.bad { border-left-color: var(--poor); }
-/* 窄螢幕：吉時條改成兩排（7＋6），每格才有 24px 以上好點（WCAG 2.5.8） */
-@media (max-width: 379px) {
+/* 手機：吉時條改成兩排（7＋6），每格約 44pt 寬。
+   以前只有 ≤379 寬才換兩排，390 寬的 iPhone 13～16 一排 13 格、每格只有 22pt，很容易點到隔壁的時段（介面健檢 P2-1） */
+@media (max-width: 480px) {
   .hours { grid-template-columns: repeat(7, minmax(0, 1fr)); row-gap: 6px; }
-  .hour { min-height: 48px; }
+  .hour { min-height: 52px; font-size: 12px; }
 }
 @media (max-width: 359px) {
   .pal-minor { display: none; }
@@ -752,7 +765,7 @@ table.name-cmp td { white-space: normal; word-break: keep-all; }
 .nine-cell b { font-size: 22px; }
 /* 底色不透明：連線從圈圈後面穿過，只在圈與圈之間看得到，數字不會被線蓋住 */
 .nine-cell.on { border: 2px solid var(--gold); color: var(--text); background: var(--card-2); box-shadow: inset 0 0 0 999px var(--accent-soft); animation: rise 0.4s var(--ease-spring) both; }
-.nine-cell small { font-size: 11px; }
+.nine-cell small { font-size: 12px; }
 /* 生命靈數連線：金線疊在圈圈後面、依序畫出來；出現三次以上的數字加一圈光暈 */
 .nine-wrap { position: relative; width: 208px; margin: 8px auto 4px; }
 .nine-wrap .nine-grid { position: relative; z-index: 1; margin: 0; }
@@ -917,6 +930,37 @@ table.liuyao tr.yong td:first-child { box-shadow: inset 3px 0 0 var(--gold); }
 .ly-sy { color: var(--gold); font-weight: 800; }
 .num-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
 .num-row[hidden] { display: none; }
+
+/* 十神關係圖（js/ui/shishen-chart.js）：中間是你（日主），四周五類字，箭頭標生剋。
+   viewBox 348 寬，字 16.5～18：320 寬的手機卡片內（約 256px）最小約 12px；喜用、忌神除了框線顏色，方框裡也寫字（不只靠顏色）。 */
+.ssc { display: block; width: 100%; max-width: 380px; height: auto; margin: 6px auto; overflow: visible; }
+.ssc-box { fill: var(--card-2); stroke: var(--line); stroke-width: 1.5; }
+.ssc-node.t-xi .ssc-box { stroke: var(--good); stroke-width: 2.5; }
+.ssc-node.t-ji .ssc-box { stroke: var(--poor); stroke-width: 2.5; }
+.ssc-dm .ssc-box { stroke: var(--gold); stroke-width: 3; }
+.ssc-role { fill: var(--text); font-size: 18px; font-weight: 800; }
+.ssc-you { fill: var(--gold); font-size: 16.5px; font-weight: 800; }
+.ssc-cap { fill: var(--gold); font-size: 16.5px; font-weight: 700; }
+.ssc-meaning, .ssc-amount { fill: var(--muted); font-size: 16.5px; }
+.ssc-amount { font-variant-numeric: tabular-nums; }
+.ssc-tone { fill: var(--muted); font-size: 16.5px; font-weight: 800; }
+.ssc-node.t-xi .ssc-tone { fill: var(--good); }
+.ssc-node.t-ji .ssc-tone { fill: var(--poor); }
+.ssc-wx-wood { fill: var(--wx-wood); }
+.ssc-wx-fire { fill: var(--wx-fire); }
+.ssc-wx-earth { fill: var(--wx-earth); }
+.ssc-wx-metal { fill: var(--wx-metal); }
+.ssc-wx-water { fill: var(--wx-water); }
+.ssc-link { stroke-width: 2.2; fill: none; }
+.ssc-link.sheng { stroke: var(--gold); }
+.ssc-link.ke { stroke: var(--muted); stroke-dasharray: 6 5; }
+.ssc-link.same { stroke: var(--muted); stroke-dasharray: 2 5; stroke-linecap: round; }
+.ssc-head.sheng { fill: var(--gold); }
+.ssc-head.ke { fill: var(--muted); }
+.ssc-legend { fill: var(--muted); font-size: 16.5px; }
+/* 進場：方框依序彈出、連線淡入（減少動態效果時 app.css 檔尾會把動畫全關） */
+.ssc-pop { transform-box: fill-box; transform-origin: center; animation: fam-pop 0.5s var(--ease-spring) both; animation-delay: calc(var(--i, 0) * 90ms); }
+.ssc-link { animation: fade 0.5s ease-out both; animation-delay: calc(0.45s + var(--i, 0) * 80ms); }
 
 /* 八字格局：朱砂印章從上方「蓋」下來（放大、旋轉、落定），雙框是篆刻印的邊 */
 .geju-head { display: flex; align-items: center; gap: 14px; margin-top: 20px; }
@@ -1290,10 +1334,31 @@ ol.assign-list img { width: 60px; height: 100px; object-fit: cover; border-radiu
    touch-action: manipulation 讓快速連點不會把畫面放大（iPhone 的雙擊縮放） */
 summary, .seg label, .tabbar button, .heat button, .job-hit, .chip-x, .sign-btn, .palm-opt, .btn { touch-action: manipulation; }
 summary:active, .seg label:active, .tabbar button:active, .heat button:active, .job-hit:active, .chip-x:active { opacity: 0.7; }
-/* 每張卡的「看不懂的名詞」：固定在標題下面，預設收起來 */
-details.more.glossary { margin-top: 0; border-top: 0; padding-top: 0; }
-details.more.glossary summary { font-size: 14px; }
-dl.gloss { margin: 2px 0 10px; display: grid; gap: 2px; font-size: 14px; line-height: 1.65; }
+/* 長頁面最上面的「跳到」：一排可以左右滑的標籤（手機一行放不下時橫向捲動，不換很多行占空間） */
+nav.jump { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
+.jump-label { flex: none; color: var(--muted); font-size: 13px; }
+.jump-row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; -webkit-overflow-scrolling: touch; }
+.jump-row::-webkit-scrollbar { display: none; }
+.jump-chip { flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 22px; background: var(--bg2); color: var(--text); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.jump-chip:active { opacity: 0.7; }
+/* 回到頂端：在分頁列（時運頁還有期間列）上面，往下滑超過兩屏才出現 */
+.to-top { position: fixed; right: 16px; bottom: calc(var(--tabbar-h) + var(--safe-b) + 16px); z-index: 40; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--gold); display: grid; place-items: center; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); cursor: pointer; }
+.to-top[hidden] { display: none; }
+body[data-view="fortune"] .to-top { bottom: calc(var(--tabbar-h) + var(--period-h) + var(--safe-b) + 16px); }
+/* 命盤的全部工具：三組標籤，目前的工具是金色 */
+.tool-group { display: grid; gap: 6px; margin: 8px 0; }
+.tool-group-label { color: var(--muted); font-size: 13px; }
+.tool-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.tool-chip { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 22px; background: var(--bg2); color: var(--text); font: inherit; font-size: 15px; cursor: pointer; }
+.tool-chip.on { border-color: var(--gold); color: var(--on-accent); background: var(--gold); font-weight: 700; }
+.tool-chip:active { opacity: 0.7; }
+/* 每張卡的「名詞白話」：標題右邊的小按鈕（點了在標題下面展開）；沒有標題的卡放在最下面（介面健檢 P4-1） */
+.card-head .gloss-btn { margin-left: auto; flex: none; align-self: flex-start; }
+.gloss-btn { min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 22px; background: transparent; color: var(--gold); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.gloss-btn[aria-expanded="true"] { background: var(--track); border-color: var(--gold); }
+.gloss-foot { margin-top: 10px; display: grid; justify-items: start; gap: 4px; }
+.gloss-panel { margin: 0 0 8px; padding: 6px 12px 8px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg2); }
+dl.gloss { margin: 2px 0 4px; display: grid; gap: 2px; font-size: 14px; line-height: 1.65; }
 dl.gloss dt { margin-top: 6px; font-weight: 700; color: var(--gold); }
 dl.gloss dd { margin: 0; color: var(--text); }
 

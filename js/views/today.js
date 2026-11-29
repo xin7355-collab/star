@@ -3,6 +3,7 @@
 // 用到農曆與八字的模組比較大，畫面先顯示骨架，模組載入完再補上內容。
 
 import { h, clear, fill } from '../ui/dom.js';
+import { jumpNav } from '../ui/jump-nav.js';
 import { load, save } from '../ui/storage.js';
 import { cardHead } from '../ui/icons.js';
 import { reveal, ringTo, countUp, playWhenVisible } from '../ui/motion.js';
@@ -96,7 +97,7 @@ export function mountToday(root, ctx) {
       lucky: { color: data.lucky.color ? data.lucky.color.name : '', numbers: data.lucky.numbers ? data.lucky.numbers.join('、') : '', cai: data.lucky.cai },
       maya: dayKin ? { title: MK.kinInfo(dayKin).title, q: MT.TONE_TEXT[MK.toneOf(dayKin)].q } : null,
     });
-    fill(root, ...reveal([
+    const cards = [
       person ? heroCard(data) : welcomeCard(data),
       // 老師怎麼看今天：有生日才有（八字流日、沖、忌神）；只有星座時分數的原因太少，講不出化解
       person && bazi ? masterOfDay(data, MS) : null,
@@ -106,7 +107,10 @@ export function mountToday(root, ctx) {
       luckyCard(data),
       mayaCard(data, MK, MT, MG),
       upcomingCard(data),
-    ]));
+    ].filter(Boolean);
+    // 今日要滑 8 屏：分數卡下面列「跳到」（分數卡本身不列）
+    const jump = jumpNav(cards.slice(1));
+    fill(root, ...reveal([cards[0], jump, ...cards.slice(1)].filter(Boolean)));
   }
 
   function masterOfDay(data, MS) {
@@ -138,7 +142,7 @@ export function mountToday(root, ctx) {
     const sign = data.signIndex !== null ? SIGNS[data.signIndex] : null;
     return h(
       'section',
-      { class: 'card feature', id: 'today-hero' },
+      { class: 'card feature', id: 'today-hero', 'data-no-glossary': '' },
       h('div', { class: 'kicker', text: 'TODAY ・ 今日運勢' }),
       h('p', { class: 'muted small', text: dateLine(data) }),
       h('div', { class: 'score-hero' }, ring, h('div', {}, h('h2', { text: heroTitle(person) }), sign ? h('p', { class: 'muted small', text: `${sign.glyph} ${sign.name}` }) : null, h('p', { class: 'summary', text: daily.advice }))),

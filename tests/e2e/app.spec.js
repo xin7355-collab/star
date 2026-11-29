@@ -1078,9 +1078,9 @@ test('人生專題：財運逐點講（結論＋為什麼＋怎麼做）、看�
   await expect(pts.first()).toContainText('為什麼八字裡代表錢的字叫財星：正財是穩定、可預期的錢');
   await expect(pts.first()).toContainText('所以採用紫微的看法');
   await expect(pts.nth(2)).toContainText('怎麼做命裡沒有財庫：把「制度」當財庫');
-  // 看不懂的名詞：固定在標題下面，點開有白話
-  const gl = m.locator(':scope > details.glossary');
-  await gl.locator('summary').click();
+  // 名詞白話：標題右邊的小按鈕，點了在標題下面展開（不再每張卡占一整行、擋在標題前面）
+  await m.locator(':scope > .card-head > .gloss-btn').click();
+  const gl = m.locator(':scope > .gloss-panel');
   await expect(gl.locator('dt', { hasText: /^財星$/ })).toBeVisible();
   await expect(gl).toContainText('被日主剋的五行（正財、偏財）：代表錢和資源');
   // 推薦做法：守財一步一步來
