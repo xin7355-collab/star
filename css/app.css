@@ -163,7 +163,9 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--gold); outl
 .time-section { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px dashed var(--line); border-radius: var(--radius-s); }
 .time-section[hidden] { display: none; }
 .check { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 8px 0; cursor: pointer; }
-.check input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--gold); flex: none; }
+/* 勾選框本身 24×24（WCAG 2.5.8 的最低值）：整行的 label 都能點，但勾選框落在畫面底部、貼著固定分頁列時，
+   22px 會被判成太小又太擠（第一次打開的表單上方加了插圖、往下移後 design-qa 量到） */
+.check input { width: 24px; height: 24px; margin: 1px 0 0; accent-color: var(--gold); flex: none; }
 .fold-box { display: flex; flex-wrap: wrap; gap: 8px; }
 .fold-box[hidden] { display: none; }
 
