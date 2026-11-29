@@ -267,6 +267,68 @@ export function mountTarot(root, ctx) {
     return null;
   }
 
+  /**
+   * 檔名看不出是哪張牌的圖（使用者回饋：從相簿一次選 5 張，全部「檔名對不到牌」）：
+   * 照檔名順序（IMG_4024、IMG_4025…通常就是存進相簿的順序），從第一張還沒換的牌開始依序對，每一張都可以改。
+   * 縮圖一次只縮一張（直接用原圖預覽，幾十張一起解開會把 iPhone 的記憶體吃光、頁面重開）。
+   */
+  async function assignPanel(files, store, done) {
+    const list = [...files].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+    const order = CARD_GROUPS.filter((g) => g.label !== '牌背').flatMap((g) => g.ids);
+    const status = h('p', { class: 'small', 'aria-live': 'polite', text: '準備預覽…' });
+    fill(deckBox, status);
+    const thumbs = [];
+    for (let i = 0; i < list.length; i += 1) {
+      status.textContent = `準備預覽 ${i + 1}／${list.length}…`;
+      try { thumbs.push(URL.createObjectURL(await store.thumbOf(list[i]))); } catch { thumbs.push(null); }
+    }
+    const free = () => thumbs.forEach((u) => u && URL.revokeObjectURL(u));
+    const firstFree = Math.max(0, order.findIndex((id) => !images.has(id)));
+    const cardOptions = (sel) => [h('option', { value: '', text: '（這張不換）' }), ...CARD_GROUPS.map((g) => h('optgroup', { label: g.label }, g.ids.map((id) => h('option', { value: id, text: `${CARD_NAME.get(id)}${images.has(id) ? '（已換）' : ''}`, selected: id === sel }))))];
+    const rows = list.map((file, i) => ({ file, sel: h('select', { 'aria-label': `第 ${i + 1} 張（${file.name}）是哪一張牌`, onchange: check }) }));
+    const warn = h('p', { class: 'warn', role: 'status', hidden: true });
+    const apply = h('button', { type: 'button', class: 'btn primary', onclick: run });
+    const start = h('select', { 'aria-label': '從哪一張牌開始依序對', onchange: () => { seq(Number(start.value)); check(); } },
+      order.map((id, k) => h('option', { value: String(k), text: `${CARD_NAME.get(id)}${images.has(id) ? '（已換）' : ''}` })));
+    start.value = String(firstFree);
+    function seq(from) {
+      rows.forEach((r, i) => { const id = order[from + i] || ''; fill(r.sel, cardOptions(id)); r.sel.value = id; });
+    }
+    function check() {
+      const picked = rows.map((r) => r.sel.value).filter(Boolean);
+      const dup = [...new Set(picked.filter((id, k) => picked.indexOf(id) !== k))];
+      warn.hidden = !dup.length;
+      warn.textContent = dup.length ? `同一張牌選了兩次：${dup.map((id) => CARD_NAME.get(id)).join('、')}，請改一下。` : '';
+      apply.disabled = !!dup.length || !picked.length;
+      apply.textContent = picked.length ? `換這 ${picked.length} 張` : '還沒選牌';
+    }
+    async function run() {
+      const todo = rows.filter((r) => r.sel.value);
+      const ok = [];
+      const bad = [];
+      for (let k = 0; k < todo.length; k += 1) {
+        apply.disabled = true;
+        apply.textContent = `處理中 ${k + 1}／${todo.length}…`;
+        try { await store.saveCardImage(todo[k].sel.value, todo[k].file); ok.push(CARD_NAME.get(todo[k].sel.value)); } catch (err) { bad.push(`${todo[k].file.name}（${err.message || '讀不進來'}）`); }
+      }
+      free();
+      const msg = [done, ok.length ? `已換 ${ok.length} 張：${ok.slice(0, 6).join('、')}${ok.length > 6 ? '…' : ''}` : '', bad.length ? `${bad.length} 張沒有換成功：${bad.slice(0, 3).join('、')}` : ''].filter(Boolean).join('；');
+      await afterDeckChange(store, msg);
+    }
+    seq(firstFree);
+    fill(deckBox,
+      done ? h('p', { class: 'small', role: 'status', text: done }) : null,
+      h('h3', { text: `這 ${list.length} 張要換成哪幾張牌？` }),
+      h('p', { class: 'small', text: '照片的檔名（IMG_1234 這種）看不出是哪張牌：先照檔名順序（通常就是存進相簿的順序）從下面選的牌開始依序對，看縮圖不對的再改。' }),
+      h('div', { class: 'field' }, h('span', { class: 'field-label', text: '從哪一張牌開始依序對' }), start),
+      h('ol', { class: 'assign-list' }, rows.map((r, i) => h('li', {},
+        thumbs[i] ? h('img', { src: thumbs[i], alt: `第 ${i + 1} 張的縮圖`, width: 60, height: 100 }) : h('span', { class: 'assign-none', text: '看不到預覽' }),
+        h('div', { class: 'assign-pick' }, h('span', { class: 'small muted', text: r.file.name }), r.sel)))),
+      warn,
+      h('div', { class: 'actions' }, apply, h('button', { type: 'button', class: 'btn ghost', text: '取消', onclick: () => { free(); renderDeck(`沒有換：${list.length} 張圖還沒指定是哪張牌。`); } })));
+    check();
+  }
+
   function renderDeck(message = null) {
     const count = [...images.keys()].filter((k) => k !== 'back').length;
     const hasBack = images.has('back');
@@ -287,9 +349,11 @@ export function mountTarot(root, ctx) {
           const store = await import('../ui/deck-store.js');
           const res = await store.importFiles(files, { onProgress: (i, n) => { status.textContent = `處理中 ${i}／${n}…（一張一張縮小再存，不會上傳）`; } });
           const parts = [`已匯入 ${res.saved} 張`];
-          if (res.unknown.length) parts.push(`${res.unknown.length} 個檔名對不到牌：${res.unknown.slice(0, 5).join('、')}${res.unknown.length > 5 ? '…' : ''}（請照下面的命名方式改名，或用「逐張換圖」）`);
           if (res.failed.length) parts.push(`${res.failed.length} 張讀不進來：${res.failed.slice(0, 3).map((x) => `${x.name}（${x.reason}）`).join('、')}`);
-          await afterDeckChange(store, parts.join('；'));
+          images = await store.loadDeck();
+          // iPhone 相簿的照片都叫 IMG_1234、改不了檔名：對不到牌的不丟掉，讓使用者看縮圖指定是哪張牌
+          if (res.unmatched.length) await assignPanel(res.unmatched, store, res.saved ? parts.join('；') : '');
+          else await afterDeckChange(store, parts.join('；'));
         } catch (err) {
           renderDeck(err.message || '匯入失敗');
         }
@@ -345,7 +409,8 @@ export function mountTarot(root, ctx) {
               },
             }) : null,
             one))),
-      h('h3', { text: '一次匯入很多張（看檔名認牌）' }),
+      h('h3', { text: '一次匯入很多張' }),
+      h('p', { class: 'small', text: '從相簿一次選很多張：檔名對得到牌的直接換；對不到的（相簿的 IMG_1234）會讓你看縮圖指定是哪張牌。' }),
       h('div', { class: 'actions' },
         h('button', { type: 'button', class: 'btn', text: '匯入牌圖', onclick: () => input.click() }),
         count || hasBack ? h('button', { type: 'button', class: 'btn', text: '匯出牌組（zip）', onclick: () => exportDeck().catch((err) => renderDeck(`匯出失敗：${err.message || '請再試一次'}`)) }) : null,
@@ -364,13 +429,13 @@ export function mountTarot(root, ctx) {
           },
         }) : null,
         input),
-      h('details', { class: 'more' }, h('summary', { text: '檔名怎麼取？' }),
-        h('p', { class: 'small', text: '一次可以選很多張。App 看檔名認牌，中文或英文都可以：' }),
+      h('details', { class: 'more' }, h('summary', { text: '檔名取成牌名，就不用一張一張指定' }),
+        h('p', { class: 'small', text: '從「檔案」App 匯入時，檔名是牌名的會自動認出來，中文或英文都可以：' }),
         h('ul', { class: 'plain small' },
           h('li', { text: '大牌：愚者.jpg、魔術師.jpg…世界.jpg，或 00.jpg～21.jpg、the-fool.jpg' }),
           h('li', { text: '小牌：權杖王牌.jpg、聖杯三.jpg、寶劍侍者.jpg、錢幣國王.jpg，或 cups-03.jpg、ace-of-wands.jpg、Pents14.jpg' }),
           h('li', { text: '牌背：back.jpg 或 牌背.jpg（選用）' })),
-        h('p', { class: 'small', text: '對不到的檔名會列出來，不會亂配到別張牌。用 AI 畫的圖請它不要寫字，牌名會由 App 蓋在牌面下方。' })),
+        h('p', { class: 'small', text: '對不到的不會亂配到別張牌，會請你指定。用 AI 畫的圖請它不要寫字，牌名會由 App 蓋在牌面下方。' })),
       h('p', { class: 'hint', text: '只匯入你有權使用的圖。圖片縮小後只存在這支手機，不會上傳，也不會放進備份檔；換手機可以先「匯出牌組」，到新手機再匯入。' }));
   }
 

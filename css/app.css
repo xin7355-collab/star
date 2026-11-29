@@ -1278,6 +1278,14 @@ body.ar-open { overflow: hidden; }
 .master .pt-line { margin: 6px 0 0; font-size: 15px; line-height: 1.75; }
 .master .pt-k { display: inline-block; margin-right: 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; font-size: 12px; font-weight: 700; line-height: 1.6; color: var(--muted); vertical-align: 1px; }
 .master .pt-k.so { color: var(--gold); border-color: var(--gold); }
+/* 匯入牌圖：檔名對不到牌時，看縮圖指定是哪張牌（縮圖固定 60×100，下拉選單占剩下的寬度） */
+ol.assign-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; }
+ol.assign-list > li { display: grid; grid-template-columns: 60px 1fr; gap: 12px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-s); }
+ol.assign-list img { width: 60px; height: 100px; object-fit: cover; border-radius: 6px; background: var(--bg2); }
+.assign-none { display: grid; place-items: center; width: 60px; height: 100px; border-radius: 6px; background: var(--bg2); color: var(--muted); font-size: 12px; text-align: center; }
+.assign-pick { display: grid; gap: 4px; min-width: 0; }
+.assign-pick .small { overflow-wrap: anywhere; }
+.assign-pick select { width: 100%; }
 /* 按下去馬上有回饋（介面健檢 P2：原本只有 .btn 等四種有），只改透明度、不動版面；
    touch-action: manipulation 讓快速連點不會把畫面放大（iPhone 的雙擊縮放） */
 summary, .seg label, .tabbar button, .heat button, .job-hit, .chip-x, .sign-btn, .palm-opt, .btn { touch-action: manipulation; }

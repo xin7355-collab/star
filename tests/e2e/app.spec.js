@@ -2127,7 +2127,7 @@ test('塔羅：今日一張固定、牌陣推薦、凱爾特十字排成十字�
   await expect(tv.locator('.tarot-summary')).toContainText('選擇 A 是');
 });
 
-test('塔羅：自訂牌組（檔名認牌、對不到的列出來、逐張換圖、牌背、改回內建、匯出 zip、移除）；圖只存在手機', async ({ page, baseURL }) => {
+test('塔羅：自訂牌組（檔名認牌、對不到的看縮圖指定是哪張牌、逐張換圖、牌背、改回內建、匯出 zip、移除）；圖只存在手機', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-11-25T10:00:00+08:00'));
   await seed(page);
   const requests = [];
@@ -2152,9 +2152,16 @@ test('塔羅：自訂牌組（檔名認牌、對不到的列出來、逐張換�
     { name: 'ace-of-cups.png', mimeType: 'image/png', buffer },
     { name: 'IMG_0001.png', mimeType: 'image/png', buffer },
   ]);
-  // 先找到結果訊息再比內容：失敗時報告會印出實際寫了什麼（例如「讀不進來」的原因），不只是「找不到」
-  await expect(tv.locator('p', { hasText: /^已匯入/ })).toContainText('已匯入 2 張；1 個檔名對不到牌：IMG_0001.png');
-  await expect(tv.getByText('目前用自訂牌組：已換 2／78 張，缺的牌用內建牌面。')).toBeVisible();
+  // 檔名對得到的直接換；對不到的（iPhone 相簿的 IMG_1234，改不了檔名）看縮圖指定是哪張牌
+  // （使用者回饋：從相簿一次選 5 張，全部「檔名對不到牌」、一張都沒匯入）
+  await expect(tv.getByRole('heading', { name: '這 1 張要換成哪幾張牌？' })).toBeVisible();
+  await expect(tv.locator('p[role="status"]', { hasText: /^已匯入/ })).toHaveText('已匯入 2 張');
+  await expect(tv.locator('ol.assign-list img')).toHaveCount(1);
+  const slot = tv.getByRole('combobox', { name: '第 1 張（IMG_0001.png）是哪一張牌' });
+  await expect(slot).toHaveValue('major-0'); // 從第一張還沒換的牌開始依序對
+  await tv.getByRole('button', { name: '換這 1 張' }).click();
+  await expect(tv.locator('p', { hasText: /^已匯入/ })).toHaveText('已匯入 2 張；已換 1 張：愚者');
+  await expect(tv.getByText('目前用自訂牌組：已換 3／78 張，缺的牌用內建牌面。')).toBeVisible();
   // 自訂圖沒有字：牌名由 App 蓋在牌面下方
   await expect(tv.locator('.daily-tarot .ta-face.custom')).toHaveCount(1);
   await expect(tv.locator('.daily-tarot .ta-face.custom .ta-name')).toHaveText('權杖三');

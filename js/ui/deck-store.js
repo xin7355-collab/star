@@ -46,8 +46,8 @@ async function tx(mode, fn) {
 }
 const reqP = (r) => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
 
-/** 縮圖：一次只解一張；回傳 JPEG Blob */
-async function shrink(file) {
+/** 縮圖：一次只解一張；回傳 JPEG Blob（maxW、maxH 是最大寬高） */
+async function shrinkTo(file, maxW, maxH, quality) {
   if (file.size > MAX_FILE) throw new Error('檔案超過 30MB');
   const url = URL.createObjectURL(file);
   try {
@@ -57,13 +57,13 @@ async function shrink(file) {
       im.onerror = () => reject(new Error('圖片打不開'));
       im.src = url;
     });
-    const k = Math.min(1, MAX_W / img.naturalWidth, MAX_H / img.naturalHeight);
+    const k = Math.min(1, maxW / img.naturalWidth, maxH / img.naturalHeight);
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(img.naturalWidth * k));
     canvas.height = Math.max(1, Math.round(img.naturalHeight * k));
     canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
     img.removeAttribute('src');
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.86));
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
     canvas.width = 0;
     if (!blob) throw new Error('圖片轉檔失敗');
     return blob;
@@ -72,13 +72,23 @@ async function shrink(file) {
   }
 }
 
+const shrink = (file) => shrinkTo(file, MAX_W, MAX_H, 0.86);
+
 /**
- * 匯入一批圖檔：檔名對到牌才存；同一張牌後面的檔案覆蓋前面的（使用者重新匯入就是要換圖）。
- * @returns {Promise<{saved:number, unknown:string[], failed:{name:string, reason:string}[]}>}
+ * 預覽用的小縮圖（120×200 以內）：檔名對不到牌時讓使用者看圖指定是哪張牌。
+ * 一次只解一張再縮小——直接用原圖當預覽，幾十張 AI 圖或 iPhone 照片一起解開會把記憶體吃光、頁面直接重開。
+ */
+export const thumbOf = (file) => shrinkTo(file, 120, 200, 0.7);
+
+/**
+ * 匯入一批圖檔：檔名對到牌就存；同一張牌後面的檔案覆蓋前面的（使用者重新匯入就是要換圖）。
+ * 對不到的檔案（iPhone 相簿的照片都叫 IMG_1234，改不了檔名）放在 unmatched 交回畫面，讓使用者指定是哪張牌。
+ * @returns {Promise<{saved:number, unknown:string[], unmatched:File[], failed:{name:string, reason:string}[]}>}
  */
 export async function importFiles(files, { onProgress } = {}) {
   const list = [...files];
   const unknown = [];
+  const unmatched = [];
   const failed = [];
   let saved = 0;
   for (let i = 0; i < list.length; i += 1) {
@@ -87,6 +97,7 @@ export async function importFiles(files, { onProgress } = {}) {
     const m = matchCardFile(file.name);
     if (!m) {
       unknown.push(file.name);
+      unmatched.push(file);
       continue;
     }
     try {
@@ -101,7 +112,7 @@ export async function importFiles(files, { onProgress } = {}) {
       if (/空間不足/.test(err.message || '')) break;
     }
   }
-  return { saved, unknown, failed };
+  return { saved, unknown, unmatched, failed };
 }
 
 /** 逐張換圖：直接指定是哪張牌（不用靠檔名，iPhone 相簿裡的照片改不了檔名） */
