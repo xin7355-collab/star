@@ -393,3 +393,10 @@ AR 星空,data_view,long_content,DONE,code:css/app.css .ar-list-items 最多 28v
 人生專題,data_view,long_content,DONE,npm run qa:design（long-topics：20 字英文名字的標題、8 種方式和逐年全部展開）,
 專題選單,control,default,DONE,e2e:人生專題：財運講正財偏財是哪一型、8 種賺錢方式的適合程度和原因、未來 10 年；切換專題會記住；從綜合解讀連得過來；不連外,選了馬上換、存在手機；重新整理還在
 專題選單,control,focus_visible,DONE,npm run qa:design（topics、long-topics：鍵盤 Tab 實測）,
+老師解盤重點,data_view,populated,DONE,e2e:人生專題：財運逐點講（結論＋為什麼＋怎麼做）、看不懂的名詞有白話、8 種賺錢方式比一比、未來 10 年；切換專題會記住；從綜合解讀連得過來；不連外,每一點都有為什麼和怎麼做
+老師解盤重點,data_view,long_content,DONE,npm run qa:design（long-reading、long-topics：重點全部展開、長名字）,
+老師解盤重點,data_view,empty,DONE,code:js/ui/master.js 沒有重點時沿用舊的依據清單,
+看不懂的名詞,control,default,DONE,e2e:人生專題：財運逐點講（結論＋為什麼＋怎麼做）、看不懂的名詞有白話、8 種賺錢方式比一比、未來 10 年；切換專題會記住；從綜合解讀連得過來；不連外,每張卡固定在標題下面、預設收起
+看不懂的名詞,control,focus_visible,DONE,npm run qa:design（134 張快照，鍵盤 Tab 走得到、焦點看得到）,
+看不懂的名詞,data_view,empty,NA,,這張卡沒有用到術語就不出現
+文案,data_view,populated,DONE,code:scripts/copy-audit.mjs（npm run qa:copy：315 張卡沒有唸標題、重複、術語沒白話、壞掉的字）,
