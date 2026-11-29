@@ -84,7 +84,9 @@ test('完整的盤：斷語一句話（特質、適合的工作、今年）；�
   // 細節只放只有一個系統提到的事，不重複重點
   assert.ok(m.why.every((w) => /^2026 年只有.+提到：/.test(w.text)));
   assert.deepEqual(lintMaster(m), []);
-  assert.deepEqual(m.remedies.map((r) => r.title), ['盲點：想太多、做太慢', '盲點：顧別人、忘了自己']);
+  // 盲點的完整說法在標題，底下只列做法（不再把標題當第一步再說一次）
+  assert.deepEqual(m.remedies.map((r) => r.title), ['盲點：想太多、做太慢，或用道理壓過別人的感受', '盲點：把別人的事當自己的事，常常委屈自己']);
+  assert.ok(m.remedies.every((r) => r.steps.length === 2));
   assert.deepEqual(m.year, { overall: 'good', hotBad: [], hotGood: ['錢'], focus: ['家庭'] });
   for (const t of texts(m)) assert.ok(t && !/undefined|null|NaN/.test(t), t);
   assert.ok(m.posterLines.length <= 3);

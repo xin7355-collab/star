@@ -308,7 +308,8 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
 
   // ── 化解：最大的盲點、今年最該小心的事
   const remedies = [];
-  for (const e of lead.slice(0, 2)) remedies.push({ title: `盲點：${TRAIT_TEXT[e.tag].riskShort}`, steps: [`${TRAIT_TEXT[e.tag].risk}。`, ...TRAIT_TEXT[e.tag].fix] });
+  // 盲點的完整說法放在標題，底下只列做法：以前第一步是把標題再說一次（文案稽核的「唸標題」）
+  for (const e of lead.slice(0, 2)) remedies.push({ title: `盲點：${TRAIT_TEXT[e.tag].risk}`, steps: [...TRAIT_TEXT[e.tag].fix] });
   if (hotBad.length) remedies.push({ title: `${yearLabel}要小心：${hotBad[0].theme}`, steps: THEME_FIX[hotBad[0].theme] || [] });
   // 加分：重點裡沒用到的「今年有機會」主題（第一個已經寫在今年那一點的做法裡）
   const boosts = [];
