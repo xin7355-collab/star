@@ -1312,6 +1312,9 @@ details.job-form[open] > summary::after { content: '▴'; }
 .job-ability .badge, .job-recs .badge { white-space: nowrap; }
 /* 時辰對照：每個時辰一列，時柱、上升、紫微命宮分兩行小字（320 寬放不下表格） */
 .hour-list { list-style: none; margin: 8px 0 0; padding: 0; }
+/* 人生專題：賺錢方式的適合程度 */
+.channel-list { margin: 6px 0 0; padding-left: 1.4em; }
+.channel-list > li { padding: 8px 0; border-top: 1px solid var(--divider); }
 /* 推測時辰：目前採用的推測、人生大事清單與新增列、候選排序 */
 .guess-now { margin: 8px 0; padding: 8px 12px; border-left: 3px solid var(--gold); border-radius: var(--radius-s); background: var(--track); }
 .event-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; border-top: 1px solid var(--divider); }

@@ -1048,6 +1048,67 @@ test('說中與不像：各系統說的個性和測驗逐句對照，固定順�
   await expect(page.locator('#quiz-card')).toBeInViewport();
 });
 
+test('人生專題：財運講正財偏財是哪一型、8 種賺錢方式的適合程度和原因、未來 10 年；切換專題會記住；從綜合解讀連得過來；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-11-29T10:00:00+08:00'));
+  await seed(page);
+  const urls = [];
+  page.on('request', (r) => urls.push(r.url()));
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  // 綜合解讀的老師解盤 → 「人生專題」換工具
+  await tool.selectOption('reading');
+  await dv.locator('section.card.master', { has: page.getByRole('heading', { name: '我的老師解盤' }) }).getByRole('button', { name: '人生專題' }).click();
+  await expect(tool).toHaveValue('topics');
+  const intro = page.locator('#topic-intro');
+  await expect(intro.getByRole('heading', { name: '我的人生專題' })).toBeVisible();
+  const m = page.locator('#topic-master');
+  // 範例盤：八字財星不明顯、紫微財帛宮天同太陰 → 正財型（紫微的看法）
+  await expect(m.locator('.master-verdict')).toContainText('你是「正財型」（紫微的看法）');
+  await expect(m.locator('.master-verdict .badge')).toHaveText('正財型');
+  await expect(m.locator('.master-verdict br')).toHaveCount(4); // 一件事一行
+  await expect(m.locator('.reasons li', { hasText: '錢從哪裡來｜八字' })).toBeVisible();
+  // 正財偏財的白話放在結論上面
+  await m.locator('#topic-terms > summary').click();
+  await expect(m.locator('#topic-terms')).toContainText('偏財：不固定、看機會的錢');
+  // 推薦做法第一項打開：最適合的賺錢方式
+  await expect(m.locator('details.remedy[open] > summary')).toHaveText('最適合你的賺錢方式');
+  await expect(m.locator('details.remedy[open] li').first()).toContainText('本業薪水');
+  // 8 種賺錢方式全部比一比（收起來）：每一項有適合程度，彩券只當娛樂
+  await m.locator('#topic-channels > summary').click();
+  const ch = m.locator('.channel-list > li');
+  await expect(ch).toHaveCount(8);
+  await expect(ch.first()).toContainText('本業薪水');
+  await expect(ch.first().locator('.badge')).toHaveText(/^(很適合|適合)$/);
+  await expect(ch.filter({ hasText: '彩券' })).toContainText('只當娛樂');
+  await expect(m).toContainText('這不是投資建議');
+  // 未來 10 年逐年看
+  await m.locator('#topic-years-money > summary').click();
+  await expect(m.locator('#topic-years-money li')).toHaveCount(10);
+  await expect(m.locator('#topic-years-money li', { hasText: '2033' })).toContainText('劫財年');
+  // 切換專題：貴人（天乙貴人看日干、年干）、健康（不能取代醫療）
+  const sel = intro.getByRole('combobox', { name: '選擇專題' });
+  await sel.selectOption('helpers');
+  await expect(m.getByRole('heading', { name: '我的貴人與人際' })).toBeVisible();
+  await expect(m.locator('.master-verdict')).toContainText('屬兔、蛇、牛、羊的人比較容易幫你');
+  await expect(m.locator('.channel-list')).toHaveCount(0);
+  await sel.selectOption('health');
+  await expect(m).toContainText('不能取代醫療');
+  // 重新整理：工具和專題都記住
+  await page.reload();
+  await tab(page, 'destiny');
+  await expect(tool).toHaveValue('topics');
+  await expect(sel).toHaveValue('health');
+  await expect(m.getByRole('heading', { name: '我的健康保養' })).toBeVisible();
+  // 搭配看：感情 → 配對
+  await sel.selectOption('love');
+  await m.getByRole('button', { name: '配對' }).click();
+  await expect(page.locator('#oracle-match')).toBeVisible();
+  await expect(m).not.toContainText('[object Object]');
+  expect(urls.filter((u) => !u.startsWith(baseURL)), '人生專題全部在手機上算，不連外').toEqual([]);
+});
+
 test('時辰不確定：不知道出生時間的人看 13 個時辰對照，只採用都一樣的結論；家人記得的大概時段會存起來、縮小範圍', async ({ page }) => {
   const MOM = { ...ME, id: 'p-00000000000000aa', name: '媽媽', fullName: '', self: false, relation: 'parent', gender: '女',
     raw: { ...ME.raw, year: 52, month: 3, day: 9, knowTime: false, time: '' } };

@@ -131,7 +131,7 @@ async function practiceTrace(page) {
   await page.waitForSelector('#view-destiny .palm-tools');
 }
 
-/** 有資料的各分頁：今日 → 時運 → 我的 → 命盤（綜合解讀、八字、紫微、姓名、工作方向、開運佈置、家人、血型、生命靈數）→ 占卜（解惑、配對、塔羅、樂透） */
+/** 有資料的各分頁：今日 → 時運 → 我的 → 命盤（綜合解讀、八字、紫微、時辰對照、人生專題、姓名、工作方向、開運佈置、家人、血型、生命靈數）→ 占卜（解惑、配對、塔羅、樂透） */
 async function tour(browser, width, prefix, opts) {
   const files = [];
   let { ctx, page } = await open(browser, width, { ...opts, activeIdx: 0 });
@@ -160,6 +160,10 @@ async function tour(browser, width, prefix, opts) {
   await tool(page, 'hours');
   await page.waitForSelector('#hours-stable');
   files.push(await snap(page, `${prefix}hours`, width));
+  // 人生專題：財運（正財偏財的白話、8 種賺錢方式比一比、逐年；snap 會打開摺疊）
+  await tool(page, 'topics');
+  await page.waitForSelector('#topic-master .master-verdict');
+  files.push(await snap(page, `${prefix}topics`, width));
   await tool(page, 'name');
   await page.waitForSelector('#view-destiny .grids, #view-destiny .card .warn');
   files.push(await snap(page, `${prefix}name`, width));

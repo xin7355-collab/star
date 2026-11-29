@@ -21,6 +21,7 @@ const trial = { names: [], bazi: false };
 
 const TOOLS = [
   { id: 'reading', label: '綜合解讀（多系統一起看）' },
+  { id: 'topics', label: '人生專題（財運正偏財、感情、貴人…）' },
   { id: 'career', label: '工作與未來方向' },
   { id: 'fengshui', label: '開運佈置（財庫、財位、擺設）' },
   { id: 'family', label: '家人關係（誰幫誰、怎麼相處）' },
@@ -128,6 +129,7 @@ export function mountDestiny(root, ctx) {
     const draw = {
       reading: () => drawReading(p, input, opts),
       career: () => import('./tool-career.js').then((m) => m.drawCareer(p, input, opts, kit)),
+      topics: () => import('./tool-topics.js').then((m) => m.drawTopics(p, input, opts, kit)),
       fengshui: () => import('./tool-fengshui.js').then((m) => m.drawFengshui(p, input, opts, kit)),
       family: () => import('./tool-family.js').then((m) => m.drawFamily(p, input, opts, kit)),
       blood: () => import('./tool-blood.js').then((m) => m.drawBlood(p, kit)),
@@ -1161,6 +1163,7 @@ export function mountDestiny(root, ctx) {
             h('li', { text: '方向相反的說法（求穩和求變、理性和感性）照實講，不硬湊成一句。各系統的對照方式是本 App 整理的，命理僅供參考。' }))),
       ],
       combos: [
+        { label: '人生專題', why: '財運（正財、偏財、適合的賺錢方式）、感情、貴人、置產、考試、健康', go: ['destiny', { tool: 'topics' }] },
         { label: '工作與未來方向', why: '具體的職業、薪水和準備度', go: ['destiny', { tool: 'career' }] },
         { label: '人生時間軸', why: '未來 10 年哪幾年順、哪幾年要守', go: ['destiny', { tool: 'liunian' }] },
       ],

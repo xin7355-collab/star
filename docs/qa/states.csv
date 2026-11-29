@@ -386,3 +386,10 @@ AR 星空,data_view,long_content,DONE,code:css/app.css .ar-list-items 最多 28v
 測驗逐題對照,data_view,long_content,DONE,npm run qa:design（long-reading：逐題答案、矛盾標記全部展開）,
 測驗逐題對照,data_view,error,DONE,code:js/views/destiny.js 存檔失敗跳出原因、答案不動,
 測驗答案修改,control,focus_visible,DONE,npm run qa:design（long-reading、long-career：每一題的下拉選單鍵盤 Tab 實測）,
+人生專題,data_view,loading,DONE,code:js/views/destiny.js 換工具時先顯示「排盤中…」,和其他命盤工具同一套載入
+人生專題,data_view,empty,DONE,code:js/views/tool-topics.js 八字排不出來時說明到「我的」補生日；沒有出生時間或性別時說明紫微沒算進來,
+人生專題,data_view,error,DONE,code:js/core/topics.js 缺八字的主題回 null、畫面給能做什麼的提示；沒有性別時感情專題說明配偶星不能看,
+人生專題,data_view,populated,DONE,e2e:人生專題：財運講正財偏財是哪一型、8 種賺錢方式的適合程度和原因、未來 10 年；切換專題會記住；從綜合解讀連得過來；不連外,
+人生專題,data_view,long_content,DONE,npm run qa:design（long-topics：20 字英文名字的標題、8 種方式和逐年全部展開）,
+專題選單,control,default,DONE,e2e:人生專題：財運講正財偏財是哪一型、8 種賺錢方式的適合程度和原因、未來 10 年；切換專題會記住；從綜合解讀連得過來；不連外,選了馬上換、存在手機；重新整理還在
+專題選單,control,focus_visible,DONE,npm run qa:design（topics、long-topics：鍵盤 Tab 實測）,
