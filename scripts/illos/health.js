@@ -50,11 +50,12 @@ function mount({ stage, svg, read }, value) {
     return a[0] + a[1] - b[0] - b[1];
   });
   const leaves = [];
-  for (const i of order) leaves[i] = { el: solid(g), sx: spring(0), sy: spring(0), drawn: "" };
+  for (const i of order) leaves[i] = { el: solid(g), sx: spring(0), sy: spring(0), dx: NaN, dy: NaN };
   function draw(i) {
-    const o = leaves[i], key = o.sx.x.toFixed(2) + o.sy.x.toFixed(2);
-    if (key === o.drawn) return;
-    o.drawn = key;
+    const o = leaves[i];
+    if (o.sx.x === o.dx && o.sy.x === o.dy) return;
+    o.dx = o.sx.x;
+    o.dy = o.sy.x;
     const f = leaf(LEAVES[i], o.sx.x, o.sy.x);
     o.el.sil.setAttribute("d", poly(pts(f.outline)));
     o.el.cr.setAttribute("d", open(pts(f.mid.slice(1, K))));

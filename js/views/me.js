@@ -9,6 +9,7 @@ import { BODY_NAME } from '../core/astro.js';
 import { newId, RELATIONS, relationLabel, ALT_NAME_KINDS } from '../core/records.js';
 import { HOUR_SLOTS } from '../core/hour-windows.js';
 import { askOrientation } from '../ui/orientation.js';
+import { illustration } from '../ui/illustration.js';
 
 const HISTORY_SHOWN = 50;
 const TYPE_LABEL = {
@@ -126,8 +127,10 @@ export function mountMe(root, ctx) {
       'section',
       // 表單不放名詞白話：第一次打開時「看不懂的名詞」排在「輸入你的生日」上面，很怪（介面健檢 P4-1）
       { class: 'card', 'data-no-glossary': '' },
-      h('h2', { text: first ? '輸入你的生日' : person ? `編輯：${person.name}` : '新增家人朋友' }),
-      h('p', { class: 'hint', text: '資料只存在這支手機，不會上傳。' }),
+      // 第一次打開：標題和一句話在右、望遠鏡小圖在左（橫排，不把表單往下擠）
+      first
+        ? h('div', { class: 'illo-row' }, illustration('welcome'), h('div', {}, h('h2', { text: '輸入你的生日' }), h('p', { class: 'hint', text: '資料只存在這支手機，不會上傳。' })))
+        : [h('h2', { text: person ? `編輯：${person.name}` : '新增家人朋友' }), h('p', { class: 'hint', text: '資料只存在這支手機，不會上傳。' })],
       form.el,
       relationSel ? h('div', { class: 'field' }, h('span', { class: 'field-label', text: '和我的關係（看家人之間怎麼互相影響）' }), relationSel) : null,
       advanced,
@@ -338,7 +341,7 @@ export function mountMe(root, ctx) {
               ),
             ),
           )
-          : h('p', { class: 'hint', text: '塔羅抽牌、配對結果，以及你在「命盤」「解惑」「樂透」按「存到紀錄」的內容，會保存在這裡。' }),
+          : h('div', { class: 'illo-row' }, illustration('records'), h('p', { class: 'hint', text: '還沒有紀錄。塔羅抽牌、配對結果，以及你在「命盤」「解惑」「樂透」按「存到紀錄」的內容，會保存在這裡。' })),
         // 最多存 300 筆但只列最近 50 筆（一次畫太多在舊手機會卡）；要講清楚，不然使用者以為舊紀錄不見了
         list.length > HISTORY_SHOWN ? h('p', { class: 'hint', text: `只列出最近 ${HISTORY_SHOWN} 筆；全部 ${list.length} 筆都在「匯出備份檔」裡。` }) : null,
         list.length

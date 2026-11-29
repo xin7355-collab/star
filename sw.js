@@ -3,7 +3,7 @@
 // 發佈新版時 VERSION 要跟 js/version.js 的 APP_VER、version.json 一致（tests/pwa.test.js 會檢查），
 // 舊快取會在新版啟用時清除。
 
-const VERSION = '2026.11.29-4';
+const VERSION = '2026.11.29-5';
 
 const ASSETS = [
   './',
@@ -63,6 +63,17 @@ const ASSETS = [
   './js/ui/master.js',
   './js/ui/glossary-ui.js',
   './js/ui/shishen-chart.js',
+  './js/ui/illustration.js',
+  './js/ui/illos/money.js',
+  './js/ui/illos/love.js',
+  './js/ui/illos/helpers.js',
+  './js/ui/illos/home.js',
+  './js/ui/illos/study.js',
+  './js/ui/illos/health.js',
+  './js/ui/illos/welcome.js',
+  './js/ui/illos/tarot.js',
+  './js/ui/illos/records.js',
+  './vendor/hairline/kernel.js',
   './js/ui/jump-nav.js',
   './js/ui/orientation.js',
   './js/ui/ar-sky.js',

@@ -2,7 +2,7 @@
 // 華麗牌面（點牌放大、手指拖曳 3D 傾斜）、凱爾特十字排成真正的十字、逆位三讀法、自訂牌組。
 // 抽牌用裝置加密亂數；問題和二選一的選項名稱只留在畫面上，不儲存、不上傳。
 
-import { h, clear, fill, segmented } from '../ui/dom.js';
+import { h, fill, segmented } from '../ui/dom.js';
 import { drawSpread, shuffleDeck, fromPicks, dailyCard, SPREADS, TOPIC_SPREAD, DECK } from '../core/tarot.js';
 import { readCard, readSpread, cardMark, TOPICS } from '../core/tarot-reading.js';
 import { load, save } from '../ui/storage.js';
@@ -10,6 +10,7 @@ import { order, motionLevel, reducedMotion } from '../ui/motion.js';
 import { tarotCard, openCardView, cardFace, cardBack } from '../ui/tarot-art.js';
 import { shareFile } from '../ui/poster.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
+import { illustration } from '../ui/illustration.js';
 
 const NOTE_KEEP = 60; // 今日一張的心得最多留幾天
 // 逐張換圖的選單：牌背、大牌、四個花色分組
@@ -40,6 +41,10 @@ export function mountTarot(root, ctx) {
   const dailyBox = h('div', {});
   const controls = h('div', {});
   const resultBox = h('div', {});
+  // 還沒抽牌（或換了主題、牌陣，舊結果拿掉）時：結果的位置不是一片空白，告訴他抽了之後這裡會出現什麼
+  const showEmpty = () => fill(resultBox, h('section', { class: 'card', id: 'tarot-empty' },
+    h('div', { class: 'illo-row' }, illustration('tarot'),
+      h('p', { class: 'hint', text: '還沒抽牌：選好主題和牌陣、想好問題，按上面的「洗牌並抽牌」。每張牌在哪個位置、正位逆位怎麼讀，會寫在這裡。' }))));
   const deckBox = h('div', {});
 
   const faceOf = (c) => ({ major: c.major, index: c.index, suit: c.suit, rank: c.rank, element: c.element, mark: cardMark(c), name: c.card, image: images.get(c.id) || null });
@@ -113,7 +118,7 @@ export function mountTarot(root, ctx) {
       onchange: (e) => {
         spread = e.target.value;
         save('tarotSpread', spread);
-        clear(resultBox);
+        showEmpty();
         renderControls();
       },
     }, SPREADS.map((s) => h('option', { value: s.id, text: `${s.label}${s.id === rec ? '（推薦）' : ''}` })));
@@ -128,12 +133,12 @@ export function mountTarot(root, ctx) {
         onChange: (next) => {
           topic = next;
           save('tarotTopic', topic);
-          clear(resultBox);
+          showEmpty();
           renderControls();
         },
       }),
       h('div', { class: 'field' }, h('span', { class: 'field-label', text: '牌陣' }), sel),
-      spread !== rec ? h('p', { class: 'small muted' }, `問${TOPICS.find((t) => t.id === topic).label}推薦用「${recSpread.label}」。`, h('button', { type: 'button', class: 'link', text: '改用推薦', onclick: () => { spread = rec; save('tarotSpread', spread); clear(resultBox); renderControls(); } })) : null,
+      spread !== rec ? h('p', { class: 'small muted' }, `問${TOPICS.find((t) => t.id === topic).label}推薦用「${recSpread.label}」。`, h('button', { type: 'button', class: 'link', text: '改用推薦', onclick: () => { spread = rec; save('tarotSpread', spread); showEmpty(); renderControls(); } })) : null,
       spread === 'choice' ? h('div', { class: 'row2' }, h('div', { class: 'field' }, h('span', { class: 'field-label', text: '選擇 A' }), optA), h('div', { class: 'field' }, h('span', { class: 'field-label', text: '選擇 B' }), optB)) : null,
       question,
       motionLevel() === 'full' && !reducedMotion()
@@ -451,6 +456,7 @@ export function mountTarot(root, ctx) {
   root.append(dailyBox, controls, resultBox, h('section', { class: 'card' }, h('details', { class: 'more first' }, h('summary', { text: '牌組：內建牌面或自訂（例如動漫風牌圖）' }), deckBox)));
   renderDaily();
   renderControls();
+  showEmpty();
   renderDeck();
   refreshImages();
 }

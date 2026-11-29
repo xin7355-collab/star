@@ -962,6 +962,41 @@ table.liuyao tr.yong td:first-child { box-shadow: inset 3px 0 0 var(--gold); }
 .ssc-pop { transform-box: fill-box; transform-origin: center; animation: fam-pop 0.5s var(--ease-spring) both; animation-delay: calc(var(--i, 0) * 90ms); }
 .ssc-link { animation: fade 0.5s ease-out both; animation-delay: calc(0.45s + var(--i, 0) * 80ms); }
 
+/* 線條插圖（js/ui/illustration.js）。引擎的配色全部走 --hairline-* 變數，這裡接到 App 的深色 token。
+   plate（面的填色）要和插圖底下的底色一樣，等角圖的前後遮擋才看得出來：預設放在卡片上（--card），
+   放在別的底色上時在外層設 --illo-plate。線寬固定 1.2px（引擎用 non-scaling-stroke，縮小也不會變細到看不見）。
+   金色只給「一個亮點」（引擎的 hi）；輪廓用 --muted（在卡片底色上 8:1），次要線和摺線用兩個較暗的藍灰。 */
+.illo {
+  --hairline-plate: var(--illo-plate, var(--card));
+  --hairline-hi: var(--gold);
+  --hairline-edge: var(--muted);
+  --hairline-mid: var(--illo-mid);
+  --hairline-lo: var(--illo-lo);
+  --hairline-stroke: 1.2;
+  display: block;
+  width: min(180px, 56%);
+  margin: 4px auto 10px;
+}
+/* 先占好 5:4 的位置：引擎的樣式要等第一張圖載入才會加上，沒有這行時外框高度是 0，
+   每一張都算「在畫面裡」而一次全部載入，圖出現時版面也會跳一下 */
+.illo > [data-hairline] {
+  width: 100%;
+  aspect-ratio: 5 / 4;
+}
+/* 插圖的擺法：不把重點往下擠（第二次介面健檢量到頁面已經太長）。
+   人生專題：專題選單旁邊的小圖，換專題就換圖；320 寬的小手機選單會被擠到截字，圖就不放（純裝飾）。
+   第一次打開、還沒抽牌、還沒紀錄：圖在左、一句話在右的橫排，不多占一整個圖的高度。 */
+.topic-pick { display: flex; align-items: flex-end; gap: 12px; }
+.topic-pick .field { flex: 1; min-width: 0; }
+.topic-pick .illo { flex: none; width: 96px; margin: 0 0 6px; }
+@media (max-width: 359px) { .topic-pick .illo { display: none; } }
+.illo-row { display: flex; align-items: center; gap: 12px; }
+.illo-row > .illo { flex: none; width: 104px; margin: 0; }
+.illo-row > :not(.illo) { flex: 1; min-width: 0; }
+.illo-row h2 { margin-top: 0; }
+/* 窄欄的短句平均斷行：不會出現最後一行只剩「傳。」一個字（不支援的瀏覽器照常斷行） */
+.illo-row .hint { text-wrap: balance; }
+
 /* 八字格局：朱砂印章從上方「蓋」下來（放大、旋轉、落定），雙框是篆刻印的邊 */
 .geju-head { display: flex; align-items: center; gap: 14px; margin-top: 20px; }
 .geju-head h3 { margin: 0; }

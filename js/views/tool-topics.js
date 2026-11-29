@@ -7,6 +7,7 @@ import { cardHead } from '../ui/icons.js';
 import { masterCard } from '../ui/master.js';
 import { load, save } from '../ui/storage.js';
 import { loadProfile } from './profile.js';
+import { illustration } from '../ui/illustration.js';
 
 const FIT = (n) => (n >= 2 ? ['很適合', 'tone-good'] : n >= 1 ? ['適合', 'tone-good'] : n <= -2 ? ['不建議', 'tone-bad'] : n <= -1 ? ['不太建議', 'tone-bad'] : ['普通', 'tone-info']);
 
@@ -52,7 +53,11 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
       h('p', { class: 'muted small', text: '財星就是圖右下「你剋的」那一格：裡面跟日主陰陽不同的字算正財、陰陽相同的算偏財，所以正財、偏財的份數加起來就是這一格的份數。' })) : null;
   };
 
+  // 專題選單旁邊的線條小圖（裝飾，讀螢幕軟體跳過）：換專題就換一張，舊的那張離開畫面時自己拆掉
+  const illoSlot = h('div', { class: 'topic-illo' });
+
   function paint() {
+    fill(illoSlot, illustration(topic));
     const m = T.buildTopic(topic, C, { name: who });
     const label = T.TOPIC_LIST.find((t) => t.id === topic).label;
     if (!m) {
@@ -86,7 +91,7 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
 
   const head = h('section', { class: 'card feature', id: 'topic-intro' },
     cardHead(h, 'sparkle', `${p.name}的人生專題`, '財運、感情、貴人、置產、考試、健康，一個一個講清楚'),
-    h('div', { class: 'field' }, h('span', { class: 'field-label', text: '想看哪一個專題' }), sel),
+    h('div', { class: 'topic-pick' }, h('div', { class: 'field' }, h('span', { class: 'field-label', text: '想看哪一個專題' }), sel), illoSlot),
     prof.edgeNote ? h('p', { class: 'warn', text: prof.edgeNote }) : null,
     !prof.ziwei ? h('p', { class: 'muted small', text: '沒有出生時間或性別：紫微（財帛、夫妻、田宅、疾厄這些宮）沒有算進來，結論只看八字等系統。' }) : null,
     h('p', { class: 'muted small', text: '工作方向、職業和薪水在「工作與未來方向」，這裡不重複。' }));

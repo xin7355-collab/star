@@ -66,6 +66,9 @@ async function startServer() {
 test('第一次使用：輸入生日 → 星盤、農曆生日、今日運勢、時運與農民曆', async ({ page }) => {
   await page.goto('/');
   const me = page.locator('#view-me');
+  // 標題旁的線條小圖是裝飾：讀螢幕軟體跳過，圖在手機上畫（不連外，隱私測試另外驗）
+  await expect(me.locator('.illo-row .illo-welcome')).toHaveAttribute('aria-hidden', 'true');
+  await expect(me.locator('.illo-welcome svg')).toBeAttached();
   await me.locator('.birth-form input[type="text"]').first().fill('我');
   await me.locator('.seg label', { hasText: '男' }).click();
   await me.locator('input[inputmode="numeric"]').fill('79');
@@ -77,6 +80,9 @@ test('第一次使用：輸入生日 → 星盤、農曆生日、今日運勢、
   await expect(me.locator('.hero-title')).toHaveText('獅子座');
   await expect(me.getByText('上升：處女座')).toBeVisible();
   await expect(me.getByText(/農曆：庚午年 六月廿五・生肖馬/)).toBeVisible();
+  // 還沒有紀錄：打開才畫索引盒小圖，旁邊說明哪些東西會存在這裡
+  await me.locator('summary', { hasText: '查詢紀錄（0）' }).click();
+  await expect(me.locator('.illo-row', { hasText: '還沒有紀錄' }).locator('.illo-records svg')).toBeAttached();
 
   await me.getByRole('button', { name: '今日運勢' }).click();
   const today = page.locator('#view-today');
@@ -702,8 +708,15 @@ test('名單：新增農曆生日的家人（不搶走「我」）、從名單�
   await oracle(page, '塔羅');
   const tv = page.locator('#oracle-tarot');
   await tv.locator('.seg label', { hasText: '工作' }).click();
+  // 還沒抽牌：結果的位置不是空白，說明抽了之後會出現什麼（換主題也會回到這個樣子）
+  await expect(tv.locator('#tarot-empty')).toContainText('還沒抽牌');
+  // 插圖滑到附近才載入、才畫（大部分頁面用不到）：在畫面外時只有外框
+  await expect(tv.locator('#tarot-empty .illo-tarot')).toBeAttached();
+  await tv.locator('#tarot-empty').scrollIntoViewIfNeeded();
+  await expect(tv.locator('#tarot-empty .illo-tarot svg')).toBeAttached();
   await tv.getByRole('button', { name: '洗牌並抽牌' }).click();
   await expect(tv.locator('ol.tarot-list > li')).toHaveCount(3);
+  await expect(tv.locator('#tarot-empty')).toHaveCount(0);
   // 每張牌有牌面圖、依主題的解讀；三張以上有整副牌的總結
   await expect(tv.locator('ol.tarot-list .tc')).toHaveCount(3);
   await expect(tv.locator('.tarot-topic').first()).toHaveText(/^工作：/);
@@ -1067,6 +1080,7 @@ test('人生專題：財運逐點講（結論＋為什麼＋怎麼做）、看�
   await expect(tool).toHaveValue('topics');
   const intro = page.locator('#topic-intro');
   await expect(intro.getByRole('heading', { name: '我的人生專題' })).toBeVisible();
+  await expect(intro.locator('.topic-pick .illo-money svg')).toBeAttached();
   const m = page.locator('#topic-master');
   // 範例盤：八字財星不明顯、紫微財帛宮天同太陰 → 正財型（採用紫微的看法）；斷語一句話
   await expect(m.locator('.master-verdict')).toHaveText('正財型 老師看你的財運：正財型，接得住，要靠方法守。');
@@ -1104,6 +1118,8 @@ test('人生專題：財運逐點講（結論＋為什麼＋怎麼做）、看�
   // 切換專題：貴人（天乙貴人看日干、年干）、健康（不能取代醫療）
   const sel = intro.getByRole('combobox', { name: '選擇專題' });
   await sel.selectOption('helpers');
+  // 換專題就換圖，舊的那張拆掉（只留一張）
+  await expect(intro.locator('.illo')).toHaveClass(/illo-helpers/);
   await expect(m.getByRole('heading', { name: '我的貴人與人際' })).toBeVisible();
   await expect(m.locator('.master-verdict')).toContainText('屬兔、蛇、牛、羊的人比較會幫你');
   await expect(m.locator('.channel-list')).toHaveCount(0);

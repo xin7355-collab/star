@@ -27,6 +27,8 @@ i18next 以 `overrides` 從 iztro 預設的 23.x 升到 26.7.2，修掉 npm audi
 |---|---|---|
 | `worker/model_router.cjs`、`worker/router_cases.json` | [xin7355-collab/skl](https://github.com/xin7355-collab/skl) `xin-toolkit/skills/ai-model-router/assets/`（原封不動複製；更新時從 skl 重新複製） | skl repo 為 MIT（Copyright (c) 2025 Alireza Rezvani），`LICENSES/skl-MIT.txt` |
 | `.claude/skills/` | 同上，由 app-bootstrap 安裝的開發用技能（不會部署到網站） | 同上；個別技能另附的 LICENSE 以該檔為準 |
+| `vendor/hairline/kernel.js` | 同上 repo 的 hairline-create 技能附的 `kernel.js`（npm 套件 @lucasmarkes/hairline 的 src/core，檔頭 sha256:8e2abcbd…）：線條插圖的繪圖引擎。原文不動，只加出處註解和檔尾的 `export default HL;`；由 `node scripts/build-illos.mjs` 重新產生 | MIT（Copyright (c) 2026 Lucas Marques），`LICENSES/hairline-MIT.txt` |
+| `scripts/illos/*.js`（產生 `js/ui/illos/*.js`） | 本專案自己畫的 9 張線條插圖，照 hairline-create 技能的格式和十條規則寫、用技能的 look.mjs 檢查；`records`（分隔卡前傾後仰）參考技能範例 riffle 的做法 | 參考部分同上（MIT，Lucas Marques） |
 
 ## 由工具產生的資料
 

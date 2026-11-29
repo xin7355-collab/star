@@ -29,6 +29,9 @@
   --pl-heart: #ff8fa3;
   --pl-fate: #f6c453;
   --pl-simian: #c9a6ff;
+  /* 線條插圖（hairline）的次要線和摺線：介於 --muted 和 --card 之間的兩個藍灰（不用 color-mix，舊版 iOS 不支援會讓線條消失） */
+  --illo-mid: #6f7aa8;
+  --illo-lo: #3d4878;
   /* 瑪雅曆四色家族（圖騰方塊的底色）與畫線的墨色：固定的品牌色，不跟主題變 */
   --maya-red: #d9483b;
   --maya-white: #f4efe2;
