@@ -521,14 +521,3 @@ export const MIL_CHANNELS = [
   { title: '換成民間認得的證照', text: '軍中的專長要換成民間看得懂的證明，例如電腦硬體裝修、網路架設、通信技術等技術士。' },
 ];
 
-/** 存進名單前的白名單：只收清單裡有的代碼，去重複、限數量 */
-export const pickCodes = (raw, has, max) => {
-  const out = [];
-  for (const v of Array.isArray(raw) ? raw : []) {
-    if (typeof v === 'string' && has(v) && !out.includes(v)) out.push(v);
-    if (out.length >= max) break;
-  }
-  return out;
-};
-export const hasSkill = (id) => SKILL_BY.has(id);
-export const hasCert = (id) => CERT_BY.has(id);

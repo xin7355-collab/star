@@ -31,7 +31,7 @@
 |---|---|---|---|
 | 底線 | 上面的底線都沒有違反 | `node scripts/floor-guard.mjs` | 收尾、CI |
 | 單元測試 | 全部通過 | `npm test` | 每次改完、CI |
-| 單元測試數 | ≥ 491 個 | `node scripts/coverage-gate.mjs` | 收尾、CI |
+| 單元測試數 | ≥ 495 個 | `node scripts/coverage-gate.mjs` | 收尾、CI |
 | 計算核心覆蓋率（行） | ≥ 98.5% | `node scripts/coverage-gate.mjs` | 收尾、CI |
 | 計算核心覆蓋率（分支） | ≥ 90.5% | `node scripts/coverage-gate.mjs` | 收尾、CI |
 | 計算核心覆蓋率（函式） | ≥ 97.5% | `node scripts/coverage-gate.mjs` | 收尾、CI |
@@ -43,7 +43,7 @@
 | 程式碼弱點（Semgrep ERROR） | ≤ 0 個 | `node scripts/code-scan.mjs` | CI |
 | 程式碼弱點（Semgrep WARNING） | ≤ 37 個 | `node scripts/code-scan.mjs` | CI |
 | 程式碼弱點（Semgrep 掃不了的） | ≤ 2 個 | `node scripts/code-scan.mjs` | CI |
-| 首次開啟下載量（gzip） | ≤ 450 KB | `node scripts/perf-budget.mjs` | 收尾、CI |
+| 首次開啟下載量（gzip） | ≤ 360 KB | `node scripts/perf-budget.mjs` | 收尾、CI |
 
 計算核心是 `js/core/`（可以在 Node 測的純計算）。覆蓋率門檻是 2026-11-30 量到的值（行 99.07%、分支 91.21%、函式 98.21%）
 往下留 0.5 左右的緩衝：有些計算用到「現在幾點」，不同時間跑會差 0.1 左右；新程式要附測試，不能讓整體變差。
@@ -56,9 +56,9 @@
 不是我們的程式有問題，但也不能變多（多了代表有檔案沒被掃到）。Semgrep 版本（requirements-dev.txt）和規則庫的 commit
 （scripts/code-scan.mjs）都固定，升級要一起改並重新判斷。
 
-首次開啟下載量是 index.html 宣告的樣式表、預載模組、入口程式加起來 gzip 後的大小（2026-11-30 是 414KB）。
-量大小不量時間：雲端 CI 量時間每次差很多。預算留了約 9% 給正常的小功能；擋的是大退步（大函式庫被改成一開始就載入）。
-超過時先瘦身：例如名單驗證用到整份職業目錄，讓約 80KB 的工作資料第一次就下載，改成用到才載入就能省下來。
+首次開啟下載量是 index.html 宣告的樣式表、預載模組、入口程式加起來 gzip 後的大小。量大小不量時間：雲端 CI 量時間每次差很多。
+2026-11-30 從 414KB 瘦到 333KB（名單驗證改用代號清單，職業目錄約 81KB 不再第一次就下載），預算跟著從 450KB 收到 360KB：
+留約 8% 給正常的小功能；擋的是大退步（大函式庫或職業目錄被改成一開始就載入）。
 
 ## 量著、還沒擋（只能變好）
 

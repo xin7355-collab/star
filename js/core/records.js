@@ -4,7 +4,7 @@
 
 import { sanitizePalm } from './palm.js';
 import { sanitizeQuiz } from './quiz.js';
-import { sanitizeCareer } from './jobs.js';
+import { sanitizeCareer } from './career-sanitize.js';
 import { sanitizeHourWindow, sanitizeHourGuess, sanitizeLifeEvents } from './hour-windows.js';
 
 export const SCHEMA = 1;

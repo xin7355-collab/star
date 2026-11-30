@@ -17,8 +17,7 @@ import { SOC_NAMES, SOC_TREE, SOC_EDITION, MINOR, UNIT, SOC_OF, ALIASES, COMMON_
 import { WAGE_ROWS, WAGE_FOR, NO_WAGE, WAGE_SOURCE, STALL_STATS, STALL_SOURCE } from './wages.js';
 import { interestFit, personalityFit, eiOf, hollandCode, RIASEC } from './quiz.js';
 import {
-  norm, readinessOf, aiEaseOf, MIL_CIVIL, pensionOf, SERVICE_OF, asksService, pickCodes, hasSkill, hasCert, MAX_SKILLS, MAX_CERTS,
-  MODES, SERVICES, MIL_ORGS, RANKS, YEARS, EDUS, MAJORS, STUDY_TIMES, WHENS,
+  norm, readinessOf, aiEaseOf, MIL_CIVIL, pensionOf, SERVICE_OF, asksService, RANKS,
 } from './work-profile.js';
 
 export { SOC_TREE, SOC_EDITION, WAGE_SOURCE, STALL_SOURCE };
@@ -366,6 +365,8 @@ export function wageText(job) {
 }
 
 const BY_ID = new Map([...CURATED, ...OFFICIAL].map((x) => [x.id, x]));
+/** 全部工作（常見工作＋官方細類，含學生、待業這類狀態）：scripts/gen-career-ids.mjs 抽代號用 */
+export const ALL_JOBS = [...BY_ID.values()];
 export const jobOf = (id) => BY_ID.get(id) || null;
 
 // 官方分類太粗、賣什麼差很多的三類：選項卡上說明這一類到底指什麼，給下拉改選更細的一種（照賣什麼分的常見工作）
@@ -466,40 +467,8 @@ export const RUNWAYS = [
   { value: 'year', label: '可以撐 1 年以上' },
 ];
 
-/** 存進名單前的白名單：只收選單裡有的代碼（常見工作的代碼或官方細類的 4 碼）、最多 3 個想做的，不收自由輸入的文字 */
-export function sanitizeCareer(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-  const current = typeof raw.current === 'string' && BY_ID.has(raw.current) ? raw.current : '';
-  const pick = (list, v) => (list.some((t) => t.value && t.value === v) ? v : '');
-  const tenure = pick(TENURES, raw.tenure);
-  const priority = pick(PRIORITIES, raw.priority);
-  const runway = pick(RUNWAYS, raw.runway);
-  const targets = [];
-  for (const t of Array.isArray(raw.targets) ? raw.targets : []) {
-    if (typeof t === 'string' && BY_ID.has(t) && !BY_ID.get(t).status && t !== current && !targets.includes(t)) targets.push(t);
-    if (targets.length >= MAX_TARGETS) break;
-  }
-  // 選填的背景：有填才存（沒填的人存檔和以前一模一樣）
-  const extra = {};
-  const opt = (key, list, v = raw[key]) => {
-    const x = pick(list, v === undefined || v === null ? '' : String(v));
-    if (x) extra[key] = x;
-  };
-  opt('mode', MODES);
-  opt('service', SERVICES);
-  opt('org', MIL_ORGS);
-  opt('rank', RANKS);
-  opt('svcYears', YEARS);
-  opt('edu', EDUS);
-  opt('major', MAJORS);
-  opt('study', STUDY_TIMES);
-  opt('when', WHENS);
-  const skills = pickCodes(raw.skills, hasSkill, MAX_SKILLS);
-  if (skills.length) extra.skills = skills;
-  const certs = pickCodes(raw.certs, hasCert, MAX_CERTS);
-  if (certs.length) extra.certs = certs;
-  return current || targets.length || priority || runway || Object.keys(extra).length ? { current, tenure, priority, runway, targets, ...extra } : null;
-}
+// 名單的白名單在 career-sanitize.js（名單一載入就要用，不能拉著整份職業目錄）；這裡照樣匯出，工作頁不用改
+export { sanitizeCareer } from './career-sanitize.js';
 
 /**
  * 適合分數（約 −1～8）換成 0～100 的適合度：上一版直接顯示「−1」「高 5.5」，看不懂。
