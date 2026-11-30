@@ -53,7 +53,7 @@ const j = (id, name, natures, wx, skills, entry, ai, status = false) => ({ id, n
 // 要相關科系加國考（或師資培育加教甄）、養成期好幾年的工作：30 歲以上不放進「你可能沒想到的」推薦；自己選了就提醒養成期
 const LONG_TRAINING = { doctor: 'exam', nurse: 'exam', pharmacist: 'exam', therapist: 'exam', nutritionist: 'exam', psych: 'exam', lawyer: 'exam', medtech: 'exam', teacher: 'teach', mil_pilot: 'flight' };
 // 養成期的說法：官方職業裡還有研究所、飛行訓練、司法官考試這幾種，全講成「國考」會講錯（機師、物理學家不考國考）
-const LONG_TEXT = { exam: '要相關科系和國考', teach: '要修師資培育、考教師資格和教甄', grad: '通常要研究所以上學歷', flight: '要飛行訓練和檢定', judge: '要法律系、司法官考試和受訓' };
+const LONG_TEXT = { exam: '要相關科系和國考', teach: '要修師資培育、考教師資格和教甄', grad: '通常要研究所以上學歷', flight: '要飛行訓練和檢定', judge: '要法律系、司法官考試和受訓', young: '要從小培訓、二十幾歲就要有成績' };
 
 export const JOB_GROUPS = [
   { id: 'tech', name: '科技資訊', jobs: [
@@ -582,7 +582,7 @@ export function overallOf(job, { fit, readiness = null, quiz = null, priority = 
 // （「同一類還有」），不會不見。官方分得太粗、已經細分的（攤販三類）由細分的代表，不另外推
 const FAMILY_CAP = 2;
 const GROUP_CAP = 3;
-const familyOf = (x) => (x.soc ? x.soc.slice(0, 3) : x.group);
+export const familyOf = (x) => (x.soc ? x.soc.slice(0, 3) : x.group);
 export function recommendJobs({ ranked = [], ys = null, quiz = null, prof = {}, priority = null, exclude = [], age = null, n = 10 }) {
   const all = [...CURATED, ...OFFICIAL]
     .filter((x) => !x.status && !x.like && !REFINE[x.id] && !exclude.includes(x.id) && !(x.long && age !== null && age >= 30))
@@ -800,8 +800,10 @@ export function careerPlan({
   // 想法裡可以補充或修正的地方（直說）。「方向對」只講最適合的那一個，而且它本身要至少「可以」：
   // 兩個都不適合時，比現在稍好不等於方向對（試算時「行政」比「會計」高 2 分就被說成方向對）
   const notes = [];
+  const adult = age !== null && age >= 30;
   items.forEach((it, k) => {
-    if (k === 0 && it.delta !== null && it.delta >= 1.5 && it.fit.level !== '要多花力氣') {
+    // 30 歲以上選職業選手：命盤再合也不說「方向是對的」（下面直接講走得進去的路）
+    if (k === 0 && it.delta !== null && it.delta >= 1.5 && it.fit.level !== '要多花力氣' && !(adult && it.job.long === 'young')) {
       notes.push({ tone: 'good', text: `「${it.job.name}」比現在的「${from.name}」更適合你，方向是對的；重點是照步驟轉，不要一次賭上全部。` });
     } else if (it.delta !== null && it.delta <= -1.5) {
       notes.push({ tone: 'bad', text: `「${it.job.name}」沒有比你現在的「${from.name}」更適合你。如果想換是因為累、薪水或主管，先考慮換公司、換部門，不一定要換行。` });
@@ -809,7 +811,13 @@ export function careerPlan({
       notes.push({ tone: 'info', text: `「${it.job.name}」對你要多花力氣：不是不能做，是要比別人花更多時間補能力。真的很想做，就從小規模試起。` });
     }
     if (it.job.ai === 2) notes.push({ tone: 'info', text: `「${it.job.name}」例行的部分容易被 AI 自動化：要去的話，練好「用 AI 做這份工作」的能力，或往需要判斷、溝通的那一端走。` });
-    if (it.job.long) notes.push({ tone: 'info', text: `「${it.job.name}」${LONG_TEXT[it.job.long]}，養成至少好幾年${age !== null && age >= 30 ? '；可以先從相關的輔助工作開始接觸（例如助理、技術員、行政），確定真的喜歡再投入' : ''}。` });
+    if (it.job.long) {
+      // 職業選手不是「養成好幾年」的問題，是年齡：30 歲以上給的是同一行裡還走得進去的路
+      const tail = it.job.long === 'young'
+        ? (adult ? '；30 歲以後很難從頭當職業選手，喜歡這一行可以走教練、運動指導、賽事或運動用品' : '')
+        : `，養成至少好幾年${adult ? '；可以先從相關的輔助工作開始接觸（例如助理、技術員、行政），確定真的喜歡再投入' : ''}`;
+      notes.push({ tone: 'info', text: `「${it.job.name}」${LONG_TEXT[it.job.long]}${tail}。` });
+    }
   });
   if (items.length >= 2) {
     const groups = new Set(items.map((x) => x.job.group));
@@ -882,6 +890,9 @@ export function careerPlan({
   // 綜合推薦：全部工作依綜合分數排（不含現在的、已選的），每一個附上轉過去差多遠、為什麼推薦
   const recommend = recommendJobs({ ranked, ys, quiz, prof, priority: pr, exclude: [current, ...targets], age, n: 10 })
     .map((s) => ({ ...s, distance: from && !from.status ? distanceOf(from, s.job) : null, reasons: recReasons(s, { quiz }) }));
+  // 「適合什麼工作（深入說明）」照天賦分組挑具體工作用：同一把尺、多拿一些，不排除現在的工作（你現在的工作適合也要講）
+  // 深入說明照天賦分組挑具體工作用：多拿一些（反正每個工作都已經算過分數），每一型才挑得到 3 個
+  const pool = recommendJobs({ ranked, ys, quiz, prof, priority: pr, exclude: [], age, n: 120 });
   const path = choosePath({ from, curFit, curOverall, items, priority: pr, runway, timing, years, pension, when });
   // 軍警專長在民間對應的工作；用你現在的本事（技能、證照、科系）就搆得到的工作
   const score = (x) => ({ job: x, fit: jobFit(x, { ranked, ys }), readiness: readinessOf(x, prof) });
@@ -895,7 +906,7 @@ export function careerPlan({
     : [];
   const code = hollandCode(quiz);
   const quizInfo = quiz ? { code, names: code.split('').map((t) => RIASEC[t].name), ei } : null;
-  return { from, curFit, curOverall, tenure, priority: pr && pr.value ? pr : null, runway, items, notes, timing, recommend, path, name: W, pension, civil, ready, filled, service: svc, quiz: quizInfo };
+  return { from, curFit, curOverall, tenure, priority: pr && pr.value ? pr : null, runway, items, notes, timing, recommend, pool, path, name: W, pension, civil, ready, filled, service: svc, quiz: quizInfo };
 }
 
 const LOW_TRAIT = {

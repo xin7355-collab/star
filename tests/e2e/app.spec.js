@@ -766,7 +766,7 @@ test('配對：老師怎麼看——星盤＋八字合婚一起看，依關係�
   await expect(page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' })).toHaveValue('fengshui');
 });
 
-test('工作與未來：照問題排——你的狀況（含最在意的、能撐多久）→ 老師總評（建議路線）→ 選項比一比（綜合分數、月薪）→ 綜合推薦 → 你的天賦 → 工作運 10 年；存檔、編輯資料不會洗掉', async ({ page }) => {
+test('工作與未來：照問題排——你的狀況（含最在意的、能撐多久）→ 老師總評（建議路線）→ 適合什麼工作（深入說明）→ 選項比一比（綜合分數、月薪）→ 綜合推薦 → 工作運 10 年；存檔、編輯資料不會洗掉', async ({ page }) => {
   await seed(page);
   await page.goto('/');
   await tab(page, 'destiny');
@@ -818,10 +818,19 @@ test('工作與未來：照問題排——你的狀況（含最在意的、能�
   await expect(form.getByRole('button', { name: /^想做的工作 2/ }).locator('.job-pick-name')).toHaveText(recName);
   await recCard.locator('summary', { hasText: '分數怎麼算' }).click();
   await expect(recCard).toContainText('勞動部 114 年職類別薪資調查');
-  // 你的天賦：只講工作性質（具體工作看綜合推薦）
-  const talent = page.locator('#view-destiny section.card').filter({ has: page.getByRole('heading', { name: '你的天賦' }) });
-  await expect(talent.locator('.trait .count').first()).toHaveText(/\d 個系統/);
-  await expect(talent.locator('summary', { hasText: '新興產業適不適合你' })).toBeVisible();
+  // 適合什麼工作（深入說明，使用者要「針對適合什麼工作做一個深入的說明」）：排在總評下面、選項比一比上面；
+  // 天賦前兩名、工作方式、行業、比較吃力、具體工作、一個月內確認；票數和新興產業收在同一張卡
+  const fit = page.locator('#job-talent');
+  await expect(fit.getByRole('heading', { name: '你適合什麼工作（深入說明）' })).toBeVisible();
+  await expect(fit.locator('ol.points > li .pt-claim').first()).toHaveText(/^天賦第一名：/);
+  await expect(fit.locator('ol.points > li', { hasText: '比較吃力：' })).toHaveCount(1);
+  await expect(fit.locator('ol.points > li', { hasText: '具體的工作（照天賦分）' })).toHaveCount(1);
+  await expect(fit.locator('details.remedy > summary')).toHaveText('一個月內確認真的適合');
+  await expect(fit.locator('#job-votes .count').first()).toHaveText(/\d 個系統/);
+  await expect(fit.locator('summary', { hasText: '新興產業適不適合你' })).toBeVisible();
+  const top = async (sel) => page.locator(sel).evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  expect(await top('#job-master')).toBeLessThan(await top('#job-talent'));
+  expect(await top('#job-talent')).toBeLessThan(await top('#job-compare'));
   // 工作運：10 年、衝穩守，標出建議轉換的那一年
   const tl = page.locator('#view-destiny section.card').filter({ has: page.getByRole('heading', { name: '工作運：未來 10 年' }) });
   await expect(tl.locator('.career-years .cy')).toHaveCount(10);
@@ -1075,8 +1084,9 @@ test('興趣與性格測驗：一題一頁、可以上一題、先停下次接�
   await expect(recCard).toContainText('這次一起比的：命理天賦、興趣相符、性格相符、AI 與未來性。');
   await expect(recCard).toContainText('測驗：興趣偏「實作型、研究型」，中間型（E、I 都行），外向性 50。');
   await expect(recCard.locator('li').first()).toContainText(/興趣相符 \d+・性格相符 \d+/);
-  // 命理的天賦投票不再混進測驗
-  await expect(page.locator('#view-destiny .trait .muted', { hasText: '興趣測驗' })).toHaveCount(0);
+  // 命理的天賦投票不混進測驗；深入說明把測驗和命盤對照講
+  await expect(page.locator('#job-votes')).not.toContainText('興趣測驗');
+  await expect(page.locator('#job-talent ol.points')).toContainText(/測驗(也支持|和命盤說的不太一樣|只支持一部分)/);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('star.v1.people'))[0].quiz);
   expect(saved.riasec).toEqual({ R: 100, I: 100, A: 25, S: 25, E: 25, C: 25 });
   expect(saved.big5).toEqual({ E: 50, A: 50, C: 50, S: 50, O: 50 });
@@ -1478,8 +1488,9 @@ test('命盤：工作與方向、開運佈置（財庫、財位、九宮飛星�
   const dv = page.locator('#view-destiny');
   const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
   await tool.selectOption('career');
-  await expect(dv.getByRole('heading', { name: '最適合的工作性質' })).toBeVisible();
-  await expect(dv.locator('.trait .count').first()).toHaveText(/[2-9] 個系統/);
+  // 適合什麼工作（深入說明）：天賦第一名寫出是哪幾個系統投的
+  await expect(dv.locator('#job-talent .pt-claim').first()).toHaveText(/^天賦第一名：/);
+  await expect(dv.locator('#job-talent ol.points > li').first()).toContainText(/[2-9] 個系統/);
   // 工作運：10 年一條時間軸（以前分成未來三年、十年兩張卡）
   await expect(dv.locator('.career-years .cy')).toHaveCount(10);
   await expect(dv.locator('.career-years .cy').first()).toContainText('2026');

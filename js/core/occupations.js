@@ -589,7 +589,8 @@ export const SOC_TREE = (() => {
 // 小類 → [類別, 工作性質, 行業五行, 收入穩定自由平衡（四位數，各 1～3）, AI 影響（0 低～2 高）, 趨勢產業, 要補的能力, 怎麼入行, 養成期]
 // 類別沿用常見工作的分類（判斷「轉換差多遠」、挑跳板工作用），另加 science（科學研究）。
 // 五行照 career.js 的 INDUSTRY（傳統行業五行）；趨勢產業是 emerging.js 的代碼。
-// 養成期：exam＝相關科系＋國考、teach＝師資培育＋教甄、grad＝研究所、flight＝飛行訓練、judge＝司法官考試（jobs.js 的 LONG_TEXT）
+// 養成期：exam＝相關科系＋國考、teach＝師資培育＋教甄、grad＝研究所、flight＝飛行訓練、judge＝司法官考試、
+// young＝要從小培訓（職業選手：30 幾歲從頭開始不實際，深入說明曾把「運動員」排成 36 歲的人第一個具體工作）（jobs.js 的 LONG_TEXT）
 export const MINOR = {
   111: ['public', 'manage public', '金 土', 3211, 0, '', '決策、溝通協調、公共事務、承擔責任', '多半從基層一路累積：政府主管由公務體系升任，民間團體主管靠多年會務經驗與人脈。'],
   112: ['biz', 'manage finance', '土 金', 3211, 0, '', '經營策略、帶領團隊、看懂財報、為整體成敗負責', '從部門主管往上，累積跨部門與損益負責的經驗；中小企業也常由創辦人擔任。'],
@@ -865,7 +866,7 @@ export const UNIT = {
   3411: { group: 'public', n: 'research stable', wx: '金', ai: 2, entry: '法律相關科系，從律師事務所或企業法務助理做起。' },
   3412: { trend: 'silver', entry: '社工、社福相關科系，從社福機構的生活輔導員或社工助理做起。' },
   3413: { n: 'care public', ai: 0 },
-  3421: { n: 'public expert', trend: '', entry: '從校隊、體育班一路培訓，參加比賽累積成績；同時準備退役後的教練或教學之路。' },
+  3421: { n: 'public expert', trend: '', long: 'young', entry: '從校隊、體育班一路培訓，參加比賽累積成績；同時準備退役後的教練或教學之路。' },
   3422: { like: 'fitness' },
   3431: { like: 'photographer' },
   3432: { group: 'edu', n: 'stable care', wx: '木', t: 1313, entry: '從博物館、圖書館的約聘助理或志工做起。' },

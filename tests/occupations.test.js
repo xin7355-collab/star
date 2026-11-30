@@ -13,7 +13,7 @@ import { EMERGING } from '../js/core/emerging.js';
 const WX = ['木', '火', '土', '金', '水'];
 const GROUPS = new Set([...JOB_GROUPS.map((g) => g.id).filter((id) => id !== 'status'), 'science']);
 const TRENDS = new Set(EMERGING.map((e) => e.id));
-const LONG_KINDS = new Set(['exam', 'teach', 'grad', 'flight', 'judge']);
+const LONG_KINDS = new Set(['exam', 'teach', 'grad', 'flight', 'judge', 'young']);
 const CURATED_IDS = new Set(JOB_GROUPS.flatMap((g) => g.jobs.map((x) => x.id)));
 const codes = (n) => [...SOC_NAMES.keys()].filter((c) => c.length === n);
 const RANKED = [

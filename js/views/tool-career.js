@@ -3,12 +3,13 @@
 //    工作用 job-picker.js 挑：常見工作＋官方職業分類全部 380 種，打字搜尋或從類別找（上一版只有 82 個，使用者回饋沒有包含全部）
 //    軍警公職多問身分、單位、階級、年資（月退門檻）；「讓分析更準」收著工作型態、學歷科系、技能、證照、學習時間、想換的時間
 // 2. 老師總評：天賦、現況、建議路線（留下往上走／先換環境／副業先行／準備好再換／全力轉換／撐到月退再轉／從頭開始）、時機，並修正想法
-// 3. 選項比一比：現在的工作和想做的工作並排，綜合分數（各項指標）、月薪、準備度、穩定、自由、生活平衡、AI 影響、轉換難度
-// 4. 綜合推薦：全部工作用同一把尺（命理天賦、興趣、性格、準備度、你在意的、AI 與未來性）排，附真實月薪
+// 3. 適合什麼工作（深入說明）：天賦前兩名、工作方式、行業、比較吃力的型態、測驗對照、具體工作、怎麼確認（work-fit.js）。
+//    原本是排在最下面、只列標籤的「天賦」卡（使用者：「我要針對適合什麼工作做一個深入的說明」）
+// 4. 選項比一比：現在的工作和想做的工作並排，綜合分數（各項指標）、月薪、準備度、穩定、自由、生活平衡、AI 影響、轉換難度
+// 5. 綜合推薦：全部工作用同一把尺（命理天賦、興趣、性格、準備度、你在意的、AI 與未來性）排，附真實月薪
 //    （使用者回饋「有把各項指標結合比對嗎？沒有推薦工作、沒有各個工作收入」：上一版推薦只看命理，收入只有高中低）
-// 5. 你的本事能去哪裡：軍警專長在民間對應的工作、轉換管道、用現有技能證照就搆得到的工作
-// 6. 興趣與性格測驗（quiz-card.js）：結果是綜合推薦裡的「興趣相符」「性格相符」兩項，不混進命理投票
-// 7. 你的天賦：各系統投票的工作性質，新興產業、行業五行、各系統的依據收在摺疊裡
+// 6. 你的本事能去哪裡：軍警專長在民間對應的工作、轉換管道、用現有技能證照就搆得到的工作
+// 7. 興趣與性格測驗（quiz-card.js）：結果是綜合推薦裡的「興趣相符」「性格相符」兩項，不混進命理投票
 // 8. 工作運：未來 10 年（把「未來三年」「十年大方向」「換跑道時機」合成一條：衝、穩、守）
 // 上一版的問題（使用者回饋「沒有很完美」）：推薦分三份互相打架、時機講三次、只看命盤不看現實、分數看不懂、只有換或不換。
 
@@ -21,6 +22,7 @@ import { jobPicker } from './job-picker.js';
 import { multiPicker } from './multi-picker.js';
 import { quizCard } from './quiz-card.js';
 import { EMERGING, EMERGING_NOTE } from '../core/emerging.js';
+import { workFitReport } from '../core/work-fit.js';
 import {
   TENURES, PRIORITIES, RUNWAYS, MAX_TARGETS, TRAIT_KEYS, TRAIT_LEVEL,
   sanitizeCareer, careerPlan, careerMaster, jobOf, jobMeta, aiNoteOf, wageText, refineOf, DISTANCE, OVERALL_PARTS, WAGE_SOURCE, STALL_SOURCE,
@@ -158,8 +160,9 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     ctx.toast('已存在這支手機');
   };
 
-  // ── 2～3. 老師總評、選項比一比（跟著選擇更新）
+  // ── 2～5. 老師總評、深入說明、選項比一比、綜合推薦（跟著選擇更新）
   const masterBox = h('div', { class: 'job-master', id: 'job-master' });
+  const fitBox = h('div', { class: 'job-fit' });
   const optionsBox = h('div', { class: 'job-options', id: 'job-options' });
   const recBox = h('div', { class: 'job-recs', id: 'job-recs' });
   const timelineList = h('ol', { class: 'career-years' });
@@ -260,6 +263,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       whyTitle: '補充或修正你的想法',
       remedyTitle: '怎麼做',
     }));
+    fill(fitBox, fitCard(res));
 
     const blocks = [];
     if (res.from && res.curFit) blocks.push(optionBlock(res.from, { tag: '現在', fit: res.curFit, overall: res.curOverall, item: null }));
@@ -340,28 +344,39 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
         h('details', { class: 'more' }, h('summary', { text: '依據' }), partsList(y.detail.points))) : null)));
   }
 
-  // ── 7. 你的天賦（工作性質；行業、新興產業、各系統的依據收在摺疊裡）
-  const natureCards = h('div', { class: 'traits' }, r.natures.map((n) => h('div', { class: 'trait' },
-    h('div', { class: 'trait-head' }, h('b', { text: n.label }), h('span', { class: 'count', text: `${n.count} 個系統` })),
-    h('p', { text: n.desc }),
-    h('ul', { class: 'reasons' }, h('li', { class: 'tone-good', text: `優勢：${n.edge}` }), h('li', { class: 'tone-bad', text: `小心：${n.trap}` })),
-    h('div', { class: 'muted small', text: n.sources.join('・') }))));
+  // ── 3. 適合什麼工作（深入說明）：老師解盤格式，畫在總評下面（refresh 裡 fill(fitBox)，選了現在的工作、最在意的會跟著變）。
+  // 原本天賦卡的全部工作性質票數、AI 建議、新興產業收在同一張卡的摺疊裡
+  const voteList = h('ul', { class: 'reasons' }, r.ranked.map((n) => h('li', { class: n.count >= 2 ? 'tone-good' : 'tone-info' },
+    h('b', { text: `${n.label}：` }), h('span', { class: 'count', text: `${n.count} 個系統` }), h('span', { class: 'muted small', text: `（${n.sources.join('、')}）` }))));
   const emList = h('div', { class: 'em-list' }, r.emerging.map((e) => h('details', { class: 'em' },
     h('summary', {}, h('b', { text: e.name }), h('span', { class: `em-level ${EM_FIT[e.level]}`, text: e.level })),
     h('p', { class: 'muted small', text: e.desc }),
     h('ul', { class: 'reasons' }, e.why.map((w) => h('li', { class: e.level === '要多花力氣' ? 'tone-info' : 'tone-good', text: w }))),
     h('p', {}, h('b', { text: '你可以做的角色：' }), h('span', { text: e.role })),
     h('p', {}, h('b', { text: '怎麼開始：' }), h('span', { text: e.entry })))));
-  const talentCard = h('section', { class: 'card', id: 'job-talent' },
-    cardHead(h, 'sparkle', `${who}的天賦`, '八字・紫微・星座・生命靈數・血型一起投票'),
-    h('h3', { text: r.consensus ? '最適合的工作性質' : '各系統看法比較分散，票數最多的是' }),
-    natureCards,
-    h('p', { class: 'muted small', text: '具體的工作看上面的「綜合推薦」：天賦是其中一項，再加上興趣、性格、準備度、收入和 AI 影響。' }),
-    r.aiAdvice ? h('p', { class: 'ai-box' }, h('b', { text: 'AI 時代，你可以這樣做：' }), h('span', { text: r.aiAdvice.text })) : null,
-    h('details', { class: 'more' }, h('summary', { text: `新興產業適不適合你（${r.emerging.length} 個）` }), emList, h('p', { class: 'hint', text: EMERGING_NOTE })),
-    r.industries ? h('details', { class: 'more' }, h('summary', { text: '比較順的行業（五行）' }), chips(r.industries.list), h('p', { class: 'hint', text: r.industries.reason })) : null,
-    h('details', { class: 'more' }, h('summary', { text: `各系統怎麼說（${r.points.length}）` }), partsList(r.points)),
-    prof.missing.length ? h('p', { class: 'warn', text: `補上這些資料會更準：${prof.missing.join('、')}。` }) : null);
+  function fitCard(res) {
+    const m = workFitReport({ career: r, quiz: p.quiz || null, pool: res.pool, name: who });
+    if (!m) return h('section', { class: 'card', id: 'job-talent' }, h('h2', { text: `${who}適合什麼工作（深入說明）` }), h('p', { class: 'warn', text: '這個人的生日資料不夠排盤：到「我的」補上生日後重新儲存。' }));
+    return masterCard({
+      title: `${who}適合什麼工作（深入說明）`,
+      sub: '天賦、工作方式、行業、吃力的地方、具體工作',
+      badge: { text: m.badge, cls: 'good' },
+      verdict: m.verdict,
+      points: m.points,
+      why: m.why,
+      whyTitle: '各系統怎麼說（依據）',
+      remedies: m.remedies,
+      remedyTitle: '怎麼確認真的適合',
+      extra: [
+        h('details', { class: 'more', id: 'job-votes' }, h('summary', { text: `全部工作性質的票數（${r.ranked.length} 型）` }), voteList,
+          h('p', { class: 'hint', text: '八字（格局）、紫微（官祿宮）、占星（天頂、太陽）、生命靈數、血型各投兩型；兩個以上系統都投的才算天賦。測驗不在這裡投票，另外和每個工作比。' })),
+        r.aiAdvice ? h('p', { class: 'ai-box' }, h('b', { text: 'AI 時代，你可以這樣做：' }), h('span', { text: r.aiAdvice.text })) : null,
+        h('details', { class: 'more' }, h('summary', { text: `新興產業適不適合你（${r.emerging.length} 個）` }), emList, h('p', { class: 'hint', text: EMERGING_NOTE })),
+        prof.missing.length ? h('p', { class: 'warn', text: `補上這些資料會更準：${prof.missing.join('、')}。` }) : null,
+      ],
+      id: 'job-talent',
+    });
+  }
 
   // ── 8. 工作運：未來 10 年
   const f = r.future;
@@ -390,5 +405,5 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
   paintTargets();
   paintService();
   refresh();
-  return [formCard, masterBox, optionsBox, recBox, abilityBox, quizEl, talentCard, timelineCard];
+  return [formCard, masterBox, fitBox, optionsBox, recBox, abilityBox, quizEl, timelineCard];
 }

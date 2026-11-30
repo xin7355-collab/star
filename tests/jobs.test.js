@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { JOB_GROUPS, NATURES, jobOf, jobFit, sanitizeCareer, careerPlan, careerMaster, changeTiming, recommendJobs, overallOf, MAX_TARGETS, TENURES, PRIORITIES, RUNWAYS, TRAIT_KEYS, fitPct, aiNoteOf } from '../js/core/jobs.js';
 import { lintMaster } from './helpers/copy-lint.js';
+import { readinessOf } from '../js/core/work-profile.js';
 import { NATURES as CAREER_NATURES, buildCareer, careerTimeline, TIMELINE_MODE } from '../js/core/career.js';
 import { EMERGING } from '../js/core/emerging.js';
 import { sanitizePerson } from '../js/core/records.js';
@@ -230,6 +231,18 @@ test('綜合推薦：不含已選的；30 歲以上不推要從頭讀科系、�
   const older = recommendJobs({ ranked, ys, n: 30, age: 45, exclude: ['caregiver'] });
   assert.ok(older.every((s) => !s.job.long && s.job.id !== 'caregiver'));
   for (let i = 1; i < older.length; i += 1) assert.ok(older[i - 1].overall.score >= older[i].overall.score);
+});
+
+test('職業運動員要從小培訓：30 歲以上不推；自己選了，提醒走教練、運動指導，不說「養成好幾年」也不要求科系', () => {
+  const ranked = [{ key: 'public', label: '公眾溝通型', count: 4 }, { key: 'expert', label: '專業技術型', count: 2 }];
+  const ys = { primary: '火', secondary: '木', avoid: ['金', '水'] };
+  assert.ok(recommendJobs({ ranked, ys, n: 120, age: 22 }).some((s) => s.job.id === '3421'), '年輕人可以推');
+  assert.ok(!recommendJobs({ ranked, ys, n: 120, age: 36 }).some((s) => s.job.id === '3421'));
+  const plan = careerPlan({ current: 'sales', targets: ['3421'], ranked, ys, age: 36 });
+  assert.deepEqual(plan.notes.filter((x) => x.text.startsWith('「運動員」')).map((x) => x.text),
+    ['「運動員」要從小培訓、二十幾歲就要有成績；30 歲以後很難從頭當職業選手，喜歡這一行可以走教練、運動指導、賽事或運動用品。'], '不說「方向是對的」');
+  const r = readinessOf(jobOf('3421'), { edu: 'ba', major: 'it' });
+  assert.ok(!r.gaps.some((t) => /相關科系/.test(t)), '選手不看科系');
 });
 
 test('綜合分數：沒有的指標不算、權重重新分配；在意收入時用真實月薪比，不是本 App 自己判斷的高中低', () => {

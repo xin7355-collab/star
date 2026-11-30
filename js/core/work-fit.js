@@ -1,0 +1,235 @@
+// 適合什麼工作：深入說明（使用者：「我要針對適合什麼工作做一個深入的說明」）。
+// 工作頁原本把答案拆在好幾處：老師總評只有一句天賦、最下面的「天賦」卡只列標籤、推薦又是另一張——
+// 看完還是說不出「我到底適合做什麼樣的事」。這裡把同一批判斷串成一條（深入版；老師總評是摘要版）：
+//   天賦前兩名（哪幾個系統投的、每天做的是什麼、本錢和要小心的）→ 適合的工作方式（跟人或專心、穩定或變化、帶頭或專精）
+//   → 行業（喜用五行）→ 比較吃力的工作型態 → 測驗和命盤一致或不同 → 具體工作（照天賦分）→ 一個月內確認真的適合。
+// 純函式（可在 Node 測試）；只用 buildCareer、測驗、綜合推薦已經算好的結果，不另外算命。文字為本 App 撰寫，命理是參考。
+
+import { NATURES, familyOf } from './jobs.js';
+import { RIASEC, interestFit } from './quiz.js';
+import { INDUSTRY } from './career.js';
+
+/**
+ * 每一型工作性質每天在做的事、需要的環境；cope：剛好是你比較吃力的那一型、又非做不可時怎麼辦。
+ * 只寫標籤（「業務開拓型」）時，使用者想像不出那是什麼樣的一天。
+ * short：兩個動作的短說法，給「工作方式」的原因和試做的提醒用（從 day 硬切會切出「練到別人取代不了：解決難題」這種半句）
+ */
+export const NATURE_DAY = {
+  manage: { short: '定目標、做決定', day: '定目標、分配工作、做決定、為結果負責', env: '有團隊、能往上升的組織', cope: '帶人的部分找一位副手分擔，你負責把目標和分工講清楚；先從帶 1～2 個人開始練。' },
+  expert: { short: '解決難題、把技術練深', day: '把一門技術練到別人取代不了：解決難題、維修、診斷、製作', env: '重視專業、願意為技術付錢的地方', cope: '挑一個最常用到的技能先練到熟，其他的找人合作；不用每一樣都專精。' },
+  create: { short: '想點子、做作品', day: '想點子、做作品、說故事，讓東西被看見', env: '作品看得到、點子有人採用的地方', cope: '用範本和參考作品起頭，不用從零發想；先求做完，再求做好。' },
+  sales: { short: '見人、談條件', day: '見人、聊天、說服、談條件、追成交', env: '按業績計酬、客戶多的地方', cope: '把介紹寫成固定的稿子和流程，照著練；先從熟客、轉介紹開始，不用一開始就陌生開發。' },
+  stable: { short: '照流程做事、核對細節', day: '照流程把事情做對、做完、做準', env: '制度完整、規則清楚的組織', cope: '把例行工作做成清單和提醒，固定時間一次處理完，把精神留給你擅長的事。' },
+  care: { short: '聽人說話、照顧人', day: '聽人說話、照顧、教、陪伴，看著別人變好', env: '服務對象明確、有人情味的地方', cope: '設好界線：上班時間全力照顧，下班把別人的情緒放下；累了要找人輪替。' },
+  research: { short: '找資料、分析', day: '找資料、分析、比較、寫報告、下判斷', env: '需要判斷、不急著要結果的地方', cope: '每次只研究一個問題、設好時間上限，查完就下決定，不追求完美的答案。' },
+  free: { short: '自己找案子、自己排時間', day: '自己排時間、自己找案子、自己決定怎麼做', env: '按成果計酬、不用打卡的工作', cope: '在公司裡爭取一塊自己負責的專案，用成果換彈性；不急著辭職自己做。' },
+  finance: { short: '算數字、管預算', day: '算數字、管預算、看報表、配置資源', env: '用數字說話的地方', cope: '用現成的試算表和記帳工具，數字的部分請專業的人幫你檢查。' },
+  mobile: { short: '跑外面、處理現場', day: '跑外面、換地方、處理現場的狀況', env: '常出差、外勤、移動的工作', cope: '外勤集中排在幾天跑完，其他時間留在固定的地方，體力和生活比較顧得到。' },
+  public: { short: '面對人群、上台說明', day: '面對很多人、上台、說明、建立形象', env: '有舞台、有群眾的地方', cope: '上台前把重點寫成三句話、多排練；先從小場合、熟悉的人面前開始。' },
+};
+
+// 工作方式的三個方向：跟人（＋）或專心（－）、變化（＋）或穩定（－）、帶頭（＋）或專精（－）
+const AXES = {
+  manage: [1, 0, 1], expert: [-1, -0.5, -1], create: [0, 1, 0], sales: [1, 1, 0], stable: [0, -1, 0], care: [1, -0.5, 0],
+  research: [-1, 0, -1], free: [-1, 1, 0], finance: [0, -1, 0], mobile: [0, 1, 0], public: [1, 0.5, 0.5],
+};
+const AXIS_WORDS = [
+  { plus: '常跟人打交道', minus: '能專心、少被打擾', mid: '跟人互動和自己專心各一半' },
+  { plus: '有變化、節奏快', minus: '穩定、規則清楚', mid: '穩定中帶一點變化' },
+  { plus: '帶頭做決定', minus: '把一門專業做深', mid: '' },
+];
+// 測驗（五大性格）也算進工作方式：外向性看跟人或專心、開放性看變化、盡責性看穩定（分數 60 以上、40 以下才算）
+const BIG5_AXIS = [['E', 0, 1], ['O', 1, 1], ['C', 1, -1]];
+
+/** 依投票數（前 4 名）加權算三個方向，再加上測驗；回傳每個方向的值（約 −1～1）和用到的依據 */
+export function workStyle(ranked = [], quiz = null) {
+  const top = ranked.slice(0, 4);
+  const total = top.reduce((a, n) => a + n.count, 0) || 1;
+  const v = [0, 0, 0];
+  for (const n of top) AXES[n.key].forEach((x, i) => { v[i] += (x * n.count) / total; });
+  const notes = [];
+  if (quiz && quiz.big5) {
+    for (const [trait, axis, sign] of BIG5_AXIS) {
+      const s = quiz.big5[trait];
+      if (s >= 60 || s <= 40) {
+        v[axis] += (s >= 60 ? 0.4 : -0.4) * sign;
+        notes.push({ trait, score: s, axis });
+      }
+    }
+  }
+  return { v: v.map((x) => Math.round(x * 100) / 100), notes };
+}
+const wordOf = (axis, x) => (x > 0.3 ? AXIS_WORDS[axis].plus : x < -0.3 ? AXIS_WORDS[axis].minus : AXIS_WORDS[axis].mid);
+
+/** 比較吃力的工作型態：沒有任何系統投、而且和你的工作方式最相反的那一型 */
+function weakestNature(ranked, style) {
+  const voted = new Set(ranked.map((n) => n.key));
+  const cands = Object.keys(NATURES).filter((k) => !voted.has(k));
+  if (!cands.length) return null;
+  const dot = (k) => AXES[k].reduce((a, x, i) => a + x * style[i], 0);
+  return cands.sort((a, b) => dot(a) - dot(b))[0];
+}
+
+const BIG5_NAME = { E: '外向性', O: '開放性', C: '盡責性' };
+
+/**
+ * @param {{career:object, quiz?:object|null, pool?:{job:object, overall:{score:number}}[], name?:string}} o
+ *   career：career.js buildCareer 的結果；quiz：scoreQuiz 的結果；pool：綜合推薦（多拿一些，照天賦分組用）
+ * @returns 老師解盤格式 { badge, verdict, points, why, remedies, style, weak, groups } 或 null（沒有任何系統投票）
+ */
+export function workFitReport({ career, quiz = null, pool = [], name = '你' }) {
+  const ranked = (career && career.ranked) || [];
+  if (!ranked.length) return null;
+  const W = name;
+  const tops = (career.natures && career.natures.length ? career.natures : ranked).slice(0, 2);
+  const style = workStyle(ranked, quiz);
+  const words = style.v.map((x, i) => wordOf(i, x)).filter(Boolean);
+  const ind = career.industries;
+  const points = [];
+
+  // 1、2. 天賦前兩名：誰投的、每天做什麼、本錢和要小心的。
+  // 每個系統投兩型，第一、二名常是同一批系統投的：第二名就不再把同一串來源唸一次
+  const sameAsFirst = (n) => n !== tops[0] && n.sources.length === tops[0].sources.length && n.sources.every((x) => tops[0].sources.includes(x));
+  tops.forEach((n, i) => {
+    const d = NATURE_DAY[n.key];
+    const who = sameAsFirst(n) ? `和第一名一樣，是這 ${n.count} 個系統投的`
+      : `${n.sources.join('、')}，${n.count > 1 ? `${n.count} 個系統都投這一型` : '只有這 1 個系統投這一型'}`;
+    points.push({
+      tone: 'good',
+      claim: `天賦第${i ? '二' : '一'}名：${n.label}`,
+      because: `${who}。這一型每天做的多半是${d.day}，在${d.env}最能發揮。`,
+      so: `本錢是「${n.edge}」：面試、談升遷時舉具體的例子講；要小心的是${n.trap}。`,
+    });
+  });
+
+  // 3. 工作方式
+  // 原因用「那幾型每天實際在做什麼」講，不把結論的字再說一次（同一型只講一次）
+  const told = new Set();
+  const why3 = style.v.map((x, axis) => {
+    if (Math.abs(x) <= 0.3) return '';
+    const who = ranked.slice(0, 4).filter((n) => !told.has(n.key) && (x > 0 ? AXES[n.key][axis] > 0 : AXES[n.key][axis] < 0));
+    who.forEach((n) => told.add(n.key));
+    return who.map((n) => `${n.label}要${NATURE_DAY[n.key].short}`).join('，');
+  }).filter(Boolean);
+  const quizNote = style.notes.map((x) => `${BIG5_NAME[x.trait]} ${x.score}`).join('、');
+  if (words.length) {
+    points.push({
+      tone: 'info',
+      claim: `適合${words.slice(0, 2).join('、')}的工作`,
+      because: `${why3.length ? `${why3.join('；')}。` : '你的前幾名工作性質方向不一，跟人和專心、穩定和變化都做得來。'}${quizNote ? `測驗的${quizNote}，也一起算進來。` : ''}`,
+      so: `挑工作時先問三件事：每天要見多少人、多久換一次任務、要不要帶人${words[2] ? `；你偏「${words[2]}」` : ''}。和這裡差太多的職位，就算名稱對了，做起來也會累。`,
+    });
+  }
+
+  // 4. 行業（喜用五行）
+  if (ind) {
+    points.push({
+      tone: 'good',
+      claim: `行業挑屬${ind.primary}、${ind.secondary}的`,
+      because: ind.reason,
+      // 兩個五行都舉例（只取清單前幾個時，全是第一個五行的行業）
+      so: `例如${[...(INDUSTRY[ind.primary] || []).slice(0, 4), ...(INDUSTRY[ind.secondary] || []).slice(0, 3)].join('、')}；同一個職位，放在這些行業裡比較順。`,
+    });
+  }
+
+  // 5. 比較吃力的工作型態
+  const weak = weakestNature(ranked, style.v);
+  if (weak) {
+    const n = NATURES[weak];
+    // 和你最相反的是哪一個方向（跟人、變化、帶頭）：用那個方向的說法，不一律拿第一個
+    const axis = [0, 1, 2].sort((a, b) => AXES[weak][a] * style.v[a] - AXES[weak][b] * style.v[b])[0];
+    // 真的明顯相反（你在那個方向偏一邊、它在另一邊）才說「剛好相反」；你在那個方向是中間值時不硬說相反
+    const opposite = Math.abs(style.v[axis]) > 0.3 && AXES[weak][axis] * style.v[axis] < 0;
+    const contrast = opposite ? `和你偏「${wordOf(axis, style.v[axis])}」的方式剛好相反` : '也不是你命盤裡排得上的類型';
+    points.push({
+      tone: 'bad',
+      claim: `比較吃力：${n.label}的工作`,
+      because: `沒有一個系統投這一型，它要的是${NATURE_DAY[weak].day}，${contrast}。不是不能做，是同樣的成果要花比較多力氣。`,
+      so: `非做不可時：${NATURE_DAY[weak].cope}`,
+    });
+  }
+
+  // 6. 測驗和命盤
+  if (quiz && quiz.riasec) {
+    const checks = tops.map((n) => ({ n, fit: interestFit([n.key], quiz) })).filter((x) => x.fit);
+    const agree = checks.filter((x) => x.fit.score >= 60);
+    const differ = checks.filter((x) => x.fit.score <= 40);
+    const best = Object.entries(quiz.riasec).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([t]) => RIASEC[t].name);
+    const line = checks.map((x) => `${x.n.label}要的是${x.fit.names.join('、')}，你${x.fit.names.length > 1 ? '這幾項平均' : '這一項'} ${x.fit.score} 分`).join('；');
+    points.push(agree.length && !differ.length ? {
+      tone: 'good',
+      claim: `測驗也支持：${agree.map((x) => x.n.label).join('、')}`,
+      because: `你的興趣分數最高的是「${best.join('、')}」。${line}：命盤說的潛力，和你現在真的喜歡的事對得上。`,
+      so: '兩邊都說的最可靠：優先從這一型的工作開始找。',
+    } : {
+      tone: 'info',
+      claim: differ.length ? '測驗和命盤說的不太一樣' : '測驗只支持一部分',
+      because: `你的興趣分數最高的是「${best.join('、')}」。${line}。命盤看的是長期的潛力，測驗是你現在的喜好，兩者不一樣很常見。`,
+      so: '選工作內容以測驗為準（每天要做的事你得喜歡）；命盤用來看行業、時機和你沒發現的本錢。兩邊都說的，才是最穩的選擇。',
+    });
+  } else {
+    points.push({
+      tone: 'info',
+      claim: '做測驗，確認你現在喜不喜歡',
+      because: '上面是命盤看的潛力，不知道你現在對這些工作有沒有興趣；同一型工作，有人做得起勁、有人做得很累。',
+      so: '到下面「興趣與性格測驗」花大約 6 分鐘做完，這裡會自動對照哪些是命盤和測驗都支持的。',
+    });
+  }
+
+  // 7. 具體工作（照天賦分）：每一型從綜合推薦裡挑主要性質是它的 3 個。綜合推薦先挑不同類的、再補同類的，
+  // 所以先照推薦的順序挑（不會 3 個都是擺攤），挑好再照分數排（不然分數低的排在前面看起來像排錯）
+  // 同一個小類只挑一個（砌磚和砌石、配鏡和物理治療技術員都算同一類，3 個名額不該給同一種工作），湊不滿 3 個才放寬
+  const used = new Set();
+  const groups = tops.map((n) => {
+    const cands = pool.filter((s) => s.job.natures[0] === n.key && !used.has(s.job.id));
+    const fams = new Set();
+    const jobs = [];
+    for (const s of cands) if (jobs.length < 3 && !fams.has(familyOf(s.job))) { jobs.push(s); fams.add(familyOf(s.job)); }
+    for (const s of cands) if (jobs.length < 3 && !jobs.includes(s)) jobs.push(s);
+    jobs.sort((a, b) => b.overall.score - a.overall.score);
+    jobs.forEach((s) => used.add(s.job.id));
+    return { nature: n, jobs };
+  }).filter((g) => g.jobs.length);
+  // 天賦第一名的工作，綜合分數也可能很低（測驗的興趣、準備度、收入不支持）：照實講是哪一項拉低的，
+  // 不讓「天賦第一名」看起來就是答案
+  const low = groups.filter((g) => g.jobs[0].overall.score < 50).map((g) => {
+    const s = g.jobs[0];
+    const worst = s.overall.parts.filter((x) => x.key !== 'talent').sort((a, b) => a.value - b.value)[0];
+    return `${g.nature.label}（最高 ${s.overall.score} 分${worst ? `，拉低的是「${worst.label}」${worst.value} 分` : ''}）`;
+  });
+  if (groups.length) {
+    points.push({
+      tone: 'good',
+      claim: '具體的工作（照天賦分）',
+      because: `${groups.map((g) => `${g.nature.label}：${g.jobs.map((s) => `${s.job.name}（${s.overall.score}）`).join('、')}`).join('；')}。括號是綜合分數，已經把收入、穩定、AI 影響算進去。`,
+      so: `${low.length ? `${low.join('、')}：命盤說得通，其他條件不支持，當備案。` : ''}每一個在下面「綜合推薦」或用搜尋都看得到原因和收入；挑一個加到想做的工作，老師幫你排怎麼轉、什麼時候轉。`,
+    });
+  }
+
+  // 一個月內確認真的適合：命盤看的是潛力，喜不喜歡那份工作的日常，要自己試過才知道。
+  // 拿分數最高的那一組當例子（天賦第一名那組分數很低時，叫人先去試它沒道理）
+  const bestGroup = [...groups].sort((a, b) => b.jobs[0].overall.score - a.jobs[0].overall.score)[0] || null;
+  const first = bestGroup ? bestGroup.jobs[0].job : null;
+  const firstKey = bestGroup ? bestGroup.nature.key : tops[0].key;
+  const remedies = [{
+    title: '一個月內確認真的適合',
+    steps: [
+      `找一位正在做「${first ? first.name : tops[0].jobs[0]}」的人聊 30 分鐘：問他一天在做什麼、最累的是什麼、怎麼入行。`,
+      `用週末或下班時間試做：兼職、志工、接一個小案，或跟著做一天（${NATURE_DAY[firstKey].short.split('、')[0]}的部分最重要）。`,
+      `上一門入門課或讀一本入門書${first && first.skills ? `（先補：${first.skills.split('、').slice(0, 2).join('、')}）` : ''}，做出一個小作品或小成果。`,
+      '做完再回來看：做起來有精神的才是真的適合；分數高但做得很累的，換下一個方向試。',
+    ],
+  }];
+
+  const verdict = `老師看${W}適合的工作：${tops.map((n) => n.label).join('＋')}，${words[0] || '節奏自己掌握'}${ind ? `；行業挑屬${ind.primary}、${ind.secondary}的` : ''}。`;
+  return {
+    badge: tops[0].label,
+    verdict,
+    points,
+    why: (career.points || []).map((p) => ({ tone: 'info', text: `${p.system}：${p.text}` })),
+    remedies,
+    style,
+    weak,
+    groups,
+  };
+}
