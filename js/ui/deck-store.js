@@ -74,6 +74,14 @@ async function shrinkTo(file, maxW, maxH, quality) {
 
 const shrink = (file) => shrinkTo(file, MAX_W, MAX_H, 0.86);
 
+// 縮過的牌圖（600×1000 以內的 JPEG，約 150～250KB）轉成位元組存起來：Safari 無痕瀏覽的 IndexedDB 存不了 Blob，ArrayBuffer 可以。
+// 原圖不會走到這裡（一律先經過 shrinkTo 重畫）；萬一超過上限就停下來，不把大檔整個讀進記憶體。
+const MAX_STORED = 4 * 1024 * 1024;
+async function bytesOf(blob) {
+  if (blob.size > MAX_STORED) throw new Error('這張圖縮完還超過 4MB，沒有存：請換一張圖再試。');
+  return blob.arrayBuffer();
+}
+
 /**
  * 預覽用的小縮圖（120×200 以內）：檔名對不到牌時讓使用者看圖指定是哪張牌。
  * 一次只解一張再縮小——直接用原圖當預覽，幾十張 AI 圖或 iPhone 照片一起解開會把記憶體吃光、頁面直接重開。
@@ -102,8 +110,7 @@ export async function importFiles(files, { onProgress } = {}) {
     }
     try {
       const blob = await shrink(file);
-      // 存 ArrayBuffer 不存 Blob：Safari 無痕瀏覽的 IndexedDB 存不了 Blob（會整筆失敗），ArrayBuffer 可以
-      const data = await blob.arrayBuffer();
+      const data = await bytesOf(blob);
       await tx('readwrite', (store) => { store.put({ type: blob.type || 'image/jpeg', data }, m.back ? 'back' : m.id); });
       saved += 1;
     } catch (err) {
@@ -119,7 +126,7 @@ export async function importFiles(files, { onProgress } = {}) {
 export async function saveCardImage(id, file) {
   if (!VALID_IDS.has(id)) throw new Error('不認得這張牌');
   const blob = await shrink(file);
-  const data = await blob.arrayBuffer();
+  const data = await bytesOf(blob);
   await tx('readwrite', (store) => { store.put({ type: blob.type || 'image/jpeg', data }, id); });
 }
 
@@ -136,7 +143,7 @@ export async function readAll() {
   });
   const out = [];
   for (const [id, v] of entries || []) {
-    if (v instanceof Blob) out.push({ id, type: v.type || 'image/jpeg', data: new Uint8Array(await v.arrayBuffer()) });
+    if (v instanceof Blob) out.push({ id, type: v.type || 'image/jpeg', data: new Uint8Array(await bytesOf(v)) });
     else if (v && v.data instanceof ArrayBuffer) out.push({ id, type: v.type || 'image/jpeg', data: new Uint8Array(v.data) });
   }
   return out;

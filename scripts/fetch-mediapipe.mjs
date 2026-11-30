@@ -10,6 +10,7 @@ import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, copyFileSync, rmSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { saveVerified } from './save-verified.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUT = join(ROOT, 'vendor/mediapipe');
@@ -45,8 +46,9 @@ try {
   for (const f of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']) check(f, readFileSync(join(pkg, 'wasm', f)));
   const res = await fetch(MODEL_URL); // guardrails: ignore（開發時手動執行一次，失敗就整個停下來）
   if (!res.ok) throw new Error(`下載模型失敗：HTTP ${res.status}`);
-  const model = Buffer.from(await res.arrayBuffer());
-  check('hand_landmarker.task', model);
+  // 邊下載邊核對雜湊、直接寫檔，不把整個模型讀進記憶體
+  const modelPath = join(tmp, 'hand_landmarker.task');
+  await saveVerified(res, modelPath, SHA['hand_landmarker.task'], 'hand_landmarker.task');
 
   const src = bundle.toString('utf8');
   if (src.split(LOGGER).length !== 2) throw new Error('找不到（或不只一處）建立使用量記錄器的程式：MediaPipe 改版了，請重新檢查要怎麼關掉');
@@ -54,7 +56,7 @@ try {
   mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, 'vision_bundle.mjs'), HEADER + src.replace(LOGGER, 't.o=void 0'));
   for (const f of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm']) copyFileSync(join(pkg, 'wasm', f), join(OUT, f));
-  writeFileSync(join(OUT, 'hand_landmarker.task'), model);
+  copyFileSync(modelPath, join(OUT, 'hand_landmarker.task'));
   console.log(`vendor/mediapipe 已更新：tasks-vision ${VERSION}（已關使用量回報）＋ hand_landmarker.task`);
 } finally {
   rmSync(tmp, { recursive: true, force: true });
