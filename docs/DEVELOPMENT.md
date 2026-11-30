@@ -12,6 +12,7 @@
 | 指令 | 用途 | 需要 |
 |---|---|---|
 | `npm test` | 單元測試（計算核心、紀錄、Worker、PWA 規則） | 只要 Node 20 以上，不用安裝套件 |
+| `npm run check` | 收尾檢查：品質底線沒被放寬（floor-guard，和 origin/main 比）＋單元測試、計算核心覆蓋率、測試數（門檻都在 `CONSTRAINTS.md`） | Node 22、git；先 `git fetch origin main` |
 | `npm ci --ignore-scripts` | 安裝開發套件（版本固定在 package-lock.json） | 下面幾個指令都要先跑 |
 | `npm run test:e2e` | 手機尺寸端對端測試（Playwright，iPhone 13） | 加 `PW_WEBKIT=1` 另跑 WebKit |
 | `npm run qa:design` | design-qa 版面稽核：320／390／1440 與長內容 76 張快照，全部要 CLEAN | Python 3 |
@@ -43,7 +44,11 @@
 
 每次 push 都跑：
 
-1. **unit**：`npm test`，再重新打包並確認 `vendor/`、`worker/dist/`、`index.html` 和 repo 裡的一樣（防止改了原始碼忘記重打包）。
+1. **unit**：
+   - `npm run test:coverage`：單元測試＋計算核心覆蓋率＋測試數，低於 `CONSTRAINTS.md` 的門檻就紅燈（測試只跑一次）。
+   - floor-guard：和這次推上來之前的版本比，刪測試、加 skip、斷言變少、放寬門檻、前端新增對外請求，沒在 commit 說明登記「底線例外」就紅燈。
+   - 金鑰掃描（commit-craft 的 `secret_gate.py`，只報位置不印出值）、`npm audit`（high 以上的已知漏洞）。
+   - 重新打包並確認 `vendor/`、`worker/dist/`、`index.html` 和 repo 裡的一樣（防止改了原始碼忘記重打包）。
 2. **e2e**：Chromium 與 WebKit（Safari 的引擎）各跑一次 E2E（預設在「減少動態效果」下跑，另有一組開著動畫），
    再跑 design-qa；報告與快照上傳成 Actions 附件（保留 7 天）。
 
@@ -101,15 +106,26 @@ docs/diagrams/        使用說明圖解的來源（archify），匯出的 SVG �
 
 ## 開發用技能（`.claude/skills/`，來源 skl，MIT）
 
+最多留 15 個：每個技能的說明每一輪都會放進對話，太多反而不知道該用哪個（`python3 /tmp/skl/xin-toolkit/skills/app-bootstrap/scripts/bootstrap_app.py listing --target .` 檢查）。
+前三個是建置會用到的程式，不能拿掉。
+
 | 技能 | 在這個專案用來 |
 |---|---|
-| app-guardrails-audit | 防禦健檢：金鑰外洩、併發、退避、OOM 等 |
-| idea-precheck | 選函式庫前查現成方案、授權與維護（結論在 DECISIONS.md） |
+| design-qa | `npm run qa:design`（CI 用它的 `rendered_audit.py` 判定）、`docs/qa/` |
+| hairline-create | `node scripts/build-illos.mjs` 用它的 `kernel.js` 產生線條插圖 |
+| archify | `node scripts/diagrams.mjs` 用它畫使用說明的圖解 |
+| constraint-driven-development | 品質底線 `CONSTRAINTS.md` 與 `npm run check`（floor-guard 擋偷刪測試、放寬門檻） |
+| app-guardrails-audit | 防禦健檢：金鑰外洩、併發、退避、OOM 等（開工作階段時自動跑） |
+| commit-craft | commit 訊息格式、推送前掃金鑰（CI 也用它的 `secret_gate.py` 掃這次推上去的變更） |
+| dependency-auditor | 授權與漏洞掃描（第三方只收 MIT 等相容授權） |
+| idea-precheck | 選函式庫、做大功能前查現成方案、授權與維護（結論在 DECISIONS.md） |
 | source-driven-development | 實作照官方文件與原始碼，不憑記憶 |
-| dependency-auditor | 授權與漏洞掃描 |
-| commit-craft | commit 訊息格式、推送前掃金鑰 |
 | e2e-testing | `tests/e2e/` 的寫法與 CI |
-| design-qa | `npm run qa:design`、`docs/qa/` |
-| performance-optimization | modulepreload、延後載入大型函式庫（`docs/qa/performance.md`） |
+| ui-audit | 介面健檢三階段（診斷、改版、前後對照），報告在 `.ui-audit/` |
+| ui-ux-pro-max | ui-audit 的診斷規則與設計資料庫 |
+| design-taste-frontend | ui-audit 改版階段的設計方向（ui-audit 需要它） |
 | zh-tw-humanizer | 畫面文字的台灣用語檢查 |
 | ai-model-router | Worker 只寫等級（smart），模型下架自動換 |
+
+2026-11-30 拿掉 performance-optimization（modulepreload 與量測已做完，紀錄在 `docs/qa/performance.md`）；
+要做效能專案時用 app-bootstrap 的 `install --skills community/skills/performance-optimization` 裝回來。

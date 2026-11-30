@@ -14,13 +14,41 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          # floor-guard 和金鑰掃描要拿「這次推上來之前的版本」來比，需要完整歷史
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
       # --ignore-scripts：不執行套件的安裝腳本（供應鏈防護）
       - run: npm ci --ignore-scripts
-      - run: npm test
+      # 單元測試＋計算核心覆蓋率＋測試數（門檻只寫在 CONSTRAINTS.md；同一批測試只跑一次）
+      - run: npm run test:coverage
+      # 比較基準：PR 用目標分支，push 用推之前的那個 commit；新分支（全是 0）或找不到時改用 origin/main
+      - name: 這次要檢查的範圍
+        env:
+          BEFORE: ${{ github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          BASE="${PR_BASE:-$BEFORE}"
+          if [ -z "$BASE" ] || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then BASE=origin/main; fi
+          echo "CHECK_BASE=$BASE" >> "$GITHUB_ENV"
+          echo "比較基準：$BASE"
+      # 品質底線（CONSTRAINTS.md）：刪測試、加 skip、斷言變少、放寬門檻、前端新增對外請求……沒在 commit 說明登記例外就紅燈
+      - name: 品質底線沒有被放寬（floor-guard）
+        run: node scripts/floor-guard.mjs --base "$CHECK_BASE"
+      # 金鑰只報位置、不印出值；結束碼 0＝沒問題、2＝只有提醒，其他（擋下、沒辦法掃）都是紅燈
+      - name: 這次推上來的變更沒有金鑰
+        run: |
+          set +e
+          python3 .claude/skills/commit-craft/scripts/secret_gate.py --range "$CHECK_BASE..HEAD"
+          code=$?
+          set -e
+          [ "$code" -eq 0 ] || [ "$code" -eq 2 ]
+      # 外部漏洞資料庫的判斷（AI 改程式騙不過它）：high 以上就紅燈。npm 連不上也會紅燈，重跑一次通常就好
+      - name: 套件沒有 high 以上的已知漏洞
+        run: npm audit --audit-level=high
       - name: 打包檔與原始碼一致（vendor、Worker、modulepreload 清單）
         run: |
           npm run build

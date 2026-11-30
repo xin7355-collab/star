@@ -1,0 +1,59 @@
+# 品質底線（CONSTRAINTS.md）
+
+最後檢查：2026-11-30。
+
+這份檔案是這個 App「多好才能上線」的約定，數字都量過、會被機器檢查。
+這個 repo 的改動由 AI 直接合併到 main、沒有人逐行看，測試也是 AI 寫的；所以要有一份 AI 不能自己放寬的底線。
+
+改程式前先讀這份檔案。收尾跑 `npm run check`（底線＋覆蓋率，約 20 秒）。
+
+**加嚴可以直接改**（調高門檻、加規則）。**放寬要使用者明確同意**：調低門檻、刪規則、加例外、刪測試、加 skip 都算。
+同意後在 commit 說明寫一行「底線例外：規則名稱 原因」，例如「底線例外：test-deleted 舊的天賦卡整張拿掉」。
+`scripts/floor-guard.mjs` 會擋沒寫例外的放寬，CI 每次 push 都跑。
+
+（這一段和下面的說明用段落寫、不用條列：條列和表格每一列都會被 floor-guard 當成規則比對。）
+
+## 底線（floor-guard 檢查這次的變更，一律擋）
+
+- skipped-test：測試不新增 skip、only、todo、fixme（only 會讓其他測試不跑）
+- test-deleted：不刪測試檔（改名、搬家不算）
+- assertion-removed：留著的測試檔，斷言（expect、assert）不能比原本少
+- silenced-checker：不新增關掉檢查的註解（eslint-disable、@ts-ignore、istanbul ignore、guardrails: ignore、gitleaks:allow…）
+- new-waiver：不新增版面稽核的放行（docs/qa/design-qa-waivers.csv）或金鑰掃描的放行（.commit-craft-allow）
+- unfinished-work：不留沒做完的程式（Not implemented、空的 catch、TODO）；catch 真的不用處理時寫註解說為什麼
+- new-network-request：前端（js/、sw.js）不新增對外請求（fetch、sendBeacon、WebSocket、EventSource、XMLHttpRequest）——生日、名單、紀錄只能留在手機
+- rule-removed、threshold-loosened、threshold-removed、threshold-changed：這份檔案的規則不能刪、門檻不能放寬或拿掉；看不出方向的數字（例如「四類問題都是 0」）一變就要說明
+- new-exception：例外表不能自己加一列
+
+## 有數字的檢查（擋）
+
+| 項目 | 規則 | 檢查指令 | 什麼時候跑 |
+|---|---|---|---|
+| 底線 | 上面的底線都沒有違反 | `node scripts/floor-guard.mjs` | 收尾、CI |
+| 單元測試 | 全部通過 | `npm test` | 每次改完、CI |
+| 單元測試數 | ≥ 480 個 | `node scripts/coverage-gate.mjs` | 收尾、CI |
+| 計算核心覆蓋率（行） | ≥ 98.5% | `node scripts/coverage-gate.mjs` | 收尾、CI |
+| 計算核心覆蓋率（分支） | ≥ 90.5% | `node scripts/coverage-gate.mjs` | 收尾、CI |
+| 計算核心覆蓋率（函式） | ≥ 97.5% | `node scripts/coverage-gate.mjs` | 收尾、CI |
+| E2E（iPhone 尺寸，Chromium 和 WebKit） | 全部通過、沒有對外請求 | `npm run test:e2e` | 收尾、CI |
+| 版面稽核 | 每張快照都 CLEAN | `npm run qa:design` | 收尾、CI |
+| 文案稽核 | 四類問題都是 0 | `npm run qa:copy` | 收尾、CI |
+| 金鑰 | 推上去的變更沒有金鑰（只報位置、不印出值） | `secret_gate.py --range` | CI |
+| 套件漏洞（外部資料庫） | 沒有 high 以上 | `npm audit --audit-level=high` | CI |
+
+計算核心是 `js/core/`（可以在 Node 測的純計算）。覆蓋率門檻是 2026-11-30 量到的值（行 99.07%、分支 91.21%、函式 98.21%）
+往下留 0.5 左右的緩衝：有些計算用到「現在幾點」，不同時間跑會差 0.1 左右；新程式要附測試，不能讓整體變差。
+數字變好時可以往上調，不能往下調。測試數也一樣：加了測試就把底線往上調。
+
+至少要有一項不是這個專案自己寫的判斷：套件漏洞用 npm 的外部漏洞資料庫，AI 改程式騙不過它。
+
+## 量著、還沒擋（只能變好）
+
+| 指標 | 今天 | 方向 |
+|---|---|---|
+| E2E 測試數（iphone-chromium） | 52 | 不能變少（刪測試由 floor-guard 擋） |
+
+## 例外
+
+| 編號 | 規則 | 路徑 | 原因 | 誰同意 | 到期 |
+|---|---|---|---|---|---|

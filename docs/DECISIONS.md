@@ -1346,6 +1346,41 @@ npm 上的現成套件（iching-kit、yarrow-divination、各種梅花易數 MCP
   都過文案規則；36 歲不推運動員、自己選了的提醒；每一型照分數排）；E2E（卡片在總評下、選項比一比上；天賦第一名、比較吃力、
   具體工作、一個月內確認、票數都在；做完測驗會對照命盤）；iPhone 390、320 寬截圖沒有超出畫面、沒有錯誤。
 
+## 2026-11-30（續 2）　品質底線：CONSTRAINTS.md 與 floor-guard
+
+使用者要從 skl 技能庫挑真正用得到的技能裝進來（5～15 個，寧缺勿濫），裝完直接拿來用。
+
+- **挑選**：repo 已經有 15 個技能，而且是最新版（skl 50b0d60）；技能說明每一輪都放進對話，最多留 15 個。
+  - 三個是建置會用到的程式（design-qa、hairline-create、archify），兩個是 ui-audit 的必要搭檔，其餘在 DEVELOPMENT.md 各有用途。
+  - 所以這次是換一個：裝 constraint-driven-development，拿掉 performance-optimization（做的事已完成，紀錄在 docs/qa/performance.md）。
+  - red-green-proof 沒裝：關鍵做法（拿掉修正，測試要變紅）寫成 CLAUDE.md 一行，不佔名額。
+  - 看過沒裝的：tw-writing（和 zh-tw-humanizer 重疊）、accessibility／a11y-audit（design-qa 已量對比、觸控、焦點）、
+    sanitize-metadata（repo 只有圖示 PNG，沒有照片）、個資法與資安稽核類（資料只在手機，E2E 已擋對外請求）、行銷類（網站 noindex）。
+- **為什麼要品質底線**：這個 repo 由 AI 直接合併到 main、沒有人審，測試也是 AI 寫的。
+  遇到紅燈時最便宜的路是刪測試、加 skip、拿掉斷言、調低門檻；每一步都很小，累積起來測試就只剩裝飾。
+- **做法**：
+  - CONSTRAINTS.md：底線（12 條規則）、有數字的檢查（11 項，每一項寫出檢查指令和什麼時候跑）、量著還沒擋的、例外表。
+  - scripts/floor-guard.mjs：改寫技能附的參考實作。和原版不同：
+    - 加上本專案的規則：前端新增對外請求、版面稽核和金鑰掃描的放行、guardrails: ignore、CI 的 continue-on-error。
+    - 斷言改成看淨增減：每一輪都會改寫 E2E 的斷言，逐行比會一直誤報，誤報多了就沒人看。
+    - 只看程式檔，不看第三方和自動產生的檔案；看得懂中文的方向字（至少、不能變少）。
+    - 使用者同意過的放寬：commit 說明寫「底線例外：規則名稱 原因」才放行，而且照樣印出來。
+  - scripts/coverage-gate.mjs：計算核心覆蓋率（行 99.07%、分支 91.21%、函式 98.21%）往下留約 0.5 當門檻，單元測試數 ≥ 480。
+    - 門檻只寫在 CONSTRAINTS.md，往下調會被 floor-guard 擋。
+    - 實測 Node 內建的門檻參數會把小數捨去（85.95 當成 85，85.94% 照樣過），所以自己讀報表的「all files」比。
+    - 有些計算用到「現在幾點」，不同時間跑覆蓋率會差 0.1 左右（同一天量到分支 91.10%、91.21%、91.16%），緩衝就是為了這個。
+  - CI unit：fetch-depth 0；npm test 換成 test:coverage（同一批測試只跑一次）；加 floor-guard、金鑰掃描
+    （commit-craft 的 secret_gate.py，只報位置不印值）、npm audit（外部漏洞資料庫：至少要有一項不是本專案自己寫的判斷）。
+  - tests/constraints.test.js：CONSTRAINTS.md 的規則名稱＝floor-guard 實作的規則、CI 真的有跑這些檢查。
+    有人拿掉 CI 的檢查，要讓這個測試過就得刪斷言——那會被 floor-guard 擋。
+- **沒做**：程式碼弱點掃描（Semgrep：第一次跑可能有一堆要逐條判斷的結果）、效能預算（Lighthouse 要一個跑著的網址，
+  雲端 CI 量時間也不穩）。要做再加進 CONSTRAINTS.md。
+- **驗證**：
+  - floor-guard 自我測試 10 項：每個情境開一個暫存 git repo 真的跑，正常改法不誤報、各種放寬都擋、沒辦法檢查時結束碼 2。
+  - 把「前端對外請求」「斷言變少」兩條規則暫時拿掉，對應的 2 個測試失敗；放回去全過。
+  - 在 repo 裡故意調低門檻、加 test.skip、在前端加 sendBeacon，floor-guard 三項都擋下（結束碼 1）。
+  - npm test 480 項、npm run check 通過；防禦健檢和裝之前一樣（必修 0）。
+
 ## 還沒做的命理功能與原因
 
 | 功能 | 原因 |
