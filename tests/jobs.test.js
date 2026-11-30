@@ -279,3 +279,32 @@ test('用實際的命盤跑一次：每一行都是真的文字', () => {
     ...plan.items.flatMap((it) => [...it.fit.why, ...it.plan, it.ai.note]), ...plan.recommend.flatMap((s) => s.fit.why)];
   for (const t of lines) assert.ok(typeof t === 'string' && t.length > 4 && !/undefined|null|NaN/.test(t), t);
 });
+
+test('綜合推薦看得到不同方向（使用者回饋：轉行工作不要只有一個、要告訴我原因）：同一類最多 2 個、同一大類最多 3 個，被擠掉的寫在「同一類還有」；每個都附原因和轉換難度；總評列 3 個方向', () => {
+  const ranked = ['sales', 'free', 'create', 'public'].map((key, i) => ({ key, label: NATURES[key].label, count: 4 - i }));
+  const ys = { primary: '火', secondary: '木', avoid: ['金', '水'] };
+  const rec = recommendJobs({ ranked, ys, n: 10 });
+  assert.equal(rec.length, 10);
+  const fam = (x) => (x.soc ? x.soc.slice(0, 3) : x.group);
+  const count = (key) => rec.reduce((m, s) => m.set(key(s.job), (m.get(key(s.job)) || 0) + 1), new Map());
+  assert.ok([...count(fam).values()].every((n) => n <= 2), '同一類最多 2 個');
+  assert.ok([...count((x) => x.group).values()].every((n) => n <= 3), '同一大類最多 3 個');
+  // 原本這個命盤前 10 名有 5 個是擺攤；官方太粗的攤販三類由細分的代表，不另外推
+  assert.ok(rec.filter((s) => s.job.group === 'vendor').length <= 2);
+  assert.ok(!rec.some((s) => ['5211', '5212', '9402'].includes(s.job.id)));
+  assert.ok(rec.some((s) => s.similar.length), '被擠掉的同類工作留在「同一類還有」');
+  // 原因：每個 1～3 句；從現在的工作轉過去差多遠
+  const plan = careerPlan({ current: '4110', targets: ['9402'], ranked, ys, years: [], name: '你', age: 36 });
+  for (const s of plan.recommend) {
+    assert.ok(s.reasons.length >= 1 && s.reasons.length <= 3, s.job.name);
+    assert.ok(DISTANCE_KEYS.includes(s.distance), `${s.job.name} ${s.distance}`);
+  }
+  assert.match(plan.recommend[0].reasons[0], /^命理：工作性質是你命盤裡排得前面的「/);
+  // 老師總評：不是只推一個，前 3 個各附原因
+  const m = careerMaster(plan, []);
+  const p = m.points.find((x) => x.claim === '轉行可以考慮的 3 個方向');
+  assert.ok(p, m.points.map((x) => x.claim).join('｜'));
+  for (const s of plan.recommend.slice(0, 3)) assert.ok(p.because.includes(`「${s.job.name}」綜合 ${s.overall.score}`), s.job.name);
+  assert.deepEqual(lintMaster(m), []);
+});
+const DISTANCE_KEYS = ['near', 'mid', 'far', 'easy'];

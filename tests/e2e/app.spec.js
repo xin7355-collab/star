@@ -918,9 +918,17 @@ test('擺攤與小販照賣什麼分：官方「街頭非餐飲小販」是沿�
   await page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' }).selectOption('career');
   const opts = page.locator('#job-compare');
   const card = opts.locator('.opt', { hasText: '街頭非餐飲小販' });
-  // 官方這一類講清楚是什麼：沒有固定攤位、沿街叫賣；收入說明是自己做生意
+  // 官方這一類講清楚是什麼：沒有固定攤位、沿街叫賣；收入用主計總處的攤販調查（沿街叫賣沒有單獨統計，照實寫）
   await expect(card.locator('.refine')).toContainText('沒有固定攤位、沿街叫賣');
-  await expect(card.locator('.opt-wage')).toContainText('擺攤是自己做生意');
+  await expect(card.locator('.opt-wage')).toContainText('主計總處 112 年攤販調查');
+  await expect(card.locator('.opt-wage')).toContainText('沿街叫賣沒有單獨統計');
+  // 轉行推薦不只一個：老師總評列 3 個方向；綜合推薦每一個都有原因、轉換難度，官方的攤販三類不出現（由細分的代表）
+  await expect(page.locator('section.master').filter({ hasText: '轉行可以考慮的 3 個方向' })).toHaveCount(1);
+  const recs = page.locator('#job-recommend > ul.reasons > li');
+  await expect(recs).toHaveCount(5);
+  await expect(recs.first().locator('.rec-why li').first()).toBeVisible();
+  await expect(recs.first()).toContainText('轉換：');
+  await expect(page.locator('#job-recommend')).not.toContainText('攤販及市場銷售人員');
   const pick = card.getByRole('combobox', { name: '街頭非餐飲小販：改選更細的一種' });
   await expect(pick.locator('option')).toHaveCount(11); // （選一種）＋ 10 種（不含流動叫賣，就是這一類本身）
   const scoreOf = (loc) => loc.locator('.bar-head b').first().textContent().then(Number);
@@ -931,7 +939,8 @@ test('擺攤與小販照賣什麼分：官方「街頭非餐飲小販」是沿�
   await expect(wear.locator('.opt-meta')).toHaveText('常見工作・官方分類 5211 攤販及市場銷售人員');
   await expect(opts.locator('.opt', { hasText: '街頭非餐飲小販' })).toHaveCount(0);
   await expect(wear.locator('.refine')).toHaveCount(0);
-  await expect(wear.locator('.opt-wage')).toContainText('本 App 估計收入中等');
+  await expect(wear.locator('.opt-wage')).toContainText('全部攤販平均每攤一年營收 169.4 萬、利潤 53.3 萬');
+  await expect(wear.locator('.opt-wage')).toContainText('這一類沒有單獨統計（本 App 估計收入中等）');
   // 賣衣服（木）和沿街叫賣（土、水）五行、性質不同：分數變了，為什麼也跟著講
   expect(await scoreOf(wear)).not.toBe(before);
   await wear.locator('summary', { hasText: '為什麼' }).click();

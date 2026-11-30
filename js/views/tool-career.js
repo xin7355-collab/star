@@ -23,7 +23,7 @@ import { quizCard } from './quiz-card.js';
 import { EMERGING, EMERGING_NOTE } from '../core/emerging.js';
 import {
   TENURES, PRIORITIES, RUNWAYS, MAX_TARGETS, TRAIT_KEYS, TRAIT_LEVEL,
-  sanitizeCareer, careerPlan, careerMaster, jobOf, jobMeta, aiNoteOf, wageText, refineOf, DISTANCE, OVERALL_PARTS, WAGE_SOURCE,
+  sanitizeCareer, careerPlan, careerMaster, jobOf, jobMeta, aiNoteOf, wageText, refineOf, DISTANCE, OVERALL_PARTS, WAGE_SOURCE, STALL_SOURCE,
 } from '../core/jobs.js';
 import {
   MODES, SERVICES, MIL_ORGS, RANKS, YEARS, EDUS, MAJORS, STUDY_TIMES, WHENS, SKILL_GROUPS, CERT_GROUPS, MAX_SKILLS, MAX_CERTS,
@@ -270,11 +270,15 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       h('p', { class: 'hint', text: '綜合分數和下面的「綜合推薦」同一把尺（怎麼算寫在那張卡的摺疊裡）；現在的工作不算準備度（你已經在做了）。穩定、自由、生活平衡是台灣這類工作的大致傾向，實際看公司和個人。' })) : null);
 
     // 綜合推薦：全部工作（常見＋官方 380 種）同一把尺排；前 5 個攤開、其餘收起（10 個全展開在手機上太長）
+    // 每一個推薦都寫為什麼（使用者回饋：「告訴我原因」）、從現在的工作轉過去差多遠、同一類還有哪些（被擠掉的不會不見）
     const recItem = (s) => h('li', { class: 'tone-good' },
       h('b', { text: s.job.name }), ' ', h('span', { class: `badge ${lvOf(s.overall.score)}`, text: `綜合 ${s.overall.score}` }),
       s.job.trend ? h('span', { class: 'badge alt', text: `趨勢：${TREND_NAME[s.job.trend]}` }) : null,
+      s.distance ? h('span', { class: 'muted small', text: ` 轉換：${DISTANCE[s.distance]}` }) : null,
+      h('ul', { class: 'rec-why' }, s.reasons.map((t) => h('li', { class: 'small', text: t }))),
       h('div', { class: 'small' }, h('b', { text: '收入：' }), h('span', { text: wageText(s.job) })),
       h('div', { class: 'muted small', text: partsText(s.overall) }),
+      s.similar.length ? h('div', { class: 'muted small', text: `同一類還有：${s.similar.map((x) => x.name).join('、')}` }) : null,
       h('div', { class: 'muted small', text: jobMeta(s.job) }),
       addTarget(s.job.id));
     // 還沒算進來的指標：講清楚去哪裡補（「做適合自己的事」不對應工作傾向，選了就不算缺）
@@ -285,7 +289,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     ].filter(Boolean);
     const q = res.quiz;
     fill(recBox, res.recommend.length ? h('section', { class: 'card', id: 'job-recommend' },
-      cardHead(h, 'sparkle', `${who}的綜合推薦`, '各項指標一起比，從全部工作裡挑'),
+      cardHead(h, 'sparkle', `${who}的綜合推薦`, '各項指標一起比，從全部工作裡挑不同方向'),
       h('p', { class: 'small', text: `這次一起比的：${res.recommend[0].overall.parts.map((x) => x.label).join('、')}。` }),
       q ? h('p', { class: 'small', text: `測驗：興趣偏「${q.names.length ? q.names.join('、') : '沒有特別高的'}」，${q.ei.label}，外向性 ${q.ei.n}。` }) : null,
       missing.length ? h('p', { class: 'muted small', text: `還沒算進來：${missing.join('；')}。` }) : null,
@@ -294,8 +298,8 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       res.recommend.length > 5 ? h('details', { class: 'more', id: 'job-rec-more' }, h('summary', { text: `再看 ${res.recommend.length - 5} 個` }), h('ul', { class: 'reasons' }, res.recommend.slice(5).map(recItem))) : null,
       h('details', { class: 'more' }, h('summary', { text: '分數怎麼算' }),
         h('ul', { class: 'reasons' }, Object.values(OVERALL_PARTS).map((x) => h('li', { class: 'tone-info' }, h('b', { text: `${x.label}（${Math.round(x.w * 100)}%）：` }), h('span', { text: x.desc })))),
-        h('p', { class: 'small', text: '沒有的項目不算 0 分，權重按比例分給有的項目。30 歲以上不推要從頭讀科系、考國考的工作。' }),
-        h('p', { class: 'hint', text: `收入：${WAGE_SOURCE}。軍職、公職、公立學校老師、自己接案的不在這份調查裡，照實寫，不拿別的職類硬套。` }))) : null);
+        h('p', { class: 'small', text: '沒有的項目不算 0 分，權重按比例分給有的項目。30 歲以上不推要從頭讀科系、考國考的工作。同一類工作最多推 2 個、同一大類最多 3 個，其他同類的寫在「同一類還有」。' }),
+        h('p', { class: 'hint', text: `收入：${WAGE_SOURCE}。擺攤用${STALL_SOURCE}（利潤是扣掉進貨、攤租等成本後的，還沒扣自己的工錢）。軍職、公職、公立學校老師、自己接案的不在調查裡，照實寫，不拿別的職類硬套。` }))) : null);
 
     // 你的本事能去哪裡：軍警專長對應的民間工作、轉換管道；用現有技能證照就搆得到的工作
     const abilityItem = (s) => h('li', { class: 'tone-good' },

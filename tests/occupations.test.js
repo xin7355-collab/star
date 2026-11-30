@@ -198,9 +198,9 @@ test('擺攤與小販照「賣什麼」細分（使用者回饋：街頭小販�
   assert.equal(refineOf(jobOf('5211')).options.length, 8);
   assert.equal(refineOf(jobOf('2512')), null);
   assert.equal(refineOf(jobOf('stall_wear')), null);
-  // 收入：自己做生意，講清楚調查沒有數字，再附本 App 的估計
-  assert.match(wageText(jobOf('stall_food')), /^擺攤是自己做生意.*（本 App 估計收入中等）$/);
-  assert.match(wageText(jobOf('9402')), /^擺攤是自己做生意.*（本 App 估計收入偏低）$/);
+  // 收入：用主計總處的攤販調查（不是受僱員工的薪資調查）；沒有單項統計的標明，再附本 App 的估計
+  assert.equal(wageText(jobOf('stall_food')), '主計總處 112 年攤販調查：小吃、食品及飲料類平均每攤一年營收 152.5 萬、利潤 54.5 萬（每月約 4.5 萬）');
+  assert.match(wageText(jobOf('9402')), /^主計總處 112 年攤販調查：全部攤販.*沿街叫賣沒有單獨統計，通常比固定攤位少（本 App 估計收入偏低）$/);
   // 打「擺攤」「夜市」「市集」找得到（原本「擺攤」什麼都找不到、「夜市」只帶出賣吃的那一類）
   const ids = (q) => searchJobs(q, { limit: 50 }).hits.map((x) => x.job.id);
   assert.ok(ids('擺攤').includes('stall_wear') && ids('擺攤').includes('5211'));

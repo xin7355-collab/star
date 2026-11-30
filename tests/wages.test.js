@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WAGE_ROWS, WAGE_FOR, NO_WAGE, WAGE_SOURCE } from '../js/core/wages.js';
+import { WAGE_ROWS, WAGE_FOR, NO_WAGE, WAGE_SOURCE, STALL_STATS, STALL_SOURCE } from '../js/core/wages.js';
 import { SOC_NAMES } from '../js/core/occupations.js';
 import { jobOf, wageText, JOB_GROUPS } from '../js/core/jobs.js';
 
@@ -62,9 +62,30 @@ test('沒有資料的照實寫原因，不拿別的職類硬套：軍職、公�
 
 test('每個工作都有薪資或原因；官方 380 細類至少 85% 有數字', () => {
   for (const x of [...OFFICIAL, ...CURATED]) {
-    assert.ok(x.wage && (x.wage.month || Object.values(NO_WAGE).includes(x.wage.none)), `${x.id}${x.name} 沒有薪資也沒有原因`);
+    assert.ok(x.wage && (x.wage.month || x.wage.stall || Object.values(NO_WAGE).includes(x.wage.none)), `${x.id}${x.name} 沒有薪資也沒有原因`);
     assert.ok(wageText(x).length > 0);
   }
   const withData = OFFICIAL.filter((x) => x.wage.month).length;
   assert.ok(withData / OFFICIAL.length >= 0.85, `有數字的只有 ${withData}／${OFFICIAL.length}`);
+});
+
+test('擺攤用主計總處 112 年攤販調查（使用者回饋：夜市那麼多種，有相關的收入嗎？）：有對應大類的用那一類、照利潤換高中低；沒有的用全部攤販平均並標明', () => {
+  assert.match(STALL_SOURCE, /主計總處 112 年攤販經營概況調查/);
+  assert.deepEqual(STALL_STATS.all, { label: '全部攤販', revenue: 169.4, profit: 53.3 });
+  assert.deepEqual(STALL_STATS.food, { label: '小吃、食品及飲料類', revenue: 152.5, profit: 54.5 });
+  assert.equal(STALL_STATS.service.profit, 27.8);
+  // 臭豆腐、章魚燒（小吃攤）、飲料冰品：小吃、食品及飲料類，每月利潤約 4.5 萬 → 中等
+  for (const id of ['stall_food', 'stall_drink', '5212']) {
+    assert.deepEqual(jobOf(id).wage.stall, ['food'], id);
+    assert.equal(jobOf(id).pay, 2, id);
+  }
+  // 套圈圈、射氣球（遊戲攤）：服務類，每月利潤約 2.3 萬 → 偏低（原本本 App 估中等，照調查改）
+  assert.deepEqual(jobOf('stall_game').wage.stall, ['service']);
+  assert.equal(jobOf('stall_game').pay, 1);
+  assert.match(wageText(jobOf('stall_game')), /服務類（遊戲攤、街頭藝人、修理、算命）平均每攤一年營收 74\.4 萬、利潤 27\.8 萬（每月約 2\.3 萬）$/);
+  // 服飾這類沒有單項數字：寫全部攤販的平均＋「這一類沒有單獨統計」，高中低用本 App 的估計（不拿平均改）
+  assert.match(wageText(jobOf('stall_wear')), /全部攤販平均每攤一年營收 169\.4 萬、利潤 53\.3 萬（每月約 4\.4 萬）。這一類沒有單獨統計（本 App 估計收入中等）$/);
+  assert.equal(jobOf('stall_wear').wage.month, 0);
+  // 利潤換算的「每月」不是薪水：不混進沒有資料的工作拿來比的月薪中位數
+  assert.ok(jobOf('stall_food').wage.month > 40000 && jobOf('stall_food').wage.month < 55000);
 });

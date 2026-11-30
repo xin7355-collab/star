@@ -14,14 +14,14 @@
 // 文字不寫宿命、恐嚇、打包票的字（tests/wording.test.js）。
 
 import { SOC_NAMES, SOC_TREE, SOC_EDITION, MINOR, UNIT, SOC_OF, ALIASES, COMMON_ALIASES } from './occupations.js';
-import { WAGE_ROWS, WAGE_FOR, NO_WAGE, WAGE_SOURCE } from './wages.js';
+import { WAGE_ROWS, WAGE_FOR, NO_WAGE, WAGE_SOURCE, STALL_STATS, STALL_SOURCE } from './wages.js';
 import { interestFit, personalityFit, eiOf, hollandCode, RIASEC } from './quiz.js';
 import {
   norm, readinessOf, aiEaseOf, MIL_CIVIL, pensionOf, SERVICE_OF, asksService, pickCodes, hasSkill, hasCert, MAX_SKILLS, MAX_CERTS,
   MODES, SERVICES, MIL_ORGS, RANKS, YEARS, EDUS, MAJORS, STUDY_TIMES, WHENS,
 } from './work-profile.js';
 
-export { SOC_TREE, SOC_EDITION, WAGE_SOURCE };
+export { SOC_TREE, SOC_EDITION, WAGE_SOURCE, STALL_SOURCE };
 
 /** 十一種工作性質（career.js 各系統投票、新興產業、工作選單共用） */
 export const NATURES = {
@@ -184,10 +184,10 @@ export const JOB_GROUPS = [
     j('stall_goods', '擺攤：生活雜貨、玩具、陶瓷', ['sales', 'free'], ['土'], '選品、陳列、進貨與庫存、招呼客人', '從批發市場小量進貨，先在市集或菜市場周邊試賣，看哪些東西賣得動再加量。', 0),
     j('stall_plant', '擺攤：花卉植栽、蔬果農產', ['sales', 'mobile'], ['木'], '照顧植物或保鮮、早起進貨、體力、經營熟客', '從花市、果菜市場批貨，或跟農友合作代售；早市、假日花市是常見的起點。', 0),
     j('stall_pet', '擺攤：水族、寵物用品', ['sales', 'care'], ['水'], '照顧活體的知識、衛生、介紹用法', '先到水族館或寵物用品店工作，學照顧和進貨；擺攤以用品、小魚水草為主（賣貓狗要有特定寵物業許可）。', 0),
-    j('stall_game', '夜市遊戲攤（套圈圈、射氣球、彈珠台）', ['public', 'free'], ['火'], '炒熱氣氛、招呼人群、獎品成本控管', '先到夜市遊戲攤幫忙，學獎品配置和成本；夜市攤位多半要排隊、抽籤或頂讓。', 0),
+    j('stall_game', '夜市遊戲攤（套圈圈、射氣球、撈金魚）', ['public', 'free'], ['火'], '炒熱氣氛、招呼人群、獎品成本控管', '先到夜市遊戲攤幫忙，學獎品配置和成本；夜市攤位多半要排隊、抽籤或頂讓。', 0),
     j('stall_craft', '市集手作、文創（賣自己做的東西）', ['create', 'free'], ['木', '火'], '手藝、設計、拍照與社群經營、定價', '先做出 10～20 件作品，在週末創意市集試賣、看客人反應；同時經營 IG 或網路商店，市集帶客、網路回購。', 0),
-    j('stall_food', '小吃攤、餐車', ['expert', 'free'], ['火', '土'], '拿手餐點、出餐速度、成本控管、食品衛生', '先在同類小吃店打工學手藝和流程，再從市集、夜市短期攤位或餐車試賣；各縣市對攤販、食品衛生有規定，開賣前先問清楚。', 0),
-    j('stall_drink', '飲料攤、咖啡車', ['expert', 'free'], ['水', '火'], '調配手藝、出杯速度、成本控管、食品衛生', '先到飲料店或咖啡店學調配和流程，再從市集、活動的短期攤位試賣；各縣市對攤販、食品衛生有規定，開賣前先問清楚。', 0),
+    j('stall_food', '小吃攤、餐車（臭豆腐、章魚燒、雞排…）', ['expert', 'free'], ['火', '土'], '拿手餐點、出餐速度、成本控管、食品衛生', '先在同類小吃店打工學手藝和流程，再從市集、夜市短期攤位或餐車試賣；各縣市對攤販、食品衛生有規定，開賣前先問清楚。', 0),
+    j('stall_drink', '飲料、冰品攤（手搖飲、果汁、剉冰、豆花）', ['expert', 'free'], ['水', '火'], '調配手藝、出杯速度、成本控管、食品衛生', '先到飲料店、冰店學調配和流程，再從市集、活動的短期攤位試賣；各縣市對攤販、食品衛生有規定，開賣前先問清楚。', 0),
     j('hawker', '流動叫賣（玉蘭花、口香糖、氣球、雨傘）', ['sales', 'mobile'], ['土', '水'], '開口推銷、體力、看人潮', '門檻低、可以直接做；沒有固定攤位，各縣市對沿街販售有規定，想穩定就往固定攤位或門市走。', 0),
   ] },
   // 官方分類的軍人只有一個細類（0100），看不出專長；轉換時最有用的是「專長在民間對應什麼」（work-profile.js 的 MIL_CIVIL）
@@ -311,14 +311,24 @@ for (const [name, month, year, codes] of WAGE_ROWS) {
 // 法官、檢察官也是依俸表；5409「其他保安服務」有救生員這類民間工作，不算公職（沒有對到的資料就照實寫沒有）
 const GOV_SOC = ['1112', '2612', '2613', '5401', '5402', '5403'];
 const TEACHER_SOC = ['2310', '2320', '2331', '2340'];
-// 攤販（固定攤位、賣吃的、沿街叫賣）：自己做生意，調查只有受雇的人
+// 攤販（固定攤位、賣吃的、沿街叫賣）：自己做生意，不在受僱員工的薪資調查裡，改用主計總處的攤販調查（wages.js 的 STALL_STATS）。
+// 有對應大類的用那一類；其他用全部攤販的平均並標明——高中低也只在有對應大類時照利潤換算，平均數不拿來改本 App 的估計
+// （週末才擺的市集、沿街叫賣，拿全部攤販的平均會高估）
 const VENDOR_SOC = ['5211', '5212', '9402'];
+const STALL_OF = { stall_food: ['food'], stall_drink: ['food'], 5212: ['food'], stall_game: ['service'], stall_plant: ['veg', 'fruit'] };
+const STALL_NOTE = { stall_plant: '花卉植栽沒有單獨統計', hawker: '沿街叫賣沒有單獨統計，通常比固定攤位少', 9402: '沿街叫賣沒有單獨統計，通常比固定攤位少', 5211: '這是全部攤販（含賣吃的）的平均' };
+function stallWage(x) {
+  const keys = STALL_OF[x.id] || ['all'];
+  const specific = keys[0] !== 'all';
+  const profit = keys.reduce((a, k) => a + STALL_STATS[k].profit, 0) / keys.length;
+  return { stall: keys, note: STALL_NOTE[x.id] || (specific ? '' : '這一類沒有單獨統計'), month: specific ? Math.round((profit * 10000) / 12) : 0 };
+}
 function wageOf(x) {
   if (Object.prototype.hasOwnProperty.call(WAGE_FOR, x.id)) return WAGE_FOR[x.id] ? WAGE_BY_NAME.get(WAGE_FOR[x.id]) : { none: NO_WAGE.self };
   if (x.soc === '0100') return { none: NO_WAGE.mil };
   if (x.soc && (GOV_SOC.includes(x.soc) || x.soc.startsWith('335') || ['civil', 'police'].includes(x.id) || x.group === 'military')) return { none: NO_WAGE.gov };
   if (x.soc && TEACHER_SOC.includes(x.soc)) return { none: NO_WAGE.teacher };
-  if (x.soc && VENDOR_SOC.includes(x.soc)) return { none: NO_WAGE.stall };
+  if (x.soc && VENDOR_SOC.includes(x.soc)) return stallWage(x);
   if (x.soc) for (const n of [4, 3, 2]) if (WAGE_BY_CODE.has(x.soc.slice(0, n))) return WAGE_BY_CODE.get(x.soc.slice(0, n));
   return { none: x.soc ? NO_WAGE.none : NO_WAGE.broad };
 }
@@ -330,13 +340,19 @@ for (const x of [...CURATED, ...OFFICIAL]) {
 // 沒有調查數字的工作（軍職、公職、接案…）比收入時，用本 App 判斷的高中低、換成同一級有數字的工作的月薪中位數：
 // 直接給 30／60／90 分的話，沒有資料的「高」（90）會贏過真的有 9.7 萬的電信工程師（85），兩把尺混在一起比
 const PAY_MONTH = [0, 1, 2, 3].map((lv) => {
-  const xs = [...CURATED, ...OFFICIAL].filter((x) => !x.status && x.wage.month && x.pay === lv).map((x) => x.wage.month).sort((a, b) => a - b);
+  // 攤販的「每月」是利潤換算，不是薪水：不放進中位數
+  const xs = [...CURATED, ...OFFICIAL].filter((x) => !x.status && x.wage.month && !x.wage.stall && x.pay === lv).map((x) => x.wage.month).sort((a, b) => a - b);
   return xs.length ? xs[Math.floor(xs.length / 2)] : 0;
 });
 const PAY_WORD = ['', '偏低', '中等', '偏高'];
 /** 薪資說明：「月薪約 4.3 萬、年薪約 61 萬」，或沒有資料的原因（加上本 App 估計的高中低；接案、創業差太多不估） */
 export function wageText(job) {
   if (!job || !job.wage) return '';
+  if (job.wage.stall) {
+    const fmt = (r) => `${r.label}平均每攤一年${r.revenue ? `營收 ${r.revenue} 萬、` : ''}利潤 ${r.profit} 萬（每月約 ${(r.profit / 12).toFixed(1)} 萬）`;
+    const est = job.wage.month ? '' : `（本 App 估計收入${PAY_WORD[job.pay]}）`;
+    return `主計總處 112 年攤販調查：${job.wage.stall.map((k) => fmt(STALL_STATS[k])).join('；')}${job.wage.note ? `。${job.wage.note}` : ''}${est}`;
+  }
   if (!job.wage.month) return job.wage.none === NO_WAGE.self || !job.pay ? job.wage.none : `${job.wage.none}（本 App 估計收入${PAY_WORD[job.pay]}）`;
   const wan = (n) => (Math.round(n / 1000) / 10).toFixed(1).replace(/\.0$/, '');
   return `月薪約 ${wan(job.wage.month)} 萬、年薪約 ${Math.round(job.wage.year)} 萬（${job.wage.name}）`;
@@ -561,16 +577,67 @@ export function overallOf(job, { fit, readiness = null, quiz = null, priority = 
  * 綜合推薦：全部工作（常見工作＋官方職業；沿用常見工作的官方細類不重複）依綜合分數排。
  * 30 歲以上不推要從頭讀科系、考國考的工作；同分時常見工作（名稱口語）、AI 影響低的排前面
  */
+// 推薦要看得到不同的方向（使用者回饋：「轉行工作不要只有一個」——加了 11 種擺攤後，愛自由、會推銷的命盤前 10 名有 5 個是擺攤，
+// 等於只推了一種）：同一個官方小類（或同一類常見工作）最多 2 個、同一大類最多 3 個；被擠掉的同類工作掛在留下來的那一個底下
+// （「同一類還有」），不會不見。官方分得太粗、已經細分的（攤販三類）由細分的代表，不另外推
+const FAMILY_CAP = 2;
+const GROUP_CAP = 3;
+const familyOf = (x) => (x.soc ? x.soc.slice(0, 3) : x.group);
 export function recommendJobs({ ranked = [], ys = null, quiz = null, prof = {}, priority = null, exclude = [], age = null, n = 10 }) {
-  return [...CURATED, ...OFFICIAL]
-    .filter((x) => !x.status && !x.like && !exclude.includes(x.id) && !(x.long && age !== null && age >= 30))
+  const all = [...CURATED, ...OFFICIAL]
+    .filter((x) => !x.status && !x.like && !REFINE[x.id] && !exclude.includes(x.id) && !(x.long && age !== null && age >= 30))
     .map((x) => {
       const fit = jobFit(x, { ranked, ys });
       const readiness = readinessOf(x, prof);
-      return { job: x, fit, readiness, overall: overallOf(x, { fit, readiness, quiz, priority }) };
+      return { job: x, fit, readiness, overall: overallOf(x, { fit, readiness, quiz, priority }), similar: [] };
     })
-    .sort((a, b) => b.overall.score - a.overall.score || Number(a.job.official) - Number(b.job.official) || a.job.ai - b.job.ai)
-    .slice(0, n);
+    .sort((a, b) => b.overall.score - a.overall.score || Number(a.job.official) - Number(b.job.official) || a.job.ai - b.job.ai);
+  const picked = [];
+  const fam = new Map();
+  const grp = new Map();
+  const skipped = [];
+  for (const s of all) {
+    if (picked.length >= n) break;
+    const f = familyOf(s.job);
+    if ((fam.get(f) || 0) >= FAMILY_CAP || (grp.get(s.job.group) || 0) >= GROUP_CAP) {
+      skipped.push(s);
+      const host = picked.find((p) => familyOf(p.job) === f) || picked.find((p) => p.job.group === s.job.group);
+      if (host && host.similar.length < 3) host.similar.push(s.job);
+      continue;
+    }
+    picked.push(s);
+    fam.set(f, (fam.get(f) || 0) + 1);
+    grp.set(s.job.group, (grp.get(s.job.group) || 0) + 1);
+  }
+  // 類別太少、湊不滿 n 個時才放寬（只剩少數幾類適合的人，不硬塞不適合的）
+  for (const s of skipped) {
+    if (picked.length >= n) break;
+    picked.push(s);
+  }
+  return picked;
+}
+
+/**
+ * 為什麼推薦這個工作（使用者回饋：「告訴我原因」）：只講真的有加分的項目，最多 3 句——
+ * 命理（工作性質對上哪一型、行業五行是不是喜用）、測驗（興趣、性格分數夠高才講）、準備度（已經會的技能證照）。
+ * 收入、AI 影響在卡片上另外寫，這裡不重複
+ */
+function recReasons(s, { quiz }) {
+  const out = [];
+  if (s.fit.matched.length) out.push(`命理：工作性質是你命盤裡排得前面的「${s.fit.matched.map((k) => NATURES[k].label).join('、')}」。`);
+  const wxLine = s.fit.why.find((t) => t.startsWith('五行：') && t.includes('是你的喜用'));
+  if (wxLine) out.push(wxLine);
+  const parts = Object.fromEntries(s.overall.parts.map((x) => [x.key, x]));
+  if (quiz && parts.interest && parts.interest.value >= 60) out.push(`興趣：測驗的「${parts.interest.detail}」分數 ${parts.interest.value}，這份工作正好用得上。`);
+  if (quiz && parts.personality && parts.personality.value >= 60) out.push(`性格：這份工作吃重的「${parts.personality.detail}」，你的分數 ${parts.personality.value}。`);
+  const have = s.readiness ? [...s.readiness.haveSkills, ...s.readiness.haveCerts] : [];
+  if (have.length) out.push(`準備度：你已經有${have.slice(0, 3).join('、')}，不用從零開始。`);
+  // 上面都沒有（命盤和測驗都沒特別對上）：照實講分數主要從哪一項來，不硬湊理由
+  if (!out.length) {
+    const top = [...s.overall.parts].sort((a, b) => b.value - a.value)[0];
+    out.push(`分數主要來自「${top.label}」${top.value} 分；命盤和測驗沒有特別對上，適合當備案。`);
+  }
+  return out.slice(0, 3);
 }
 
 /**
@@ -812,8 +879,9 @@ export function careerPlan({
   // 年資和月退最影響換不換（軍職差幾年滿 20 年），放第一條
   if (pension) notes.unshift({ tone: pension.tone, text: pension.text });
 
-  // 綜合推薦：全部工作依綜合分數排（不含現在的、已選的）
-  const recommend = recommendJobs({ ranked, ys, quiz, prof, priority: pr, exclude: [current, ...targets], age, n: 10 });
+  // 綜合推薦：全部工作依綜合分數排（不含現在的、已選的），每一個附上轉過去差多遠、為什麼推薦
+  const recommend = recommendJobs({ ranked, ys, quiz, prof, priority: pr, exclude: [current, ...targets], age, n: 10 })
+    .map((s) => ({ ...s, distance: from && !from.status ? distanceOf(from, s.job) : null, reasons: recReasons(s, { quiz }) }));
   const path = choosePath({ from, curFit, curOverall, items, priority: pr, runway, timing, years, pension, when });
   // 軍警專長在民間對應的工作；用你現在的本事（技能、證照、科系）就搆得到的工作
   const score = (x) => ({ job: x, fit: jobFit(x, { ranked, ys }), readiness: readinessOf(x, prof) });
@@ -945,6 +1013,12 @@ function pathReason(plan) {
  * 使用者回饋（2026-11-29）：以前斷語是「命理看天賦偏…測驗看…現在的…建議…」一長串標籤，原因要到下面才看得到。
  * @param plan careerPlan 的結果；natures：buildCareer 的 natures（最強的工作性質，含優勢與地雷、哪幾個系統投的票）
  */
+const ys0 = (s) => {
+  const line = s.fit.why.find((t) => t.startsWith('五行：') && t.includes('是你的喜用'));
+  const m = line && line.match(/「([^」]+)」是你的喜用/);
+  return m ? m[1] : '';
+};
+
 export function careerMaster(plan, natures = []) {
   const W = plan.name;
   const top = natures[0] || null;
@@ -956,10 +1030,16 @@ export function careerMaster(plan, natures = []) {
   const remedies = [];
   const boosts = [];
   const time = path && path.year ? (path.id === 'stay' ? `${path.year} 年是衝的年份。` : `${path.year} 年是比較好的時機。`) : '';
+  // 推薦不只一個（使用者回饋：「轉行工作不要只有一個」）：綜合推薦的前 3 個（已經是不同類別）
+  const recs = (plan.recommend || []).slice(0, 3);
+  const others = recs.slice(1).map((s) => `「${s.job.name}」`).join('');
   let verdict;
   if (!plan.from && !plan.items.length) verdict = `老師看${W}的工作：${rec ? `綜合各項指標最推薦「${rec.job.name}」；` : ''}先在上面填你的狀況（現在的工作、最在意的事、想做的工作），老師再幫你比、幫你排時間。`;
   else if (path) verdict = `老師看${W}的工作——建議：${path.title}。${time}`;
-  else verdict = `老師看${W}的工作：${rec ? `綜合各項指標，最推薦「${rec.job.name}」。` : '先在上面選想做的工作，老師再幫你比。'}`;
+  else if (rec) {
+    const long = `老師看${W}的工作：綜合各項指標，最推薦「${rec.job.name}」，另外${others}也可以比。`;
+    verdict = others && long.length <= 90 ? long : `老師看${W}的工作：綜合各項指標，最推薦「${rec.job.name}」。`;
+  } else verdict = `老師看${W}的工作：先在上面選想做的工作，老師再幫你比。`;
 
   const points = [];
   if (top) {
@@ -989,12 +1069,21 @@ export function careerMaster(plan, natures = []) {
   if (path) {
     points.push({ tone: path.id === 'stay' || path.id === 'switch' ? 'good' : 'info', claim: `建議路線：${path.title}`, because: pathReason(plan), so: path.steps[0] });
     remedies.push({ title: `建議路線：${path.title}`, steps: path.steps });
-  } else if (rec) {
+  }
+  // 轉行可以考慮的方向：前 3 個各一句原因（工作性質對上哪一型、行業五行是不是喜用、綜合分數）
+  if (recs.length) {
+    const why1 = (s) => {
+      const bits = [];
+      if (s.fit.matched.length) bits.push(NATURES[s.fit.matched[0]].label);
+      const hit = ys0(s);
+      if (hit) bits.push(`${hit}是喜用`);
+      return `「${s.job.name}」綜合 ${s.overall.score}${bits.length ? `（${bits.join('、')}）` : ''}`;
+    };
     points.push({
-      tone: 'info',
-      claim: `綜合最推薦：「${rec.job.name}」`,
-      because: `把命理天賦${q ? '、測驗' : ''}和現實面（收入、穩定、AI 影響）一起算，「${rec.job.name}」綜合 ${rec.overall.score}，是所有職位裡最高的。`,
-      so: '在上面把它加到想做的工作，老師幫你排路線和時間。',
+      tone: 'good',
+      claim: recs.length > 1 ? `轉行可以考慮的 ${recs.length} 個方向` : '轉行可以考慮的方向',
+      because: `${recs.map(why1).join('；')}。命理${q ? '、測驗' : ''}和收入、穩定、AI 影響一起算，而且是不同類別的工作，不會全是同一種。`,
+      so: '下面「綜合推薦」每一個都寫了為什麼和收入；有興趣的按「加到想做的工作」，老師幫你並排比、排時間。',
     });
   }
   // 時機：路線排的那一年（沒有路線就用十年裡最好的一年）；這幾年先別裸辭的提醒放在做法裡

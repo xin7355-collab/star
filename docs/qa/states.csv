@@ -419,3 +419,5 @@ AR 星空,data_view,long_content,DONE,code:css/app.css .ar-list-items 最多 28v
 改選更細的工作,control,success,DONE,e2e:擺攤與小販照賣什麼分：官方「街頭非餐飲小販」是沿街叫賣，選項卡說清楚並可改選賣什麼，分數跟著換、存的是新的；打「擺攤」找得到,換掉原本那一個（想做的工作或現在的工作）、表單打開提醒按「存」
 改選更細的工作,control,disabled,DONE,code:js/views/tool-career.js 已經選了的工作在下拉裡停用（不能重複）,
 改選更細的工作,data_view,empty,NA,,不是攤販三類的工作不出現
+綜合推薦原因,data_view,populated,DONE,e2e:擺攤與小販照賣什麼分：官方「街頭非餐飲小販」是沿街叫賣，選項卡說清楚並可改選賣什麼，分數跟著換、存的是新的；打「擺攤」找得到,每個推薦 1～3 句原因、轉換難度、同一類還有；同一類最多 2 個、同一大類最多 3 個
+綜合推薦原因,data_view,empty,DONE,code:js/core/jobs.js recReasons 命盤和測驗都沒對上時照實寫分數主要來自哪一項,

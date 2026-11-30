@@ -1446,6 +1446,10 @@ details.job-form[open] > summary::after { content: '▴'; }
 .ready-line { margin: 2px 0 8px; }
 /* 清單裡的小標籤不從中間斷行（「準備度 65」斷成兩行很難讀）；內容都是短字 */
 .job-ability .badge, .job-recs .badge { white-space: nowrap; }
+/* 推薦的原因：一句一行、比外層清單緊；用細短線當記號（外層的圓點是推薦本身） */
+.rec-why { list-style: none; margin: 2px 0 4px; padding: 0; }
+ul.reasons .rec-why li { padding: 2px 0 2px 14px; font-size: 14px; }
+ul.reasons .rec-why li::before { top: 12px; width: 6px; height: 2px; border-radius: 1px; background: var(--muted); }
 /* 時辰對照：每個時辰一列，時柱、上升、紫微命宮分兩行小字（320 寬放不下表格） */
 .hour-list { list-style: none; margin: 8px 0 0; padding: 0; }
 /* 人生專題：賺錢方式的適合程度 */
