@@ -22,6 +22,7 @@
 | `python3 scripts/gen-zh-map.py` | 重新產生簡轉繁對照表 `js/core/zh-data.js` | `pip install -r requirements-dev.txt` |
 | `python3 scripts/gen-kangxi.py` | 重新產生康熙筆畫與讀音 `js/core/kangxi-data.js`（自動下載 cjk-unihan 0.0.3、核對 sha512） | npm |
 | `node scripts/build-illos.mjs` | 從 `scripts/illos/*.js`（hairline 技能格式的線條插圖原始碼）產生 App 載入的 `js/ui/illos/*.js` 和 `vendor/hairline/kernel.js`；`--check` 只比對（`tests/illos.test.js` 也會擋過期的產生檔） | hairline-create 技能要在 `.claude/skills/` |
+| `RUNS=5 node scripts/load-time.mjs <網址> [網址…]` | 量第一次打開的時間（模擬 iPhone 13、CPU 降速 4 倍、4G／慢速 4G，取中位數）。只拿來比改之前、改之後，不當門檻（雲端量時間不穩）；先用 `node scripts/serve.mjs <port>` 開伺服器 | npm（Playwright） |
 | `node scripts/gen-career-ids.mjs` | 重新產生 `js/core/career-ids.js`（名單驗證用的工作代號、技能、證照、選項值；改了職業目錄或工作頁的選項要跑，`tests/career-ids.test.js` 會擋過期的產生檔）。`--check` 只比對 | |
 | `node scripts/diagrams.mjs` | 重做使用說明的圖解 `docs/img/*.svg`（來源 `docs/diagrams/*/candidate.json`，archify 檢查沒過就不蓋掉舊圖；App 規則改了要一起改）；`selftest` 只測瘦身與檢查 | npm |
 

@@ -31,7 +31,7 @@
 |---|---|---|---|
 | 底線 | 上面的底線都沒有違反 | `node scripts/floor-guard.mjs` | 收尾、CI |
 | 單元測試 | 全部通過 | `npm test` | 每次改完、CI |
-| 單元測試數 | ≥ 495 個 | `node scripts/coverage-gate.mjs` | 收尾、CI |
+| 單元測試數 | ≥ 496 個 | `node scripts/coverage-gate.mjs` | 收尾、CI |
 | 計算核心覆蓋率（行） | ≥ 98.5% | `node scripts/coverage-gate.mjs` | 收尾、CI |
 | 計算核心覆蓋率（分支） | ≥ 90.5% | `node scripts/coverage-gate.mjs` | 收尾、CI |
 | 計算核心覆蓋率（函式） | ≥ 97.5% | `node scripts/coverage-gate.mjs` | 收尾、CI |
