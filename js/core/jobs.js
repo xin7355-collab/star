@@ -51,9 +51,16 @@ export const aiNoteOf = (job) => AI_NOTE[job.ai];
 
 const j = (id, name, natures, wx, skills, entry, ai, status = false) => ({ id, name, natures, wx, skills, entry, ai, status, long: LONG_TRAINING[id] || null });
 // 要相關科系加國考（或師資培育加教甄）、養成期好幾年的工作：30 歲以上不放進「你可能沒想到的」推薦；自己選了就提醒養成期
-const LONG_TRAINING = { doctor: 'exam', nurse: 'exam', pharmacist: 'exam', therapist: 'exam', nutritionist: 'exam', psych: 'exam', lawyer: 'exam', medtech: 'exam', teacher: 'teach', mil_pilot: 'flight' };
+const LONG_TRAINING = { doctor: 'exam', nurse: 'exam', pharmacist: 'exam', therapist: 'exam', nutritionist: 'exam', psych: 'exam', lawyer: 'exam', medtech: 'exam', teacher: 'teach', mil_pilot: 'flight',
+  // 軍職只能從志願役或軍校進去：限制是招募年齡，不是養成期（41 歲的平民曾被推「軍職：醫務、衛勤」綜合 89 分）
+  ...Object.fromEntries(['mil_comm', 'mil_admin', 'mil_logi', 'mil_fin', 'mil_pol', 'mil_med', 'mil_eng', 'mil_mech', 'mil_avia', 'mil_ship', 'mil_intel', 'mil_combat', 'mil_train'].map((id) => [id, 'enlist'])) };
 // 養成期的說法：官方職業裡還有研究所、飛行訓練、司法官考試這幾種，全講成「國考」會講錯（機師、物理學家不考國考）
-const LONG_TEXT = { exam: '要相關科系和國考', teach: '要修師資培育、考教師資格和教甄', grad: '通常要研究所以上學歷', flight: '要飛行訓練和檢定', judge: '要法律系、司法官考試和受訓', young: '要從小培訓、二十幾歲就要有成績' };
+const LONG_TEXT = { exam: '要相關科系和國考', teach: '要修師資培育、考教師資格和教甄', grad: '通常要研究所以上學歷', flight: '要飛行訓練和檢定', judge: '要法律系、司法官考試和受訓', young: '要從小培訓、二十幾歲就要有成績',
+  enlist: '要從志願役或軍校進去，招募年齡上限多半是 32 歲（在營、後備役士兵報預官預士班到 35 歲）' };
+// 志願士兵 18～32 歲（志願士兵選訓實施辦法）、預官預士班一般 20～32 歲（國防部考選計畫）；海巡岸巡、艦艇另外有特考，不在這裡擋
+export const ENLIST_MAX = 32;
+/** 這個年紀從頭進去已經不實際：30 歲以上不推要從頭讀科系、考國考、從小培訓的；軍職看招募年齡，已經在軍中的人換專長不受影響 */
+const tooLate = (job, age, service) => !!job.long && age !== null && (job.long === 'enlist' ? service !== 'mil' && age > ENLIST_MAX : age >= 30);
 
 export const JOB_GROUPS = [
   { id: 'tech', name: '科技資訊', jobs: [
@@ -583,9 +590,9 @@ export function overallOf(job, { fit, readiness = null, quiz = null, priority = 
 const FAMILY_CAP = 2;
 const GROUP_CAP = 3;
 export const familyOf = (x) => (x.soc ? x.soc.slice(0, 3) : x.group);
-export function recommendJobs({ ranked = [], ys = null, quiz = null, prof = {}, priority = null, exclude = [], age = null, n = 10 }) {
+export function recommendJobs({ ranked = [], ys = null, quiz = null, prof = {}, priority = null, exclude = [], age = null, service = '', n = 10 }) {
   const all = [...CURATED, ...OFFICIAL]
-    .filter((x) => !x.status && !x.like && !REFINE[x.id] && !exclude.includes(x.id) && !(x.long && age !== null && age >= 30))
+    .filter((x) => !x.status && !x.like && !REFINE[x.id] && !exclude.includes(x.id) && !tooLate(x, age, service))
     .map((x) => {
       const fit = jobFit(x, { ranked, ys });
       const readiness = readinessOf(x, prof);
@@ -802,8 +809,9 @@ export function careerPlan({
   const notes = [];
   const adult = age !== null && age >= 30;
   items.forEach((it, k) => {
-    // 30 歲以上選職業選手：命盤再合也不說「方向是對的」（下面直接講走得進去的路）
-    if (k === 0 && it.delta !== null && it.delta >= 1.5 && it.fit.level !== '要多花力氣' && !(adult && it.job.long === 'young')) {
+    // 30 歲以上選職業選手、過了招募年齡選軍職：命盤再合也不說「方向是對的」（下面直接講走得進去的路）
+    const late = (adult && it.job.long === 'young') || (it.job.long === 'enlist' && tooLate(it.job, age, svc));
+    if (k === 0 && it.delta !== null && it.delta >= 1.5 && it.fit.level !== '要多花力氣' && !late) {
       notes.push({ tone: 'good', text: `「${it.job.name}」比現在的「${from.name}」更適合你，方向是對的；重點是照步驟轉，不要一次賭上全部。` });
     } else if (it.delta !== null && it.delta <= -1.5) {
       notes.push({ tone: 'bad', text: `「${it.job.name}」沒有比你現在的「${from.name}」更適合你。如果想換是因為累、薪水或主管，先考慮換公司、換部門，不一定要換行。` });
@@ -811,11 +819,12 @@ export function careerPlan({
       notes.push({ tone: 'info', text: `「${it.job.name}」對你要多花力氣：不是不能做，是要比別人花更多時間補能力。真的很想做，就從小規模試起。` });
     }
     if (it.job.ai === 2) notes.push({ tone: 'info', text: `「${it.job.name}」例行的部分容易被 AI 自動化：要去的話，練好「用 AI 做這份工作」的能力，或往需要判斷、溝通的那一端走。` });
-    if (it.job.long) {
-      // 職業選手不是「養成好幾年」的問題，是年齡：30 歲以上給的是同一行裡還走得進去的路
-      const tail = it.job.long === 'young'
-        ? (adult ? '；30 歲以後很難從頭當職業選手，喜歡這一行可以走教練、運動指導、賽事或運動用品' : '')
-        : `，養成至少好幾年${adult ? '；可以先從相關的輔助工作開始接觸（例如助理、技術員、行政），確定真的喜歡再投入' : ''}`;
+    // 已經在軍中的人選軍職是換專長，不用講招募年齡
+    if (it.job.long && !(it.job.long === 'enlist' && svc === 'mil')) {
+      // 職業選手、軍職不是「養成好幾年」的問題，是年齡：過了就給同一行裡還走得進去的路
+      let tail = `，養成至少好幾年${adult ? '；可以先從相關的輔助工作開始接觸（例如助理、技術員、行政），確定真的喜歡再投入' : ''}`;
+      if (it.job.long === 'young') tail = adult ? '；30 歲以後很難從頭當職業選手，喜歡這一行可以走教練、運動指導、賽事或運動用品' : '';
+      if (it.job.long === 'enlist') tail = tooLate(it.job, age, svc) ? `：${age} 歲從民間入伍已經超過；想做相關的工作，可以找國防產業，或軍方、海巡署的約聘雇文職缺` : '';
       notes.push({ tone: 'info', text: `「${it.job.name}」${LONG_TEXT[it.job.long]}${tail}。` });
     }
   });
@@ -888,11 +897,11 @@ export function careerPlan({
   if (pension) notes.unshift({ tone: pension.tone, text: pension.text });
 
   // 綜合推薦：全部工作依綜合分數排（不含現在的、已選的），每一個附上轉過去差多遠、為什麼推薦
-  const recommend = recommendJobs({ ranked, ys, quiz, prof, priority: pr, exclude: [current, ...targets], age, n: 10 })
+  const recommend = recommendJobs({ ranked, ys, quiz, prof, priority: pr, exclude: [current, ...targets], age, service: svc, n: 10 })
     .map((s) => ({ ...s, distance: from && !from.status ? distanceOf(from, s.job) : null, reasons: recReasons(s, { quiz }) }));
   // 「適合什麼工作（深入說明）」照天賦分組挑具體工作用：同一把尺、多拿一些，不排除現在的工作（你現在的工作適合也要講）
   // 深入說明照天賦分組挑具體工作用：多拿一些（反正每個工作都已經算過分數），每一型才挑得到 3 個
-  const pool = recommendJobs({ ranked, ys, quiz, prof, priority: pr, exclude: [], age, n: 120 });
+  const pool = recommendJobs({ ranked, ys, quiz, prof, priority: pr, exclude: [], age, service: svc, n: 120 });
   const path = choosePath({ from, curFit, curOverall, items, priority: pr, runway, timing, years, pension, when });
   // 軍警專長在民間對應的工作；用你現在的本事（技能、證照、科系）就搆得到的工作
   const score = (x) => ({ job: x, fit: jobFit(x, { ranked, ys }), readiness: readinessOf(x, prof) });

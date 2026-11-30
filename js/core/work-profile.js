@@ -426,7 +426,7 @@ export function readinessOf(job, { skills = [], certs = [], edu = '', major = ''
   if (edu && job.long === 'grad' && er < 5) {
     pct = Math.min(pct, 35);
     gaps.push('通常要研究所以上學歷。');
-  } else if (edu && job.long && job.long !== 'young' && !majorFit) { // 職業選手看年齡和成績，不看科系
+  } else if (edu && job.long && !['young', 'enlist'].includes(job.long) && !majorFit) { // 職業選手、軍職看年齡，不看科系
     pct = Math.min(pct, 40);
     gaps.push('要相關科系的學歷才能考照（可以讀學士後、在職專班）。');
   } else if (edu && job.tier === 4 && er < 4) {

@@ -245,6 +245,28 @@ test('職業運動員要從小培訓：30 歲以上不推；自己選了，提�
   assert.ok(!r.gaps.some((t) => /相關科系/.test(t)), '選手不看科系');
 });
 
+test('軍職要從志願役或軍校進去（招募年齡多半到 32 歲）：33 歲以上、不在軍中的人不推；已經在軍中的照推（換專長）；選了會照實提醒', () => {
+  // 41 歲的平民曾被推「軍職：醫務、衛勤」綜合 89 分（志願士兵 18～32 歲，預官預士班一般 20～32 歲）
+  const ranked = [{ key: 'care', label: '助人服務型', count: 3 }, { key: 'expert', label: '專業技術型', count: 2 }];
+  const ys = { primary: '木', secondary: '金', avoid: ['火', '土'] };
+  const mil = (list) => list.filter((s) => s.job.id.startsWith('mil_') || s.job.id === '0100').map((s) => s.job.id);
+  assert.deepEqual(mil(recommendJobs({ ranked, ys, n: 120, age: 41 })), [], '41 歲平民');
+  assert.deepEqual(mil(recommendJobs({ ranked, ys, n: 120, age: 33 })), [], '33 歲平民');
+  assert.ok(mil(recommendJobs({ ranked, ys, n: 120, age: 32 })).includes('mil_med'), '32 歲還來得及');
+  assert.ok(mil(recommendJobs({ ranked, ys, n: 120, age: 41, service: 'mil' })).includes('mil_med'), '已經在軍中，換專長照推');
+  // 自己選了：不說「方向是對的」，講年齡上限和走得進去的路
+  const plan = careerPlan({ current: 'sales', targets: ['mil_med'], ranked, ys, age: 41 });
+  const note = plan.notes.filter((x) => x.text.startsWith('「軍職：醫務、衛勤」'));
+  assert.equal(note.length, 1, JSON.stringify(plan.notes));
+  assert.match(note[0].text, /招募年齡上限多半是 32 歲.*41 歲從民間入伍已經超過/);
+  assert.ok(!plan.recommend.some((s) => s.job.id.startsWith('mil_')));
+  // 已經在軍中的人選同一個：不提醒年齡
+  const inside = careerPlan({ current: 'mil_comm', targets: ['mil_med'], ranked, ys, age: 41 });
+  assert.ok(!inside.notes.some((x) => /招募年齡/.test(x.text)));
+  // 準備度不拿「要相關科系才能考照」講軍職
+  assert.ok(!readinessOf(jobOf('mil_med'), { edu: 'ba', major: 'it' }).gaps.some((t) => /相關科系的學歷才能考照/.test(t)));
+});
+
 test('綜合分數：沒有的指標不算、權重重新分配；在意收入時用真實月薪比，不是本 App 自己判斷的高中低', () => {
   const ranked = [{ key: 'expert', label: '專業技術型', count: 3 }];
   const tele = jobOf('2153');
