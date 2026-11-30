@@ -1,0 +1,49 @@
+// scripts/perf-budget.mjs（效能預算：第一次打開要下載多少）的離線測試。
+// 要確認：只算第一次就會下載的（樣式表、預載模組、入口程式、manifest），不算圖示和外部網址；預算讀得到；
+// 宣告了不存在的檔案會被抓出來（那代表打開 App 會壞掉）；實際的 App 在預算內。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { firstLoadFiles, budgetOf, measure } from '../scripts/perf-budget.mjs';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+
+test('只算第一次就會下載的檔案：樣式表、預載模組、入口程式、manifest；圖示、外部網址、重複的不算', () => {
+  const html = [
+    '<link rel="manifest" href="manifest.webmanifest">', '<link rel="apple-touch-icon" href="icons/a.png">',
+    '<link rel="stylesheet" href="css/app.css">', '<link rel="modulepreload" href="./js/core/a.js">',
+    '<link rel="modulepreload" href="./js/core/a.js">', '<link rel="stylesheet" href="https://example.invalid/x.css">',
+    '<script type="module" src="js/app.js"></script>', '<script src="js/legacy.js"></script>',
+  ].join('\n');
+  assert.deepEqual(firstLoadFiles(html), ['manifest.webmanifest', 'css/app.css', 'js/core/a.js', 'js/app.js']);
+});
+
+test('預算讀得到；寫錯格式時說清楚要怎麼寫', () => {
+  assert.equal(budgetOf('| 首次開啟下載量（gzip） | ≤ 450 KB | x | CI |'), 450);
+  assert.throws(() => budgetOf('| 首次開啟下載量（gzip） | 450 |'), /要寫成「\| 首次開啟下載量（gzip） \| ≤ 數字 KB \|」/);
+});
+
+test('宣告了不存在的檔案會被列出來；大小照 gzip 算、由大到小排', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'perf-budget-'));
+  try {
+    writeFileSync(join(dir, 'big.js'), 'const x = "星座手帳";\n'.repeat(4000));
+    writeFileSync(join(dir, 'small.js'), 'export const y = 1;\n');
+    const res = measure(dir, ['small.js', 'big.js', 'gone.js']);
+    assert.deepEqual(res.missing, ['gone.js']);
+    assert.deepEqual(res.rows.map((r) => r.file), ['big.js', 'small.js']);
+    assert.ok(res.rows[0].kb < 4000 * 26 / 1024, '重複的內容壓縮後變小');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('實際的 App：index.html 宣告的檔案都在，第一次打開的下載量在預算內', () => {
+  const files = ['index.html', ...firstLoadFiles(readFileSync(join(ROOT, 'index.html'), 'utf8'))];
+  const res = measure(ROOT, files);
+  assert.deepEqual(res.missing, []);
+  assert.ok(files.includes('js/app.js') && files.includes('css/app.css'));
+  assert.ok(res.total <= budgetOf(readFileSync(join(ROOT, 'CONSTRAINTS.md'), 'utf8')), `超過預算：${res.total.toFixed(1)}KB`);
+});

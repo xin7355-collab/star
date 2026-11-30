@@ -165,8 +165,9 @@ export function findLoosening({ added, removed, deleted }) {
 export function acknowledged(messages) {
   const out = new Set();
   for (const line of String(messages).split('\n')) {
-    const m = line.match(/^\s*底線例外[:：]\s*([a-z-]+(?:\s*[,、]\s*[a-z-]+)*)\s+\S/);
-    if (m) m[1].split(/\s*[,、]\s*/).forEach((r) => out.add(r));
+    // 規則名稱用「、」或「,」連在一起、不留空白；不用巢狀的重複樣式（Semgrep 指出那種寫法遇到很長的行會回溯很久）
+    const m = line.match(/^\s*底線例外[:：]\s*(\S+)\s+\S/);
+    if (m) m[1].split(/[,、]/).filter((r) => /^[a-z-]+$/.test(r)).forEach((r) => out.add(r));
   }
   return out;
 }

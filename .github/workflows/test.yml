@@ -8,16 +8,19 @@ on:
 permissions:
   contents: read
 
+# 第三方 action 一律固定到 commit（後面註明版本）：標籤（v7）可以被改指到別的程式，固定 commit 才不會被換掉。
+# 要升級時用 git ls-remote https://github.com/actions/checkout 'refs/tags/v7*' 查新版的 commit 再換。
+
 jobs:
   unit:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # floor-guard 和金鑰掃描要拿「這次推上來之前的版本」來比，需要完整歷史
           fetch-depth: 0
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
@@ -46,6 +49,9 @@ jobs:
           code=$?
           set -e
           [ "$code" -eq 0 ] || [ "$code" -eq 2 ]
+      # 第一次打開要下載的量（gzip）不能超過 CONSTRAINTS.md 的預算（量大小不量時間：CI 量時間不穩）
+      - name: 效能預算（首次開啟下載量）
+        run: node scripts/perf-budget.mjs
       # 外部漏洞資料庫的判斷（AI 改程式騙不過它）：high 以上就紅燈。npm 連不上也會紅燈，重跑一次通常就好
       - name: 套件沒有 high 以上的已知漏洞
         run: npm audit --audit-level=high
@@ -55,13 +61,31 @@ jobs:
           node scripts/gen-preload.mjs
           git diff --exit-code -- vendor worker/dist index.html
 
+  # 程式碼弱點掃描（Semgrep，版本和規則都固定）：和單元測試平行跑；門檻在 CONSTRAINTS.md
+  code-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      # 裝在獨立的 venv（Ubuntu 的系統 Python 不讓直接 pip install）；版本從 requirements-dev.txt 讀
+      - name: 安裝 Semgrep（固定版本）
+        run: |
+          python3 -m venv "$RUNNER_TEMP/semgrep"
+          "$RUNNER_TEMP/semgrep/bin/pip" install --quiet "semgrep==$(node scripts/code-scan.mjs --print-version)"
+          echo "SEMGREP=$RUNNER_TEMP/semgrep/bin/semgrep" >> "$GITHUB_ENV"
+      - name: 程式碼弱點掃描（ERROR 0 個、WARNING 不能變多）
+        run: node scripts/code-scan.mjs
+
   e2e:
     runs-on: ubuntu-latest
     # 安裝瀏覽器偶爾很慢（2026-11-25 連兩次各 12～13 分鐘，平常 30 秒），加上測試約 6 分鐘；留足時間，免得被切成紅燈
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: npm
@@ -87,7 +111,7 @@ jobs:
       - name: 文案稽核（唸標題、結論和依據重複、術語沒白話、壞掉的字）
         if: always()
         run: npm run qa:copy
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: playwright-report

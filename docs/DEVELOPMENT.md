@@ -12,7 +12,8 @@
 | 指令 | 用途 | 需要 |
 |---|---|---|
 | `npm test` | 單元測試（計算核心、紀錄、Worker、PWA 規則） | 只要 Node 20 以上，不用安裝套件 |
-| `npm run check` | 收尾檢查：品質底線沒被放寬（floor-guard，和 origin/main 比）＋單元測試、計算核心覆蓋率、測試數（門檻都在 `CONSTRAINTS.md`） | Node 22、git；先 `git fetch origin main` |
+| `npm run check` | 收尾檢查：品質底線沒被放寬（floor-guard，和 origin/main 比）＋效能預算（首次開啟下載量）＋單元測試、計算核心覆蓋率、測試數（門檻都在 `CONSTRAINTS.md`） | Node 22、git；先 `git fetch origin main` |
+| `npm run scan:code` | 程式碼弱點掃描（Semgrep；版本在 requirements-dev.txt、規則庫 commit 在 `scripts/code-scan.mjs`，第一次會用 git 抓規則到 `node_modules/.cache`） | `pip install -r requirements-dev.txt` |
 | `npm ci --ignore-scripts` | 安裝開發套件（版本固定在 package-lock.json） | 下面幾個指令都要先跑 |
 | `npm run test:e2e` | 手機尺寸端對端測試（Playwright，iPhone 13） | 加 `PW_WEBKIT=1` 另跑 WebKit |
 | `npm run qa:design` | design-qa 版面稽核：320／390／1440 與長內容 76 張快照，全部要 CLEAN | Python 3 |
@@ -47,10 +48,15 @@
 1. **unit**：
    - `npm run test:coverage`：單元測試＋計算核心覆蓋率＋測試數，低於 `CONSTRAINTS.md` 的門檻就紅燈（測試只跑一次）。
    - floor-guard：和這次推上來之前的版本比，刪測試、加 skip、斷言變少、放寬門檻、前端新增對外請求，沒在 commit 說明登記「底線例外」就紅燈。
+   - 效能預算：第一次打開要下載的量（gzip）不能超過 `CONSTRAINTS.md` 的預算。
    - 金鑰掃描（commit-craft 的 `secret_gate.py`，只報位置不印出值）、`npm audit`（high 以上的已知漏洞）。
    - 重新打包並確認 `vendor/`、`worker/dist/`、`index.html` 和 repo 裡的一樣（防止改了原始碼忘記重打包）。
-2. **e2e**：Chromium 與 WebKit（Safari 的引擎）各跑一次 E2E（預設在「減少動態效果」下跑，另有一組開著動畫），
+2. **code-scan**：Semgrep 程式碼弱點掃描（和 unit 平行跑）：ERROR 等級 0 個、WARNING 不能比 `CONSTRAINTS.md` 的上限多。
+3. **e2e**：Chromium 與 WebKit（Safari 的引擎）各跑一次 E2E（預設在「減少動態效果」下跑，另有一組開著動畫），
    再跑 design-qa；報告與快照上傳成 Actions 附件（保留 7 天）。
+
+第三方 action 一律固定到 commit（後面註明版本）：標籤可以被改指到別的程式。升級時用
+`git ls-remote https://github.com/actions/checkout 'refs/tags/v7*'` 查新版的 commit 再換（`tests/constraints.test.js` 檢查沒有用標籤）。
 
 結果在 https://github.com/xin7355-collab/star/actions 。
 

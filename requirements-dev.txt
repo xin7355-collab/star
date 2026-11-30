@@ -1,3 +1,5 @@
 # 開發用工具（只在重新產生資料檔時需要，手機上的 App 不用）
 # 簡轉繁對照表：python3 scripts/gen-zh-map.py
 opencc-python-reimplemented==0.1.7
+# 程式碼弱點掃描：npm run scan:code（CI 也從這裡讀版本；要升級就連同 scripts/code-scan.mjs 的規則 commit 一起改、重新判斷結果）
+semgrep==1.187.0
