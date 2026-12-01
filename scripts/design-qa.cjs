@@ -17,7 +17,12 @@ const OUT = path.join(ROOT, 'test-results', 'design-qa');
 const PORT = 4174; // 和 E2E 的 4173 分開，兩者同時跑也不會撞
 const BASE = `http://127.0.0.1:${PORT}/`;
 const SKILL = path.join(ROOT, '.claude', 'skills', 'design-qa');
-const collector = readFileSync(path.join(SKILL, 'assets', 'collect_snapshot.js'), 'utf8');
+// 量測程式（design-qa 技能附的）複製到輸出資料夾，頁面再用一般的 <script src> 從同網站載入：
+// App 的內容安全政策不准行內 <script>；也不靠除錯通道把字串當程式塞進頁面。從同網站載入的檔案 CSP 本來就准，
+// 量的就是使用者手上那個有 CSP 的頁面。（.claude 是隱藏資料夾，本機伺服器刻意不提供，所以複製一份出來）
+mkdirSync(OUT, { recursive: true });
+writeFileSync(path.join(OUT, 'collect_snapshot.js'), readFileSync(path.join(SKILL, 'assets', 'collect_snapshot.js')));
+const COLLECTOR_URL = `${BASE}test-results/design-qa/collect_snapshot.js`;
 const PROPS = ['outlineStyle', 'outlineWidth', 'outlineColor', 'boxShadow', 'borderColor', 'backgroundColor', 'textDecorationLine', 'color'];
 
 const hex = (n) => n.toString(16).padStart(16, '0');
@@ -50,9 +55,7 @@ async function snap(page, name, width) {
   await page.evaluate(() => Promise.all(document.getAnimations()
     .filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity)
     .map((a) => a.finished.catch(() => null))));
-  // 用除錯通道注入（等於貼到 DevTools 主控台，收集程式本來就支援這樣用）：App 的內容安全政策不准行內 <script>，
-  // addScriptTag 會被擋；不為了稽核工具放寬 App 的規則，也不整個關掉 CSP（關掉就量不到真實狀況）
-  await page.evaluate(collector);
+  await page.addScriptTag({ url: COLLECTOR_URL });
   // maxText 預設 400 是依文件順序取：長內容時隱藏分頁（名單 50 人、紀錄 300 筆）會先佔滿，
   // 眼前分頁的文字反而沒量到對比，所以放寬到 20000
   const s = await page.evaluate(() => window.designQaSnapshot({ focus: false, maxText: 20000 }));

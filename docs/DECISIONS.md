@@ -1492,7 +1492,9 @@ npm 上的現成套件（iching-kit、yarrow-divination、各種梅花易數 MCP
   - **以後接 AI 短評 Worker**：`js/config.js` 填網址之外，`index.html` 的 connect-src 也要加同一個網址（README 第 5 步已寫，
     測試會檢查兩邊一致；版面稽核模擬 AI 時也照這樣兩邊一起改）。
   - 舊 iPhone（iOS 16.4 以前）：掌紋自動定位會失敗並請使用者手動點（不認得 wasm-unsafe-eval），插圖少了樣式；其他功能照常。
-  - 版面稽核原本用行內 `<script>` 塞量測程式，被 CSP 擋了：改用 `page.evaluate`（等於貼到 DevTools 主控台），沒有放寬 App 的規則。
+  - 版面稽核原本用行內 `<script>` 塞量測程式，被 CSP 擋了：改成把量測程式複製到 `test-results/design-qa/`，頁面用一般的 `<script src>` 從同網站載入，
+    沒有放寬 App 的規則。（中間一度改用 `page.evaluate` 執行字串，被 CI 的 Semgrep 擋下：WARNING 多 1 個。是我本機掃描後又改了檔、沒重跑；
+    沒有調高上限或加忽略註解，換成上面這個做法。）
 - **E2E 的固定等待（Codex 第 10 項）**：三個 `waitForTimeout` 換成「看得到的地方沒有載入圈、骨架、『載入中…』，至少一張卡，
   畫面連續 300ms 沒變動」和「等三個畫面」。隱私測試原本固定等 0.3 秒，分頁還沒載完就往下測，可能漏看那個分頁發出的請求（誤判通過）。
   順便變快：這三項從約 28 秒降到 16 秒。
