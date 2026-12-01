@@ -26,20 +26,28 @@ function alreadyReloadedFor(version) {
   }
 }
 
+/** 記下「這一版已經重載過」；記不住（瀏覽器封鎖網站資料）就回 false，讓呼叫的人不要重載 */
 function markReloaded(version) {
   try {
     sessionStorage.setItem(RELOAD_KEY, version);
+    return sessionStorage.getItem(RELOAD_KEY) === version;
   } catch {
-    /* 無法記錄時寧可不重載，避免迴圈 */
+    return false;
   }
 }
 
 export async function checkForUpdate({ onUpdating } = {}) {
   const remote = await fetchRemoteVersion();
   if (!remote || remote === APP_VER || alreadyReloadedFor(remote)) return false;
-  markReloaded(remote);
+  const sw = 'serviceWorker' in navigator;
+  if (!markReloaded(remote)) {
+    // 記不住就不重載：以前照樣重載，新版一直裝不起來時（例如網站剛更新、檔案還沒到齊），每次回到 App 都會再重載一次、停不下來。
+    // 只在背景請 service worker 更新，下次開啟就是新版。
+    if (sw) navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => { /* 背景更新失敗沒關係：瀏覽器下次開啟會自己再檢查 */ });
+    return false;
+  }
   onUpdating?.(remote);
-  const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+  const reg = sw ? await navigator.serviceWorker.getRegistration() : null;
   if (reg) {
     // 新版 service worker 安裝後會 skipWaiting + clients.claim，接手時觸發 controllerchange 再重載
     navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true });
