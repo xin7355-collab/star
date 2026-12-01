@@ -1,0 +1,177 @@
+# 給 Codex（或其他 AI）的檢查說明：星座手帳 PWA
+
+更新：2026-12-01（main 分支）。這份是給「幫忙找優化空間」的檢查者看的濃縮版。完整的規則在 `CLAUDE.md`、品質底線在 `CONSTRAINTS.md`、
+每個設計決定的來龍去脈在 `docs/DECISIONS.md`。
+
+## 請你做什麼
+
+- **先只檢查、回報，不要直接改程式。** 使用者看過之後才決定要做哪幾項。
+- 範圍：效能（特別是 iPhone 第一次打開）、記憶體、計算正確性、程式結構與可維護性、安全、測試與 CI。
+- 每一項請寫：
+  1. **在哪裡**：檔案與行號。
+  2. **現在怎樣**：證據，例如量到的數字、重現步驟、相關程式片段。
+  3. **建議怎麼改**。
+  4. **預期效果**：盡量給數字，例如「首次下載少 xx KB」「某函式快 xx ms」。
+  5. **風險**：會不會改壞什麼，現有哪個測試會保護。
+  6. **工作量**。
+- 依「效果 ÷ 風險」排序。沒有實際量或沒驗證的，請寫「推測，需要驗證」，不要寫成定論。
+- 下面「已經看過、刻意不做的事」列的項目，除非你有新的證據，否則不用重提。
+
+## 這是什麼
+
+- 手機優先（iPhone）的星座、命理 PWA，台灣繁體中文介面。
+- 功能：今日運勢、吉時擇日、近期提醒、偏財與樂透選號、星盤、八字、流年、紫微斗數、姓名學、血型、瑪雅曆、農曆、
+  多系統綜合解讀、人生專題、工作與未來方向、開運佈置、家人關係、困境解惑（梅花易數、六爻）、配對、塔羅、掌紋。
+- **全部在手機上計算。** 使用者的生日、名單、紀錄只存在手機（localStorage、IndexedDB），不會送到任何伺服器。
+- 部署：GitHub Pages（main 分支根目錄），沒有後端。選用的 AI 短評是另外一個 Cloudflare Worker（`worker/`），只拿「期間」產生
+  12 星座的通用文字，不收個資。
+- 使用者沒有電腦，全部在 iPhone 上操作；程式由 AI 寫、直接合併到 main（沒有人逐行審），所以 CI 的關卡很重要。
+
+## 技術與架構
+
+- **不用框架、應用程式本身不需要打包**：原生 ES module，`index.html` → `js/app.js`。
+  - 各分頁、命盤工具用 `import()` 用到才載入。
+  - 第一次打開會用到的模組列在 `<link rel="modulepreload">`（`node scripts/gen-preload.mjs` 從 import 關係產生），讓瀏覽器一開始就平行下載。
+- **第三方函式庫**由固定版本的 npm 套件打包成 `vendor/`（`npm run build:vendor`，esbuild）：
+  - lunar-typescript 1.8.6：農曆、節氣、八字、黃曆。
+  - iztro 2.6.5：紫微斗數。
+  - astronomy-engine 2.1.19：星盤、星體位置。
+  - MediaPipe tasks-vision 1.2.2：掌紋找手，按了才下載，已關掉它的使用量回報。
+  - 授權全部是 MIT 或 Apache-2.0，登記在 `NOTICE.md`。
+- **Service worker**（`sw.js`）：先用快取開（秒開、離線可用）。`ASSETS` 清單列出要快取的檔案，`VERSION` 改了就換新快取。
+  `js/ui/update.js` 在打開和切回 App 時比對 `version.json`，有新版就更新並重載一次。
+- **計算核心** `js/core/`：純函式，可以在 Node 直接測（單元測試覆蓋率約 99%）。畫面在 `js/views/`、共用元件在 `js/ui/`。
+- 簡體字一律經 `js/core/zh.js` 轉成台灣繁中。
+
+### 規模
+
+| 位置 | 檔案 | 行數 | 說明 |
+|---|---|---|---|
+| `js/core/` | 80 | 約 18,200 | 計算核心（最大的：`kangxi-data.js` 129KB 是產生的資料、`jobs.js` 96KB、`occupations.js` 80KB、`topics.js` 56KB、`master-texts.js` 56KB、`bazi.js` 40KB） |
+| `js/views/` | 21 | 約 6,400 | 分頁與命盤工具（`destiny.js` 有 15 個工具） |
+| `js/ui/` | 30 | 約 4,100 | DOM 小工具、圖卡、名詞白話、動畫、牌組倉庫、手部辨識 |
+| `css/` | 2 | 約 1,600 | `tokens.css`（顏色變數）、`app.css`（109KB，gzip 27KB） |
+| `tests/` | 61 | 約 7,600 | 單元測試＋E2E（`tests/e2e/app.spec.js` 2,573 行） |
+| `scripts/` | 22 | 約 1,900 | 產生檔、稽核、量測、CI 關卡 |
+
+### 產生的檔案（改來源再重新產生，不要直接改）
+
+| 檔案 | 怎麼產生 |
+|---|---|
+| `vendor/*` | `npm run build:vendor`（mediapipe 用 `npm run build:mediapipe`） |
+| `worker/dist/star-ai-worker.js` | `npm run build:worker` |
+| `index.html` 的 modulepreload 清單 | `node scripts/gen-preload.mjs` |
+| `js/core/zh-data.js` | `python3 scripts/gen-zh-map.py` |
+| `js/core/kangxi-data.js` | `python3 scripts/gen-kangxi.py` |
+| `js/core/career-ids.js` | `node scripts/gen-career-ids.mjs` |
+| `js/ui/illos/*.js`、`vendor/hairline/kernel.js` | `node scripts/build-illos.mjs` |
+| `docs/img/*.svg` | `node scripts/diagrams.mjs` |
+
+## 資料與隱私（最重要的限制）
+
+- 名單、紀錄存在 localStorage，自訂牌組的圖片存在 IndexedDB。
+- 讀進來（包括匯入備份檔）都會經過白名單整理：`js/core/records.js` 的 `sanitizePerson`；工作那一塊用 `js/core/career-sanitize.js`。
+- **不得新增任何把個資送出去的請求、分析或追蹤。** E2E 會攔截所有網路請求，有對外請求就失敗；`scripts/floor-guard.mjs`
+  也會擋前端新增的 `fetch`、`sendBeacon`、`WebSocket`。
+- 分享圖卡可以匿名（`js/core/privacy.js`）。
+- 網站有 `noindex`；repo 是公開的（Actions 分鐘數不限），所以文件不放個人資料。
+
+## 品質關卡（`CONSTRAINTS.md`，CI 每次 push 都跑）
+
+| 關卡 | 指令 | 現在 |
+|---|---|---|
+| 單元測試＋測試數 | `npm run test:coverage` | 496 個全過（底線 496） |
+| 計算核心覆蓋率 | 同上（自己讀報表；Node 內建的門檻參數會捨去小數） | 行 99.1%、分支 91.1%、函式 98.2%（底線 98.5／90.5／97.5） |
+| E2E（iPhone 13 尺寸，Chromium；CI 另跑 WebKit） | `npm run test:e2e` | 52 項全過 |
+| 版面稽核（對比、觸控大小、焦點、320／390／1440 寬） | `npm run qa:design` | 135 張快照全部 CLEAN |
+| 文案稽核（唸標題、結論和依據重複、術語沒白話、壞掉的字） | `npm run qa:copy` | 318 張卡 0 問題 |
+| 品質底線沒被放寬（刪測試、加 skip、斷言變少、放寬門檻） | `node scripts/floor-guard.mjs` | 通過 |
+| 金鑰掃描 | `secret_gate.py --range` | 乾淨 |
+| 套件漏洞 | `npm audit --audit-level=high` | 0 個 |
+| 程式碼弱點（Semgrep 1.187.0、規則固定 commit） | `node scripts/code-scan.mjs` | ERROR 0、WARNING 37（上限 37）、掃不了的 2 |
+| 首次開啟下載量（gzip） | `node scripts/perf-budget.mjs` | 332.9KB（上限 360KB） |
+
+門檻只能往上調；要放寬得由使用者同意，並在 commit 說明寫「底線例外：規則名稱 原因」。
+GitHub Actions 的 action 都固定到 commit（不用版本標籤）。
+
+## 效能現況
+
+- **第一次打開要下載**：52 個檔，gzip 後 332.9KB（2026-11-30 從 413.9KB 瘦下來：名單驗證原本引用整份職業目錄，改成只用代號清單）。
+  - 最大的檔：`vendor/shared-chunk.js` 98.5KB（農曆函式庫）、`vendor/astronomy.min.js` 43KB、`css/app.css` 27.1KB、
+    `js/core/bazi.js` 16.5KB、`js/core/timing.js` 10.8KB、`js/views/me.js` 8.9KB。
+  - 農曆、天文函式庫是「今日運勢」計算本身要用的（每日運勢 → 偏財 → 運勢 → 星盤 → 天文函式庫），目前判斷拿不掉。
+- **時間**（`scripts/load-time.mjs`：Chromium 模擬 iPhone 13、CPU 降速 4 倍、第一次打開不走快取、5 次中位數）：
+
+  | 網路 | 骨架出現 | 今日運勢完成 |
+  |---|---|---|
+  | 4G | 約 0.25 秒 | 1.97 秒 |
+  | 慢速 4G（1.6Mbps、150ms） | 約 0.31 秒 | 3.47 秒 |
+
+  雲端量時間不穩，所以只拿來比前後、不當門檻；門檻用下載量。**沒有在真的 iPhone 上量過。**
+- 第二次以後由 service worker 快取直接開，今日運勢約 0.3～0.4 秒出現（較早的量測，見 `docs/qa/performance.md`）。
+
+## 已經看過、刻意不做的事（附理由）
+
+- **CSS 拆分**：`app.css` 裡「工作、開運佈置、解惑」區段約 9KB（gzip），只有命盤工具用得到；「瑪雅曆」區段 7.7KB，有一部分「今日」會用。
+  能拆的約 9～13KB，慢速 4G 估計快 0.05～0.07 秒，但要改各分頁載入樣式的方式（怕樣式慢一步出來）。先不做，**歡迎你評估**。
+- **「我的」分頁改成用到才載入**：只有 8.9KB，而且 App 啟動就會先掛好這一頁（新使用者也落在這頁），改了會動到啟動流程。不做。
+- **防禦健檢剩 1 個「建議修」**：`js/ui/deck-store.js` 的 `bytesOf` 讀的是縮過的小圖（600×1000 JPEG，約 200KB，有 4MB 上限擋）。
+  這是規則看不出大小的誤報；要標成「已審核」得加忽略註解，等使用者決定。
+- **防禦健檢的 5 個「沒有重試」提醒**：
+  - 版本檢查每次切回 App 都會再查一次。
+  - service worker 故意不重試，好讓離線時頁面快點說明。
+  - 其他是開發腳本和測試。
+  - 這條規則只看有沒有出現 retry 之類的英文字，不能靠加字消掉。
+- **Semgrep 的 37 個 WARNING** 逐條判斷過，都是誤報或已知低風險，理由在 `docs/DECISIONS.md`。例如：`$` 是自己的 querySelector、
+  用變數取函式前都比對過白名單、組正規表示式前有跳脫。`worker/model_router.cjs` 是從 skl 技能庫原封不動複製的，要改在上游改。
+
+## 建議你優先看的地方（我們自己沒有把握的）
+
+1. **第一次打開的關鍵路徑**：
+   - 今日運勢要下載＋解析約 330KB，還要在主執行緒算八字、星盤、吉時。值不值得把計算搬到 Web Worker？
+   - 能不能讓「今日」先畫出一部分（例如先畫日期、吉時）再補星盤？
+   - `astronomy` 是不是只用到一小部分、可以更小？
+2. **CSS**：109KB raw 有沒有死掉的規則（從來沒有元素用到的 selector）、能不能安全拆分。
+3. **大型計算模組的可維護性**：`jobs.js`（96KB）、`occupations.js`、`topics.js`、`master-texts.js` 是不是該拆，
+   資料和邏輯有沒有混在一起。
+4. **正確性的邊界**：
+   - 時區與夏令時間（台灣 1945～1979 年有幾年夏令時間）。
+   - 子時換日（早子、晚子兩派）、節氣交界那一天、農曆閏月、紫微的年分界。
+   - 生日在 1900 年以前或 2100 年以後。
+   - 請找可能算錯、但測試沒蓋到的情況。
+5. **記憶體**（iPhone 記憶體吃緊時整頁會被重載）：
+   - 自訂牌組匯入／匯出（一次很多張圖）。
+   - 掌紋照片與手部模型（下載 14.6MB＋7.8MB）。
+   - 長頁面的 DOM 數量。
+6. **Service worker 的快取策略**：
+   - 更新時會不會有一段時間新舊檔案混用。
+   - 快取清單漏檔的風險（`tests/pwa.test.js` 有檢查清單）。
+7. **安全**：
+   - GitHub Pages 不能設 HTTP 標頭，要不要用 `<meta>` 加 CSP。
+   - 畫面文字一律用 `textContent`（測試會擋 `innerHTML`），有沒有漏網的。
+   - Worker 的來源限制（`ALLOWED_ORIGINS`）和速率限制。
+8. **測試**：
+   - `js/views/` 只有 E2E 測，有沒有容易壞、但 E2E 沒蓋到的互動。
+   - E2E 有沒有不穩（時好時壞）的寫法。
+
+## 如果之後請你改程式，要守的規則
+
+- 上面的隱私限制。畫面、註解、commit 訊息一律台灣繁體中文。第三方程式只收 MIT 等相容授權，並登記 `NOTICE.md`。
+- 新增前端檔案（`js/`、`css/`、`vendor/`）要加進 `sw.js` 的 `ASSETS`。改前端要同時改 `js/version.js`、`sw.js`、`version.json` 的版本號。
+  改了 import 關係要跑 `node scripts/gen-preload.mjs`。
+- 不能放寬 `CONSTRAINTS.md`（刪測試、加 skip、調低門檻、加忽略註解）。修 bug 要先寫會失敗的測試，修好再確認拿掉修正會失敗。
+- 收尾跑 `npm run check`、`npm test`、`npm run test:e2e`；動到畫面再跑 `npm run qa:design`、`npm run qa:copy`。
+
+## 怎麼跑
+
+```bash
+npm ci --ignore-scripts            # 開發套件（版本固定在 package-lock.json；不跑安裝腳本）
+npm test                           # 單元測試（只要 Node 22）
+npm run check                      # 品質底線＋效能預算＋覆蓋率（先 git fetch origin main）
+npx playwright install chromium    # 第一次跑 E2E 前
+npm run test:e2e                   # E2E（iPhone 13 尺寸）
+npm run qa:design && npm run qa:copy
+node scripts/serve.mjs 4173        # 本機預覽 http://127.0.0.1:4173/
+RUNS=5 node scripts/load-time.mjs http://127.0.0.1:4173/   # 量第一次打開的時間
+pip install -r requirements-dev.txt && npm run scan:code    # 程式碼弱點掃描（Semgrep）
+```
