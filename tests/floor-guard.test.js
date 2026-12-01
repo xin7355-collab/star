@@ -200,3 +200,26 @@ test('純函式：parseDiff 分得出刪檔與改名，findLoosening 只看程�
   assert.deepEqual(parsed.deleted, ['tests/x.test.js']);
   assert.deepEqual(findLoosening(parsed).map((f) => f.rule), ['test-deleted']);
 });
+
+test('內容安全政策（index.html 的 CSP）：多准任何來源、拿掉限制、整行拿掉都擋；加嚴和第一次加上不擋', () => {
+  const BASE = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'";
+  const meta = (c) => `  <meta http-equiv="Content-Security-Policy" content="${c}">`;
+  const diff = (was, now) => ['diff --git a/index.html b/index.html', '--- a/index.html', '+++ b/index.html', '@@ -1 +1 @@',
+    ...(was ? [`-${meta(was)}`] : []), ...(now ? [`+${meta(now)}`] : [])].join('\n');
+  const check = (was, now) => findLoosening(parseDiff(diff(was, now))).filter((f) => f.rule === 'csp-loosened').map((f) => f.text);
+  // 放寬：行內程式、接新的網站（包括 AI 短評 Worker，要使用者同意）、拿掉 object-src（退回 default-src 的 'self'）、拿掉 base-uri（變成不限制）、整行拿掉
+  assert.deepEqual(check(BASE, BASE.replace("script-src 'self'", "script-src 'self' 'unsafe-inline'")), ["script-src 多了 'unsafe-inline'"]);
+  assert.deepEqual(check(BASE, BASE.replace("connect-src 'self' blob:", "connect-src 'self' blob: https://star-ai.example.workers.dev")), ['connect-src 多了 https://star-ai.example.workers.dev']);
+  assert.deepEqual(check(BASE, BASE.replace("; object-src 'none'", '')), ["object-src 多了 'self'"]);
+  assert.deepEqual(check(BASE, BASE.replace("; base-uri 'none'", '')), ['base-uri 多了 *']);
+  assert.deepEqual(check(BASE, BASE.replace("default-src 'self'", 'default-src *')), ['default-src 多了 *']);
+  assert.deepEqual(check(BASE, null), ['內容安全政策整行被拿掉了']);
+  // 加嚴、沒變、第一次加上：不擋
+  assert.deepEqual(check(BASE, BASE.replace("; img-src 'self' blob:", '')), [], '拿掉 img-src 會退回 default-src 的 self，是加嚴');
+  assert.deepEqual(check(BASE, `${BASE}; frame-src 'none'; upgrade-insecure-requests`), []);
+  assert.deepEqual(check(BASE, BASE), []);
+  assert.deepEqual(check(null, BASE), []);
+  // 原本不限制（*）時，改成有限制是加嚴；但 * 不包含行內程式和 data:，多了這些照樣擋
+  assert.deepEqual(check(`${BASE}; frame-src *`, `${BASE}; frame-src 'self'`), []);
+  assert.deepEqual(check(`${BASE}; frame-src *`, `${BASE}; frame-src * data:`), ['frame-src 多了 data:']);
+});

@@ -50,7 +50,9 @@ async function snap(page, name, width) {
   await page.evaluate(() => Promise.all(document.getAnimations()
     .filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity)
     .map((a) => a.finished.catch(() => null))));
-  await page.addScriptTag({ content: collector });
+  // 用除錯通道注入（等於貼到 DevTools 主控台，收集程式本來就支援這樣用）：App 的內容安全政策不准行內 <script>，
+  // addScriptTag 會被擋；不為了稽核工具放寬 App 的規則，也不整個關掉 CSP（關掉就量不到真實狀況）
+  await page.evaluate(collector);
   // maxText 預設 400 是依文件順序取：長內容時隱藏分頁（名單 50 人、紀錄 300 筆）會先佔滿，
   // 眼前分頁的文字反而沒量到對比，所以放寬到 20000
   const s = await page.evaluate(() => window.designQaSnapshot({ focus: false, maxText: 20000 }));
@@ -89,6 +91,15 @@ async function open(browser, width, { people = null, history = [], activeIdx = 0
     }, { people, history, active: people[activeIdx].id });
   }
   if (mockAi) {
+    // 跟真的部署一樣兩邊都改：js/config.js 填 Worker 網址，index.html 的內容安全政策 connect-src 也加上同一個網址
+    //（只改 config.js 的話瀏覽器會擋下連線，AI 短評卡永遠出不來）
+    await ctx.route(BASE, async (r) => {
+      const res = await r.fetch();
+      const html = await res.text();
+      const body = html.replace("connect-src 'self' blob:", "connect-src 'self' blob: https://ai.example.test");
+      if (body === html) throw new Error("index.html 的內容安全政策格式變了：找不到 connect-src 'self' blob:，請同步改 scripts/design-qa.cjs");
+      await r.fulfill({ response: res, body });
+    });
     await ctx.route('**/js/config.js', (r) => r.fulfill({ contentType: 'text/javascript', body: "export const AI_ENDPOINT = 'https://ai.example.test';" }));
     await ctx.route('https://ai.example.test/**', (r) => r.fulfill({
       contentType: 'application/json',

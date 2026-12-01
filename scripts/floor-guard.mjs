@@ -31,6 +31,7 @@ export const RULES = {
   'threshold-removed': 'CONSTRAINTS.md 的門檻被拿掉了',
   'threshold-changed': 'CONSTRAINTS.md 的數字變了（看不出是加嚴還是放寬）',
   'new-exception': 'CONSTRAINTS.md 的例外表多了一列',
+  'csp-loosened': 'index.html 的內容安全政策（CSP）放寬了',
 };
 
 // 樣式用字串拼起來：這個檔案自己的原始碼不能剛好命中這些樣式（否則第一次加進來就擋到自己）
@@ -59,6 +60,36 @@ const isGuardItself = (f) => f === 'scripts/floor-guard.mjs' || f === 'tests/flo
 const isFrontend = (f) => /^js\//.test(f) || f === 'sw.js';
 const isConstraints = (f) => /(^|\/)CONSTRAINTS\.md$/.test(f);
 const isWaiverList = (f) => f === 'docs/qa/design-qa-waivers.csv' || f === '.commit-craft-allow';
+
+// csp-loosened：index.html 的內容安全政策是「資料不會被送到別的網站」在瀏覽器層級的保證。
+// 任何指令實際准的來源變多（新網站、行內程式、eval…）都算放寬；接 AI 短評 Worker 也算，要使用者同意。
+const CSP_LINE = /http-equiv="Content-Security-Policy" content="([^"]*)"/;
+// 沒寫就沿用 default-src 的指令；其他指令（base-uri、form-action…）沒寫等於不限制
+const CSP_FALLS_BACK = new Set(['script-src', 'style-src', 'img-src', 'connect-src', 'font-src', 'object-src', 'media-src', 'frame-src', 'child-src', 'worker-src', 'manifest-src']);
+/** 一行裡的 CSP：{ 指令: Set(來源) }；這行沒有 CSP 就是 null */
+export function cspOf(text) {
+  const m = String(text).match(CSP_LINE);
+  if (!m) return null;
+  const out = {};
+  for (const part of m[1].split(';')) {
+    const [name, ...values] = part.trim().split(/\s+/);
+    if (name) out[name] = new Set(values);
+  }
+  return out;
+}
+/** 從 before 到 after，哪些指令實際准的來源變多了（列成「指令 多了 來源」） */
+export function cspWidened(before, after) {
+  const effective = (csp, name) => csp[name] || (CSP_FALLS_BACK.has(name) ? csp['default-src'] : null) || new Set(['*']);
+  const out = [];
+  for (const name of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const was = effective(before, name);
+    // 'none' 什麼都不准，多了它是加嚴；原本是 *（不限制）時只有行內、eval、data:、blob: 這類 * 不包含的才算多
+    const coveredByStar = (v) => was.has('*') && !/^'unsafe-|^(data|blob|filesystem):$/.test(v);
+    const extra = [...effective(after, name)].filter((v) => v !== "'none'" && !was.has(v) && !coveredByStar(v));
+    if (extra.length) out.push(`${name} 多了 ${extra.join(' ')}`);
+  }
+  return out;
+}
 
 // CONSTRAINTS.md：一條規則是一個條列或表格的一列（用條列冒號前的字、表格第一格當名稱）
 const ruleKey = (t) => {
@@ -124,6 +155,17 @@ export function findLoosening({ added, removed, deleted }) {
     if (scan(file) && isFrontend(file) && NETWORK.test(text)) flag('new-network-request', file, text);
     if (isWaiverList(file) && text.trim() && !/^id,code,reason$/.test(text.trim())) flag('new-waiver', file, text);
     if (isConstraints(file) && isException(text)) flag('new-exception', file, text);
+  }
+
+  // index.html 的 CSP：和原本那行比；整行拿掉、或任何指令准的來源變多都算放寬（第一次加上 CSP 是加嚴，不報）
+  const cspWas = removed.filter((l) => l.file === 'index.html').map((l) => cspOf(l.text)).find(Boolean);
+  if (cspWas) {
+    const cspNow = added.filter((l) => l.file === 'index.html').map((l) => cspOf(l.text)).find(Boolean);
+    if (!cspNow) flag('csp-loosened', 'index.html', '內容安全政策整行被拿掉了');
+    else {
+      const wider = cspWidened(cspWas, cspNow);
+      if (wider.length) flag('csp-loosened', 'index.html', wider.join('、'));
+    }
   }
 
   // 刪測試檔；留著的測試檔，斷言比原本少

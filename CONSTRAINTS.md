@@ -24,6 +24,7 @@
 - new-network-request：前端（js/、sw.js）不新增對外請求（fetch、sendBeacon、WebSocket、EventSource、XMLHttpRequest）——生日、名單、紀錄只能留在手機
 - rule-removed、threshold-loosened、threshold-removed、threshold-changed：這份檔案的規則不能刪、門檻不能放寬或拿掉；看不出方向的數字（例如「四類問題都是 0」）一變就要說明
 - new-exception：例外表不能自己加一列
+- csp-loosened：index.html 的內容安全政策（CSP）不能多准任何來源、不能拿掉限制；這是「生日、名單不會被送到別的網站」在瀏覽器層級的保證，之後接 AI 短評 Worker 也要使用者同意
 
 ## 有數字的檢查（擋）
 

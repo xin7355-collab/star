@@ -66,6 +66,10 @@ let failedRequests;
 test.beforeEach(async ({ page }) => {
   errors = [];
   failedRequests = [];
+  // 內容安全政策（CSP）擋下任何東西都印成錯誤，下面的 afterEach 會抓到：哪個功能需要的來源沒列進 index.html，這裡就紅燈
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (e) => console.error(`CSP 擋下：${e.effectiveDirective || e.violatedDirective} ${e.blockedURI}`));
+  });
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   // 附上來源網址：「Failed to load resource」本身不說是哪個檔案，CI 偶發失敗時才查得出原因
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()} @ ${m.location().url || '?'}`); });
@@ -1916,6 +1920,43 @@ test('找東西更快：每頁的「跳到」標籤、往上滑才出現的回�
   await map.getByRole('button', { name: /^財帛：管/ }).click();
   await expect(dv.locator('.palace-detail h3')).toContainText('財帛');
   await expect(dv.locator('.palace-detail h3')).toBeInViewport();
+});
+
+test('內容安全政策：程式就算想把生日送到別的網站或執行字串程式，瀏覽器也會擋下（請求根本沒送出）', async ({ page }) => {
+  // 往外的請求最後怎麼了：Chromium 會先發出「要請求」的事件再擋下，所以看的是結果——一定要是被 CSP 擋、沒有真的連出去
+  const outside = new Map();
+  page.on('request', (q) => { if (!q.url().startsWith('http://127.0.0.1')) outside.set(q.url(), '還沒結束'); });
+  page.on('requestfailed', (q) => { if (outside.has(q.url())) outside.set(q.url(), q.failure()?.errorText || '?'); });
+  page.on('requestfinished', (q) => { if (outside.has(q.url())) outside.set(q.url(), '送出去了'); });
+  await seed(page);
+  await page.goto('/');
+  await expect(page.locator('#today-hero')).toBeVisible();
+  const r = await page.evaluate(async () => {
+    const seen = [];
+    const both = new Promise((resolve) => {
+      document.addEventListener('securitypolicyviolation', (e) => {
+        seen.push(e.effectiveDirective || e.violatedDirective);
+        if (seen.includes('connect-src') && seen.includes('img-src')) resolve();
+      });
+    });
+    const fetched = await fetch('https://example.invalid/collect?birth=1990-08-15').then(() => 'sent', () => 'blocked');
+    new Image().src = 'https://example.invalid/pixel.gif?birth=1990-08-15';
+    // 等兩個違規事件都到（瀏覽器排進工作佇列才送）；5 秒還沒到就照目前結果判斷
+    await Promise.race([both, new Promise((done) => setTimeout(done, 5000))]);
+    return { fetched, seen };
+  });
+  expect(r.fetched).toBe('blocked');
+  // 字串當程式執行（eval）：要用一般的 <script> 檔測，page.evaluate 走除錯通道、本來就不受 CSP 管
+  await page.route('**/csp-probe.js', (route) => route.fulfill({
+    contentType: 'text/javascript',
+    body: "try { window.cspProbe = String(eval('1 + 1')); } catch (e) { window.cspProbe = e.name; }",
+  }));
+  await page.addScriptTag({ url: '/csp-probe.js' });
+  expect(await page.evaluate(() => window.cspProbe)).toBe('EvalError');
+  expect(r.seen).toEqual(expect.arrayContaining(['connect-src', 'img-src']));
+  await expect.poll(() => [...outside].filter(([, how]) => !/CSP|Content Security Policy|blocked/i.test(how)), { message: '往外的請求一定要被 CSP 擋下' }).toEqual([]);
+  // 上面是故意的違規：主控台裡這幾筆「被擋下」是預期中的，不算這個測試的錯誤
+  errors = errors.filter((e) => !/example\.invalid|unsafe-eval|CSP 擋下：script-src eval/.test(e));
 });
 
 test('版面：320px 寬的手機，各分頁與面板都沒有水平捲動、沒有「null／undefined」字樣', async ({ page }) => {

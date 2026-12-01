@@ -2,6 +2,10 @@
 <html lang="zh-Hant-TW">
 <head>
   <meta charset="utf-8">
+  <!-- 內容安全政策（CSP）：只准載入、連線到自己的網站，瀏覽器會擋下任何把生日、名單送去別的網站的請求，也擋行內程式與 eval。
+       wasm-unsafe-eval：掌紋辨識模型是 WebAssembly；blob:：手機上自己產生的圖片與模型。
+       要接 AI 短評時，Worker 網址也要加進 connect-src（tests/csp.test.js 會檢查和 js/config.js 一致）。 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob:; connect-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b1020">
   <meta name="color-scheme" content="dark">

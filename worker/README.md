@@ -17,6 +17,8 @@ App 不需要這個也能完整使用：運勢分數、星盤、八字、紫微�
 4. **（建議）排程預先產生**：Worker →「Settings」→「Triggers」→「Cron Triggers」→ 加入 `5 16 * * *`（每天台灣時間 00:05 先把當天內容產生好）。
 5. **接上 App**：複製 Worker 網址（像 `https://star-ai.xxxx.workers.dev`），到 GitHub 網頁版打開 `js/config.js` → 鉛筆圖示 → 改成
    `export const AI_ENDPOINT = 'https://star-ai.xxxx.workers.dev';` → Commit。
+   再打開 `index.html`，在內容安全政策那一行的 `connect-src 'self' blob:` 後面加上同一個網址（空一格，只到 `.dev`，不要斜線），
+   變成 `connect-src 'self' blob: https://star-ai.xxxx.workers.dev` → Commit。沒加的話瀏覽器會擋下連線，AI 短評卡會顯示失敗。
 
 測試：Safari 打開 `https://star-ai.xxxx.workers.dev/`，看到 `{"ok":true,"service":"star-ai","originsConfigured":true}` 就是正常。
 `originsConfigured` 是 `false` 代表第 3 步的 `ALLOWED_ORIGINS` 還沒設：這時所有運勢請求都會回 403（不會花錢），設好就恢復。

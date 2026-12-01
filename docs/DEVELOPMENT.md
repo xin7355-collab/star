@@ -42,6 +42,9 @@
   分數環的 `--p` 要是可繼承的（進度弧畫在 `::before`）。
 - 函式庫輸出的簡體字經 `js/core/zh.js` 的 `tw()` 轉成台灣繁中。
 - 不得新增任何把名單、生日、紀錄送出去的請求（E2E 的隱私測試會擋）。
+- `index.html` 有內容安全政策（CSP）：不要寫行內 `<script>`、`onclick="…"` 這類 HTML 屬性、`style="…"` 字串或 `eval`／`new Function`；
+  樣式用 `h()` 的 style 物件（CSSOM，CSP 不管）。新功能需要別的來源時要改 CSP，而放寬 CSP 要使用者同意
+  （floor-guard 的 `csp-loosened` 會擋；每個 E2E 都監聽違規事件，漏了會紅燈）。
 
 ## 自動檢查（GitHub Actions：`.github/workflows/test.yml`）
 
