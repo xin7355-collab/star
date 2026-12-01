@@ -35,6 +35,31 @@ async function oracle(page, label) {
   await tab(page, 'oracle');
   await page.locator('#view-oracle .seg label', { hasText: label }).click();
 }
+/**
+ * 等分頁畫完：看得到的地方沒有載入圈、骨架、「載入中／排盤中／起卦中…」這類進行中的字，至少有一張卡，畫面連續 300ms 沒有變動。
+ * 只看看得到的：折起來的「加到行事曆」裡本來就放著「計算中…」，打開才算，不是還在載入。
+ * 取代固定等待：機器慢（CI、WebKit）就多等、快的不白等。以前固定等 0.3 秒，分頁還沒載完就往下測，
+ * 隱私測試會漏看那個分頁發出的請求（誤判通過）。
+ */
+async function settled(page, view) {
+  const v = page.locator(`#view-${view}`);
+  await expect(v.locator('.loader, .skeleton').filter({ visible: true })).toHaveCount(0);
+  await expect(v.getByText(/^(載入中|排盤中|起卦中|計算中|洗牌中)…$/).filter({ visible: true })).toHaveCount(0);
+  // 占卜分頁沒選到的面板是藏起來的：要的是「看得到的卡至少一張」（配對面板的卡是 div）
+  await expect(v.locator('.card').filter({ visible: true }).first()).toBeVisible();
+  await page.evaluate((sel) => new Promise((resolve, reject) => {
+    const el = document.querySelector(sel);
+    let quiet = 0;
+    let cap = 0;
+    const mo = new MutationObserver(() => { clearTimeout(quiet); quiet = setTimeout(done, 300); });
+    function done() { mo.disconnect(); clearTimeout(cap); resolve(); }
+    quiet = setTimeout(done, 300);
+    cap = setTimeout(() => { mo.disconnect(); reject(new Error(`${sel} 10 秒內一直在變動，畫不完`)); }, 10000);
+    mo.observe(el, { subtree: true, childList: true, characterData: true, attributes: true });
+  }), `#view-${view}`);
+}
+/** 等瀏覽器畫三個畫面：捲動事件和 requestAnimationFrame 裡的處理都跑完了（驗「沒出現」之前要先確定處理過，不然一定會過） */
+const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
 
 let errors;
 let failedRequests;
@@ -1435,7 +1460,7 @@ test('隱私：所有請求都在同網域、沒有送出任何資料，網址�
   await expect(page.locator('#today-hero')).toBeVisible();
   for (const view of ['fortune', 'destiny', 'oracle', 'me']) {
     await tab(page, view);
-    await page.waitForTimeout(300);
+    await settled(page, view);
   }
   await oracle(page, '樂透');
   await expect(page.locator('#oracle-lotto .balls')).toBeVisible();
@@ -1857,7 +1882,7 @@ test('找東西更快：每頁的「跳到」標籤、往上滑才出現的回�
   // 回到頂端：往下滑（在讀）不出現、不擋字；往上滑才出現；按了回到最上面
   const toTop = page.locator('.to-top');
   await page.evaluate(() => window.scrollTo(0, innerHeight * 4));
-  await page.waitForTimeout(150);
+  await frames(page);
   await expect(toTop).toBeHidden();
   await page.evaluate(() => window.scrollBy(0, -200));
   await expect(toTop).toBeVisible();
@@ -1904,7 +1929,7 @@ test('版面：320px 寬的手機，各分頁與面板都沒有水平捲動、�
     if (view === 'destiny' && sub) await page.getByRole('combobox', { name: '選擇命理工具' }).selectOption(sub);
     // 解惑要起過卦，結果（卦象、好日子）才會出現
     if (sub === '解惑') await page.locator('#oracle-jiehuo').getByRole('button', { name: '起卦' }).click();
-    await page.waitForTimeout(700);
+    await settled(page, view);
     const visible = await page.locator(`#view-${view}`).innerText();
     expect(visible, `${view}${sub ? `／${sub}` : ''} 出現程式值`).not.toMatch(/\bnull\b|\bundefined\b|NaN|\[object /);
     // 圓環裡的數字不能超出圓環（生命靈數「32／5」曾在 iPhone 上超出去）：字寬要小於圓環內徑（扣掉兩邊 8px 的環）
