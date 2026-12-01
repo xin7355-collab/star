@@ -1043,14 +1043,15 @@ async function handleRequest(request, env, nowMs = Date.now(), options = {}) {
   const url = new URL(request.url);
   const origin = (request.headers.get("origin") || "").replace(/\/+$/, "");
   const allow = allowedOrigins(env);
-  const originOk = allow.length === 0 ? true : allow.includes(origin);
+  const originOk = allow.length > 0 && allow.includes(origin);
   const corsOrigin = originOk && origin ? origin : null;
   if (request.method === "OPTIONS") {
     return originOk ? new Response(null, { status: 204, headers: corsHeaders(corsOrigin) }) : new Response(null, { status: 403 });
   }
   if (request.method !== "GET") return json(405, { error: "method not allowed" }, corsOrigin);
-  if (url.pathname === "/" || url.pathname === "") return json(200, { ok: true, service: "star-ai" }, corsOrigin);
+  if (url.pathname === "/" || url.pathname === "") return json(200, { ok: true, service: "star-ai", originsConfigured: allow.length > 0 }, corsOrigin);
   if (url.pathname !== "/fortune") return json(404, { error: "not found" }, corsOrigin);
+  if (!allow.length) return json(403, { error: "\u9084\u6C92\u8A2D\u5B9A ALLOWED_ORIGINS\uFF1A\u5230 Cloudflare \u7684 Worker \u2192 Settings \u2192 Variables \u65B0\u589E\uFF0C\u503C\u586B App \u7684\u7DB2\u5740\uFF08\u4F8B\u5982 https://xin7355-collab.github.io\uFF09" }, null);
   if (!originOk) return json(403, { error: "origin not allowed" }, null);
   const period = url.searchParams.get("period");
   if (!PERIODS.includes(period)) return json(400, { error: "period must be today, tomorrow, week, month or year" }, corsOrigin);

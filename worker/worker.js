@@ -211,15 +211,19 @@ export async function handleRequest(request, env, nowMs = Date.now(), options = 
   const url = new URL(request.url);
   const origin = (request.headers.get('origin') || '').replace(/\/+$/, '');
   const allow = allowedOrigins(env);
-  const originOk = allow.length === 0 ? true : allow.includes(origin);
+  // 沒設定 ALLOWED_ORIGINS 時一律拒絕：以前是「沒設定 = 全部放行」，漏設一個變數就變成任何網站（或直接打網址）
+  // 都能叫這個 Worker 花 API 費用，和 README 說的「其他網站一律 403」相反
+  const originOk = allow.length > 0 && allow.includes(origin);
   const corsOrigin = originOk && origin ? origin : null;
 
   if (request.method === 'OPTIONS') {
     return originOk ? new Response(null, { status: 204, headers: corsHeaders(corsOrigin) }) : new Response(null, { status: 403 });
   }
   if (request.method !== 'GET') return json(405, { error: 'method not allowed' }, corsOrigin);
-  if (url.pathname === '/' || url.pathname === '') return json(200, { ok: true, service: 'star-ai' }, corsOrigin);
+  // 首頁回報有沒有設定來源（不透露值）：部署後用瀏覽器打開 Worker 網址就能自己檢查
+  if (url.pathname === '/' || url.pathname === '') return json(200, { ok: true, service: 'star-ai', originsConfigured: allow.length > 0 }, corsOrigin);
   if (url.pathname !== '/fortune') return json(404, { error: 'not found' }, corsOrigin);
+  if (!allow.length) return json(403, { error: '還沒設定 ALLOWED_ORIGINS：到 Cloudflare 的 Worker → Settings → Variables 新增，值填 App 的網址（例如 https://xin7355-collab.github.io）' }, null);
   if (!originOk) return json(403, { error: 'origin not allowed' }, null);
 
   const period = url.searchParams.get('period');

@@ -18,7 +18,8 @@ App 不需要這個也能完整使用：運勢分數、星盤、八字、紫微�
 5. **接上 App**：複製 Worker 網址（像 `https://star-ai.xxxx.workers.dev`），到 GitHub 網頁版打開 `js/config.js` → 鉛筆圖示 → 改成
    `export const AI_ENDPOINT = 'https://star-ai.xxxx.workers.dev';` → Commit。
 
-測試：Safari 打開 `https://star-ai.xxxx.workers.dev/`，看到 `{"ok":true,"service":"star-ai"}` 就是正常。
+測試：Safari 打開 `https://star-ai.xxxx.workers.dev/`，看到 `{"ok":true,"service":"star-ai","originsConfigured":true}` 就是正常。
+`originsConfigured` 是 `false` 代表第 3 步的 `ALLOWED_ORIGINS` 還沒設：這時所有運勢請求都會回 403（不會花錢），設好就恢復。
 
 **請到 Anthropic 後台（console.anthropic.com → Billing / Limits）設定每月花費上限**，避免意外費用。
 
@@ -40,7 +41,7 @@ App 不需要這個也能完整使用：運勢分數、星盤、八字、紫微�
 | 風險 | 處理方式 |
 |---|---|
 | 金鑰外洩 | 只存在 Cloudflare Secret；只走 HTTP 標頭，不放網址；錯誤訊息與日誌不含金鑰 |
-| 被別的網站盜用 | `ALLOWED_ORIGINS` 以外的網站一律 403 |
+| 被別的網站盜用 | `ALLOWED_ORIGINS` 以外的網站一律 403；**沒設定 `ALLOWED_ORIGINS` 時全部 403**（漏設不會變成誰都能用） |
 | 大量請求燒錢 | 以台灣日期為快取鍵，同一期間只產生一次；產生中回 202，失敗冷卻 60 秒；一次最多 6 個 AI 請求 |
 | 模型下架、限流、伺服器忙 | ai-model-router：自動換模型、429 依類型等待或換模型、5xx 指數退避；付費服務逾時不重送（避免重複收費） |
 | 惡意內容注入畫面 | 只接受 12 個星座鍵的 JSON 字串、去除控制字元並限長；前端只用 `textContent` 顯示 |

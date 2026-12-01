@@ -68,6 +68,25 @@ test('擋掉未授權網站、錯誤期間、非 GET', async () => {
   assert.equal((await handleRequest(req('/fortune?period=today', ORIGIN, 'POST'), e, NOW)).status, 405);
 });
 
+test('沒設定 ALLOWED_ORIGINS 時一律拒絕（不是全部放行），也不會呼叫 AI；首頁說明還沒設定', async () => {
+  const e = env({ ALLOWED_ORIGINS: '' });
+  const api = fakeApi((model) => messageResponse(goodText(), model));
+  const opts = { fetchImpl: api.fetchImpl, sleep: noSleep };
+  for (const origin of ['https://evil.example', ORIGIN, null]) {
+    const r = await handleRequest(req('/fortune?period=today', origin), e, NOW, opts);
+    assert.equal(r.status, 403, `來源 ${origin} 應該被擋`);
+    assert.equal(r.headers.get('access-control-allow-origin'), null);
+    assert.match((await r.json()).error, /ALLOWED_ORIGINS/);
+  }
+  assert.equal((await handleRequest(req('/fortune', 'https://evil.example', 'OPTIONS'), e, NOW)).status, 403);
+  assert.equal(api.posts.length, 0, '沒設定來源時不能花錢呼叫 AI');
+  const home = await handleRequest(req('/', null), e, NOW);
+  assert.equal(home.status, 200);
+  assert.equal((await home.json()).originsConfigured, false);
+  // 設定好之後首頁回報已設定（部署後用瀏覽器打開 Worker 網址就能自己檢查）
+  assert.equal((await (await handleRequest(req('/', null), env(), NOW)).json()).originsConfigured, true);
+});
+
 test('不寫死模型：smart 等級自動挑 Sonnet；同一期間只呼叫一次 AI，之後讀 KV', async () => {
   const e = env();
   const api = fakeApi((model) => messageResponse(goodText(), model));
