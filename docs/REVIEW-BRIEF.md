@@ -73,6 +73,8 @@
 - 讀進來（包括匯入備份檔）都會經過白名單整理：`js/core/records.js` 的 `sanitizePerson`；工作那一塊用 `js/core/career-sanitize.js`。
 - **不得新增任何把個資送出去的請求、分析或追蹤。** E2E 會攔截所有網路請求，有對外請求就失敗；`scripts/floor-guard.mjs`
   也會擋前端新增的 `fetch`、`sendBeacon`、`WebSocket`。
+- `index.html` 最前面有內容安全政策（CSP，`<meta>`）：只准自己的網站、不准行內程式和 eval，瀏覽器本身就會擋下往別的網站送資料。
+  `tests/csp.test.js` 鎖住規則，floor-guard 的 `csp-loosened` 擋放寬，每個 E2E 都監聽違規事件。
 - 分享圖卡可以匿名（`js/core/privacy.js`）。
 - 網站有 `noindex`；repo 是公開的（Actions 分鐘數不限），所以文件不放個人資料。
 
@@ -80,23 +82,23 @@
 
 | 關卡 | 指令 | 現在 |
 |---|---|---|
-| 單元測試＋測試數 | `npm run test:coverage` | 496 個全過（底線 496） |
-| 計算核心覆蓋率 | 同上（自己讀報表；Node 內建的門檻參數會捨去小數） | 行 99.1%、分支 91.1%、函式 98.2%（底線 98.5／90.5／97.5） |
-| E2E（iPhone 13 尺寸，Chromium；CI 另跑 WebKit） | `npm run test:e2e` | 52 項全過 |
+| 單元測試＋測試數 | `npm run test:coverage` | 508 個全過（底線 508） |
+| 計算核心覆蓋率 | 同上（自己讀報表；Node 內建的門檻參數會捨去小數） | 行 99.1%、分支 91.2%、函式 98.2%（底線 98.5／90.5／97.5） |
+| E2E（iPhone 13 尺寸，Chromium；CI 另跑 WebKit） | `npm run test:e2e` | 53 項全過 |
 | 版面稽核（對比、觸控大小、焦點、320／390／1440 寬） | `npm run qa:design` | 135 張快照全部 CLEAN |
 | 文案稽核（唸標題、結論和依據重複、術語沒白話、壞掉的字） | `npm run qa:copy` | 318 張卡 0 問題 |
 | 品質底線沒被放寬（刪測試、加 skip、斷言變少、放寬門檻） | `node scripts/floor-guard.mjs` | 通過 |
 | 金鑰掃描 | `secret_gate.py --range` | 乾淨 |
 | 套件漏洞 | `npm audit --audit-level=high` | 0 個 |
 | 程式碼弱點（Semgrep 1.187.0、規則固定 commit） | `node scripts/code-scan.mjs` | ERROR 0、WARNING 37（上限 37）、掃不了的 2 |
-| 首次開啟下載量（gzip） | `node scripts/perf-budget.mjs` | 332.9KB（上限 360KB） |
+| 首次開啟下載量（gzip） | `node scripts/perf-budget.mjs` | 333.6KB（上限 360KB） |
 
 門檻只能往上調；要放寬得由使用者同意，並在 commit 說明寫「底線例外：規則名稱 原因」。
 GitHub Actions 的 action 都固定到 commit（不用版本標籤）。
 
 ## 效能現況
 
-- **第一次打開要下載**：52 個檔，gzip 後 332.9KB（2026-11-30 從 413.9KB 瘦下來：名單驗證原本引用整份職業目錄，改成只用代號清單）。
+- **第一次打開要下載**：52 個檔，gzip 後 333.6KB（2026-11-30 從 413.9KB 瘦下來：名單驗證原本引用整份職業目錄，改成只用代號清單）。
   - 最大的檔：`vendor/shared-chunk.js` 98.5KB（農曆函式庫）、`vendor/astronomy.min.js` 43KB、`css/app.css` 27.1KB、
     `js/core/bazi.js` 16.5KB、`js/core/timing.js` 10.8KB、`js/views/me.js` 8.9KB。
   - 農曆、天文函式庫是「今日運勢」計算本身要用的（每日運勢 → 偏財 → 運勢 → 星盤 → 天文函式庫），目前判斷拿不掉。
@@ -125,6 +127,24 @@ GitHub Actions 的 action 都固定到 commit（不用版本標籤）。
 - **Semgrep 的 37 個 WARNING** 逐條判斷過，都是誤報或已知低風險，理由在 `docs/DECISIONS.md`。例如：`$` 是自己的 querySelector、
   用變數取函式前都比對過白名單、組正規表示式前有跳脫。`worker/model_router.cjs` 是從 skl 技能庫原封不動複製的，要改在上游改。
 
+## 第一次審查（Codex，2026-12-01）的處理結果
+
+逐條對照程式和實測後的決定（細節與數字在 `docs/DECISIONS.md`、`docs/qa/performance.md`）。**不做的請不要再提，除非有新的證據。**
+
+| # | 建議 | 結果 |
+|---|---|---|
+| 1 | 今日分階段渲染 | 不做：計算約 0.24 秒（CPU 降速 4 倍），4G 打開約 2 秒，大頭是下載農曆函式庫；分階段會讓卡片晚插進來、畫面跳 |
+| 2 | 命盤快取沒有淘汰 | 不做：改名單、設定、換人都會清空，一人最多一筆、名單上限 50 人 |
+| 3 | Worker 沒設 `ALLOWED_ORIGINS` 時全部放行 | **已修**：沒設定就全部 403，首頁回報 `originsConfigured` |
+| 4 | 掌紋記憶體尖峰 | 不做：要實機量；已有縮圖 1280px、預先配置、用完釋放 |
+| 5 | DOM／動畫量測 | 量過不用處理：分頁 185～1081 節點，常駐動畫 1～3 個、只動透明度或位移 |
+| 6 | 牌組匯出記憶體 | 不做：匯入時已縮到約 200KB／張，整副約 40MB 尖峰 |
+| 7 | `<meta>` CSP | **已加**（見上面「資料與隱私」） |
+| 8 | Service worker 更新失敗 | **修了一個真 bug**：記不住「重載過」時原本照樣重載、可能停不下來；`tests/update.test.js` |
+| 9 | 日期／時區邊界 | 實測都正確；`tests/edge-dates.test.js` 鎖住 1900、2100、閏月 |
+| 10 | E2E 固定等待 | **已改**：等「畫面畫完」而不是固定秒數（隱私測試原本可能漏看請求） |
+| 11 | 畫面的單元測試 | 不做：已有 E2E、版面快照、文案稽核；邏輯在 `js/core`（覆蓋率 99%） |
+
 ## 建議你優先看的地方（我們自己沒有把握的）
 
 1. **第一次打開的關鍵路徑**：
@@ -134,11 +154,8 @@ GitHub Actions 的 action 都固定到 commit（不用版本標籤）。
 2. **CSS**：109KB raw 有沒有死掉的規則（從來沒有元素用到的 selector）、能不能安全拆分。
 3. **大型計算模組的可維護性**：`jobs.js`（96KB）、`occupations.js`、`topics.js`、`master-texts.js` 是不是該拆，
    資料和邏輯有沒有混在一起。
-4. **正確性的邊界**：
-   - 時區與夏令時間（台灣 1945～1979 年有幾年夏令時間）。
-   - 子時換日（早子、晚子兩派）、節氣交界那一天、農曆閏月、紫微的年分界。
-   - 生日在 1900 年以前或 2100 年以後。
-   - 請找可能算錯、但測試沒蓋到的情況。
+4. **正確性的邊界**：1900／2100 年、閏月、夏令時間、子時、節氣已有測試（第一次審查後補了 `tests/edge-dates.test.js`）。
+   還歡迎找：算錯、但測試沒蓋到的具體日期（請附日期和你認為的正確答案）。
 5. **記憶體**（iPhone 記憶體吃緊時整頁會被重載）：
    - 自訂牌組匯入／匯出（一次很多張圖）。
    - 掌紋照片與手部模型（下載 14.6MB＋7.8MB）。
@@ -147,12 +164,10 @@ GitHub Actions 的 action 都固定到 commit（不用版本標籤）。
    - 更新時會不會有一段時間新舊檔案混用。
    - 快取清單漏檔的風險（`tests/pwa.test.js` 有檢查清單）。
 7. **安全**：
-   - GitHub Pages 不能設 HTTP 標頭，要不要用 `<meta>` 加 CSP。
+   - CSP 已經加了（第一次審查後）：規則還能不能更緊，或有沒有哪個功能在 Safari 會被擋（E2E 只跑 Chromium 和 WebKit）。
    - 畫面文字一律用 `textContent`（測試會擋 `innerHTML`），有沒有漏網的。
-   - Worker 的來源限制（`ALLOWED_ORIGINS`）和速率限制。
-8. **測試**：
-   - `js/views/` 只有 E2E 測，有沒有容易壞、但 E2E 沒蓋到的互動。
-   - E2E 有沒有不穩（時好時壞）的寫法。
+   - Worker 的速率限制（來源限制已改成沒設定就全部擋）。
+8. **測試**：`js/views/` 只有 E2E 測，有沒有容易壞、但 E2E 沒蓋到的互動（固定等待已在第一次審查後拿掉）。
 
 ## 如果之後請你改程式，要守的規則
 
@@ -166,6 +181,7 @@ GitHub Actions 的 action 都固定到 commit（不用版本標籤）。
 
 ```bash
 npm ci --ignore-scripts            # 開發套件（版本固定在 package-lock.json；不跑安裝腳本）
+npm run build:vendor               # 只有拿到的壓縮檔沒附 vendor/ 時才需要；少了它 42 個測試會失敗（找不到第三方函式庫）
 npm test                           # 單元測試（只要 Node 22）
 npm run check                      # 品質底線＋效能預算＋覆蓋率（先 git fetch origin main）
 npx playwright install chromium    # 第一次跑 E2E 前

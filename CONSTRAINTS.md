@@ -1,6 +1,6 @@
 # 品質底線（CONSTRAINTS.md）
 
-最後檢查：2026-11-30。
+最後檢查：2026-12-01。
 
 這份檔案是這個 App「多好才能上線」的約定，數字都量過、會被機器檢查。
 這個 repo 的改動由 AI 直接合併到 main、沒有人逐行看，測試也是 AI 寫的；所以要有一份 AI 不能自己放寬的底線。
@@ -32,7 +32,7 @@
 |---|---|---|---|
 | 底線 | 上面的底線都沒有違反 | `node scripts/floor-guard.mjs` | 收尾、CI |
 | 單元測試 | 全部通過 | `npm test` | 每次改完、CI |
-| 單元測試數 | ≥ 496 個 | `node scripts/coverage-gate.mjs` | 收尾、CI |
+| 單元測試數 | ≥ 508 個 | `node scripts/coverage-gate.mjs` | 收尾、CI |
 | 計算核心覆蓋率（行） | ≥ 98.5% | `node scripts/coverage-gate.mjs` | 收尾、CI |
 | 計算核心覆蓋率（分支） | ≥ 90.5% | `node scripts/coverage-gate.mjs` | 收尾、CI |
 | 計算核心覆蓋率（函式） | ≥ 97.5% | `node scripts/coverage-gate.mjs` | 收尾、CI |
@@ -65,7 +65,7 @@
 
 | 指標 | 今天 | 方向 |
 |---|---|---|
-| E2E 測試數（iphone-chromium） | 52 | 不能變少（刪測試由 floor-guard 擋） |
+| E2E 測試數（iphone-chromium） | 53 | 不能變少（刪測試由 floor-guard 擋） |
 
 ## 例外
 
