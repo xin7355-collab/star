@@ -67,6 +67,14 @@
 | `js/ui/illos/*.js`、`vendor/hairline/kernel.js` | `node scripts/build-illos.mjs` |
 | `docs/img/*.svg` | `node scripts/diagrams.mjs` |
 
+## 命理預警（2026-12-04 V1.0）
+
+- `js/core/warnings.js`（流年、流月、神煞）、`js/core/warnings-base.js`（每筆的格式與流日）、`js/core/warning-texts.js`（文字）、
+  `js/core/shensha-rules.js`（羊刃、飛刃、劫煞、災煞、白虎的查表與出處）。每筆預警是結構化資料（id、category、period、trigger、
+  pillar、severity、school、score、sameAs、title、condition、position、explanation、advice），程式只看代號與型別。
+- 規則（使用者確認過，**請不要建議改成全部扣分**）：新增的刑害破、半合、神煞在流年、流月只提醒、不扣分；流日的刑害破 -2、一天一次；
+  同一對地支只扣一次；八字的一年從立春算。查法逐字核對過《三命通會》《協紀辨方書》，血刃因為沒有出處所以沒做（docs/DECISIONS.md）。
+
 ## 資料與隱私（最重要的限制）
 
 - 名單、紀錄存在 localStorage，自訂牌組的圖片存在 IndexedDB。
@@ -82,23 +90,23 @@
 
 | 關卡 | 指令 | 現在 |
 |---|---|---|
-| 單元測試＋測試數 | `npm run test:coverage` | 508 個全過（底線 508） |
+| 單元測試＋測試數 | `npm run test:coverage` | 519 個全過（底線 519） |
 | 計算核心覆蓋率 | 同上（自己讀報表；Node 內建的門檻參數會捨去小數） | 行 99.1%、分支 91.2%、函式 98.2%（底線 98.5／90.5／97.5） |
 | E2E（iPhone 13 尺寸，Chromium；CI 另跑 WebKit） | `npm run test:e2e` | 53 項全過 |
-| 版面稽核（對比、觸控大小、焦點、320／390／1440 寬） | `npm run qa:design` | 135 張快照全部 CLEAN |
+| 版面稽核（對比、觸控大小、焦點、320／390／1440 寬） | `npm run qa:design` | 134 張快照全部 CLEAN |
 | 文案稽核（唸標題、結論和依據重複、術語沒白話、壞掉的字） | `npm run qa:copy` | 318 張卡 0 問題 |
 | 品質底線沒被放寬（刪測試、加 skip、斷言變少、放寬門檻） | `node scripts/floor-guard.mjs` | 通過 |
 | 金鑰掃描 | `secret_gate.py --range` | 乾淨 |
 | 套件漏洞 | `npm audit --audit-level=high` | 0 個 |
 | 程式碼弱點（Semgrep 1.187.0、規則固定 commit） | `node scripts/code-scan.mjs` | ERROR 0、WARNING 37（上限 37）、掃不了的 2 |
-| 首次開啟下載量（gzip） | `node scripts/perf-budget.mjs` | 333.6KB（上限 360KB） |
+| 首次開啟下載量（gzip） | `node scripts/perf-budget.mjs` | 343.1KB（上限 360KB） |
 
 門檻只能往上調；要放寬得由使用者同意，並在 commit 說明寫「底線例外：規則名稱 原因」。
 GitHub Actions 的 action 都固定到 commit（不用版本標籤）。
 
 ## 效能現況
 
-- **第一次打開要下載**：52 個檔，gzip 後 333.6KB（2026-11-30 從 413.9KB 瘦下來：名單驗證原本引用整份職業目錄，改成只用代號清單）。
+- **第一次打開要下載**：55 個檔，gzip 後 343.1KB（2026-12-04 命理預警加了流日預警與神煞查表，+9.5KB）（2026-11-30 從 413.9KB 瘦下來：名單驗證原本引用整份職業目錄，改成只用代號清單）。
   - 最大的檔：`vendor/shared-chunk.js` 98.5KB（農曆函式庫）、`vendor/astronomy.min.js` 43KB、`css/app.css` 27.1KB、
     `js/core/bazi.js` 16.5KB、`js/core/timing.js` 10.8KB、`js/views/me.js` 8.9KB。
   - 農曆、天文函式庫是「今日運勢」計算本身要用的（每日運勢 → 偏財 → 運勢 → 星盤 → 天文函式庫），目前判斷拿不掉。

@@ -41,6 +41,10 @@
   不要自己寫 `el.style['--i'] = …`（瀏覽器會默默忽略）。
   分數環的 `--p` 要是可繼承的（進度弧畫在 `::before`）。
 - 函式庫輸出的簡體字經 `js/core/zh.js` 的 `tw()` 轉成台灣繁中。
+- 命理預警（流年、流月、流日、神煞）：判斷在 `js/core/warnings.js`／`warnings-base.js`，文字在 `warning-texts.js`，
+  神煞查表在 `shensha-rules.js`。加新的預警類型：在 warnings 產生一筆（給 id、type、pillar、score），文字加在 warning-texts，
+  分數預設 0（只提醒）；要扣分得先問使用者（平衡提醒）。`tests/warnings.test.js` 會掃描禁用字（一定、必有、血光…）。
+- 八字的「今年」一律用 `bazi.js` 的 `liChunYear(today)`（立春換年），不要用 `today.y`。
 - 不得新增任何把名單、生日、紀錄送出去的請求（E2E 的隱私測試會擋）。
 - `index.html` 有內容安全政策（CSP）：不要寫行內 `<script>`、`onclick="…"` 這類 HTML 屬性、`style="…"` 字串或 `eval`／`new Function`；
   樣式用 `h()` 的 style 物件（CSSOM，CSP 不管）。新功能需要別的來源時要改 CSP，而放寬 CSP 要使用者同意
