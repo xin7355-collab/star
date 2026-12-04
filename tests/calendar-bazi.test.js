@@ -363,11 +363,13 @@ test('農民曆神煞：函式庫漏翻的代碼（sn.xxx）不會出現在畫�
   assert.ok(almanac({ y: 2026, m: 12, d: 29 }).xiongSha.includes('三喪'));
 });
 
-test('神煞：庚午 甲申 壬子 癸卯 → 天乙貴人在時柱、日刃、桃花在時柱、驛馬在月柱；流年干支分喜忌', async () => {
+test('神煞：庚午 甲申 壬子 癸卯 → 天乙貴人在時柱、日刃、飛刃在年柱、桃花在時柱、驛馬在月柱、子午互為災煞；流年干支分喜忌', async () => {
   const { buildBazi, shensha, liunian, ganzhiTone } = await import('../js/core/bazi.js');
   const b = buildBazi({ date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, lat: 25.04, lon: 121.5, tz: 'Asia/Taipei' }, { gender: '男', today: { y: 2026, m: 11, d: 24 } });
   const ss = Object.fromEntries(shensha(b).map((x) => [x.name, x.at]));
-  assert.deepEqual(ss, { 天乙貴人: ['時柱'], 羊刃: ['日柱'], 桃花: ['時柱'], 驛馬: ['月柱'] });
+  assert.deepEqual(ss, { 天乙貴人: ['時柱'], 羊刃: ['日柱'], 飛刃: ['年柱'], 桃花: ['時柱'], 驛馬: ['月柱'], 災煞: ['日柱', '年柱'] });
+  // 災煞從年支午（寅午戌見子）查到日柱、從日支子（申子辰見午）查到年柱：兩個來源都寫出來
+  assert.deepEqual(shensha(b).find((x) => x.name === '災煞').by, ['年支', '日支']);
   // 魁罡：庚辰日
   const kg = buildBazi({ date: { y: 2000, m: 1, d: 10 }, time: { h: 12, mi: 0 }, lat: 25.04, lon: 121.5, tz: 'Asia/Taipei' }, { today: { y: 2026, m: 11, d: 24 } });
   if (`${kg.pillars[2].gan}${kg.pillars[2].zhi}` === '庚辰') assert.ok(shensha(kg).some((x) => x.name === '魁罡'));

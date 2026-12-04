@@ -66,13 +66,14 @@ export function timelineList(items, { withBasis = false } = {}) {
   )));
 }
 
-/** 各系統依據（{system, delta?, text}），系統名稱用色塊標出 */
+/** 各系統依據（{system, delta?, text, note?}），系統名稱用色塊標出；note 是不影響分數的補充，排在下一行、顏色淡一點 */
 export function partsList(parts) {
   return h('ul', { class: 'reasons' }, parts.map((p) => h(
     'li',
     { class: p.delta === null || p.delta === undefined ? 'tone-info' : p.delta >= 0 ? 'tone-good' : 'tone-bad' },
     h('span', { class: `sys sys-${p.system.replace('本命', '')}`, text: p.system }),
     h('span', { text: `${p.text}${p.delta ? `（${p.delta > 0 ? '+' : ''}${p.delta}）` : ''}` }),
+    p.note ? h('div', { class: 'hint', text: p.note }) : null,
   )));
 }
 

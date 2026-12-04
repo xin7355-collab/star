@@ -13,7 +13,8 @@
 // 兩套角度不同，畫面分開講；開運、幸運色、姓名搭配仍照喜用神，不會因為格局整套翻轉。
 
 import { LunarUtil } from '../../vendor/lunar.js';
-import { shiShen, branchRelations, ganRelation, yongShen, ganzhiTone, LU, YANGREN } from './bazi.js';
+import { shiShen, branchRelations, ganRelation, yongShen, ganzhiTone, LU } from './bazi.js';
+import { YANGREN } from './shensha-rules.js';
 
 const GROUPS = {
   官: ['正官'],

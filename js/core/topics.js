@@ -6,7 +6,7 @@
 // 規則是本 App 依台灣常見的八字、紫微看法整理的（哪個十神、哪一宮管什麼），不是查證過的預測，也不是投資建議。
 // 純函式（不載入函式庫，資料由畫面算好傳進來），可在 Node 測試（tests/topics.test.js）。
 
-import { yongShen, liunian, shensha, branchRelations, TIANYI, WENCHANG } from './bazi.js';
+import { yongShen, liunian, shensha, branchRelations, TIANYI, WENCHANG, liChunYear } from './bazi.js';
 import { natalWealth, ziweiWealth } from './windfall.js';
 import { baziWealthStore, ziweiWealthStore } from './fengshui.js';
 import { dominantShishen } from './reading.js';
@@ -45,7 +45,9 @@ export function topicContext({ bazi = null, ziwei = null, natal = null, reading 
     const wx = wxOf(role);
     return wx === ys.primary || wx === ys.secondary ? '喜' : ys.avoid.includes(wx) ? '忌' : '平';
   };
-  const years = Array.from({ length: 10 }, (_, i) => today.y + i);
+  // 八字流年以立春換年：1 月到立春前從上一個立春年開始
+  const y0 = liChunYear(today);
+  const years = Array.from({ length: 10 }, (_, i) => y0 + i);
   const lns = ok ? liunian(bazi, years) : [];
   const starAt = new Map();
   if (ziwei) for (const p of ziwei.palaces) for (const s of [...p.major, ...p.minor]) starAt.set(s.name, p.name);
@@ -188,7 +190,7 @@ function moneyTopic(C) {
   const W = who(C.name);
   if (!C.bazi) return null;
   const nw = natalWealth(C.bazi);
-  const bws = baziWealthStore(C.bazi, C.today.y);
+  const bws = baziWealthStore(C.bazi, liChunYear(C.today));
   const zws = ziweiWealthStore(C.ziwei);
   const zw = C.ziwei ? ziweiMoneyType(C) : null;
   const g = C.groups;
@@ -563,7 +565,7 @@ function helpersTopic(C) {
 function homeTopic(C) {
   const W = who(C.name);
   if (!C.bazi) return null;
-  const bws = baziWealthStore(C.bazi, C.today.y);
+  const bws = baziWealthStore(C.bazi, liChunYear(C.today));
   const zws = ziweiWealthStore(C.ziwei);
   const points = [];
   const opened = bws.have.length && bws.opened.length;

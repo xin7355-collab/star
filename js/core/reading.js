@@ -11,7 +11,7 @@
 import { SIGNS, signAspect } from './zodiac.js';
 import { positionsAt } from './astro.js';
 import { MEANINGS } from './numerology.js';
-import { SHISHEN_TEXT, liunian, WUXING, yongShen, ganzhiTone } from './bazi.js';
+import { SHISHEN_TEXT, liunian, WUXING, yongShen, ganzhiTone, liChunYear } from './bazi.js';
 import { natalWealth, ziweiWealth } from './windfall.js';
 import { geju } from './geju.js';
 import { BLOOD } from './blood.js';
@@ -276,8 +276,9 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
     if (reason) sig.reasons[theme] = sig.reasons[theme] ? `${sig.reasons[theme]}、${reason}` : reason;
   };
   if (bazi && bazi.ok) {
-    const [ln] = liunian(bazi, [today.y]);
-    yearPoints.push({ system: '八字', text: `${today.y} 流年 ${ln.ganzhi} 是你的「${ln.shishen}」年：${ln.shishenText}` });
+    // 八字的「今年」以立春換年：1 月到立春前還是上一年的流年
+    const [ln] = liunian(bazi, [liChunYear(today)]);
+    yearPoints.push({ system: '八字', text: `${ln.year} 流年 ${ln.ganzhi} 是你的「${ln.shishen}」年：${ln.shishenText}` });
     if (ln.taisui.length) yearPoints.push({ system: '八字', text: `今年${ln.taisui.join('、')}：民俗上會安太歲；重點是凡事多一分謹慎，重大變動先規劃。` });
     for (const t of ln.triggers) yearPoints.push({ system: '八字', text: t.text });
     for (const r of ln.relations.slice(0, 2)) yearPoints.push({ system: '八字', text: r.text });

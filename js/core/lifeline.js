@@ -3,7 +3,8 @@
 // 挑出最需要注意與最順的年份；再加上接下來 12 個月的流月提醒（流月十神與沖合、水星逆行、日月食）。
 // 分數只是把各系統的提醒加總（見 LIFELINE_NOTE），不是預言。純函式，可在 Node 測試。
 
-import { liunian, shiShen, branchRelations, ganzhiTone, ZHI } from './bazi.js';
+import { liunian, shiShen, ganzhiTone, liChunYear, yearGanZhi } from './bazi.js';
+import { yearWarnings, monthWarnings, markCaution } from './warnings.js';
 import { bodyLongitude } from './astro.js';
 import { monthChangesBetween, retrogradePeriods, eclipsesBetween } from './timing.js';
 import { addDays, isoDate } from './date.js';
@@ -13,15 +14,12 @@ import { SEAL_TEXT } from './maya-texts.js';
 import { SHISHEN_YEAR, SPOUSE_NOTE, TAISUI_TEXT, RETURN_TEXT } from './lifeline-texts.js';
 
 const TONE_SCORE = { 喜: 1, 平: 0, 忌: -1 };
-const TAISUI_SCORE = { 值太歲: -1, 沖太歲: -1.5, 刑太歲: -0.5, 害太歲: -0.5, 破太歲: -0.5 };
-const TRIGGER_SCORE = { 伏吟: -1, 天剋地沖: -1.5, 沖大運: -1 };
-// 流年地支沖到日柱（自己與伴侶）影響最大；年柱的沖就是沖太歲，已經算過，不重複扣
-const CHONG_SCORE = { 日柱: -1, 月柱: -0.5, 時柱: -0.5 };
+// 太歲、伏吟、天剋地沖、沖柱、合日支的分數與去重在 warnings.js（同一個沖只扣一次）
 const DAY_MS = 86400000;
 /** 標籤分兩類：說「為什麼要注意」只挑壓力類，說「為什麼順」只挑助力類（不然會出現「比較順：天王星對分」） */
-export const WARN_TAGS = ['伏吟', '天剋地沖', '沖太歲', '歲運並臨', '值太歲', '沖大運', '土星回歸', '干支都忌', '沖日支', '天干是忌神', '地支是忌神', '沖月支', '沖時支', '刑太歲', '害太歲', '破太歲', '天王星對分'];
+export const WARN_TAGS = ['伏吟', '天剋地沖', '沖太歲', '歲運並臨', '值太歲', '沖大運', '土星回歸', '干支都忌', '沖日支', '天干是忌神', '地支是忌神', '沖月支', '沖時支', '沖年支', '刑太歲', '害太歲', '破太歲', '天王星對分'];
 export const GOOD_TAGS = ['干支都喜', '木星回歸', '天干是喜用', '地支是喜用', '合日支', '交大運', '新循環'];
-const CHONG_TAG = { 日柱: '沖日支', 月柱: '沖月支', 時柱: '沖時支' };
+const CHONG_TAG = { 年柱: '沖年支', 日柱: '沖日支', 月柱: '沖月支', 時柱: '沖時支' };
 const SLOW = ['Jupiter', 'Saturn', 'Uranus'];
 
 /**
@@ -68,7 +66,9 @@ export function returnsIn(year, natalPos) {
  * @returns {{years:Array<{year,age,ganzhi,shishen,score,level,tags:string[],events:Array<{system,tone,text}>}>, watch:Array, good:Array}}
  */
 export function buildLifeline({ bazi = null, natal = null, birth, today, gender = '', years = 10, mayaCount = 'dreamspell' }) {
-  const list = Array.from({ length: years }, (_, i) => today.y + i);
+  // 八字的一年從立春算：1 月到立春前，第一列是上一個立春年（以前用國曆年，這五週「今年」會是下一年的干支）
+  const y0 = liChunYear(today);
+  const list = Array.from({ length: years }, (_, i) => y0 + i);
   const lns = bazi ? liunian(bazi, list) : [];
   const slow = natalSlow(natal);
   const out = list.map((year, i) => {
@@ -76,6 +76,7 @@ export function buildLifeline({ bazi = null, natal = null, birth, today, gender 
     let score = 0;
     const tags = [];
     const events = [];
+    let warnings = [];
     const add = (system, tone, text) => events.push({ system, tone, text });
     if (ln) {
       const sy = SHISHEN_YEAR[ln.shishen];
@@ -97,25 +98,24 @@ export function buildLifeline({ bazi = null, natal = null, birth, today, gender 
       add('八字', 'info', `感情：${sy.love}`);
       const sn = SPOUSE_NOTE[gender];
       if (sn && sn.stars.includes(ln.shishen)) add('八字', 'info', sn.text);
+      // 分數全部從結構化預警加總（去重後：同一個沖只扣一次）；標籤與說明照舊，行事曆提醒和「最需要注意」都用這些標籤
+      warnings = yearWarnings(bazi, ln, { toneSum });
+      for (const w of warnings) score += w.score;
       for (const t of ln.triggers) {
-        // 歲運並臨是「好的更好、壞的更明顯」：跟著這一年的喜忌放大
-        score += t.type === '歲運並臨' ? (toneSum > 0 ? 0.5 : -1) : TRIGGER_SCORE[t.type];
         tags.push(t.type);
         add('八字', 'bad', t.text);
       }
       for (const ts of ln.taisui) {
-        score += TAISUI_SCORE[ts];
         tags.push(ts);
         add('八字', 'bad', TAISUI_TEXT[ts]);
       }
-      for (const r of ln.relations) {
-        if (r.pillar === '年柱') continue;
-        if (r.type === '六沖') {
-          score += CHONG_SCORE[r.pillar];
-          tags.push(CHONG_TAG[r.pillar]);
+      for (const w of warnings) {
+        if (w.category !== 'branch') continue;
+        const r = ln.relations.find((x) => x.pillar === w.pillar && x.type === w.trigger.type);
+        if (w.trigger.type === '六沖' && CHONG_TAG[w.pillar]) {
+          tags.push(CHONG_TAG[w.pillar]);
           add('八字', 'bad', r.text);
-        } else if (r.type === '六合' && r.pillar === '日柱') {
-          score += 0.5;
+        } else if (w.trigger.type === '六合' && w.pillar === '日柱') {
           tags.push('合日支');
           add('八字', 'good', r.text);
         }
@@ -152,7 +152,8 @@ export function buildLifeline({ bazi = null, natal = null, birth, today, gender 
     const yk = yearKin(birth, { y: year, m: 12, d: 31 }, mayaCount);
     if (yk) add('瑪雅', 'info', `流年印記 KIN ${yk.kin}「${yk.title}」（生日起的一年）：${SEAL_TEXT[yk.seal.n].keys.join('、')}。`);
     score = Math.round(score * 10) / 10;
-    return { year, age: year - birth.y, ganzhi: ln ? ln.ganzhi : null, shishen: ln ? ln.shishen : null, score, level: levelOf(score), tags, events };
+    const level = levelOf(score);
+    return { year, age: year - birth.y, ganzhi: ln ? ln.ganzhi : null, shishen: ln ? ln.shishen : null, score, level, tags, events, warnings: markCaution(warnings, level === '小心') };
   });
   const watch = out.filter((y) => y.level === '注意' || y.level === '小心').sort((a, b) => a.score - b.score || a.year - b.year).slice(0, 3);
   const good = out.filter((y) => y.level === '順' || y.level === '小順').sort((a, b) => b.score - a.score || a.year - b.year).slice(0, 3);
@@ -171,8 +172,6 @@ export function monthsAhead({ bazi = null, today, months = 12 }) {
   const todayIso = isoDate(today);
   const mercury = retrogradePeriods('Mercury', today, span);
   const eclipses = eclipsesBetween(today, span);
-  const dayZhi = bazi ? bazi.pillars[2].zhi : null;
-  const personZhi = bazi ? ZHI[bazi.zodiac.index] : null;
   const out = [];
   for (let i = 0; i < changes.length - 1 && out.length < months; i += 1) {
     const start = changes[i].date;
@@ -182,6 +181,7 @@ export function monthsAhead({ bazi = null, today, months = 12 }) {
     const notes = [];
     let score = 0;
     let shishen = null;
+    let warnings = [];
     if (bazi) {
       shishen = shiShen(bazi.dayMaster.gan, gz[0]);
       notes.push({ tone: 'info', text: `${shishen}月：${SHISHEN_YEAR[shishen].core}` });
@@ -191,18 +191,16 @@ export function monthsAhead({ bazi = null, today, months = 12 }) {
         score += t;
         if (t !== 0) notes.push({ tone: t > 0 ? 'good' : 'bad', text: t > 0 ? `干支對你是助力（干${tone.gan}・支${tone.zhi}）。` : `干支對你是壓力（干${tone.gan}・支${tone.zhi}）。` });
       }
-      const dayRel = branchRelations(dayZhi, gz[1]);
-      if (dayRel.includes('六沖')) {
-        score -= 1;
-        notes.push({ tone: 'bad', text: '沖日支：自己與伴侶方面的事有變動，情緒容易起伏，重要的事先溝通。' });
-      } else if (dayRel.includes('六合')) {
-        score += 0.5;
-        notes.push({ tone: 'good', text: '合日支：人緣、感情、合作比較順。' });
-      }
-      if (branchRelations(personZhi, gz[1]).includes('六沖')) {
-        score -= 0.5;
-        notes.push({ tone: 'bad', text: '沖生肖：家庭、長輩、居住方面容易有變化。' });
-      }
+      // 這個月所在的流年（以立春換年；寅月從立春那天開始）和大運：流月沖流年、沖大運只提醒
+      const y = liChunYear(addDays(start, 1));
+      const dayun = bazi.yun ? bazi.yun.list.find((d) => y >= d.startYear && y <= d.endYear) || null : null;
+      warnings = monthWarnings(bazi, { ganzhi: gz, start }, { yearGz: yearGanZhi(y), dayun });
+      for (const w of warnings) score += w.score;
+      const has = (pillar, type) => warnings.some((w) => w.pillar === pillar && w.trigger.type === type);
+      // 會影響等級的原因照舊寫進說明（文字不變，行事曆提醒也用這幾句）
+      if (has('日柱', '六沖')) notes.push({ tone: 'bad', text: '沖日支：自己與伴侶方面的事有變動，情緒容易起伏，重要的事先溝通。' });
+      else if (has('日柱', '六合')) notes.push({ tone: 'good', text: '合日支：人緣、感情、合作比較順。' });
+      if (has('生肖', '六沖')) notes.push({ tone: 'bad', text: '沖生肖：家庭、長輩、居住方面容易有變化。' });
     }
     const sIso = isoDate(start);
     const eIso = isoDate(end);
@@ -217,7 +215,8 @@ export function monthsAhead({ bazi = null, today, months = 12 }) {
       if (iso >= sIso && iso <= eIso) notes.push({ tone: 'info', text: `${e.type}${e.kind === 'lunar' ? '月食' : '日食'}（${md(e.date)}）：傳統上的轉折點，重大決定避開前後幾天。` });
     }
     score = Math.round(score * 10) / 10;
-    out.push({ start, end, ganzhi: gz, shishen, score, level: levelOf(score), notes });
+    const level = levelOf(score);
+    out.push({ start, end, ganzhi: gz, shishen, score, level, notes, warnings: markCaution(warnings, level === '小心') });
   }
   return out;
 }

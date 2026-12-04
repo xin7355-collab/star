@@ -13,7 +13,7 @@ import { SIGNS } from './zodiac.js';
 import { NATURES, GO_TAGS } from './jobs.js';
 import { emergingFit, AI_ADVICE } from './emerging.js';
 import { positionsAt } from './astro.js';
-import { liunian, yongShen, ganzhiTone } from './bazi.js';
+import { liunian, yongShen, ganzhiTone, liChunYear } from './bazi.js';
 import { geju } from './geju.js';
 import { dominantShishen, personalYearNumber, PERSONAL_YEAR } from './reading.js';
 import { SHISHEN_GROUPS, ZIWEI_STARS, LIFEPATH_DETAIL, SIGN_DETAIL, DECADE_FOCUS } from './reading-texts.js';
@@ -153,7 +153,8 @@ export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bl
 }
 
 function buildFuture({ natal, bazi, ziwei, birth, today, ys }) {
-  const years = [today.y, today.y + 1, today.y + 2];
+  const y0 = liChunYear(today); // 八字流年以立春換年
+  const years = [y0, y0 + 1, y0 + 2];
   const ln = bazi && bazi.ok ? liunian(bazi, years) : null;
   const out = years.map((year, i) => {
     const pts = [];

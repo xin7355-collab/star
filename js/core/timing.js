@@ -83,7 +83,7 @@ export function personalDay(date, bazi) {
     const rel = branchRelations(own, zhi);
     if (rel.includes('六沖')) out.clash.push(label);
     if (rel.includes('六合') || rel.includes('半合') || rel.includes('拱合')) out.harmony.push(label);
-    if (rel.some((r) => r === '相刑' || r === '相害' || r === '相破')) out.minor.push(label);
+    if (rel.some((r) => r === '相刑' || r === '自刑' || r === '相害' || r === '相破')) out.minor.push(label);
   }
   if (out.clash.includes('生肖')) out.notes.push(`這天的${zhi}日沖你的生肖（屬${keys.animal}），重要決定與簽約能緩就緩。`);
   if (out.clash.includes('日支')) out.notes.push(`這天的${zhi}日沖你的日支（自己與伴侶的位置），情緒與感情容易起波動。`);

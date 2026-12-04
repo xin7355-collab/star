@@ -56,6 +56,29 @@ const GEJU_TONE = { good: 'tone-good', bad: 'tone-bad', rescue: 'tone-info', not
 const PATTERN_TONE = { good: 'tone-good', bad: 'tone-bad', mixed: 'tone-info' };
 const toneCls = (t) => (!t ? 'tone-info' : t.gan === '忌' && t.zhi === '忌' ? 'tone-bad' : (t.gan === '喜' || t.zhi === '喜') && t.gan !== '忌' && t.zhi !== '忌' ? 'tone-good' : 'tone-info');
 
+// 原命盤神煞裡偏凶、用中性顏色標示的（不是紅色警告：神煞是輔助）
+const SHA = new Set(['羊刃', '飛刃', '劫煞', '災煞', '魁罡']);
+
+/**
+ * 只提醒、不影響等級的傳統說法（刑害破、半合、神煞、白虎…）收在一個區塊，平常收起來（平衡提醒）。
+ * 和另一筆是同一件事的（sameAs，例如天剋地沖已經包含的沖）不重複列。
+ */
+function extraWarnings(ws) {
+  const list = (ws || []).filter((w) => w.score === 0 && !w.sameAs);
+  if (!list.length) return null;
+  return h('details', { class: 'more' },
+    h('summary', { text: `其他傳統說法（不影響等級，${list.length} 條）` }),
+    h('ul', { class: 'plain small' }, list.map((w) => h('li', {},
+      h('b', { text: `${w.title}：` }),
+      h('span', { text: `${w.condition}${w.position ? `（${w.position}）` : ''}。${w.explanation}${w.advice}` })))));
+}
+
+/** 流年細節的神煞一行：這一年碰到的羊刃、飛刃、劫煞、災煞、白虎 */
+function shaLine(row) {
+  const sha = row ? row.warnings.filter((w) => w.category === 'shensha') : [];
+  return sha.length ? h('p', { class: 'small' }, h('b', { text: '神煞：' }), h('span', { text: sha.map((w) => `${w.title}（${w.condition}）`).join('；') })) : null;
+}
+
 export function mountDestiny(root, ctx) {
   // 第一次打開命盤（還沒選過工具）：全部工具的格子預設打開
   let gridOpen = load('destinyTool', null) === null;
@@ -337,8 +360,8 @@ export function mountDestiny(root, ctx) {
         const ss = shensha(b);
         return [
           h('h3', { text: `神煞（${ss.length ? ss.map((x) => x.name).join('、') : '沒有常見的神煞'}）` }),
-          ss.length ? h('ul', { class: 'reasons' }, ss.map((x) => h('li', { class: x.name === '羊刃' || x.name === '魁罡' ? 'tone-info' : 'tone-good' }, h('b', { text: `${x.name}（${x.at.join('、')}）：` }), h('span', { text: x.text })))) : null,
-          h('p', { class: 'hint', text: '神煞是輔助參考：天乙貴人、文昌看日干（貴人也看年干），桃花、驛馬、華蓋看年支和日支。吉凶還是以日主強弱和喜用神為主，有吉神不代表一定好、有羊刃也不代表一定壞。' }),
+          ss.length ? h('ul', { class: 'reasons' }, ss.map((x) => h('li', { class: SHA.has(x.name) ? 'tone-info' : 'tone-good' }, h('b', { text: `${x.name}（${x.at.join('、')}）：` }), h('span', { text: x.text })))) : null,
+          h('p', { class: 'hint', text: '神煞是輔助參考：天乙貴人、文昌、羊刃、飛刃看日干（貴人也看年干），桃花、驛馬、華蓋、劫煞、災煞看年支和日支。羊刃、飛刃只論陽干（《三命通會・論陽刃》）。吉凶還是以日主強弱和喜用神為主，有吉神不代表都好、有凶神也不代表都壞。' }),
         ];
       })(),
       yunBlock,
@@ -449,11 +472,11 @@ export function mountDestiny(root, ctx) {
 
   // ── 流年・大運・太歲
   async function drawLiunian(p, input, opts) {
-    const [{ buildBazi, liunian, taiSuiList, ZHI }, { buildLifeline, monthsAhead, WARN_TAGS, GOOD_TAGS }, { LEVEL_TEXT, LIFELINE_NOTE }] = await Promise.all([
-      import('../core/bazi.js'), import('../core/lifeline.js'), import('../core/lifeline-texts.js')]);
+    const [{ buildBazi, liunian, taiSuiList, ZHI, liChunYear, yearGanZhi }, { buildLifeline, monthsAhead, WARN_TAGS, GOOD_TAGS }, { LEVEL_TEXT, LIFELINE_NOTE }, { baiHu }, { SHENGXIAO }] = await Promise.all([
+      import('../core/bazi.js'), import('../core/lifeline.js'), import('../core/lifeline-texts.js'), import('../core/shensha-rules.js'), import('../core/calendar.js')]);
     const b = buildBazi(input, opts);
     if (!b.ok) return warnCard(b.error, true);
-    const y0 = opts.today.y;
+    const y0 = liChunYear(opts.today); // 八字的「今年」以立春換年
     // ── 人生時間軸：未來 10 年每年的重點（八字、大運、太歲、占星回歸、生命靈數、瑪雅），先講哪幾年要注意、哪幾年順
     const L = buildLifeline({ bazi: b, natal: ctx.natalOf(p), birth: input.date, today: opts.today, gender: p.gender, mayaCount: opts.mayaCount });
     const LV = { 順: 'lv-high', 小順: 'lv-mid', 平: 'lv-flat', 注意: 'lv-low', 小心: 'lv-poor' };
@@ -473,7 +496,8 @@ export function mountDestiny(root, ctx) {
           h('span', { class: `ly-level ${LV[y.level]}`, text: y.level }),
           h('span', { class: 'ly-tags muted small', text: y.tags.slice(0, 4).join('・') })),
         h('p', { class: 'ly-advice', text: LEVEL_TEXT[y.level] }),
-        h('ul', { class: 'reasons' }, y.events.map((e) => h('li', { class: `tone-${e.tone}` }, h('span', { class: `sys sys-${e.system}`, text: e.system }), h('span', { text: e.text }))))))),
+        h('ul', { class: 'reasons' }, y.events.map((e) => h('li', { class: `tone-${e.tone}` }, h('span', { class: `sys sys-${e.system}`, text: e.system }), h('span', { text: e.text })))),
+        extraWarnings(y.warnings)))),
       h('p', { class: 'hint', text: `${LIFELINE_NOTE}八字流年從立春（約 2/4）起算，流年印記從生日起算，年齡是當年生日過後的實歲。` }),
       calendarBlock({ p, input, b, L, M, today: opts.today, mayaCount: opts.mayaCount }));
     // ── 接下來 12 個月（以節氣換月）
@@ -484,7 +508,8 @@ export function mountDestiny(root, ctx) {
           h('b', { text: `${m.start.m}/${m.start.d}～${m.end.m}/${m.end.d}` }),
           h('span', { class: 'muted small', text: `${m.ganzhi}月${m.shishen ? `・${m.shishen}` : ''}` }),
           h('span', { class: `ly-level ${LV[m.level]}`, text: m.level })),
-        m.notes.length ? h('ul', { class: 'reasons small' }, m.notes.map((n) => h('li', { class: `tone-${n.tone}`, text: n.text }))) : null))),
+        m.notes.length ? h('ul', { class: 'reasons small' }, m.notes.map((n) => h('li', { class: `tone-${n.tone}`, text: n.text }))) : null,
+        extraWarnings(m.warnings)))),
       h('p', { class: 'hint', text: '流月以節氣換月（例如 12/7 大雪起是子月），和國曆、農曆的月份不一樣。「注意」「小心」的月份，重要的決定和簽約可以避開或多準備。' }));
     const years = liunian(b, [y0, y0 + 1, y0 + 2, y0 + 3, y0 + 4]);
     const current = b.yun ? b.yun.list.find((d) => d.current) : null;
@@ -504,6 +529,7 @@ export function mountDestiny(root, ctx) {
           h('p', { text: ln.shishenText }),
           ln.triggers.length ? h('ul', { class: 'reasons' }, ln.triggers.map((t) => h('li', { class: 'tone-bad', text: t.text }))) : null,
           ln.relations.length ? h('ul', { class: 'plain small' }, ln.relations.map((r) => h('li', { text: r.text }))) : null,
+          shaLine(L.years.find((x) => x.year === ln.year)),
           ln.dayun ? h('p', { class: 'muted small', text: `所在大運：${ln.dayun.ganzhi}` }) : null,
         )),
       ),
@@ -522,9 +548,16 @@ export function mountDestiny(root, ctx) {
           { class: 'taisui' },
           h('h3', { text: `${y} 年（${years[y - y0].ganzhi}）` }),
           h('ul', { class: 'plain' }, list.map((x) => h('li', { class: x.animal === mine ? 'mine' : '' }, h('b', { text: `屬${x.animal}` }), h('span', { text: `：${x.types.join('、')}` }), x.animal === mine ? h('span', { class: 'badge danger', text: `${p.self ? '你' : p.name}` }) : null))),
+          (() => {
+            const bh = baiHu(yearGanZhi(y)[1]);
+            const name = (z) => `屬${SHENGXIAO[ZHI.indexOf(z)]}`;
+            return h('p', { class: 'small' }, h('b', { text: '犯白虎（民俗）：' }),
+              h('span', { text: `古籍算法（白虎在歲後四辰）是${name(bh.classic)}；坊間多數農民曆的排法是${name(bh.folk)}。` }),
+              [bh.classic, bh.folk].includes(ZHI[b.zodiac.index]) ? h('span', { class: 'badge', text: '你' }) : null);
+          })(),
         );
       }),
-      h('p', { class: 'hint', text: `${p.name}的生肖：${mine}（以農曆正月初一為界）。犯太歲為民俗說法，可依習俗安太歲祈福，不必過度擔心。` }),
+      h('p', { class: 'hint', text: `${p.name}的生肖：${mine}（以農曆正月初一為界）。犯太歲、犯白虎都是民俗說法，可依習俗安太歲祈福，不必過度擔心。白虎的兩種算法：《協紀辨方書》寫白虎「常居歲後四辰」，坊間多數農民曆把十二歲神反方向排，所以生肖會不同，廟裡的公告多半照坊間的排法。` }),
       h('p', { class: 'hint', text: '星座的今年運勢在「運勢」分頁選「今年」。' }),
     );
     const ym = yearMaster({

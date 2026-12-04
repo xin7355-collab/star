@@ -10,7 +10,7 @@
 
 import { Solar, LunarYear } from '../../vendor/lunar.js';
 import { tw } from './zh.js';
-import { yearGanZhi, yongShen, avoidReason } from './bazi.js';
+import { yearGanZhi, yongShen, avoidReason, liChunYear } from './bazi.js';
 import { ZIWEI_STARS } from './reading-texts.js';
 import { KUA_STAR_DETAIL } from './fengshui-fix.js';
 
@@ -44,11 +44,6 @@ function digitRoot(n) {
   return x;
 }
 
-/** 以立春為界的年份（例如 2026-02-03 還算 2025 年） */
-export function liChunYear({ y, m, d }) {
-  const gz = Solar.fromYmd(y, m, d).getLunar().getYearInGanZhiByLiChun();
-  return gz === yearGanZhi(y) ? y : y - 1;
-}
 
 /** 命卦數（1～9，沒有 5）；性別不明回傳 null */
 export function kuaNumber(year, gender) {

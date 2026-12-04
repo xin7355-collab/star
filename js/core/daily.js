@@ -8,6 +8,8 @@ import { personalDay } from './timing.js';
 import { personalDayNumber } from './windfall.js';
 import { DEFAULT_TZ } from './tz.js';
 import { yongShen, avoidReason } from './bazi.js';
+import { dayWarnings } from './warnings-base.js';
+import { RELATION, SHORT } from './warning-texts.js';
 
 // 十神本身的性質（權重只占一半）；另一半看這天的五行是不是你的喜用或忌神（扶抑法：同一個十神，對身強、身弱的人好壞相反）
 const SHISHEN_DAY = { 正印: 8, 偏印: 2, 正官: 5, 七殺: -6, 正財: 6, 偏財: 5, 食神: 7, 傷官: -3, 比肩: 1, 劫財: -5 };
@@ -38,7 +40,7 @@ const LEVELS = [
 
 /**
  * @param {{date:{y,m,d}, bazi?:object, signIndex?:number|null, birth?:{y,m,d}|null, tz?:string}} input
- * @returns {{score:number, level:string, advice:string, parts:Array<{system,delta,text}>, factors:object}}
+ * @returns {{score:number, level:string, advice:string, parts:Array<{system,delta,text,note?}>, factors:object}}
  */
 export function dailyIndex({ date, bazi = null, signIndex = null, birth = null, tz = DEFAULT_TZ }) {
   const parts = [];
@@ -63,12 +65,20 @@ export function dailyIndex({ date, bazi = null, signIndex = null, birth = null, 
       clash: p.clash, harmony: p.harmony, shishen: p.shishen, animal: bazi.zodiac.name, zodiacIndex: bazi.zodiac.index,
       favor: ys && (wx === ys.primary || wx === ys.secondary) ? wx : null, avoid: ys && ys.avoid.includes(wx) ? wx : null, primary: ys ? ys.primary : null,
     });
-    if (p.clash.includes('生肖')) d -= 12;
-    if (p.clash.includes('日支')) d -= 8;
-    if (p.harmony.length) d += 5;
+    // 沖生肖 -12、沖日支 -8、合 +5、刑害破 -2（一天一次）：計分和去重都在 warnings-base.js 的 dayWarnings
+    const ws = dayWarnings(date, bazi, p);
+    for (const w of ws) d += w.score;
+    const minor = ws.filter((w) => w.score === -2);
+    factors.minor = minor.map((w) => ({ pillar: w.pillar, type: w.trigger.type, own: w.trigger.to }));
+    factors.warnings = ws;
     score += d;
     const extra = p.notes.length ? ` ${p.notes[0]}` : '';
-    parts.push({ system: '八字', delta: d, text: `今天是${p.ganzhi}日，對你是「${p.shishen}」${role}：${SHISHEN_PLAIN[p.shishen]}。${extra}` });
+    const minorText = minor.map((w) => ` 今天的${w.trigger.from}日和你的${SHORT[w.pillar]}${w.trigger.to}${w.trigger.type}：${RELATION[w.trigger.type].advice}`).join('');
+    // 年柱、月柱、時柱的關係只列出來、不影響分數（平衡提醒：四柱都比的話，八成五的日子都會有一條）。
+    // 放在同一筆的 note、不另起一筆「八字」：分開的話分數依據會出現兩行八字，分數也像是被那一行影響
+    const info = ws.filter((w) => w.score === 0 && w.pillar !== '生肖' && w.pillar !== '日柱');
+    const note = info.length ? `其他傳統說法（不影響分數）：今天的${p.ganzhi[1]}日和你的${info.map((w) => `${SHORT[w.pillar]}${w.trigger.to}${w.trigger.type === '六沖' ? '相沖' : w.trigger.type}`).join('、')}。` : null;
+    parts.push({ system: '八字', delta: d, text: `今天是${p.ganzhi}日，對你是「${p.shishen}」${role}：${SHISHEN_PLAIN[p.shishen]}。${extra}${minorText}`, ...(note ? { note } : {}) });
   }
   const lunar = Solar.fromYmd(date.y, date.m, date.d).getLunar();
   const luck = tw(lunar.getDayTianShenLuck());

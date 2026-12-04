@@ -443,8 +443,13 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   const life = dv.locator('section.card.feature', { hasText: '的人生時間軸' });
   await expect(life.locator('details.ly')).toHaveCount(10);
   await expect(life.getByText('最需要注意：')).toBeVisible();
-  await life.locator('details.ly').first().locator('summary').click();
+  // 年份裡面還有一個收起來的「其他傳統說法」，它也有 summary：只點年份自己那一層
+  await life.locator('details.ly').first().locator(':scope > summary').click();
   await expect(life.locator('details.ly').first()).toContainText('工作：');
+  // 只提醒、不影響等級的傳統說法（刑害破、神煞、白虎…）收在每一年裡；犯太歲卡列出白虎的兩種算法
+  await expect(life.locator('details.more', { hasText: '其他傳統說法（不影響等級' }).first()).toBeAttached();
+  await expect(dv.getByText('犯白虎（民俗）：').first()).toBeVisible();
+  await expect(dv.getByText(/古籍算法（白虎在歲後四辰）是屬.；坊間多數農民曆的排法是屬./).first()).toBeVisible();
   await expect(life.locator('details.ly').first().locator('.sys', { hasText: '生命靈數' })).toBeVisible();
   await expect(dv.locator('ol.months > li')).toHaveCount(12);
   await tool.selectOption('ziwei');
@@ -574,7 +579,7 @@ test('擇日排除歲破月破、農民曆吉神與胎神、八字記號、流�
   await expect(page.locator('#fs-fix details.fix', { hasText: '床的上方有橫樑' })).toBeVisible();
   // 八字：神煞、五行生剋圖；流年：干支各自對照喜用
   await page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' }).selectOption('bazi');
-  await expect(page.locator('#view-destiny').getByRole('heading', { name: /^神煞（天乙貴人、羊刃、桃花、驛馬）$/ })).toBeVisible();
+  await expect(page.locator('#view-destiny').getByRole('heading', { name: /^神煞（天乙貴人、羊刃、飛刃、桃花、驛馬、災煞）$/ })).toBeVisible();
   await expect(page.locator('#view-destiny svg.wx-wheel')).toHaveAttribute('aria-label', /日主水.*喜用火、木/);
   await page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' }).selectOption('liunian');
   await expect(page.locator('#view-destiny .ln-head').first().locator('.badge', { hasText: '干喜・支喜' })).toBeVisible();

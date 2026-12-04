@@ -12,6 +12,7 @@ import { Solar, LunarUtil } from '../../vendor/lunar.js';
 import { tw } from './zh.js';
 import { localToUtc, offsetMinutes, formatOffset } from './tz.js';
 import { folkZodiac, SHENGXIAO, ZHI } from './calendar.js';
+import { YANGREN, FEIREN, jieSha, zaiSha } from './shensha-rules.js';
 
 export const GAN = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
 export { ZHI };
@@ -531,6 +532,18 @@ export function yearGanZhi(year) {
   return GAN[i % 10] + ZHI[i % 12];
 }
 
+/**
+ * 以立春為界的年份（例如 2026-02-03 還算 2025 年）。八字的「今年流年」都要用這個：
+ * 用國曆年的話，每年 1 月到立春前約五週，「今年」會變成下一年的干支。
+ */
+export function liChunYear({ y, m, d }) {
+  const gz = Solar.fromYmd(y, m, d).getLunar().getYearInGanZhiByLiChun();
+  return gz === yearGanZhi(y) ? y : y - 1;
+}
+
+/** 兩個天干相沖（甲庚、乙辛、丙壬、丁癸）：天剋地沖要天干相沖、地支六沖同時成立 */
+export const ganClash = (a, b) => has(GAN_CHONG, a, b);
+
 /** 兩個地支的關係（可能同時有好幾種） */
 export function branchRelations(a, b) {
   const out = [];
@@ -588,8 +601,7 @@ export function taiSuiList(year) {
 export const TIANYI = { 甲: '丑未', 戊: '丑未', 庚: '丑未', 乙: '子申', 己: '子申', 丙: '亥酉', 丁: '亥酉', 壬: '卯巳', 癸: '卯巳', 辛: '午寅' };
 export const WENCHANG = { 甲: '巳', 乙: '午', 丙: '申', 丁: '酉', 戊: '申', 己: '酉', 庚: '亥', 辛: '子', 壬: '寅', 癸: '卯' };
 export const LU = { 甲: '寅', 乙: '卯', 丙: '巳', 丁: '午', 戊: '巳', 己: '午', 庚: '申', 辛: '酉', 壬: '亥', 癸: '子' };
-// 羊刃只取陽干（祿前一位）；陰干有沒有羊刃各派不同，不論
-export const YANGREN = { 甲: '卯', 丙: '午', 戊: '午', 庚: '酉', 壬: '子' };
+// 羊刃、飛刃、劫煞、災煞的查表和出處在 shensha-rules.js（羊刃只論陽干）
 // 桃花、驛馬、華蓋：依年支或日支所在的三合局查
 const SAN_HE_GROUP = (zhi) => SAN_HE.find((g) => g.includes(zhi));
 const BY_GROUP = (g) => ({ 申子辰: { 桃花: '酉', 驛馬: '寅', 華蓋: '辰' }, 寅午戌: { 桃花: '卯', 驛馬: '申', 華蓋: '戌' }, 巳酉丑: { 桃花: '午', 驛馬: '亥', 華蓋: '丑' }, 亥卯未: { 桃花: '子', 驛馬: '巳', 華蓋: '未' } }[g.join('')]);
@@ -599,6 +611,9 @@ const SHENSHA_TEXT = {
   文昌: '聰明好學、考運與文筆好，適合讀書、寫作、考證照。',
   祿神: '衣食有著落，靠自己的本事賺錢，工作運穩。',
   羊刃: '個性剛強、有魄力，做事果斷；也容易衝動，留意意外與口角。',
+  飛刃: '羊刃的對沖：傳統說性子急、容易和人起衝突；做事放慢一步，運動、開車和用刀具多留心。',
+  劫煞: '傳統說主競爭和突然的損失：反應快、敢衝，也容易遇到搶生意或破財；重要的錢多一道把關。',
+  災煞: '傳統說主突發的波折（書中又名白虎煞）：出門、運動注意安全，重要的事預留備案；神煞是輔助，不是定數。',
   桃花: '人緣好、有魅力，異性緣佳；感情上要分清楚欣賞和越界。',
   驛馬: '好動，適合跑業務、出差、外派；一生搬家或出國的機會多。',
   華蓋: '有藝術、宗教或哲學的天分，思想獨立，有時會覺得孤單。',
@@ -614,26 +629,32 @@ export function shensha(bazi) {
   const pillars = bazi.pillars.filter(Boolean);
   const out = [];
   const where = (zhis, skip = null) => pillars.filter((p) => p !== skip && zhis.includes(p.zhi)).map((p) => p.label);
-  const push = (name, at) => {
+  const push = (name, at, by = '') => {
     const list = [...new Set(at)];
-    if (list.length) out.push({ name, at: list, text: SHENSHA_TEXT[name] });
+    if (list.length) out.push({ name, at: list, by: by ? [by] : [], text: SHENSHA_TEXT[name] });
   };
-  push('天乙貴人', [...where(TIANYI[day.gan]), ...where(TIANYI[year.gan])]);
-  push('文昌', where(WENCHANG[day.gan]));
-  push('祿神', where(LU[day.gan]));
-  if (YANGREN[day.gan]) push('羊刃', where(YANGREN[day.gan]));
+  push('天乙貴人', [...where(TIANYI[day.gan]), ...where(TIANYI[year.gan])], '日干、年干');
+  push('文昌', where(WENCHANG[day.gan]), '日干');
+  push('祿神', where(LU[day.gan]), '日干');
+  if (YANGREN[day.gan]) push('羊刃', where(YANGREN[day.gan]), '日干');
+  if (FEIREN[day.gan]) push('飛刃', where(FEIREN[day.gan]), '日干');
   for (const base of [year, day]) {
     const g = BY_GROUP(SAN_HE_GROUP(base.zhi));
-    for (const name of ['桃花', '驛馬', '華蓋']) push(name, where(g[name], base));
+    const by = base === year ? '年支' : '日支';
+    for (const name of ['桃花', '驛馬', '華蓋']) push(name, where(g[name], base), by);
+    push('劫煞', where(jieSha(base.zhi), base), by);
+    push('災煞', where(zaiSha(base.zhi), base), by);
   }
   // 同一個神煞從年支、日支各查到一次時合併
   const merged = [];
   for (const x of out) {
     const old = merged.find((m) => m.name === x.name);
-    if (old) old.at = [...new Set([...old.at, ...x.at])];
-    else merged.push(x);
+    if (old) {
+      old.at = [...new Set([...old.at, ...x.at])];
+      old.by = [...new Set([...old.by, ...x.by])];
+    } else merged.push(x);
   }
-  if (KUIGANG.has(day.gan + day.zhi)) merged.push({ name: '魁罡', at: ['日柱'], text: SHENSHA_TEXT.魁罡 });
+  if (KUIGANG.has(day.gan + day.zhi)) merged.push({ name: '魁罡', at: ['日柱'], by: ['日柱'], text: SHENSHA_TEXT.魁罡 });
   return merged;
 }
 
@@ -687,11 +708,16 @@ export function liunian(bazi, years) {
     // 台灣命理最常提醒的四種：伏吟、天剋地沖（反吟）、歲運並臨、流年沖大運
     const triggers = [];
     for (const p of bazi.pillars.filter(Boolean)) {
-      if (p.gan === gz[0] && p.zhi === zhi) triggers.push({ type: '伏吟', text: `流年${gz}和${p.label}一模一樣（伏吟）：${RELATION_SCOPE[p.label]}方面的事容易重複、反覆，宜靜不宜動。` });
-      else if (has(GAN_CHONG, p.gan, gz[0]) && has(LIU_CHONG, p.zhi, zhi)) triggers.push({ type: '天剋地沖', text: `流年${gz}和${p.label}${p.gan}${p.zhi}天剋地沖（反吟）：${RELATION_SCOPE[p.label]}方面變動大，重大決定多想一步。` });
+      if (p.gan === gz[0] && p.zhi === zhi) triggers.push({ type: '伏吟', pillar: p.label, text: `流年${gz}和${p.label}一模一樣（伏吟）：${RELATION_SCOPE[p.label]}方面的事容易重複、反覆，宜靜不宜動。` });
+      else if (has(GAN_CHONG, p.gan, gz[0]) && has(LIU_CHONG, p.zhi, zhi)) triggers.push({ type: '天剋地沖', pillar: p.label, text: `流年${gz}和${p.label}${p.gan}${p.zhi}天剋地沖（反吟）：${RELATION_SCOPE[p.label]}方面變動大，重大決定多想一步。` });
     }
-    if (dayun && dayun.ganzhi === gz) triggers.push({ type: '歲運並臨', text: `流年和大運都是${gz}（歲運並臨）：這一年大運的影響加倍，好的更好、壞的更明顯。` });
-    else if (dayun && has(LIU_CHONG, dayun.ganzhi[1], zhi)) triggers.push({ type: '沖大運', text: `流年${zhi}沖大運${dayun.ganzhi}的${dayun.ganzhi[1]}：這十年的運勢在這一年有轉折或變動。` });
+    if (dayun && dayun.ganzhi === gz) triggers.push({ type: '歲運並臨', pillar: '大運', text: `流年和大運都是${gz}（歲運並臨）：這一年大運的影響加倍，好的更好、壞的更明顯。` });
+    else if (dayun && has(LIU_CHONG, dayun.ganzhi[1], zhi)) {
+      const both = has(GAN_CHONG, dayun.ganzhi[0], gz[0]);
+      triggers.push({ type: '沖大運', pillar: '大運', both, text: both
+        ? `流年${gz}和大運${dayun.ganzhi}天剋地沖（天干、地支都相沖）：這十年的運勢在這一年轉折更明顯，重大決定多想一步。`
+        : `流年${zhi}沖大運${dayun.ganzhi}的${dayun.ganzhi[1]}：這十年的運勢在這一年有轉折或變動。` });
+    }
     return {
       year,
       ganzhi: gz,

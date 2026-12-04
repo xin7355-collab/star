@@ -11,6 +11,7 @@
 
 import { SHENGXIAO, ZHI } from './calendar.js';
 import { WEIGHTS } from './fortune-weights.js';
+import { RELATION } from './warning-texts.js';
 
 /** 地支六合：民俗化解「沖」常用和自己六合的生肖 */
 export const LIUHE = { 子: '丑', 丑: '子', 寅: '亥', 亥: '寅', 卯: '戌', 戌: '卯', 辰: '酉', 酉: '辰', 巳: '申', 申: '巳', 午: '未', 未: '午' };
@@ -59,6 +60,8 @@ function goodHours(hours) {
   if (!hours) return '';
   return hours.filter((x) => x.good && x.start >= '07:00' && x.start <= '21:00').slice(0, 2).map((x) => `${x.start}–${x.end}`).join('、');
 }
+
+const MINOR_CLAIM = { 相刑: '小摩擦多，文件和規定容易卡關', 自刑: '容易對自己太嚴、鑽牛角尖', 相害: '容易有誤會，說好的事被拖延', 相破: '計畫容易被小事打亂' };
 
 /**
  * @param daily dailyIndex 的結果（要有 factors）
@@ -119,6 +122,12 @@ export function dailyMaster(daily, { name = '你', lucky = null, hours = null } 
       because: `今天的地支沖到${W}的日支（八字裡代表自己和另一半的位置），傳統上感情和情緒容易起波動。`,
       so: '和另一半、家人說話放軟，今天不翻舊帳；心情浮躁先停十秒再回話。',
     });
+  }
+  // 刑、害、破（比沖輕）：一天只講一條，和今日指數只扣一次一致
+  if (f.minor && f.minor.length) {
+    const m = f.minor[0];
+    const pos = m.pillar === '日柱' ? '日支（自己和另一半的位置）' : `生肖（屬${f.animal}）`;
+    points.push({ tone: 'bad', claim: MINOR_CLAIM[m.type], because: `今天的地支和${W}的${pos}${m.type}：${RELATION[m.type].explanation}`, so: RELATION[m.type].advice });
   }
   if (f.harmony && f.harmony.length) {
     const what = f.harmony.map((x) => (x === '日支' ? '日支（自己和另一半的位置）' : x)).join('、');
