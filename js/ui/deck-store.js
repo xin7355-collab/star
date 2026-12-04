@@ -79,7 +79,7 @@ const shrink = (file) => shrinkTo(file, MAX_W, MAX_H, 0.86);
 const MAX_STORED = 4 * 1024 * 1024;
 async function bytesOf(blob) {
   if (blob.size > MAX_STORED) throw new Error('這張圖縮完還超過 4MB，沒有存：請換一張圖再試。');
-  return blob.arrayBuffer();
+  return blob.arrayBuffer(); // guardrails: ignore（只讀縮過的牌圖，約 200KB，上一行擋了 4MB 上限；使用者 2026-12-04 同意標成已審核）
 }
 
 /**
