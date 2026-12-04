@@ -1,8 +1,9 @@
 // design-qa 版面稽核：用真的瀏覽器在 320／390／1440 寬打開各分頁與面板，量對比、觸控大小、鍵盤焦點、水平捲動，
 // 再交給 .claude/skills/design-qa/scripts/rendered_audit.py 判定。任何一張快照不是 CLEAN 就失敗（CI 會紅燈）。
 //
-// 用法：npm run qa:design            （全部：一般、長內容、1440）
-//       node scripts/design-qa.cjs long （只跑其中一組：standard／long／wide）
+// 用法：npm run qa:design                （全部：一般、長內容、1440）
+//       node scripts/design-qa.cjs long     （只跑其中一組：standard／long／wide）
+//       node scripts/design-qa.cjs selftest （只跑 design-qa 自己的檢查，不開 App；完整跑時也會先跑）
 // 快照存在 test-results/design-qa/（不進 git）。
 //
 // 長內容的資料是故意做到上限：名單 50 人、名字 20 字（含沒有空格的英文）、紀錄 300 筆（標題 60 字、摘要 400 字）、
@@ -46,6 +47,113 @@ const LONG_HISTORY = Array.from({ length: 300 }, (_, i) => ({
 const SIGN_IDS = ['aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo', 'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces'];
 const AI_TEXT = ('今天適合整理思緒、規劃下一步。' + 'https://example.com/averyveryverylongunbrokenstringwithoutspaces').repeat(3).slice(0, 200);
 
+/**
+ * 焦點被蓋住（FOCUS_OBSCURED）時在頁面裡多量一次：三個量測點各打到誰、外層捲動容器和整頁捲到哪，
+ * 再等兩格畫面加 1 秒重量，分得出「一時的時間差」和「一直被蓋住」。只多記資料、不改判定（照樣 BLOCKER）。
+ * 為什麼要有：CI 的快照附件從開發環境下載不到，偶發的紅燈只能靠記錄檔查。2026-12-04 掌紋描線 320 寬
+ * 「跳到」第 4 顆被判蓋住一次，本機一般速度、降速 8 倍、四組同時搶 CPU 跑了約 150 次都沒重現，
+ * 記錄檔只有一行選擇器，查不出是誰蓋住、捲動停在哪。
+ * 量測程式寫死在 page.evaluate 的函式裡、裝成 window.designQaObscuredDiag：不把函式轉成字串、也不從外面傳值進頁面，
+ * 沒有程式注入的路（Semgrep 的 playwright-evaluate-* 規則也就不會多出警告）。
+ */
+function installObscuredDiag(page) {
+  return page.evaluate(() => {
+    window.designQaObscuredDiag = async () => {
+      const el = document.activeElement;
+      if (!el || el === document.body) return null;
+      const label = (n) => {
+        if (!n) return '（沒有元素）';
+        let s = n.tagName.toLowerCase();
+        if (n.id) s += `#${n.id}`;
+        if (typeof n.className === 'string' && n.className.trim()) s += `.${n.className.trim().split(/\s+/).join('.')}`;
+        return s;
+      };
+      const look = () => {
+        const r = el.getBoundingClientRect();
+        // 和 design-qa 的焦點量測同樣三個點：中心、左上、右下（各往內 2px）
+        const pts = [[r.left + r.width / 2, r.top + r.height / 2], [r.left + 2, r.top + 2], [r.right - 2, r.bottom - 2]];
+        let seen = false;
+        const hits = pts.map(([x, y]) => {
+          const at = `${Math.round(x)},${Math.round(y)}`;
+          if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return `${at} 在畫面外`;
+          const t = document.elementFromPoint(x, y);
+          if (t && (t === el || el.contains(t))) seen = true;
+          return `${at}→${label(t)}`;
+        });
+        const scrollers = [];
+        for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+          const s = getComputedStyle(n);
+          if (/auto|scroll/.test(s.overflowX + s.overflowY) && (n.scrollWidth > n.clientWidth || n.scrollHeight > n.clientHeight)) {
+            scrollers.push(`${label(n)} 捲到 ${Math.round(n.scrollLeft)},${Math.round(n.scrollTop)}（最多 ${n.scrollWidth - n.clientWidth},${n.scrollHeight - n.clientHeight}）`);
+          }
+        }
+        return { rect: [r.left, r.top, r.width, r.height].map(Math.round), hits, seen, scrollers, pageY: Math.round(window.scrollY) };
+      };
+      const now = look();
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      await new Promise((r) => setTimeout(r, 1000));
+      return { now, later: look() };
+    };
+  });
+}
+
+/** 量現在有焦點的元素被誰蓋住（每次先裝量測程式：換頁、重新整理過也量得到） */
+async function obscuredDiag(page) {
+  await installObscuredDiag(page);
+  return page.evaluate(() => window.designQaObscuredDiag());
+}
+
+/** obscuredDiag 的結果寫成兩行白話（印在記錄檔，CI 上也看得到） */
+function describeDiag(d) {
+  const part = (x) => `位置 ${x.rect.join(',')}（左,上,寬,高）；量測點 ${x.hits.join('｜')}；`
+    + `${x.scrollers.length ? `捲動容器 ${x.scrollers.join('｜')}；` : ''}整頁捲到 ${x.pageY}`;
+  return `    當下：${part(d.now)}\n    等 1 秒後${d.later.seen ? '已經看得到（一時的時間差，不是一直被蓋住）' : '還是被蓋住'}：${part(d.later)}`;
+}
+
+/**
+ * design-qa 自己的檢查：「被蓋住的細節」只有出事才會執行，壞了平常不會有人發現（等到真的紅燈才發現量不出東西），
+ * 所以每次先用三種做好的畫面確認它量得對。
+ */
+async function selftest(browser) {
+  const page = await browser.newPage({ viewport: { width: 320, height: 400 } });
+  const check = (ok, what, d) => { if (!ok) throw new Error(`design-qa 自我測試失敗：${what}\n${JSON.stringify(d)}`); };
+  // 測試畫面寫成常數直接交給 setContent（不經過函式參數）：掃描看得出內容是寫死的，不會算成頁面注入
+  const COVERED ='<style>body{margin:0}#a{margin:40px;width:120px;height:44px}'
+    + '.cover{position:fixed;left:0;top:0;width:320px;height:200px;background:#000}</style><button id="a">A</button><div class="cover"></div>';
+  const ROW = '<style>body{margin:0}.row{display:flex;gap:8px;overflow-x:auto;box-sizing:border-box;width:254px;margin:40px 0 0 50px;'
+    + 'padding:2px;scrollbar-width:none}.row button{flex:none;box-sizing:border-box;height:44px;padding:0;border:0}</style><div class="row">'
+    + '<button style="width:58px">1</button><button style="width:100px">2</button><button style="width:142px">3</button><button id="c4" style="width:86px">4</button></div>';
+  try {
+    // 1) 一直被蓋住：固定的遮罩整個蓋住按鈕
+    await page.setContent(COVERED);
+    await page.focus('#a');
+    const d1 = await obscuredDiag(page);
+    check(d1 && !d1.now.seen && !d1.later.seen && d1.now.hits.every((x) => x.endsWith('div.cover')), '一直被蓋住：三個量測點都要打到遮罩、1 秒後還是被蓋住', d1);
+    check(describeDiag(d1).includes('還是被蓋住'), '一直被蓋住：記錄要寫「還是被蓋住」', d1);
+    // 2) 一時的：遮罩 0.2 秒後拿掉（第一次量的時候還在，1 秒後重量要看得到）。
+    //    拿掉遮罩的計時和第一次量測排在同一次執行裡：結果不受機器快慢影響
+    await page.setContent(COVERED);
+    await installObscuredDiag(page);
+    await page.focus('#a');
+    const d2 = await page.evaluate(() => {
+      setTimeout(() => document.querySelector('.cover').remove(), 200);
+      return window.designQaObscuredDiag();
+    });
+    check(d2 && !d2.now.seen && d2.later.seen, '一時的：當下被蓋住、1 秒後看得到', d2);
+    check(describeDiag(d2).includes('一時的時間差'), '一時的：記錄要寫「一時的時間差」', d2);
+    // 3) 2026-12-04 CI 那次推得出的樣子：橫向捲動列停在上一顆靠右對齊的位置（64），這一顆整個在列外面，
+    //    只剩左上量測點落在「列的右緣」和「畫面右緣」中間、另外兩點在畫面外——要列出捲動列停在哪
+    await page.setContent(ROW);
+    await page.evaluate(() => { document.querySelector('.row').scrollLeft = 64; document.getElementById('c4').focus({ preventScroll: true }); });
+    const d3 = await obscuredDiag(page);
+    check(d3 && !d3.now.seen && d3.now.scrollers.some((x) => x.startsWith('div.row 捲到 64,0')) && d3.now.hits.filter((x) => x.endsWith('在畫面外')).length === 2,
+      '橫向捲動列：要量到列停在 64、兩個量測點在畫面外', d3);
+  } finally {
+    await page.close();
+  }
+  console.log('design-qa 自我測試通過（被蓋住的細節：一直蓋住、一時的、橫向捲動列）');
+}
+
 /** 一張快照：展開所有收合區塊，再用真的 Tab 鍵走一遍，記下每個控制項的焦點樣式 */
 async function snap(page, name, width) {
   await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { if (!d.closest('[hidden]')) d.open = true; }));
@@ -61,6 +169,7 @@ async function snap(page, name, width) {
   const s = await page.evaluate(() => window.designQaSnapshot({ focus: false, maxText: 20000 }));
   const byId = new Map(s.elements.map((e) => [e.id, e]));
   const seen = new Set();
+  let diagnosed = 0;
   await page.mouse.move(0, 0);
   for (let i = 0; i < 1500; i += 1) {
     await page.keyboard.press('Tab');
@@ -72,6 +181,13 @@ async function snap(page, name, width) {
     if (!el) continue;
     const changed = el.rest ? PROPS.filter((k) => el.rest[k] !== probe.styles[k]) : [];
     el.focus = { indicator: probe.outlineOn || probe.shadowOn || changed.length > 0, obscured: probe.obscured, how: 'keyboard', changed };
+    // 被蓋住時把細節印出來、也存進快照（每張最多 5 個：真的大量壞掉時不會每個都多等 1 秒）
+    if (probe.obscured && diagnosed < 5) {
+      diagnosed += 1;
+      const d = await obscuredDiag(page).catch((err) => ({ error: err.message }));
+      el.focus.diag = d;
+      console.log(`  焦點被蓋住：${name}-${width}｜${probe.id}\n${d && d.now ? describeDiag(d) : `    細節沒量到：${d ? d.error : '焦點已經不在這個元素上'}`}`);
+    }
   }
   for (const e of s.elements) if (e.interactive && !e.disabled && !e.focus) e.focus = { indicator: null, obscured: null, how: 'not reached by Tab' };
   s.keyboard_pass = { reached: seen.size };
@@ -330,6 +446,15 @@ async function waitForServer() {
 }
 
 (async () => {
+  if (process.argv[2] === 'selftest') {
+    const browser = await chromium.launch();
+    try {
+      await selftest(browser);
+    } finally {
+      await browser.close();
+    }
+    return;
+  }
   const groups = process.argv[2] ? [process.argv[2]] : ['standard', 'long', 'wide'];
   mkdirSync(OUT, { recursive: true });
   const server = spawn(process.execPath, [path.join(ROOT, 'scripts', 'serve.mjs'), String(PORT)], { stdio: 'ignore' });
@@ -338,6 +463,8 @@ async function waitForServer() {
     await waitForServer();
     const browser = await chromium.launch();
     try {
+      // 先確認「被蓋住的細節」量得對：它只在出事時執行，壞了要在這裡就發現，不是等到真的紅燈才量不出東西
+      await selftest(browser);
       for (const group of groups) {
         for (const file of await capture(browser, group)) {
           const r = audit(file);
