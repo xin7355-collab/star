@@ -6,7 +6,7 @@
 // 規則是本 App 依台灣常見的八字、紫微看法整理的（哪個十神、哪一宮管什麼），不是查證過的預測，也不是投資建議。
 // 純函式（不載入函式庫，資料由畫面算好傳進來），可在 Node 測試（tests/topics.test.js）。
 
-import { yongShen, liunian, shensha, branchRelations, TIANYI, WENCHANG, liChunYear } from './bazi.js';
+import { yongShen, liunian, shensha, branchRelations, TIANYI, WENCHANG, liChunYear, wuxingExtremes } from './bazi.js';
 import { natalWealth, ziweiWealth } from './windfall.js';
 import { baziWealthStore, ziweiWealthStore } from './fengshui.js';
 import { dominantShishen } from './reading.js';
@@ -728,12 +728,14 @@ function healthTopic(C) {
   const W = who(C.name);
   if (!C.bazi) return null;
   const c = C.bazi.wuxing.withHidden;
-  const sorted = [...WX5].sort((a, b) => c[b] - c[a]);
-  const strong = sorted[0];
-  const weak = sorted[4];
+  const { weak, strong, weakTies, strongTies, byWeight } = wuxingExtremes(C.bazi);
+  // 同數時要講為什麼挑這一行：畫面上看得到含藏干的數字，只寫「最少（2）」會讓人以為和另一行一樣、挑錯了
+  const tie = (x, others, separated, word) => (others.length
+    ? `，和${others.join('、')}一樣多${separated ? `；天干和出生月份那格的地支力量比較大，算上位置後「${x}」最${word}` : ''}`
+    : '');
   const points = [
-    { tone: 'info', claim: `最該保養：${ELEMENT_CARE[weak].body}`, because: `八字的五行（木火土金水）裡，「${weak}」最少（${c[weak]}）。傳統的五行對應裡，${weak}管${ELEMENT_CARE[weak].body}，最少的那一行比較容易累、要多保養。`, so: end(ELEMENT_CARE[weak].habit) },
-    { tone: 'info', claim: `「${strong}」太旺也是負擔`, because: `「${strong}」是你八字裡最多的五行（${c[strong]}），對應${ELEMENT_CARE[strong].body}：太多的那一行也容易過度使用。`, so: end(ELEMENT_CARE[strong].habit) },
+    { tone: 'info', claim: `最該保養：${ELEMENT_CARE[weak].body}`, because: `八字的五行（木火土金水）裡，「${weak}」最少（${c[weak]}${tie(weak, weakTies, byWeight.weak, '輕')}）。傳統的五行對應裡，${weak}管${ELEMENT_CARE[weak].body}，最少的那一行比較容易累、要多保養。`, so: end(ELEMENT_CARE[weak].habit) },
+    { tone: 'info', claim: `「${strong}」太旺也是負擔`, because: `「${strong}」是你八字裡最多的五行（${c[strong]}${tie(strong, strongTies, byWeight.strong, '重')}），對應${ELEMENT_CARE[strong].body}：太多的那一行也容易過度使用。`, so: end(ELEMENT_CARE[strong].habit) },
   ];
   if (C.ziwei) {
     const ji = C.palace('疾厄');

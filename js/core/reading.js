@@ -11,7 +11,7 @@
 import { SIGNS, signAspect } from './zodiac.js';
 import { positionsAt } from './astro.js';
 import { MEANINGS } from './numerology.js';
-import { SHISHEN_TEXT, liunian, WUXING, yongShen, ganzhiTone, liChunYear } from './bazi.js';
+import { SHISHEN_TEXT, liunian, WUXING, yongShen, ganzhiTone, liChunYear, wuxingExtremes } from './bazi.js';
 import { natalWealth, ziweiWealth } from './windfall.js';
 import { geju } from './geju.js';
 import { BLOOD } from './blood.js';
@@ -429,10 +429,8 @@ function spouseLine(bazi, gender) {
 }
 
 function healthLine(bazi) {
-  const c = bazi.wuxing.withHidden;
-  const sorted = [...WUXING].sort((a, b) => c[b] - c[a]);
-  const strong = sorted[0];
-  const weak = sorted[4];
+  // 同數時看份量再挑（wuxingExtremes）：和「人生專題・健康」挑同一行，兩個地方才不會一個說木、一個說火
+  const { strong, weak } = wuxingExtremes(bazi);
   return `五行最旺「${strong}」、最弱「${weak}」：太旺和太弱都容易反映在對應的部位。${strong}→${WUXING_HEALTH[strong]} ${weak}→${WUXING_HEALTH[weak]}`;
 }
 

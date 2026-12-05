@@ -47,6 +47,15 @@ test('沒有出生時間、沒有性別：不出錯，紫微與上升略過', ()
   assert.ok(r.areas[0].points.length >= 3);
 });
 
+test('健康（八字）：含藏干一樣少時，最弱的是實際份量更輕的五行（只藏在地支餘氣的木），不是照順序挑到火', () => {
+  const input = { date: { y: 1976, m: 4, d: 19 }, time: { h: 10, mi: 0 }, tz: 'Asia/Taipei', place: null, fold: null };
+  const b = buildBazi(input, { gender: '女', today: TODAY });
+  assert.equal(b.wuxing.withHidden.木, b.wuxing.withHidden.火);
+  const r = buildReading({ bazi: b, birth: input.date, today: TODAY, gender: '女' });
+  const text = r.areas.find((a) => a.id === 'health').points.find((p) => p.system === '八字').text;
+  assert.match(text, /最弱「木」/);
+});
+
 test('十神分組：找出最多的一組', () => {
   const d = dominantShishen(bazi);
   assert.ok(['比劫', '食傷', '財', '官殺', '印'].includes(d.group));

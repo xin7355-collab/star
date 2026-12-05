@@ -526,6 +526,32 @@ export function yongShen(bazi) {
   };
 }
 
+/**
+ * 含藏干五行最多、最少的是哪一行（健康保養、綜合解讀用）。同數時再比份量（和 yongShen 同一套：天干、
+ * 地支本氣算整個，月支加重，藏干的中氣餘氣算一點），再比天干地支的字數，最後才照木火土金水的順序。
+ * 以前同數直接照順序挑：「只藏在地支餘氣」的五行和「透在天干」的五行被當成一樣少，
+ * 挑出來的保養重點和畫面上的「五行缺某行」自相矛盾。
+ * @returns {{weak:string, strong:string, weakTies:string[], strongTies:string[], byWeight:{weak:boolean, strong:boolean}}}
+ *   ties：和它同數的其他五行；byWeight：同數時是不是靠份量分出來的（份量也一樣就不能說「它比較輕／重」）
+ */
+export function wuxingExtremes(bazi) {
+  const c = bazi.wuxing.withHidden;
+  const v = bazi.wuxing.counts;
+  const w = (yongShen(bazi) || {}).weight || {};
+  const wt = (x) => w[x] || 0;
+  const order = [...WUXING].sort((a, b) => c[b] - c[a] || wt(b) - wt(a) || v[b] - v[a]);
+  const [strong, weak] = [order[0], order[4]];
+  const weakTies = WUXING.filter((x) => x !== weak && c[x] === c[weak]);
+  const strongTies = WUXING.filter((x) => x !== strong && c[x] === c[strong]);
+  return {
+    weak,
+    strong,
+    weakTies,
+    strongTies,
+    byWeight: { weak: weakTies.length > 0 && weakTies.every((x) => wt(x) > wt(weak)), strong: strongTies.length > 0 && strongTies.every((x) => wt(x) < wt(strong)) },
+  };
+}
+
 /** 某個西元年的流年干支（以立春為界的那一年） */
 export function yearGanZhi(year) {
   const i = (((year - 4) % 60) + 60) % 60;

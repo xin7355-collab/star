@@ -207,3 +207,17 @@ test('健康：講最旺和最弱的五行對應哪裡、附日常保養；一�
   assert.ok(m.notes.some((t) => /不能取代醫療/.test(t)));
   assert.ok(m.remedies[0].steps.some((t) => /先看醫生/.test(t)));
 });
+
+test('健康：含藏干一樣少時挑實際份量更輕的五行，不是照木火土金水的順序硬挑', () => {
+  // 1976-04-19 10:00（丙辰 壬辰 辛丑 癸巳）：含藏干木、火都是 2；木只藏在兩個辰的餘氣裡、天干地支本氣都沒有，
+  // 火卻透在年干、坐在時支。以前同分照順序挑到火，和畫面上「五行缺木」自相矛盾
+  const C = ctxOf(at(1976, 4, 19), { gender: '女' });
+  const c = C.bazi.wuxing.withHidden;
+  assert.equal(c.木, c.火);
+  assert.ok(C.bazi.wuxing.missing.includes('木'));
+  const m = buildTopic('health', C);
+  assert.equal(m.badge, '保養「木」');
+  assert.match(m.verdict, /保養重點是「木」/);
+  assert.match(m.points[0].because, /「木」最少（2，和火一樣多；.*「木」最輕）/);
+  assert.deepEqual(lintMaster(m), []);
+});
