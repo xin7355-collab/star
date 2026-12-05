@@ -111,6 +111,25 @@ test('財運的內容：哪一型、接不接得住、守不守得住、最適�
   assert.ok(m.years.care.some((y) => y.year === 2033));
 });
 
+test('財運：只因流年干支對你不利就列進「要保守」的年份也要寫原因，不會出現「2034：。」或「要保守：沒有特別的訊號」', () => {
+  // 1975-03-01 10:00 男：2034 甲寅年十神、紫微都沒有加減分，只有干支（木）是忌神 → −1，剛好到「要保守」的門檻
+  // （掃 384 張盤有 118 張會這樣：句子寫「2034：。」，逐年看寫「要保守：沒有特別的訊號」）
+  const m = buildTopic('money', ctxOf(at(1975, 3, 1)));
+  const y = m.years.care.find((x) => x.year === 2034);
+  assert.ok(y, '2034 要列在要保守');
+  assert.deepEqual(y.why, ['干支都屬木（對你不利）']);
+  const p = m.points.find((x) => /要保守/.test(x.claim));
+  assert.match(p.because, /2034：干支都屬木（對你不利）。$/);
+  // 每一個有加減分的年份都要寫原因：逐年看的清單才不會一邊標「要保守」、一邊寫「沒有特別的訊號」
+  for (const x of m.years.all) if (x.score) assert.ok(x.why.length, `${x.year}（${x.score} 分）沒有寫原因`);
+  // 其他句型：干支不同五行、只有天干、只有地支有喜忌
+  const why = (yr) => m.years.all.find((x) => x.year === yr).why;
+  assert.ok(why(2028).includes('天干屬土、地支屬金（對你有利）'), why(2028).join('、'));
+  assert.ok(why(2031).includes('天干屬金（對你有利）'), why(2031).join('、'));
+  assert.deepEqual(why(2033), ['地支屬土（對你有利）']);
+  assert.deepEqual(lintMaster(m), []);
+});
+
 test('賺錢方式的排法：每一分都有原因、最適合的最多 3 個且至少 1 分、彩券不管幾分都不當賺錢方式推薦', () => {
   const ZW = [null, { ji: true, void: false, lu: false, kind: null, fireGreed: false }, { ji: false, void: false, lu: true, kind: 'pian', fireGreed: true }];
   const QUIZ = [null, { big5: { E: 50, A: 50, C: 80, S: 30, O: 70 }, riasec: { R: 50, I: 70, A: 50, S: 50, E: 30, C: 70 } }, { big5: { E: 50, A: 50, C: 50, S: 80, O: 50 }, riasec: { R: 50, I: 50, A: 50, S: 50, E: 80, C: 50 } }];

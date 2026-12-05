@@ -33,6 +33,8 @@ export function lintMaster(m, { minPoints = 2 } = {}) {
   const all = [m.verdict, ...pts.flatMap((p) => [p.claim, p.because, p.so]), ...(m.why || []).map((w) => w.text),
     ...(m.remedies || []).flatMap((r) => [r.title, ...(r.steps || [])]), ...(m.boosts || [])].filter((t) => t !== null && t !== undefined && t !== '');
   for (const t of all) if (/undefined|null|NaN|\[object/.test(String(t))) problems.push(`壞掉的字：${t}`);
+  // 原因是空的會留下「2034：。」「（）」這種斷掉的句子（2026-12-05 財運年份踩過，約四成的盤會遇到）
+  for (const t of all) if (/：[。；，、]|（）/.test(String(t))) problems.push(`原因是空的：${t}`);
   if (!m.verdict || m.verdict.length > 90) problems.push(`斷語要一句話（現在 ${m.verdict ? m.verdict.length : 0} 字）：${m.verdict}`);
   if (pts.length < minPoints) problems.push(`重點只有 ${pts.length} 點`);
   for (const p of pts) {

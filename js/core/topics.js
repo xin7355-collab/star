@@ -75,8 +75,20 @@ function pickYears(list, { goodAt = 1.5, careAt = -1 } = {}) {
   return { good, care, all: list, goodAt, careAt };
 }
 const yearLine = (y) => `${y.year}（${y.why.join('、')}）`;
-/** 干支對你的喜忌加減分（天干、地支各半分） */
-const gzPoints = (t) => (t ? ({ 喜: 0.5, 忌: -0.5 }[t.gan] || 0) + ({ 喜: 0.5, 忌: -0.5 }[t.zhi] || 0) : 0);
+const TONE_V = { 喜: 0.5, 忌: -0.5 };
+/**
+ * 干支對你的喜忌加減分（天干、地支各半分）和原因。分數有動就一定要寫為什麼：以前只加分不寫原因，
+ * 只因干支都是忌神就被列進「要保守」的年份，句子變成「2034：。」、逐年看寫「要保守：沒有特別的訊號」
+ * （掃 384 張盤有 118 張）。一喜一忌會互相抵消，分數沒動就不寫。
+ */
+function gzPoints(t) {
+  const gv = t ? TONE_V[t.gan] || 0 : 0;
+  const zv = t ? TONE_V[t.zhi] || 0 : 0;
+  const v = gv + zv;
+  if (!v) return { v: 0, why: '' };
+  const what = gv && zv ? (t.ganWx === t.zhiWx ? `干支都屬${t.ganWx}` : `天干屬${t.ganWx}、地支屬${t.zhiWx}`) : gv ? `天干屬${t.ganWx}` : `地支屬${t.zhiWx}`;
+  return { v, why: `${what}（對你${v > 0 ? '有利' : '不利'}）` };
+}
 
 // ── 財運 ────────────────────────────────────────────────────────────────
 
@@ -228,7 +240,9 @@ function moneyTopic(C) {
       else if (ss === '食神' || ss === '傷官') { s += 0.5; w.push(`${ss}年（才華生財）`); }
       else if (ss === '劫財') { s -= 1.5; w.push('劫財年（容易破財、被借錢）'); }
       else if (ss === '比肩' && f.strong) { s -= 0.5; w.push('比肩年（錢容易被分走）'); }
-      s += gzPoints(ln.tone);
+      const gz = gzPoints(ln.tone);
+      s += gz.v;
+      if (gz.why) w.push(gz.why);
     }
     const z = C.zyear(y);
     if (z) {
