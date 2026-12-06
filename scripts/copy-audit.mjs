@@ -105,6 +105,8 @@ async function crawl() {
     await take(`${p.name}｜今日`, 'today');
     await tab('fortune');
     await page.waitForSelector('#view-fortune .chip-row');
+    // 「我的行運」另外載入：等結果出來再抓字（不然抓到的是空的骨架）
+    await page.waitForFunction(() => !document.querySelector('#my-transits .skeleton'));
     await take(`${p.name}｜時運`, 'fortune');
     await tab('destiny');
     const sel = page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' });
@@ -122,6 +124,17 @@ async function crawl() {
           await take(`${p.name}｜命盤｜${label}｜${tl}`, 'destiny');
         }
       } else await take(`${p.name}｜命盤｜${label}`, 'destiny');
+      // 紫微流月流日另外兩段（今天、今年）只抓這張卡的字；最後切回預設的「這個流月」，下一個人才從一樣的畫面開始
+      if (id === 'ziwei' && (await page.locator('#ziwei-flow').count())) {
+        const seg = page.locator('#ziwei-flow').getByRole('radiogroup', { name: '看哪一段' });
+        for (const v of ['今天', '今年', '這個流月']) {
+          await seg.locator('label', { hasText: v }).click();
+          await settle(page);
+          if (v === '這個流月') continue;
+          await openAll(page);
+          for (const c of await page.evaluate(grab, 'destiny')) if (c.title.endsWith('的紫微流月流日')) shots.push({ where: `${p.name}｜命盤｜${label}｜流月流日｜${v}`, ...c });
+        }
+      }
     }
   }
   // 占卜：解惑起一卦、配對兩個人、塔羅抽三張、樂透

@@ -729,6 +729,12 @@ blockquote.poem { margin: 12px 0; padding: 12px 14px; border-left: 3px solid var
 .sf-verdict { padding: 8px 12px; border-radius: var(--radius-s); background: var(--bg2); border-left: 3px solid var(--accent2); }
 .sf-verdict.good { border-left-color: var(--good); }
 .sf-verdict.bad { border-left-color: var(--poor); }
+/* 紫微流月流日：過去的日子淡一點，今天加粗（清單一眼看出現在在哪） */
+.zflow-days li.past { opacity: .62; }
+.zflow-days li.now { font-weight: 700; }
+.zflow-year .dc-head { row-gap: 2px; }
+/* 個人行運：標題和「最準」日期同一行，窄螢幕自動換行 */
+.transit-list .tr-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
 /* 手機：吉時條改成兩排（7＋6），每格約 44pt 寬。
    以前只有 ≤379 寬才換兩排，390 寬的 iPhone 13～16 一排 13 格、每格只有 22pt，很容易點到隔壁的時段（介面健檢 P2-1） */
 @media (max-width: 480px) {

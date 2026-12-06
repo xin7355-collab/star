@@ -73,6 +73,20 @@ function buildTimed(date, time, tz, place, fold) {
   return result;
 }
 
+/**
+ * 本命行星的黃經（合盤、行運共用）。沒有出生時間時取出生當天的中間，
+ * margin 是一天內可能移動的一半（月亮約 6°、太陽約 0.5°），讓呼叫端決定要不要把不準的點拿掉。
+ * @returns {Record<string, {lon:number, margin:number}>}
+ */
+export function natalPoints(natal, keys) {
+  if (natal.mode === 'timed') return Object.fromEntries(keys.map((k) => [k, { lon: natal.positions[k].lon, margin: 0 }]));
+  return Object.fromEntries(keys.map((k) => {
+    const a = bodyLongitude(k, natal.dayStartUtc);
+    const delta = ((((bodyLongitude(k, natal.dayEndUtc) - a) % 360) + 540) % 360) - 180;
+    return [k, { lon: (((a + delta / 2) % 360) + 360) % 360, margin: Math.abs(delta) / 2 }];
+  }));
+}
+
 function sunCuspNote(lon) {
   const deg = lon % 30;
   if (deg < 1) return `太陽剛進入${SIGNS[signOfLongitude(lon)].name}（${deg.toFixed(1)}°），接近星座交界。`;

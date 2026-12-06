@@ -81,15 +81,17 @@ js/config.js          AI Worker 網址（公開設定，不放金鑰）
 js/version.js         版本號
 js/core/              計算核心（不碰畫面，可在 Node 測試）
   date.js tz.js places.js     生日解析、時區與夏令時、出生地
-  astro.js natal.js zodiac.js 行星位置、上升天頂、本命資料、星座
+  astro.js natal.js zodiac.js 行星位置、上升天頂、本命資料（natalPoints：沒有出生時間時取當天中間的位置，配對和行運共用）、星座
+  natal-transits.js           行運對本命：行運行星對本命點的相位、找最準的時刻、靠近或遠離、白話（時運「我的行運」，用到才載入）
   fortune.js synastry.js      運勢計分、配對（快速看星座；精準看兩張星盤的度數相位）
   tarot.js tarot-reading.js   塔羅抽牌；牌位情境、主題（感情／工作／財運）、整副牌陣分析
   tarot-deck.js               自訂牌組：檔名認牌（中文、英文、常見編號；模糊的不猜）
   palm.js palm-texts.js       掌紋：掌心框座標、線形範本與描線判定、斷掌、白名單；解讀文字（兩端刻度、不論吉凶）
   calendar.js                 農曆換算、農民曆
-  bazi.js ziwei.js            八字（大運流年、犯太歲）、紫微
+  bazi.js ziwei.js            八字（大運流年、犯太歲）、紫微（含流月、流日：斗君起月、閏月十五日為界）
   geju.js                     八字月令格局（子平真詮的取格與成敗救應）
   ziwei-pattern.js            紫微雙主星組合、三方四正、命宮格局
+  ziwei-flow.js               紫微流月、流日的白話：命宮走到哪一宮、四化落在哪、祿忌入命的順與要小心、逐日記號（流月流日本身在 ziwei.js 的 flows）
   maya.js numerology.js chenggu.js  瑪雅曆、生命靈數、稱骨
   name.js name-texts.js zhuyin.js kangxi-data.js  姓名學（康熙筆畫、五格三才、81 數理、注音）
   timing.js                   吉時表、擇日、近期提醒（逆行、日月食、月相、換流月）

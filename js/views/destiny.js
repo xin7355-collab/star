@@ -6,6 +6,7 @@ import { h, s as svg, clear, segmented, fill, nextId } from '../ui/dom.js';
 import { ALT_NAME_KINDS } from '../core/records.js';
 import { load, save } from '../ui/storage.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
+import { isoWeekday } from '../core/date.js';
 import { cardHead } from '../ui/icons.js';
 import { reveal, order, ringTo, playWhenVisible } from '../ui/motion.js';
 import { loadProfile } from './profile.js';
@@ -50,6 +51,9 @@ const PALACE_FIELD = { 命宮: 'ming', 官祿: 'career', 夫妻: 'love', 財帛:
 const PALACE_SHORT = { 命宮: '你自己', 兄弟: '手足、同事', 夫妻: '感情婚姻', 子女: '子女晚輩', 財帛: '賺錢花錢', 疾厄: '身體', 遷移: '出外', 僕役: '朋友人脈', 官祿: '工作', 田宅: '家和房子', 福德: '心情享受', 父母: '長輩上司' };
 const WX_CLASS = { 木: 'wx-wood', 火: 'wx-fire', 土: 'wx-earth', 金: 'wx-metal', 水: 'wx-water' };
 const MUTAGEN_CLASS = { 化祿: 'mg-lu', 化權: 'mg-quan', 化科: 'mg-ke', 化忌: 'mg-ji' };
+const FLOW_VIEWS = [{ value: 'day', label: '今天' }, { value: 'month', label: '這個流月' }, { value: 'year', label: '今年' }];
+const FLOW_TONE = { good: { verdict: 'good', word: '順', lv: 'lv-high' }, mid: { verdict: '', word: '平', lv: 'lv-flat' }, care: { verdict: 'bad', word: '要小心', lv: 'lv-poor' } };
+const WEEKDAY = ['一', '二', '三', '四', '五', '六', '日'];
 // 干支喜忌的顏色：兩個都忌＝紅、有喜而沒有忌＝綠、其他＝中性
 const GEJU_BADGE = { 成格: 'good', 成中帶忌: 'alt', 破格: 'danger', 敗中有救: 'alt', 平常: '' };
 const GEJU_TONE = { good: 'tone-good', bad: 'tone-bad', rescue: 'tone-info', note: 'tone-info' };
@@ -575,11 +579,19 @@ export function mountDestiny(root, ctx) {
 
   // ── 紫微命盤
   async function drawZiwei(p, input, opts) {
-    const [{ buildZiwei, STAR_TEXT }, { rotateZiwei, twinsInfo }, { PALACE_TEXT, ZIWEI_STARS, PALACE_DOMAIN, BRIGHTNESS_TEXT, mutagenIn }, { pairText, sanFang, mingPatterns }, { ziweiSummary }] = await Promise.all([import('../core/ziwei.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/ziwei-pattern.js'), import('../core/ziwei-summary.js')]);
-    const z0 = buildZiwei(input, { gender: p.gender, solarTime: opts.solarTime, at: opts.today, sect: opts.sect, school: opts.ziweiSchool, yearDivide: opts.ziweiYear });
+    const [{ buildZiwei, STAR_TEXT, flowMonthRange, flowYearRange }, { rotateZiwei, twinsInfo }, { PALACE_TEXT, ZIWEI_STARS, PALACE_DOMAIN, BRIGHTNESS_TEXT, mutagenIn }, { pairText, sanFang, mingPatterns }, { ziweiSummary }, F] = await Promise.all([import('../core/ziwei.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/ziwei-pattern.js'), import('../core/ziwei-summary.js'), import('../core/ziwei-flow.js')]);
+    const zopts = { gender: p.gender, solarTime: opts.solarTime, at: opts.today, sect: opts.sect, school: opts.ziweiSchool, yearDivide: opts.ziweiYear };
+    // 排盤時順便排這個流月（今天也在裡面）：多算的時間很少；「今年」要排整年，切過去才算
+    const z0 = buildZiwei(input, { ...zopts, flows: flowMonthRange(opts.today) });
     if (!z0.ok) return input.time ? warnCard(z0.error, true) : noTimeCard(z0.error);
     const twins = p.birthOrder ? twinsInfo({ birthOrder: p.birthOrder, hasTime: true, method: ctx.getSettings().twinMethod }) : null;
-    const z = twins && twins.shift ? rotateZiwei(z0, twins.shift) : z0;
+    const rotate = (x) => (twins && twins.shift ? rotateZiwei(x, twins.shift) : x);
+    const z = rotate(z0);
+    let yearZ = null;
+    const yearChart = () => {
+      if (!yearZ) yearZ = rotate(buildZiwei(input, { ...zopts, flows: flowYearRange(opts.today) }));
+      return yearZ;
+    };
     const detail = h('div', { class: 'palace-detail' });
     const hs = z.horoscope;
     const btnOf = new Map();
@@ -723,7 +735,7 @@ export function mountDestiny(root, ctx) {
       name: p.self ? '你' : p.name, natalJi: jiOf(S.mutagens), yearJi: S.year ? jiOf(S.year.mutagens) : null, year: opts.today.y,
       summary: S, mingTone: sanFang(z, z.palaces.find((q) => q.name === '命宮')).tone, pattern: pats[0] || null,
     });
-    return [masterOf(zm), summaryCard, h(
+    return [masterOf(zm), summaryCard, ziweiFlowCard(p, z, { today: opts.today, yearChart, F }), h(
       'section',
       { class: 'card' },
       h('h2', { text: `${p.name}的紫微命盤` }),
@@ -760,6 +772,87 @@ export function mountDestiny(root, ctx) {
       h('p', { class: 'hint', text: '排盤由 iztro 計算；星曜簡介為本 App 撰寫的一般性描述，僅供參考。' }),
       actions(p, 'ziwei', '紫微命盤', `命宮${z.soulBranch}・${z.fiveElementsClass}・命主${z.soul}`),
     )];
+  }
+
+  // ── 紫微流月流日：今天／這個流月／今年三段，切換只重畫這張卡，不重排整張命盤
+  function ziweiFlowCard(p, z, { today, yearChart, F }) {
+    let view = load('ziweiFlowView', 'month');
+    if (!FLOW_VIEWS.some((v) => v.value === view)) view = 'month';
+    const body = h('div', { class: 'zflow', 'aria-live': 'polite' });
+    const md = (d) => `${d.m}/${d.d}`;
+    const ymd = (d) => `${d.y}/${d.m}/${d.d}`;
+    const mdw = (d) => `${md(d)}（${WEEKDAY[isoWeekday(d) - 1]}）`;
+    const num = (d) => Date.UTC(d.y, d.m - 1, d.d);
+    const reading = (zz, flow, unit, lead) => {
+      const r = F.flowReading(zz, flow, { unit });
+      return [
+        h('p', { text: `${lead}走到本命${F.palaceLabel(r.palace)}：${r.domain}的事比較有感。` }),
+        h('p', { class: `sf-verdict ${FLOW_TONE[r.tone].verdict}`, text: r.reason }),
+        h('ul', { class: 'reasons' }, r.mutagens.map((m) => h('li', { class: m.mutagen === '化忌' ? 'tone-bad' : 'tone-good', text: m.text }))),
+      ];
+    };
+    // 閏月上半月兩派不同：上面照 iztro 算（十五日以前算上個月），這裡補上《全書》整個閏月算下個月的結果
+    const leapNote = (zz, m) => {
+      const r = F.flowReading(zz, m.leapAlt, { unit: '這段時間' });
+      return h('p', { class: 'warn', text: `${md(m.leapAlt.from)}–${md(m.leapAlt.to)} 是閏月上半月，兩派算法不同。上面照 iztro 算這個月；照《紫微斗數全書》整個閏月算下個月，命宮在本命${F.palaceLabel(r.palace)}（${m.leapAlt.stemBranch}月）：${r.reason}` });
+    };
+    const dayList = (title, list, word, cls) => [
+      h('h4', { text: title }),
+      list.length
+        ? h('ul', { class: 'reasons zflow-days' }, list.map((x) => h('li', {
+          class: `${cls}${num(x.date) < num(today) ? ' past' : ''}${num(x.date) === num(today) ? ' now' : ''}`,
+          text: `${mdw(x.date)}・${x.stemBranch}日・${x.star}${word}`,
+        })))
+        : h('p', { class: 'muted', text: `這個流月沒有${word}進命宮的日子。` }),
+    ];
+    function draw() {
+      if (view === 'day') {
+        const d = z.flows.days.find((x) => num(x.date) === num(today));
+        const m = z.flows.months.find((x) => x.key === d.monthKey);
+        fill(body,
+          h('h3', { text: `今天 ${mdw(today)}・農曆${d.lunarText}・${d.stemBranch}日` }),
+          reading(z, d, '今天', '今天的命宮'),
+          d.leapHead && m.leapAlt ? leapNote(z, m) : null,
+          h('p', { class: 'muted small', text: `今天屬於${m.label}（${m.stemBranch}月）。流日從流月的命宮起初一，一天走一宮；四化看當天的天干。` }));
+      } else if (view === 'month') {
+        const m = z.flows.months[0];
+        const marks = F.dayMarks(z, z.flows.days);
+        fill(body,
+          h('h3', { text: `${m.label}・${m.stemBranch}月（${md(m.from)}–${md(m.to)}）` }),
+          reading(z, m, '這個流月', '這個流月的命宮'),
+          m.leapAlt ? leapNote(z, m) : null,
+          dayList('要小心的日子', marks.care, '化忌', 'tone-bad'),
+          dayList('比較順的日子', marks.good, '化祿', 'tone-good'),
+          h('p', { class: 'hint', text: '要小心：當天的化忌進到當天的命宮或本命命宮；比較順：化祿進去（兩個都進的日子算要小心）。其他日子沒有特別的記號，照平常安排就好。' }));
+      } else {
+        const yz = yearChart();
+        const ms = yz.flows.months;
+        fill(body,
+          h('h3', { text: `${ms[0].yearly.stemBranch}年的流月（${ymd(ms[0].from)}–${ymd(ms[ms.length - 1].to)}）` }),
+          h('ol', { class: 'decades zflow-year' }, ms.map((m) => {
+            const r = F.flowReading(yz, m, { unit: '這個月' });
+            const now = num(m.from) <= num(today) && num(today) <= num(m.to);
+            return h('li', { class: now ? 'now' : '' },
+              h('div', { class: 'dc-head' }, h('b', { text: m.label }), h('span', { class: 'muted small', text: `${md(m.from)}–${md(m.to)}` }),
+                h('span', { text: `走到${F.palaceLabel(r.palace)}` }), now ? h('span', { class: 'badge', text: '現在' }) : null,
+                h('span', { class: `ly-level ${FLOW_TONE[r.tone].lv}`, text: FLOW_TONE[r.tone].word })),
+              h('div', { class: 'muted small', text: r.tone === 'mid' ? `${r.domain}的事比較有感；化祿、化忌都沒有進命宮，照平常安排。` : r.reason }),
+              m.leapAlt ? h('div', { class: 'muted small', text: `閏月上半月（${md(m.leapAlt.from)}–${md(m.leapAlt.to)}）照《全書》算下個月，兩派不同。` }) : null);
+          })),
+          h('p', { class: 'hint', text: '順、要小心只看化祿、化忌有沒有進到命宮（這個月的命宮或本命命宮），不是分數；點「這個流月」看這個月逐日的記號。' }));
+      }
+    }
+    draw();
+    return h('section', { class: 'card', id: 'ziwei-flow' },
+      cardHead(h, 'calendar', `${p.name}的紫微流月流日`, '這個月、今天走到命盤哪一宮，哪幾天要小心'),
+      segmented({ name: 'ziwei-flow', label: '看哪一段', value: view, options: FLOW_VIEWS, onChange: (v) => { view = v; save('ziweiFlowView', v); draw(); } }),
+      body,
+      h('details', { class: 'more' }, h('summary', { text: '流月、流日怎麼算' }),
+        h('ul', { class: 'plain' },
+          h('li', { text: '流月：照《紫微斗數全書》〈安斗君訣〉，從流年命宮起正月，逆數到出生的月份，再從那一宮起子時順數到出生的時辰，就是今年正月（斗君）的命宮，之後一個月走一宮。初一換月，不看節氣。' }),
+          h('li', { text: '流日：從這個流月的命宮起初一，一天走一宮；四化看當天日柱的天干。' }),
+          h('li', { text: '閏月：初一到十五算上個月、十六以後算下個月（iztro 的算法）。《全書》安身命另有「整個閏月算下個月」的說法，遇到閏月上半月時兩種都列。' }),
+          h('li', { text: '流月、流日都是看一段時間的起伏，和本命盤一起看；不要只因為一天的記號就做重大決定。' }))));
   }
 
   // ── 瑪雅曆：上面是 13 月亮曆銀河印記，下面是瑪雅密碼 A～E（另一套算法，預設收起）

@@ -16,6 +16,7 @@ import { masterCard } from '../ui/master.js';
 import { periodMaster, FIXED_DATE_FIX } from '../core/master-texts.js';
 
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
+const TRANSIT_TONE = { good: 'tone-good', care: 'tone-bad', mid: 'tone-info' };
 
 export function mountFortune(root, ctx) {
   // 期間列掛在 body 底下，不放在分頁容器裡：容器有進場動畫（transform），iPhone 的 Safari 會把它當成
@@ -28,7 +29,10 @@ export function mountFortune(root, ctx) {
   let almanacOffset = 0; // 農民曆看第幾天（0 = 今天）
   let activity = load('pickActivity', 'money');
   let showAllReminders = false;
+  let showAllTransits = false;
   const cache = new Map();
+  // 行運一次要算幾十毫秒：同一張本命盤、同一個期間只算一次（本命盤物件由 app.js 快取，換人或改生日就是新的物件）
+  const transitCache = new WeakMap();
   let renderToken = 0;
   let baziMemo = { key: null, value: null };
 
@@ -179,9 +183,55 @@ export function mountFortune(root, ctx) {
       combos: pm.combos,
       onGo: (view, opts) => ctx.go(view, opts),
     }));
+    const transits = renderTransits(token);
+    if (transits) root.append(transits);
     if (aiEnabled()) root.append(renderAi(sign, token));
     root.append(...renderTiming(token), renderAlmanac(token));
     fill(periodSlot, periodBar());
+  }
+
+  // ── 個人行運：行星對目前查看的人本命盤的角度，期間跟著下面的期間列
+  function renderTransits(token) {
+    const person = ctx.getActive();
+    const natal = ctx.getNatal();
+    if (!person || !natal) return null;
+    const who = person.self ? '你' : person.name;
+    const body = h('div', {}, h('div', { class: 'skeleton', style: { height: '120px' } }));
+    import('../core/natal-transits.js')
+      .then((T) => {
+        if (token !== renderToken) return;
+        const today = zoneToday(tz());
+        if (!transitCache.has(natal)) transitCache.set(natal, new Map());
+        const memo = transitCache.get(natal);
+        const key = `${period}|${isoDate(today)}|${tz()}`;
+        if (!memo.has(key)) memo.set(key, T.natalTransits(natal, T.transitPlan(period, today), { tz: tz() }));
+        const r = memo.get(key);
+        const label = PERIODS.find((x) => x.id === period).label;
+        const shown = showAllTransits ? r.aspects : r.aspects.slice(0, 6);
+        fill(body,
+          r.aspects.length
+            ? h('p', { text: `${label}有 ${r.aspects.length} 個相位：順的 ${r.counts.good} 個、要小心的 ${r.counts.care} 個${r.counts.mid ? `、看情況的 ${r.counts.mid} 個` : ''}，影響大的排前面。` })
+            : h('p', { class: 'muted', text: `${label}天上的行星沒有和${who}的本命盤形成明顯的角度，照自己的步調就好。` }),
+          shown.length ? h('ul', { class: 'reasons transit-list' }, shown.map((a) => h('li', { class: TRANSIT_TONE[a.tone] },
+            h('div', { class: 'tr-head' }, h('b', { text: a.title }), h('span', { class: 'muted small', text: a.when })),
+            h('div', { text: a.text })))) : null,
+          r.aspects.length > 6 ? h('button', { type: 'button', class: 'link', text: showAllTransits ? '收起' : `顯示全部 ${r.aspects.length} 個`, onclick: () => { showAllTransits = !showAllTransits; render(); } }) : null,
+          h('details', { class: 'more' }, h('summary', { text: '和上面的星座運勢有什麼不同？' }),
+            h('p', { text: '上面的星座運勢只看太陽星座，同星座的人都一樣；這裡用出生時每顆行星的度數，看現在天上的行星和它們成什麼角度，每個人都不一樣。' }),
+            h('p', { class: 'hint', text: r.basis }),
+            h('p', { class: 'hint', text: '三分相、六分相比較順；四分相、對分相比較有壓力；合相看是哪顆行星。土星、天王星、海王星、冥王星走得慢，一個相位會持續好幾個月，影響比較大；太陽、水星、金星、火星只有幾天。僅供參考。' })),
+        );
+      }, () => {
+        // 下載不到程式（離線又還沒快取到）：這種才請使用者檢查網路
+        if (token !== renderToken) return;
+        fill(body, h('p', { class: 'warn', text: '行運元件載入失敗，請確認網路後重新開啟 App。' }));
+      })
+      .catch((err) => {
+        // 程式已經載到、算到一半出錯：是程式的問題，叫人檢查網路只會白忙；照實寫出錯誤，其他卡片不受影響
+        if (token !== renderToken) return;
+        fill(body, h('p', { class: 'warn', text: `行運這次算不出來（${err && err.message ? err.message : '原因不明'}）。換個期間或重新開啟 App 試試；一直出現請截圖回報。` }));
+      });
+    return h('section', { class: 'card', id: 'my-transits' }, cardHead(h, 'sparkle', `${who}的行運`, '天上的行星和出生時的星盤成什麼角度（每個人不一樣）'), body);
   }
 
   // ── 近期提醒＋擇日

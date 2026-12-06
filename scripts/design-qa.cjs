@@ -271,6 +271,8 @@ async function tour(browser, width, prefix, opts) {
   await tab(page, 'fortune');
   await page.waitForSelector('#view-fortune .chip-row.yi .chip');
   await page.waitForSelector('#choose-day .heat');
+  // 「我的行運」另外載入：等骨架換成結果再量，不然量到的是灰色骨架
+  await page.waitForFunction(() => !document.querySelector('#my-transits .skeleton'));
   if (opts.mockAi) await page.waitForFunction(() => /averyvery/.test(document.querySelector('#view-fortune').textContent));
   files.push(await snap(page, `${prefix}fortune`, width));
   await tab(page, 'me');
@@ -287,6 +289,10 @@ async function tour(browser, width, prefix, opts) {
   await tool(page, 'ziwei');
   await page.waitForSelector('#view-destiny .ziwei-grid');
   files.push(await snap(page, `${prefix}ziwei`, width));
+  // 紫微流月流日切到「今年」：12 個流月的列表（月份、日期、走到哪一宮、現在、順／要小心擠在同一行）
+  await page.locator('#ziwei-flow').getByRole('radiogroup', { name: '看哪一段' }).locator('label', { hasText: '今年' }).click();
+  await page.waitForSelector('#ziwei-flow ol.zflow-year');
+  files.push(await snap(page, `${prefix}ziwei-year`, width));
   // 時辰對照：13 個時辰的對照表（snap 會打開摺疊）、大概時段的下拉
   await tool(page, 'hours');
   await page.waitForSelector('#hours-stable');

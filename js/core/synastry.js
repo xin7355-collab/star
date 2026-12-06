@@ -7,8 +7,7 @@
 // ・多人合盤一律取「人對均值」，2 人與 5 人的分數同一量尺、可直接比較。
 
 import { SIGNS, ELEMENTS, signDistance, SIGN_ASPECTS } from './zodiac.js';
-import { signOptions } from './natal.js';
-import { positionsAt } from './astro.js';
+import { signOptions, natalPoints } from './natal.js';
 
 // 索引 = 相差格數 0~6；數值 = tianji 分數 / 15
 const ASPECT_RATIO = [15, 11, 14, 5, 15, 2, 8].map((v) => v / 15);
@@ -202,17 +201,6 @@ function natureOf(key, aspect) {
   return key === 'Venus|Mars' ? 0.3 : key === 'Sun|Moon' ? 0.2 : sat ? -0.9 : -0.4; // 對分相
 }
 
-/** 一個人的行星位置；沒有出生時間取當天中間，margin 是一天內可能移動的一半（月亮約 6°） */
-export function synPoints(natal) {
-  if (natal.mode === 'timed') return Object.fromEntries(SYN_BODIES.map((k) => [k, { lon: natal.positions[k].lon, margin: 0 }]));
-  const a = positionsAt(natal.dayStartUtc, SYN_BODIES);
-  const b = positionsAt(natal.dayEndUtc, SYN_BODIES);
-  return Object.fromEntries(SYN_BODIES.map((k) => {
-    const delta = ((((b[k].lon - a[k].lon) % 360) + 540) % 360) - 180;
-    return [k, { lon: (((a[k].lon + delta / 2) % 360) + 360) % 360, margin: Math.abs(delta) / 2 }];
-  }));
-}
-
 // 相位白話：{a} 是順序在前那顆行星的主人、{b} 是另一顆的主人（例如日月相位的 {a} 是太陽那一方）。
 // 用人名講，行星寫在標題裡；寫成「我的金星欣賞媽媽的太陽」讀起來很怪。
 const PAIR_TEXT = {
@@ -252,8 +240,8 @@ function aspectText(key, aspect, na, nb) {
 
 /** 兩張星盤之間的相位（A 的每顆行星對 B 的每顆行星），依影響大小排序 */
 export function crossAspects(a, b) {
-  const pa = synPoints(a.natal);
-  const pb = synPoints(b.natal);
+  const pa = natalPoints(a.natal, SYN_BODIES);
+  const pb = natalPoints(b.natal, SYN_BODIES);
   const out = [];
   for (const x of SYN_BODIES) {
     for (const y of SYN_BODIES) {

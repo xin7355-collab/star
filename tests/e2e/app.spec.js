@@ -401,6 +401,87 @@ test('時運：近期提醒與擇日（換活動、點日期看理由）', async
   await expect(fv.locator('.almanac .hours .hour')).toHaveCount(13);
 });
 
+test('時運：我的行運（天上的行星對本命盤的角度）影響大的排前面、寫出哪天最準；只先列 6 個、可以展開；換期間跟著換（固定 2026-12-06）', async ({ page }) => {
+  await seed(page);
+  await page.clock.setFixedTime(new Date('2026-12-06T10:00:00+08:00'));
+  await page.goto('/');
+  await tab(page, 'fortune');
+  const tr = page.locator('#my-transits');
+  await expect(tr.locator('h2')).toHaveText('你的行運');
+  await expect(tr).toContainText('今日有 11 個相位：順的 7 個、要小心的 4 個，影響大的排前面。');
+  const items = tr.locator('ul.transit-list > li');
+  await expect(items).toHaveCount(6);
+  // 天王星四分上升 12/21 才最準：今天還在靠近，不能講成已經過了
+  await expect(items.first().locator('.tr-head')).toHaveText(['行運天王星 四分相 本命上升點還在靠近，12/21 最準']);
+  await expect(items.first()).toHaveClass(/tone-bad/);
+  await expect(items.nth(1).locator('.tr-head')).toHaveText(['行運天王星 合相 本命天頂還在靠近，2027/1/27 最準']);
+  // 冥王星最準的那天在去年：寫出年份，說影響慢慢變小
+  await expect(tr.locator('li', { hasText: '行運冥王星 三分相 本命天頂' })).toContainText('2025/11/23 最準，影響慢慢變小');
+  await tr.getByRole('button', { name: '顯示全部 11 個' }).click();
+  await expect(items).toHaveCount(11);
+  await expect(tr.getByRole('button', { name: '收起' })).toBeVisible();
+  // 期間列往下捲會收起：回到頂端再點「今年」（只看走得慢的行星）
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await frames(page);
+  await page.locator('.period-bar label', { hasText: '今年' }).click();
+  await expect(tr).toContainText('今年有 22 個相位：順的 17 個、要小心的 5 個，影響大的排前面。');
+  await expect(items).toHaveCount(22);
+  await expect(items.first().locator('.tr-head')).toHaveText(['行運天王星 合相 本命天頂最準：5/26']);
+  await expect(tr.locator('li', { hasText: '行運天王星 四分相 本命上升點' })).toContainText('最準：6/11、12/21');
+  // 一年只看走得慢的行星：太陽、水星、金星、火星幾天就過，列一整年會洗版
+  await expect(tr.locator('li', { hasText: /行運(太陽|水星|金星|火星)/ })).toHaveCount(0);
+});
+
+test('紫微流月流日：預設看這個流月（四化、逐日要小心和比較順的日子，過去的變淡）；切今天、今年（12 個流月、標出現在）；選擇會記住（固定 2026-12-06）', async ({ page }) => {
+  await seed(page);
+  await page.clock.setFixedTime(new Date('2026-12-06T10:00:00+08:00'));
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('ziwei');
+  const card = dv.locator('#ziwei-flow');
+  const seg = card.getByRole('radiogroup', { name: '看哪一段' });
+  await expect(seg.getByRole('radio', { name: '這個流月' })).toBeChecked();
+  // 1990-08-15 卯時男：今年丙午，斗君起的農曆十月是己亥月，流月命宮在本命子女宮，武曲化祿進來
+  await expect(card.locator('.zflow h3')).toHaveText('農曆十月・己亥月（11/9–12/8）');
+  await expect(card.locator('.zflow')).toContainText('這個流月的命宮走到本命子女宮：子女、晚輩和桃花的事比較有感。');
+  await expect(card.locator('.sf-verdict')).toHaveText('化祿（武曲）進到這個流月的命宮（本命子女宮）：這個流月事情比較順、容易有收穫，適合主動爭取。');
+  await expect(card.locator('.sf-verdict')).toHaveClass(/good/);
+  await expect(card.locator('.zflow > ul.reasons:not(.zflow-days) > li')).toHaveCount(4);
+  const care = card.locator('ul.zflow-days').nth(0).locator('li');
+  const good = card.locator('ul.zflow-days').nth(1).locator('li');
+  await expect(care).toHaveText(['11/10（二）・戊子日・天機化忌', '11/20（五）・戊戌日・天機化忌', '11/30（一）・戊申日・天機化忌', '12/2（三）・庚戌日・天同化忌']);
+  await expect(good).toHaveCount(8);
+  // 今天以前的日子變淡，還沒到的（12/7）不變淡
+  await expect(card.locator('ul.zflow-days li.past')).toHaveCount(11);
+  await expect(good.last()).toHaveText('12/7（一）・乙卯日・天機化祿');
+  await expect(good.last()).not.toHaveClass(/past/);
+
+  await seg.locator('label', { hasText: '今天' }).click();
+  await expect(card.locator('.zflow h3')).toHaveText('今天 12/6（日）・農曆十月廿八・甲寅日');
+  await expect(card.locator('.zflow')).toContainText('今天的命宮走到本命命宮');
+  await expect(card.locator('.sf-verdict')).toHaveText('化祿、化忌都沒有進命宮，沒有特別順或特別卡；看四化各落在哪一宮。');
+  await expect(card.locator('.zflow')).toContainText('化忌（太陽）在夫妻宮：感情和伴侶這方面容易卡住');
+  await expect(card.locator('.zflow')).toContainText('今天屬於農曆十月（己亥月）');
+
+  await seg.locator('label', { hasText: '今年' }).click();
+  const rows = card.locator('ol.zflow-year > li');
+  await expect(rows).toHaveCount(12);
+  await expect(card.locator('.zflow h3')).toHaveText('丙午年的流月（2026/2/17–2027/2/5）');
+  await expect(card.locator('ol.zflow-year > li.now')).toHaveCount(1);
+  await expect(card.locator('ol.zflow-year > li.now .dc-head')).toContainText('農曆十月11/9–12/8走到子女宮現在順');
+  await expect(rows.filter({ hasText: '農曆九月' })).toContainText('要小心');
+  await expect(rows.filter({ hasText: '農曆九月' })).toContainText('化忌（天機）進到本命命宮');
+  // 宮名讀得通：不會出現「命宮在命宮」
+  await expect(rows.first().locator('.dc-head')).toContainText('走到命宮');
+  expect(await page.evaluate(() => localStorage.getItem('star.v1.ziweiFlowView'))).toBe('"year"');
+  await page.reload();
+  await tab(page, 'destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('ziwei');
+  await expect(card.getByRole('radiogroup', { name: '看哪一段' }).getByRole('radio', { name: '今年' })).toBeChecked();
+  await expect(rows).toHaveCount(12);
+});
+
 test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生命靈數、稱骨都算得出來', async ({ page }) => {
   await seed(page);
   await page.goto('/');
@@ -1430,6 +1511,34 @@ test.describe('送出狀態（攔截農曆函式庫的下載）', () => {
     await expect(me.locator('.actions .btn.primary')).toBeEnabled(); // 失敗後按鈕要恢復，才能再試
     // 瀏覽器會記「資源載入失敗」，這是本測試故意造成的
     errors = errors.filter((e) => !/Failed to load resource|lunar\.js|module script/i.test(e));
+  });
+});
+
+test.describe('我的行運出錯時說得出原因（攔截行運程式）', () => {
+  // service worker 會先接手請求，page.route 就攔不到；這組測試關掉 service worker
+  test.use({ serviceWorkers: 'block' });
+
+  test('下載不到行運程式才請人檢查網路；程式算到一半出錯時照實寫出錯誤、不叫人查網路；兩種情況其他卡片都照常', async ({ page }) => {
+    await seed(page);
+    await page.route('**/js/core/natal-transits.js', (route) => route.abort());
+    await page.goto('/');
+    await tab(page, 'fortune');
+    const tr = page.locator('#my-transits');
+    await expect(tr.locator('p.warn')).toHaveText('行運元件載入失敗，請確認網路後重新開啟 App。');
+    await expect(page.locator('#reminders ol.timeline li').first()).toBeVisible();
+    // 程式載得到、但算到一半丟出錯誤（模擬程式有 bug）：以前也顯示「請確認網路」，使用者會白忙
+    await page.unroute('**/js/core/natal-transits.js');
+    await page.route('**/js/core/natal-transits.js', (route) => route.fulfill({
+      contentType: 'text/javascript',
+      body: "export function transitPlan() { throw new Error('測試用的錯誤'); }\nexport function natalTransits() { return null; }\n",
+    }));
+    await page.reload();
+    await tab(page, 'fortune');
+    await expect(tr.locator('p.warn')).toHaveText('行運這次算不出來（測試用的錯誤）。換個期間或重新開啟 App 試試；一直出現請截圖回報。');
+    await expect(tr).not.toContainText('網路');
+    await expect(page.locator('#reminders ol.timeline li').first()).toBeVisible();
+    // 下載失敗是這個測試故意造成的
+    errors = errors.filter((e) => !/Failed to load resource|natal-transits\.js|dynamically imported module/i.test(e));
   });
 });
 

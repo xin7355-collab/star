@@ -23,6 +23,8 @@ function lunarFields(lunar) {
     // getMonthInChinese() 遇閏月本身已帶「閏」字（例如「閏二」），不要再加一次
     monthName: `${tw(lunar.getMonthInChinese())}月`,
     dayName: tw(lunar.getDayInChinese()),
+    // 日柱（午夜換日）：紫微流日的四化看這一天的天干。干支字繁簡相同，不用轉
+    dayGanZhi: lunar.getDayInGanZhi(),
   };
 }
 

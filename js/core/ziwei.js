@@ -4,6 +4,8 @@
 
 import { astro } from '../../vendor/iztro.js';
 import { baziClock, clockEdge, clockEdgeLead } from './bazi.js';
+import { solarToLunar, leapMonthOf, lunarMonthDays, lunarToSolar } from './calendar.js';
+import { addDays } from './date.js';
 
 // 命盤格子位置：傳統排法，寅在左下、依逆時針排列地支；4×4 的外圈 12 格
 export const GRID = {
@@ -31,6 +33,10 @@ export const STAR_TEXT = {
 };
 
 const MUTAGEN_NAME = { 祿: '化祿', 權: '化權', 科: '化科', 忌: '化忌' };
+
+// 流月、流日一次最多算幾天：「今年」是整個農曆年，有閏月的年最長 385 天
+export const FLOW_MAX_DAYS = 400;
+const MONTH_NAME = ['', '正', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
 
 /** 時（0–23）→ iztro 時辰序號（0 早子、1 丑 … 11 亥、12 晚子） */
 export function timeIndexOf(h) {
@@ -62,10 +68,12 @@ function withConfig({ school = 'default', yearDivide = 'normal', sect = 1 }, fn)
  * @param {{date, time, tz, place, fold}} input
  * @param {{gender:'男'|'女', solarTime?:'standard'|'true', at?:{y,m,d}, sect?:1|2, school?:string, yearDivide?:string}} options
  */
-export function buildZiwei(input, { gender, solarTime = 'standard', at = null, sect = 1, school = 'default', yearDivide = 'normal' } = {}) {
+export function buildZiwei(input, { gender, solarTime = 'standard', at = null, sect = 1, school = 'default', yearDivide = 'normal', flows = null } = {}) {
   if (!input.time) return { ok: false, error: '紫微命盤需要出生時間（命宮看時辰）。請在名單裡補上時間。' };
   if (gender !== '男' && gender !== '女') return { ok: false, error: '紫微命盤需要性別（大限順逆行看性別）。請在名單裡選擇性別。' };
-  return withConfig({ school, yearDivide, sect }, () => chartOf(input, { gender, solarTime, at, school }));
+  // 流日的四化表要在 withConfig 外面先取好：它自己也會設定、還原 iztro，包在裡面會把這次的派別設定提早改回預設
+  const table = flows ? mutagenTable(school) : null;
+  return withConfig({ school, yearDivide, sect }, () => chartOf(input, { gender, solarTime, at, school, flows, table }));
 }
 
 /**
@@ -84,7 +92,123 @@ export function yearMutagenTable({ school = 'default', yearDivide = 'normal', se
   });
 }
 
-function chartOf(input, { gender, solarTime, at, school }) {
+// 天干 → 四化表只跟派別有關：每次排流日都重取一次要 10 次 horoscope()（約 60 毫秒）
+const TABLES = new Map();
+function mutagenTable(school) {
+  if (!TABLES.has(school)) TABLES.set(school, yearMutagenTable({ school }));
+  return TABLES.get(school);
+}
+
+function solarOf(year, month, day, isLeap) {
+  const r = lunarToSolar({ year, month, day, isLeap });
+  if (!r.ok) throw new RangeError(`農曆 ${year} 年${isLeap ? '閏' : ''}${month} 月 ${day} 日換不成國曆：${r.error}`);
+  return r.value;
+}
+
+/** 流月是第幾個月：閏月以十五日為界，十六以後算下個月（閏十二月下半是 13） */
+const flowMonthOf = (L) => L.month + (L.isLeap && L.day > 15 ? 1 : 0);
+
+/** 這個流月包含哪些農曆日子：一般月份是整個月；閏月以十五日為界，拆給前後兩個月 */
+function monthParts(year, month) {
+  const leap = leapMonthOf(year);
+  const parts = [];
+  if (leap && leap === month - 1) parts.push({ month: leap, isLeap: true, from: 16, to: lunarMonthDays(year, leap, true) });
+  if (month <= 12) parts.push({ month, isLeap: false, from: 1, to: lunarMonthDays(year, month, false) });
+  if (leap && leap === month) parts.push({ month, isLeap: true, from: 1, to: 15 });
+  return parts;
+}
+
+const partsRange = (year, parts) => {
+  const a = parts[0];
+  const b = parts[parts.length - 1];
+  return { from: solarOf(year, a.month, a.from, a.isLeap), to: solarOf(year, b.month, b.to, b.isLeap) };
+};
+
+function monthLabel(month, parts) {
+  if (month > 12) return '閏十二月下半';
+  const leap = parts.find((p) => p.isLeap);
+  const base = `農曆${MONTH_NAME[month]}月`;
+  return leap ? `${base}（含閏${MONTH_NAME[leap.month]}月${leap.from === 1 ? '上' : '下'}半）` : base;
+}
+
+/** 某一天所在的流月從哪天到哪天（國曆，含頭尾） */
+export function flowMonthRange(date) {
+  const L = solarToLunar(date);
+  return partsRange(L.year, monthParts(L.year, flowMonthOf(L)));
+}
+
+/** 某一天所在的流年（農曆年，正月初一到除夕） */
+export function flowYearRange(date) {
+  const L = solarToLunar(date);
+  return { from: solarOf(L.year, 1, 1, false), to: addDays(solarOf(L.year + 1, 1, 1, false), -1) };
+}
+
+// 午時：流月、流日以白天為準，不碰子時換日（23 點後算隔天是時辰的事）
+const horoscopeOn = (chart, { y, m, d }) => chart.horoscope(`${y}-${m}-${d}`, 6);
+const sb = (x) => `${x.heavenlyStem}${x.earthlyBranch}`;
+
+function monthFlow(chart, year, month, date) {
+  const hs = horoscopeOn(chart, date);
+  const parts = monthParts(year, month);
+  const head = parts.find((p) => p.isLeap && p.from === 1);
+  let leapAlt = null;
+  if (head) {
+    // 閏月上半月照《全書》整個閏月算下個月：閏月十六（iztro 也已經算下個月）那天的流月
+    const alt = horoscopeOn(chart, solarOf(year, head.month, 16, true));
+    leapAlt = { from: solarOf(year, head.month, 1, true), to: solarOf(year, head.month, 15, true), index: alt.monthly.index, stemBranch: sb(alt.monthly), mutagen: [...alt.monthly.mutagen] };
+  }
+  return {
+    key: `${year}-${month}`, lunarYear: year, month, label: monthLabel(month, parts), ...partsRange(year, parts),
+    index: hs.monthly.index, stemBranch: sb(hs.monthly), mutagen: [...hs.monthly.mutagen],
+    yearly: { index: hs.yearly.index, stemBranch: sb(hs.yearly), mutagen: [...hs.yearly.mutagen] },
+    leapAlt,
+  };
+}
+
+/**
+ * 一段期間的紫微流月、流日。
+ * ・流月照《紫微斗數全書》卷二〈安斗君訣〉：「於流年太歲宮起正月逆至本生月，又從本生月起子順數至本生時安斗君」，
+ *   斗君就是流年的正月（同卷「斗君，正月初一日管事……依月限斷之」），之後一月一宮順行。iztro 的 horoscope() 就是這個算法
+ *   （tests/ziwei-flow.test.js 照〈安斗君訣〉的步驟另外算一次來比），這裡直接用它的流年、流月。
+ * ・流月的干支、四化看農曆月（五虎遁），初一換月、不看節氣：斗君「正月初一日管事」。
+ * ・流日從流月宮起初一順行（流月宮＋農曆日－1），四化看當天日柱的天干。不逐日呼叫 horoscope()：一次要 6 毫秒，
+ *   一整年在舊手機上要好幾秒；測試逐日和 horoscope() 比過，宮位、干支、四化都一樣。
+ * ・閏月照 iztro 以十五日為界：初一到十五算上個月，十六以後算下個月。《全書》安身命另有一說：「閏月正月生者要在二月內
+ *   起安身命，凡有閏月俱要依此為例」（整個閏月算下個月）。閏月上半月兩派不同，另外附上照《全書》算的流月（leapAlt），
+ *   畫面兩種都列。出生在閏月的人，斗君的生月和命盤一樣用十五日為界（iztro 排命宮也是這樣）。
+ * @param chart iztro 的命盤
+ * @param {{from:{y,m,d}, to:{y,m,d}}} range 國曆日期（含頭尾），最多 FLOW_MAX_DAYS 天
+ * @param table 天干 → 四化星
+ */
+function flowsOf(chart, { from, to }, table) {
+  const span = Math.round((Date.UTC(to.y, to.m - 1, to.d) - Date.UTC(from.y, from.m - 1, from.d)) / 86400000) + 1;
+  if (!(span >= 1 && span <= FLOW_MAX_DAYS)) throw new RangeError(`流月、流日的期間要在 1 到 ${FLOW_MAX_DAYS} 天之間（現在是 ${span} 天）`);
+  const months = [];
+  const days = [];
+  let cur = null;
+  for (let i = 0; i < span; i += 1) {
+    const date = addDays(from, i);
+    const L = solarToLunar(date);
+    const month = flowMonthOf(L);
+    if (!cur || cur.key !== `${L.year}-${month}`) {
+      cur = monthFlow(chart, L.year, month, date);
+      months.push(cur);
+    }
+    days.push({
+      date,
+      lunar: { year: L.year, month: L.month, day: L.day, isLeap: L.isLeap },
+      lunarText: `${L.monthName}${L.dayName}`, // 畫面用，例如「十月廿八」「閏六月初一」
+      monthKey: cur.key,
+      index: (cur.index + L.day - 1) % 12,
+      stemBranch: L.dayGanZhi,
+      mutagen: [...table[L.dayGanZhi[0]]],
+      leapHead: L.isLeap && L.day <= 15,
+    });
+  }
+  return { months, days };
+}
+
+function chartOf(input, { gender, solarTime, at, school, flows = null, table = null }) {
   const clk = baziClock(input, { solarTime });
   if (!clk.ok) return clk;
   const { y, m, d, h } = clk.clock;
@@ -145,5 +269,6 @@ function chartOf(input, { gender, solarTime, at, school }) {
     bodyBranch: chart.earthlyBranchOfBodyPalace,
     palaces,
     horoscope,
+    flows: flows ? flowsOf(chart, flows, table) : null,
   };
 }
