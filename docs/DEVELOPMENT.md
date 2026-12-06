@@ -100,6 +100,7 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   iching-hexagram.js          卦象核心（梅花、六爻、金錢卦共用）：八卦、六十四卦、本變互錯綜、爻題、考變占讀哪幾句
   iching-coins.js             金錢卦：幾個背面換成 6～9、手機代擲、六次排成一卦
   iching-interpret.js         起卦結果配《周易》原文與白話（照考變占讀哪幾句；只在起卦後才載入）
+  iching-log.js               解惑的起卦紀錄：參數白名單（備份檔也走這裡）、照參數重算、規則版本 RULES、24 小時內重複起卦、篩選
   iching-zhouyi-data.js       《周易》64 卦的卦辭、彖傳、大象、爻辭、小象（gen-zhouyi.py 產生，請勿手改）
   iching-plain.js             卦辭、爻辭的白話（本 App 自寫，每句都是「原文在說什麼：生活裡怎麼做」）
   iching.js iching-texts.js   梅花易數起卦（時間、數字、外應：看到幾個、聽到幾聲、人或動物＋方位）、
@@ -117,7 +118,7 @@ js/ui/                共用元件（生日表單、圖卡、儲存、AI 佇列�
                       吉時條／彩球／時間軸／擇日格／兩端刻度 widgets.js、掌紋圖 palm-chart.js、塔羅牌面與放大 tarot-art.js、
                       抽牌儀式 tarot-ritual.js（用到才載入）、自訂牌圖倉庫 deck-store.js（IndexedDB））
 js/views/             today（今日）、fortune（時運）、destiny（命盤：tool-career、tool-fengshui、tool-family、tool-blood、tool-palm）、
-                      oracle（占卜：jiehuo、tarot、lotto、match）、me（我的）；profile.js 把一個人的各系統命盤一次算好
+                      oracle（占卜：jiehuo（起卦紀錄清單 jiehuo-log.js 打開才載入）、tarot、lotto、match）、me（我的）；profile.js 把一個人的各系統命盤一次算好
 vendor/               打包好的第三方函式庫（來源與授權見 NOTICE.md）
 worker/               Cloudflare Worker（AI 代理，選用）
 scripts/              打包、產生清單與資料、本機伺服器、design-qa

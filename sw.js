@@ -3,7 +3,7 @@
 // 發佈新版時 VERSION 要跟 js/version.js 的 APP_VER、version.json 一致（tests/pwa.test.js 會檢查），
 // 舊快取會在新版啟用時清除。
 
-const VERSION = '2026.12.06-4';
+const VERSION = '2026.12.06-5';
 
 const ASSETS = [
   './',
@@ -116,6 +116,7 @@ const ASSETS = [
   './js/core/iching-hexagram.js',
   './js/core/iching-coins.js',
   './js/core/iching-interpret.js',
+  './js/core/iching-log.js',
   './js/core/iching-zhouyi-data.js',
   './js/core/iching-plain.js',
   './js/core/liuyao.js',
@@ -157,6 +158,7 @@ const ASSETS = [
   './js/views/today.js',
   './js/views/oracle.js',
   './js/views/jiehuo.js',
+  './js/views/jiehuo-log.js',
   './js/views/profile.js',
   './js/views/tool-blood.js',
   './js/views/tool-palm.js',

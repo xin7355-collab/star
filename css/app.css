@@ -935,6 +935,14 @@ ol.palace-seq li { padding: 3px 0; }
 .seg.seg-2x2 { flex-wrap: wrap; }
 .seg.seg-2x2 label { flex: 1 1 40%; }
 .omen-box { margin-top: 8px; }
+/* 起卦紀錄：期間、起卦方式並排，類型的選項字比較長，自己一整列；每一筆整列可以點，至少 44px 高 */
+.log-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 10px; }
+.log-filters .log-topic { grid-column: 1 / -1; }
+.log-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.log-item { display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: 44px; padding: 10px 12px; text-align: left; border: 1px solid var(--line); border-radius: 12px; background: var(--bg2); color: var(--text); font: inherit; cursor: pointer; }
+.log-item:active { background: var(--accent-soft); }
+.log-old { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: 12px; }
+.log-old p { margin: 2px 0; }
 /* 擲銅錢：三枚硬幣翻著落下（背面填金色、字面描邊，面上另外寫「背」「字」，不只靠顏色分）；
    六列由第 1 次（初爻）往下，每列「第幾次｜幾個背面｜這一爻」。320 寬時中間的下拉選單自己縮。 */
 .coin-box[hidden] { display: none; }
@@ -1310,6 +1318,9 @@ details.ics .checks { display: grid; }
 
 /* 手機羅盤（即時）：最上面的三角形固定是手機頭，盤面跟著轉；現在要找的記號加金框，對準時提示變金色 */
 .actions.center { justify-content: center; }
+/* 兩個選擇都要看清楚的按鈕列（重複起卦提醒）：上下排、整列寬。並排時主要按鈕（flex: 1）會被擠到只剩幾個字寬 */
+.actions.stack { flex-direction: column; }
+.actions.stack > .btn { flex: none; width: 100%; }
 .luopan.live { max-width: 320px; margin-top: 4px; }
 .lp-pointer { fill: var(--gold); }
 .lp-mark circle { stroke-width: 1.5; }

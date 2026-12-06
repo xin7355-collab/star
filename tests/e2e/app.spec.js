@@ -1589,12 +1589,15 @@ test('占卜：解惑（選困擾、起卦、命盤、好日子、具體做法�
   await expect(jv.getByText('接下來 30 天適合處理這件事的日子')).toBeVisible();
   await expect(jv.getByText(/1925 安心專線/)).toBeVisible();
   await expect(jv).not.toContainText('[object Object]');
-  // 數字起卦：8、16 都是坤、6 是上爻
+  // 數字起卦：8、16 都是坤、6 是上爻。同一個問題剛剛才問過：先提醒、不給新的卦，按「還是要重新起卦」才起
   await jv.locator('.seg label', { hasText: '三個數字' }).click();
   await jv.getByRole('spinbutton', { name: '第 1 個數字' }).fill('8');
   await jv.getByRole('spinbutton', { name: '第 2 個數字' }).fill('16');
   await jv.getByRole('spinbutton', { name: '第 3 個數字' }).fill('6');
   await jv.getByRole('button', { name: '起卦' }).click();
+  await expect(jv.getByRole('heading', { name: '這件事 24 小時內問過了', exact: true })).toBeVisible();
+  await expect(jv.locator('.hexa')).toHaveCount(0);
+  await jv.getByRole('button', { name: '還是要重新起卦' }).click();
   await expect(jv.locator('.card-head h2').nth(1)).toContainText('坤為地');
   await jv.getByRole('button', { name: '存到紀錄' }).click();
   await tab(page, 'me');
@@ -1749,12 +1752,15 @@ test('占卜：解惑看到聽到（外應）：老人往東南、卯時邊走�
   await expect(jv.getByRole('combobox', { name: '看到或聽到的動物' }).locator('option')).toHaveCount(8);
   // 鄰夜扣門：酉時先一聲、停一下又五聲 → 一聲乾為上卦、五聲巽為下卦，1＋5＋10＝16 → 四爻動
   await page.clock.setFixedTime(new Date('2026-12-06T18:00:00+08:00'));
+  // 這是另一件事：寫下要問什麼（兩次都沒寫、類型又一樣，會被當成同一件事先提醒）
+  await jv.getByRole('textbox', { name: '想問的事（可不填）' }).fill('晚上有人來敲門，是為了什麼事？');
   await jv.getByRole('combobox', { name: '你注意到的是' }).selectOption('sound');
   await jv.getByRole('spinbutton', { name: '聽到幾聲' }).fill('1');
   await jv.getByRole('spinbutton', { name: '停一下又響了幾聲（沒有就留空）' }).fill('5');
   await jv.getByRole('button', { name: '起卦' }).click();
   await expect(card.locator('.card-head h2')).toContainText('天風姤 → 巽為風');
   await expect(card.locator('.card-head')).toContainText('看到聽到・聽到 1 聲、5 聲');
+  await expect(card).toContainText('你問：晚上有人來敲門，是為了什麼事？');
   await expect(card.locator('ul.reasons li').first()).toContainText('先聽到 1 聲作上卦、再 5 聲作下卦，1＋5＋酉時（10）＝16 取動爻');
   // 聲音是先天起卦：應期只有卦氣的日子，不套成卦之數
   await expect(card.locator('summary', { hasText: '梅花的應期' })).not.toContainText('天內');
@@ -1766,6 +1772,118 @@ test('占卜：解惑看到聽到（外應）：老人往東南、卯時邊走�
   await rec.locator('summary').click();
   await expect(rec.locator('p')).toContainText(/^看到聽到・/);
   expect(urls.filter((u) => !u.startsWith('http://127.0.0.1:4173/'))).toEqual([]);
+});
+
+test('占卜：解惑起卦紀錄（存參數、篩選、重開照現在的規則重算、舊紀錄不能重開）＋24 小時內再問同一件事先提醒「初筮告，再三瀆」；最近起的卦不存問題文字；不連網', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-06T10:00:00+08:00'));
+  await seed(page);
+  // 舊版存的解惑紀錄只有文字（沒有起卦參數）：列得出來、猜得出方法和類型，但不能重開
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('star.v1.history')) {
+      localStorage.setItem('star.v1.history', JSON.stringify([{ id: 'h-0123456789abcdef', type: 'jiehuo', at: '2026-11-20T02:00:00.000Z', title: '感情、婚姻・地水師→地風升', summary: '看到聽到・小凶（剋多無生）。先穩住自己。' }]));
+    }
+  });
+  const urls = [];
+  page.on('request', (r) => urls.push(r.url()));
+  await page.goto('/');
+  await oracle(page, '解惑');
+  const jv = page.locator('#oracle-jiehuo');
+  const byTitle = (t) => jv.locator('section.card').filter({ has: page.getByRole('heading', { name: t, exact: true }) });
+  const ask = jv.getByRole('textbox', { name: '想問的事（可不填）' });
+  // 精確比對：提醒卡的「還是要重新起卦」也含有「起卦」兩個字
+  const cast = jv.getByRole('button', { name: '起卦', exact: true });
+  const logSummary = jv.locator('summary', { hasText: /^起卦紀錄（/ });
+  await expect(logSummary).toHaveText('起卦紀錄（1 筆）');
+  // 10:00 數字 3、8、5：上離下坤、五爻動＝火地晉變天地否，存進紀錄
+  await jv.locator('.seg label', { hasText: '三個數字' }).click();
+  for (const [i, n] of ['3', '8', '5'].entries()) await jv.getByRole('spinbutton', { name: `第 ${i + 1} 個數字` }).fill(n);
+  await ask.fill('要不要接下新的主管職？');
+  await cast.click();
+  await expect(jv.locator('.card-head h2').nth(1)).toHaveText('工作、事業：火地晉 → 天地否');
+  await jv.getByRole('button', { name: '存到紀錄' }).click();
+  await expect(jv.getByRole('button', { name: '已存到紀錄' })).toBeDisabled();
+  await expect(logSummary).toHaveText('起卦紀錄（2 筆）');
+  // 13:20 同一件事換「現在時間」再問（多了空白、少了問號也算同一句）：先提醒，不給新的卦
+  await page.clock.setFixedTime(new Date('2026-12-06T13:20:00+08:00'));
+  await jv.locator('.seg label', { hasText: '現在時間' }).click();
+  await ask.fill('要不要接下 新的主管職');
+  await cast.click();
+  const rep = byTitle('這件事 24 小時內問過了');
+  await expect(rep.locator('.card-head .sub')).toHaveText('3 小時前第一次問');
+  await expect(rep.locator('blockquote.poem')).toHaveText('初筮告，再三瀆，瀆則不告。');
+  await expect(rep).toContainText('出自《周易》蒙卦');
+  await expect(rep.locator('ul.reasons li')).toHaveText('第一次的結果　工作、事業・火地晉→天地否，小凶（三個數字）');
+  await expect(rep).not.toContainText('都沒寫要問什麼');
+  await expect(jv.locator('.hexa')).toHaveCount(0);
+  // 看第一次的完整結果：照存的參數重算同一卦；已經存過，不再給「存到紀錄」
+  await rep.getByRole('button', { name: '看第一次的完整結果' }).click();
+  const first = byTitle('第一次的結果');
+  await expect(first.locator('.card-head .sub')).toHaveText('2026/12/6 10:00・三個數字（3 小時前）');
+  await expect(first).toContainText('都是從起卦那天（12/6）算起');
+  await expect(jv.locator('.card-head h2', { hasText: '工作、事業：' })).toHaveText('工作、事業：火地晉 → 天地否');
+  await expect(jv.getByRole('button', { name: '已存到紀錄' })).toBeDisabled();
+  await expect(jv.getByRole('button', { name: '存到紀錄', exact: true })).toHaveCount(0);
+  // 還是要重新起卦：給新的一卦，最上面標明是第 2 次、參考價值以第一次為準
+  await first.getByRole('button', { name: '還是要重新起卦' }).click();
+  await expect(jv.locator('p.warn', { hasText: '24 小時內第' })).toHaveText('這是 24 小時內第 2 次問這件事。古書說「初筮告，再三瀆，瀆則不告」，參考價值以第一次為準：第一次（3 小時前）是火地晉→天地否，小凶。');
+  await expect(jv.locator('.hexa').first()).toBeVisible();
+  await expect(jv.getByRole('button', { name: '存到紀錄', exact: true })).toBeEnabled();
+  // 第三次：提醒算得出之後又問了幾次
+  await cast.click();
+  await expect(rep.locator('.card-head .sub')).toHaveText('3 小時前第一次問，之後又問了 1 次');
+  // 最近起的卦（認同一件事用）只記參數和問題的雜湊，沒有問題文字；被提醒擋下的那兩次不算
+  const recent = await page.evaluate(() => localStorage.getItem('star.v1.jiehuoRecent'));
+  expect(JSON.parse(recent)).toHaveLength(2);
+  expect(recent).not.toContain('主管');
+  // 起卦紀錄：篩選
+  await logSummary.click();
+  const log = jv.locator('details', { has: page.locator('summary', { hasText: /^起卦紀錄（/ }) });
+  const items = log.locator('.log-item');
+  const old = log.locator('.log-old');
+  await expect(items).toHaveCount(1);
+  await expect(items).toContainText('工作、事業・火地晉→天地否');
+  await expect(items).toContainText('2026/12/6 10:00・三個數字');
+  await expect(items).toContainText('問：要不要接下新的主管職？');
+  await expect(old).toContainText('11/20 10:00（存檔時間）・看到聽到');
+  await expect(old).toContainText('舊版只存了文字，不能重開。');
+  await expect(old.getByRole('button')).toHaveCount(0);
+  await log.getByRole('combobox', { name: '起卦方式（篩選紀錄）' }).selectOption('coins');
+  await expect(log.getByText('這個條件下沒有紀錄，換個期間或類型看看。')).toBeVisible();
+  await log.getByRole('combobox', { name: '起卦方式（篩選紀錄）' }).selectOption('all');
+  await log.getByRole('combobox', { name: '困擾的類型（篩選紀錄）' }).selectOption('love');
+  await expect(items).toHaveCount(0);
+  await expect(old).toHaveCount(1);
+  await log.getByRole('combobox', { name: '期間（篩選紀錄）' }).selectOption('7');
+  await expect(old).toHaveCount(0);
+  await log.getByRole('combobox', { name: '困擾的類型（篩選紀錄）' }).selectOption('work');
+  // 重開：照現在的規則重算那一卦，從起卦那天算應期；已經在紀錄裡，不放「存到紀錄」
+  await items.click();
+  const rec = byTitle('從起卦紀錄打開');
+  await expect(rec.locator('.card-head .sub')).toHaveText('2026/12/6 10:00・三個數字');
+  await expect(rec).not.toContainText('舊版規則');
+  await expect(jv.locator('.card-head h2', { hasText: '工作、事業：' })).toHaveText('工作、事業：火地晉 → 天地否');
+  await expect(jv.getByText('你問：要不要接下新的主管職？')).toBeVisible();
+  await expect(jv.getByRole('button', { name: /存到紀錄/ })).toHaveCount(0);
+  // 梅花卡也列互卦、錯卦、綜卦（換個角度看，不進吉凶）
+  const angles = jv.locator('details', { has: page.locator('summary', { hasText: '換個角度看：互卦、錯卦、綜卦' }) });
+  await angles.locator('summary').click();
+  await expect(angles.locator('li b')).toHaveText([/^水山蹇/, /^水天需/, /^地火明夷/]);
+  // 兩次都沒寫問題：只能照類型當成同一件事，提醒裡講清楚怎麼認的；照提醒寫下另一件事再按起卦，就不會被擋
+  await ask.fill('');
+  await jv.getByRole('combobox', { name: '困擾的類型', exact: true }).selectOption('health');
+  await cast.click();
+  await expect(jv.locator('.card-head h2', { hasText: '健康、壓力、睡不好：' })).toBeVisible();
+  await cast.click();
+  await expect(rep.locator('.card-head .sub')).toHaveText('剛剛第一次問');
+  await expect(rep.locator('p.hint')).toHaveText('這次和第一次都沒寫要問什麼，所以照困擾類型（健康、壓力、睡不好）當成同一件事。問的是另一件事的話，在上面「想問的事」寫下來再按起卦。');
+  await ask.fill('最近睡不好，要不要去看醫生？');
+  await cast.click();
+  await expect(jv.locator('.card-head h2', { hasText: '健康、壓力、睡不好：' })).toBeVisible();
+  await expect(rep).toHaveCount(0);
+  await expect(jv).not.toContainText('undefined');
+  await expect(jv).not.toContainText('[object Object]');
+  expect(urls.filter((u) => !u.startsWith('http://127.0.0.1:4173/'))).toEqual([]);
+  expect(urls.some((u) => decodeURIComponent(u).includes('主管'))).toBe(false);
 });
 
 test('今日：朗讀今天的重點（只用內建語音、可以停止），唸的內容和畫面一致', async ({ page }) => {

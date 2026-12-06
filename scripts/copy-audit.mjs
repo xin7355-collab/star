@@ -130,6 +130,21 @@ async function crawl() {
   await page.locator('#oracle-jiehuo').getByRole('button', { name: '起卦' }).click();
   await page.waitForSelector('#oracle-jiehuo .hexa');
   await take('占卜｜解惑', 'oracle');
+  // 同一件事又問：提醒卡、第一次的結果、看過提醒還是重新起卦，三個畫面的字都抓
+  const jh = page.locator('#oracle-jiehuo');
+  // 精確比對：提醒卡的「還是要重新起卦」也含有「起卦」兩個字
+  const castBtn = jh.getByRole('button', { name: '起卦', exact: true });
+  await castBtn.click();
+  await jh.getByRole('heading', { name: '這件事 24 小時內問過了' }).waitFor();
+  await take('占卜｜解惑｜重複起卦提醒', 'oracle');
+  await jh.getByRole('button', { name: '看第一次的完整結果' }).click();
+  await jh.getByRole('heading', { name: '第一次的結果', exact: true }).waitFor();
+  await take('占卜｜解惑｜第一次的結果', 'oracle');
+  await jh.getByRole('button', { name: '還是要重新起卦' }).click();
+  await jh.locator('p.warn', { hasText: '24 小時內第' }).waitFor();
+  await take('占卜｜解惑｜看過提醒還是重新起卦', 'oracle');
+  // 底下的擲銅錢、看到聽到是抓各種卦的結果卡：每一卦都當成第一次問（清掉「最近起的卦」；提醒上面抓過了）
+  const firstAsk = () => page.evaluate(() => localStorage.removeItem('star.v1.jiehuoRecent'));
   // 擲銅錢：動爻數不同，讀的句子和原文依據都不同（兩個、沒有、三個、乾六爻全動），四種都抓
   await page.locator('#oracle-jiehuo .seg label', { hasText: '擲銅錢' }).click();
   for (const [label, backs, title] of [
@@ -139,26 +154,33 @@ async function crawl() {
     ['六爻全動', [3, 3, 3, 3, 3, 3], '乾為天 → 坤為地'],
   ]) {
     for (const [i, n] of backs.entries()) await page.locator('#oracle-jiehuo .coin-list select').nth(i).selectOption(String(n));
-    await page.locator('#oracle-jiehuo').getByRole('button', { name: '起卦' }).click();
+    await firstAsk();
+    await castBtn.click();
     await page.locator('#oracle-jiehuo .card-head', { hasText: title }).waitFor();
     await take(`占卜｜解惑｜擲銅錢・${label}`, 'oracle');
   }
   // 看到聽到（外應）：後天起卦（人＋方位）有「成卦之數」的應期，先天起卦（聲音）只有卦氣，兩種都抓
-  const jh = page.locator('#oracle-jiehuo');
   await jh.locator('.seg label', { hasText: '看到聽到' }).click();
   await jh.getByRole('combobox', { name: '你注意到的是' }).selectOption('person');
   await jh.getByRole('combobox', { name: '看到的人' }).selectOption('oldMan');
   await jh.getByRole('combobox', { name: '在你的哪個方向' }).selectOption('SE');
   await jh.getByRole('combobox', { name: '起卦時你在做什麼' }).selectOption('walk');
-  await jh.getByRole('button', { name: '起卦' }).click();
+  await firstAsk();
+  await castBtn.click();
   await jh.locator('.card-head', { hasText: '看到聽到・老先生在東南方' }).waitFor();
   await take('占卜｜解惑｜看到聽到・人＋方位', 'oracle');
   await jh.getByRole('combobox', { name: '你注意到的是' }).selectOption('sound');
   await jh.getByRole('spinbutton', { name: '聽到幾聲' }).fill('1');
   await jh.getByRole('spinbutton', { name: '停一下又響了幾聲（沒有就留空）' }).fill('5');
-  await jh.getByRole('button', { name: '起卦' }).click();
+  await firstAsk();
+  await castBtn.click();
   await jh.locator('.card-head', { hasText: '看到聽到・聽到 1 聲、5 聲' }).waitFor();
   await take('占卜｜解惑｜看到聽到・聲音', 'oracle');
+  // 起卦紀錄：存一筆再從清單重開（take 打開過所有摺疊，紀錄這時是打開的，存了就會重畫清單）
+  await jh.getByRole('button', { name: '存到紀錄' }).click();
+  await jh.locator('.log-item').first().click();
+  await jh.getByRole('heading', { name: '從起卦紀錄打開', exact: true }).waitFor();
+  await take('占卜｜解惑｜從起卦紀錄打開', 'oracle');
   await page.locator('#view-oracle .seg label', { hasText: '配對' }).click();
   await page.locator('#oracle-match .seg label', { hasText: '精準' }).click();
   await page.locator('#oracle-match select').nth(1).selectOption(PEOPLE[1].id);

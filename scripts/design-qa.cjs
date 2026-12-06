@@ -38,7 +38,8 @@ const LONG_PEOPLE = [ME, ...Array.from({ length: 49 }, (_, k) => {
   const palm = i === 2 ? { palm: { dominant: 'right', right: { simian: 'half', life: 'double', head: 'fork', start: 'apart', heart: 'long-curve', fate: 'broken', shape: 'long-long', thick: 'thin' }, left: { simian: 'full', life: 'short', fate: 'none', shape: 'square-short', thick: 'thick' } } } : {};
   return { id: `p-${hex(i + 1)}`, name, fullName: '司馬諸葛美玲', bloodType: ['A', 'B', 'O', 'AB'][i % 4], birthOrder: i % 5, gender: i % 2 ? '女' : '男', self: false, createdAt: '2026-11-24T00:00:00.000Z', raw: rawOf(i), ...palm };
 })];
-const TYPES = ['fortune', 'match', 'tarot', 'bazi', 'liunian', 'ziwei', 'maya', 'numerology', 'chenggu'];
+// 解惑放第一個：它的紀錄都分到偶數筆，標題、摘要是沒有空格的長英文，量「起卦紀錄」清單會不會撐出水平捲動
+const TYPES = ['jiehuo', 'fortune', 'match', 'tarot', 'bazi', 'liunian', 'ziwei', 'maya', 'numerology', 'chenggu'];
 const LONG_HISTORY = Array.from({ length: 300 }, (_, i) => ({
   id: `h-${hex(i + 1)}`, type: TYPES[i % TYPES.length], at: new Date(Date.UTC(2026, 10, 24, 12) - i * 3600000).toISOString(), personId: LONG_PEOPLE[i % 50].id,
   title: (i % 2 ? '長標題測試'.repeat(12) : 'LongTitleWithoutSpaces'.repeat(3)).slice(0, 60),
@@ -363,6 +364,15 @@ async function tour(browser, width, prefix, opts) {
   await page.locator('#oracle-jiehuo').getByRole('button', { name: '起卦' }).click();
   await page.waitForSelector('#oracle-jiehuo .hexa');
   files.push(await snap(page, `${prefix}jiehuo`, width));
+  // 同一件事馬上再問：重複起卦提醒（引文、第一次的結果、上下排的兩個按鈕）
+  const jh = page.locator('#oracle-jiehuo');
+  // 精確比對：提醒卡的「還是要重新起卦」也含有「起卦」兩個字
+  const castBtn = jh.getByRole('button', { name: '起卦', exact: true });
+  await castBtn.click();
+  await jh.getByRole('heading', { name: '這件事 24 小時內問過了' }).waitFor();
+  files.push(await snap(page, `${prefix}jiehuo-repeat`, width));
+  // 底下的擲銅錢、看到聽到是量各種卦的結果卡：每一卦都當成第一次問（清掉「最近起的卦」；提醒上面量過了）
+  const firstAsk = () => page.evaluate(() => localStorage.removeItem('star.v1.jiehuoRecent'));
   // 擲銅錢：按一次「手機幫我擲」讓硬幣區有三枚硬幣（亂數暫時固定成背、字、背，每次量到的畫面一樣），
   // 其他五次自己選，起卦後硬幣區、讀哪幾句、六爻一起量
   await page.locator('#oracle-jiehuo .seg label', { hasText: '擲銅錢' }).click();
@@ -371,17 +381,26 @@ async function tour(browser, width, prefix, opts) {
   await page.waitForSelector('#oracle-jiehuo .coin-stage .coin');
   await page.evaluate(() => { delete crypto.getRandomValues; }); // 拿掉自己加的那一層，回到瀏覽器原本的亂數
   for (const [i, n] of [2, 3, 2, 1, 0].entries()) await page.locator('#oracle-jiehuo .coin-list select').nth(i + 1).selectOption(String(n));
-  await page.locator('#oracle-jiehuo').getByRole('button', { name: '起卦' }).click();
+  await firstAsk();
+  await castBtn.click();
   await page.locator('#oracle-jiehuo h3', { hasText: '這一卦讀哪幾句' }).waitFor();
   files.push(await snap(page, `${prefix}jiehuo-coins`, width));
   // 看到聽到：選人＋方位＋動靜（下拉最多的一種），起卦後梅花卡的應期展開一起量
-  const jh = page.locator('#oracle-jiehuo');
   await jh.locator('.seg label', { hasText: '看到聽到' }).click();
   await jh.getByRole('combobox', { name: '你注意到的是' }).selectOption('person');
   await jh.getByRole('combobox', { name: '起卦時你在做什麼' }).selectOption('walk');
-  await jh.getByRole('button', { name: '起卦' }).click();
+  await firstAsk();
+  await castBtn.click();
   await jh.locator('summary', { hasText: '梅花的應期' }).click();
   files.push(await snap(page, `${prefix}jiehuo-omen`, width));
+  // 起卦紀錄：存一筆、期間選「全部」（長內容組有舊版存的長標題紀錄），量三個篩選下拉和整列可以點的紀錄。
+  // snap 打開過所有摺疊，紀錄這時是打開的，存了就會重畫清單
+  await jh.getByRole('button', { name: '存到紀錄' }).click();
+  await jh.getByRole('combobox', { name: '期間（篩選紀錄）' }).selectOption('all');
+  await jh.locator('.log-item').first().waitFor();
+  // 等存檔提示（3.5 秒）消失再量：量的是紀錄清單，不是暫時的提示（提示蓋在畫面最下面，會被當成焦點被蓋住）
+  await page.waitForSelector('#toast', { state: 'hidden' });
+  files.push(await snap(page, `${prefix}jiehuo-log`, width));
   await oracle(page, '配對');
   if (opts.people.length > 2) {
     await page.locator('#oracle-match .seg label', { hasText: '精準' }).click();

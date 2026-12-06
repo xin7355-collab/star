@@ -137,6 +137,8 @@ test('六十四卦：卦名拆得出上下卦，8×8 每個組合剛好一卦、
 test('觀梅占：辰年十二月十七日申時 → 澤火革初爻動，互天風姤、變澤山咸；用離火剋體兌金，但變出艮土生體，先凶後吉', () => {
   const r = castHexagram(2, 3, 1);
   assert.deepEqual([r.base.name, r.hu.name, r.bian.name], ['澤火革', '天風姤', '澤山咸']);
+  // 錯卦陰陽全反、綜卦上下顛倒
+  assert.deepEqual([r.cuo.name, r.zong.name], ['山水蒙', '火風鼎']);
   assert.deepEqual([r.ti.name, r.yong.name, r.relation], ['兌', '離', '用剋體']);
   // 四個階段：用卦離剋體、體互乾比和、用互巽（體剋用）、變出艮土生體
   assert.deepEqual(r.stages.map((s) => `${s.label}${s.trigram.name}${s.relation}`), ['用卦離用剋體', '體互乾比和', '用互巽體剋用', '變卦艮用生體']);

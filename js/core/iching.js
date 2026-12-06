@@ -15,7 +15,7 @@
 
 import { Solar } from '../../vendor/lunar.js';
 import { LINE_POSITION, RELATION, OUTCOME, STAGE_EFFECT, JUDGEMENT, SEASON_NOTE } from './iching-texts.js';
-import { hexagram, linesOf, hexagramOf, flipLines, mutualOf, TRIGRAMS } from './iching-hexagram.js';
+import { hexagram, linesOf, hexagramOf, flipLines, mutualOf, oppositeOf, reversedOf, TRIGRAMS } from './iching-hexagram.js';
 
 const ZHI = '子丑寅卯辰巳午未申酉戌亥';
 const SHENG = { 木: '火', 火: '土', 土: '金', 金: '水', 水: '木' };
@@ -116,6 +116,9 @@ export function castHexagram(upperNum, lowerNum, moving, monthZhi = '') {
     base,
     hu,
     bian: bianHex,
+    // 錯卦、綜卦只是換個角度看，不進體用吉凶（和擲銅錢的卡片一樣列出來）
+    cuo: oppositeOf(lines),
+    zong: reversedOf(lines),
     lines,
     moving,
     ti,
