@@ -75,6 +75,33 @@ function liuyaoTable(ly) {
     h('tbody', {}, rows)));
 }
 
+/** 原神、忌神、仇神現在的狀態：在動的才會起作用（含成了局的），動了但被剋住的另外講 */
+function godsBlock(ly) {
+  const status = (g) => {
+    const parts = [`${g.qin}${g.wx}，${g.why}`];
+    if (g.acting.length) parts.push(`在動：${g.acting.join('、')}`);
+    if (g.down.length) parts.push(`動了但被剋住：${g.down.join('、')}`);
+    if (!g.acting.length && !g.down.length) parts.push('沒有在動，暫時不起作用');
+    return parts.join('；');
+  };
+  return [
+    h('p', { class: 'hint', text: '用神代表你問的事；原神生用神（幫手），忌神剋用神（阻力），仇神生忌神又剋原神（幫倒忙）。只有在動的爻（卦裡會變的動爻，或被當天日子沖起來的暗動）才會去生剋別人。' }),
+    h('ul', { class: 'reasons' },
+      h('li', { class: 'tone-info' }, h('b', { text: '用神　' }), h('span', { text: `${ly.yong.qin}${ly.yong.wx}` })),
+      ly.gods.map((g) => h('li', { class: 'tone-info' }, h('b', { text: `${g.role}　` }), h('span', { text: status(g) })))),
+  ];
+}
+
+/** 八宮資訊（京房）：這一卦在宮裡排第幾、怎麼變出來、六親怎麼配、遊魂歸魂 */
+function palaceBlock(p) {
+  return [
+    h('p', { text: `這一卦屬${p.name}宮（五行${p.wx}），是${p.name}宮八個卦裡的第 ${p.order + 1} 個：${p.orderName}。${p.how}` }),
+    h('ol', { class: 'small palace-seq' }, p.seq.map((s) => h('li', { class: s.current ? 'gold' : null, text: `${s.name}（${s.orderName}）${s.current ? '　← 這一卦' : ''}` }))),
+    h('p', { class: 'hint', text: `世爻在${LINE_NAME[p.shi - 1]}爻（代表你），應爻在${LINE_NAME[p.ying - 1]}爻（代表對方或環境）。六親都拿宮的五行「${p.wx}」當作「我」來配：${p.qinWx.map((x) => `${x.qin}屬${x.wx}`).join('、')}。` }),
+    p.soul ? h('p', { class: 'hint', text: p.soul }) : null,
+  ];
+}
+
 export function mountJiehuo(root, ctx) {
   let topicId = load('jiehuoTopic', 'work');
   if (!TOPICS.some((t) => t.id === topicId)) topicId = 'work';
@@ -343,6 +370,7 @@ export function mountJiehuo(root, ctx) {
       h('ul', { class: 'reasons' },
         h('li', { class: y.j.level === 2 ? 'tone-good' : y.j.level === 0 ? 'tone-bad' : 'tone-info', text: `旺衰：${y.j.notes.join('；')}` }),
         y.change ? h('li', { class: CHANGE_TONE[y.change.type] || 'tone-info', text: `動變：變出${y.change.qin}${y.change.zhi}${y.change.wx}，${y.change.text}` }) : null,
+        ly.sanHe.map((L) => h('li', { class: `tone-${L.tone}`, text: L.text })),
         ly.godNotes.map((n) => h('li', { class: `tone-${n.tone}`, text: n.text })),
         h('li', { class: 'tone-info', text: ly.shiYing }),
         ly.shape ? h('li', { class: 'tone-info', text: ly.shape }) : null),
@@ -353,6 +381,8 @@ export function mountJiehuo(root, ctx) {
         h('b', { text: `${TIMING[c.kind].tag}　` }),
         h('span', { text: c.why }),
         h('div', { class: 'gold small', text: c.dates.length ? `→ ${c.dates.map((d) => d.label).join('、')}` : '→ 30 天內沒有，要看更長的時間' })))),
+      h('details', { class: 'more' }, h('summary', { text: '原神、忌神、仇神' }), godsBlock(ly)),
+      h('details', { class: 'more' }, h('summary', { text: '八宮資訊（京房）' }), palaceBlock(ly.palace)),
       h('details', { class: 'more' }, h('summary', { text: '六爻怎麼看' }),
         h('p', { class: 'hint', text: '六爻用的是同一卦，照京房八宮配上地支（納甲）和六親：父母是文書、房子、長輩；兄弟是同輩、競爭、花錢；子孫是福氣、醫藥、晚輩；妻財是錢和對象；官鬼是工作、壓力、病。依你選的困擾取「用神」，看它在起卦的月份、日子有沒有力，有沒有旬空、月破，動了之後變好還是變壞。應期是它比較可能有消息的日子：近的事看日，遠的事要看月或年。' })),
     );

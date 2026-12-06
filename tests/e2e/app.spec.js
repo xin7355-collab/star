@@ -1659,6 +1659,52 @@ test('占卜：解惑擲銅錢（手機代擲、自己選幾個背面；沒擲�
   expect(urls.filter((u) => !u.startsWith('http://127.0.0.1:4173/'))).toEqual([]);
 });
 
+test('占卜：解惑六爻細看三合局、原神忌神仇神、八宮資訊（震為雷上爻動，問家人）', async ({ page }) => {
+  // 2026-05-14 巳月 10:00：用神子水；戌土（忌神）擲出動爻、午火被日辰沖起暗動，和安靜的寅木成寅午戌火局，
+  // 戌土合進局就不剋子水（貪合忘剋）。單元測試 tests/liuyao-sanhe.test.js 有同一卦的規則細節，這裡看畫面接得上
+  await page.clock.setFixedTime(new Date('2026-05-14T10:00:00+08:00'));
+  await seed(page);
+  const urls = [];
+  page.on('request', (r) => urls.push(r.url()));
+  await page.goto('/');
+  await oracle(page, '解惑');
+  const jv = page.locator('#oracle-jiehuo');
+  await jv.getByRole('combobox', { name: '困擾的類型' }).selectOption('family');
+  await jv.locator('.seg label', { hasText: '擲銅錢' }).click();
+  // 幾個背面 1、2、2、1、2、0（＝7、8、8、7、8、6）
+  for (const [i, n] of [1, 2, 2, 1, 2, 0].entries()) await jv.getByRole('combobox', { name: `第 ${i + 1} 次（${'初二三四五上'[i]}爻）有幾個背面` }).selectOption(String(n));
+  await jv.getByRole('button', { name: '起卦' }).click();
+  const card = jv.locator('section.card').filter({ has: page.getByRole('heading', { name: '六爻細看：事情本身和應期' }) });
+  await expect(card.locator('.card-head')).toContainText('震宮本宮卦');
+  const ju = card.locator('ul.reasons li', { hasText: '寅午戌火局（兩個字在動、一個字安靜）' });
+  await expect(ju).toHaveClass(/tone-good/);
+  // 忌神在動卻沒算成阻力，要講出原因，不然看起來像漏算
+  await expect(ju).toContainText('局裡的上爻妻財戌土本來會剋用神，合進局就不剋了（古書叫「貪合忘剋」）');
+  // 原神、忌神、仇神：收起來，展開才看到；仇神的五行成了局，在動
+  const gods = card.locator('details', { has: page.locator('summary', { hasText: '原神、忌神、仇神' }) });
+  // 用粗體的角色名找那一行（「原神」那行的說明也有「用神」兩個字）
+  const godRow = (role) => gods.locator('li').filter({ has: page.locator('b', { hasText: role }) });
+  await expect(godRow('仇神')).toBeHidden();
+  await gods.locator('summary').click();
+  await expect(godRow('用神')).toHaveText('用神　父母水');
+  await expect(godRow('仇神')).toHaveText('仇神　子孫火，生忌神、剋原神；在動：寅午戌火局');
+  await expect(godRow('原神')).toHaveText('原神　官鬼金，生用神；沒有在動，暫時不起作用');
+  // 八宮資訊：震宮八個卦依序列出，這一卦是第一個；六親怎麼配要講出宮的五行
+  const palace = card.locator('details', { has: page.locator('summary', { hasText: '八宮資訊（京房）' }) });
+  await palace.locator('summary').click();
+  await expect(palace).toContainText('這一卦屬震宮（五行木），是震宮八個卦裡的第 1 個：本宮卦。');
+  const seqItems = palace.locator('ol.palace-seq li');
+  await expect(seqItems).toHaveText(['震為雷', '雷地豫', '雷水解', '雷風恆', '地風升', '水風井', '澤風大過', '澤雷隨'].map((n) => new RegExp(`^${n}（`)));
+  await expect(seqItems.first()).toContainText('← 這一卦');
+  await expect(seqItems.first()).toHaveClass(/gold/);
+  await expect(palace.locator('ol.palace-seq li.gold')).toHaveCount(1);
+  await expect(palace).toContainText('世爻在上爻（代表你），應爻在三爻（代表對方或環境）');
+  await expect(palace).toContainText('父母屬水、兄弟屬木、子孫屬火、妻財屬土、官鬼屬金');
+  await expect(jv).not.toContainText('undefined');
+  await expect(jv).not.toContainText('[object Object]');
+  expect(urls.filter((u) => !u.startsWith('http://127.0.0.1:4173/'))).toEqual([]);
+});
+
 test('今日：朗讀今天的重點（只用內建語音、可以停止），唸的內容和畫面一致', async ({ page }) => {
   // 換成假的語音引擎：記下要唸的句子，不真的出聲；一個內建的台灣語音、一個雲端語音（不能被選到）
   await page.addInitScript(() => {

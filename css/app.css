@@ -926,6 +926,9 @@ table.liuyao tr.yong td:first-child { box-shadow: inset 3px 0 0 var(--gold); }
 .ly-line.moving i { background: var(--gold); }
 .ly-mark { margin-left: 4px; color: var(--gold); font-size: 13px; }
 .ly-sy { color: var(--gold); font-weight: 800; }
+/* 八宮卦序：排第幾個本身就是資訊（第幾世），所以用有編號的清單；這一卦除了金色還加文字箭頭，不只靠顏色分 */
+ol.palace-seq { margin: 6px 0 8px; padding-left: 26px; }
+ol.palace-seq li { padding: 3px 0; }
 .num-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
 .num-row[hidden] { display: none; }
 /* 擲銅錢：三枚硬幣翻著落下（背面填金色、字面描邊，面上另外寫「背」「字」，不只靠顏色分）；
