@@ -9,9 +9,10 @@ import { kuaNumber, flyingStars, monthlyStars, periodOf, personalDirections, wea
 import { liChunYear } from '../js/core/bazi.js';
 import { Solar } from '../vendor/lunar.js';
 import { HEXAGRAMS } from '../js/core/iching-texts.js';
-import { hexagram, castHexagram, castByTime, castByNumbers, trigramsOf } from '../js/core/iching.js';
+import { castHexagram, castByTime, castByNumbers } from '../js/core/iching.js';
+import { hexagram, trigramsOf } from '../js/core/iching-hexagram.js';
 import { buildCareer, NATURES, INDUSTRY } from '../js/core/career.js';
-import { TOPICS, overall } from '../js/core/jiehuo.js';
+import { TOPICS, overall, liuyaoVerdict } from '../js/core/jiehuo.js';
 
 const INPUT = { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
 const TODAY = { y: 2026, m: 11, d: 24 };
@@ -236,13 +237,22 @@ test('解惑：九類困擾都有四個具體步驟；結論把卦象和今年�
   const good = castHexagram(1, 1, 3); // 用乾比和、變兌比和 → 始終皆順
   const bad = castHexagram(1, 5, 5); // 牡丹占 → 凶
   assert.equal(good.verdict.tone, 'good');
-  assert.equal(overall(good, 'good').tone, 'good');
-  assert.equal(overall(bad, 'hard').tone, 'care');
-  assert.equal(overall(bad, 'good').tone, 'mid');
+  assert.equal(overall(good.verdict, 'good').tone, 'good');
+  assert.equal(overall(bad.verdict, 'hard').tone, 'care');
+  assert.equal(overall(bad.verdict, 'good').tone, 'mid');
   // 卦凶、運好：講明是今年運勢在撐，不說「事情可以做」就帶過；先凶後吉配好運：提醒前段會卡
-  assert.match(overall(bad, 'good').text, /^卦象凶，好在今年的運勢撐得住/);
-  assert.match(overall(castHexagram(2, 3, 1), 'good').text, /前段會卡一下/);
-  assert.match(overall(good, 'hard').text, /^卦象吉，但今年整體運勢偏弱/);
+  assert.match(overall(bad.verdict, 'good').text, /^卦象凶，好在今年的運勢撐得住/);
+  assert.match(overall(castHexagram(2, 3, 1).verdict, 'good').text, /前段會卡一下/);
+  assert.match(overall(good.verdict, 'hard').text, /^卦象吉，但今年整體運勢偏弱/);
+});
+
+test('金錢卦的結論看六爻用神：有力無傷吉、一助一傷中平、無力又受傷凶，再和今年運勢一起看', () => {
+  const ly = (tone) => ({ tone, yong: { qin: '官鬼', level: { good: '有力', mid: '一助一傷', care: '無力' }[tone] } });
+  assert.deepEqual(liuyaoVerdict(ly('good')), { tone: 'good', level: '吉', title: '六爻用神官鬼有力' });
+  assert.deepEqual([liuyaoVerdict(ly('mid')).level, liuyaoVerdict(ly('care')).level], ['中平', '凶']);
+  assert.match(overall(liuyaoVerdict(ly('care')), 'good').text, /^卦象凶，好在今年的運勢撐得住/);
+  assert.match(overall(liuyaoVerdict(ly('mid')), 'mid').text, /^卦象中平：事情可以做/);
+  assert.equal(overall(liuyaoVerdict(ly('good')), 'good').tone, 'good');
 });
 
 // ── 工作方向

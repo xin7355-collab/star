@@ -130,6 +130,19 @@ async function crawl() {
   await page.locator('#oracle-jiehuo').getByRole('button', { name: '起卦' }).click();
   await page.waitForSelector('#oracle-jiehuo .hexa');
   await take('占卜｜解惑', 'oracle');
+  // 擲銅錢：動爻數不同，讀的句子和原文依據都不同（兩個、沒有、三個、乾六爻全動），四種都抓
+  await page.locator('#oracle-jiehuo .seg label', { hasText: '擲銅錢' }).click();
+  for (const [label, backs, title] of [
+    ['兩個動爻', [1, 2, 3, 2, 1, 0], '水火既濟 → 風雷益'],
+    ['沒有動爻', [1, 1, 1, 2, 2, 2], '擲銅錢・六爻都沒動'],
+    ['三個動爻', [3, 3, 3, 1, 1, 1], '乾為天 → 天地否'],
+    ['六爻全動', [3, 3, 3, 3, 3, 3], '乾為天 → 坤為地'],
+  ]) {
+    for (const [i, n] of backs.entries()) await page.locator('#oracle-jiehuo .coin-list select').nth(i).selectOption(String(n));
+    await page.locator('#oracle-jiehuo').getByRole('button', { name: '起卦' }).click();
+    await page.locator('#oracle-jiehuo .card-head', { hasText: title }).waitFor();
+    await take(`占卜｜解惑｜擲銅錢・${label}`, 'oracle');
+  }
   await page.locator('#view-oracle .seg label', { hasText: '配對' }).click();
   await page.locator('#oracle-match .seg label', { hasText: '精準' }).click();
   await page.locator('#oracle-match select').nth(1).selectOption(PEOPLE[1].id);

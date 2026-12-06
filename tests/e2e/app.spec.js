@@ -1584,7 +1584,7 @@ test('占卜：解惑（選困擾、起卦、命盤、好日子、具體做法�
   await expect(jv.getByText(/1925 安心專線/)).toBeVisible();
   await expect(jv).not.toContainText('[object Object]');
   // 數字起卦：8、16 都是坤、6 是上爻
-  await jv.locator('.seg label', { hasText: '自己選三個數字' }).click();
+  await jv.locator('.seg label', { hasText: '三個數字' }).click();
   await jv.getByRole('spinbutton', { name: '第 1 個數字' }).fill('8');
   await jv.getByRole('spinbutton', { name: '第 2 個數字' }).fill('16');
   await jv.getByRole('spinbutton', { name: '第 3 個數字' }).fill('6');
@@ -1597,6 +1597,52 @@ test('占卜：解惑（選困擾、起卦、命盤、好日子、具體做法�
   // 問題文字只存在手機：只向自己的網站拿程式檔，網址裡沒有問題內容
   expect(urls.filter((u) => !u.startsWith('http://127.0.0.1:4173/'))).toEqual([]);
   expect(urls.some((u) => decodeURIComponent(u).includes(q))).toBe(false);
+});
+
+test('占卜：解惑擲銅錢（手機代擲、自己選幾個背面；沒擲滿不起卦；兩個動爻讀哪兩爻、以上爻為主；六爻排出兩個動爻；不連網）', async ({ page }) => {
+  await seed(page);
+  const urls = [];
+  page.on('request', (r) => urls.push(r.url()));
+  await page.goto('/');
+  await oracle(page, '解惑');
+  const jv = page.locator('#oracle-jiehuo');
+  await jv.locator('.seg label', { hasText: '擲銅錢' }).click();
+  // 手機代擲：三枚硬幣、填進第 1 次，按鈕換成第 2 次
+  await jv.getByRole('button', { name: '手機幫我擲（第 1 次）' }).click();
+  await expect(jv.locator('.coin-stage .coin')).toHaveCount(3);
+  await expect(jv.getByRole('combobox', { name: '第 1 次（初爻）有幾個背面' })).not.toHaveValue('');
+  await expect(jv.getByRole('button', { name: '手機幫我擲（第 2 次）' })).toBeVisible();
+  // 沒擲滿六次：講還差幾次、哪一次沒結果，不出卦
+  await jv.getByRole('button', { name: '起卦' }).click();
+  await expect(page.locator('#toast')).toContainText('還差 5 次：第 2 次（二爻）還沒有結果');
+  await expect(jv.locator('.hexa')).toHaveCount(0);
+  // 規格書的例子：幾個背面 1、2、3、2、1、0（＝7、8、9、8、7、6）→ 水火既濟三、上爻動，變風雷益
+  for (const [i, n] of [1, 2, 3, 2, 1, 0].entries()) await jv.getByRole('combobox', { name: `第 ${i + 1} 次（${'初二三四五上'[i]}爻）有幾個背面` }).selectOption(String(n));
+  // 手機擲的第 1 次被手動改掉：上面的硬幣區跟著改，不會同一次出現兩個結果
+  await expect(jv.locator('.coin-stage')).toHaveText('第 1 次（初爻）改成自己選的：1 個背面 → 7 少陽（陽爻，不變）');
+  await expect(jv.locator('.coin-stage .coin')).toHaveCount(0);
+  await expect(jv.getByRole('button', { name: '六次都擲好了' })).toBeDisabled();
+  await jv.getByRole('button', { name: '起卦' }).click();
+  await expect(jv.locator('.card-head h2').nth(1)).toContainText('水火既濟 → 風雷益');
+  await expect(jv.locator('.hexa').first().locator('.yao.moving')).toHaveCount(2);
+  await expect(jv.locator('.hexa').nth(1).locator('.yao.flip')).toHaveCount(2);
+  // 金錢卦用不了梅花體用：結論看六爻用神；照考變占讀既濟九三、上六，上六為主
+  await expect(jv.locator('.verdict small').first()).toHaveText('六爻用神');
+  await expect(jv.locator('.verdict b').first()).toHaveText(/^(吉|中平|凶)$/);
+  await expect(jv.getByText('兩個動爻：看本卦這兩爻的爻辭，以上面那一爻為主。')).toBeVisible();
+  await expect(jv.getByText('本卦・既濟九三', { exact: true })).toBeVisible();
+  await expect(jv.getByText('本卦・既濟上六（為主）', { exact: true })).toBeVisible();
+  await expect(jv.getByText(/易學啟蒙・考變占》「二爻變，則以本卦二變爻辭占，仍以上爻為主。」/)).toBeVisible();
+  await expect(jv.locator('table.liuyao .ly-line.moving')).toHaveCount(2);
+  await expect(jv.locator('table.liuyao tbody tr')).toHaveCount(6);
+  await expect(jv).not.toContainText('[object Object]');
+  await expect(jv).not.toContainText('undefined');
+  await jv.getByRole('button', { name: '存到紀錄' }).click();
+  await tab(page, 'me');
+  await page.locator('#view-me summary', { hasText: '查詢紀錄（1）' }).click();
+  await expect(page.locator('#view-me').getByText(/水火既濟→風雷益/)).toBeVisible();
+  // 手機代擲用本機亂數，沒有連到任何外部網站
+  expect(urls.filter((u) => !u.startsWith('http://127.0.0.1:4173/'))).toEqual([]);
 });
 
 test('今日：朗讀今天的重點（只用內建語音、可以停止），唸的內容和畫面一致', async ({ page }) => {

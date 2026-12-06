@@ -4,8 +4,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Solar } from '../vendor/lunar.js';
-import { castHexagram, hexagram } from '../js/core/iching.js';
+import { castHexagram } from '../js/core/iching.js';
 import { analyzeLiuyao, palaceOf, branchesOf, qinOf, ORDER_NAME } from '../js/core/liuyao.js';
+import { hexagram, flipLines } from '../js/core/iching-hexagram.js';
+import { castByCoins } from '../js/core/iching-coins.js';
 
 const linesOf = (hx) => [...hx.lower.lines, ...hx.upper.lines];
 // 2026-11-24 15:00 壬寅日、亥月、旬空辰巳；11-25 癸卯日；11-26 甲辰日、旬空寅卯
@@ -188,3 +190,83 @@ test('健康另外看官鬼（病）與子孫（醫藥）有沒有動', () => {
   assert.ok(hit);
   assert.ok(hit.yong.shi);
 });
+
+// ── 多個動爻（金錢卦）
+const coinsOf = (lines, moving) => lines.map((v, i) => (moving.includes(i + 1) ? (v ? 9 : 6) : (v ? 7 : 8)));
+
+test('金錢卦只有一個動爻時，六爻結果和梅花起出的同一卦一字不差（384 種）', () => {
+  for (let u = 1; u <= 8; u += 1) {
+    for (let l = 1; l <= 8; l += 1) {
+      for (let m = 1; m <= 6; m += 1) {
+        const meihua = castHexagram(u, l, m);
+        const coins = castByCoins(coinsOf(meihua.lines, [m]));
+        assert.deepEqual(coins.movingLines, [m]);
+        assert.deepEqual(analyzeLiuyao(coins, { when: D24, topic: 'work' }), analyzeLiuyao(meihua, { when: D24, topic: 'work' }), `${meihua.base.name}${m}`);
+      }
+    }
+  }
+});
+
+test('多個動爻：每個動爻都排出變爻、靜爻沒有；六爻安靜照樣排盤推應期；六爻全動每爻都變', () => {
+  const c = castByCoins([7, 8, 9, 8, 7, 6]); // 既濟三、上爻動 → 益
+  const r = analyzeLiuyao(c, { when: D24, topic: 'work' });
+  const bian = branchesOf(flipLines(c.lines, c.movingLines));
+  assert.deepEqual(r.rows.filter((x) => x.moving).map((x) => x.pos), [3, 6]);
+  for (const row of r.rows) {
+    assert.equal(Boolean(row.change), row.moving, `${row.pos}`);
+    if (row.change) assert.equal(row.change.zhi, bian[row.pos - 1]);
+  }
+  const still = analyzeLiuyao(castByCoins([7, 7, 7, 8, 8, 8]), { when: D24, topic: 'money' });
+  assert.ok(still.rows.every((x) => !x.moving && !x.change));
+  assert.ok(still.timing.length > 0 && still.verdict);
+  const all = analyzeLiuyao(castByCoins([9, 6, 9, 6, 9, 6]), { when: D24, topic: 'decide' });
+  assert.ok(all.rows.every((x) => x.moving && x.change));
+});
+
+test('伏吟、反吟只在乾震、巽坤互變時出現，一爻變碰不到；戌化丑、丑化戌在納甲裡不會出現', () => {
+  const ZHI = '子丑寅卯辰巳午未申酉戌亥';
+  const chong = (a, b) => (ZHI.indexOf(a) + 6) % 12 === ZHI.indexOf(b);
+  const fu = new Set();
+  const fan = new Set();
+  let xuChou = 0;
+  for (let code = 0; code < 64; code += 1) {
+    const lines = [0, 1, 2, 3, 4, 5].map((i) => (code >> i) & 1);
+    const from = branchesOf(lines);
+    for (let mask = 1; mask < 64; mask += 1) {
+      const moving = [1, 2, 3, 4, 5, 6].filter((p) => (mask >> (p - 1)) & 1);
+      const changed = flipLines(lines, moving);
+      const to = branchesOf(changed);
+      const trig = (ls, p) => palaceOf([...ls.slice(p <= 3 ? 0 : 3, p <= 3 ? 3 : 6), ...ls.slice(p <= 3 ? 0 : 3, p <= 3 ? 3 : 6)]).name;
+      for (const p of moving) {
+        const pair = `${trig(lines, p)}${trig(changed, p)}`;
+        if (from[p - 1] === to[p - 1]) fu.add(pair);
+        if (chong(from[p - 1], to[p - 1])) fan.add(pair);
+        if (`${from[p - 1]}${to[p - 1]}` === '戌丑' || `${from[p - 1]}${to[p - 1]}` === '丑戌') xuChou += 1;
+        assert.ok(moving.length > 1 || (from[p - 1] !== to[p - 1] && !chong(from[p - 1], to[p - 1])), '一爻變不會伏吟反吟');
+      }
+    }
+  }
+  assert.deepEqual([...fu].sort(), ['乾震', '震乾'].sort());
+  assert.deepEqual([...fan].sort(), ['坤巽', '巽坤'].sort());
+  assert.equal(xuChou, 0);
+});
+
+test('伏吟、反吟的判讀：反吟又回頭剋的動爻不能去生剋別人；用神伏吟、反吟算受傷', () => {
+  // 坤為地二、三爻動 → 地風升：巳化亥、卯化酉都是反吟兼回頭剋
+  const kun = analyzeLiuyao(castByCoins([8, 6, 6, 8, 8, 8]), { when: D24, topic: 'decide' });
+  for (const pos of [2, 3]) {
+    const row = kun.rows[pos - 1];
+    assert.equal(row.change.type, '反吟', `${pos}`);
+    assert.equal(row.change.backKe, true);
+    assert.match(row.change.text, /反反覆覆.*回頭剋/);
+  }
+  assert.ok(!kun.rows[0].j.notes.some((n) => n.startsWith('動爻生扶')), '巳火回頭剋，不去生初爻未土');
+  assert.ok(!kun.rows[3].j.notes.some((n) => n.startsWith('動爻剋制')), '卯木回頭剋，不去剋四爻丑土');
+  // 乾為天二、三爻動 → 天雷無妄：寅化寅、辰化辰是伏吟；問錢的用神妻財寅木伏吟，算進受傷
+  const qian = analyzeLiuyao(castByCoins([7, 9, 9, 7, 7, 7]), { when: D24, topic: 'money' });
+  assert.deepEqual(qian.rows.filter((x) => x.moving).map((x) => x.change.type), ['伏吟', '伏吟']);
+  assert.match(qian.rows[1].change.text, /原地打轉/);
+  assert.equal(qian.yong.zhi, '寅');
+  assert.ok(qian.bad.includes('伏吟'));
+});
+

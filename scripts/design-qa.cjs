@@ -363,6 +363,17 @@ async function tour(browser, width, prefix, opts) {
   await page.locator('#oracle-jiehuo').getByRole('button', { name: '起卦' }).click();
   await page.waitForSelector('#oracle-jiehuo .hexa');
   files.push(await snap(page, `${prefix}jiehuo`, width));
+  // 擲銅錢：按一次「手機幫我擲」讓硬幣區有三枚硬幣（亂數暫時固定成背、字、背，每次量到的畫面一樣），
+  // 其他五次自己選，起卦後硬幣區、讀哪幾句、六爻一起量
+  await page.locator('#oracle-jiehuo .seg label', { hasText: '擲銅錢' }).click();
+  await page.evaluate(() => { crypto.getRandomValues = (a) => { a.set([1, 0, 1].slice(0, a.length)); return a; }; });
+  await page.locator('#oracle-jiehuo').getByRole('button', { name: '手機幫我擲（第 1 次）' }).click();
+  await page.waitForSelector('#oracle-jiehuo .coin-stage .coin');
+  await page.evaluate(() => { delete crypto.getRandomValues; }); // 拿掉自己加的那一層，回到瀏覽器原本的亂數
+  for (const [i, n] of [2, 3, 2, 1, 0].entries()) await page.locator('#oracle-jiehuo .coin-list select').nth(i + 1).selectOption(String(n));
+  await page.locator('#oracle-jiehuo').getByRole('button', { name: '起卦' }).click();
+  await page.locator('#oracle-jiehuo h3', { hasText: '這一卦讀哪幾句' }).waitFor();
+  files.push(await snap(page, `${prefix}jiehuo-coins`, width));
   await oracle(page, '配對');
   if (opts.people.length > 2) {
     await page.locator('#oracle-match .seg label', { hasText: '精準' }).click();

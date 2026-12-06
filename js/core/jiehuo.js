@@ -87,10 +87,18 @@ export const TOPICS = [
 ];
 
 const TONE_RANK = { good: 2, mid: 1, care: 0 };
+const LIUYAO_LEVEL = { good: '吉', mid: '中平', care: '凶' };
 
-/** 把卦象（梅花總斷）和今年的整體運勢合成一句白話結論；卦凶運好、卦好運弱時講清楚是哪一邊在撐 */
-export function overall(cast, yearTone = 'mid') {
-  const v = cast.verdict;
+/**
+ * 金錢卦的卦象結論：擲銅錢常有好幾個動爻，用不了梅花的體用（體用要剛好一個動爻），
+ * 改看六爻用神有沒有力、有沒有受傷（analyzeLiuyao 的 tone）。形狀和梅花總斷一樣，overall 兩種都能用。
+ */
+export function liuyaoVerdict(ly) {
+  return { tone: ly.tone, level: LIUYAO_LEVEL[ly.tone], title: `六爻用神${ly.yong.qin}${ly.yong.level}` };
+}
+
+/** 把卦象結論（梅花總斷或六爻用神）和今年的整體運勢合成一句白話結論；卦凶運好、卦好運弱時講清楚是哪一邊在撐 */
+export function overall(v, yearTone = 'mid') {
   const both = TONE_RANK[v.tone] + (yearTone === 'good' ? 2 : yearTone === 'hard' ? 0 : 1);
   if (both >= 3) {
     return { tone: 'good', text: v.tone === 'good' ? `卦象${v.level}、今年的運勢也幫你：放心往前，把握接下來幾週。` : `卦象${v.level}、今年的運勢也幫你：前段會卡一下，撐過去就順。` };

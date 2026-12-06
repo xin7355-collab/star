@@ -928,6 +928,26 @@ table.liuyao tr.yong td:first-child { box-shadow: inset 3px 0 0 var(--gold); }
 .ly-sy { color: var(--gold); font-weight: 800; }
 .num-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
 .num-row[hidden] { display: none; }
+/* 擲銅錢：三枚硬幣翻著落下（背面填金色、字面描邊，面上另外寫「背」「字」，不只靠顏色分）；
+   六列由第 1 次（初爻）往下，每列「第幾次｜幾個背面｜這一爻」。320 寬時中間的下拉選單自己縮。 */
+.coin-box[hidden] { display: none; }
+.coin-stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 96px; margin: 8px 0 0; text-align: center; }
+.coin-stage p { margin: 0; }
+.coins { display: flex; gap: 14px; }
+.coin { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; border: 3px solid var(--gold); background: var(--card-2); color: var(--text); font-size: 18px; font-weight: 800; animation: coin-toss 0.8s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 90ms); }
+.coin.back { background: var(--gold); color: var(--on-accent); }
+@keyframes coin-toss {
+  0% { transform: translateY(-30px) rotateX(0deg); opacity: 0; }
+  15% { opacity: 1; }
+  70% { transform: translateY(3px) rotateX(1080deg); }
+  85% { transform: translateY(-3px) rotateX(1080deg); }
+  100% { transform: translateY(0) rotateX(1080deg); opacity: 1; }
+}
+.coin-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.coin-row { display: grid; grid-template-columns: auto minmax(0, 1fr) 48px; align-items: center; gap: 8px; }
+.coin-no { display: flex; flex-direction: column; line-height: 1.25; font-size: 14px; }
+.coin-no small { color: var(--muted); font-size: 12px; }
+.coin-glyph { display: flex; align-items: center; gap: 2px; }
 
 /* 十神關係圖（js/ui/shishen-chart.js）：中間是你（日主），四周五類字，箭頭標生剋。
    viewBox 348 寬，字 16.5～18：320 寬的手機卡片內（約 256px）最小約 12px；喜用、忌神除了框線顏色，方框裡也寫字（不只靠顏色）。 */

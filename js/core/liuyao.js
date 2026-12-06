@@ -1,4 +1,4 @@
-// 六爻納甲（解惑的第二種看法）：用梅花起出的同一卦（時間或數字起卦，一個動爻），
+// 六爻納甲（解惑的第二種看法）：用梅花起出的同一卦（時間或數字起卦，一個動爻），或金錢卦（零到六個動爻），
 // 照京房八宮納甲排出世應、六親、六神，依困擾的類型取「用神」，再用起卦時的月建、日辰看它有沒有力、
 // 有沒有旬空月破、動了之後變好變壞，最後推「應期」——接下來哪幾天比較可能有消息。
 // ・梅花看體用大勢，六爻看「你問的那件事」本身。台灣常見的時間起卦六爻也是這樣用同一卦。
@@ -7,11 +7,15 @@
 // ・納甲、六神、世應、旺衰與用神取捨、應期的條目參考 taibu packages/core（MIT，見 NOTICE.md），
 //   並對照《增刪卜易》《卜筮正宗》；文字是自己寫的白話。
 // ・刻意只做各派一致的部分：日辰的長生、帝旺、墓、絕只在古書明講的情況下才論（本爻有沒有氣）。
-//   化進退用《增刪卜易》的配對；戌化丑、丑化戌各書說法不同，但一爻變時不會出現（測試窮舉過），不影響。
+//   化進退用《增刪卜易》的配對；戌化丑、丑化戌各書說法不同，但納甲裡戌只在外卦、外卦的丑只在四爻（坤），
+//   兩者不會在同一爻互變，不管幾個動爻都碰不到（測試窮舉過 64 卦的所有動爻組合），不影響。
+// ・多個動爻（金錢卦）時，動爻變出同一個地支是伏吟、變出相沖的地支是反吟（只在乾震、巽坤互變時出現），
+//   一爻變不會發生。
 // ・所有計算都在手機上，不送出任何資料。
 
 import { Solar } from '../../vendor/lunar.js';
-import { TRIGRAMS, seasonOf } from './iching.js';
+import { TRIGRAMS, trigramOf, flipLines } from './iching-hexagram.js';
+import { seasonOf } from './iching.js';
 import { addDays } from './date.js';
 
 const ZHI = '子丑寅卯辰巳午未申酉戌亥';
@@ -34,7 +38,7 @@ const SHEN_START = { 甲: 0, 乙: 0, 丙: 1, 丁: 1, 戊: 2, 己: 3, 庚: 4, 辛
 // 世、應在第幾爻：本宮、一世～五世、遊魂、歸魂
 const SHI_YING = [[6, 3], [1, 4], [2, 5], [3, 6], [4, 1], [5, 2], [4, 1], [3, 6]];
 export const ORDER_NAME = ['本宮卦', '一世卦', '二世卦', '三世卦', '四世卦', '五世卦', '遊魂卦', '歸魂卦'];
-// 化進神；反過來就是化退神（戌丑一組各書不同，一爻變碰不到，所以不列）
+// 化進神；反過來就是化退神（戌丑一組各書不同，納甲裡碰不到，所以不列）
 const JIN = { 亥: '子', 寅: '卯', 巳: '午', 申: '酉', 丑: '辰', 辰: '未', 未: '戌' };
 const TUI = Object.fromEntries(Object.entries(JIN).map(([a, b]) => [b, a]));
 // 十二長生只用到長生、帝旺、墓、絕；卜筮的土跟著水（長生在申、墓在辰）
@@ -44,8 +48,6 @@ function stageOf(wx, zhi) {
   return { 0: '長生', 4: '帝旺', 8: '墓', 9: '絕' }[k] || '';
 }
 const muOf = (wx) => ZHI[(ZHI.indexOf(CHANG_SHENG[wx]) + 8) % 12];
-
-const BY_LINES = new Map(TRIGRAMS.map((t) => [t.lines.join(''), t]));
 
 // 八宮：每宮八個卦，order 0～7
 const PALACES = new Map();
@@ -70,9 +72,7 @@ export function palaceOf(lines) {
 
 /** 六爻由初爻到上爻的地支 */
 export function branchesOf(lines) {
-  const lower = BY_LINES.get(lines.slice(0, 3).join('')).name;
-  const upper = BY_LINES.get(lines.slice(3, 6).join('')).name;
-  return [...NAJIA[lower][0], ...NAJIA[upper][1]];
+  return [...NAJIA[trigramOf(lines.slice(0, 3)).name][0], ...NAJIA[trigramOf(lines.slice(3, 6)).name][1]];
 }
 
 /** 六親：以宮的五行為「我」 */
@@ -190,7 +190,8 @@ function judge(zhi, wx, t, { moving = false, support = [], harm = [], backKe = f
 
 /**
  * 動爻變出的爻：伏吟／反吟 → 化進／化退 → 回頭剋 → 回頭生（兼墓絕時看本爻有沒有氣）→ 化墓、化絕 → 化空。
- * 一爻變只會出現在初、二、三或四、五、上其中一個位置；伏吟、反吟在單爻變時不會發生，所以不論。
+ * 伏吟（變出同一個地支：原地打轉）、反吟（變出相沖的地支：反反覆覆）要兩個以上的爻一起動才會出現（金錢卦）。
+ * 反吟常同時是回頭剋（午化子、卯化酉、巳化亥）：類型記反吟，回頭剋照樣在旺衰裡扣分、照樣不能去生剋別人。
  */
 function changeOf(row, t) {
   const { zhi, wx } = row;
@@ -198,15 +199,20 @@ function changeOf(row, t) {
   const toWx = ZHI_WX[to];
   const mu = muOf(wx) === to;
   const jue = stageOf(wx, to) === '絕';
+  const backKe = KE[toWx] === wx;
   let type = '';
-  if (JIN[zhi] === to) type = '化進';
+  if (to === zhi) type = '伏吟';
+  else if (CHONG[zhi] === to) type = '反吟';
+  else if (JIN[zhi] === to) type = '化進';
   else if (TUI[zhi] === to) type = '化退';
-  else if (KE[toWx] === wx) type = '回頭剋';
+  else if (backKe) type = '回頭剋';
   else if (SHENG[toWx] === wx) type = (mu || jue) && !row.j.rooted ? (mu ? '化墓' : '化絕') : '回頭生';
   else if (mu) type = '化墓';
   else if (jue) type = '化絕';
   else if (t.kong.includes(to)) type = '化空';
   const TEXT = {
+    伏吟: '伏吟：變了還是同一個地支，事情原地打轉、心裡鬱悶，想動動不了',
+    反吟: `反吟：變出相沖的地支，事情反反覆覆、得而復失${backKe ? '；又是回頭剋，變化對這件事不利' : ''}`,
     化進: '化進神：往前推進，越來越好',
     化退: '化退神：會退縮、後勁不足',
     回頭剋: '回頭剋：變出來的反過來剋自己，變化對這件事不利',
@@ -219,7 +225,7 @@ function changeOf(row, t) {
     type !== '化空' && t.kong.includes(to) ? '變出的爻旬空，出空才應' : '',
     CHONG[to] === t.monthZhi ? '變出的爻逢月破' : '',
   ].filter(Boolean);
-  return { type, text: [TEXT[type] || '變化平順', ...extra].join('；') };
+  return { type, backKe, text: [TEXT[type] || '變化平順', ...extra].join('；') };
 }
 
 const TARGET = {
@@ -352,7 +358,9 @@ export function analyzeLiuyao(cast, { when, topic, gender = null }) {
   const palace = PALACES.get(cast.lines.join(''));
   const [shiPos, yingPos] = SHI_YING[palace.order];
   const zhis = branchesOf(cast.lines);
-  const changedLines = cast.lines.map((v, i) => (i === cast.moving - 1 ? 1 - v : v));
+  // 梅花起卦只有一個動爻（moving）；金錢卦是零到六個（movingLines）
+  const movingSet = new Set(cast.movingLines || [cast.moving]);
+  const changedLines = flipLines(cast.lines, movingSet);
   const bianZhis = branchesOf(changedLines);
   const start = SHEN_START[t.dayGan];
 
@@ -360,7 +368,7 @@ export function analyzeLiuyao(cast, { when, topic, gender = null }) {
   const rows = zhis.map((zhi, i) => {
     const pos = i + 1;
     const wx = ZHI_WX[zhi];
-    const moving = pos === cast.moving;
+    const moving = movingSet.has(pos);
     const row = {
       pos, zhi, wx, yang: cast.lines[i] === 1, moving, qin: qinOf(palace.wx, wx), shen: SHEN[(start + i) % 6],
       shi: pos === shiPos, ying: pos === yingPos,
@@ -376,7 +384,7 @@ export function analyzeLiuyao(cast, { when, topic, gender = null }) {
   // 本身無力又被月日剋、或化退、化墓、化絕、變出的爻逢月破的，也生剋不了別人
   const movers = rows.filter((r) => {
     if (!(r.moving || r.j.anDong) || r.j.po) return false;
-    if (r.change && r.change.type === '回頭剋') return false;
+    if (r.change && r.change.backKe) return false;
     if (r.j.level > 0) return true;
     return !(r.j.hurt || (r.change && (['化退', '化墓', '化絕'].includes(r.change.type) || CHONG[r.change.zhi] === t.monthZhi)));
   });
@@ -462,7 +470,7 @@ export function analyzeLiuyao(cast, { when, topic, gender = null }) {
   const bad = [
     yong.j.po ? '月破' : '',
     yong.j.kong === 'zhen' ? '真空' : '',
-    yong.change && ['回頭剋', '化退', '化墓', '化絕'].includes(yong.change.type) ? yong.change.type : '',
+    yong.change && ['回頭剋', '化退', '化墓', '化絕', '伏吟', '反吟'].includes(yong.change.type) ? yong.change.type : '',
     yong.j.mu ? '入日墓' : '',
     jiMoving.length && !yuanMoving.length ? '忌神發動' : '',
     yong.hard ? '伏藏難出' : '',

@@ -13,44 +13,14 @@
 //   但變出艮土生體（「幸變艮土，兌金得生」），先凶後吉——女子傷股而不至凶危，和本程式一致（見測試）。
 
 import { Solar } from '../../vendor/lunar.js';
-import { HEXAGRAMS, LINE_POSITION, RELATION, OUTCOME, STAGE_EFFECT, JUDGEMENT, SEASON_NOTE } from './iching-texts.js';
+import { LINE_POSITION, RELATION, OUTCOME, STAGE_EFFECT, JUDGEMENT, SEASON_NOTE } from './iching-texts.js';
+import { hexagram, linesOf, hexagramOf, flipLines, mutualOf } from './iching-hexagram.js';
 
-// 先天八卦數：乾 1 兌 2 離 3 震 4 巽 5 坎 6 艮 7 坤 8；爻由下往上，1＝陽爻、0＝陰爻
-export const TRIGRAMS = [
-  { num: 1, name: '乾', image: '天', lines: [1, 1, 1], wx: '金', nature: '剛健' },
-  { num: 2, name: '兌', image: '澤', lines: [1, 1, 0], wx: '金', nature: '喜悅' },
-  { num: 3, name: '離', image: '火', lines: [1, 0, 1], wx: '火', nature: '光明' },
-  { num: 4, name: '震', image: '雷', lines: [1, 0, 0], wx: '木', nature: '行動' },
-  { num: 5, name: '巽', image: '風', lines: [0, 1, 1], wx: '木', nature: '順入' },
-  { num: 6, name: '坎', image: '水', lines: [0, 1, 0], wx: '水', nature: '險難' },
-  { num: 7, name: '艮', image: '山', lines: [0, 0, 1], wx: '土', nature: '停止' },
-  { num: 8, name: '坤', image: '地', lines: [0, 0, 0], wx: '土', nature: '包容' },
-];
-const BY_IMAGE = Object.fromEntries(TRIGRAMS.map((t) => [t.image, t]));
-const BY_LINES = Object.fromEntries(TRIGRAMS.map((t) => [t.lines.join(''), t]));
 const ZHI = '子丑寅卯辰巳午未申酉戌亥';
 const SHENG = { 木: '火', 火: '土', 土: '金', 金: '水', 水: '木' };
 const KE = { 木: '土', 土: '水', 水: '火', 火: '金', 金: '木' };
 // 月支的五行（月令）：寅卯木、巳午火、申酉金、亥子水、辰戌丑未土
 const MONTH_WX = { 寅: '木', 卯: '木', 巳: '火', 午: '火', 申: '金', 酉: '金', 亥: '水', 子: '水', 辰: '土', 戌: '土', 丑: '土', 未: '土' };
-
-/** 卦名拆成上下卦：「水雷屯」→ 坎上震下；「乾為天」→ 乾上乾下 */
-export function trigramsOf(name) {
-  if (name[1] === '為') {
-    const t = BY_IMAGE[name[2]];
-    return { upper: t, lower: t };
-  }
-  return { upper: BY_IMAGE[name[0]], lower: BY_IMAGE[name[1]] };
-}
-
-const TABLE = new Map(HEXAGRAMS.map(([num, name, tone, now, advice]) => {
-  const { upper, lower } = trigramsOf(name);
-  return [`${upper.num}-${lower.num}`, { num, name, tone, now, advice, upper, lower }];
-}));
-
-export function hexagram(upperNum, lowerNum) {
-  return TABLE.get(`${upperNum}-${lowerNum}`);
-}
 
 const mod = (n, m) => ((n % m) + m) % m || m;
 
@@ -102,13 +72,10 @@ const PHASE_WORD = (goods) => (goods.every(Boolean) ? '順' : goods.some(Boolean
  */
 export function castHexagram(upperNum, lowerNum, moving, monthZhi = '') {
   const base = hexagram(upperNum, lowerNum);
-  const lines = [...base.lower.lines, ...base.upper.lines];
-  const changed = lines.map((v, i) => (i === moving - 1 ? 1 - v : v));
-  const huFrom = lines.every((v) => v === lines[0]) ? changed : lines;
-  const huLower = BY_LINES[huFrom.slice(1, 4).join('')];
-  const huUpper = BY_LINES[huFrom.slice(2, 5).join('')];
-  const bianLower = BY_LINES[changed.slice(0, 3).join('')];
-  const bianUpper = BY_LINES[changed.slice(3, 6).join('')];
+  const lines = linesOf(base);
+  const changed = flipLines(lines, [moving]);
+  const hu = mutualOf(lines.every((v) => v === lines[0]) ? changed : lines);
+  const bianHex = hexagramOf(changed);
   const tiIsUpper = moving <= 3;
   const ti = tiIsUpper ? base.upper : base.lower;
   const yong = tiIsUpper ? base.lower : base.upper;
@@ -118,9 +85,9 @@ export function castHexagram(upperNum, lowerNum, moving, monthZhi = '') {
   };
   const stages = [
     stage('use', '用卦', '前段', yong),
-    stage('tiHu', '體互', '中段', tiIsUpper ? huUpper : huLower),
-    stage('yongHu', '用互', '中段', tiIsUpper ? huLower : huUpper),
-    stage('bian', '變卦', '後段', tiIsUpper ? bianLower : bianUpper),
+    stage('tiHu', '體互', '中段', tiIsUpper ? hu.upper : hu.lower),
+    stage('yongHu', '用互', '中段', tiIsUpper ? hu.lower : hu.upper),
+    stage('bian', '變卦', '後段', tiIsUpper ? bianHex.lower : bianHex.upper),
   ];
   const key = judge(stages);
   const j = JUDGEMENT[key];
@@ -139,7 +106,6 @@ export function castHexagram(upperNum, lowerNum, moving, monthZhi = '') {
   }
   // 卦義衝突：總斷只看體用生剋，但本卦、變卦的卦義都偏向另一邊時（384 種結果裡約 21 種），提醒使用者打折看。
   // 《梅花易數》書中卦例遇到這種情況，常改看卦名或爻辭判斷（例如「群陰剝陽」），這裡不改總斷，只把衝突講出來。
-  const bianHex = hexagram(bianUpper.num, bianLower.num);
   const hexTones = [base.tone, bianHex.tone];
   let toneConflict = null;
   if (j.tone === 'good' && hexTones.every((t) => t === 'care')) toneConflict = '提醒：體用生剋判吉，但本卦和變卦的卦義都偏向要小心。古書遇到這種情況常改看卦名、爻辭，所以這次的吉要打折看，別掉以輕心。';
@@ -147,7 +113,7 @@ export function castHexagram(upperNum, lowerNum, moving, monthZhi = '') {
   return {
     toneConflict,
     base,
-    hu: hexagram(huUpper.num, huLower.num),
+    hu,
     bian: bianHex,
     lines,
     moving,
