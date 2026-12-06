@@ -3,10 +3,10 @@
 //   等於只看有幾個背面：0 個是 6、1 個是 7、2 個是 8、3 個是 9。常有人引作《火珠林》「一背為單、二背為拆、
 //   三背為重、三字為交」，但維基文庫的《火珠林》全文找不到這句，所以畫面上不標出處。
 // ・每一爻會動的機率是 1/4：六爻都不動約 17.8%、剛好一個動爻約 35.6%、兩個以上約 46.6%。多動爻很常見，
-//   不能套梅花的體用（體用要剛好一個動爻），改用《易學啟蒙・考變占》決定讀哪幾句（iching-hexagram.js），六爻另外細看。
+//   不能套梅花的體用（體用要剛好一個動爻），改用《易學啟蒙・考變占》決定讀哪幾句（iching-interpret.js 配上原文與白話），六爻另外細看。
 // ・手機代擲用 crypto.getRandomValues，每個位元組只取最低位：256 是偶數，正反面剛好各半、沒有偏差；不用 Math.random。
 
-import { hexagramOf, flipLines, mutualOf, oppositeOf, reversedOf, readingPlan } from './iching-hexagram.js';
+import { hexagramOf, flipLines, mutualOf, oppositeOf, reversedOf } from './iching-hexagram.js';
 
 export const VALUES = {
   6: { name: '老陰', yang: 0, moving: true, mark: '×' },
@@ -57,6 +57,5 @@ export function castByCoins(values) {
     hu: mutualOf(lines),
     cuo: oppositeOf(lines),
     zong: reversedOf(lines),
-    plan: readingPlan(lines, movingLines),
   };
 }

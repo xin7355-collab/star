@@ -1572,6 +1572,12 @@ test('占卜：解惑（選困擾、起卦、命盤、好日子、具體做法�
   await expect(jv.locator('.hexa').nth(1).locator('.yao.flip')).toHaveCount(1); // 變卦裡變過來的那一爻會翻轉
   // 梅花總斷：用卦、互卦、變卦一起看
   await expect(jv.locator('.verdict small')).toHaveText(/^(互變俱生|互變俱剋|剋多無生|先吉後凶|先凶後吉|始終皆順|始終不利)$/);
+  // 梅花一個動爻：《周易》原文收在展開裡，讀本卦動的那一爻（原文、白話、小象）
+  const zhouyi = jv.locator('details', { has: page.locator('summary', { hasText: /^《周易》原文：/ }) });
+  await zhouyi.locator('summary').first().click();
+  await expect(zhouyi.locator('blockquote.poem')).toHaveCount(1);
+  await expect(zhouyi.locator('blockquote.poem')).toHaveText(/[。！？]$/);
+  await expect(zhouyi.getByText(/一爻變，則以本卦變爻辭占/)).toBeVisible();
   // 六爻：同一卦排出六行；問健康看世爻，用神那一行有底色、標著「世」
   await expect(jv.getByRole('heading', { name: '六爻細看：事情本身和應期' })).toBeVisible();
   await expect(jv.locator('table.liuyao tbody tr')).toHaveCount(6);
@@ -1633,6 +1639,14 @@ test('占卜：解惑擲銅錢（手機代擲、自己選幾個背面；沒擲�
   await expect(jv.getByText('本卦・既濟九三', { exact: true })).toBeVisible();
   await expect(jv.getByText('本卦・既濟上六（為主）', { exact: true })).toBeVisible();
   await expect(jv.getByText(/易學啟蒙・考變占》「二爻變，則以本卦二變爻辭占，仍以上爻為主。」/)).toBeVisible();
+  // 每一句附《周易》原文（引文框）和白話；小象收在「古人怎麼解釋」裡，展開才看到
+  await expect(jv.locator('blockquote.poem', { hasText: '高宗伐鬼方，三年克之，小人勿用。' })).toBeVisible();
+  await expect(jv.locator('blockquote.poem', { hasText: '濡其首，厲。' })).toBeVisible();
+  await expect(jv.getByText('頭都沾溼了，有危險：過頭了，要趕快收手。', { exact: true })).toBeVisible();
+  const smallImage = jv.locator('p', { hasText: '濡其首厲，何可久也。' });
+  await expect(smallImage).toBeHidden();
+  await jv.locator('summary', { hasText: '古人怎麼解釋（小象）' }).nth(1).click();
+  await expect(smallImage).toBeVisible();
   await expect(jv.locator('table.liuyao .ly-line.moving')).toHaveCount(2);
   await expect(jv.locator('table.liuyao tbody tr')).toHaveCount(6);
   await expect(jv).not.toContainText('[object Object]');

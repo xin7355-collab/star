@@ -3,6 +3,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { VALUES, valueOfCoins, valueOfBacks, tossCoins, castByCoins } from '../js/core/iching-coins.js';
+import { readingPlan } from '../js/core/iching-hexagram.js';
+
+// 擲出來的卦照考變占讀哪幾句（畫面由 iching-interpret.js 用同一個 readingPlan 算）
+const planOf = (c) => readingPlan(c.lines, c.movingLines);
 
 test('三枚銅錢：背面算 3、字面算 2 → 幾個背面就是 6 加幾（0 背老陰、1 背少陽、2 背少陰、3 背老陽）', () => {
   for (let mask = 0; mask < 8; mask += 1) {
@@ -52,17 +56,17 @@ test('六次排成一卦：規格書例子 7、8、9、8、7、6 → 既濟三�
   assert.deepEqual(c.lines, [1, 0, 1, 0, 1, 0]);
   assert.deepEqual(c.movingLines, [3, 6]);
   assert.deepEqual([c.base.name, c.bian.name, c.hu.name, c.cuo.name, c.zong.name], ['水火既濟', '風雷益', '火水未濟', '火水未濟', '火水未濟']);
-  assert.deepEqual(c.plan.read.map((x) => `${x.title}${x.main ? '*' : ''}`), ['既濟九三', '既濟上六*']);
+  assert.deepEqual(planOf(c).read.map((x) => `${x.title}${x.main ? '*' : ''}`), ['既濟九三', '既濟上六*']);
   assert.match(c.basis, /7、8、9、8、7、6/);
 });
 
 test('六爻安靜、六爻全動、字串輸入', () => {
   const still = castByCoins([7, 7, 7, 8, 8, 8]);
-  assert.deepEqual([still.base.name, still.bian.name, still.movingLines.length, still.plan.count], ['地天泰', '地天泰', 0, 0]);
+  assert.deepEqual([still.base.name, still.bian.name, still.movingLines.length, planOf(still).count], ['地天泰', '地天泰', 0, 0]);
   const all = castByCoins(['9', '9', '9', '9', '9', '9']);
   assert.deepEqual([all.base.name, all.bian.name], ['乾為天', '坤為地']);
   assert.deepEqual(all.values, [9, 9, 9, 9, 9, 9]);
-  assert.equal(all.plan.read[0].title, '乾用九');
+  assert.equal(planOf(all).read[0].title, '乾用九');
 });
 
 test('不合法：不是六次、出現 6～9 以外的數、空白、不是陣列，都擋下來並說明怎麼填', () => {

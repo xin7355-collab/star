@@ -200,7 +200,8 @@ export function mountJiehuo(root, ctx) {
     castBtn.disabled = true;
     castBtn.textContent = '起卦中…';
     try {
-      const [I, L, T] = await Promise.all([import('../core/iching.js'), import('../core/liuyao.js'), import('../core/iching-texts.js')]);
+      // 周易原文與白話（iching-interpret 帶進來的資料約 30KB gzip）只在起卦時才載入，不算進首次開啟
+      const [I, L, T, Z] = await Promise.all([import('../core/iching.js'), import('../core/liuyao.js'), import('../core/iching-texts.js'), import('../core/iching-interpret.js')]);
       const when = taiwanNow();
       let cast;
       let M = null;
@@ -228,7 +229,7 @@ export function mountJiehuo(root, ctx) {
       const extra = await personal(topic);
       const v = cast.method === 'coins' ? liuyaoVerdict(ly) : cast.verdict;
       const verdict = overall(v, extra ? extra.yearTone : 'mid');
-      fill(out, ...reveal(render({ topic, cast, v, verdict, ly, extra, T, M })));
+      fill(out, ...reveal(render({ topic, cast, v, verdict, ly, extra, T, M, Z })));
       out.scrollIntoView({ block: 'start', behavior: 'smooth' });
     } catch (err) {
       fill(out, h('section', { class: 'card' }, h('p', { class: 'warn', text: `起卦失敗：${err && err.message ? err.message : '請確認網路後重新開啟 App'}` })));
@@ -258,7 +259,9 @@ export function mountJiehuo(root, ctx) {
     return { p, area, days, thisYear, yearTone: thisYear.tone, blood: BLOOD[p.bloodType] || null, ys, items: ys ? F.ELEMENT_ITEMS[ys.primary] : null };
   }
 
-  function meihuaCard(topic, cast, verdict, q) {
+  function meihuaCard(topic, cast, verdict, q, Z) {
+    // 梅花只有一個動爻：考變占「一爻變，則以本卦變爻辭占」，讀本卦這一爻；吉凶仍看體用，原文收在展開裡當參考
+    const R = Z.interpret(cast.lines, [cast.moving]);
     return h(
       'section',
       { class: 'card feature' },
@@ -276,25 +279,30 @@ export function mountJiehuo(root, ctx) {
         cast.toneConflict ? h('li', { class: 'tone-info', text: cast.toneConflict }) : null,
         cast.season ? h('li', { class: 'tone-info', text: cast.season.text }) : null,
         cast.party ? h('li', { class: 'tone-info', text: cast.party }) : null),
+      h('details', { class: 'more' }, h('summary', { text: `《周易》原文：${R.main.title}` }),
+        readList(R),
+        h('p', { class: 'muted small', text: `梅花只有一個動爻，照朱熹《易學啟蒙・考變占》「${R.plan.quote}」讀本卦這一爻的爻辭；吉凶仍以上面的體用生剋為準。${Z.SOURCE_NOTE}` })),
       h('details', { class: 'more' }, h('summary', { text: `體用四個階段（${cast.flow.replace('走勢：', '')}）` }),
         h('ul', { class: 'reasons' }, cast.stages.map((s) => h('li', { class: s.good ? 'tone-good' : 'tone-bad', text: `${s.phase}・${s.label}${s.trigram.name}（${s.trigram.wx}）：${s.relation}，${s.effect}` }))),
         h('p', { class: 'hint', text: `體卦${cast.ti.name}（${cast.ti.wx}）代表你，用卦${cast.yong.name}（${cast.yong.wx}）代表這件事。先看互卦、變卦是不是一起生你或剋你，再看剋你的有沒有兩個以上卻沒有幫你的，最後看開頭（用卦）和結尾（變卦）。卦象是幫你整理思緒的工具，不是命令。` })),
     );
   }
 
+  /** 該讀的每一句：原文放引文框、下面是白話；彖傳、大象、小象收在「古人怎麼解釋」裡，不佔版面 */
+  function readList(R) {
+    const many = R.items.length > 1;
+    return h('ul', { class: 'reasons' }, R.items.map((s) => h('li', { class: s.main ? 'tone-good' : 'tone-info' },
+      h('b', { text: `${s.role}・${s.title}${s.main && many ? '（為主）' : ''}` }),
+      h('blockquote', { class: 'poem', text: s.quote }),
+      h('div', { text: s.plain }),
+      h('details', { class: 'more' }, h('summary', { text: `古人怎麼解釋（${s.notes.map((n) => n.label).join('、')}）` }),
+        s.notes.map((n) => h('p', { class: 'small' }, h('b', { text: `${n.label}（${n.why}）　` }), n.text))))));
+  }
+
   /** 金錢卦：本卦、變卦，照《易學啟蒙・考變占》該讀哪幾句、哪一句為主，吉凶看六爻用神 */
-  function coinCard({ topic, cast, v, verdict, T, M }, q) {
+  function coinCard({ topic, cast, v, verdict, T, M, Z }, q) {
     const mv = cast.movingLines;
-    const hexOf = (key) => (key === 'base' ? cast.base : cast.bian);
-    const readText = (r) => {
-      const hx = hexOf(r.hex);
-      if (r.kind === 'use') {
-        const u = T.USE_TEXT[hx.name[0]];
-        return `原文「${u.quote}」${u.plain}`;
-      }
-      if (r.kind === 'line') return `${LINE_NAME[r.pos - 1]}爻的位置：${T.LINE_PLACE[r.pos - 1]}`;
-      return `卦意：${hx.now}${hx.advice}`;
-    };
+    const R = Z.interpret(cast.lines, mv);
     return h(
       'section',
       { class: 'card feature' },
@@ -306,11 +314,9 @@ export function mountJiehuo(root, ctx) {
         mv.length ? hexaEl(cast.bian, [], '變卦（結果）', mv) : null),
       h('div', { class: 'score-hero' }, h('div', { class: `verdict ${TONE_CLASS[v.tone]}` }, h('b', { text: v.level }), h('small', { text: '六爻用神' })), h('p', { class: 'summary', text: verdict.text })),
       h('h3', { text: '這一卦讀哪幾句' }),
-      h('p', { class: 'gold', text: cast.plan.text }),
-      h('ul', { class: 'reasons' }, cast.plan.read.map((r) => h('li', { class: r.main ? 'tone-good' : 'tone-info' },
-        h('b', { text: `${r.hex === 'base' ? '本卦' : '變卦'}・${r.title}${r.main ? '（為主）' : ''}` }),
-        h('div', { text: readText(r) })))),
-      h('p', { class: 'muted small', text: `依據：朱熹《易學啟蒙・考變占》「${cast.plan.quote}」${cast.plan.note}` }),
+      h('p', { class: 'gold', text: R.plan.text }),
+      readList(R),
+      h('p', { class: 'muted small', text: `依據：朱熹《易學啟蒙・考變占》「${R.plan.quote}」${R.plan.note}${Z.SOURCE_NOTE}` }),
       h('details', { class: 'more' }, h('summary', { text: '換個角度看：互卦、錯卦、綜卦' }),
         h('ul', { class: 'reasons' },
           [['hu', cast.hu], ['cuo', cast.cuo], ['zong', cast.zong]].map(([k, hx]) => h('li', { class: 'tone-info' }, h('b', { text: `${hx.name}　` }), h('span', { text: `${T.ANGLE_NOTE[k]}${hx.now}` }))))),
@@ -356,7 +362,7 @@ export function mountJiehuo(root, ctx) {
     const { topic, cast, v, verdict, ly, extra } = r;
     const q = question.value.trim();
     const coins = cast.method === 'coins';
-    const cards = [coins ? coinCard(r, q) : meihuaCard(topic, cast, verdict, q), liuyaoCard(cast, ly)];
+    const cards = [coins ? coinCard(r, q) : meihuaCard(topic, cast, verdict, q, r.Z), liuyaoCard(cast, ly)];
     if (extra) {
       cards.push(h(
         'section',

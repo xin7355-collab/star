@@ -21,6 +21,7 @@
 | `node scripts/gen-preload.mjs` | 重新產生 `index.html` 的 modulepreload 清單 | |
 | `python3 scripts/gen-zh-map.py` | 重新產生簡轉繁對照表 `js/core/zh-data.js` | `pip install -r requirements-dev.txt` |
 | `python3 scripts/gen-kangxi.py` | 重新產生康熙筆畫與讀音 `js/core/kangxi-data.js`（自動下載 cjk-unihan 0.0.3、核對 sha512） | npm |
+| `python3 scripts/gen-zhouyi.py` | 重新產生《周易》原文 `js/core/iching-zhouyi-data.js` 與比對報告 `docs/zhouyi-text.md`（維基文庫三份錄文逐字比對，頁面版本固定在 `scripts/zhouyi-sources.json`，下載的頁面快取在 `.cache/zhouyi/`、不進 git）；`selftest` 離線跑 | Python 3 |
 | `node scripts/build-illos.mjs` | 從 `scripts/illos/*.js`（hairline 技能格式的線條插圖原始碼）產生 App 載入的 `js/ui/illos/*.js` 和 `vendor/hairline/kernel.js`；`--check` 只比對（`tests/illos.test.js` 也會擋過期的產生檔） | hairline-create 技能要在 `.claude/skills/` |
 | `RUNS=5 node scripts/load-time.mjs <網址> [網址…]` | 量第一次打開的時間（模擬 iPhone 13、CPU 降速 4 倍、4G／慢速 4G，取中位數）。只拿來比改之前、改之後，不當門檻（雲端量時間不穩）；先用 `node scripts/serve.mjs <port>` 開伺服器 | npm（Playwright） |
 | `node scripts/gen-career-ids.mjs` | 重新產生 `js/core/career-ids.js`（名單驗證用的工作代號、技能、證照、選項值；改了職業目錄或工作頁的選項要跑，`tests/career-ids.test.js` 會擋過期的產生檔）。`--check` 只比對 | |
@@ -98,6 +99,9 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   family.js                   家人關係：兩人互動、通關五行、六親與宮位、全家五行與房間方位
   iching-hexagram.js          卦象核心（梅花、六爻、金錢卦共用）：八卦、六十四卦、本變互錯綜、爻題、考變占讀哪幾句
   iching-coins.js             金錢卦：幾個背面換成 6～9、手機代擲、六次排成一卦
+  iching-interpret.js         起卦結果配《周易》原文與白話（照考變占讀哪幾句；只在起卦後才載入）
+  iching-zhouyi-data.js       《周易》64 卦的卦辭、彖傳、大象、爻辭、小象（gen-zhouyi.py 產生，請勿手改）
+  iching-plain.js             卦辭、爻辭的白話（本 App 自寫，每句都是「原文在說什麼：生活裡怎麼做」）
   iching.js iching-texts.js   梅花易數起卦、六十四卦白話、體用四階段與總斷
   liuyao.js                   六爻納甲：八宮世應、六親六神、用神旺衰、動變（多動爻含伏吟反吟）、伏神、應期
   jiehuo.js                   解惑的困擾類型與具體步驟
