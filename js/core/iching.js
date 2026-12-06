@@ -11,10 +11,11 @@
 // ・乾為天、坤為地六爻全同，互卦還是自己，古法改取變卦的互卦。
 // 驗算：書中「觀梅占」辰年十二月十七日申時得澤火革初爻動、互天風姤、變澤山咸，用離火剋體兌金，
 //   但變出艮土生體（「幸變艮土，兌金得生」），先凶後吉——女子傷股而不至凶危，和本程式一致（見測試）。
+// ・外應起卦（castByOmen）與應期（timingOf）照《梅花易數》卷一、卷三原文，規則與出處寫在各自的函式上方。
 
 import { Solar } from '../../vendor/lunar.js';
 import { LINE_POSITION, RELATION, OUTCOME, STAGE_EFFECT, JUDGEMENT, SEASON_NOTE } from './iching-texts.js';
-import { hexagram, linesOf, hexagramOf, flipLines, mutualOf } from './iching-hexagram.js';
+import { hexagram, linesOf, hexagramOf, flipLines, mutualOf, TRIGRAMS } from './iching-hexagram.js';
 
 const ZHI = '子丑寅卯辰巳午未申酉戌亥';
 const SHENG = { 木: '火', 火: '土', 土: '金', 金: '水', 水: '木' };
@@ -163,4 +164,194 @@ export function castByNumbers(a, b, c, when = null) {
   if (nums.some((n) => !Number.isFinite(n) || n < 1 || n > 9999)) return { ok: false, error: '請輸入三個 1～9999 的整數。' };
   const monthZhi = when ? Solar.fromYmdHms(when.y, when.m, when.d, when.h || 0, when.mi || 0, 0).getLunar().getMonthZhiExact() : '';
   return { ok: true, method: 'numbers', basis: `數字 ${nums.join('、')}`, ...castHexagram(mod(nums[0], 8), mod(nums[1], 8), mod(nums[2], 6), monthZhi) };
+}
+
+// ── 外應起卦 ──────────────────────────────────────────────
+// 《梅花易數》卷一（維基文庫底本）：
+// ・物數占例：「凡見有可數之物，即以此數起作上卦，以時數配作下卦。即以卦數並時數總除六取動爻。」
+// ・聲音占例：「凡聞聲音，數得幾數，起作上卦，加時數配作下卦。」
+//   兩段的下卦寫法不同（物數只用時數，聲音是聲數加時數），書前提要也寫「以所值之時數作下卦」。
+//   這裡各照各的原文、不硬統一成一種；聲音沒寫動爻，照物數「卦數並時數」取：聲數＋時數。
+// ・鄰夜扣門借物占：先扣一聲、停一下又扣五聲 →「以一聲屬乾為上卦，以五聲屬巽為下卦」，1＋5＋酉時 10＝16 取動爻。
+// ・後天端法（物卦起例）：「以物為上卦，方位為下卦，合物卦之數與方卦之數加時數以取動爻」，
+//   書中老人、少年、牛鳴、雞鳴四例都這樣起（見測試）。
+
+const GUA = Object.fromEntries(TRIGRAMS.map((t) => [t.name, t]));
+
+/** 後天八卦方位：離南坎北、震東兌西、巽東南、乾西北、艮東北、坤西南（卷二「複明方卦之應」） */
+export const OMEN_DIRECTIONS = [
+  { id: 'N', label: '北', gua: '坎' },
+  { id: 'NE', label: '東北', gua: '艮' },
+  { id: 'E', label: '東', gua: '震' },
+  { id: 'SE', label: '東南', gua: '巽' },
+  { id: 'S', label: '南', gua: '離' },
+  { id: 'SW', label: '西南', gua: '坤' },
+  { id: 'W', label: '西', gua: '兌' },
+  { id: 'NW', label: '西北', gua: '乾' },
+];
+
+/**
+ * 看到的人（「觀其人品者，如老人為乾，少女為兌之類」，八卦萬物屬類的人物）。
+ * 長男、中男、少男原本是家中排行；看路上的人時照年紀由大到小對應，少年屬艮照書中「少年有喜色占」。
+ */
+export const OMEN_PEOPLE = [
+  { id: 'oldMan', label: '老先生', term: '老人', gua: '乾' },
+  { id: 'oldWoman', label: '老太太', term: '老婦', gua: '坤' },
+  { id: 'man', label: '年長的成年男性', term: '長男', gua: '震' },
+  { id: 'woman', label: '年長的成年女性', term: '長女', gua: '巽' },
+  { id: 'youngMan', label: '年輕的成年男性', term: '中男', gua: '坎' },
+  { id: 'youngWoman', label: '年輕的成年女性', term: '中女', gua: '離' },
+  { id: 'boy', label: '少年、男孩', term: '少男', gua: '艮' },
+  { id: 'girl', label: '少女、女孩', term: '少女', gua: '兌' },
+];
+
+/**
+ * 看到或聽到的動物。書裡有三個對照表（萬物屬類、八卦類象、各卦的「動物」），有些動物在不同表歸不同卦
+ * （百禽也列在坤、艮，蟲在震、巽兩邊），這裡每種只取三個表都有列的那一卦；貓不在書裡，不自己編。
+ */
+export const OMEN_ANIMALS = [
+  { id: 'horse', label: '馬', gua: '乾' },
+  { id: 'cattle', label: '牛', gua: '坤' },
+  { id: 'snake', label: '蛇', gua: '震' },
+  { id: 'fowl', label: '雞、鳥', gua: '巽' },
+  { id: 'pigFish', label: '豬、魚', gua: '坎' },
+  { id: 'shell', label: '烏龜、螃蟹、貝類', gua: '離' },
+  { id: 'dogRat', label: '狗、老鼠', gua: '艮' },
+  { id: 'sheep', label: '羊', gua: '兌' },
+];
+
+/** 起卦時自己的動靜：「行則應速……取其半」「立則半遲半速，止以成卦之數」「坐則事應遲，當倍其成卦之數」 */
+export const OMEN_POSTURES = [
+  { id: 'walk', label: '走路中', as: '在走路', rule: '應得快，取一半', factor: 0.5 },
+  { id: 'stand', label: '站著', as: '站著', rule: '照數算', factor: 1 },
+  { id: 'sit', label: '坐著', as: '坐著', rule: '應得慢，加倍', factor: 2 },
+];
+
+const toCount = (n) => {
+  const v = Number(n);
+  return Number.isInteger(v) && v >= 1 && v <= 9999 ? v : null;
+};
+
+/**
+ * 外應起卦：起卦當下看到、聽到的東西換成數或卦。時辰數用起卦這一刻的（子 1……亥 12）。
+ * @param {{kind:'count',n:number}|{kind:'sound',n:number,n2?:number}|{kind:'person'|'animal',who:string,dir:string,posture?:string}} spec
+ *   count：看到可以數的東西幾個；sound：聽到幾聲，n2 是停一下又響的第二段（可不填）；
+ *   person／animal：看到的人或動物、在你的哪個方向（從那邊來、往那邊去、聲音從那邊傳來都算），posture 是你當時的動靜。
+ * @param {{y,m,d,h,mi}} when 起卦時間（台灣時間）
+ */
+export function castByOmen(spec, when) {
+  const lunar = Solar.fromYmdHms(when.y, when.m, when.d, when.h || 0, when.mi || 0, 0).getLunar();
+  const hourZhi = lunar.getTimeZhi();
+  const H = ZHI.indexOf(hourZhi) + 1;
+  const hourText = `${hourZhi}時（${H}）`;
+  const done = (upper, lower, moving, basis, omen) => ({ ok: true, method: 'omen', basis, omen, ...castHexagram(mod(upper, 8), mod(lower, 8), mod(moving, 6), lunar.getMonthZhiExact()) });
+  const kind = spec && spec.kind;
+  // label 是卡片標題下的短句（320 寬放不下整條算式），完整算式在 basis
+  if (kind === 'count') {
+    const n = toCount(spec.n);
+    if (!n) return { ok: false, error: '請輸入看到幾個（1～9999 的整數）。' };
+    return done(n, H, n + H, `看到 ${n} 個作上卦、${hourText}作下卦，${n}＋${H}＝${n + H} 取動爻`, { kind, label: `看到 ${n} 個`, houTian: false });
+  }
+  if (kind === 'sound') {
+    const n = toCount(spec.n);
+    const blank = spec.n2 === undefined || spec.n2 === null || spec.n2 === '';
+    const second = blank ? 0 : toCount(spec.n2);
+    if (!n || second === null) return { ok: false, error: '請輸入聽到幾聲（1～9999 的整數）；沒有第二段就留空。' };
+    if (second) return done(n, second, n + second + H, `先聽到 ${n} 聲作上卦、再 ${second} 聲作下卦，${n}＋${second}＋${hourText}＝${n + second + H} 取動爻`, { kind, label: `聽到 ${n} 聲、${second} 聲`, houTian: false });
+    return done(n, n + H, n + H, `聽到 ${n} 聲作上卦，${n}＋${hourText}＝${n + H} 作下卦、取動爻`, { kind, label: `聽到 ${n} 聲`, houTian: false });
+  }
+  if (kind === 'person' || kind === 'animal') {
+    const thing = (kind === 'person' ? OMEN_PEOPLE : OMEN_ANIMALS).find((x) => x.id === spec.who);
+    const dir = OMEN_DIRECTIONS.find((x) => x.id === spec.dir);
+    if (!thing || !dir) return { ok: false, error: `請選看到的${kind === 'person' ? '人' : '動物'}，以及在你的哪個方向。` };
+    const posture = OMEN_POSTURES.find((x) => x.id === spec.posture) || OMEN_POSTURES[1];
+    const up = GUA[thing.gua];
+    const low = GUA[dir.gua];
+    const total = up.num + low.num + H;
+    const what = kind === 'person' ? `${thing.label}（${thing.term}）屬${up.name}` : `${thing.label}屬${up.name}`;
+    return done(up.num, low.num, total, `${what}作上卦、${dir.label}方屬${low.name}作下卦，${up.name}（${up.num}）＋${low.name}（${low.num}）＋${hourText}＝${total} 取動爻`, { kind, label: `${thing.label}在${dir.label}方`, houTian: true, total, posture: posture.id });
+  }
+  return { ok: false, error: '請先選你注意到的是什麼。' };
+}
+
+// ── 應期（傳統推法參考）────────────────────────────────────
+// 卷三「占卦訣」：「看卦中有生體之卦……於八卦時序類決其日時。如生體是用卦，則事即成。生體是互卦，則漸成。
+//   生體是變卦，則稍遲耳。若有生體之卦，又有克體之卦，則事有阻節……便看克體卦氣阻於幾日，若乾克體，阻一日，
+//   兌克體，阻二日之類推之。如占吉事，無生體之卦，有克體之卦，則事不諧矣。」
+//   「看卦中有生體之卦，則事應於生體卦氣之日；有克體之卦，則事敗於克體卦氣之日。」
+// ・卦氣之日看五行的地支（木寅卯、火巳午、土辰戌丑未、金申酉、水亥子）：卷三「克應之訣」自己的實例
+//   「卦中有坤、艮，則斷其辰、戌、丑、未之土月日」「卦中有離……死於巳午火日」都是看五行，
+//   和八卦類象「時序」各卦只配一兩個地支（坤未申、艮丑寅、離午）不同；兩處寫法不一樣時照有實例的那一處。
+// ・阻幾日照「乾一、兌二」＝剋體那一卦的先天數。
+// ・數的應期只給後天起卦（人、動物＋方位）：克應之訣「後天老年、少年、雞牛之占，以方卦物卦之數合而計之……
+//   亦只可以日計也」，書中四例都在「成卦之數」天內（老人邊走邊算取一半＝5 天）。先天起卦（時間、數字）書裡
+//   改用卦理推（觀梅「明晚」），不套數。書裡也說「又在變通」，枯枝占邊走邊算卻沒取一半，所以整段只當參考。
+
+const WX_ZHI = { 木: ['寅', '卯'], 火: ['巳', '午'], 土: ['辰', '戌', '丑', '未'], 金: ['申', '酉'], 水: ['亥', '子'] };
+const WEEK = '日一二三四五六';
+const SPEED = {
+  use: '生你的是用卦（事情本身），古書說「事即成」，會很快有結果',
+  tiHu: '生你的在互卦（過程裡），古書說「漸成」，會慢慢有進展',
+  yongHu: '生你的在互卦（過程裡），古書說「漸成」，會慢慢有進展',
+  bian: '生你的在變卦（結果），古書說「稍遲」，會晚一點才成',
+};
+
+/** 從起卦那天起 30 天內，日支是 zhis 的前幾天。23 點後的子時算隔天，和時間起卦同一套。 */
+function nextDays(when, zhis, limit = 3) {
+  const today = Solar.fromYmd(when.y, when.m, when.d);
+  const names = { [today.toYmd()]: '今天 ', [today.next(1).toYmd()]: '明天 ' };
+  const out = [];
+  let s = when.h === 23 ? today.next(1) : today;
+  for (let i = 0; i < 30 && out.length < limit; i += 1, s = s.next(1)) {
+    const zhi = s.getLunar().getDayZhi();
+    if (zhis.includes(zhi)) out.push({ ymd: s.toYmd(), zhi, text: `${names[s.toYmd()] || ''}${s.getMonth()}/${s.getDay()}（${WEEK[s.getWeek()]}，${zhi}日）` });
+  }
+  return out;
+}
+
+/**
+ * 應期（傳統推法參考）：卦裡生你、剋你的卦落在哪些日子，後天起卦再加上「成卦之數」推的天數。
+ * @param {object} cast castHexagram／castByTime／castByNumbers／castByOmen 的結果
+ * @param {{y,m,d,h?}} when 起卦時間（台灣時間）
+ */
+export function timingOf(cast, when) {
+  const sheng = cast.stages.filter((s) => s.relation === '用生體');
+  const ke = cast.stages.filter((s) => s.relation === '用剋體');
+  const names = (list) => [...new Set(list.map((s) => s.trigram.name))];
+  const dayList = (days) => days.map((d) => d.text).join('、');
+  const lines = [];
+  let good = null;
+  let bad = null;
+  if (sheng.length) {
+    const wx = sheng[0].trigram.wx;
+    good = { wx, zhi: WX_ZHI[wx], from: names(sheng), speed: sheng[0].key, days: nextDays(when, WX_ZHI[wx]) };
+    lines.push({ tone: 'good', text: `有進展、有轉機的日子較可能是${wx}日（${good.zhi.join('、')}日），最近是 ${dayList(good.days)}。${SPEED[good.speed]}。` });
+  }
+  if (ke.length) {
+    const wx = ke[0].trigram.wx;
+    const nums = names(ke).map((n) => GUA[n].num);
+    bad = { wx, zhi: WX_ZHI[wx], from: names(ke), delay: [Math.min(...nums), Math.max(...nums)], days: nextDays(when, WX_ZHI[wx]) };
+    const span = bad.delay[0] === bad.delay[1] ? `${bad.delay[0]}` : `${bad.delay[0]}～${bad.delay[1]}`;
+    lines.push(good
+      ? { tone: 'info', text: `卦裡也有剋你的${bad.from.join('、')}，好中不足、中間可能卡一下：古書「乾剋體阻一日、兌剋體阻二日」照先天數推，大約卡 ${span} 天。` }
+      : { tone: 'bad', text: `卦裡沒有生你的卦、只有剋你的${bad.from.join('、')}，古書說這樣「事不諧」：要小心的是${wx}日（${bad.zhi.join('、')}日），最近是 ${dayList(bad.days)}，那幾天先別做重大決定。` });
+  }
+  if (!good && !bad) lines.push({ tone: 'info', text: '卦裡沒有生你或剋你的卦，古書的卦氣應期用不上，時間點看上面的走勢就好。' });
+  let count = null;
+  if (cast.omen && cast.omen.houTian) {
+    const p = OMEN_POSTURES.find((x) => x.id === cast.omen.posture) || OMEN_POSTURES[1];
+    const raw = cast.omen.total * p.factor;
+    const days = Number.isInteger(raw) ? String(raw) : `${Math.floor(raw)}～${Math.ceil(raw)}`;
+    count = { total: cast.omen.total, posture: p.id, days };
+    lines.push({ tone: 'info', text: `數的推法：成卦之數 ${cast.omen.total}，起卦時你${p.as}（${p.rule}），大約 ${days} 天內。` });
+  }
+  const headline = [count ? `大約 ${count.days} 天內` : '', good ? `轉機在${good.wx}日` : bad ? `小心${bad.wx}日` : ''].filter(Boolean).join('、') || '卦裡看不出明確的日子';
+  return {
+    good,
+    bad,
+    count,
+    lines,
+    headline,
+    note: '應期是古書的推法，只當參考，不是預言：書裡自己也說「又在變通」，卦例也沒有每次照算。久遠的事（房子、長期計畫）古書改成以月、以年計。',
+  };
 }

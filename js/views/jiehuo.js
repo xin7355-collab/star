@@ -1,5 +1,6 @@
 // 「占卜 → 解惑」：選一個困擾、起一卦，梅花看大勢、六爻看事情本身和應期，再把命盤、時機和具體做法放在一起。
-// 起卦有三種：現在時間、三個數字（梅花，剛好一個動爻），擲銅錢（金錢卦，零到六個動爻；梅花的體用用不上，吉凶看六爻）。
+// 起卦有四種：現在時間、三個數字、看到聽到（外應；這三種是梅花，剛好一個動爻），
+// 擲銅錢（金錢卦，零到六個動爻；梅花的體用用不上，吉凶看六爻）。
 // 問題的文字只在這支手機上（按「存到紀錄」才存進本機紀錄），任何計算都不送出資料；手機代擲用本機的亂數。
 
 import { h, fill, segmented } from '../ui/dom.js';
@@ -143,6 +144,66 @@ export function mountJiehuo(root, ctx) {
     h('ol', { class: 'coin-list' }, LINE_NAME.map((n, i) => h('li', { class: 'coin-row' }, h('span', { class: 'coin-no' }, h('b', { text: `第 ${i + 1} 次` }), coinNames[i]), coinSelects[i], coinGlyphs[i]))),
   );
 
+  // 看到聽到（外應）：起卦當下剛好看到、聽到的事換成數或卦（《梅花易數》物數、聲音、後天端法）。
+  // 只用下拉和數字，不收文字；人、動物、方位的對照表在 iching.js，切到這個方式才載入。
+  let OM = null;
+  let omenSetup = null;
+  // 選項字數壓在 12 字內：320 寬的下拉選單約放得下 13 個字，再長會被刪節號截掉
+  const OMEN_KINDS = [['count', '看到可以數的東西（幾個）'], ['sound', '聽到聲音（幾聲）'], ['person', '看到一個人（哪個方向）'], ['animal', '看到聽到動物（哪個方向）']];
+  const omenKind = h('select', { 'aria-label': '你注意到的是', onchange: () => paintOmen() }, OMEN_KINDS.map(([value, text]) => h('option', { value, text })));
+  const omenN = h('input', { type: 'number', inputmode: 'numeric', min: 1, max: 9999, 'aria-label': '看到幾個', placeholder: '例如 3' });
+  const omenN2 = h('input', { type: 'number', inputmode: 'numeric', min: 1, max: 9999, 'aria-label': '停一下又響了幾聲（沒有就留空）', placeholder: '沒有就留空' });
+  const omenWho = h('select', { 'aria-label': '看到的人' });
+  const omenDir = h('select', { 'aria-label': '在你的哪個方向' });
+  const omenPosture = h('select', { 'aria-label': '起卦時你在做什麼' });
+  const nLabel = h('span', { class: 'field-label', text: '看到幾個' });
+  const whoLabel = h('span', { class: 'field-label', text: '看到的人' });
+  const fieldN = h('div', { class: 'field' }, nLabel, omenN);
+  const fieldN2 = h('div', { class: 'field', hidden: true }, h('span', { class: 'field-label', text: '停一下又響了幾聲（沒有就留空）' }), omenN2);
+  const fieldWho = h('div', { class: 'field', hidden: true }, whoLabel, omenWho);
+  const fieldDir = h('div', { class: 'field', hidden: true }, h('span', { class: 'field-label', text: '在你的哪個方向（從那邊來、往那邊去、聲音從那邊傳來都算）' }), omenDir);
+  const fieldPosture = h('div', { class: 'field', hidden: true }, h('span', { class: 'field-label', text: '起卦時你在（會影響應期天數）' }), omenPosture);
+  const omenBox = h(
+    'div',
+    { class: 'omen-box', hidden: true },
+    h('p', { class: 'hint', text: '剛好有感覺的那一刻起卦：數一數看到幾個、聽到幾聲，或注意是什麼人、什麼動物、在你的哪個方向（用手機的指南針看）。時辰用現在的。古書說「不動不占，不因事不占」，別為了起卦特地去找東西數。' }),
+    h('div', { class: 'field' }, h('span', { class: 'field-label', text: '你注意到的是' }), omenKind),
+    fieldN,
+    fieldN2,
+    fieldWho,
+    fieldDir,
+    fieldPosture,
+  );
+  // 只填一次選單：切過來馬上按起卦時，兩邊都會等同一個載入，不會重填一次把剛選的方位、動靜洗回預設
+  function setupOmen() {
+    if (!omenSetup) {
+      omenSetup = import('../core/iching.js').then((I) => {
+        OM = I;
+        fill(omenDir, OM.OMEN_DIRECTIONS.map((x) => h('option', { value: x.id, text: `${x.label}（${x.gua}）` })));
+        fill(omenPosture, OM.OMEN_POSTURES.map((x) => h('option', { value: x.id, text: x.label })));
+        omenPosture.value = 'stand';
+        paintOmen();
+      });
+    }
+    return omenSetup;
+  }
+  function paintOmen() {
+    const k = omenKind.value;
+    const thing = k === 'person' || k === 'animal';
+    fieldN.hidden = thing;
+    fieldN2.hidden = k !== 'sound';
+    nLabel.textContent = k === 'sound' ? '聽到幾聲（停一下又響的話，這裡填第一段）' : '看到幾個';
+    omenN.setAttribute('aria-label', k === 'sound' ? '聽到幾聲' : '看到幾個');
+    fieldWho.hidden = !thing;
+    fieldDir.hidden = !thing;
+    fieldPosture.hidden = !thing;
+    if (!thing || !OM) return;
+    const list = k === 'person' ? OM.OMEN_PEOPLE : OM.OMEN_ANIMALS;
+    whoLabel.textContent = k === 'person' ? '看到的人' : '看到或聽到的動物（清單沒有的，改選「看到可以數的東西」或「聽到聲音」）';
+    omenWho.setAttribute('aria-label', k === 'person' ? '看到的人' : '看到或聽到的動物');
+    fill(omenWho, list.map((x) => h('option', { value: x.id, text: k === 'person' ? `${x.label}（${x.term}・${x.gua}）` : `${x.label}（${x.gua}）` })));
+  }
+
   function paintRow(M, i) {
     const t = throws[i];
     const x = t ? M.VALUES[t.value] : null;
@@ -195,14 +256,18 @@ export function mountJiehuo(root, ctx) {
     name: 'jiehuo-method',
     label: '起卦方式',
     value: method,
-    options: [{ value: 'time', label: '現在時間' }, { value: 'numbers', label: '三個數字' }, { value: 'coins', label: '擲銅錢' }],
+    options: [{ value: 'time', label: '現在時間' }, { value: 'numbers', label: '三個數字' }, { value: 'coins', label: '擲銅錢' }, { value: 'omen', label: '看到聽到' }],
     onChange: (v) => {
       method = v;
       numBox.hidden = v !== 'numbers';
       coinBox.hidden = v !== 'coins';
+      omenBox.hidden = v !== 'omen';
       if (v === 'coins') coinsModule();
+      if (v === 'omen') setupOmen();
     },
   });
+  // 四個選項排一排在 320 寬時每格只剩約 60px，字會擠成兩行，改成兩排兩個
+  methodSeg.classList.add('seg-2x2');
   const castBtn = h('button', { type: 'button', class: 'btn primary', text: '起卦', onclick: () => run() });
 
   root.append(
@@ -216,9 +281,10 @@ export function mountJiehuo(root, ctx) {
       methodSeg,
       numBox,
       coinBox,
+      omenBox,
       h('div', { class: 'actions' }, castBtn),
       h('details', { class: 'more' }, h('summary', { text: '怎麼問比較準' }),
-        h('p', { class: 'hint', text: '一次只問一件事，心裡想清楚再按。同一件事不要一直重抽，第一次的結果最有參考價值。「現在時間」依農曆年、月、日、時起卦；「三個數字」是第一個取上卦、第二個取下卦、第三個取動爻；「擲銅錢」是三枚硬幣擲六次，常有好幾個動爻，吉凶改看六爻。問感情時，到「我的」填上性別，六爻才知道對方要看哪一爻。' })),
+        h('p', { class: 'hint', text: '一次只問一件事，心裡想清楚再按。同一件事不要一直重抽，第一次的結果最有參考價值。「現在時間」依農曆年、月、日、時起卦；「三個數字」是第一個取上卦、第二個取下卦、第三個取動爻；「擲銅錢」是三枚硬幣擲六次，常有好幾個動爻，吉凶改看六爻；「看到聽到」是《梅花易數》的外應起卦：看到幾個、聽到幾聲，或什麼人、什麼動物在哪個方向，換成卦再加上現在的時辰。問感情時，到「我的」填上性別，六爻才知道對方要看哪一爻。' })),
     ),
     out,
   );
@@ -247,6 +313,16 @@ export function mountJiehuo(root, ctx) {
         }
         M = await coinsModule();
         cast = M.castByCoins(throws.map((t) => t.value));
+      } else if (method === 'omen') {
+        await setupOmen();
+        const k = omenKind.value;
+        const thing = k === 'person' || k === 'animal';
+        cast = I.castByOmen(thing ? { kind: k, who: omenWho.value, dir: omenDir.value, posture: omenPosture.value } : { kind: k, n: omenN.value, n2: omenN2.value }, when);
+        if (!cast.ok) {
+          ctx.toast(cast.error);
+          (thing ? omenWho : omenN).focus();
+          return;
+        }
       } else {
         cast = I.castByTime(when);
       }
@@ -256,7 +332,9 @@ export function mountJiehuo(root, ctx) {
       const extra = await personal(topic);
       const v = cast.method === 'coins' ? liuyaoVerdict(ly) : cast.verdict;
       const verdict = overall(v, extra ? extra.yearTone : 'mid');
-      fill(out, ...reveal(render({ topic, cast, v, verdict, ly, extra, T, M, Z })));
+      // 梅花的應期看體用（生體、剋體的卦），金錢卦沒有體用，應期只看六爻
+      const timing = cast.method === 'coins' ? null : I.timingOf(cast, when);
+      fill(out, ...reveal(render({ topic, cast, v, verdict, ly, extra, T, M, Z, timing })));
       out.scrollIntoView({ block: 'start', behavior: 'smooth' });
     } catch (err) {
       fill(out, h('section', { class: 'card' }, h('p', { class: 'warn', text: `起卦失敗：${err && err.message ? err.message : '請確認網路後重新開啟 App'}` })));
@@ -286,17 +364,19 @@ export function mountJiehuo(root, ctx) {
     return { p, area, days, thisYear, yearTone: thisYear.tone, blood: BLOOD[p.bloodType] || null, ys, items: ys ? F.ELEMENT_ITEMS[ys.primary] : null };
   }
 
-  function meihuaCard(topic, cast, verdict, q, Z) {
+  function meihuaCard(topic, cast, verdict, q, Z, timing) {
     // 梅花只有一個動爻：考變占「一爻變，則以本卦變爻辭占」，讀本卦這一爻；吉凶仍看體用，原文收在展開裡當參考
     const R = Z.interpret(cast.lines, [cast.moving]);
     return h(
       'section',
       { class: 'card feature' },
-      cardHead(h, 'sparkle', `${topic.label}：${cast.base.name} → ${cast.bian.name}`, cast.basis),
+      // 看到聽到的算式很長（320 寬會擠成五行），標題下只放看到什麼，算式放進下面第一條
+      cardHead(h, 'sparkle', `${topic.label}：${cast.base.name} → ${cast.bian.name}`, cast.omen ? `看到聽到・${cast.omen.label}` : cast.basis),
       q ? h('p', { class: 'muted', text: `你問：${q}` }) : null,
       h('div', { class: 'hexa-row' }, hexaEl(cast.base, [cast.moving], '本卦（現況）'), h('span', { class: 'hexa-arrow', 'aria-hidden': 'true', text: '→' }), hexaEl(cast.bian, [], '變卦（結果）', [cast.moving])),
       h('div', { class: 'score-hero' }, h('div', { class: `verdict ${TONE_CLASS[cast.verdict.tone]}` }, h('b', { text: cast.verdict.level }), h('small', { text: cast.verdict.title })), h('p', { class: 'summary', text: verdict.text })),
       h('ul', { class: 'reasons' },
+        cast.omen ? h('li', { class: 'tone-info', text: `怎麼起的卦：${cast.basis}。` }) : null,
         h('li', { class: 'tone-info', text: `現況（${cast.base.name}）：${cast.base.now}${cast.base.advice}` }),
         h('li', { class: 'tone-info', text: cast.position }),
         h('li', { class: cast.stages[0].good ? 'tone-good' : 'tone-bad', text: `前段（用卦${cast.yong.name}）：${cast.start}` }),
@@ -306,6 +386,9 @@ export function mountJiehuo(root, ctx) {
         cast.toneConflict ? h('li', { class: 'tone-info', text: cast.toneConflict }) : null,
         cast.season ? h('li', { class: 'tone-info', text: cast.season.text }) : null,
         cast.party ? h('li', { class: 'tone-info', text: cast.party }) : null),
+      h('details', { class: 'more' }, h('summary', { text: `梅花的應期（傳統推法參考）：${timing.headline}` }),
+        h('ul', { class: 'reasons' }, timing.lines.map((l) => h('li', { class: `tone-${l.tone}`, text: l.text }))),
+        h('p', { class: 'muted small', text: `${timing.note}六爻那張卡另有應期，兩邊推出的日子重疊的那幾天最值得留意。` })),
       h('details', { class: 'more' }, h('summary', { text: `《周易》原文：${R.main.title}` }),
         readList(R),
         h('p', { class: 'muted small', text: `梅花只有一個動爻，照朱熹《易學啟蒙・考變占》「${R.plan.quote}」讀本卦這一爻的爻辭；吉凶仍以上面的體用生剋為準。${Z.SOURCE_NOTE}` })),
@@ -392,7 +475,7 @@ export function mountJiehuo(root, ctx) {
     const { topic, cast, v, verdict, ly, extra } = r;
     const q = question.value.trim();
     const coins = cast.method === 'coins';
-    const cards = [coins ? coinCard(r, q) : meihuaCard(topic, cast, verdict, q, r.Z), liuyaoCard(cast, ly)];
+    const cards = [coins ? coinCard(r, q) : meihuaCard(topic, cast, verdict, q, r.Z, r.timing), liuyaoCard(cast, ly)];
     if (extra) {
       cards.push(h(
         'section',
@@ -430,7 +513,7 @@ export function mountJiehuo(root, ctx) {
         class: 'btn ghost',
         text: '存到紀錄',
         onclick: () => {
-          ctx.addHistory({ type: 'jiehuo', personId: extra ? extra.p.id : null, title: `${topic.label}・${name}`, summary: `${coins ? '擲銅錢・' : ''}${v.level}（${v.title}）${q ? `。問：${q.slice(0, 80)}` : ''}。${verdict.text}${coins ? '' : `六爻用神${ly.yong.qin}${ly.yong.level}。`}` });
+          ctx.addHistory({ type: 'jiehuo', personId: extra ? extra.p.id : null, title: `${topic.label}・${name}`, summary: `${coins ? '擲銅錢・' : cast.method === 'omen' ? '看到聽到・' : ''}${v.level}（${v.title}）${q ? `。問：${q.slice(0, 80)}` : ''}。${verdict.text}${coins ? '' : `六爻用神${ly.yong.qin}${ly.yong.level}。`}` });
           ctx.toast('已存到「我的」的查詢紀錄（只在這支手機）');
         },
       })),

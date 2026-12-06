@@ -931,6 +931,10 @@ ol.palace-seq { margin: 6px 0 8px; padding-left: 26px; }
 ol.palace-seq li { padding: 3px 0; }
 .num-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
 .num-row[hidden] { display: none; }
+/* 起卦方式有四個選項：排一排在 320 寬每格只剩約 60px、字會擠成兩行，改成兩排兩個 */
+.seg.seg-2x2 { flex-wrap: wrap; }
+.seg.seg-2x2 label { flex: 1 1 40%; }
+.omen-box { margin-top: 8px; }
 /* 擲銅錢：三枚硬幣翻著落下（背面填金色、字面描邊，面上另外寫「背」「字」，不只靠顏色分）；
    六列由第 1 次（初爻）往下，每列「第幾次｜幾個背面｜這一爻」。320 寬時中間的下拉選單自己縮。 */
 .coin-box[hidden] { display: none; }

@@ -374,6 +374,14 @@ async function tour(browser, width, prefix, opts) {
   await page.locator('#oracle-jiehuo').getByRole('button', { name: '起卦' }).click();
   await page.locator('#oracle-jiehuo h3', { hasText: '這一卦讀哪幾句' }).waitFor();
   files.push(await snap(page, `${prefix}jiehuo-coins`, width));
+  // 看到聽到：選人＋方位＋動靜（下拉最多的一種），起卦後梅花卡的應期展開一起量
+  const jh = page.locator('#oracle-jiehuo');
+  await jh.locator('.seg label', { hasText: '看到聽到' }).click();
+  await jh.getByRole('combobox', { name: '你注意到的是' }).selectOption('person');
+  await jh.getByRole('combobox', { name: '起卦時你在做什麼' }).selectOption('walk');
+  await jh.getByRole('button', { name: '起卦' }).click();
+  await jh.locator('summary', { hasText: '梅花的應期' }).click();
+  files.push(await snap(page, `${prefix}jiehuo-omen`, width));
   await oracle(page, '配對');
   if (opts.people.length > 2) {
     await page.locator('#oracle-match .seg label', { hasText: '精準' }).click();

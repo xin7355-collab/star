@@ -1705,6 +1705,69 @@ test('占卜：解惑六爻細看三合局、原神忌神仇神、八宮資訊�
   expect(urls.filter((u) => !u.startsWith('http://127.0.0.1:4173/'))).toEqual([]);
 });
 
+test('占卜：解惑看到聽到（外應）：老人往東南、卯時邊走邊算＝天風姤九四、應期 5 天內；先一聲再五聲＝鄰夜扣門；沒填有提示；不連網', async ({ page }) => {
+  // 《梅花易數》老人有憂色占：乾 1＋巽 5＋卯時 4＝10 → 四爻動，巽木為體、乾金剋之，邊走邊算「取其半」＝五日內。
+  // 規則細節在 tests/meihua-omen.test.js，這裡看下拉選單、起卦、應期段落接得上
+  await page.clock.setFixedTime(new Date('2026-12-06T06:00:00+08:00'));
+  await seed(page);
+  const urls = [];
+  page.on('request', (r) => urls.push(r.url()));
+  await page.goto('/');
+  await oracle(page, '解惑');
+  const jv = page.locator('#oracle-jiehuo');
+  await jv.locator('.seg label', { hasText: '看到聽到' }).click();
+  // 四個起卦方式排成兩排兩個，每顆至少 44 高
+  const box = async (t) => jv.locator('.seg label', { hasText: t }).boundingBox();
+  const [b1, b2, b4] = [await box('現在時間'), await box('三個數字'), await box('看到聽到')];
+  expect(Math.abs(b1.y - b2.y)).toBeLessThan(2);
+  expect(b4.y).toBeGreaterThan(b1.y + b1.height - 1);
+  for (const b of [b1, b2, b4]) expect(b.height).toBeGreaterThanOrEqual(44);
+  // 沒填數量就按起卦：提示要填幾個，不起卦
+  await jv.getByRole('button', { name: '起卦' }).click();
+  await expect(page.locator('#toast')).toContainText('請輸入看到幾個（1～9999 的整數）');
+  await expect(jv.getByText('梅花的應期（傳統推法參考）', { exact: false })).toHaveCount(0);
+  await jv.getByRole('combobox', { name: '你注意到的是' }).selectOption('person');
+  await expect(jv.getByRole('spinbutton', { name: '看到幾個' })).toBeHidden();
+  await jv.getByRole('combobox', { name: '看到的人' }).selectOption({ label: '老先生（老人・乾）' });
+  await jv.getByRole('combobox', { name: '在你的哪個方向' }).selectOption({ label: '東南（巽）' });
+  await jv.getByRole('combobox', { name: '起卦時你在做什麼' }).selectOption({ label: '走路中' });
+  await jv.getByRole('button', { name: '起卦' }).click();
+  // 第一張是起卦的輸入卡，結果從第二張開始（梅花卡）
+  const card = jv.locator('section.card').nth(1);
+  await expect(card.locator('.card-head h2')).toContainText('天風姤 → 巽為風');
+  await expect(card.locator('.card-head')).toContainText('看到聽到・老先生在東南方');
+  await expect(card.locator('ul.reasons li').first()).toHaveText('怎麼起的卦：老先生（老人）屬乾作上卦、東南方屬巽作下卦，乾（1）＋巽（5）＋卯時（4）＝10 取動爻。');
+  const timing = card.locator('details', { has: page.locator('summary', { hasText: '梅花的應期（傳統推法參考）' }) });
+  await expect(timing.locator('summary')).toHaveText('梅花的應期（傳統推法參考）：大約 5 天內、小心金日');
+  await timing.locator('summary').click();
+  await expect(timing.locator('li.tone-bad')).toContainText('只有剋你的乾，古書說這樣「事不諧」：要小心的是金日（申、酉日）');
+  await expect(timing.locator('li', { hasText: '數的推法' })).toHaveText('數的推法：成卦之數 10，起卦時你在走路（應得快，取一半），大約 5 天內。');
+  await expect(timing).toContainText('只當參考，不是預言');
+  // 動物：清單沒有貓，選單要說改用數量或聲音
+  await jv.getByRole('combobox', { name: '你注意到的是' }).selectOption('animal');
+  await expect(jv.getByText('清單沒有的，改選「看到可以數的東西」或「聽到聲音」')).toBeVisible();
+  await expect(jv.getByRole('combobox', { name: '看到或聽到的動物' }).locator('option')).toHaveCount(8);
+  // 鄰夜扣門：酉時先一聲、停一下又五聲 → 一聲乾為上卦、五聲巽為下卦，1＋5＋10＝16 → 四爻動
+  await page.clock.setFixedTime(new Date('2026-12-06T18:00:00+08:00'));
+  await jv.getByRole('combobox', { name: '你注意到的是' }).selectOption('sound');
+  await jv.getByRole('spinbutton', { name: '聽到幾聲' }).fill('1');
+  await jv.getByRole('spinbutton', { name: '停一下又響了幾聲（沒有就留空）' }).fill('5');
+  await jv.getByRole('button', { name: '起卦' }).click();
+  await expect(card.locator('.card-head h2')).toContainText('天風姤 → 巽為風');
+  await expect(card.locator('.card-head')).toContainText('看到聽到・聽到 1 聲、5 聲');
+  await expect(card.locator('ul.reasons li').first()).toContainText('先聽到 1 聲作上卦、再 5 聲作下卦，1＋5＋酉時（10）＝16 取動爻');
+  // 聲音是先天起卦：應期只有卦氣的日子，不套成卦之數
+  await expect(card.locator('summary', { hasText: '梅花的應期' })).not.toContainText('天內');
+  await jv.getByRole('button', { name: '存到紀錄' }).click();
+  await tab(page, 'me');
+  await page.locator('#view-me summary', { hasText: '查詢紀錄（1）' }).click();
+  // 每筆紀錄的內容收在展開裡：打開這一卦那筆，內容開頭標明是用「看到聽到」起的卦
+  const rec = page.locator('#view-me ul.history details', { has: page.locator('summary', { hasText: '天風姤→巽為風' }) });
+  await rec.locator('summary').click();
+  await expect(rec.locator('p')).toContainText(/^看到聽到・/);
+  expect(urls.filter((u) => !u.startsWith('http://127.0.0.1:4173/'))).toEqual([]);
+});
+
 test('今日：朗讀今天的重點（只用內建語音、可以停止），唸的內容和畫面一致', async ({ page }) => {
   // 換成假的語音引擎：記下要唸的句子，不真的出聲；一個內建的台灣語音、一個雲端語音（不能被選到）
   await page.addInitScript(() => {

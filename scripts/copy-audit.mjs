@@ -143,6 +143,22 @@ async function crawl() {
     await page.locator('#oracle-jiehuo .card-head', { hasText: title }).waitFor();
     await take(`占卜｜解惑｜擲銅錢・${label}`, 'oracle');
   }
+  // 看到聽到（外應）：後天起卦（人＋方位）有「成卦之數」的應期，先天起卦（聲音）只有卦氣，兩種都抓
+  const jh = page.locator('#oracle-jiehuo');
+  await jh.locator('.seg label', { hasText: '看到聽到' }).click();
+  await jh.getByRole('combobox', { name: '你注意到的是' }).selectOption('person');
+  await jh.getByRole('combobox', { name: '看到的人' }).selectOption('oldMan');
+  await jh.getByRole('combobox', { name: '在你的哪個方向' }).selectOption('SE');
+  await jh.getByRole('combobox', { name: '起卦時你在做什麼' }).selectOption('walk');
+  await jh.getByRole('button', { name: '起卦' }).click();
+  await jh.locator('.card-head', { hasText: '看到聽到・老先生在東南方' }).waitFor();
+  await take('占卜｜解惑｜看到聽到・人＋方位', 'oracle');
+  await jh.getByRole('combobox', { name: '你注意到的是' }).selectOption('sound');
+  await jh.getByRole('spinbutton', { name: '聽到幾聲' }).fill('1');
+  await jh.getByRole('spinbutton', { name: '停一下又響了幾聲（沒有就留空）' }).fill('5');
+  await jh.getByRole('button', { name: '起卦' }).click();
+  await jh.locator('.card-head', { hasText: '看到聽到・聽到 1 聲、5 聲' }).waitFor();
+  await take('占卜｜解惑｜看到聽到・聲音', 'oracle');
   await page.locator('#view-oracle .seg label', { hasText: '配對' }).click();
   await page.locator('#oracle-match .seg label', { hasText: '精準' }).click();
   await page.locator('#oracle-match select').nth(1).selectOption(PEOPLE[1].id);
