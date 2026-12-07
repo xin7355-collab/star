@@ -1810,6 +1810,15 @@ test('離線：載入過一次後，連不上網站也能開啟並計算', async
   errors = errors.filter((e) => !/version\.json/.test(e));
 });
 
+// iPhone 主畫面的圖示和名稱是加入當下的快照、頁首只寫分頁名：沒有這行，使用者在 App 裡無從確認新版到了沒
+test('每頁最下面寫出 App 名稱和正在跑的版本（和 version.json 相同），不用重新加入主畫面也能確認有沒有更新', async ({ page }) => {
+  const { version } = JSON.parse(await readFile(new URL('../../version.json', import.meta.url), 'utf8'));
+  await seed(page);
+  await page.goto('/');
+  await expect(page.locator('#today-hero')).toBeVisible();
+  await expect(page.locator('main .footnote #app-ver')).toHaveText(`星命玄境　版本 ${version}`);
+});
+
 test('命盤：工作與方向、開運佈置（財庫、財位、九宮飛星、擺設）、血型', async ({ page }) => {
   // 年度飛星、流年都是 2026 年的答案：固定時鐘，跨年後才不會變成假失敗
   await page.clock.setFixedTime(new Date('2026-11-24T10:00:00+08:00'));

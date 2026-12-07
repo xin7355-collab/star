@@ -11,6 +11,7 @@ import * as store from './ui/records-store.js';
 import { mountMe } from './views/me.js';
 import { mountToday } from './views/today.js';
 import { startUpdateWatcher } from './ui/update.js';
+import { APP_VER } from './version.js';
 import { enterView, applyMotion } from './ui/motion.js';
 import { zoneToday, DEFAULT_TZ } from './core/tz.js';
 import { applyHourGuess } from './core/hour-windows.js';
@@ -270,6 +271,9 @@ const ctx = {
   },
 };
 
+// 主畫面圖示與名稱是 iPhone 加入當下的快照、頁首顯示分頁名，使用者在 App 裡看不出有沒有更新到最新版；
+// 每頁底部寫出正在跑的版本，和線上 version.json 一樣就代表已同步（只讀本機常數，不連網）
+$('#app-ver').textContent = `星命玄境　版本 ${APP_VER}`;
 // 每張卡用到的術語自動列出白話（要在畫第一張卡之前就開始盯）
 watchGlossary($('#main'));
 // 往下滑超過兩屏才出現的「回到頂端」（長頁面，第二次介面健檢 P5-1）
