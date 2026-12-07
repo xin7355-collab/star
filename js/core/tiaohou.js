@@ -179,12 +179,15 @@ function presence(bazi, g) {
   return cang.length ? { how: '藏', at: cang } : { how: '無', at: [] };
 }
 
-// 沒填出生時間時時柱是空的：「沒有」只代表前三柱沒有，不能講成整張盤都沒有
-const HOW_TEXT = {
-  透: (f) => `${name(f.gan)}：透在${f.at.join('、')}的天干，用得上。`,
-  藏: (f) => `${name(f.gan)}：藏在${f.at.join('、')}的地支裡，有，但力量小一些。`,
-  無: (f, noHour) => (noHour ? `${name(f.gan)}：年、月、日三柱都沒有（沒填出生時間，時柱沒算進來）。` : `${name(f.gan)}：盤上沒有，要等大運、流年帶來。`),
-};
+/**
+ * 透／藏／沒有的白話。沒填出生時間時時柱是空的：「沒有」只代表前三柱沒有，不能講成整張盤都沒有。
+ * 寫成一般函式、不用「物件查表再呼叫」：後者會被程式碼掃描當成動態呼叫（unsafe-dynamic-method）。
+ */
+function howText(f, noHour) {
+  if (f.how === '透') return `${name(f.gan)}：透在${f.at.join('、')}的天干，用得上。`;
+  if (f.how === '藏') return `${name(f.gan)}：藏在${f.at.join('、')}的地支裡，有，但力量小一些。`;
+  return noHour ? `${name(f.gan)}：年、月、日三柱都沒有（沒填出生時間，時柱沒算進來）。` : `${name(f.gan)}：盤上沒有，要等大運、流年帶來。`;
+}
 
 /** 調候第一個用神的五行和扶抑法的喜用比：一致、相近、相反或不衝突 */
 function compare(first, ys) {
@@ -223,13 +226,13 @@ export function tiaohou(bazi, ys = null) {
   const noHour = !bazi.pillars[3];
   const found = use.map((g) => {
     const f = { gan: g, wx: GAN_WX[g], ...presence(bazi, g) };
-    return { ...f, text: HOW_TEXT[f.how](f, noHour) };
+    return { ...f, text: howText(f, noHour) };
   });
   // 代用只在第一個用神盤上完全沒有時才提（有藏干就還是用原本的）
   let alt = null;
   if (altGan && found[0].how === '無') {
     const f = { gan: altGan, wx: GAN_WX[altGan], ...presence(bazi, altGan) };
-    alt = { ...f, text: `沒有${name(use[0])}時，書上說${name(altGan)}可以暫代：${HOW_TEXT[f.how](f, noHour).slice(name(altGan).length + 1)}` };
+    alt = { ...f, text: `沒有${name(use[0])}時，書上說${name(altGan)}可以暫代：${howText(f, noHour).slice(name(altGan).length + 1)}` };
   }
   const cmp = ys ? compare(use[0], ys) : null;
   return {
