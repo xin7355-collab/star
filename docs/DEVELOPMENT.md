@@ -135,6 +135,8 @@ scripts/              打包、產生清單與資料、本機伺服器、design-
 tests/                單元測試；tests/e2e/ 手機尺寸端對端測試
 docs/qa/              design-qa 狀態表、豁免、簽核、效能紀錄
 docs/diagrams/        使用說明圖解的來源（archify），匯出的 SVG 在 docs/img/
+docs/specs/           還沒實作的功能規格與開發計畫（文昌兩張表並列：wenchang.md）
+.claude/rules/        只在改到特定檔案時才載入的規則（開頭的 paths: 寫哪些檔案）
 .claude/skills/       開發用技能（見下）
 ```
 
