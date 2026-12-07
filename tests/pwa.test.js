@@ -140,3 +140,15 @@ test('App 名稱與圖示：主畫面名稱各處一致、圖示尺寸和宣告�
   assert.equal(pngSize(apple), '180x180', 'iPhone 主畫面圖示要 180×180');
   assert.ok(listed.includes(apple), 'sw.js 沒有預先快取 apple-touch-icon');
 });
+
+test('圖示產生器：屬性值一律跳脫、maskable 的圖案留在安全區（中間直徑 80% 的圓）裡', async () => {
+  const { el, iconSvg, RING_R, MASKABLE_SCALE } = await import('../scripts/gen-icons.mjs');
+  assert.equal(el('rect', { title: 'a"<b>&' }), '<rect title="a&quot;&lt;b&gt;&amp;"/>');
+  assert.equal(el('g', { id: 'x' }, '<rect/>'), '<g id="x"><rect/></g>');
+  // 外圈線寬 5，外緣＝(半徑＋2.5)×縮放；Android 圓形遮罩的安全區半徑是 512×0.4
+  assert.ok((RING_R + 2.5) * MASKABLE_SCALE <= 512 * 0.4, '羅盤外圈超出 maskable 安全區，Android 裁圓會切到');
+  const svg = iconSvg({ maskable: true, size: 512 });
+  assert.ok(svg.includes(`scale(${MASKABLE_SCALE})`));
+  assert.ok(!svg.includes('<circle cx="74"'), 'maskable 不畫四角的小星點（會被裁掉）');
+  assert.ok(iconSvg({ size: 180 }).includes('width="180" height="180"'));
+});
