@@ -113,7 +113,7 @@ function describeDiag(d) {
 
 /**
  * design-qa 自己的檢查：「被蓋住的細節」只有出事才會執行，壞了平常不會有人發現（等到真的紅燈才發現量不出東西），
- * 所以每次先用三種做好的畫面確認它量得對。
+ * 所以每次先用做好的畫面確認它量得對；量測代號重複、往上滑才出現的按鈕這兩種只在特定畫面才碰得到的，也在這裡固定重現。
  */
 async function selftest(browser) {
   const page = await browser.newPage({ viewport: { width: 320, height: 400 } });
@@ -128,6 +128,13 @@ async function selftest(browser) {
     + '<li><details open><summary>B</summary><div><details open><summary>b</summary></details></div></details></li></ol>';
   const NESTED_IDS = '<ol><li><details open><summary>A</summary><div id="v1"><details open><summary>a</summary></details></div></details></li>'
     + '<li><details open><summary>B</summary><div id="v2"><details open><summary>b</summary></details></div></details></li></ol>';
+  // 8 顆按鈕各隔 300px（頁高約 7 屏）＋固定在右下角、一開始收起來的按鈕
+  const SCROLL_UP = '<style>body{margin:0}main button{display:block;width:120px;height:44px;margin:0 0 300px}'
+    + '.top{position:fixed;right:8px;bottom:8px;width:44px;height:44px}</style><main><button>1</button><button>2</button>'
+    + '<button>3</button><button>4</button><button>5</button><button>6</button><button>7</button><button>8</button></main>'
+    + '<button class="top" hidden>頂</button>';
+  const injectLocal = () => page.addScriptTag({ path: path.join(SKILL, 'assets', 'collect_snapshot.js') });
+  const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   try {
     // 1) 一直被蓋住：固定的遮罩整個蓋住按鈕
     await page.setContent(COVERED);
@@ -157,7 +164,7 @@ async function selftest(browser) {
     //    量測程式直接從技能資料夾注入（測試畫面沒有內容安全政策，不用開本機伺服器）；
     //    兩個畫面各自直接交給 setContent，不用迴圈變數（同上，掃描才看得出是寫死的）
     const clashes = async () => {
-      await page.addScriptTag({ path: path.join(SKILL, 'assets', 'collect_snapshot.js') });
+      await injectLocal();
       return duplicateIds((await page.evaluate(() => window.designQaSnapshot({ focus: false }))).elements);
     };
     await page.setContent(NESTED);
@@ -166,10 +173,40 @@ async function selftest(browser) {
     await page.setContent(NESTED_IDS);
     const d5 = await clashes();
     check(d5.length === 0, '量測代號重複：外層加了 id 就不該再報', d5);
+    // 5) 往上滑才出現的按鈕（App 的回到頂端）：快照前剛好亮著就會被記進快照；App 的頁面長，Tab 往下走頁面跟著捲、
+    //    按鈕又收起來，走到文件最後已經不在，就被記成「Tab 沒走到」（career-mil-320）。這裡的頁面短，按鈕收起來之前
+    //    Tab 可能已經走到（收起要等下一格畫面），結果看時間差，所以直接檢查原因：要先回到頂端再量，按鈕收著、不在快照裡。
+    //    焦點停在頁面中段（像按完「完成」焦點留在「再加技能」），Tab 繞一圈 8 顆都要走到
+    await page.setContent(SCROLL_UP);
+    await page.evaluate(() => {
+      // 和 js/ui/jump-nav.js 的 mountToTop 同一套規則：滑超過兩屏後，往上滑 24px 才出現、往下滑 24px 就收起來
+      const btn = document.querySelector('.top');
+      let anchor = window.scrollY;
+      let raf = 0;
+      const update = () => {
+        raf = 0;
+        const y = window.scrollY;
+        if (y < window.innerHeight * 2) { btn.hidden = true; anchor = y; return; }
+        if (y - anchor <= -24) { btn.hidden = false; anchor = y; } else if (y - anchor >= 24) { btn.hidden = true; anchor = y; }
+      };
+      window.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(update); }, { passive: true });
+    });
+    await page.evaluate(() => window.scrollTo(0, 1600));
+    await frames();
+    await page.evaluate(() => window.scrollBy(0, -100));
+    await frames();
+    await page.evaluate(() => document.querySelectorAll('main button')[5].focus({ preventScroll: true }));
+    check(await page.locator('.top').isVisible(), '往上滑才出現的按鈕：測試畫面要先讓按鈕亮起來', null);
+    const s6 = await measure(page, '自我測試', injectLocal);
+    check(!s6.elements.some((e) => e.name === '頂'), '往上滑才出現的按鈕：要先回到頂端再量（按鈕收著，不該在快照裡）',
+      s6.elements.filter((e) => e.interactive).map((e) => `${e.name}@${e.rect.y}`));
+    const missed = s6.elements.filter((e) => e.focus && e.focus.how === 'not reached by Tab').map((e) => e.id);
+    check(missed.length === 0 && s6.keyboard_pass.reached === 8, '往上滑才出現的按鈕：8 顆都要用 Tab 走到、不能有「Tab 沒走到」',
+      { missed, reached: s6.keyboard_pass.reached });
   } finally {
     await page.close();
   }
-  console.log('design-qa 自我測試通過（被蓋住的細節：一直蓋住、一時的、橫向捲動列；量測代號重複）');
+  console.log('design-qa 自我測試通過（被蓋住的細節：一直蓋住、一時的、橫向捲動列；量測代號重複；往上滑才出現的按鈕）');
 }
 
 /**
@@ -183,21 +220,28 @@ function duplicateIds(elements) {
 }
 const idClashes = [];
 
-/** 一張快照：展開所有收合區塊，再用真的 Tab 鍵走一遍，記下每個控制項的焦點樣式 */
-async function snap(page, name, width) {
+/**
+ * 量一張：展開所有收合區塊、回到頂端，再用真的 Tab 鍵走一遍，記下每個控制項的焦點樣式。
+ * 量測程式怎麼裝由呼叫端給：App 有內容安全政策，要從同網站載入；自我測試的畫面直接注入。
+ */
+async function measure(page, label, inject) {
   await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { if (!d.closest('[hidden]')) d.open = true; }));
+  // 從頂端開始量：「回到頂端」按鈕往上滑才出現、往下滑就收起，快照前亮不亮要看前面的步驟怎麼捲過
+  // （填表、點按時 Playwright 會把元素捲進畫面；機器忙的時候取樣到的捲動不同，結果就不同）。
+  // 快照時剛好亮著，Tab 一路往下走頁面跟著往下捲、它又收起來，走到文件最後已經不在，就被記成「Tab 沒走到」
+  // （2026-12-07 和文案稽核同時跑時 career-mil-320 的 FOCUS_UNVERIFIED）。在頂端它一定收著，每張都從同一個狀態量。
+  // 放在展開收合之後：展開時瀏覽器的捲動錨定可能把頁面往下推，最後還是停在頂端；下面等的兩格讓捲動處理跑完
+  await page.evaluate(() => window.scrollTo(0, 0));
   // 進場動畫的第一格是透明的：剛插入的元素要等瀏覽器畫過下一格、有限長度的動畫都播完再量，
   // 否則會量到「文字和背景一樣」的 1:1 對比（減少動態效果時動畫只有 0.01ms，但仍要等一格）
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   await page.evaluate(() => Promise.all(document.getAnimations()
     .filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity)
     .map((a) => a.finished.catch(() => null))));
-  await page.addScriptTag({ url: COLLECTOR_URL });
+  await inject();
   // maxText 預設 400 是依文件順序取：長內容時隱藏分頁（名單 50 人、紀錄 300 筆）會先佔滿，
   // 眼前分頁的文字反而沒量到對比，所以放寬到 20000
   const s = await page.evaluate(() => window.designQaSnapshot({ focus: false, maxText: 20000 }));
-  const dup = duplicateIds(s.elements);
-  if (dup.length) idClashes.push(`${name}-${width}：${dup.join('、')}`);
   const byId = new Map(s.elements.map((e) => [e.id, e]));
   const seen = new Set();
   let diagnosed = 0;
@@ -222,14 +266,21 @@ async function snap(page, name, width) {
       diagnosed += 1;
       const d = await obscuredDiag(page).catch((err) => ({ error: err.message }));
       el.focus.diag = d;
-      console.log(`  焦點被蓋住：${name}-${width}｜${probe.id}\n${d && d.now ? describeDiag(d) : `    細節沒量到：${d ? d.error : '焦點已經不在這個元素上'}`}`);
+      console.log(`  焦點被蓋住：${label}｜${probe.id}\n${d && d.now ? describeDiag(d) : `    細節沒量到：${d ? d.error : '焦點已經不在這個元素上'}`}`);
     }
   }
   for (const e of s.elements) if (e.interactive && !e.disabled && !e.focus) e.focus = { indicator: null, obscured: null, how: 'not reached by Tab' };
   s.keyboard_pass = { reached: seen.size };
+  return s;
+}
+
+/** App 的一張快照：量完存檔，之後交給 rendered_audit.py 判定 */
+async function snap(page, name, width) {
+  const s = await measure(page, `${name}-${width}`, () => page.addScriptTag({ url: COLLECTOR_URL }));
+  const dup = duplicateIds(s.elements);
+  if (dup.length) idClashes.push(`${name}-${width}：${dup.join('、')}`);
   const file = path.join(OUT, `${name}-${width}.json`);
   writeFileSync(file, JSON.stringify(s));
-  await page.evaluate(() => window.scrollTo(0, 0));
   return file;
 }
 
