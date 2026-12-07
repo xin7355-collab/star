@@ -48,12 +48,14 @@ export async function drawCross(p, input, opts, { ctx }) {
     return { ziwei: { chart: shiftTwins ? R.rotateZiwei(z, shiftTwins) : z, yearRange: Z.flowYearRange(d) }, error: null };
   }
   function compute() {
-    const key = `${type}|${isoDate(date)}`;
+    // 太陽回歸盤的地點在「時運 → 今年」選（存在這支手機）；每次都重讀，在那邊改過再回來，這裡的一年才會跟著換
+    const srPlace = X.srPlaceFor(input, (load('srPlaces', {}) || {})[p.id]);
+    const key = `${type}|${isoDate(date)}|${type === 'year' && srPlace ? srPlace.id : ''}`;
     if (!cache.has(key)) {
       const zw = ziweiFor(date);
       cache.set(key, X.analyzePeriod({
         type, date, birth, gender: p.gender || '', hasTime: !!input.time, timeGuess: !!input.timeGuess,
-        bazi: prof.bazi, ziwei: zw.ziwei, ziweiError: zw.error, natal: prof.natal, tz, mayaCount: opts.mayaCount,
+        bazi: prof.bazi, ziwei: zw.ziwei, ziweiError: zw.error, natal: prof.natal, tz, mayaCount: opts.mayaCount, srPlace,
       }));
       // 只留最近幾段：來回切換不用重算，一直往後翻也不會越吃越多記憶體
       if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);

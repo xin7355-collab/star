@@ -297,7 +297,7 @@ async function practiceTrace(page) {
   await page.waitForSelector('#view-destiny .palm-tools');
 }
 
-/** 有資料的各分頁：今日 → 時運 → 我的 → 命盤（綜合解讀、八字、紫微、時辰對照、人生專題、姓名、工作方向、開運佈置、家人、血型、生命靈數）→ 占卜（解惑、配對、塔羅、樂透） */
+/** 有資料的各分頁：今日 → 時運（今日、今年）→ 我的 → 命盤（綜合解讀、八字、紫微、時辰對照、人生專題、姓名、工作方向、開運佈置、家人、血型、生命靈數）→ 占卜（解惑、配對、塔羅、樂透） */
 async function tour(browser, width, prefix, opts) {
   const files = [];
   let { ctx, page } = await open(browser, width, { ...opts, activeIdx: 0 });
@@ -310,6 +310,13 @@ async function tour(browser, width, prefix, opts) {
   await page.waitForFunction(() => !document.querySelector('#my-transits .skeleton'));
   if (opts.mockAi) await page.waitForFunction(() => /averyvery/.test(document.querySelector('#view-fortune').textContent));
   files.push(await snap(page, `${prefix}fortune`, width));
+  // 切到「今年」多一張太陽回歸盤（另外載入）：量測時按 Tab 會捲動、期間列會收起，先回到頂端等它出來再點
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForSelector('.period-bar:not(.tucked)');
+  await page.locator('.period-bar label', { hasText: '今年' }).click();
+  await page.waitForSelector('#solar-return .sr-moment');
+  await page.waitForFunction(() => !document.querySelector('#my-transits .skeleton'));
+  files.push(await snap(page, `${prefix}fortune-year`, width));
   await tab(page, 'me');
   files.push(await snap(page, `${prefix}me`, width));
   await ctx.close();

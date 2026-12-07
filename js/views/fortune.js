@@ -185,6 +185,8 @@ export function mountFortune(root, ctx) {
     }));
     const transits = renderTransits(token);
     if (transits) root.append(transits);
+    const solarReturn = period === 'year' ? renderSolarReturn(token) : null;
+    if (solarReturn) root.append(solarReturn);
     if (aiEnabled()) root.append(renderAi(sign, token));
     root.append(...renderTiming(token), renderAlmanac(token));
     fill(periodSlot, periodBar());
@@ -232,6 +234,26 @@ export function mountFortune(root, ctx) {
         fill(body, h('p', { class: 'warn', text: `行運這次算不出來（${err && err.message ? err.message : '原因不明'}）。換個期間或重新開啟 App 試試；一直出現請截圖回報。` }));
       });
     return h('section', { class: 'card', id: 'my-transits' }, cardHead(h, 'sparkle', `${who}的行運`, '天上的行星和出生時的星盤成什麼角度（每個人不一樣）'), body);
+  }
+
+  // ── 太陽回歸盤（只在「今年」）：生日前後太陽回到出生度數的那一刻排的盤，看生日到下一個生日這一年
+  function renderSolarReturn(token) {
+    const person = ctx.getActive();
+    const natal = ctx.getNatal();
+    if (!person || !natal) return null;
+    const input = ctx.inputOf(person);
+    const who = person.self ? '你' : person.name;
+    const body = h('div', {}, h('div', { class: 'skeleton', style: { height: '160px' } }));
+    import('./solar-return-card.js')
+      .then((m) => {
+        if (token !== renderToken) return;
+        m.fillSolarReturn(body, { person, input, natal });
+      }, () => {
+        // 下載不到程式（離線又還沒快取到）：這種才請使用者檢查網路
+        if (token !== renderToken) return;
+        fill(body, h('p', { class: 'warn', text: '回歸盤元件載入失敗，請確認網路後重新開啟 App。' }));
+      });
+    return h('section', { class: 'card', id: 'solar-return' }, cardHead(h, 'star', `${who}的太陽回歸盤`, '太陽回到出生度數的那一刻排的盤，看生日到下一個生日這一年'), body);
   }
 
   // ── 近期提醒＋擇日

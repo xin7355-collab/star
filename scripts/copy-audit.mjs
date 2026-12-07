@@ -108,6 +108,16 @@ async function crawl() {
     // 「我的行運」另外載入：等結果出來再抓字（不然抓到的是空的骨架）
     await page.waitForFunction(() => !document.querySelector('#my-transits .skeleton'));
     await take(`${p.name}｜時運`, 'fortune');
+    // 時運「今年」多一張太陽回歸盤（選今年才載入）：只抓這張卡的字，再切回「今日」，下一個人才從一樣的畫面開始
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForSelector('.period-bar:not(.tucked)');
+    await page.locator('.period-bar label', { hasText: '今年' }).click();
+    await page.waitForSelector('#solar-return .sr-moment, #solar-return .warn');
+    await openAll(page);
+    for (const c of await page.evaluate(grab, 'fortune')) if (c.title.endsWith('的太陽回歸盤')) shots.push({ where: `${p.name}｜時運｜今年`, ...c });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForSelector('.period-bar:not(.tucked)');
+    await page.locator('.period-bar label', { hasText: '今日' }).click();
     await tab('destiny');
     const sel = page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' });
     const tools = await sel.locator('option').evaluateAll((os) => os.map((o) => [o.value, o.textContent]));

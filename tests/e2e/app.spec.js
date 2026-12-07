@@ -432,6 +432,66 @@ test('時運：我的行運（天上的行星對本命盤的角度）影響大�
   await expect(tr.locator('li', { hasText: /行運(太陽|水星|金星|火星)/ })).toHaveCount(0);
 });
 
+test('時運：今年加太陽回歸盤（回歸時刻、這一年的起訖、重點分好壞、完整的盤），可以看下一次；換回歸盤地點會記住，交叉分析的一年跟著換；不連網（固定 2026-12-06）', async ({ page, baseURL }) => {
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  await seed(page);
+  await page.clock.setFixedTime(new Date('2026-12-06T10:00:00+08:00'));
+  await page.goto('/');
+  await tab(page, 'fortune');
+  await settled(page, 'fortune');
+  // 只有「今年」才有回歸盤
+  await expect(page.locator('#solar-return')).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await frames(page);
+  await page.locator('.period-bar label', { hasText: '今年' }).click();
+  const sr = page.locator('#solar-return');
+  await expect(sr.locator('h2')).toHaveText('你的太陽回歸盤');
+  await expect(sr.getByRole('radio', { name: '這一次' })).toBeChecked();
+  // 1990/8/15 06:20 台北出生：2026 年太陽在台北時間 8/14 晚上回到出生的度數，下一次是 2027/8/15 清晨
+  await expect(sr.locator('.sr-moment')).toHaveText('回歸時刻：2026/8/14 23:13（臺北市當地時間）');
+  await expect(sr).toContainText('這一年：2026/8/14～2027/8/14（到下一次回歸的前一天）');
+  const pts = sr.locator('ul.sr-points > li');
+  await expect(pts.locator('b')).toHaveText(['上升金牛座', '太陽在第 4 宮', '月亮在第 5 宮', '水星在第 4 宮（角宮）', '木星在第 4 宮（角宮）', '冥王星在第 10 宮（角宮）', '命主星金星在第 6 宮', '上升落在本命第 9 宮']);
+  const jupiter = pts.filter({ hasText: '木星在第 4 宮' });
+  await expect(jupiter).toHaveClass(/tone-good/);
+  await expect(jupiter).toContainText('這一年在家裡的事上機會比較多');
+  // 完整的盤：上升度數、10 顆行星的星座和宮位
+  await sr.locator('summary', { hasText: '完整的回歸盤' }).click();
+  await expect(sr.locator('ul.sr-chart li')).toHaveCount(10);
+  await expect(sr).toContainText('上升：金牛座 24°33′');
+  await expect(sr.locator('ul.sr-chart li').first()).toHaveText(/^太陽：獅子座 \d+°\d\d′・第 4 宮$/);
+  // 下一次
+  await sr.locator('.seg label', { hasText: '下一次' }).click();
+  await expect(sr.locator('.sr-moment')).toHaveText('回歸時刻：2027/8/15 05:02（臺北市當地時間）');
+  await expect(pts.first().locator('b')).toHaveText('上升獅子座');
+  // 換到紐約：同一個回歸時刻，上升和宮位不同，日期照紐約的
+  await sr.locator('.seg label', { hasText: '這一次' }).click();
+  await sr.getByLabel('回歸盤地點').selectOption('newyork');
+  await expect(sr.locator('.sr-moment')).toHaveText('回歸時刻：2026/8/14 11:13（紐約當地時間）');
+  await expect(sr).toContainText('這一年：2026/8/14～2027/8/13');
+  await expect(pts.filter({ hasText: '火星在第 10 宮' })).toHaveClass(/tone-bad/);
+  expect(await page.evaluate(() => localStorage.getItem('star.v1.srPlaces'))).toBe('{"p-0123456789abcdef":"newyork"}');
+  // 交叉分析的一年用同一個地點：紐約的日期換年
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('cross');
+  await dv.locator('#cross-intro').getByRole('radiogroup', { name: '看多長的一段' }).locator('label', { hasText: '一年' }).click();
+  const periods = dv.locator('#cross-periods');
+  await periods.locator('summary').click();
+  await expect(periods.locator('.cross-systems li', { hasText: '占星' })).toHaveText('占星太陽回歸年（2026/8/14～2027/8/13，生日前後換年）');
+  // 重開還記得紐約；改回出生地就從手機拿掉
+  await page.reload();
+  await tab(page, 'fortune');
+  await expect(page.locator('#sr-place')).toHaveValue('newyork');
+  await page.locator('#sr-place').selectOption('');
+  await expect(page.locator('#solar-return .sr-moment')).toHaveText('回歸時刻：2026/8/14 23:13（臺北市當地時間）');
+  expect(await page.evaluate(() => localStorage.getItem('star.v1.srPlaces'))).toBe('{}');
+  await expect(page.locator('#view-fortune')).not.toContainText(/undefined|NaN/);
+  expect(requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url)), '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('紫微流月流日：預設看這個流月（四化、逐日要小心和比較順的日子，過去的變淡）；切今天、今年（12 個流月、標出現在）；選擇會記住（固定 2026-12-06）', async ({ page }) => {
   await seed(page);
   await page.clock.setFixedTime(new Date('2026-12-06T10:00:00+08:00'));
@@ -569,6 +629,8 @@ test('交叉分析：同一段時間各系統並列（一天、一個月、一�
   await expect(periods.locator('h3')).toHaveText('2026/12/6 所在的一年');
   await expect(periods.locator('.cross-systems li').nth(0)).toHaveText('八字丙午年（2026/2/4～2027/2/3，立春換年）');
   await expect(periods.locator('.cross-systems li', { hasText: '瑪雅曆' })).toHaveText('瑪雅曆流年印記 KIN 249（2026/8/15～2027/8/14，生日換年）');
+  // 占星的一年是太陽回歸年：太陽在台北時間 8/14 晚上回到出生的度數，比生日早一天換年
+  await expect(periods.locator('.cross-systems li', { hasText: '占星' })).toHaveText('占星太陽回歸年（2026/8/14～2027/8/14，生日前後換年）');
   await expect(intro.locator('#cross-period-note')).toContainText('一整年比較長');
   expect(await page.evaluate(() => localStorage.getItem('star.v1.crossPeriod'))).toBe('"year"');
   await page.reload();

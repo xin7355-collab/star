@@ -8,7 +8,9 @@ import { buildZiwei, flowYearRange } from '../js/core/ziwei.js';
 import { almanac, solarToLunar } from '../js/core/calendar.js';
 import { personalDayNumber } from '../js/core/windfall.js';
 import { addDays, isoDate } from '../js/core/date.js';
-import { analyzePeriod, compareSystems, buildWarnings, TOPICS, PERIOD_TYPES, PERIOD_NOTE, CLASS_LABEL, RULES_TEXT } from '../js/core/cross-analysis.js';
+import { analyzePeriod, compareSystems, buildWarnings, srPlaceFor, TOPICS, PERIOD_TYPES, PERIOD_NOTE, CLASS_LABEL, RULES_TEXT } from '../js/core/cross-analysis.js';
+import { returnMoment } from '../js/core/solar-return.js';
+import { wallFields } from '../js/core/tz.js';
 import { GOOD_SAY, BAD_SAY, GOOD_DO, BAD_DO, PARTIAL_NOTE, NONE_DO, FEW_NOTE, LIMITS } from '../js/core/cross-texts.js';
 
 const TZ = 'Asia/Taipei';
@@ -212,6 +214,42 @@ test('各系統用自己的換期界線：八字看節氣、立春，紫微看�
   }
   assert.deepEqual(PERIOD_TYPES.map((x) => x.value), ['day', 'month', 'year']);
   assert.deepEqual(Object.keys(PERIOD_NOTE), ['day', 'month', 'year']);
+});
+
+test('占星的一年看太陽回歸年（生日前後換年）並加上回歸盤的重點；天象、生命靈數還是國曆；地點在國外時換年照當地日期', () => {
+  const localDay = (ms, tz) => {
+    const f = wallFields(ms, tz);
+    return at(f.y, f.m, f.d);
+  };
+  const r = run(ME, 'year', at(2026, 12, 6));
+  const t = sys(r, 'transit');
+  // ME 2026 年的回歸是台北 8/14 晚上，2027 年的是 8/15 清晨
+  assert.deepEqual([t.period.start, t.period.end], [at(2026, 8, 14), at(2027, 8, 14)]);
+  assert.equal(t.period.edge, '太陽回歸');
+  assert.equal(t.period.label, '太陽回歸年（2026/8/14～2027/8/14，生日前後換年）');
+  assert.match(t.method, /太陽回歸盤/);
+  assert.deepEqual([sys(r, 'sky').period.start, sys(r, 'sky').period.end], [at(2026, 1, 1), at(2026, 12, 31)]);
+  // 沒給地點：回歸盤排不出上升和宮位，只剩行運
+  const evOf = (res) => res.rows.flatMap((x) => x.views).filter((v) => v.system === 'transit').flatMap((v) => v.evidence.map((e) => ({ ...e, topic: v.topic })));
+  assert.ok(!evOf(r).some((e) => e.source === '太陽回歸盤'));
+  // 給出生地：回歸上升、太陽的宮位、角宮的行星進到依據（2026 年木星在第 4 宮，家庭算順）
+  const placed = run(ME, 'year', at(2026, 12, 6), { srPlace: srPlaceFor(ME.input, null) });
+  const ev = evOf(placed).filter((e) => e.source === '太陽回歸盤');
+  assert.ok(ev.some((e) => e.topic === 'overall' && e.rule === '回歸盤上升金牛座' && e.dir === 'info'));
+  assert.ok(ev.some((e) => e.topic === 'family' && e.rule === '回歸盤木星在第 4 宮（角宮）' && e.dir === 'good'));
+  assert.ok(placed.rows.find((x) => x.topic === 'family').views.some((v) => v.system === 'transit' && v.direction !== 'bad'));
+  // 選的那天在今年的回歸之前：還是去年的回歸年
+  const before = sys(run(ME, 'year', at(2026, 8, 13)), 'transit').period;
+  assert.deepEqual([before.start, before.end], [localDay(returnMoment(ME.natal, 2025), TZ), at(2026, 8, 13)]);
+  // 回歸盤地點在紐約：2027 年的回歸在紐約是 8/14，台北已經是 8/15
+  const ny = srPlaceFor(ME.input, 'newyork');
+  assert.equal(sys(run(ME, 'year', at(2027, 8, 14)), 'transit').period.start.y, 2026);
+  assert.deepEqual(sys(run(ME, 'year', at(2027, 8, 14), { srPlace: ny }), 'transit').period.start, at(2027, 8, 14));
+  // 沒有出生時間：回歸時刻前後差半天，換年那天可能差一天
+  const noTime = sys(run(person({ time: null }), 'year', at(2026, 12, 6)), 'transit').period;
+  assert.match(noTime.label, /^太陽回歸年（.+，生日前後換年；沒有出生時間，換年那天可能差一天）$/);
+  // 一天、一個月照舊看國曆
+  assert.equal(sys(run(ME, 'month', at(2026, 12, 6)), 'transit').period.edge, '國曆');
 });
 
 test('真實的盤：五種分類都找得到例子（虛構生日、固定日期），結論和分類對得上', () => {

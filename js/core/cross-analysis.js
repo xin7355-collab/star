@@ -14,6 +14,7 @@ import { yearWarnings, monthWarnings, dayWarnings } from './warnings.js';
 import { personalDay, monthChangesBetween, retrogradePeriods, eclipsesBetween } from './timing.js';
 import { flowReading, palaceLabel } from './ziwei-flow.js';
 import { natalTransits, FAST_BODIES, SLOW_BODIES } from './natal-transits.js';
+import { returnYear, buildSolarReturn, srSignals } from './solar-return.js';
 import { kinOf, mayaKin, yearKin, dayRelation } from './maya-kin.js';
 import { DAY_RELATION_TEXT, SEAL_TEXT } from './maya-texts.js';
 import { gzTone, personalYearNumber, PERSONAL_YEAR, YEAR_KIN_REL } from './reading.js';
@@ -26,6 +27,7 @@ import { addDays, isoDate, daysInMonth } from './date.js';
 import { TOPICS, CLASS_LABEL, GOOD_SAY, BAD_SAY, GOOD_DO, BAD_DO, PARTIAL_NOTE, NONE_DO, FEW_NOTE, LIMITS } from './cross-texts.js';
 
 export { TOPICS, PERIOD_TYPES, PERIOD_NOTE, CLASS_LABEL, RULES_TEXT } from './cross-texts.js';
+export { srPlaceFor } from './solar-return.js';
 
 const ALL = TOPICS.map((t) => t.id);
 const UNIT = { day: '日', month: '月', year: '年' };
@@ -255,17 +257,30 @@ function ziweiSystem({ type, date, ziwei, ziweiError, hasTime, gender, data }) {
 const isChange = (h) => (OUTER.includes(h.transit) && LIFE_POINTS.includes(h.point))
   || (h.angle === 0 && h.transit === h.point && (h.transit === 'Saturn' || h.transit === 'Jupiter'));
 
-function transitSystem({ type, date, natal, tz, data }) {
+function transitSystem({ type, date, natal, tz, data, srPlace, timeGuess }) {
   const base = { id: 'transit', name: '占星', method: '行運行星對本命盤的角度', personal: true, data };
   if (!natal) return off(base, '本命盤算不出來（生日資料不完整）');
-  // 一個月只看木星到冥王星：太陽、水星、金星、火星一個相位只有幾天，不代表整個月（要看那幾天，選「一天」）
-  const g = gregorian(type, date);
+  // 一年用太陽回歸年（太陽回到出生度數那天換年），加上回歸盤的重點；一天、一個月照國曆。
+  // 回歸年的起訖用回歸盤地點的時區（住國外的人，生日那天照當地的日期算），沒選地點用出生地的時區
+  let g = gregorian(type, date);
+  let sr = null;
+  let ptz = tz;
+  if (type === 'year') {
+    ptz = (srPlace && srPlace.tz) || tz;
+    const ry = returnYear(natal, date, ptz);
+    sr = buildSolarReturn(natal, { year: ry.year, tz: ptz, place: srPlace, timeGuess });
+    const fuzzy = natal.mode === 'timed' ? '' : '；沒有出生時間，換年那天可能差一天';
+    g = { from: ry.from, to: ry.to, label: `太陽回歸年（${range(ry.from, ry.to)}，生日前後換年${fuzzy}）` };
+    base.method = '行運行星對本命盤的角度、太陽回歸盤';
+  }
+  // 一個月、一年只看木星到冥王星：太陽、水星、金星、火星一個相位只有幾天，不代表整段期間（要看那幾天，選「一天」）
   const plan = { from: g.from, to: g.to, bodies: type === 'day' ? [...FAST_BODIES, ...SLOW_BODIES] : SLOW_BODIES };
-  const res = natalTransits(natal, plan, { tz });
-  base.period = { type, start: g.from, end: g.to, edge: '國曆', label: g.label };
+  const res = natalTransits(natal, plan, { tz: ptz });
+  base.period = { type, start: g.from, end: g.to, edge: sr ? '太陽回歸' : '國曆', label: g.label };
   const signals = res.aspects.flatMap((h) => [...(POINT_TOPICS[h.point] || []), ...(isChange(h) ? ['change'] : [])].map((topic) => ({
     topic, dir: h.tone === 'good' ? 'good' : h.tone === 'care' ? 'bad' : 'info', rule: h.title, source: '行運對本命', text: `${h.title}（${h.when}）：${h.text}`,
   })));
+  if (sr) signals.push(...srSignals(sr));
   const keys = new Set(res.keys);
   const cover = [...new Set([...keys].flatMap((k) => POINT_TOPICS[k] || [])), 'change'];
   // 沒有出生時間：月亮不算，家庭就少了占星這一票
@@ -470,8 +485,10 @@ function warningText(r) {
 /**
  * 某一段期間的交叉分析。
  * @param {{type:'day'|'month'|'year', date:{y,m,d}, birth:{y,m,d}, gender?:string, hasTime?:boolean, timeGuess?:boolean,
- *   bazi?:object|null, ziwei?:{chart:object, yearRange:{from,to}}|null, ziweiError?:string|null, natal?:object|null, tz:string, mayaCount?:string}} I
- *   ziwei.chart 要排好涵蓋 date 這一天的流月流日（buildZiwei 的 flows，多胞胎借宮後的盤）；yearRange 是 flowYearRange(date)
+ *   bazi?:object|null, ziwei?:{chart:object, yearRange:{from,to}}|null, ziweiError?:string|null, natal?:object|null, tz:string, mayaCount?:string,
+ *   srPlace?:{lat:number, lon:number, tz:string, name?:string}|null}} I
+ *   ziwei.chart 要排好涵蓋 date 這一天的流月流日（buildZiwei 的 flows，多胞胎借宮後的盤）；yearRange 是 flowYearRange(date)；
+ *   srPlace 是太陽回歸盤的地點（srPlaceFor：選的現居地或出生地），只有「一年」會用到
  * @returns {{type, date, label, systems, rows, warnings, env}}
  */
 export function analyzePeriod(I) {
@@ -483,7 +500,7 @@ export function analyzePeriod(I) {
   const systems = [
     baziSystem({ type, date, bazi: I.bazi, gender: I.gender, data: hourData }),
     ziweiSystem({ type, date, ziwei: I.ziwei, ziweiError: I.ziweiError, hasTime: I.hasTime, gender: I.gender, data: hourData }),
-    transitSystem({ type, date, natal: I.natal, tz: I.tz, data: natalData }),
+    transitSystem({ type, date, natal: I.natal, tz: I.tz, data: natalData, srPlace: I.srPlace || null, timeGuess: !!I.timeGuess }),
     numerologySystem({ type, date, birth: I.birth }),
     mayaSystem({ type, date, birth: I.birth, mayaCount }),
     skySystem({ type, date, tz: I.tz }),
