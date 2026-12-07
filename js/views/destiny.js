@@ -1,4 +1,4 @@
-// 「命盤」：選人＋選工具（下拉）：綜合解讀（多系統一起看）、工作與未來方向、開運佈置、家人關係、八字命盤、流年大運太歲、
+// 「命盤」：選人＋選工具（下拉）：綜合解讀（多系統一起看）、工作與未來方向、開運佈置、奇門遁甲、家人關係、八字命盤、流年大運太歲、
 // 紫微命盤、姓名分析、血型、瑪雅密碼、生命靈數、袁天罡稱骨。各工具的函式庫用到才載入（紫微約 51KB、康熙筆畫約 85KB gzip）。
 // 結果可「存到紀錄」（只存在手機）或存成圖卡。多胞胎依「我的」裡填的出生順序套用紫微借宮。
 
@@ -21,18 +21,19 @@ import { MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS } from '../core/schools.js';
 // 匿名試算的名字：只放在這次開著的 App 記憶體裡，不存檔、不進紀錄，換人也保留（不屬於任何人）；重開 App 就清掉
 const trial = { names: [], bazi: false };
 
-// 16 個工具分三組：第一次用的人一眼看到全部（以前只有一個下拉選單，看不到還有人生專題、開運佈置、掌紋）
+// 17 個工具分三組：第一次用的人一眼看到全部（以前只有一個下拉選單，看不到還有人生專題、開運佈置、掌紋）
 const TOOL_GROUPS = [
   { label: '整體看', ids: ['reading', 'topics', 'liunian', 'cross', 'career'] },
-  { label: '生活應用', ids: ['fengshui', 'family', 'hours', 'palm'] },
+  { label: '生活應用', ids: ['fengshui', 'qimen', 'family', 'hours', 'palm'] },
   { label: '單一系統', ids: ['bazi', 'ziwei', 'maya', 'numerology', 'name', 'blood', 'chenggu'] },
 ];
-const TOOL_SHORT = { reading: '綜合解讀', topics: '人生專題', liunian: '人生時間軸', cross: '交叉分析', career: '工作方向', fengshui: '開運佈置', family: '家人關係', hours: '時辰對照', palm: '掌紋', bazi: '八字', ziwei: '紫微', maya: '瑪雅曆', numerology: '生命靈數', name: '姓名分析', blood: '血型', chenggu: '稱骨' };
+const TOOL_SHORT = { reading: '綜合解讀', topics: '人生專題', liunian: '人生時間軸', cross: '交叉分析', career: '工作方向', fengshui: '開運佈置', qimen: '奇門遁甲', family: '家人關係', hours: '時辰對照', palm: '掌紋', bazi: '八字', ziwei: '紫微', maya: '瑪雅曆', numerology: '生命靈數', name: '姓名分析', blood: '血型', chenggu: '稱骨' };
 const TOOLS = [
   { id: 'reading', label: '綜合解讀（多系統一起看）' },
   { id: 'topics', label: '人生專題（財運正偏財、感情、貴人…）' },
   { id: 'career', label: '工作與未來方向' },
   { id: 'fengshui', label: '開運佈置（財庫、財位、擺設）' },
+  { id: 'qimen', label: '奇門遁甲（時辰與方位）' },
   { id: 'family', label: '家人關係（誰幫誰、怎麼相處）' },
   { id: 'bazi', label: '八字命盤' },
   { id: 'liunian', label: '人生時間軸・流年・太歲' },
@@ -182,6 +183,7 @@ export function mountDestiny(root, ctx) {
       career: () => import('./tool-career.js').then((m) => m.drawCareer(p, input, opts, kit)),
       topics: () => import('./tool-topics.js').then((m) => m.drawTopics(p, input, opts, kit)),
       fengshui: () => import('./tool-fengshui.js').then((m) => m.drawFengshui(p, input, opts, kit)),
+      qimen: () => import('./tool-qimen.js').then((m) => m.drawQimen(p, input, opts)),
       family: () => import('./tool-family.js').then((m) => m.drawFamily(p, input, opts, kit)),
       blood: () => import('./tool-blood.js').then((m) => m.drawBlood(p, kit)),
       palm: () => import('./tool-palm.js').then((m) => m.drawPalm(p, kit)),

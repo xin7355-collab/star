@@ -2453,6 +2453,104 @@ test('開運佈置：宅盤（選坐向和入住年排出山星向星、疊上�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('奇門遁甲：選時辰排出九宮盤（上南下北，逐宮和外部排盤一致）、點格子看說明不重畫；年命落宮和這一天 13 個時辰；節氣交接的時辰可以看另一邊；換時辰、換日期、回到現在；不存東西、不連外（固定 2026-12-07 14:35）', async ({ page, baseURL }) => {
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  await seed(page);
+  await page.clock.setFixedTime(new Date('2026-12-07T14:35:00+08:00'));
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  await dv.locator('#tool-grid .tool-chip', { hasText: '奇門遁甲' }).click();
+  const chart = dv.locator('#qimen-chart');
+  const sum = chart.locator('.qm-summary');
+  // 預設是現在（台灣時間）：大雪 10:52 交接以後，乙卯日（符頭甲寅＝中元）癸未時
+  await expect(sum.locator('h3')).toHaveText('2026 年 12 月 7 日 14:35（未時）');
+  await settled(page, 'destiny');
+  const keys = await page.evaluate(() => Object.entries(localStorage).sort());
+  await expect(sum.locator('p.gold')).toHaveText('大雪・陰遁 7 局・中元');
+  await expect(sum).toContainText('四柱：丙午年 庚子月 乙卯日 癸未時');
+  await expect(sum).toContainText('值符天心轉到西南（坤）、值使開門轉到西北（乾）；旬空申酉，驛馬在巳。');
+  await expect(sum).toContainText('八門伏吟');
+  // 九宮上南下北（巽離坤／震中兌／艮坎乾）；每格的八神、九星、八門、天盤／地盤和單元測試裡外部排盤的那一張一樣
+  const grid = chart.locator('.qm-grid');
+  await expect(grid.locator('.qm-cell')).toHaveCount(9);
+  await expect(grid.locator('.qm-cell').nth(4)).toContainText('地盤 庚');
+  expect(await grid.locator('button.qm-cell').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual([
+    '東南巽宮：太陰、天芮帶天禽、杜門，天盤癸庚、地盤辛，平；我的年命在這裡、驛馬',
+    '南離宮：螣蛇、天柱、景門，天盤戊、地盤丙，平',
+    '西南坤宮：值符、天心、死門，天盤己、地盤癸，平；旬空',
+    '東震宮：六合、天英、傷門，天盤丙、地盤壬，卡',
+    '西兌宮：九天、天蓬、驚門，天盤丁、地盤戊，卡；旬空',
+    '東北艮宮：白虎、天輔、生門，天盤辛、地盤乙，順',
+    '北坎宮：玄武、天沖、休門，天盤壬、地盤丁，順',
+    '西北乾宮：九地、天任、開門，天盤乙、地盤己，順；值使門在這裡',
+  ]);
+  await expect(chart.locator('.qm-good')).toHaveText('這個時辰比較順的方向：西北（乾）、北（坎）、東北（艮）。點格子看為什麼。');
+  // 預設看最順的方向；點東南（年命那一宮）只換選取和說明
+  const detail = chart.locator('.qm-detail');
+  await expect(detail.locator('h3')).toHaveText('西北（乾6宮） 順');
+  const se = grid.getByRole('button', { name: /^東南巽宮/ });
+  await se.evaluate((el) => { el.dataset.mark = 'same'; });
+  await se.click();
+  await expect(se).toHaveAttribute('aria-pressed', 'true');
+  await expect(grid.locator('button[aria-pressed="true"]')).toHaveCount(1);
+  await expect(se).toHaveAttribute('data-mark', 'same');
+  await expect(detail.locator('h3')).toHaveText('東南（巽4宮） 平');
+  await expect(detail).toContainText('我的年命在這一宮。');
+  await expect(detail).toContainText('天禽帶的天盤庚（甲申庚）：阻礙、對手、硬碰硬的事。');
+  await expect(detail).toContainText('驛馬在這一宮');
+
+  // 年命：八字年柱庚午（1990 年 8 月出生，立春後）→ 庚在天禽帶的天盤，落東南
+  const life = dv.locator('#qimen-life');
+  const lifeLine = life.locator('p', { hasText: '年命是' });
+  await expect(lifeLine).toHaveText('庚午年生，年命是「庚」；14:35（未時）落在東南（巽宮） 平');
+  const hours = life.locator('.hour');
+  await expect(hours).toHaveCount(13);
+  expect(await hours.evaluateAll((bs) => bs.map((b) => `${b.textContent}${b.classList.contains('good') ? '順' : b.classList.contains('bad') ? '卡' : '平'}`)))
+    .toEqual(['早子平', '丑順', '寅平', '卯順', '辰平', '巳順', '午順', '未平', '申卡', '酉平', '戌順', '亥順', '晚子平']);
+  await expect(hours.nth(7)).toHaveClass(/\bnow\b/);
+  await expect(hours.nth(7)).toHaveAttribute('aria-pressed', 'true');
+  await expect(life).toContainText('巳時（9–11 點）10:52 交接大雪，這裡用 10:00 的盤（小雪）。');
+  // 點申時：上面的盤一起換
+  await hours.nth(8).click();
+  await expect(sum.locator('h3')).toHaveText('2026 年 12 月 7 日 申時（15–17 點）');
+  await expect(chart.getByRole('combobox', { name: '時辰' })).toHaveValue('shen');
+  await expect(lifeLine).toHaveText('庚午年生，年命是「庚」；申時（15–17 點）落在西南（坤宮） 卡');
+  // 巳時 10:52 交接：10 點排的是小雪那一邊，按一下看大雪那一邊（10:53）
+  await hours.nth(5).click();
+  await expect(sum.locator('p.gold')).toHaveText('小雪・陰遁 8 局・中元');
+  await expect(chart.locator('.qm-edge')).toContainText('這個時辰在 10:52 交接大雪：交接以前是小雪的局、以後是大雪的局，上面排的是小雪那一邊。');
+  await chart.getByRole('button', { name: '看大雪那一邊的盤' }).click();
+  await expect(sum.locator('h3')).toHaveText('2026 年 12 月 7 日 10:53（巳時）');
+  await expect(sum.locator('p.gold')).toHaveText('大雪・陰遁 7 局・中元');
+  await expect(chart.getByRole('button', { name: '看小雪那一邊的盤' })).toBeVisible();
+  // 下一個時辰、換日期（時辰不變）、回到現在
+  await chart.getByRole('button', { name: '下一個時辰 ›' }).click();
+  await expect(sum.locator('h3')).toHaveText('2026 年 12 月 7 日 午時（11–13 點）');
+  await chart.getByRole('button', { name: '下一個時辰 ›' }).click();
+  await expect(sum.locator('h3')).toHaveText('2026 年 12 月 7 日 未時（13–15 點）');
+  // 換日期：時辰留在未時（不是跳回中午或現在）
+  await chart.getByLabel('日期').fill('2026-12-08');
+  await expect(sum.locator('h3')).toHaveText('2026 年 12 月 8 日 未時（13–15 點）');
+  await expect(life.locator('h3')).toHaveText('12 月 8 日的 13 個時辰，年命順不順');
+  await expect(life.locator('.hour.now')).toHaveCount(0);
+  // 23 點換日（預設）時，晚子和隔天的早子是同一張盤：上一個／下一個時辰跳過，不會按了畫面沒變
+  await chart.getByRole('combobox', { name: '時辰' }).selectOption('zi1');
+  await expect(sum.locator('h3')).toHaveText('2026 年 12 月 8 日 子時（23–24 點）');
+  await chart.getByRole('button', { name: '下一個時辰 ›' }).click();
+  await expect(sum.locator('h3')).toHaveText('2026 年 12 月 9 日 丑時（1–3 點）');
+  await chart.getByRole('button', { name: '‹ 上一個時辰' }).click();
+  await expect(sum.locator('h3')).toHaveText('2026 年 12 月 9 日 子時（0–1 點）');
+  await chart.getByRole('button', { name: '‹ 上一個時辰' }).click();
+  await expect(sum.locator('h3')).toHaveText('2026 年 12 月 8 日 亥時（21–23 點）');
+  await chart.getByRole('button', { name: '現在' }).click();
+  await expect(sum.locator('h3')).toHaveText('2026 年 12 月 7 日 14:35（未時）');
+  // 盤是時間的、不是個資：看了、點了、換了都不存東西
+  expect(await page.evaluate(() => Object.entries(localStorage).sort())).toEqual(keys);
+  expect(requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url)), '不可連到其他網站').toEqual([]);
+});
+
 test('AR 星空：跟著手機轉、對準月亮看說明、iPhone 指南針換算與校正、沒權限改拖曳、相機打不開有說明、定位、Esc 關閉；不連外', async ({ page, baseURL }) => {
   // 2026/11/25 晚上 8 點的台北：月亮在東方高 29°（雙子座 15°，滿月剛過）、土星在南方高 66°
   await page.clock.setFixedTime(new Date('2026-11-25T20:00:00+08:00'));
@@ -2557,13 +2655,13 @@ test('找東西更快：每頁的「跳到」標籤、往上滑才出現的回�
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await expect(toTop).toBeHidden();
 
-  // 命盤：第一次打開，16 個工具分三組攤開；目前的工具標出來；工具選單那張卡不放名詞白話
+  // 命盤：第一次打開，17 個工具分三組攤開；目前的工具標出來；工具選單那張卡不放名詞白話
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
   const grid = dv.locator('#tool-grid');
   await expect(grid).toHaveAttribute('open', '');
   await expect(grid.locator('.tool-group-label')).toHaveText(['整體看', '生活應用', '單一系統']);
-  await expect(grid.locator('.tool-chip')).toHaveCount(16);
+  await expect(grid.locator('.tool-chip')).toHaveCount(17);
   await expect(grid.locator('.tool-chip[aria-current="true"]')).toHaveText('綜合解讀');
   await expect(dv.locator('section.controls .gloss-btn')).toHaveCount(0);
   // 點「八字」：切過去、工具格收起來（選過一次就不再占第一屏），上面的下拉選單同步

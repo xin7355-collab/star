@@ -839,6 +839,32 @@ ol.plan li { padding: 5px 0; animation: rise 0.45s var(--ease-out) both; animati
 .xk-stars .bad { color: var(--poor); }
 .xk-base { font-size: 13px; color: var(--gold); }
 .xk-ym { font-size: 12px; color: var(--muted); }
+/* 奇門遁甲九宮盤（上南下北）：每格由上到下方位、八神、九星、八門、天盤干／地盤干、標記；順的綠框、要小心的紅框、點選的金框 */
+/* 日期、時辰在手機上上下排：並排時 390 寬的時辰選單會被截成「未時（13–15 …」 */
+.qm-when { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 8px; }
+@media (min-width: 600px) { .qm-when { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.qm-summary h3 { margin: 10px 0 2px; }
+.qm-summary p { margin: 2px 0; }
+.qm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 10px 0 4px; }
+.qm-cell { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px; min-width: 0; min-height: 128px; padding: 8px 2px 6px; text-align: center; font: inherit; font-size: 13px; line-height: 1.3; color: var(--text); background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; animation: rise 0.4s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 40ms); }
+.qm-cell.good { border-color: var(--good); }
+.qm-cell.bad { border-color: var(--poor); }
+.qm-cell[aria-pressed="true"] { background: var(--selected-bg); box-shadow: 0 0 0 2px var(--gold); }
+.qm-cell:active { opacity: 0.75; }
+.qm-cell small { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.qm-star small { margin-left: 1px; }
+.qm-door { font-size: 16px; }
+.qm-door.good { color: var(--good); }
+.qm-door.bad { color: var(--poor); }
+.qm-stem { font-size: 14px; color: var(--gold); letter-spacing: 1px; }
+.qm-marks { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; min-height: 18px; }
+.qm-marks i { font-style: normal; font-size: 12px; line-height: 18px; padding: 0 5px; border-radius: 999px; background: var(--badge-bg); color: var(--text); }
+.qm-marks i.life { background: var(--gold); color: var(--on-accent); }
+.qm-cell.qm-mid { justify-content: center; gap: 4px; cursor: default; }
+.qm-good { margin: 8px 0 0; }
+.qm-detail h3 .badge { vertical-align: middle; }
+.qm-edge { margin: 6px 0; }
+.qm-edge .btn { margin-top: 4px; }
 .hexa-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 10px 0; }
 .hexa-arrow { font-size: 22px; color: var(--gold); }
 .hexa-box { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }

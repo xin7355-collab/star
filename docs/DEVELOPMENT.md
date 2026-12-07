@@ -87,6 +87,7 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   date.js tz.js places.js     生日解析、時區與夏令時、出生地
   astro.js natal.js zodiac.js 行星位置、上升天頂、本命資料（natalPoints：沒有出生時間時取當天中間的位置，配對和行運共用）、星座
   natal-transits.js           行運對本命：行運行星對本命點的相位、找最準的時刻、靠近或遠離、白話（時運「我的行運」，用到才載入）
+  solar-return.js solar-return-texts.js  太陽回歸盤：太陽回到出生度數的時刻、整宮制排盤、回歸上升與角宮行星的重點（時運「今年」、交叉分析的一年）
   fortune.js synastry.js      運勢計分、配對（快速看星座；精準看兩張星盤的度數相位）
   tarot.js tarot-reading.js   塔羅抽牌；牌位情境、主題（感情／工作／財運）、整副牌陣分析
   tarot-deck.js               自訂牌組：檔名認牌（中文、英文、常見編號；模糊的不猜）
@@ -102,6 +103,8 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   career.js                   工作性質（多系統投票）、喜用行業、未來三年與十年方向
   fengshui.js                 開運佈置：財庫、八宅命卦、九宮飛星、明財位、水晶／魚／植物
   fengshui-fix.js             格局改不了的化解（30 種形煞，能改／擋／化三段）、八宅凶方與飛星的化解原理
+  xuankong.js                 玄空宅盤（下卦）：運盤、山星向星、四種格局與特殊格局、兼向提醒、建議清單（坐向和入住年只存手機）
+  qimen.js qimen-texts.js     時家奇門（轉盤、拆補法、中五寄坤）：定局、地盤天盤、九星八門八神、值符值使、旬空驛馬、年命落宮、一宮順不順
   family.js                   家人關係：兩人互動、通關五行、六親與宮位、全家五行與房間方位
   iching-hexagram.js          卦象核心（梅花、六爻、金錢卦共用）：八卦、六十四卦、本變互錯綜、爻題、考變占讀哪幾句
   iching-coins.js             金錢卦：幾個背面換成 6～9、手機代擲、六次排成一卦
@@ -124,7 +127,7 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
 js/ui/                共用元件（生日表單、圖卡、儲存、AI 佇列、自動更新、動畫 motion.js（含動畫強度）、圖示 icons.js、命理圖 charts.js（羅盤、飛星路線、五行生剋圖、八卦載入）、
                       吉時條／彩球／時間軸／擇日格／兩端刻度 widgets.js、掌紋圖 palm-chart.js、塔羅牌面與放大 tarot-art.js、
                       抽牌儀式 tarot-ritual.js（用到才載入）、自訂牌圖倉庫 deck-store.js（IndexedDB））
-js/views/             today（今日）、fortune（時運）、destiny（命盤：tool-career、tool-fengshui、tool-family、tool-blood、tool-palm、tool-cross（交叉分析））、
+js/views/             today（今日）、fortune（時運）、destiny（命盤：tool-career、tool-fengshui、tool-family、tool-blood、tool-palm、tool-cross（交叉分析）、tool-qimen（奇門遁甲））、
                       oracle（占卜：jiehuo（起卦紀錄清單 jiehuo-log.js 打開才載入）、tarot、lotto、match）、me（我的）；profile.js 把一個人的各系統命盤一次算好
 vendor/               打包好的第三方函式庫（來源與授權見 NOTICE.md）
 worker/               Cloudflare Worker（AI 代理，選用）
