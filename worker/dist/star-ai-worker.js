@@ -1,4 +1,4 @@
-// 星座手帳 AI 短評 Worker（由 npm run build:worker 自動產生，請勿手改；原始碼在 worker/worker.js）
+// 星命玄境 AI 短評 Worker（由 npm run build:worker 自動產生，請勿手改；原始碼在 worker/worker.js）
 // 部署：Cloudflare 後台 → 你的 Worker → Edit code → 整份貼上這個檔案 → Deploy。設定方式見 worker/README.md。
 // 內含 skl ai-model-router（model_router.js）。
 var __create = Object.create;

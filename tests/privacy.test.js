@@ -25,7 +25,7 @@ test('一個字的暱稱只在標題、前後是分隔符號時才換，一般�
   assert.equal(anonymizeSpec({ title: '我 × 王大同' }, ['我', '王大同']).title, '某人 × 某人');
   // 標題整個都是名字：留個保底標題，不要空白
   assert.equal(anonymizeSpec({ title: '王小明' }, ['王小明']).title, '某人');
-  assert.equal(anonymizeSpec({ title: '王小明的' }, ['王小明']).title, '星座手帳');
+  assert.equal(anonymizeSpec({ title: '王小明的' }, ['王小明']).title, '星命玄境');
 });
 
 test('名單的名字：暱稱、本名、藝名都要藏；空的、重複的略過', () => {

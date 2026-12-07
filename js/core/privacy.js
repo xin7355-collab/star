@@ -87,7 +87,7 @@ export function anonymizeSpec(spec, names) {
     for (const key of keys) out[key] = maskText(out[key], list, { inTitle: key === 'title' });
     if (Array.isArray(out.lines)) out.lines = out.lines.map((l) => maskText(l, list, { inTitle: false })).filter(Boolean);
   }
-  if (!out.title) out.title = '星座手帳';
+  if (!out.title) out.title = '星命玄境';
   return out;
 }
 

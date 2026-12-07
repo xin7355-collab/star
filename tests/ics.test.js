@@ -30,7 +30,7 @@ test('全天事件：DTEND 是最後一天的隔天（跨月、跨年）、提�
   const ics = buildIcs([
     { id: 'a', date: { y: 2027, m: 2, d: 10 }, end: { y: 2027, m: 2, d: 28 }, title: '水星逆行', desc: '合約, 多看一次', alarm: 'dayBefore' },
     { id: 'b', date: { y: 2027, m: 12, d: 31 }, title: '月食；年底', alarm: 'morning' },
-  ], { now: Date.UTC(2026, 10, 25, 3, 4, 5), calName: '星座手帳・我' });
+  ], { now: Date.UTC(2026, 10, 25, 3, 4, 5), calName: '星命玄境・我' });
   assert.ok(ics.startsWith('BEGIN:VCALENDAR\r\nVERSION:2.0\r\n'));
   assert.ok(ics.endsWith('END:VCALENDAR\r\n'));
   assert.ok(!/[^\r]\n/.test(ics), '每個換行都要是 CRLF');

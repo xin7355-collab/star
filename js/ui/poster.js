@@ -140,7 +140,7 @@ export function renderPoster(spec) {
 
   ctx.fillStyle = POSTER.footer;
   ctx.font = `400 30px ${FONT}`;
-  ctx.fillText(spec.footer || '星座手帳・僅供娛樂參考', 120, H - 150);
+  ctx.fillText(spec.footer || '星命玄境・僅供娛樂參考', 120, H - 150);
   return canvas;
 }
 

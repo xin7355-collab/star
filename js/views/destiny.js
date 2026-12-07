@@ -445,7 +445,7 @@ export function mountDestiny(root, ctx) {
       const md = (d) => `${d.m}/${d.d}`;
       const refresh = () => {
         sel = all.filter((e) => kinds.has(e.kind));
-        text = buildIcs(sel, { calName: p.self ? '星座手帳' : `星座手帳・${p.name}` });
+        text = buildIcs(sel, { calName: p.self ? '星命玄境' : `星命玄境・${p.name}` });
         count.textContent = sel.length ? `共 ${sel.length} 個提醒，加入後時間到手機會跳通知。` : '沒有勾選任何項目。';
         fill(preview, ...sel.slice(0, 6).map((e) => h('li', {}, h('b', { text: `${e.date.y}/${md(e.date)}${e.end ? `～${md(e.end)}` : ''}` }), h('span', { text: ` ${e.title}` }))),
           sel.length > 6 ? h('li', { class: 'muted', text: `……還有 ${sel.length - 6} 個` }) : null);

@@ -19,6 +19,7 @@
 | `npm run qa:design` | design-qa 版面稽核：320／390／1440 與長內容的快照全部要 CLEAN（張數隨分頁增加，2026-12-07 是 179 張）；可操作的控制項量測代號重複也算失敗（量測程式只往上找 4 層 id，巢狀太深要替外層容器加 id）；`node scripts/design-qa.cjs selftest` 只跑它自己的自我測試 | Python 3 |
 | `npm run build` | 重新打包 `vendor/`（農曆、紫微、天文函式庫）與 `worker/dist/` | |
 | `node scripts/gen-preload.mjs` | 重新產生 `index.html` 的 modulepreload 清單 | |
+| `npm run gen:icons` | 重新產生 App 圖示 `icons/*.png`（192、512、iPhone 180、maskable 512）；設計是 `scripts/gen-icons.mjs` 裡的 SVG，改設計只改那裡 | npm（Playwright） |
 | `python3 scripts/gen-zh-map.py` | 重新產生簡轉繁對照表 `js/core/zh-data.js` | `pip install -r requirements-dev.txt` |
 | `python3 scripts/gen-kangxi.py` | 重新產生康熙筆畫與讀音 `js/core/kangxi-data.js`（自動下載 cjk-unihan 0.0.3、核對 sha512） | npm |
 | `python3 scripts/gen-zhouyi.py` | 重新產生《周易》原文 `js/core/iching-zhouyi-data.js` 與比對報告 `docs/zhouyi-text.md`（維基文庫三份錄文逐字比對，頁面版本固定在 `scripts/zhouyi-sources.json`，下載的頁面快取在 `.cache/zhouyi/`、不進 git）；`selftest` 離線跑 | Python 3 |
@@ -77,7 +78,7 @@
 ## 檔案結構
 
 ```
-index.html, manifest.webmanifest, sw.js, version.json, icons/   PWA 外殼（分頁圖示是 index.html 裡的 SVG）
+index.html, manifest.webmanifest, sw.js, version.json, icons/   PWA 外殼（App 圖示由 npm run gen:icons 產生；分頁圖示是 index.html 裡的 SVG）
 css/tokens.css        顏色等設計變數（全站只從這裡取色；主題「星夜鎏金」）
 css/app.css           樣式與動畫（手機優先，檔尾是「減少動態效果」）
 js/app.js             分頁切換（今日、時運、命盤、占卜、我的）、分享面板、提示訊息、本機資料

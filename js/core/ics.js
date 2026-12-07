@@ -48,7 +48,7 @@ const ALARM = { morning: 'PT9H', dayBefore: '-PT15H' };
  *   全天事件；end 是最後一天（含），沒有就是單日
  * @param {{calName?:string, now?:number}} [opts]
  */
-export function buildIcs(events, { calName = '星座手帳', now = Date.now() } = {}) {
+export function buildIcs(events, { calName = '星命玄境', now = Date.now() } = {}) {
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//star-app//reminders//ZH-TW', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', `X-WR-CALNAME:${escapeText(calName)}`];
   for (const e of events) {
     lines.push(

@@ -111,3 +111,32 @@ test('辨識模型（vendor/mediapipe）：不預先快取、有獨立快取且�
     assert.equal(size, statSync(join(ROOT, LAZY, file)).size, `${file} 的大小和 hand-detect.js 的 SIZES 不一致`);
   }
 });
+
+// PNG 第 16～23 byte 是 IHDR 的寬、高，直接讀檔頭就好，不用另裝影像套件
+function pngSize(file) {
+  const b = readFileSync(join(ROOT, file));
+  assert.equal(b.toString('hex', 0, 8), '89504e470d0a1a0a', `${file} 不是 PNG`);
+  return `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`;
+}
+
+test('App 名稱與圖示：主畫面名稱各處一致、圖示尺寸和宣告相符且有離線快取、maskable 用另一張留安全邊的圖', () => {
+  const manifest = JSON.parse(readFileSync(join(ROOT, 'manifest.webmanifest'), 'utf8'));
+  const html = readFileSync(join(ROOT, 'index.html'), 'utf8');
+  // 使用者 2026-12-07 定的名稱；iPhone 加到主畫面讀 apple-mobile-web-app-title，其他地方讀 manifest，兩邊不一致時兩支手機會看到不同名字
+  assert.equal(manifest.name, '星命玄境');
+  assert.equal(manifest.short_name, '星命玄境');
+  assert.ok(html.includes('<title>星命玄境</title>'));
+  assert.ok(html.includes('<meta name="apple-mobile-web-app-title" content="星命玄境">'));
+  for (const icon of manifest.icons) {
+    assert.equal(pngSize(icon.src), icon.sizes, `${icon.src} 的實際尺寸和 manifest 寫的不同`);
+    assert.ok(listed.includes(icon.src), `sw.js 沒有預先快取 ${icon.src}，離線安裝會缺圖`);
+  }
+  const anySrc = manifest.icons.filter((i) => i.purpose === 'any').map((i) => i.src);
+  const maskable = manifest.icons.filter((i) => i.purpose === 'maskable');
+  assert.ok(maskable.length > 0, '少了 maskable 圖示，Android 會自己縮小加白邊');
+  // 同一張圖兼當 any 和 maskable：Android 裁成圓形時羅盤外圈和刻度會被切掉
+  for (const m of maskable) assert.ok(!anySrc.includes(m.src), `maskable 和一般圖示共用 ${m.src}`);
+  const apple = /<link rel="apple-touch-icon" href="([^"]+)">/.exec(html)[1];
+  assert.equal(pngSize(apple), '180x180', 'iPhone 主畫面圖示要 180×180');
+  assert.ok(listed.includes(apple), 'sw.js 沒有預先快取 apple-touch-icon');
+});

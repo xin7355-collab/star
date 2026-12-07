@@ -1,4 +1,4 @@
-// 星座手帳 AI 短評代理（Cloudflare Workers）。
+// 星命玄境 AI 短評代理（Cloudflare Workers）。
 // 原始碼在這裡；要貼到 Cloudflare 後台的是打包好的單一檔案 worker/dist/star-ai-worker.js（npm run build:worker）。
 //
 // 設計重點：

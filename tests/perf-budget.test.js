@@ -29,7 +29,7 @@ test('預算讀得到；寫錯格式時說清楚要怎麼寫', () => {
 test('宣告了不存在的檔案會被列出來；大小照 gzip 算、由大到小排', () => {
   const dir = mkdtempSync(join(tmpdir(), 'perf-budget-'));
   try {
-    writeFileSync(join(dir, 'big.js'), 'const x = "星座手帳";\n'.repeat(4000));
+    writeFileSync(join(dir, 'big.js'), 'const x = "星命玄境";\n'.repeat(4000));
     writeFileSync(join(dir, 'small.js'), 'export const y = 1;\n');
     const res = measure(dir, ['small.js', 'big.js', 'gone.js']);
     assert.deepEqual(res.missing, ['gone.js']);

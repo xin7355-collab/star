@@ -1,4 +1,4 @@
-/* 星座手帳：手機優先（iPhone 為主），主題「星夜鎏金」。顏色變數在 tokens.css。
+/* 星命玄境：手機優先（iPhone 為主），主題「星夜鎏金」。顏色變數在 tokens.css。
    動畫原則：只動 transform 與 opacity（iPhone 上最順），進場依序出現；系統設定「減少動態效果」時全部關掉（檔尾）。 */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; } /* 避免 display:grid/flex 蓋掉 hidden 屬性 */

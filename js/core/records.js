@@ -218,8 +218,8 @@ export function exportData({ people, history, settings }) {
  * @returns {{ok:true, value:{people,history,settings}, skipped:number} | {ok:false, error:string}}
  */
 export function validateBackup(data) {
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: '檔案內容不是星座手帳的備份' };
-  if (data.app !== 'star') return { ok: false, error: '這不是星座手帳的備份檔' };
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: '檔案內容不是星命玄境的備份' };
+  if (data.app !== 'star') return { ok: false, error: '這不是星命玄境的備份檔' };
   if (data.schema !== SCHEMA) return { ok: false, error: `備份檔版本（${data.schema}）與目前 App 不相容` };
   const rawPeople = Array.isArray(data.people) ? data.people : [];
   const rawHistory = Array.isArray(data.history) ? data.history : [];

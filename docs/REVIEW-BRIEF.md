@@ -1,4 +1,4 @@
-# 給 Codex（或其他 AI）的檢查說明：星座手帳 PWA
+# 給 Codex（或其他 AI）的檢查說明：星命玄境 PWA
 
 更新：2026-12-01（main 分支）。這份是給「幫忙找優化空間」的檢查者看的濃縮版。完整的規則在 `CLAUDE.md`、品質底線在 `CONSTRAINTS.md`、
 每個設計決定的來龍去脈在 `docs/DECISIONS.md`。

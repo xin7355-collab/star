@@ -2,7 +2,7 @@
   "name": "star",
   "private": true,
   "type": "module",
-  "description": "星座手帳：手機優先、離線計算的星座網頁 App",
+  "description": "星命玄境：手機優先、離線計算的星座網頁 App",
   "scripts": {
     "test": "node --test \"tests/*.test.js\"",
     "test:coverage": "node scripts/coverage-gate.mjs",
@@ -13,6 +13,7 @@
     "build:vendor": "node scripts/build-vendor.mjs",
     "build:worker": "node scripts/build-worker.mjs",
     "build:mediapipe": "node scripts/fetch-mediapipe.mjs",
+    "gen:icons": "node scripts/gen-icons.mjs",
     "build": "npm run build:vendor && npm run build:worker",
     "test:e2e": "playwright test --trace off",
     "qa:design": "node scripts/design-qa.cjs",
