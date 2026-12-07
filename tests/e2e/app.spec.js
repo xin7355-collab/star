@@ -831,6 +831,32 @@ test('擇日排除歲破月破、農民曆吉神與胎神、八字記號、流�
   await expect(page.locator('#reminders')).toContainText('雙子座滿月');
 });
 
+test('八字補強：調候（《窮通寶鑑》）和扶抑法的喜用並列（原文、盤上有沒有、兩種取法一不一致）；文昌寫出用哪一種查；開運佈置附一句調候對照', async ({ page }) => {
+  await seed(page, [ME, MOM]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  await tool.selectOption('bazi');
+  // 我（庚午 甲申 壬子 癸卯）：七月壬水先戊後丁，都藏在地支；戊土在扶抑法不算喜也不算忌
+  await expect(dv.getByRole('heading', { name: '調候用神：戊土、丁火（《窮通寶鑑》）' })).toBeVisible();
+  await expect(dv.getByText('七月（申月）生的壬水：先用戊土，其次丁火。')).toBeVisible();
+  await expect(dv.getByText(/^原文：「.+」$/)).toBeVisible();
+  await expect(dv.locator('ul.reasons li.tone-info', { hasText: '戊土：藏在月柱的地支裡，有，但力量小一些。' })).toBeVisible();
+  await expect(dv.getByText(/調候先用的戊土，扶抑法不算喜也不算忌/)).toBeVisible();
+  const how = dv.locator('details.more', { hasText: '調候和上面的喜用神差在哪' });
+  await how.locator('summary').click();
+  await expect(how).toContainText('月份照節氣算');
+  // 媽媽（壬寅 辛亥 壬戌 乙巳）：年干、日干都是壬，文昌都查到寅（年柱），合成一筆並寫明；十月壬水先用戊土，和扶抑法一致
+  await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(MOM.id);
+  await expect(dv.locator('ul.reasons li', { hasText: '文昌（以日干、年干查在年柱）：' })).toBeVisible();
+  await expect(dv.getByRole('heading', { name: '調候用神：戊土、庚金（《窮通寶鑑》）' })).toBeVisible();
+  await expect(dv.getByText(/調候先用的戊土，也是扶抑法取的喜用神：兩種方法看法一致/)).toBeVisible();
+  // 開運佈置照扶抑法，只附一句調候對照
+  await tool.selectOption('fengshui');
+  await expect(dv.getByText(/調候法（看出生季節的寒暖，《窮通寶鑑》）先用戊土，和這裡的喜用一致。/)).toBeVisible();
+});
+
 test('家人關係：關係圖、誰幫誰、從你的命盤看家人、其他家人之間、今年要注意、房間方位', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-24T10:00:00+08:00'));
   const raw = (y, m, d, time) => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: !!time, time: time || '', placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });

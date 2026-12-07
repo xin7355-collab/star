@@ -6,7 +6,8 @@
 // 規則是本 App 依台灣常見的八字、紫微看法整理的（哪個十神、哪一宮管什麼），不是查證過的預測，也不是投資建議。
 // 純函式（不載入函式庫，資料由畫面算好傳進來），可在 Node 測試（tests/topics.test.js）。
 
-import { yongShen, liunian, shensha, branchRelations, TIANYI, WENCHANG, liChunYear, wuxingExtremes } from './bazi.js';
+import { yongShen, liunian, shensha, branchRelations, TIANYI, wenchangLookups, liChunYear, wuxingExtremes } from './bazi.js';
+import { hongLuan } from './shensha-rules.js';
 import { natalWealth, ziweiWealth } from './windfall.js';
 import { baziWealthStore, ziweiWealthStore } from './fengshui.js';
 import { dominantShishen } from './reading.js';
@@ -440,6 +441,8 @@ function loveTopic(C) {
   }
   // 兩個系統一致才講緣分的結論
   const fateAgree = amount && wifeTone ? ((amount === 'low' && wifeTone === 'bad') ? 'late' : (amount !== 'low' && wifeTone === 'good') ? 'good' : null) : null;
+  // 紅鸞、天喜（shensha-rules.js 寫了出處）：紅鸞是姻緣喜事，和配偶星年同分；天喜是一般喜事，要再碰到別的才算感情年
+  const hx = C.bazi ? hongLuan(C.bazi.pillars[0].zhi) : null;
   const yrs = C.years.map((y, i) => {
     const ln = C.lns[i];
     const w = [];
@@ -449,6 +452,11 @@ function loveTopic(C) {
       if (spouse.includes(ln.shishen)) { s += 1; w.push(`${ln.shishen}年（配偶星年，感情事件多）`); }
       if (ln.relations.some((r) => r.pillar === '日柱' && r.type === '六合')) { s += 1; w.push('流年合日支'); }
       if (ln.relations.some((r) => r.pillar === '日柱' && r.type === '六沖')) { s -= 1; w.push('流年沖日支（感情變動）'); }
+      // 〈安紅鸞天喜訣〉「五十年後不相宜」：虛歲過 50 的年份不加分（也不改說成壞事）
+      if (hx && y - C.bazi.pillarYear + 1 <= 50) {
+        if (ln.ganzhi[1] === hx.紅鸞) { s += 1; w.push('紅鸞年（姻緣、喜事的星）'); }
+        else if (ln.ganzhi[1] === hx.天喜) { s += 0.5; w.push('天喜年（喜事的星）'); }
+      }
     }
     const z = C.zyear(y);
     if (z) {
@@ -464,10 +472,10 @@ function loveTopic(C) {
     points.push({
       tone: yp.good.length ? 'good' : 'bad',
       claim: [yp.good.length && `感情事件比較多：${yp.good.map((y) => y.year).join('、')}`, yp.care.length && `要多溝通：${yp.care.map((y) => y.year).join('、')}`].filter(Boolean).join('；'),
-      because: `看每一年的干支有沒有碰到${C.gender ? '配偶星、' : ''}日支（婚姻的位置），和紫微四化有沒有進夫妻宮：${yearsWhy([...yp.good, ...yp.care].sort((a, b) => a.year - b.year))}。`,
+      because: `看每一年的干支有沒有碰到${C.gender ? '配偶星、' : ''}日支（婚姻的位置）、紅鸞天喜（喜事的星，以出生年的地支查），和紫微四化有沒有進夫妻宮：${yearsWhy([...yp.good, ...yp.care].sort((a, b) => a.year - b.year))}。`,
       so: '想認識人、告白、談婚嫁排在感情事件多的年份；要多溝通的年份吵架不過夜，大決定多談幾次。',
     });
-  } else points.push({ tone: 'info', claim: '未來 10 年感情沒有特別起伏的年份', because: `每一年的干支沒有特別碰到${C.gender ? '配偶星和' : ''}婚姻的位置（日支），紫微四化也沒有集中進夫妻宮。`, so: '照自己的步調就好，重要的事多溝通。' });
+  } else points.push({ tone: 'info', claim: '未來 10 年感情沒有特別起伏的年份', because: `每一年的干支沒有特別碰到${C.gender ? '配偶星、' : ''}婚姻的位置（日支）和紅鸞天喜，紫微四化也沒有集中進夫妻宮。`, so: '照自己的步調就好，重要的事多溝通。' });
   const label = style ? LOVE_STYLE[style.tag].label : '說法分散';
   const fateShort = fateAgree === 'good' ? '，緣分不錯（八字和紫微一致）' : fateAgree === 'late' ? '，感情要主動經營（八字和紫微一致）' : '';
   return {
@@ -665,12 +673,15 @@ function studyTopic(C) {
   const W = who(C.name);
   if (!C.bazi) return null;
   const g = C.groups;
-  const wc = C.hasShen('文昌');
+  const wcl = wenchangLookups(C.bazi);
+  const wcAt = wcl.filter((x) => x.at.length);
+  const wc = wcAt.length > 0;
   const points = [];
   points.push({
     tone: wc ? 'good' : 'info',
     claim: wc ? '命帶文昌：讀書考試比較順' : '沒有文昌：靠方法一樣考得好',
-    because: wc ? '八字帶文昌（主聰明、考試、寫作的星），吸收和表達文字的能力比較好。' : '八字沒有文昌（主考試、寫作的星），只代表考試不會特別「順」，不代表讀不來。',
+    // 兩種查法各自講落在哪一柱：只靠年干查到的人，不能說成「日干查到」
+    because: wc ? `八字帶文昌（主聰明、考試、寫作的星；${wcAt.map((x) => `以${x.by.join('、')}查在${x.at.join('、')}`).join('，')}），吸收和表達文字的能力比較好。` : '八字沒有文昌（主考試、寫作的星；以日干、年干查都沒有），只代表考試不會特別「順」，不代表讀不來。',
     so: wc ? '適合走證照和專業路線，把重要的考試排在比較順的年份。' : '固定時間讀、做筆記、大考前三個月開始寫考古題：方法對、紀律夠就考得好。',
   });
   if (g.印 >= 1.5 || g.食傷 >= 1.5) {
@@ -705,7 +716,9 @@ function studyTopic(C) {
     if (ln) {
       if (ln.shishen === '正印' || ln.shishen === '偏印') { s += 1; w.push(`${ln.shishen}年（適合進修）`); }
       if (ln.shishen === '正官') { s += 1; w.push('正官年（考試、證照、升等）'); }
-      if (WENCHANG[C.bazi.dayMaster.gan] === ln.ganzhi[1]) { s += 1; w.push('文昌年'); }
+      // 年干、日干的文昌不同支時，十年裡可能各碰到一次；同一年最多碰到一種（不同支），不會重複加分
+      const wy = wcl.find((x) => x.zhi === ln.ganzhi[1]);
+      if (wy) { s += 1; w.push(`文昌年（以${wy.by.join('、')}查）`); }
     }
     const z = C.zyear(y);
     if (z) {
@@ -719,7 +732,7 @@ function studyTopic(C) {
     points.push({
       tone: yp.good.length ? 'good' : 'bad',
       claim: [yp.good.length && `適合考試、進修：${yp.good.map((y) => y.year).join('、')}`, yp.care.length && `文書要多檢查：${yp.care.map((y) => y.year).join('、')}`].filter(Boolean).join('；'),
-      because: `看每一年是不是印星年（學習）、正官年（考試、升等）、文昌年，和紫微的化科有沒有進命宮、官祿宮、父母宮：${yearsWhy([...yp.good, ...yp.care].sort((a, b) => a.year - b.year))}。`,
+      because: `看每一年是不是印星年（學習）、正官年（考試、升等）、文昌年（日干、年干兩種查法都看），和紫微的化科有沒有進命宮、官祿宮、父母宮：${yearsWhy([...yp.good, ...yp.care].sort((a, b) => a.year - b.year))}。`,
       so: '報考證照、進修、申請學校排在比較順的年份。',
     });
   } else points.push({ tone: 'info', claim: '未來 10 年考運起伏不大', because: '這十年沒有特別集中的印星年、正官年、文昌年，紫微化科也沒有集中進讀書相關的宮。', so: '以自己的準備為主，想考的時候就排。' });

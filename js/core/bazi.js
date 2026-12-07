@@ -17,7 +17,7 @@ import { YANGREN, FEIREN, jieSha, zaiSha } from './shensha-rules.js';
 export const GAN = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
 export { ZHI };
 export const WUXING = ['木', '火', '土', '金', '水'];
-const GAN_WX = { 甲: '木', 乙: '木', 丙: '火', 丁: '火', 戊: '土', 己: '土', 庚: '金', 辛: '金', 壬: '水', 癸: '水' };
+export const GAN_WX = { 甲: '木', 乙: '木', 丙: '火', 丁: '火', 戊: '土', 己: '土', 庚: '金', 辛: '金', 壬: '水', 癸: '水' };
 const ZHI_WX = { 子: '水', 丑: '土', 寅: '木', 卯: '木', 辰: '土', 巳: '火', 午: '火', 未: '土', 申: '金', 酉: '金', 戌: '土', 亥: '水' };
 
 const pairSet = (pairs) => new Set(pairs.map(([a, b]) => [a, b].sort().join('')));
@@ -334,6 +334,9 @@ export function buildBazi(input, { gender = null, sect = 1, solarTime = 'standar
     dayMaster: { gan: dayGan, wx: GAN_WX[dayGan], yinYang: isYang(dayGan) ? '陽' : '陰', text: WX_TEXT[GAN_WX[dayGan]] },
     wuxing: { counts, withHidden, missing: WUXING.filter((w) => counts[w] === 0) },
     zodiac: folkZodiac(input.date),
+    // 年柱屬於哪一個立春年（和流年同一套換年）：算某個流年的虛歲用。年柱用出生那一刻排，
+    // 國曆年頭到立春前出生的是前一年；時區換算跨過元旦的極端情形再往後找一年
+    pillarYear: [input.date.y, input.date.y - 1, input.date.y + 1].find((y) => yearGanZhi(y) === yearGz) ?? input.date.y,
     yun: null,
   };
   // 十二長生、日柱空亡（旬空）、胎元、命宮、身宮
@@ -468,7 +471,7 @@ function specialPattern(bazi, dm, weight, ratio) {
  *    1950–2010 年取 4032 個樣本盤：身強 32%、中和 15%、身弱 53%（比劫＋印只占五行中的兩種，所以身弱較多）。
  * 3. 身弱喜印、比劫；身強時幫身主要來自印就喜財（財制印）、食傷為輔（食傷生財），
  *    主要來自比劫就喜官殺（官殺制比劫）、財為輔（財生官殺）。輔助的五行要和主要的相生，不能互剋（例如官殺配食傷會互相抵消）；
- *    中和取最弱的五行。另外冬天出生缺火、夏天出生缺水時，附上「調候」的提醒。
+ *    中和取最弱的五行。調候（看出生季節的寒暖）是另一種取法，在 tiaohou.js 照《窮通寶鑑》查，不改這裡的結果。
  * 4. 落在門檻 ±2% 內的盤（樣本中 14.8%）標成「分界附近」，並列另一種看法；可能是化氣、從格、專旺的盤（合計約 1.5%），
  *    也並列另一派的喜用。主要的喜用仍取扶抑法，其他模組（開運、幸運色、姓名）不會因為「可能」而整套翻轉。
  */
@@ -506,10 +509,6 @@ export function yongShen(bazi) {
   if (special) {
     reasons.push(`這個盤可能是「${special.name}」：${special.desc}。有些派別認為要順著這股勢走，喜用會變成「${special.alt.primary}、${special.alt.secondary}」，和上面相反；兩種看法都列出來，參考就好。`);
   }
-  let tiaohou = null;
-  const c = bazi.wuxing.withHidden;
-  if (['亥', '子', '丑'].includes(monthZhi) && c.火 <= 1) tiaohou = '冬天出生、八字偏寒：民間也重視用「火」調候（暖色、向陽、多運動），可以和喜用一起參考。';
-  if (['巳', '午', '未'].includes(monthZhi) && c.水 <= 1) tiaohou = '夏天出生、八字偏燥：民間也重視用「水」調候（冷色、親水、多喝水），可以和喜用一起參考。';
   return {
     strength,
     ratio: Math.round(ratio * 100) / 100,
@@ -519,7 +518,6 @@ export function yongShen(bazi) {
     avoid: pick.avoid,
     roles: { primary: ROLE_NAME(dm, pick.primary), secondary: ROLE_NAME(dm, pick.secondary) },
     reasons,
-    tiaohou,
     borderline: !!alt,
     alt,
     special,
@@ -623,9 +621,11 @@ export function taiSuiList(year) {
 
 // ── 神煞（子平通行查法；派別差異在註解裡說明）
 // 天乙貴人：日干、年干都查（甲戊庚丑未、乙己子申、丙丁亥酉、壬癸卯巳、辛午寅；庚另有「午寅」一說，不採）
-// 人生專題（topics.js）也要用：貴人是哪幾個生肖、哪幾年是文昌年
+// 人生專題（topics.js）也要用：貴人是哪幾個生肖；文昌年改用 wenchangLookups（日干、年干兩種查法）
 export const TIANYI = { 甲: '丑未', 戊: '丑未', 庚: '丑未', 乙: '子申', 己: '子申', 丙: '亥酉', 丁: '亥酉', 壬: '卯巳', 癸: '卯巳', 辛: '午寅' };
-export const WENCHANG = { 甲: '巳', 乙: '午', 丙: '申', 丁: '酉', 戊: '申', 己: '酉', 庚: '亥', 辛: '子', 壬: '寅', 癸: '卯' };
+// 文昌用坊間通行的表（甲巳、乙午…）：《三命通會》「文昌貴」那張不一樣、通行表也查不到古籍出處，
+// 換不換表等使用者決定（docs/DECISIONS.md 2026-12-07 八字補強）
+const WENCHANG = { 甲: '巳', 乙: '午', 丙: '申', 丁: '酉', 戊: '申', 己: '酉', 庚: '亥', 辛: '子', 壬: '寅', 癸: '卯' };
 export const LU = { 甲: '寅', 乙: '卯', 丙: '巳', 丁: '午', 戊: '巳', 己: '午', 庚: '申', 辛: '酉', 壬: '亥', 癸: '子' };
 // 羊刃、飛刃、劫煞、災煞的查表和出處在 shensha-rules.js（羊刃只論陽干）
 // 桃花、驛馬、華蓋：依年支或日支所在的三合局查
@@ -647,6 +647,24 @@ const SHENSHA_TEXT = {
 };
 
 /**
+ * 文昌的兩種查法：子平法以日干查，古法以出生年為主（《三命通會》卷三列「文昌貴」寫「甲人」，指甲年生的人）。
+ * 兩種分開回傳、各自標明，畫面和文昌年才不會把「年干查到的」說成「日干查到的」；
+ * 年干、日干查到同一個地支（同干，或丙戊同在申、丁己同在酉）時合成一筆。
+ * @returns {Array<{by:string[], zhi:string, at:string[]}>} zhi：文昌在哪一支；at：命盤上落在哪幾柱（可能是空的）
+ */
+export function wenchangLookups(bazi) {
+  const [year, , day] = bazi.pillars;
+  const out = [];
+  for (const [by, gan] of [['日干', day.gan], ['年干', year.gan]]) {
+    const zhi = WENCHANG[gan];
+    const same = out.find((x) => x.zhi === zhi);
+    if (same) same.by.push(by);
+    else out.push({ by: [by], zhi, at: bazi.pillars.filter((p) => p && p.zhi === zhi).map((p) => p.label) });
+  }
+  return out;
+}
+
+/**
  * 命盤上的神煞：每一項列出落在哪幾柱。只列子平通行、各派爭議小的八種；
  * 神煞是輔助，判斷吉凶仍以日主強弱與喜用為主（畫面會講明）。
  */
@@ -660,7 +678,9 @@ export function shensha(bazi) {
     if (list.length) out.push({ name, at: list, by: by ? [by] : [], text: SHENSHA_TEXT[name] });
   };
   push('天乙貴人', [...where(TIANYI[day.gan]), ...where(TIANYI[year.gan])], '日干、年干');
-  push('文昌', where(WENCHANG[day.gan]), '日干');
+  // 文昌兩種查法並列：lookups 保留「哪一種查法落在哪幾柱」，畫面照這個分開寫
+  const wc = wenchangLookups(bazi).filter((x) => x.at.length);
+  if (wc.length) out.push({ name: '文昌', at: [...new Set(wc.flatMap((x) => x.at))], by: wc.flatMap((x) => x.by), lookups: wc, text: SHENSHA_TEXT.文昌 });
   push('祿神', where(LU[day.gan]), '日干');
   if (YANGREN[day.gan]) push('羊刃', where(YANGREN[day.gan]), '日干');
   if (FEIREN[day.gan]) push('飛刃', where(FEIREN[day.gan]), '日干');

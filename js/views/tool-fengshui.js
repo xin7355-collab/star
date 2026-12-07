@@ -156,7 +156,7 @@ function houseCard({ X, F, r, sheet, today }) {
 }
 
 export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
-  const [prof, F, X] = await Promise.all([loadProfile(ctx, p, input, opts, { mayaTime, withName: false }), import('../core/fengshui.js'), import('../core/xuankong.js')]);
+  const [prof, F, X, T] = await Promise.all([loadProfile(ctx, p, input, opts, { mayaTime, withName: false }), import('../core/fengshui.js'), import('../core/xuankong.js'), import('../core/tiaohou.js')]);
   let door = load('fsDoor', 'middle');
   if (!['left', 'middle', 'right'].includes(door)) door = 'middle';
   const build = () => F.buildFengshui({ bazi: prof.bazi, ziwei: prof.ziwei, birth: input.date, gender: p.gender || null, today: opts.today, door });
@@ -222,6 +222,8 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
   };
 
   const ys = r.ys;
+  // 調候只附一句對照：佈置仍照扶抑法，免得老師講的用神和這裡不同時讓人以為算錯
+  const th = ys ? T.tiaohou(prof.bazi, ys) : null;
   const store = r.store;
   const items = r.items;
   const fs = r.flying;
@@ -257,7 +259,7 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
       cardHead(h, 'gem', '怎麼改善：開運佈置重點', ys ? `喜用五行「${ys.primary}」・${r.year} 年` : `${r.year} 年`),
       planBox,
       h('p', { class: 'hint', text: '家裡或座位的格局改不了（樑壓床、門對門、財位是窗戶…）也有解：往下看「格局改不了？這樣化解」，勾選你家的狀況。' }),
-      ys ? h('p', { class: 'hint', text: `喜用五行怎麼來的：${ys.reasons.join('')}${ys.tiaohou ? ` ${ys.tiaohou}` : ''}` }) : h('p', { class: 'warn', text: '生日資料不完整，擺設建議只能給一般原則。' }),
+      ys ? h('p', { class: 'hint', text: `喜用五行怎麼來的：${ys.reasons.join('')}${th ? ` ${th.brief}` : ''}` }) : h('p', { class: 'warn', text: '生日資料不完整，擺設建議只能給一般原則。' }),
     ),
     h(
       'section',

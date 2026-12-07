@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { solarToLunar, lunarToSolar, leapMonthOf, almanac, folkZodiac, folkDays } from '../js/core/calendar.js';
 import { buildBazi, shiShen, GAN, yearGanZhi, taiSui, taiSuiList, liunian, equationOfTime, branchRelations, yongShen } from '../js/core/bazi.js';
 import { geju } from '../js/core/geju.js';
+import { tiaohou } from '../js/core/tiaohou.js';
 import { LunarUtil, Solar } from '../vendor/lunar.js';
 import { tw } from '../js/core/zh.js';
 import { CHAR, AMBIGUOUS } from '../js/core/zh-data.js';
@@ -244,11 +245,16 @@ test('喜用神：身強比劫多取官殺、印多取財，身弱取印比，�
   assert.deepEqual([strongBi.primary, strongBi.secondary, strongBi.roles.primary, strongBi.roles.secondary], ['金', '土', '官殺', '財']);
   assert.deepEqual(strongBi.avoid, ['水', '木']);
   assert.match(strongBi.reasons[0], /得令/);
-  // 甲木生子月、滿盤水（印）：幫身 86%，印比比劫多 → 取財（土）；冬天缺火要提調候
+  // 甲木生子月、滿盤水（印）：幫身 86%，印比比劫多 → 取財（土）
   const strongYin = yongShen(fakeBazi(['壬子', '壬子', '甲子', '壬申']));
   assert.equal(strongYin.strength, '身強');
   assert.deepEqual([strongYin.primary, strongYin.roles.primary], ['土', '財']);
-  assert.match(strongYin.tiaohou, /冬天出生/);
+  // 調候另外查《窮通寶鑑》、不改扶抑法的結果：十一月甲木先丁後庚、丙火佐之；
+  // 盤上丁、丙都沒有，庚藏在時支申；丁火是扶抑法的第二個喜用（食傷），所以「方向接近」
+  assert.equal(strongYin.tiaohou, undefined);
+  const th = tiaohou(fakeBazi(['壬子', '壬子', '甲子', '壬申']), strongYin);
+  assert.deepEqual(th.found.map((f) => [f.gan, f.how, f.at]), [['丁', '無', []], ['庚', '藏', ['時柱']], ['丙', '無', []]]);
+  assert.equal(th.agree, 'near');
   // 甲木生酉月、滿盤金：幫身 15% → 取印（水）、比劫（木），忌官殺（金）與財（土）
   const weak = yongShen(fakeBazi(['庚申', '乙酉', '甲申', '庚午']));
   assert.equal(weak.strength, '身弱');

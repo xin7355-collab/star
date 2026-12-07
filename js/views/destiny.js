@@ -79,6 +79,34 @@ function extraWarnings(ws) {
       h('span', { text: `${w.condition}${w.position ? `（${w.position}）` : ''}。${w.explanation}${w.advice}` })))));
 }
 
+/**
+ * 調候用神（《窮通寶鑑》）：和扶抑法的喜用並列。透出天干的用得上（綠點），藏干和沒有的只列狀況（中性），
+ * 不畫成紅色警告——缺調候不是凶，只是要等運。
+ */
+function tiaohouBlock(t) {
+  if (!t) return null;
+  return [
+    h('h3', { text: `調候用神：${t.found.map((f) => f.gan + f.wx).join('、')}（《窮通寶鑑》）` }),
+    h('p', { text: `${t.rule}。` }),
+    h('p', { class: 'muted small', text: `原文：「${t.quote}」` }),
+    t.note ? h('p', { class: 'small', text: `補充：${t.note}。` }) : null,
+    h('ul', { class: 'reasons' },
+      t.found.map((f) => h('li', { class: f.how === '透' ? 'tone-good' : 'tone-info', text: f.text })),
+      t.alt ? h('li', { class: t.alt.how === '透' ? 'tone-good' : 'tone-info', text: t.alt.text }) : null),
+    t.compareText ? h('p', { class: 'hint', text: t.compareText }) : null,
+    h('details', { class: 'more' }, h('summary', { text: '調候和上面的喜用神差在哪' }),
+      h('ul', { class: 'plain small' },
+        h('li', { text: '上面的喜用神看日主強弱（扶抑法）：太弱就補、太強就洩。調候看出生季節的寒暖燥濕：冬天生的要暖、夏天生的要潤。同一張盤兩種取法不一樣是常有的事，是方法不同，不是算錯。' }),
+        h('li', { text: '月份照節氣算（立春起正月、驚蟄起二月…），和八字的月柱同一套，不是農曆的月份。' }),
+        h('li', { text: '用神照原文的先後列（最多三個）；原文寫成「某某太多時再用某某」的條件，放在補充裡，不算進用神。' }),
+        h('li', { text: '原文出自清代《窮通寶鑑》（余春台編），逐字對過兩份錄文；標點是我們加的，「…」表示同一段裡跳過的字。' }),
+        h('li', { text: '開運佈置、幸運色、姓名搭配照扶抑法的喜用；調候給你和老師的說法對照用。' }))),
+  ];
+}
+
+/** 神煞落在哪幾柱；文昌兩種查法落點不同時分開寫，免得把年干查到的看成日干查到的 */
+const shaWhere = (x) => (x.lookups ? x.lookups.map((l) => `以${l.by.join('、')}查在${l.at.join('、')}`).join('；') : x.at.join('、'));
+
 /** 流年細節的神煞一行：這一年碰到的羊刃、飛刃、劫煞、災煞、白虎 */
 function shaLine(row) {
   const sha = row ? row.warnings.filter((w) => w.category === 'shensha') : [];
@@ -277,7 +305,7 @@ export function mountDestiny(root, ctx) {
   }
 
   async function drawBazi(p, input, opts) {
-    const [{ buildBazi, WUXING, yongShen, ganzhiTone, shensha }, { dominantShishen }, { DAYMASTER, SHISHEN_GROUPS }, { geju }, { shishenChart }] = await Promise.all([import('../core/bazi.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/geju.js'), import('../ui/shishen-chart.js')]);
+    const [{ buildBazi, WUXING, yongShen, ganzhiTone, shensha }, { dominantShishen }, { DAYMASTER, SHISHEN_GROUPS }, { geju }, { shishenChart }, { tiaohou }] = await Promise.all([import('../core/bazi.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/geju.js'), import('../ui/shishen-chart.js'), import('../core/tiaohou.js')]);
     const b = buildBazi(input, opts);
     if (!b.ok) return warnCard(b.error, true);
     const dom = dominantShishen(b);
@@ -355,8 +383,9 @@ export function mountDestiny(root, ctx) {
       ys ? h('h3', { text: `喜用神：${ys.primary}（${ys.roles.primary}），其次${ys.secondary}` }) : null,
       ys ? playWhenVisible(wuxingWheel(ys, b.dayMaster.wx)) : null,
       ys ? h('p', { class: 'muted small center', text: '外圈箭頭是相生、內圈的線是相剋；圈越大，這個五行在命盤裡的份量越重（月令加三倍）。綠底是喜用，紅底是忌神。' }) : null,
-      ys ? h('ul', { class: 'reasons' }, [...ys.reasons, ys.tiaohou].filter(Boolean).map((t) => h('li', { class: 'tone-info', text: t }))) : null,
+      ys ? h('ul', { class: 'reasons' }, ys.reasons.map((t) => h('li', { class: 'tone-info', text: t }))) : null,
       h('p', { class: 'hint', text: '字面上缺的五行不一定要補；喜用神看的是日主強弱（扶抑法），開運佈置、幸運色、姓名搭配都用這個結果。' }),
+      tiaohouBlock(tiaohou(b, ys)),
       gejuBlock(g),
       h('h3', { text: '命盤上的其他記號' }),
       h('ul', { class: 'plain' },
@@ -368,8 +397,8 @@ export function mountDestiny(root, ctx) {
         const ss = shensha(b);
         return [
           h('h3', { text: `神煞（${ss.length ? ss.map((x) => x.name).join('、') : '沒有常見的神煞'}）` }),
-          ss.length ? h('ul', { class: 'reasons' }, ss.map((x) => h('li', { class: SHA.has(x.name) ? 'tone-info' : 'tone-good' }, h('b', { text: `${x.name}（${x.at.join('、')}）：` }), h('span', { text: x.text })))) : null,
-          h('p', { class: 'hint', text: '神煞是輔助參考：天乙貴人、文昌、羊刃、飛刃看日干（貴人也看年干），桃花、驛馬、華蓋、劫煞、災煞看年支和日支。羊刃、飛刃只論陽干（《三命通會・論陽刃》）。吉凶還是以日主強弱和喜用神為主，有吉神不代表都好、有凶神也不代表都壞。' }),
+          ss.length ? h('ul', { class: 'reasons' }, ss.map((x) => h('li', { class: SHA.has(x.name) ? 'tone-info' : 'tone-good' }, h('b', { text: `${x.name}（${shaWhere(x)}）：` }), h('span', { text: x.text })))) : null,
+          h('p', { class: 'hint', text: '神煞是輔助參考：天乙貴人、文昌看日干和年干（文昌兩種查法分開寫：子平看日干，《三命通會》以出生年的天干為主），羊刃、飛刃看日干，桃花、驛馬、華蓋、劫煞、災煞看年支和日支。羊刃、飛刃只論陽干（《三命通會・論陽刃》）。吉凶還是以日主強弱和喜用神為主，有吉神不代表都好、有凶神也不代表都壞。' }),
         ];
       })(),
       yunBlock,

@@ -38,6 +38,7 @@ i18next 以 `overrides` 從 iztro 預設的 23.x 升到 26.7.2，修掉 npm audi
 | `js/core/zh-data.js` | `scripts/gen-zh-map.py` 用 [OpenCC](https://github.com/BYVoid/OpenCC)（opencc-python-reimplemented 0.1.7）把 lunar-typescript 的簡體字串轉成台灣繁體 | 對照資料源自 OpenCC 字典，Apache-2.0，`LICENSES/opencc-Apache-2.0.txt` |
 | `js/core/kangxi-data.js` | `scripts/gen-kangxi.py` 由 Unicode Unihan 資料庫（經 npm 套件 [cjk-unihan](https://github.com/texh/cjk-unihan) 0.0.3 取得，下載時核對 sha512）的 kRSKangXi 換算康熙筆畫、kMandarin 改成數字聲調拼音；只收 Big5 範圍 13063 字 | Unihan © Unicode, Inc.，Unicode 授權，`LICENSES/unicode-LICENSE.txt`（資料已修改）；cjk-unihan 套件本身 MIT |
 | `js/core/iching-zhouyi-data.js` | `scripts/gen-zhouyi.py` 把[維基文庫](https://zh.wikisource.org/)三份錄文逐字比對後產生：「周易/各卦」64 頁、《十三經注疏》阮元校刻本《周易注疏》卷一到卷六、《四部叢刊》影宋本《周易》王弼注（頁面版本固定在 `scripts/zhouyi-sources.json`）；每個字至少兩個版本支持，取捨逐條記在 `docs/zhouyi-text.md`。只收經文與彖傳、大象、小象（不收注疏、文言） | 《周易》原文屬公有領域；標點與分段取自維基文庫「周易/各卦」頁，依 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 標示出處，本 App 改動了字形與 61 處字句、標點（見 `docs/zhouyi-text.md`） |
+| `js/core/tiaohou.js`（調候引文） | 清代《窮通寶鑑》（余春台編，原名《欄江網》）十天干 × 12 個月的調候用神與摘句，手工整理；`scripts/check-tiaohou.py` 把每條引文和兩份錄文逐字比對：[維基文庫](https://zh.wikisource.org/)「穷通宝鉴」第 2294674 版、udn 部落格 DejaVu 的繁體錄文（兩份只用來核對，例外記在 `docs/DECISIONS.md` 2026-12-07 八字補強）。白話補充是本 App 自己寫的 | 《窮通寶鑑》原文屬公有領域；標點是本 App 加的；維基文庫錄文依 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 標示為核對來源 |
 
 ## 政府公告的分類標準
 
