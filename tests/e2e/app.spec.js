@@ -2353,6 +2353,106 @@ test('開運佈置：手機羅盤（iPhone 要權限、跟著轉、往哪轉、�
   await expect(sheet).toContainText('內建的「指南針」App');
 });
 
+test('開運佈置：宅盤（選坐向和入住年排出山星向星、疊上今年飛星、存在手機；手機羅盤量坐向，靠近交界提醒兼向和出卦；清除；不連外）', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-11-25T10:00:00+08:00'));
+  await page.addInitScript(() => {
+    Object.defineProperty(window.screen, 'orientation', { configurable: true, value: { angle: 0, type: 'portrait-primary', addEventListener() {}, removeEventListener() {} } });
+    if (!window.DeviceOrientationEvent) window.DeviceOrientationEvent = class extends Event {};
+    window.DeviceOrientationEvent.requestPermission = () => Promise.resolve('granted');
+  });
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  await seed(page);
+  await page.goto('/');
+  const open = async () => {
+    await tab(page, 'destiny');
+    await page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' }).selectOption('fengshui');
+  };
+  await open();
+  const card = page.locator('#fs-house');
+  const sit = card.getByRole('combobox', { name: '坐向' });
+  const year = card.getByRole('combobox', { name: '入住年' });
+  const clear = card.getByRole('button', { name: '清除坐向和入住年' });
+  await expect(card.getByRole('heading', { name: '宅盤（玄空飛星）' })).toBeVisible();
+  // 沒填：只有提示，不排盤
+  await expect(card.locator('.xk-grid')).toHaveCount(0);
+  await expect(card).toContainText('選好坐向和入住年');
+  await expect(clear).toBeHidden();
+  await sit.selectOption('子');
+  await expect(card).toContainText('選好入住年');
+  await expect(card.locator('.xk-grid')).toHaveCount(0);
+  // 2010 年入住是八運：子山午向雙星到向。2026 年一白入中（五黃到南）；這個月（11/7～12/6）四綠入中
+  await year.selectOption('2010');
+  const grid = card.getByRole('group', { name: '子山午向的宅盤，上北下南' });
+  const cells = grid.locator('.xk-cell');
+  await expect(cells).toHaveText([
+    '西北山5向2運9年2・月9', '北・坐山9向7運4年6・月4', '東北山7向9運2年4・月2',
+    '西山6向1運1年3・月1', '房子中央山4向3運8年1・月8', '東山2向5運6年8・月6',
+    '西南山1向6運5年7・月5', '南・向山8向8運3年5・月3', '東南山3向4運7年9・月7',
+  ]);
+  // 綠字是現在當運的九紫，紅字是要小心的五黃、二黑
+  await expect(grid.locator('.now')).toHaveText(['山9', '向9']);
+  await expect(cells.nth(5).locator('.bad')).toHaveText(['山2', '向5']);
+  await expect(card.locator('p.gold')).toHaveText('子山午向・八運的房子（2010 年入住）');
+  const advice = card.locator('ul.reasons').first().locator('li');
+  await expect(advice.first()).toContainText('子山午向・雙星到向');
+  await expect(advice.first()).toContainText('這是八運的盤；現在是九運');
+  await expect(advice.filter({ hasText: '財星（當運的向星九紫）在東北' })).toHaveClass(/tone-good/);
+  await expect(advice.filter({ hasText: '西北：二黑向星、五黃山星' })).toContainText('2026 年的二黑又飛到這裡');
+  await expect(advice.filter({ hasText: '2026 年五黃到向首（南）' })).toHaveClass(/tone-bad/);
+  expect(JSON.parse(await page.evaluate(() => localStorage.getItem('star.v1.fsHouse')))).toEqual({ sit: '子', year: 2010, deg: null });
+  // 重開還在
+  await page.reload();
+  await open();
+  await expect(sit).toHaveValue('子');
+  await expect(year).toHaveValue('2010');
+  await expect(cells).toHaveCount(9);
+  // 手機羅盤量坐向：頭朝 186°（午向，離丁只差 1.5°）＝兼向；收到方向之前不能按
+  const measure = card.getByRole('button', { name: '用手機羅盤量坐向' });
+  const ios = (v) => page.evaluate((hd) => { const e = new Event('deviceorientation'); Object.defineProperty(e, 'webkitCompassHeading', { value: hd }); window.dispatchEvent(e); }, v);
+  const pick = page.getByRole('button', { name: '用這個方向當向' });
+  await measure.click();
+  await expect(page.locator('#sheet-title')).toHaveText('量坐向');
+  await expect(page.locator('#sheet')).toContainText('站在大門內、面向門外');
+  await expect(pick).toBeDisabled();
+  await ios(186);
+  await expect(page.locator('.cp-guide')).toHaveText('量到：子山午向（靠近丁，兼向）');
+  await pick.click();
+  await expect(page.locator('#sheet')).toBeHidden();
+  await expect(measure).toBeFocused();
+  await expect(sit).toHaveValue('子');
+  await expect(card.locator('p.warn')).toHaveText(/^用手機羅盤量到向 186°：子山午向。離午和丁的交界只差 1\.5°（兼向）：很多老師會改用替卦/);
+  // 23°：丑向、離癸只差 0.5°，而且癸在北、丑在東北＝出卦。八運未山丑向是旺山旺向，還有山星反吟、向星合十
+  await measure.click();
+  await ios(23);
+  await expect(page.locator('.cp-guide')).toHaveText('量到：未山丑向（靠近癸，兼向）');
+  await pick.click();
+  await expect(sit).toHaveValue('未');
+  await expect(card.locator('p.warn')).toContainText('跨到另一個方位，叫出卦');
+  await expect(advice.first()).toContainText('未山丑向・旺山旺向');
+  await expect(advice.filter({ hasText: '山星反吟' })).toHaveClass(/tone-bad/);
+  await expect(advice.filter({ hasText: '向星合十' })).toHaveClass(/tone-good/);
+  expect(JSON.parse(await page.evaluate(() => localStorage.getItem('star.v1.fsHouse')))).toEqual({ sit: '未', year: 2010, deg: 23 });
+  // 手動改坐向：量到的度數不算數了，兼向提醒拿掉
+  await sit.selectOption('午');
+  await expect(card.locator('p.warn')).toHaveCount(0);
+  await expect(card.locator('p.gold')).toHaveText('午山子向・八運的房子（2010 年入住）');
+  expect(JSON.parse(await page.evaluate(() => localStorage.getItem('star.v1.fsHouse')))).toEqual({ sit: '午', year: 2010, deg: null });
+  // 再手動改回未山：舊的量測已經作廢，不能把 23° 的出卦提醒又叫回來
+  await sit.selectOption('未');
+  await expect(card.locator('p.gold')).toHaveText('未山丑向・八運的房子（2010 年入住）');
+  await expect(card.locator('p.warn')).toHaveCount(0);
+  // 清除：從手機拿掉
+  await clear.click();
+  await expect(card.locator('.xk-grid')).toHaveCount(0);
+  await expect(sit).toHaveValue('');
+  await expect(year).toHaveValue('');
+  expect(await page.evaluate(() => localStorage.getItem('star.v1.fsHouse'))).toBeNull();
+  await expect(card).not.toContainText(/undefined|NaN/);
+  expect(requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url)), '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('AR 星空：跟著手機轉、對準月亮看說明、iPhone 指南針換算與校正、沒權限改拖曳、相機打不開有說明、定位、Esc 關閉；不連外', async ({ page, baseURL }) => {
   // 2026/11/25 晚上 8 點的台北：月亮在東方高 29°（雙子座 15°，滿月剛過）、土星在南方高 66°
   await page.clock.setFixedTime(new Date('2026-11-25T20:00:00+08:00'));

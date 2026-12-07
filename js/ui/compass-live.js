@@ -30,11 +30,11 @@ export function watchHeading(onReading) {
   };
 }
 
-/** 沒拿到權限：說清楚能怎麼做（不是只說失敗） */
-export function compassDenied(sheet) {
+/** 沒拿到權限：說清楚能怎麼做（不是只說失敗）。button 是剛才按的按鈕名稱，重試時按同一顆 */
+export function compassDenied(sheet, button = '用手機羅盤找方位') {
   fill(sheet.body,
     h('p', { class: 'warn', text: '沒有拿到「動作與方向」的權限，指南針沒辦法轉。' }),
-    h('p', { text: 'iPhone：關掉這個 App 再打開，按一次「用手機羅盤找方位」，跳出詢問時選「允許」。' }),
+    h('p', { text: `iPhone：關掉這個 App 再打開，按一次「${button}」，跳出詢問時選「允許」。` }),
     h('p', { text: 'Android：Chrome 右上角「⋮」→「設定」→「網站設定」→「動態感應器」，允許本站。' }),
     h('p', { class: 'hint', text: '也可以用手機內建的「指南針」App，對照方位圖找財位。' }));
   sheet.open(undefined, '手機羅盤');
@@ -42,10 +42,12 @@ export function compassDenied(sheet) {
 
 /**
  * 在面板裡打開即時羅盤。
- * @param {{sheet:object, personal:object|null, targets:{id:string,label:string,name?:string,mark:string,dir:string,kind:'good'|'bad',legend?:string}[]}} o
- *   targets 第一個是預設要找的；label 是選單文字，name 是提示句裡的名稱，mark 是盤上的一個字，legend 是圖例（沒給都用 label）
+ * @param {{sheet:object, personal:object|null, targets:{id:string,label:string,name?:string,mark:string,dir:string,kind:'good'|'bad',legend?:string}[],
+ *   pick?:{title:string, label:string, hint:string, describe:(deg:number)=>string, onPick:(deg:number)=>void}}} o
+ *   targets 第一個是預設要找的；label 是選單文字，name 是提示句裡的名稱，mark 是盤上的一個字，legend 是圖例（沒給都用 label）。
+ *   pick 是「量方向」模式（宅盤量坐向）：describe 把目前的度數寫成一句話，按下按鈕就把度數交給 onPick 並關掉面板
  */
-export function openCompass({ sheet, personal, targets }) {
+export function openCompass({ sheet, personal, targets, pick = null }) {
   let target = targets[0] || null;
   const dial = liveCompass(personal, targets.map((t) => ({ id: t.id, dir: t.dir, kind: t.kind, label: t.mark })));
   const now = h('p', { class: 'cp-now', text: '等待指南針…' });
@@ -53,6 +55,18 @@ export function openCompass({ sheet, personal, targets }) {
   // 螢幕閱讀器只在「往左／往右／對準了」改變時唸，不要每一度都唸
   const say = h('p', { class: 'visually-hidden', 'aria-live': 'polite' });
   const warn = h('p', { class: 'warn small', hidden: true });
+  // 量方向的按鈕：收到第一筆方向之前不能按（不然會記到一個不存在的度數）
+  const pickBtn = pick ? h('button', {
+    type: 'button',
+    class: 'btn primary',
+    text: pick.label,
+    disabled: true,
+    onclick: () => {
+      const deg = heading;
+      sheet.close();
+      pick.onPick(deg);
+    },
+  }) : null;
   let heading = null;
   let cont = null;
   let reading = null;
@@ -74,6 +88,14 @@ export function openCompass({ sheet, personal, targets }) {
         said = word;
         say.textContent = word;
         if (t.onTarget && navigator.vibrate) navigator.vibrate(30);
+      }
+    } else if (pick) {
+      const word = pick.describe(heading);
+      guide.textContent = word;
+      pickBtn.disabled = false;
+      if (word !== said) {
+        said = word;
+        say.textContent = word;
       }
     }
     const flat = isFlat(reading.beta, reading.gamma);
@@ -112,15 +134,16 @@ export function openCompass({ sheet, personal, targets }) {
     targets.length ? h('div', { class: 'field' }, h('span', { class: 'field-label', text: '要找' }), select) : null,
     now,
     guide,
+    pickBtn ? h('div', { class: 'actions center' }, pickBtn) : null,
     say,
     warn,
     dial,
     legend.length ? h('div', { class: 'cp-legend' }, legend) : null,
-    h('p', { class: 'hint', text: '站在家裡的中心點（或你的座位），手機平放、螢幕朝上。轉動身體，讓目標的記號轉到最上面的金色三角形下面。' }),
+    h('p', { class: 'hint', text: pick ? pick.hint : '站在家裡的中心點（或你的座位），手機平放、螢幕朝上。轉動身體，讓目標的記號轉到最上面的金色三角形下面。' }),
     h('p', { class: 'hint', text: '用的是磁北，和傳統羅盤一樣。方位感測器的資料只用來轉動畫面，不會存起來或送出去。' }));
   sheet.open(() => {
     stop();
     clearTimeout(timer);
     if (raf) cancelAnimationFrame(raf);
-  }, '手機羅盤');
+  }, pick ? pick.title : '手機羅盤');
 }

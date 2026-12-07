@@ -134,6 +134,16 @@ async function crawl() {
           await take(`${p.name}｜命盤｜${label}｜${tl}`, 'destiny');
         }
       } else await take(`${p.name}｜命盤｜${label}`, 'destiny');
+      // 宅盤要填好坐向和入住年才有格局和建議：只抓宅盤卡的字，抓完清掉（坐向、入住年是整支手機共用的，下一個人才從一樣的畫面開始）
+      if (id === 'fengshui' && (await page.locator('#fs-house').count())) {
+        const house = page.locator('#fs-house');
+        await house.getByRole('combobox', { name: '坐向' }).selectOption('子');
+        await house.getByRole('combobox', { name: '入住年' }).selectOption('2010');
+        await page.waitForSelector('#fs-house .xk-grid');
+        await openAll(page);
+        for (const c of await page.evaluate(grab, 'destiny')) if (c.title === '宅盤（玄空飛星）') shots.push({ where: `${p.name}｜命盤｜${label}｜宅盤`, ...c });
+        await house.getByRole('button', { name: '清除坐向和入住年' }).click();
+      }
       // 交叉分析另外兩段（一個月、一年）的字也要抓：分類、結論都不一樣；最後切回「一天」，下一個人才從一樣的畫面開始
       if (id === 'cross' && (await page.locator('#cross-intro').count())) {
         const seg = page.locator('#cross-intro').getByRole('radiogroup', { name: '看多長的一段' });

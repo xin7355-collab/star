@@ -2,7 +2,7 @@
 // 格局改不了怎麼化解（勾選自家狀況）、擺什麼（水晶、植物、花、魚）、辦公座位。依據都是民俗風水，畫面上講明是參考。
 
 import { h, s as svg, fill, segmented } from '../ui/dom.js';
-import { load, save } from '../ui/storage.js';
+import { load, save, remove } from '../ui/storage.js';
 import { cardHead } from '../ui/icons.js';
 import { order, playWhenVisible } from '../ui/motion.js';
 import { AREAS, ISSUES, PRINCIPLE, tailor, pickIssues, STAR_CURE_WHY } from '../core/fengshui-fix.js';
@@ -10,7 +10,7 @@ import { loadProfile } from './profile.js';
 import { luopan, flightPath, FLY_ORDER } from '../ui/charts.js';
 import { openCompass, compassDenied } from '../ui/compass-live.js';
 import { askOrientation } from '../ui/orientation.js';
-import { DIR_DEG } from '../core/compass.js';
+import { DIR_DEG, MOUNTAINS } from '../core/compass.js';
 
 const STEP = [['move', '能改就改'], ['block', '改不了：擋'], ['cure', '擋不了：化']];
 
@@ -45,8 +45,118 @@ function roomDiagram(door, corners) {
 // 九宮格依地圖方向排（上北下南），和羅盤圖「上南下北」不同，所以格子裡都寫上方位
 const GRID = [['西北', '北', '東北'], ['西', '中', '東'], ['西南', '南', '東南']];
 
+// ── 宅盤（玄空飛星）：坐向（二十四山）和入住年只存在這支手機（fsHouse），沒填就只看「方位」卡的年月飛星
+const DIR8 = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'];
+// 坐向選單依「坐」的方位分組，每個方位三山（例：坐北是壬、子、癸）
+const SIT_GROUPS = DIR8.map((dir, k) => ({ dir, face: DIR8[(k + 4) % 8], sits: [23, 0, 1].map((o) => MOUNTAINS[(3 * k + o) % 24]) }));
+const faceOf = (sit) => MOUNTAINS[(MOUNTAINS.indexOf(sit) + 12) % 24];
+// 入住年從四運開始那年（1924）列起：更早的房子多半大修過，說明裡請大家改填大修那一年
+const HOUSE_FROM = 1924;
+
+/** 讀這支手機存的坐向、入住年；格式不對的欄位當成沒填（舊資料壞掉也不會讓整張卡出錯） */
+function readHouse(maxYear) {
+  const v = load('fsHouse', null) || {};
+  return {
+    sit: typeof v.sit === 'string' && v.sit.length === 1 && MOUNTAINS.includes(v.sit) ? v.sit : '',
+    year: Number.isInteger(v.year) && v.year >= HOUSE_FROM && v.year <= maxYear ? v.year : 0,
+    deg: Number.isFinite(v.deg) ? v.deg : null,
+  };
+}
+
+/** 宅盤卡：選坐向和入住年（或用手機羅盤量坐向），排出運盤、山星、向星，疊上今年和這個月的飛星 */
+function houseCard({ X, F, r, sheet, today }) {
+  let house = readHouse(today.y);
+  const now = X.periodOfYear(r.year);
+  const avoid = X.avoidStars(now);
+  const result = h('div', { 'aria-live': 'polite' });
+  const keep = () => (house.sit || house.year ? save('fsHouse', house) : remove('fsHouse'));
+  const sitSel = h('select', {
+    'aria-label': '坐向',
+    // 手動改坐向：之前用羅盤量到的度數就不算數了
+    onchange: (e) => { house = { ...house, sit: e.target.value, deg: null }; keep(); paint(); },
+  }, h('option', { value: '', text: '還沒選' }), SIT_GROUPS.map((g) => h('optgroup', { label: `坐${g.dir}（向${g.face}）` }, g.sits.map((m) => h('option', { value: m, text: `${m}山${faceOf(m)}向` })))));
+  const years = [];
+  for (let y = today.y; y >= HOUSE_FROM; y -= 1) years.push(h('option', { value: String(y), text: `${y} 年（${X.STAR_NAME[X.periodOfYear(y)].slice(0, 1)}運）` }));
+  const yearSel = h('select', {
+    'aria-label': '入住年',
+    onchange: (e) => { house = { ...house, year: Number(e.target.value) }; keep(); paint(); },
+  }, h('option', { value: '', text: '還沒選' }), years);
+  const clearBtn = h('button', { type: 'button', class: 'btn', text: '清除', 'aria-label': '清除坐向和入住年', onclick: () => { house = { sit: '', year: 0, deg: null }; keep(); paint(); } });
+  const MEASURE = '用手機羅盤量坐向';
+  const measureBtn = h('button', {
+    type: 'button',
+    class: 'btn primary',
+    text: MEASURE,
+    // iPhone 的方向權限要在點擊當下要（和「用手機羅盤找方位」一樣），拿到結果才開面板
+    onclick: () => askOrientation().then((st) => (st === 'granted'
+      ? openCompass({
+        sheet,
+        personal: null,
+        targets: [],
+        pick: {
+          title: '量坐向',
+          label: '用這個方向當向',
+          hint: X.HOUSE_MEASURE,
+          describe: (deg) => {
+            const f = X.facingFromDegree(deg);
+            return `量到：${f.sit}山${f.face}向${f.near ? `（靠近${f.near}，兼向）` : ''}`;
+          },
+          onPick: (deg) => {
+            const f = X.facingFromDegree(deg);
+            house = { ...house, sit: f.sit, deg: f.deg };
+            keep();
+            paint();
+          },
+        },
+      })
+      : compassDenied(sheet, MEASURE))),
+  });
+  const tone = (n) => (n === now ? 'now' : avoid.includes(n) ? 'bad' : '');
+  const paint = () => {
+    sitSel.value = house.sit;
+    yearSel.value = house.year ? String(house.year) : '';
+    clearBtn.hidden = !house.sit && !house.year;
+    if (!house.sit || !house.year) {
+      const missing = [house.sit ? null : '坐向', house.year ? null : '入住年'].filter(Boolean).join('和');
+      fill(result, h('p', { class: 'muted small', text: `選好${missing}（坐向也可以用手機羅盤量），就會排出這間房子的宅盤。坐向和入住年只存在這支手機。` }));
+      return;
+    }
+    const c = X.houseChart({ sit: house.sit, period: X.periodOfYear(house.year) });
+    const advice = X.houseAdvice(c, { now, yearAt: r.flying.at, monthAt: r.month.at, year: r.year });
+    const f = house.deg == null ? null : X.facingFromDegree(house.deg);
+    const note = f && f.sit === house.sit ? X.facingNote(f) : null;
+    const mark = (dir) => (dir === c.sitDir ? '・坐' : dir === c.faceDir ? '・向' : '');
+    const cells = GRID.flat().map((dir) => h('div', { class: `xk-cell${mark(dir) ? ' axis' : ''}` },
+      h('small', { text: `${F.place(dir)}${mark(dir)}` }),
+      h('span', { class: 'xk-stars' },
+        h('span', { class: tone(c.mountain[dir]) }, h('small', { text: '山' }), String(c.mountain[dir])),
+        h('span', { class: tone(c.water[dir]) }, h('small', { text: '向' }), String(c.water[dir]))),
+      h('span', { class: 'xk-base', text: `運${c.base[dir]}` }),
+      h('span', { class: 'xk-ym', text: `年${r.flying.at[dir]}・月${r.month.at[dir]}` })));
+    fill(result,
+      note ? h('p', { class: note.warn ? 'warn' : 'muted small', text: note.text }) : null,
+      h('p', { class: 'gold', text: `${c.label}・${X.STAR_NAME[c.period].slice(0, 1)}運的房子（${house.year} 年入住）` }),
+      h('div', { class: 'xk-grid', role: 'group', 'aria-label': `${c.label}的宅盤，上北下南` }, cells),
+      h('p', { class: 'muted small', text: `每一格：左邊是山星（看人）、右邊是向星（看財），下面是運星，最下面是 ${r.year} 年和這個月的飛星。綠字是現在當運的${X.STAR_NAME[now]}，紅字是要小心的${avoid.map((n) => X.STAR_NAME[n]).join('、')}。上北下南。` }),
+      h('ul', { class: 'reasons' }, advice.map((x) => h('li', { class: `tone-${x.tone}` }, h('b', { text: `${x.title}：` }), h('span', { text: x.text })))));
+  };
+  paint();
+  return h(
+    'section',
+    { class: 'card', id: 'fs-house' },
+    cardHead(h, 'home', '宅盤（玄空飛星）', '這間房子自己的飛星'),
+    h('p', { class: 'muted small', text: '「方位」卡的九宮飛星每間房子都一樣；宅盤是這間房子自己的：用坐向和入住那年的「運」排出山星（看人）和向星（看財），再疊上今年和這個月的飛星。' }),
+    h('div', { class: 'field' }, h('span', { class: 'field-label', text: '坐向' }), sitSel),
+    h('div', { class: 'field' }, h('span', { class: 'field-label', text: '入住年' }), yearSel),
+    h('p', { class: 'muted small', text: '一月、二月初（立春前）搬進去的算前一年；後來大修過（換大門、屋頂、整間重新裝修）的，填大修那一年。' }),
+    h('div', { class: 'actions' }, measureBtn, clearBtn),
+    result,
+    h('details', { class: 'more' }, h('summary', { text: '怎麼量坐向、怎麼看宅盤' }), h('ul', { class: 'reasons' }, X.HOUSE_HELP.map((t) => h('li', { class: 'tone-info', text: t })))),
+  );
+}
+
 export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
-  const [prof, F] = await Promise.all([loadProfile(ctx, p, input, opts, { mayaTime, withName: false }), import('../core/fengshui.js')]);
+  const [prof, F, X] = await Promise.all([loadProfile(ctx, p, input, opts, { mayaTime, withName: false }), import('../core/fengshui.js'), import('../core/xuankong.js')]);
   let door = load('fsDoor', 'middle');
   if (!['left', 'middle', 'right'].includes(door)) door = 'middle';
   const build = () => F.buildFengshui({ bazi: prof.bazi, ziwei: prof.ziwei, birth: input.date, gender: p.gender || null, today: opts.today, door });
@@ -187,6 +297,7 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
       h('ul', { class: 'reasons' }, r.goodStars.map((s) => h('li', { class: 'tone-good', text: `${F.place(s.dir)}・${s.name}：${s.theme}。${s.tip}。` })), r.badStars.map((s) => h('li', { class: 'tone-bad', text: `${F.place(s.dir)}・${s.name}：${s.theme}。${s.tip}。${STAR_CURE_WHY[s.star] || ''}` }))),
       h('p', { class: 'warn', text: `太歲在${fs.taisui.dir}（${fs.taisui.zhi}）、歲破在${fs.taisui.breaker}：這兩個方位今年避免動土、裝修，座位不要背對太歲。` }),
     ),
+    houseCard({ X, F, r, sheet: ctx.sheet, today: opts.today }),
     fixCard,
   ];
 

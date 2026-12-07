@@ -384,6 +384,13 @@ async function tour(browser, width, prefix, opts) {
   await tool(page, 'fengshui');
   await page.waitForSelector('#view-destiny .luoshu');
   files.push(await snap(page, `${prefix}fengshui`, width));
+  // 宅盤填好之後：九宮宅盤＋建議清單。坐向、入住年是整支手機共用的，量完清掉，後面的分頁才從一樣的狀態開始
+  const house = page.locator('#fs-house');
+  await house.getByRole('combobox', { name: '坐向' }).selectOption('子');
+  await house.getByRole('combobox', { name: '入住年' }).selectOption('2010');
+  await page.waitForSelector('#fs-house .xk-grid');
+  files.push(await snap(page, `${prefix}fengshui-house`, width));
+  await house.getByRole('button', { name: '清除坐向和入住年' }).click();
   await tool(page, 'family');
   await page.waitForSelector('#view-destiny .fam-map, #view-destiny .card .btn.primary');
   files.push(await snap(page, `${prefix}family`, width));
