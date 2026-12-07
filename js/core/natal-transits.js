@@ -186,6 +186,8 @@ export function natalTransits(natal, { from, to, bodies = [...FAST_BODIES, ...SL
     aspects: hits,
     counts: { good: hits.filter((x) => x.tone === 'good').length, care: hits.filter((x) => x.tone === 'care').length, mid: hits.filter((x) => x.tone === 'mid').length },
     points: points.map((p) => p.name),
+    // 交叉分析要知道看了哪些本命點，才講得出「哪個主題占星能不能看」（例如沒有出生時間就少了月亮管的家庭）
+    keys: points.map((p) => p.key),
     basis: `行運${bodies.map((k) => BODY_NAME[k]).join('、')}對本命${points.map((p) => p.name).join('、')}的合相、六分相、四分相、三分相、對分相；`
       + `容許度：太陽、水星、金星、火星 1°，木星以外 2°。${missing}`,
   };

@@ -1,0 +1,170 @@
+// 命盤 → 交叉分析（七大系統工作包 7）：選一天、一個月或一年，八字、紫微、占星、生命靈數、瑪雅曆各自怎麼看，依主題並列。
+// 判斷全部在 core/cross-analysis.js（純函式、有單元測試）；這裡只做三件事：排紫微這一天的流月流日（iztro 要先載入）、
+// 快取算過的期間（來回切換不重算）、把結果畫出來。看法相反時兩邊都列，畫面不另外合成一個吉凶。
+
+import { h, fill, segmented } from '../ui/dom.js';
+import { cardHead } from '../ui/icons.js';
+import { load, save } from '../ui/storage.js';
+import { DEFAULT_TZ } from '../core/tz.js';
+import { addDays, isoDate, daysInMonth, MAX_YEAR } from '../core/date.js';
+import { DIR_WORD, DATA_NOTE, LEVEL_LABEL, STEP_LABEL, LIMITS } from '../core/cross-texts.js';
+import { loadProfile, ziweiOpts } from './profile.js';
+
+const TONE = { good: 'tone-good', bad: 'tone-bad', mixed: 'tone-info', info: 'tone-info' };
+const LV = { good: 'lv-high', bad: 'lv-poor', mixed: 'lv-mid', info: 'lv-flat' };
+const LEVEL_BADGE = { agree: 'danger', differ: 'alt', single: '' };
+// 分類的顏色：一致說順＝綠、一致說要小心＝紅、部分一致和觀點不同＝中性底色，資料不足和沒有訊號＝灰
+const badgeClass = (row) => (row.cls === 'agree' ? (row.direction === 'good' ? 'good' : 'danger') : row.cls === 'partial' || row.cls === 'differ' ? 'alt' : '');
+const LAST = { y: MAX_YEAR - 1, m: 12, d: 31 };
+const CACHE_MAX = 24;
+
+/** 往前、往後一個月或一年：日子不存在時（1/31 → 2 月、2/29 → 平年）退到那個月的最後一天 */
+function shift(date, type, dir) {
+  if (type === 'day') return addDays(date, dir);
+  const total = type === 'month' ? date.y * 12 + (date.m - 1) + dir : (date.y + dir) * 12 + (date.m - 1);
+  const y = Math.floor(total / 12);
+  const m = (total % 12) + 1;
+  return { y, m, d: Math.min(date.d, daysInMonth(y, m)) };
+}
+const clamp = (date, min) => (isoDate(date) < isoDate(min) ? min : isoDate(date) > isoDate(LAST) ? LAST : date);
+
+export async function drawCross(p, input, opts, { ctx }) {
+  const [prof, X, Z, R] = await Promise.all([
+    loadProfile(ctx, p, input, opts, { withName: false }), import('../core/cross-analysis.js'), import('../core/ziwei.js'), import('../core/reading.js')]);
+  const today = opts.today;
+  const birth = input.date;
+  let type = load('crossPeriod', 'day');
+  if (!X.PERIOD_TYPES.some((t) => t.value === type)) type = 'day';
+  let date = clamp(today, birth);
+  const tz = (prof.natal && prof.natal.tz) || DEFAULT_TZ;
+  const shiftTwins = prof.reading.twins && prof.reading.twins.shift;
+  const cache = new Map();
+
+  // 紫微要這一天的流月流日：命盤設定（派別、子時換日、多胞胎借宮）和紫微命盤那一頁一樣
+  function ziweiFor(d) {
+    if (!prof.ziwei) return { ziwei: null, error: prof.ziweiError };
+    const z = Z.buildZiwei(input, { gender: p.gender, solarTime: opts.solarTime, at: d, ...ziweiOpts(opts), flows: { from: d, to: d } });
+    if (!z.ok) return { ziwei: null, error: z.error };
+    return { ziwei: { chart: shiftTwins ? R.rotateZiwei(z, shiftTwins) : z, yearRange: Z.flowYearRange(d) }, error: null };
+  }
+  function compute() {
+    const key = `${type}|${isoDate(date)}`;
+    if (!cache.has(key)) {
+      const zw = ziweiFor(date);
+      cache.set(key, X.analyzePeriod({
+        type, date, birth, gender: p.gender || '', hasTime: !!input.time, timeGuess: !!input.timeGuess,
+        bazi: prof.bazi, ziwei: zw.ziwei, ziweiError: zw.error, natal: prof.natal, tz, mayaCount: opts.mayaCount,
+      }));
+      // 只留最近幾段：來回切換不用重算，一直往後翻也不會越吃越多記憶體
+      if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+    }
+    return cache.get(key);
+  }
+
+  const dateInput = h('input', {
+    type: 'date', 'aria-label': '選日期', min: isoDate(birth), max: isoDate(LAST), value: isoDate(date),
+    onchange: (e) => {
+      const [y, m, d] = String(e.target.value).split('-').map(Number);
+      // 清空或打到一半（iPhone 的日期選單可以按「清除」）：留在原本的日期，不要算一個不存在的日子
+      if (!y || !m || !d) { e.target.value = isoDate(date); return; }
+      go(clamp({ y, m, d }, birth));
+    },
+  });
+  const prevBtn = h('button', { type: 'button', class: 'btn small ghost', onclick: () => go(clamp(shift(date, type, -1), birth)) });
+  const nextBtn = h('button', { type: 'button', class: 'btn small ghost', onclick: () => go(clamp(shift(date, type, 1), birth)) });
+  const todayBtn = h('button', { type: 'button', class: 'btn small', text: '回到今天', onclick: () => go(clamp(today, birth)) });
+  const note = h('p', { class: 'muted small', id: 'cross-period-note' });
+  const periods = h('div', { class: 'cross-periods' });
+  const warnBody = h('div', { class: 'cross-warn-body' });
+  const rowsBody = h('div', { class: 'cross-rows-body' });
+
+  function go(d) {
+    date = d;
+    dateInput.value = isoDate(d);
+    paint();
+  }
+
+  // 不能算的原因本身就有冒號（「沒有出生時間：紫微要知道…」），「不能算」改用標籤，不再串一個冒號
+  const sysLine = (s) => h('li', { class: s.available ? '' : 'off' },
+    h('b', { text: s.name }), s.personal ? null : h('span', { class: 'badge', text: '大環境' }),
+    s.available ? null : h('span', { class: 'badge', text: '不能算' }),
+    h('span', { class: 'small', text: s.available ? s.period.label : s.reason }));
+
+  const viewBlock = (v, topic) => {
+    // 依據只有一條、而且就是摘要那一句時不再列一次
+    const extra = v.evidence.length > 1 || v.evidence[0].detail !== v.finding;
+    // 每個系統的區塊帶 id（一列裡同一個系統只會出現一次）：「列 > 收合 > 系統 > 依據」有 5 層，
+    // 沒有 id 時 design-qa 只往上找 4 層組代號，不同列的「依據」會組成同一個代號、量錯焦點
+    return h('div', { class: `cross-view ${TONE[v.direction]}`, id: `cross-${topic}-${v.system}` },
+      h('div', { class: 'hour-head' }, h('b', { text: v.name }), h('span', { class: 'muted small', text: v.period.label }),
+        h('span', { class: `ly-level ${LV[v.direction]}`, text: DIR_WORD[v.direction] })),
+      h('p', { class: 'small', text: v.finding }),
+      DATA_NOTE[v.data] ? h('p', { class: 'muted small', text: DATA_NOTE[v.data] }) : null,
+      extra ? h('details', { class: 'cross-evidence' }, h('summary', { text: `依據（${v.evidence.length} 條）` }),
+        h('ul', { class: 'reasons' }, v.evidence.map((e) => h('li', { class: TONE[e.dir] },
+          h('span', { class: 'small', text: e.detail }),
+          // 行運的規則名稱（「行運天王星 合相 本命天頂」）就是那句話的開頭，不再重複一次
+          h('span', { class: 'muted small', text: `（${[DIR_WORD[e.dir], e.detail.includes(e.rule) ? null : e.rule, e.source].filter(Boolean).join('・')}）` }))))) : null);
+  };
+
+  const rowBlock = (row, systems) => {
+    const silent = row.able.filter((id) => !row.views.some((v) => v.system === id && v.direction !== 'info'))
+      .map((id) => systems.find((s) => s.id === id).name);
+    // 只有大環境的列（例如交通只有農民曆宜出行）不寫「0 個系統」
+    const count = [row.views.length ? `${row.views.length} 個系統` : '', row.env.length ? `大環境 ${row.env.length} 則` : ''].filter(Boolean).join('＋');
+    return h('li', { class: `cross-row cls-${row.cls}${row.direction ? ` dir-${row.direction}` : ''}`, id: `cross-row-${row.topic}` },
+      h('div', { class: 'hour-head' }, h('b', { text: row.label }), h('span', { class: `badge ${badgeClass(row)}`, text: row.badge })),
+      h('p', { class: 'cross-conclusion', text: row.conclusion }),
+      h('ul', { class: 'cross-advice' }, row.advice.map((a) => h('li', { class: 'small', text: a }))),
+      count ? h('details', { class: 'more cross-detail' }, h('summary', { text: `各系統怎麼說（${count}）` }),
+        row.views.map((v) => viewBlock(v, row.topic)),
+        silent.length ? h('p', { class: 'muted small', text: `${silent.join('、')}：這段期間在這個主題沒有好壞的訊號。` }) : null,
+        row.env.length ? h('div', { class: 'cross-env' }, h('h4', { text: '大環境（大家都一樣，不算進比較）' }), row.env.map((v) => viewBlock(v, row.topic))) : null) : null);
+  };
+
+  function paint() {
+    const [prevText, nextText] = STEP_LABEL[type];
+    prevBtn.textContent = `‹ ${prevText}`;
+    nextBtn.textContent = `${nextText} ›`;
+    prevBtn.disabled = isoDate(date) <= isoDate(birth);
+    nextBtn.disabled = isoDate(date) >= isoDate(LAST);
+    todayBtn.hidden = isoDate(date) === isoDate(clamp(today, birth));
+    note.textContent = X.PERIOD_NOTE[type];
+    let r;
+    try {
+      r = compute();
+    } catch (err) {
+      const msg = `這一段算不出來（${err && err.message ? err.message : '計算錯誤'}）：換一天再試，或按「回到今天」。`;
+      fill(periods, h('p', { class: 'warn', text: msg }));
+      fill(warnBody);
+      fill(rowsBody);
+      return;
+    }
+    fill(periods, h('h3', { text: r.label }), h('ul', { class: 'cross-systems' }, r.systems.map(sysLine)));
+    fill(warnBody, r.warnings.length
+      ? h('ul', { class: 'reasons cross-warn-list' }, r.warnings.map((w) => h('li', { class: 'tone-bad' },
+        h('div', { class: 'hour-head' }, h('b', { text: w.label }), h('span', { class: `badge ${LEVEL_BADGE[w.level]}`, text: LEVEL_LABEL[w.level] })),
+        h('span', { class: 'small', text: w.text }))))
+      : h('p', { class: 'muted', text: '這段期間沒有系統說要小心的主題。' }));
+    fill(rowsBody, h('ol', { class: 'cross-rows' }, r.rows.map((row) => rowBlock(row, r.systems))));
+  }
+
+  const head = h('section', { class: 'card feature', id: 'cross-intro' },
+    cardHead(h, 'compass', `${p.name}的交叉分析`, '同一段時間，各系統分開看、看法不同時兩邊都列'),
+    segmented({ name: 'cross-period', label: '看多長的一段', value: type, options: X.PERIOD_TYPES, onChange: (v) => { type = v; save('crossPeriod', v); paint(); } }),
+    h('div', { class: 'cross-date' }, h('label', { class: 'field' }, h('span', { class: 'field-label', text: '以哪一天為準' }), dateInput)),
+    h('div', { class: 'actions cross-step' }, prevBtn, nextBtn, todayBtn),
+    note,
+    prof.edgeNote ? h('p', { class: 'warn', text: prof.edgeNote }) : null,
+    h('details', { class: 'more', id: 'cross-periods' }, h('summary', { text: '各系統看的期間（起訖不一樣）' }), periods));
+  const warnCard = h('section', { class: 'card', id: 'cross-warn' },
+    cardHead(h, 'bell', '要注意的主題', '有系統說要小心的，多系統一致的排前面'), warnBody);
+  const rowsCard = h('section', { class: 'card', id: 'cross-topics' },
+    cardHead(h, 'book', '9 個主題逐一看', '每個主題：幾個系統一致、誰說順、誰說要小心'),
+    rowsBody,
+    h('details', { class: 'more', id: 'cross-rules' }, h('summary', { text: '怎麼判斷的' }),
+      X.RULES_TEXT.map((t) => h('p', { class: 'small', text: t })),
+      h('p', { class: 'muted small', text: `${LIMITS[0]}；命理只是參考，重大決定還是看實際情況。` })));
+  paint();
+  return [head, warnCard, rowsCard];
+}

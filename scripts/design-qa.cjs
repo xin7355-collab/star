@@ -124,6 +124,10 @@ async function selftest(browser) {
   const ROW = '<style>body{margin:0}.row{display:flex;gap:8px;overflow-x:auto;box-sizing:border-box;width:254px;margin:40px 0 0 50px;'
     + 'padding:2px;scrollbar-width:none}.row button{flex:none;box-sizing:border-box;height:44px;padding:0;border:0}</style><div class="row">'
     + '<button style="width:58px">1</button><button style="width:100px">2</button><button style="width:142px">3</button><button id="c4" style="width:86px">4</button></div>';
+  const NESTED = '<ol><li><details open><summary>A</summary><div><details open><summary>a</summary></details></div></details></li>'
+    + '<li><details open><summary>B</summary><div><details open><summary>b</summary></details></div></details></li></ol>';
+  const NESTED_IDS = '<ol><li><details open><summary>A</summary><div id="v1"><details open><summary>a</summary></details></div></details></li>'
+    + '<li><details open><summary>B</summary><div id="v2"><details open><summary>b</summary></details></div></details></li></ol>';
   try {
     // 1) 一直被蓋住：固定的遮罩整個蓋住按鈕
     await page.setContent(COVERED);
@@ -149,11 +153,35 @@ async function selftest(browser) {
     const d3 = await obscuredDiag(page);
     check(d3 && !d3.now.seen && d3.now.scrollers.some((x) => x.startsWith('div.row 捲到 64,0')) && d3.now.hits.filter((x) => x.endsWith('在畫面外')).length === 2,
       '橫向捲動列：要量到列停在 64、兩個量測點在畫面外', d3);
+    // 4) 量測代號重複：沒有 id 的巢狀收合區塊（5 層）兩列組出同一個代號，要抓得到；外層加了 id 就不再重複。
+    //    量測程式直接從技能資料夾注入（測試畫面沒有內容安全政策，不用開本機伺服器）；
+    //    兩個畫面各自直接交給 setContent，不用迴圈變數（同上，掃描才看得出是寫死的）
+    const clashes = async () => {
+      await page.addScriptTag({ path: path.join(SKILL, 'assets', 'collect_snapshot.js') });
+      return duplicateIds((await page.evaluate(() => window.designQaSnapshot({ focus: false }))).elements);
+    };
+    await page.setContent(NESTED);
+    const d4 = await clashes();
+    check(JSON.stringify(d4) === JSON.stringify(['details > div > details > summary']), '量測代號重複：沒有 id 的巢狀收合區塊要抓到重複的代號', d4);
+    await page.setContent(NESTED_IDS);
+    const d5 = await clashes();
+    check(d5.length === 0, '量測代號重複：外層加了 id 就不該再報', d5);
   } finally {
     await page.close();
   }
-  console.log('design-qa 自我測試通過（被蓋住的細節：一直蓋住、一時的、橫向捲動列）');
+  console.log('design-qa 自我測試通過（被蓋住的細節：一直蓋住、一時的、橫向捲動列；量測代號重複）');
 }
+
+/**
+ * 量測程式替沒有 id 的元素往上最多找 4 層組代號。巢狀的收合區塊（交叉分析的「列 > 收合 > 系統 > 依據」有 5 層）
+ * 會組出一樣的代號：焦點結果記到別的元素上、Tab 走到第二個同代號的又以為繞回起點而提早停下，
+ * 報告只會說「Tab 沒走到」，看不出真正原因。先找出可操作控制項裡重複的代號，直接講清楚。
+ */
+function duplicateIds(elements) {
+  const ids = elements.filter((e) => e.interactive && !e.disabled).map((e) => e.id);
+  return [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))];
+}
+const idClashes = [];
 
 /** 一張快照：展開所有收合區塊，再用真的 Tab 鍵走一遍，記下每個控制項的焦點樣式 */
 async function snap(page, name, width) {
@@ -168,15 +196,22 @@ async function snap(page, name, width) {
   // maxText 預設 400 是依文件順序取：長內容時隱藏分頁（名單 50 人、紀錄 300 筆）會先佔滿，
   // 眼前分頁的文字反而沒量到對比，所以放寬到 20000
   const s = await page.evaluate(() => window.designQaSnapshot({ focus: false, maxText: 20000 }));
+  const dup = duplicateIds(s.elements);
+  if (dup.length) idClashes.push(`${name}-${width}：${dup.join('、')}`);
   const byId = new Map(s.elements.map((e) => [e.id, e]));
   const seen = new Set();
   let diagnosed = 0;
   await page.mouse.move(0, 0);
+  let last = null;
   for (let i = 0; i < 1500; i += 1) {
     await page.keyboard.press('Tab');
     const probe = await page.evaluate(() => window.designQaFocusProbe());
     if (!probe) continue;
+    // 日期、時間欄位裡面還有月／日／年幾格，Tab 會在格子之間跳、焦點一直是同一個元素：
+    // 連續碰到同一個不算「繞回來了」，不然後面的控制項全被判成量不到（交叉分析的日期欄位踩到過）
+    if (probe.id === last) continue;
     if (seen.has(probe.id)) break;
+    last = probe.id;
     seen.add(probe.id);
     const el = byId.get(probe.id);
     if (!el) continue;
@@ -301,6 +336,10 @@ async function tour(browser, width, prefix, opts) {
   await tool(page, 'topics');
   await page.waitForSelector('#topic-master .master-verdict');
   files.push(await snap(page, `${prefix}topics`, width));
+  // 交叉分析：9 個主題逐列（snap 會打開「各系統怎麼說」和「依據」兩層摺疊，最長的樣子）
+  await tool(page, 'cross');
+  await page.waitForSelector('#cross-topics .cross-row');
+  files.push(await snap(page, `${prefix}cross`, width));
   await tool(page, 'name');
   await page.waitForSelector('#view-destiny .grids, #view-destiny .card .warn');
   files.push(await snap(page, `${prefix}name`, width));
@@ -526,8 +565,11 @@ async function waitForServer() {
   } finally {
     server.kill();
   }
-  if (failed) {
-    console.error(`\ndesign-qa：${failed} 張快照有問題（細節見上方；快照在 test-results/design-qa/）`);
+  if (idClashes.length) {
+    console.error(`\n量測代號重複 ${idClashes.length} 張（焦點結果會記到別的元素上）：替外層容器加 id，量測程式只往上找 4 層\n${idClashes.join('\n')}`);
+  }
+  if (failed || idClashes.length) {
+    console.error(`\ndesign-qa：${failed} 張快照有問題、${idClashes.length} 張量測代號重複（細節見上方；快照在 test-results/design-qa/）`);
     process.exit(1);
   }
   console.log('\ndesign-qa：全部快照 CLEAN');

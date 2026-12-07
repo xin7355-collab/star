@@ -482,6 +482,106 @@ test('紫微流月流日：預設看這個流月（四化、逐日要小心和�
   await expect(rows).toHaveCount(12);
 });
 
+test('交叉分析：同一段時間各系統並列（一天、一個月、一年各用自己的換期界線），看法相反兩邊都列、大環境不算票；前後翻頁、選日期、回到今天；選擇會記住；不連網（固定 2026-12-06）', async ({ page, baseURL }) => {
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  await seed(page);
+  await page.clock.setFixedTime(new Date('2026-12-06T10:00:00+08:00'));
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('cross');
+  const intro = dv.locator('#cross-intro');
+  await expect(intro.locator('h2')).toHaveText('我的交叉分析');
+  const seg = intro.getByRole('radiogroup', { name: '看多長的一段' });
+  await expect(seg.getByRole('radio', { name: '一天' })).toBeChecked();
+  const date = intro.getByLabel('選日期');
+  await expect(date).toHaveValue('2026-12-06');
+  await expect(intro.getByRole('button', { name: '回到今天' })).toBeHidden();
+  // 各系統看的期間：1990-08-15 卯時男，12/6 是甲寅日、農曆十月廿八；天象、農民曆標「大環境」
+  const periods = intro.locator('#cross-periods');
+  await periods.locator('summary').click();
+  await expect(periods.locator('h3')).toHaveText('2026/12/6 這一天');
+  await expect(periods.locator('.cross-systems li')).toHaveText(['八字甲寅日', '紫微農曆十月廿八・甲寅日', '占星2026/12/6', '生命靈數流日數 6', '瑪雅曆KIN 102', '天象大環境2026/12/6', '農民曆大環境農曆十月廿八']);
+
+  // 要注意的主題：有人說要小心才列；看法不同時說順的一邊也講，不寫「列在下面」
+  const warn = dv.locator('#cross-warn li');
+  await expect(warn).toHaveCount(5);
+  await expect(warn.first()).toContainText('感情觀點不同紫微提醒感情要多溝通；占星好壞都有。');
+  await expect(warn.filter({ hasText: '整體狀態' })).toContainText('占星提醒這段時間要保守一點；八字說這段時間的狀態比較順。');
+  await expect(dv.locator('#cross-warn')).not.toContainText('下面');
+
+  // 9 個主題：家庭兩個系統都說順＝多系統一致；健康只有紫微能看＝資料不足；交通沒有個人的訊號
+  await expect(dv.locator('#cross-topics li.cross-row')).toHaveCount(9);
+  const family = dv.locator('#cross-row-family');
+  await expect(family.locator('.badge')).toHaveText('多系統一致・順');
+  await expect(family).toHaveClass(/cls-agree dir-good/);
+  await expect(family.locator('.cross-conclusion')).toHaveText('紫微、占星都說家裡的事比較順。');
+  await expect(dv.locator('#cross-row-health .badge')).toHaveText('資料不足');
+  await expect(dv.locator('#cross-row-health .cross-conclusion')).toHaveText('能判斷健康好壞的系統只有紫微，不夠兩個互相對照。');
+  // 只有大環境（農民曆宜出行）的列：不寫「0 個系統」
+  const travel = dv.locator('#cross-row-travel');
+  await expect(travel.locator('.badge')).toHaveText('沒有明顯訊號');
+  await expect(travel.locator('.cross-detail > summary')).toHaveText('各系統怎麼說（大環境 1 則）');
+  // 整體狀態：八字說順、占星說要小心，兩邊並列、怎麼做兩邊都給；農民曆的黑道放大環境、不算進比較
+  const overall = dv.locator('#cross-row-overall');
+  await expect(overall.locator('.badge')).toHaveText('觀點不同');
+  await expect(overall.locator('.cross-conclusion')).toHaveText('看法不同：八字說這段時間的狀態比較順，占星提醒這段時間要保守一點。兩邊的依據都列在下面，不合成一個結論。');
+  await expect(overall.locator('.cross-advice li')).toHaveText([/^順的那一邊：/, /^要小心的那一邊：/]);
+  await overall.locator('.cross-detail > summary').click();
+  await expect(overall.locator('.cross-detail > .cross-view .hour-head b')).toHaveText(['八字', '紫微', '占星', '生命靈數', '瑪雅曆']);
+  await expect(overall.locator('.cross-detail > .cross-view').first().locator('.ly-level')).toHaveText('順');
+  await expect(overall.locator('.cross-env')).toContainText('農民曆');
+  await expect(overall.locator('.cross-env')).toContainText('天牢（黑道）');
+  await expect(overall.locator('.cross-env .ly-level')).toHaveText('要小心');
+
+  // 往後一天、選日期（3/10 水星逆行：交通、事業的大環境）、早於生日的日子退回生日、回到今天
+  await intro.getByRole('button', { name: '後一天 ›' }).click();
+  await expect(date).toHaveValue('2026-12-07');
+  await expect(periods.locator('h3')).toHaveText('2026/12/7 這一天');
+  await expect(intro.getByRole('button', { name: '回到今天' })).toBeVisible();
+  await date.fill('2026-03-10');
+  await expect(periods.locator('h3')).toHaveText('2026/3/10 這一天');
+  await expect(dv.locator('#cross-row-travel .cross-env')).toContainText('水星逆行 2/26～3/21');
+  await date.fill('1980-01-01');
+  await expect(date).toHaveValue('1990-08-15');
+  await expect(intro.getByRole('button', { name: '‹ 前一天' })).toBeDisabled();
+  await intro.getByRole('button', { name: '回到今天' }).click();
+  await expect(date).toHaveValue('2026-12-06');
+  await expect(intro.getByRole('button', { name: '回到今天' })).toBeHidden();
+
+  // 一個月：八字看節氣月、紫微看農曆月、占星看國曆月；生命靈數、瑪雅曆沒有逐月的看法
+  await seg.locator('label', { hasText: '一個月' }).click();
+  await expect(periods.locator('h3')).toHaveText('2026/12/6 所在的一個月');
+  await expect(periods.locator('.cross-systems li').nth(0)).toHaveText('八字己亥月（11/7 立冬～12/6，大雪前）');
+  await expect(periods.locator('.cross-systems li').nth(1)).toHaveText('紫微農曆十月・己亥月（11/9～12/8）');
+  await expect(periods.locator('.cross-systems li').nth(2)).toHaveText('占星2026/12 整個月（國曆）');
+  await expect(periods.locator('.cross-systems li.off')).toHaveCount(2);
+  await expect(dv.locator('#cross-row-money .badge')).toHaveText('部分一致・順');
+  await expect(dv.locator('#cross-row-money .cross-conclusion')).toHaveText('只有占星說財運比較好，八字、紫微沒有特別的訊號：參考就好。');
+  await intro.getByRole('button', { name: '下個月 ›' }).click();
+  await expect(date).toHaveValue('2027-01-06');
+  await expect(periods.locator('h3')).toHaveText('2027/1/6 所在的一個月');
+
+  // 一年：八字立春換年、瑪雅從生日起算；選擇記在手機，重開還是一年
+  await seg.locator('label', { hasText: '一年' }).click();
+  await intro.getByRole('button', { name: '回到今天' }).click();
+  await expect(periods.locator('h3')).toHaveText('2026/12/6 所在的一年');
+  await expect(periods.locator('.cross-systems li').nth(0)).toHaveText('八字丙午年（2026/2/4～2027/2/3，立春換年）');
+  await expect(periods.locator('.cross-systems li', { hasText: '瑪雅曆' })).toHaveText('瑪雅曆流年印記 KIN 249（2026/8/15～2027/8/14，生日換年）');
+  await expect(intro.locator('#cross-period-note')).toContainText('一整年比較長');
+  expect(await page.evaluate(() => localStorage.getItem('star.v1.crossPeriod'))).toBe('"year"');
+  await page.reload();
+  await tab(page, 'destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('cross');
+  await expect(dv.locator('#cross-intro').getByRole('radiogroup', { name: '看多長的一段' }).getByRole('radio', { name: '一年' })).toBeChecked();
+  await expect(dv.locator('#cross-topics li.cross-row')).toHaveCount(9);
+  await expect(dv.locator('.destiny-out')).not.toContainText(/undefined|null|NaN/);
+  // 全部在手機上算：沒有連到別的網站、沒有送出資料
+  expect(requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url)), '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生命靈數、稱骨都算得出來', async ({ page }) => {
   await seed(page);
   await page.goto('/');
@@ -2295,13 +2395,13 @@ test('找東西更快：每頁的「跳到」標籤、往上滑才出現的回�
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await expect(toTop).toBeHidden();
 
-  // 命盤：第一次打開，15 個工具分三組攤開；目前的工具標出來；工具選單那張卡不放名詞白話
+  // 命盤：第一次打開，16 個工具分三組攤開；目前的工具標出來；工具選單那張卡不放名詞白話
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
   const grid = dv.locator('#tool-grid');
   await expect(grid).toHaveAttribute('open', '');
   await expect(grid.locator('.tool-group-label')).toHaveText(['整體看', '生活應用', '單一系統']);
-  await expect(grid.locator('.tool-chip')).toHaveCount(15);
+  await expect(grid.locator('.tool-chip')).toHaveCount(16);
   await expect(grid.locator('.tool-chip[aria-current="true"]')).toHaveText('綜合解讀');
   await expect(dv.locator('section.controls .gloss-btn')).toHaveCount(0);
   // 點「八字」：切過去、工具格收起來（選過一次就不再占第一屏），上面的下拉選單同步
@@ -2364,7 +2464,7 @@ test('版面：320px 寬的手機，各分頁與面板都沒有水平捲動、�
   await seed(page);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/');
-  const stops = [['today'], ['fortune'], ['destiny'], ['destiny', 'name'], ['destiny', 'career'], ['destiny', 'fengshui'], ['destiny', 'family'], ['destiny', 'bazi'], ['destiny', 'blood'], ['destiny', 'numerology'], ['destiny', 'maya'], ['destiny', 'ziwei'], ['destiny', 'liunian'], ['destiny', 'chenggu'], ['oracle', '解惑'], ['oracle', '塔羅'], ['oracle', '樂透'], ['oracle', '配對'], ['me']];
+  const stops = [['today'], ['fortune'], ['destiny'], ['destiny', 'name'], ['destiny', 'career'], ['destiny', 'fengshui'], ['destiny', 'family'], ['destiny', 'bazi'], ['destiny', 'blood'], ['destiny', 'numerology'], ['destiny', 'maya'], ['destiny', 'ziwei'], ['destiny', 'liunian'], ['destiny', 'cross'], ['destiny', 'chenggu'], ['oracle', '解惑'], ['oracle', '塔羅'], ['oracle', '樂透'], ['oracle', '配對'], ['me']];
   for (const [view, sub] of stops) {
     if (view === 'oracle') await oracle(page, sub);
     else await tab(page, view);

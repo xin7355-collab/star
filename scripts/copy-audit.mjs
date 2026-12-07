@@ -124,6 +124,15 @@ async function crawl() {
           await take(`${p.name}｜命盤｜${label}｜${tl}`, 'destiny');
         }
       } else await take(`${p.name}｜命盤｜${label}`, 'destiny');
+      // 交叉分析另外兩段（一個月、一年）的字也要抓：分類、結論都不一樣；最後切回「一天」，下一個人才從一樣的畫面開始
+      if (id === 'cross' && (await page.locator('#cross-intro').count())) {
+        const seg = page.locator('#cross-intro').getByRole('radiogroup', { name: '看多長的一段' });
+        for (const v of ['一個月', '一年', '一天']) {
+          await seg.locator('label', { hasText: v }).click();
+          await settle(page);
+          if (v !== '一天') await take(`${p.name}｜命盤｜${label}｜${v}`, 'destiny');
+        }
+      }
       // 紫微流月流日另外兩段（今天、今年）只抓這張卡的字；最後切回預設的「這個流月」，下一個人才從一樣的畫面開始
       if (id === 'ziwei' && (await page.locator('#ziwei-flow').count())) {
         const seg = page.locator('#ziwei-flow').getByRole('radiogroup', { name: '看哪一段' });

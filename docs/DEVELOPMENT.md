@@ -16,7 +16,7 @@
 | `npm run scan:code` | 程式碼弱點掃描（Semgrep；版本在 requirements-dev.txt、規則庫 commit 在 `scripts/code-scan.mjs`，第一次會用 git 抓規則到 `node_modules/.cache`） | `pip install -r requirements-dev.txt` |
 | `npm ci --ignore-scripts` | 安裝開發套件（版本固定在 package-lock.json） | 下面幾個指令都要先跑 |
 | `npm run test:e2e` | 手機尺寸端對端測試（Playwright，iPhone 13） | 加 `PW_WEBKIT=1` 另跑 WebKit |
-| `npm run qa:design` | design-qa 版面稽核：320／390／1440 與長內容的快照全部要 CLEAN（張數隨分頁增加，2026-12-04 是 134 張）；`node scripts/design-qa.cjs selftest` 只跑它自己的自我測試 | Python 3 |
+| `npm run qa:design` | design-qa 版面稽核：320／390／1440 與長內容的快照全部要 CLEAN（張數隨分頁增加，2026-12-07 是 164 張）；可操作的控制項量測代號重複也算失敗（量測程式只往上找 4 層 id，巢狀太深要替外層容器加 id）；`node scripts/design-qa.cjs selftest` 只跑它自己的自我測試 | Python 3 |
 | `npm run build` | 重新打包 `vendor/`（農曆、紫微、天文函式庫）與 `worker/dist/` | |
 | `node scripts/gen-preload.mjs` | 重新產生 `index.html` 的 modulepreload 清單 | |
 | `python3 scripts/gen-zh-map.py` | 重新產生簡轉繁對照表 `js/core/zh-data.js` | `pip install -r requirements-dev.txt` |
@@ -46,6 +46,10 @@
   神煞查表在 `shensha-rules.js`。加新的預警類型：在 warnings 產生一筆（給 id、type、pillar、score），文字加在 warning-texts，
   分數預設 0（只提醒）；要扣分得先問使用者（平衡提醒）。`tests/warnings.test.js` 會掃描禁用字（一定、必有、血光…）。
 - 八字的「今年」一律用 `bazi.js` 的 `liChunYear(today)`（立春換年），不要用 `today.y`。
+- 交叉分析（`cross-analysis.js`）：每個系統一個轉接函式，回傳 `{id, personal, available, covers, gaps, period, views}`；
+  分類（多系統一致／部分一致／觀點不同／資料不足／沒有明顯訊號）寫死在 `compareSystems`，不加總、不換算機率。
+  非個人的系統（天象、農民曆）`personal: false`，只放大環境、不算票。加新系統：寫轉接函式、在 `analyzePeriod` 的清單加一行，
+  `covers` 照實填（填多了會把「資料不足」講成「沒有明顯訊號」）；文字放 `cross-texts.js`，`tests/cross-analysis.test.js` 會掃描禁用字。
 - 不得新增任何把名單、生日、紀錄送出去的請求（E2E 的隱私測試會擋）。
 - `index.html` 有內容安全政策（CSP）：不要寫行內 `<script>`、`onclick="…"` 這類 HTML 屬性、`style="…"` 字串或 `eval`／`new Function`；
   樣式用 `h()` 的 style 物件（CSSOM，CSP 不管）。新功能需要別的來源時要改 CSP，而放寬 CSP 要使用者同意
@@ -114,12 +118,13 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   windfall.js                 偏財指數、樂透幸運號碼
   daily.js                    今日綜合指數、幸運色與方位
   reading.js reading-texts.js 多系統綜合解讀、多胞胎、各系統白話內容
+  cross-analysis.js cross-texts.js  交叉分析：同一段期間（一天、一個月、一年）各系統怎麼看，依 9 個主題分五類並列（判斷和文字分開）
   records.js                  名單與紀錄的驗證、備份格式
   zh.js zh-data.js            簡轉台灣繁中
 js/ui/                共用元件（生日表單、圖卡、儲存、AI 佇列、自動更新、動畫 motion.js（含動畫強度）、圖示 icons.js、命理圖 charts.js（羅盤、飛星路線、五行生剋圖、八卦載入）、
                       吉時條／彩球／時間軸／擇日格／兩端刻度 widgets.js、掌紋圖 palm-chart.js、塔羅牌面與放大 tarot-art.js、
                       抽牌儀式 tarot-ritual.js（用到才載入）、自訂牌圖倉庫 deck-store.js（IndexedDB））
-js/views/             today（今日）、fortune（時運）、destiny（命盤：tool-career、tool-fengshui、tool-family、tool-blood、tool-palm）、
+js/views/             today（今日）、fortune（時運）、destiny（命盤：tool-career、tool-fengshui、tool-family、tool-blood、tool-palm、tool-cross（交叉分析））、
                       oracle（占卜：jiehuo（起卦紀錄清單 jiehuo-log.js 打開才載入）、tarot、lotto、match）、me（我的）；profile.js 把一個人的各系統命盤一次算好
 vendor/               打包好的第三方函式庫（來源與授權見 NOTICE.md）
 worker/               Cloudflare Worker（AI 代理，選用）

@@ -384,7 +384,7 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
 }
 
 /** 干支喜忌 → 好壞：有喜有忌是好壞參半，喜加平算好、忌加平算要小心 */
-function gzTone(t) {
+export function gzTone(t) {
   if (!t) return 'neutral';
   const parts = [t.gan, t.zhi];
   const good = parts.includes('喜');
@@ -393,7 +393,7 @@ function gzTone(t) {
 }
 
 /** 流年印記落在你五大神諭的哪個位置（老師解盤的依據文字） */
-const YEAR_KIN_REL = {
+export const YEAR_KIN_REL = {
   return: '是你的主印記（銀河生日年）', seal: '和你同圖騰', analog: '是你的支持位', antipode: '是你的挑戰位',
   occult: '是你的隱藏推動位', guide: '是你的引導位', color: '和你同色', none: '和你的神諭沒有直接關係',
 };

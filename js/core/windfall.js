@@ -115,8 +115,8 @@ export function personalDayNumber(birth, date) {
   return n;
 }
 
-const DAY_NUMBER_WEALTH = { 8: 8, 1: 3, 3: 3, 5: 3, 4: -3, 7: -3 };
-const DAY_NUMBER_TEXT = {
+export const DAY_NUMBER_WEALTH = { 8: 8, 1: 3, 3: 3, 5: 3, 4: -3, 7: -3 };
+export const DAY_NUMBER_TEXT = {
   1: '新的開始，適合主動爭取', 2: '適合合作，不適合單打獨鬥', 3: '人緣好、運氣輕快', 4: '宜保守、按部就班', 5: '變化與機會多，但別衝動',
   6: '照顧家人與人情的日子', 7: '適合研究、思考，不宜冒險', 8: '財務與機會之日，適合處理錢的事', 9: '收尾與付出，不宜開新局',
 };

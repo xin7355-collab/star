@@ -122,7 +122,7 @@ b, strong { font-weight: 700; }
 .birth-form { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
 .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .field label { font-size: 14px; color: var(--muted); }
-input[type="text"], input[type="search"], input[type="time"], input[type="number"], select, textarea {
+input[type="text"], input[type="search"], input[type="time"], input[type="date"], input[type="number"], select, textarea {
   width: 100%;
   /* WebKit 不把下拉選單、輸入框當「可壓縮」元素，最小寬度＝最長選項（「♐ 射手座（11/22–12/21）」），
      320 寬的 iPhone 會被撐出水平捲動（CI 的 WebKit 實測 57px）；Chromium 會自動壓縮所以看不出來 */
@@ -735,6 +735,35 @@ blockquote.poem { margin: 12px 0; padding: 12px 14px; border-left: 3px solid var
 .zflow-year .dc-head { row-gap: 2px; }
 /* 個人行運：標題和「最準」日期同一行，窄螢幕自動換行 */
 .transit-list .tr-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+/* iPhone 的日期欄位預設把日期置中，和其他欄位（靠左）對不齊 */
+input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+/* 交叉分析：每個主題一列，左邊色條是分類（一致說順＝綠、一致說要小心＝紅、只有一個系統說＝細線、看法不同＝藍）；
+   各系統的看法縮排一層，色條是那個系統自己的方向 */
+.cross-step .btn { flex: 1 1 auto; }
+.cross-step .btn[hidden] { display: none; }
+.cross-systems { list-style: none; margin: 6px 0; padding: 0; }
+.cross-systems li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 6px 0; border-top: 1px solid var(--divider); }
+.cross-systems li.off { color: var(--muted); }
+.cross-rows { list-style: none; margin: 0; padding: 0; }
+.cross-row { margin: 0 0 12px; padding: 4px 0 4px 12px; border-left: 3px solid var(--line); }
+.cross-row.cls-agree.dir-good { border-left-color: var(--good); }
+.cross-row.cls-agree.dir-bad { border-left-color: var(--poor); }
+.cross-row.cls-differ { border-left-color: var(--accent2); }
+.cross-row.cls-partial { border-left-style: dashed; }
+.cross-row .hour-head b { font-size: 16px; }
+.cross-conclusion { margin: 4px 0; }
+.cross-advice { margin: 4px 0; padding-left: 1.2em; }
+.cross-advice li { padding: 2px 0; }
+.cross-detail { margin-top: 4px; }
+.cross-view { margin: 8px 0; padding: 2px 0 2px 10px; border-left: 2px solid var(--line); }
+.cross-view.tone-good { border-left-color: var(--good); }
+.cross-view.tone-bad { border-left-color: var(--poor); }
+.cross-view.tone-info { border-left-color: var(--accent2); }
+.cross-view .hour-head .ly-level { margin-left: auto; }
+.cross-view p { margin: 2px 0; }
+.cross-evidence > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--gold); font-size: 14px; }
+.cross-env h4 { margin: 12px 0 2px; font-size: 14px; color: var(--muted); }
+.cross-warn-list .hour-head b { font-size: 16px; }
 /* 手機：吉時條改成兩排（7＋6），每格約 44pt 寬。
    以前只有 ≤379 寬才換兩排，390 寬的 iPhone 13～16 一排 13 格、每格只有 22pt，很容易點到隔壁的時段（介面健檢 P2-1） */
 @media (max-width: 480px) {

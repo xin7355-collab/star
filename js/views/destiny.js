@@ -21,13 +21,13 @@ import { MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS } from '../core/schools.js';
 // 匿名試算的名字：只放在這次開著的 App 記憶體裡，不存檔、不進紀錄，換人也保留（不屬於任何人）；重開 App 就清掉
 const trial = { names: [], bazi: false };
 
-// 15 個工具分三組：第一次用的人一眼看到全部（以前只有一個下拉選單，看不到還有人生專題、開運佈置、掌紋）
+// 16 個工具分三組：第一次用的人一眼看到全部（以前只有一個下拉選單，看不到還有人生專題、開運佈置、掌紋）
 const TOOL_GROUPS = [
-  { label: '整體看', ids: ['reading', 'topics', 'liunian', 'career'] },
+  { label: '整體看', ids: ['reading', 'topics', 'liunian', 'cross', 'career'] },
   { label: '生活應用', ids: ['fengshui', 'family', 'hours', 'palm'] },
   { label: '單一系統', ids: ['bazi', 'ziwei', 'maya', 'numerology', 'name', 'blood', 'chenggu'] },
 ];
-const TOOL_SHORT = { reading: '綜合解讀', topics: '人生專題', liunian: '人生時間軸', career: '工作方向', fengshui: '開運佈置', family: '家人關係', hours: '時辰對照', palm: '掌紋', bazi: '八字', ziwei: '紫微', maya: '瑪雅曆', numerology: '生命靈數', name: '姓名分析', blood: '血型', chenggu: '稱骨' };
+const TOOL_SHORT = { reading: '綜合解讀', topics: '人生專題', liunian: '人生時間軸', cross: '交叉分析', career: '工作方向', fengshui: '開運佈置', family: '家人關係', hours: '時辰對照', palm: '掌紋', bazi: '八字', ziwei: '紫微', maya: '瑪雅曆', numerology: '生命靈數', name: '姓名分析', blood: '血型', chenggu: '稱骨' };
 const TOOLS = [
   { id: 'reading', label: '綜合解讀（多系統一起看）' },
   { id: 'topics', label: '人生專題（財運正偏財、感情、貴人…）' },
@@ -36,6 +36,7 @@ const TOOLS = [
   { id: 'family', label: '家人關係（誰幫誰、怎麼相處）' },
   { id: 'bazi', label: '八字命盤' },
   { id: 'liunian', label: '人生時間軸・流年・太歲' },
+  { id: 'cross', label: '交叉分析（各系統同一段時間並列）' },
   { id: 'ziwei', label: '紫微命盤' },
   { id: 'name', label: '姓名分析' },
   { id: 'blood', label: '血型' },
@@ -188,6 +189,7 @@ export function mountDestiny(root, ctx) {
       name: () => drawName(p, input, opts),
       bazi: () => drawBazi(p, input, opts),
       liunian: () => drawLiunian(p, input, opts),
+      cross: () => import('./tool-cross.js').then((m) => m.drawCross(p, input, opts, kit)),
       ziwei: () => drawZiwei(p, input, opts),
       maya: () => drawMaya(p, input, opts),
       numerology: () => drawNumerology(p, input, opts),

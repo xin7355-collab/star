@@ -19,7 +19,7 @@ const SHISHEN_PLAIN = {
   正財: '務實、適合處理錢與工作', 偏財: '有意外機會、人脈活絡', 食神: '心情放鬆、口福與人緣好', 傷官: '表達欲強，說話留三分',
   比肩: '朋友同儕多，適合合作', 劫財: '容易衝動花錢或起爭執',
 };
-const NUMBER_DAY = { 1: 3, 3: 3, 5: 2, 8: 3, 4: -2, 7: -1 };
+export const NUMBER_DAY = { 1: 3, 3: 3, 5: 2, 8: 3, 4: -2, 7: -1 };
 
 // 色票顏色放在 css/tokens.css（--lucky-*），這裡只記變數名稱
 export const LUCKY_COLORS = {
