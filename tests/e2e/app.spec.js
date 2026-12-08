@@ -1819,6 +1819,36 @@ test('每頁最下面寫出 App 名稱和正在跑的版本（和 version.json �
   await expect(page.locator('main .footnote #app-ver')).toHaveText(`星命玄境　版本 ${version}`);
 });
 
+// 使用者 2026-12-08：「說詞幫我調整確定一點，比如說今年要開車要注意」。今日卡和人生時間軸要講同一件事、直接講領域和做法。
+// 虛構的屬鼠（壬子年）：2026 丙午年沖太歲、年柱天剋地沖，午又是子年的災煞
+test('今年要注意：今日卡和人生時間軸講同一件事——屬鼠碰丙午年最要注意開車與出門安全，寫出怎麼做和依據；順的年份改口（固定 2026-12-08）', async ({ page }) => {
+  const RAT = { ...ME, id: 'p-00000000000000aa', name: '阿鼠', fullName: '林小鼠', raw: { ...ME.raw, year: 61, month: 3, day: 1, time: '10:00' } };
+  await page.clock.setFixedTime(new Date('2026-12-08T10:00:00+08:00'));
+  await seed(page, [RAT]);
+  await page.goto('/');
+  const line = '今年（丙午年）最要注意開車與出門安全，其次是身體健康、家人與住所（依據：流年逢災煞、天剋地沖（年支）、沖太歲）。';
+  const card = page.locator('#view-today section.card', { has: page.getByRole('heading', { name: '今天要注意' }) });
+  await expect(card.locator('ul.reasons > li', { hasText: line })).toHaveClass(/tone-bad/);
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('liunian');
+  const life = dv.locator('section.card.feature', { hasText: '的人生時間軸' });
+  // 標題那行：要注意的年份直接帶出最要注意的兩項，不用點開
+  await expect(life.locator('p', { hasText: '最需要注意：' })).toContainText(/2026（[^）]*；開車與出門安全、身體健康）/);
+  const y2026 = life.locator('details.ly').first();
+  await y2026.locator(':scope > summary').click();
+  await expect(y2026.locator('.ly-focus > p')).toHaveText('這一年要注意：開車與出門安全、身體健康、家人與住所、生活變動');
+  const first = y2026.locator('.ly-focus li').first();
+  await expect(first).toContainText('開車與出門安全：開車、騎車放慢，不趕時間；長途和夜間能免則免，累了就不要開。');
+  await expect(first).toContainText('（依據：流年逢災煞）');
+  // 2028 是順的一年：照樣列（白虎、劫煞和分數無關），開頭改口
+  const y2028 = life.locator('details.ly').nth(2);
+  await y2028.locator(':scope > summary').click();
+  await expect(y2028.locator('.ly-level')).toHaveText('順');
+  await expect(y2028.locator('.ly-focus > p')).toContainText('整體順，這幾方面還是留意：');
+  await expect(life).not.toContainText(/undefined|null|NaN/);
+});
+
 test('命盤：工作與方向、開運佈置（財庫、財位、九宮飛星、擺設）、血型', async ({ page }) => {
   // 年度飛星、流年都是 2026 年的答案：固定時鐘，跨年後才不會變成假失敗
   await page.clock.setFixedTime(new Date('2026-11-24T10:00:00+08:00'));

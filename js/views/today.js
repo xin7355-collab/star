@@ -29,6 +29,8 @@ function loadModules() {
     import('../core/maya-texts.js'),
     import('../ui/maya-glyphs.js'),
     import('../core/master-texts.js'),
+    import('../core/warnings.js'),
+    import('../core/warning-focus.js'),
   ]);
 }
 
@@ -55,7 +57,7 @@ export function mountToday(root, ctx) {
       return;
     }
     if (my !== token) return;
-    const [{ buildBazi }, T, W, D, CAL, NUM, MK, MT, MG, MS] = mods;
+    const [{ buildBazi, liunian, liChunYear }, T, W, D, CAL, NUM, MK, MT, MG, MS, WR, WF] = mods;
     const person = ctx.getActive();
     const natal = ctx.getNatal();
     const input = person ? ctx.inputOf(person) : null;
@@ -82,6 +84,12 @@ export function mountToday(root, ctx) {
       items: T.upcoming({ from: today, days: 30, bazi, birth, signIndex }),
       signIndex,
     };
+    // 今年最要注意哪方面（2026-12-08 使用者要「說詞確定一點，例如今年開車要注意」）：以立春換年、
+    // 和人生時間軸同一份預警（yearWarnings → focusAreas），兩邊不會一個說要注意開車、另一個沒提
+    if (bazi) {
+      const [ln] = liunian(bazi, [liChunYear(today)]);
+      data.yearLine = ln ? WF.focusLine(WF.focusAreas(WR.yearWarnings(bazi, ln)), ln.ganzhi) : null;
+    }
     data.hourLines = T.hourSummary(data.hours);
     data.attention = T.attentionSummary(data.items, today);
     // 朗讀稿要的資料（按下朗讀時才組，畫面上看到什麼就唸什麼）
@@ -212,6 +220,7 @@ export function mountToday(root, ctx) {
     const lines = [];
     const bz = daily.parts.find((p) => p.system === '八字');
     if (bz) lines.push(bz.text);
+    if (data.yearLine) lines.push(data.yearLine);
     if (alm.yi.length) lines.push(`農民曆宜：${alm.yi.slice(0, 5).join('、')}${alm.ji.length ? `；忌：${alm.ji.slice(0, 4).join('、')}` : ''}。`);
     if (alm.chongShengXiao) {
       const gz = (alm.chong.match(/\((..)\)/) || [])[1];
@@ -219,7 +228,7 @@ export function mountToday(root, ctx) {
     }
     lines.push(...hourLines.filter((l) => l.startsWith('避開')));
     lines.push(...attention.slice(0, 2));
-    return lines.slice(0, 6);
+    return lines.slice(0, 7);
   }
 
   function attentionCard(data) {
@@ -228,7 +237,7 @@ export function mountToday(root, ctx) {
       'section',
       { class: 'card' },
       cardHead(h, 'bell', '今天要注意', '綜合八字、農民曆、天象與吉時'),
-      h('ul', { class: 'reasons' }, lines.map((t) => h('li', { class: /避開|沖|逆行|忌|緩/.test(t) ? 'tone-bad' : 'tone-good', text: t }))),
+      h('ul', { class: 'reasons' }, lines.map((t) => h('li', { class: /避開|沖|逆行|忌|緩|最要注意/.test(t) ? 'tone-bad' : 'tone-good', text: t }))),
       h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: '遇到困難？問一卦', onclick: () => ctx.go('oracle', { panel: 'jiehuo' }) })),
     );
   }

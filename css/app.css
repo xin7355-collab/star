@@ -303,6 +303,9 @@ tbody th { font-weight: 600; }
 .ly-tags { grid-column: 1 / -1; }
 .ly[open] > summary { border-bottom: 1px solid var(--line); }
 .ly-advice { font-weight: 700; margin: 10px 0 4px; }
+.ly-focus { margin: 4px 0 8px; }
+.ly-focus > p { margin: 0 0 2px; }
+.ly-focus small { font-size: 13px; } /* 依據是補充，小一號但不低於 12px（design-qa 的底線） */
 /* 紫微大限：十年一步，現在這一步金框 */
 ol.decades { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 ol.decades > li { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; background: var(--bg2); }

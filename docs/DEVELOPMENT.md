@@ -46,6 +46,9 @@
 - 命理預警（流年、流月、流日、神煞）：判斷在 `js/core/warnings.js`／`warnings-base.js`，文字在 `warning-texts.js`，
   神煞查表在 `shensha-rules.js`。加新的預警類型：在 warnings 產生一筆（給 id、type、pillar、score），文字加在 warning-texts，
   分數預設 0（只提醒）；要扣分得先問使用者（平衡提醒）。`tests/warnings.test.js` 會掃描禁用字（一定、必有、血光…）。
+- 「今年要注意」（`warning-focus.js`）：把一年的預警歸納成 7 個生活領域、附做法和依據；預警 → 主題的對照和交叉分析共用這一份。
+  文字 `FOCUS` 放在這個檔（用到才載入），不放第一次就下載的 warning-texts.js。刑、害、破、合不列；
+  `tests/warning-focus.test.js` 會掃描禁用字。
 - 八字的「今年」一律用 `bazi.js` 的 `liChunYear(today)`（立春換年），不要用 `today.y`。
 - 交叉分析（`cross-analysis.js`）：每個系統一個轉接函式，回傳 `{id, personal, available, covers, gaps, period, views}`；
   分類（多系統一致／部分一致／觀點不同／資料不足／沒有明顯訊號）寫死在 `compareSystems`，不加總、不換算機率。
@@ -123,6 +126,7 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   daily.js                    今日綜合指數、幸運色與方位
   reading.js reading-texts.js 多系統綜合解讀、多胞胎、各系統白話內容
   cross-analysis.js cross-texts.js  交叉分析：同一段期間（一天、一個月、一年）各系統怎麼看，依 9 個主題分五類並列（判斷和文字分開）
+  warning-focus.js            「今年要注意」：預警歸納成生活領域（開車與出門安全、身體健康…）＋預警的主題對照（交叉分析共用）
   records.js                  名單與紀錄的驗證、備份格式
   zh.js zh-data.js            簡轉台灣繁中
 js/ui/                共用元件（生日表單、圖卡、儲存、AI 佇列、自動更新、動畫 motion.js（含動畫強度）、圖示 icons.js、命理圖 charts.js（羅盤、飛星路線、五行生剋圖、八卦載入）、

@@ -19,7 +19,8 @@ import { returnYear, buildSolarReturn, srSignals } from './solar-return.js';
 import { kinOf, mayaKin, yearKin, dayRelation } from './maya-kin.js';
 import { DAY_RELATION_TEXT, SEAL_TEXT } from './maya-texts.js';
 import { gzTone, personalYearNumber, PERSONAL_YEAR, YEAR_KIN_REL } from './reading.js';
-import { PALACE_THEME, PILLAR_THEME, SHISHEN_YEAR as SHISHEN_THEME, PERSONAL_YEAR_SIGNAL } from './synthesis-texts.js';
+import { PALACE_THEME, SHISHEN_YEAR as SHISHEN_THEME, PERSONAL_YEAR_SIGNAL } from './synthesis-texts.js';
+import { THEME_TOPIC, warningTopics } from './warning-focus.js';
 import { SHISHEN_YEAR as SHISHEN_PLAIN, SPOUSE_NOTE } from './lifeline-texts.js';
 import { personalDayNumber, DAY_NUMBER_TEXT, DAY_NUMBER_WEALTH } from './windfall.js';
 import { NUMBER_DAY } from './daily.js';
@@ -34,12 +35,6 @@ const ALL = TOPICS.map((t) => t.id);
 const UNIT = { day: '日', month: '月', year: '年' };
 const TONE_SCORE = { 喜: 1, 平: 0, 忌: -1 };
 
-/** 綜合解讀的主題（synthesis-texts.js）→ 交叉分析的主題；人際、心情、表達不在 8 個主題裡 */
-const THEME_TOPIC = { 自我: ['overall'], 工作: ['career'], 錢: ['money'], 感情: ['love'], 家庭: ['family'], 子女: ['family'], 身體: ['health'], 學習: ['study'], 變動: ['change'] };
-// 預警的類別 → 主題。太歲照綜合解讀都算「變動」，值太歲、沖太歲另照人生專題算健康，沖太歲的說明是「搬家、換工作、家庭變化」
-const TAISUI_TOPICS = { 值太歲: ['change', 'health'], 沖太歲: ['change', 'family', 'health'], 刑太歲: ['change'], 害太歲: ['change'], 破太歲: ['change'] };
-// 神煞照預警的說明文字（羊刃「開車放慢」、災煞「出門、運動注意安全」）；預警把神煞定為只提醒，所以只會是依據、不算方向
-const SHENSHA_TOPICS = { 羊刃: ['health', 'travel'], 飛刃: ['health'], 劫煞: ['money'], 災煞: ['travel', 'health'], 白虎: ['family', 'health'], 白虎坊間: ['family', 'health'] };
 // 能給出方向的主題（沒有出生時間等資料缺口另外算）；只能提醒、不分好壞的主題不算，例如八字月、日的健康只有神煞提醒
 const BAZI_COVER = {
   year: ['overall', 'career', 'money', 'study', 'love', 'family', 'health', 'change'],
@@ -117,27 +112,6 @@ function jieMonth(date) {
   let i = 0;
   while (i + 1 < ch.length && isoDate(ch[i + 1].date) <= isoDate(date)) i += 1;
   return { start: ch[i].date, end: addDays(ch[i + 1].date, -1), name: ch[i].name, next: ch[i + 1].name, ganzhi: ch[i].monthGanZhi };
-}
-
-function warningTopicsOf(w, type) {
-  const t = w.trigger.type;
-  if (w.category === 'taisui') return TAISUI_TOPICS[t];
-  if (w.category === 'shensha') return SHENSHA_TOPICS[t];
-  if (w.category === 'cycle') return t === '歲運並臨' ? ['overall'] : ['change'];
-  // 伏吟、天剋地沖：那一柱管的事，加上人生專題的健康、綜合解讀的變動
-  if (w.category === 'ganzhi') return [...THEME_TOPIC[PILLAR_THEME[w.pillar]], 'health', 'change'];
-  // 地支沖合：生肖在流月是「家庭、長輩、居住」（人生時間軸的說法），在流日是「重要決定與簽約能緩就緩」
-  if (w.pillar === '生肖') return type === 'day' ? ['overall'] : ['family'];
-  if (w.pillar === '大運' || w.pillar === '流年') return ['change'];
-  // 人生專題的健康年份也看流年沖日支
-  if (w.pillar === '日柱' && t === '六沖' && type === 'year') return ['love', 'health'];
-  return THEME_TOPIC[PILLAR_THEME[w.pillar]];
-}
-
-/** 綜合解讀的「今年」：犯太歲、伏吟、天剋地沖、沖大運的那一年，整體也要小心（干支是喜用的年份就變成好壞都有） */
-function warningTopics(w, type) {
-  const wide = type === 'year' && (w.category === 'taisui' || w.category === 'ganzhi' || (w.category === 'cycle' && w.trigger.type !== '歲運並臨'));
-  return wide ? ['overall', ...warningTopicsOf(w, type)] : warningTopicsOf(w, type);
 }
 
 function baziSystem({ type, date, bazi, gender, data }) {

@@ -80,6 +80,20 @@ function extraWarnings(ws) {
 }
 
 /**
+ * 這一年要注意哪方面、怎麼做（lifeline.js 的 focus）：使用者要「說詞確定一點，例如今年開車要注意」，
+ * 所以直接講領域和做法，依據寫在後面；放在等級說明下面、各系統細節上面，點開年份第一眼就看到。
+ * 順的年份照樣列（神煞、白虎和分數無關），但開頭改口，免得等級寫「順」、底下又寫「這一年要注意」像在打架。
+ */
+function focusBlock(areas, level) {
+  if (!areas || !areas.length) return null;
+  const head = level === '順' || level === '小順' ? '整體順，這幾方面還是留意：' : '這一年要注意：';
+  return h('div', { class: 'ly-focus' },
+    h('p', {}, h('b', { text: head }), h('span', { text: areas.map((a) => a.label).join('、') })),
+    h('ul', { class: 'reasons' }, areas.map((a) => h('li', { class: 'tone-bad' },
+      h('b', { text: `${a.label}：` }), h('span', { text: a.advice }), h('small', { class: 'muted', text: `（依據：${a.basis.join('、')}）` })))));
+}
+
+/**
  * 調候用神（《窮通寶鑑》）：和扶抑法的喜用並列。透出天干的用得上（綠點），藏干和沒有的只列狀況（中性），
  * 不畫成紅色警告——缺調候不是凶，只是要等運。
  */
@@ -523,7 +537,8 @@ export function mountDestiny(root, ctx) {
     const M = monthsAhead({ bazi: b, today: opts.today });
     const timeline = h('section', { class: 'card feature' },
       cardHead(h, 'calendar', `${p.name}的人生時間軸`, `未來 10 年（${L.years[0].year}～${L.years[L.years.length - 1].year}）每年的重點`),
-      h('p', {}, h('b', { text: '最需要注意：' }), h('span', { text: L.watch.length ? L.watch.map((y) => `${y.year}（${why(y, WARN_TAGS)}）`).join('、') : '未來 10 年沒有特別需要小心的年份。' })),
+      // 要注意的年份順便講最要注意哪一方面（最多兩項），不用點開就知道要防什麼
+      h('p', {}, h('b', { text: '最需要注意：' }), h('span', { text: L.watch.length ? L.watch.map((y) => `${y.year}（${why(y, WARN_TAGS)}${y.focus.length ? `；${y.focus.slice(0, 2).map((a) => a.label).join('、')}` : ''}）`).join('、') : '未來 10 年沒有特別需要小心的年份。' })),
       L.good.length ? h('p', {}, h('b', { text: '比較順：' }), h('span', { text: L.good.map((y) => `${y.year}（${why(y, GOOD_TAGS)}）`).join('、') })) : null,
       h('p', { class: 'muted small', text: '點年份看那一年可能遇到的事（工作、財務、感情）和建議。' }),
       h('div', { class: 'lifeline' }, L.years.map((y) => h('details', { class: 'ly' },
@@ -533,6 +548,7 @@ export function mountDestiny(root, ctx) {
           h('span', { class: `ly-level ${LV[y.level]}`, text: y.level }),
           h('span', { class: 'ly-tags muted small', text: y.tags.slice(0, 4).join('・') })),
         h('p', { class: 'ly-advice', text: LEVEL_TEXT[y.level] }),
+        focusBlock(y.focus, y.level),
         h('ul', { class: 'reasons' }, y.events.map((e) => h('li', { class: `tone-${e.tone}` }, h('span', { class: `sys sys-${e.system}`, text: e.system }), h('span', { text: e.text })))),
         extraWarnings(y.warnings)))),
       h('p', { class: 'hint', text: `${LIFELINE_NOTE}八字流年從立春（約 2/4）起算，流年印記從生日起算，年齡是當年生日過後的實歲。` }),
