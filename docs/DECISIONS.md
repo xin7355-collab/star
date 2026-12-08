@@ -2569,8 +2569,29 @@ npm 上的現成套件（iching-kit、yarrow-divination、各種梅花易數 MCP
   紅：拿掉改寫 index.html，或直接回快取那份，Chromium 也會失敗。
 - WebKit 本機：4 個換版測試全過（修前 2 個失敗，和 CI 一樣）。
 - 完整 E2E（Chromium＋WebKit 一起跑）：142 過、1 個本來就只在 Chromium 跑而略過、1 個失敗。
-  失敗的是 08-3 加的分數環截圖檢查，CI 在 08-3 就紅了，跟這次無關，下一個 commit 修。
+  失敗的是 08-3 加的分數環截圖檢查，CI 在 08-3 就紅了，跟這次無關，原因和修法見下一段。
 - 版本 2026.12.08-4。
+
+### 順便修：WebKit 截圖時，測試工具自己插的樣式被 CSP 擋下
+
+**問題**
+- 08-3 的「動畫開啟時：今日分數環」在 WebKit 一定失敗，錯誤是 6 對「Refused to apply a stylesheet…」＋「CSP 擋下：style-src-elem inline」。
+- 剛好是截圖的次數（今日的環 1 次＋固定分數 5 次）。
+
+**根本原因**
+- Playwright 在 WebKit 截圖前，會在頁面插一個內容是「body {}」的 `<style>` 再拿掉，讓動畫對齊。
+  這段在 playwright-core 的 `shouldToggleStyleSheetToSyncAnimations`，只有 WebKit 是 true，跟截圖參數無關（`caret` 也關不掉）。
+- App 的 CSP 不准頁面插樣式，所以擋下來、印成錯誤。App 本身沒有錯誤。
+
+**怎麼修**
+- 測試加一個截圖小工具 `shot()`：只在 WebKit、只看截圖期間，這兩種錯誤各拿掉一行。
+  - 多出來的照樣留著，例如 App 自己插樣式被擋。
+  - Chromium 截圖不插樣式，全部照樣檢查。
+- App 的 CSP 不放寬。
+
+**驗證**
+- 修前：WebKit 失敗（本機和 CI 一樣）。修後：兩個瀏覽器都過。
+- 反證：截圖時讓頁面自己插一段樣式，兩個瀏覽器都會失敗。代表這個小工具只拿掉測試工具造成的那一對。
 
 **還有的風險**
 - 這次換版（08-3 → 08-4）就走新做法，不用使用者滑掉重開。

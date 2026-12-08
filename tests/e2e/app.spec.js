@@ -913,9 +913,33 @@ test('多胞胎：第 2 個出生時紫微借兄弟宮，解讀說明哪裡一�
  * 分數環播完以後實際畫出來的弧要剛好到分數：沿著環的中線每 10 度取一個點，分數以前要是環的顏色、以後要是灰底。
  * 只看元素或樣式會漏掉「弧沒畫出來」「整圈都亮」「露出不該露的半圓」這種錯，所以看截圖。
  */
+/**
+ * 元素截圖。WebKit 截圖前，Playwright 會在頁面插一個「body {}」的 <style> 再拿掉（讓動畫對齊；playwright-core 的
+ * shouldToggleStyleSheetToSyncAnimations 只有 WebKit 是 true），App 的 CSP 不准插樣式，就多出兩行錯誤：
+ * 瀏覽器的「Refused to apply a stylesheet…」和上面 beforeEach 印的「CSP 擋下：style-src-elem inline」。
+ * 那是測試工具自己造成的（2026-12-08 CI 在 WebKit 紅燈）：每截一次圖只拿掉這兩種各一行；
+ * 多出來的（例如 App 自己插樣式被擋）照樣留著讓測試紅燈。Chromium 截圖不插樣式，全部照樣檢查。
+ */
+async function shot(locator) {
+  const page = locator.page();
+  const from = errors.length;
+  const png = await locator.screenshot();
+  // CSP 的違規事件是排進下一個工作才發：等頁面跑完一輪，該來的錯誤都進來了再挑
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 0)));
+  if (page.context().browser()?.browserType().name() === 'webkit') {
+    const added = errors.splice(from);
+    for (const re of [/^console: Refused to apply a stylesheet because .*style-src directive/, /^console: CSP 擋下：style-src-elem inline /]) {
+      const k = added.findIndex((e) => re.test(e));
+      if (k >= 0) added.splice(k, 1);
+    }
+    errors.push(...added);
+  }
+  return png;
+}
+
 async function ringMistakes(page, ring, value) {
   await expect.poll(() => ring.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
-  const png = await ring.screenshot();
+  const png = await shot(ring);
   const { width } = await ring.boundingBox();
   const color = await ring.evaluate((el) => getComputedStyle(el).color);
   const blank = await page.context().newPage(); // 空白頁沒有 App 的 CSP，才能讀截圖的像素
