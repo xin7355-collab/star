@@ -14,6 +14,23 @@ export function askOrientation() {
   return Promise.resolve('granted');
 }
 
+/**
+ * 動作感測器（擲銅錢搖手機用），一樣要在點擊當下呼叫：iPhone 的詢問只在使用者剛點下去時才會跳出，
+ * 先 await 載入別的程式再問，就直接被當成拒絕。回傳 Promise<'granted'|'denied'|'none'>（none＝瀏覽器沒有這個感測器 API）
+ */
+export function askMotion() {
+  const DME = window.DeviceMotionEvent;
+  if (!DME) return Promise.resolve('none');
+  if (typeof DME.requestPermission === 'function') {
+    try {
+      return DME.requestPermission().then((st) => (st === 'granted' ? 'granted' : 'denied'), () => 'denied');
+    } catch {
+      return Promise.resolve('denied');
+    }
+  }
+  return Promise.resolve('granted');
+}
+
 /** 螢幕轉向（直拿 0、橫拿 90／270）：舊版 iPhone 沒有 screen.orientation，用 window.orientation */
 export const screenAngle = () => {
   const o = window.screen && window.screen.orientation;

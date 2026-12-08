@@ -47,6 +47,20 @@
   --ta-plate: rgba(10, 8, 30, 0.58);
   --rt-bg-1: #2a2270;
   --rt-bg-2: #120f36;
+  /* 擲銅錢的龜殼、紅絨布桌面、銅錢（字面的字畫在實心銅色上，對比 6:1 以上） */
+  --shell-1: #c98b3c;
+  --shell-2: #7a4519;
+  --shell-line: #3b220d;
+  --shell-belly: #5a3212;
+  --shell-hole: #160b04;
+  --shell-gloss: rgba(255, 236, 200, 0.35);
+  --felt-1: #6e1f2a;
+  --felt-2: #3a0f18;
+  --coin-1: #e2b45a;
+  --coin-2: #a8722a;
+  --coin-back: #d3a24c;
+  --coin-ink: #3f2409;
+  --coin-hole: #2a0b12;
   --sheen-1: rgba(255, 255, 255, 0.32);
   --sheen-2: rgba(255, 232, 180, 0.15);
   --seal-bg: rgba(255, 143, 122, 0.08);

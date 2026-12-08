@@ -972,6 +972,87 @@ async function ringMistakes(page, ring, value) {
   }
 }
 
+/**
+ * 測試機沒有能用的動作感測器（Chromium、WebKit 的測試模式都拿不到 DeviceMotionEvent）：換成假的。
+ * 記下每次問權限時是不是正在處理點擊：iPhone 只在點下去的當下跳出詢問，先 await 別的東西再問就直接被當成拒絕，
+ * 使用者連問都沒被問到。也記下目前掛著幾個 devicemotion 監聽（沒權限不該聽、關掉龜殼要拿掉）。
+ */
+async function fakeMotion(page, answer) {
+  await page.addInitScript((ans) => {
+    let clicking = false;
+    window.addEventListener('click', () => { clicking = true; }, true);
+    window.addEventListener('click', () => { clicking = false; });
+    const asks = [];
+    const live = new Set();
+    const add = window.addEventListener;
+    const remove = window.removeEventListener;
+    window.addEventListener = function (type, fn, ...rest) {
+      if (type === 'devicemotion') live.add(fn);
+      return add.call(this || window, type, fn, ...rest);
+    };
+    window.removeEventListener = function (type, fn, ...rest) {
+      if (type === 'devicemotion') live.delete(fn);
+      return remove.call(this || window, type, fn, ...rest);
+    };
+    window.__motion = { asks, live: () => live.size };
+    class FakeMotionEvent extends Event {
+      constructor(type, init = {}) {
+        super(type, init);
+        this.acceleration = init.acceleration ?? null;
+        this.accelerationIncludingGravity = init.accelerationIncludingGravity ?? null;
+        this.rotationRate = null;
+        this.interval = 16;
+      }
+
+      static requestPermission() {
+        asks.push(clicking);
+        return Promise.resolve(ans);
+      }
+    }
+    Object.defineProperty(window, 'DeviceMotionEvent', { value: FakeMotionEvent, configurable: true, writable: true });
+  }, answer);
+}
+
+/** 在頁面裡搖手機：每 50 毫秒送一筆加速度，每 0.15 秒用力一次（14 m/s²），搖 ms 毫秒後停下來 */
+const shakePhone = (page, ms = 900) => page.evaluate(async (dur) => {
+  const send = (m) => window.dispatchEvent(new DeviceMotionEvent('devicemotion', {
+    acceleration: { x: m, y: 0, z: 0 },
+    accelerationIncludingGravity: { x: m, y: 0, z: 9.81 },
+  }));
+  for (let t = 0; t < dur; t += 50) {
+    send(t % 150 === 0 ? 14 : 1);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}, ms);
+
+/**
+ * 開始記：龜殼的提示換過哪些字、動畫動到哪些屬性，記到結果出現 label（例如「第 1 次（初爻）」）為止。
+ * 先掛好再搖、再點：「搖……」只出現不到一秒，事後才去看會漏掉。回傳拿結果的函式
+ */
+async function watchToss(page, label) {
+  await page.evaluate((want) => {
+    const hint = document.querySelector('.cs-hint');
+    const hints = [];
+    const props = new Set();
+    const mo = new MutationObserver(() => { if (hints.at(-1) !== hint.textContent) hints.push(hint.textContent); });
+    mo.observe(hint, { childList: true, characterData: true, subtree: true });
+    window.__tossWatch = (async () => {
+      const until = performance.now() + 15000;
+      // 結果出現後再記一次：標籤的淡入和結果是同一刻開始的，先判斷「出現了」就停會漏掉它
+      for (;;) {
+        for (const a of document.querySelector('.cs').getAnimations({ subtree: true })) {
+          for (const k of a.effect.getKeyframes()) for (const p of Object.keys(k)) props.add(p);
+        }
+        if (document.querySelector('.cs-which')?.textContent === want || performance.now() > until) break;
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      mo.disconnect();
+      return { hints, props: [...props].filter((p) => !['offset', 'computedOffset', 'easing', 'composite'].includes(p)).sort() };
+    })();
+  }, label);
+  return () => page.evaluate(() => window.__tossWatch);
+}
+
 test.describe('動畫開啟時', () => {
   test.use({ reducedMotion: 'no-preference' });
 
@@ -1064,6 +1145,125 @@ test.describe('動畫開啟時', () => {
     await tv.getByRole('button', { name: '洗牌並抽牌' }).click();
     await expect(tv.locator('ol.tarot-list > li')).toHaveCount(3);
     await expect(page.locator('.rt')).toHaveCount(0);
+  });
+
+  test('擲銅錢龜殼：點下去的當下問搖動權限，搖手機停下來就灑出來、也能點龜殼代搖；朝上的那一面就是記下來的結果；擲滿六次直接看卦', async ({ page }) => {
+    await seed(page);
+    await fakeMotion(page, 'granted');
+    const urls = [];
+    page.on('request', (r) => urls.push(r.url()));
+    await page.goto('/');
+    await oracle(page, '解惑');
+    const jv = page.locator('#oracle-jiehuo');
+    await jv.locator('.seg label', { hasText: '擲銅錢' }).click();
+    await jv.getByRole('button', { name: '手機幫我擲（第 1 次）' }).click();
+    const cs = page.getByRole('dialog', { name: /擲銅錢/ });
+    await expect(cs).toBeVisible();
+    expect(await page.evaluate(() => window.__motion.asks), '問搖動權限要在點下去的當下（載入龜殼的程式之前）').toEqual([true]);
+    await expect(cs.locator('.cs-hint')).toHaveText('心裡想著問題，擲第 1 次（初爻）。拿穩手機搖一搖，停下來銅錢就灑出來；也可以點一下龜殼。');
+    await expect(cs.getByRole('button', { name: /^龜殼/ })).toBeFocused();
+    await expect(cs.locator('.cs-count')).toHaveText('已擲 0／6');
+    // 背後的頁面暫時不能點、不能捲；有權限才聽感測器
+    expect(await page.evaluate(() => ({
+      inert: [...document.body.children].filter((el) => !el.matches('.cs')).every((el) => el.inert),
+      overflow: document.body.style.overflow,
+      live: window.__motion.live(),
+    }))).toEqual({ inert: true, overflow: 'hidden', live: 1 });
+
+    // 搖：殼跟著晃，停下來就灑出來；動畫只動 transform、opacity
+    let watched = await watchToss(page, '第 1 次（初爻）');
+    await shakePhone(page);
+    let seen = await watched();
+    expect(seen.hints).toEqual([
+      '搖……停下來，銅錢就灑出來。',
+      '灑出來了……',
+      '看好了就擲第 2 次（二爻）：拿穩手機搖一搖，停下來銅錢就灑出來；也可以點一下龜殼。',
+    ]);
+    expect(seen.props).toEqual(['opacity', 'transform']);
+    await expect(cs.locator('.cs-count')).toHaveText('已擲 1／6');
+    const pile = cs.locator('.cs-coins');
+    await expect(pile).toHaveAttribute('aria-label', /^三枚銅錢：[字背]、[字背]、[字背]$/);
+    const faces = (await pile.getAttribute('aria-label')).replace('三枚銅錢：', '').split('、');
+    const backs = faces.filter((f) => f === '背').length;
+    await expect(cs.locator('.cs-what')).toHaveText(new RegExp(`^${backs} 個背面 → `));
+    await expect(cs.locator('.cs-tag')).toHaveText(faces);
+    // 落定後朝上的那一面和標籤、結果一樣：背面朝上的銅錢翻了 180 度
+    const up = await cs.locator('.cs-spin').evaluateAll((els) => els.map((el) => (new DOMMatrix(getComputedStyle(el).transform).m22 < 0 ? '背' : '字')));
+    expect(up).toEqual(faces);
+    // 解惑頁同一次跟著記下來；硬幣區不再播一次擲出來的動畫
+    await expect(jv.locator('.coin-row select').first()).toHaveValue(String(backs));
+    await expect(jv.locator('.coin-stage .coin.still')).toHaveCount(3);
+
+    // 點按鈕或龜殼：手機幫你搖一下就灑出來
+    watched = await watchToss(page, '第 2 次（二爻）');
+    await cs.getByRole('button', { name: '擲第 2 次（二爻）' }).click();
+    seen = await watched();
+    expect(seen.hints).toEqual(['搖……', '灑出來了……', '看好了就擲第 3 次（三爻）：拿穩手機搖一搖，停下來銅錢就灑出來；也可以點一下龜殼。']);
+    for (let i = 3; i <= 6; i += 1) {
+      await cs.getByRole('button', { name: /^龜殼/ }).click();
+      await expect(cs.locator('.cs-which')).toHaveText(`第 ${i} 次（${'初二三四五上'[i - 1]}爻）`);
+    }
+    await expect(cs.locator('.cs-count')).toHaveText('已擲 6／6');
+    await expect(cs.locator('.cs-hint')).toHaveText('六次都擲好了，按「看卦」。');
+    const cast = cs.getByRole('button', { name: '六次擲好了，看卦' });
+    await expect(cast).toBeFocused();
+    await cast.click();
+    await expect(page.locator('.cs')).toHaveCount(0);
+    await expect(jv.locator('.hexa').first()).toBeVisible();
+    for (const [i, n] of [...'初二三四五上'].entries()) await expect(jv.getByRole('combobox', { name: `第 ${i + 1} 次（${n}爻）有幾個背面` })).not.toHaveValue('');
+    // 關掉後：背後的頁面恢復可以點、可以捲，感測器不再聽
+    expect(await page.evaluate(() => ({
+      inert: [...document.body.children].some((el) => el.inert),
+      overflow: document.body.style.overflow,
+      live: window.__motion.live(),
+    }))).toEqual({ inert: false, overflow: '', live: 0 });
+    // 擲銅錢用手機自己的亂數，沒有連到任何外部網站
+    expect(urls.filter((u) => !u.startsWith('http://127.0.0.1:4173/'))).toEqual([]);
+  });
+
+  test('擲銅錢龜殼：沒給搖動權限就改點龜殼、320 寬不超出、Esc 關掉回到按鈕；動畫強度「輕量」不開龜殼也不問權限', async ({ page }) => {
+    await seed(page);
+    await fakeMotion(page, 'denied');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/');
+    await oracle(page, '解惑');
+    const jv = page.locator('#oracle-jiehuo');
+    await jv.locator('.seg label', { hasText: '擲銅錢' }).click();
+    await jv.getByRole('button', { name: '手機幫我擲（第 1 次）' }).click();
+    const cs = page.getByRole('dialog', { name: /擲銅錢/ });
+    await expect(cs.locator('.cs-hint')).toHaveText('心裡想著問題，擲第 1 次（初爻）。沒有「動作與方向」權限：點一下龜殼，手機幫你搖。想用搖的，把 App 從多工畫面滑掉再打開，選「允許」。');
+    expect(await page.evaluate(() => window.__motion.live()), '沒權限就不聽感測器').toBe(0);
+    await cs.getByRole('button', { name: /^龜殼/ }).click();
+    await expect(cs.locator('.cs-which')).toHaveText('第 1 次（初爻）');
+    await expect(cs.getByRole('button', { name: '擲第 2 次（二爻）' })).toBeVisible();
+    // 320 寬：標題、提示、龜殼、銅錢、結果、按鈕都在畫面內，不會左右捲
+    expect(await page.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      const box = document.querySelector('.cs');
+      const out = box.scrollWidth > box.clientWidth ? [`龜殼畫面內容寬 ${box.scrollWidth}`] : [];
+      for (const el of box.querySelectorAll('.cs-top, .cs-hint, .cs-shell, .cs-coin, .cs-result, .cs-actions button:not([hidden])')) {
+        const r = el.getBoundingClientRect();
+        if (r.left < 0 || r.right > vw) out.push(`${el.className}：${Math.round(r.left)}～${Math.round(r.right)}`);
+      }
+      return out;
+    })).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.cs')).toHaveCount(0);
+    await expect(jv.getByRole('button', { name: '手機幫我擲（第 2 次）' })).toBeFocused();
+    expect(await page.evaluate(() => [...document.body.children].some((el) => el.inert))).toBe(false);
+
+    // 輕量：直接在解惑頁擲，不開龜殼、不跳出搖動權限的詢問
+    await tab(page, 'me');
+    await page.locator('#view-me summary', { hasText: '顯示與動畫' }).click();
+    await page.locator('#view-me .seg label', { hasText: '輕量' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'lite');
+    await oracle(page, '解惑');
+    const asked = await page.evaluate(() => window.__motion.asks.length);
+    await jv.getByRole('button', { name: '手機幫我擲（第 2 次）' }).click();
+    await expect(jv.locator('.coin-stage .coin:not(.still)')).toHaveCount(3);
+    await expect(jv.locator('.coin-row select').nth(1)).not.toHaveValue('');
+    await expect(page.locator('.cs')).toHaveCount(0);
+    expect(await page.evaluate(() => window.__motion.asks.length)).toBe(asked);
   });
 });
 

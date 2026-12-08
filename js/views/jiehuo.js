@@ -8,7 +8,8 @@
 import { h, fill, segmented } from '../ui/dom.js';
 import { load, save } from '../ui/storage.js';
 import { cardHead } from '../ui/icons.js';
-import { reveal, order } from '../ui/motion.js';
+import { reveal, order, motionLevel, reducedMotion } from '../ui/motion.js';
+import { askMotion } from '../ui/orientation.js';
 import { partsList } from '../ui/widgets.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 import { TOPICS, overall, liuyaoVerdict } from '../core/jiehuo.js';
@@ -140,7 +141,21 @@ export function mountJiehuo(root, ctx) {
   const coinStage = h('div', { class: 'coin-stage', 'aria-live': 'polite' }, stageHint());
   // 硬幣區正在顯示第幾次（-1＝沒有）：使用者手動改掉那一次時要跟著改，不然同一次會在畫面上出現兩個結果
   let stageAt = -1;
-  const tossBtn = h('button', { type: 'button', class: 'btn', text: '手機幫我擲（第 1 次）', onclick: () => toss() });
+  // 動畫強度「完整」：打開全畫面龜殼，搖手機（或點龜殼）灑出來；輕量、關閉、系統要求減少動態：直接在這裡擲
+  const tossBtn = h('button', {
+    type: 'button',
+    class: 'btn',
+    text: '手機幫我擲（第 1 次）',
+    onclick: () => {
+      if (motionLevel() !== 'full' || reducedMotion()) {
+        toss();
+        return;
+      }
+      // iPhone 要在點下去的當下（還沒 await 之前）問搖動權限，晚一步就不會跳出詢問
+      openShell(askMotion());
+    },
+  });
+  let shellOpen = false;
   const coinSelects = LINE_NAME.map((n, i) => h(
     'select',
     { 'aria-label': `第 ${i + 1} 次（${n}爻）有幾個背面`, onchange: (e) => pick(i, e.target.value) },
@@ -242,21 +257,55 @@ export function mountJiehuo(root, ctx) {
     paintRow(M, i);
     paintToss();
   }
+  /** 記下第 i 次擲出來的三枚硬幣，硬幣區和那一列跟著改。still：龜殼那邊演過了，這裡不再播擲出來的動畫 */
+  function record(M, i, t, still = false) {
+    throws[i] = { value: t.value, coins: t.coins };
+    stageAt = i;
+    const backs = t.coins.filter(Boolean).length;
+    const text = `${backs} 個背面 → ${coinText(M.VALUES, t.value)}`;
+    fill(
+      coinStage,
+      h('div', { class: 'coins', role: 'img', 'aria-label': `三枚硬幣：${t.coins.map((b) => (b ? '背' : '字')).join('、')}` }, order(t.coins.map((back) => h('span', { class: `coin${back ? ' back' : ''}${still ? ' still' : ''}`, text: back ? '背' : '字' })))),
+      h('p', { class: 'small', text: `第 ${i + 1} 次（${LINE_NAME[i]}爻）：${text}` }),
+    );
+    paintRow(M, i);
+    paintToss();
+    return text;
+  }
   async function toss() {
     const i = throws.indexOf(null);
     if (i < 0) return;
     const M = await coinsModule();
-    const t = M.tossCoins();
-    throws[i] = { value: t.value, coins: t.coins };
-    stageAt = i;
-    const backs = t.coins.filter(Boolean).length;
-    fill(
-      coinStage,
-      h('div', { class: 'coins', role: 'img', 'aria-label': `三枚硬幣：${t.coins.map((b) => (b ? '背' : '字')).join('、')}` }, order(t.coins.map((back) => h('span', { class: `coin${back ? ' back' : ''}`, text: back ? '背' : '字' })))),
-      h('p', { class: 'small', text: `第 ${i + 1} 次（${LINE_NAME[i]}爻）：${backs} 個背面 → ${coinText(M.VALUES, t.value)}` }),
-    );
-    paintRow(M, i);
-    paintToss();
+    record(M, i, M.tossCoins());
+  }
+  /** 全畫面龜殼（coin-shell.js，用到才載入）：每灑一次就記一次，六次擲好可以直接看卦 */
+  async function openShell(motion) {
+    if (shellOpen) return;
+    shellOpen = true;
+    try {
+      const [S, M] = await Promise.all([import('../ui/coin-shell.js'), coinsModule()]);
+      S.openCoinShell({
+        motion,
+        progress: () => ({ next: throws.indexOf(null), filled: throws.filter(Boolean).length }),
+        label: (i) => `第 ${i + 1} 次（${LINE_NAME[i]}爻）`,
+        toss: () => {
+          const i = throws.indexOf(null);
+          const t = M.tossCoins();
+          return { i, coins: t.coins, text: record(M, i, t, true) };
+        },
+        onCast: () => run(),
+        opener: tossBtn,
+        castTarget: castBtn,
+        onClose: () => { shellOpen = false; },
+      });
+    } catch (err) {
+      shellOpen = false;
+      // 龜殼畫面載不到（換版到一半會先自動重新載入）：不卡住，直接在這裡擲
+      const text = failureText(err, '龜殼畫面載入失敗，先直接幫你擲。', { net: '龜殼畫面需要網路下載一次，先直接幫你擲。' });
+      if (text === null) return;
+      ctx.toast(text);
+      toss();
+    }
   }
   async function resetThrows() {
     const M = await coinsModule();
