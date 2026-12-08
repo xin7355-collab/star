@@ -3256,6 +3256,73 @@ test('找東西更快：每頁的「跳到」標籤、往上滑才出現的回�
   await expect(dv.locator('.palace-detail h3')).toBeInViewport();
 });
 
+test('「跳到」補齊（12/8 介面盤點）：時運有跳到、不分期間的三張卡另外標；工作頁跟著選擇重畫的卡、時辰不確定的兩張都在，重畫或多出卡後點了還跳得到；解惑起卦後也有', async ({ page }) => {
+  await seed(page);
+  await page.goto('/');
+  // 時運：9～11 屏、6～7 張卡，原本是唯一沒有「跳到」的長頁；農民曆那張原本沒有標題，列不進來
+  await tab(page, 'fortune');
+  await settled(page, 'fortune');
+  const fv = page.locator('#view-fortune');
+  const fj = fv.locator('nav.jump');
+  await expect(fj.locator('.jump-chip')).toHaveText(['老師怎麼看', '你的行運', '近期提醒', '擇日：想做的事挑哪天', '農民曆與時辰吉凶']);
+  // 近期提醒、擇日、農民曆不管選哪個期間內容都一樣：上面標一行，切換期間時不會以為變了
+  const note = fv.locator('.period-note');
+  await expect(note).toHaveText('以下不分期間，都從今天算起');
+  expect(await note.evaluate((n) => n.nextElementSibling.id)).toBe('reminders');
+  await fj.locator('.jump-chip', { hasText: '擇日' }).click();
+  await expect(page.locator('h2:focus')).toHaveText('擇日：想做的事挑哪天');
+  await expect(fv.locator('#choose-day h2')).toBeInViewport();
+  // 今年多一張太陽回歸盤，「跳到」跟著期間重畫
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await frames(page);
+  await page.locator('.period-bar label', { hasText: '今年' }).click();
+  await settled(page, 'fortune');
+  await expect(fj.locator('.jump-chip')).toHaveText(['老師怎麼看', '你的行運', '你的太陽回歸盤', '近期提醒', '擇日：想做的事挑哪天', '農民曆與時辰吉凶']);
+
+  // 工作與未來方向：老師總評、深入說明、綜合推薦包在跟著選擇重畫的外框裡，原本「跳到」漏掉這三張（正好是最長的）
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('career');
+  await settled(page, 'destiny');
+  const dj = dv.locator('nav.jump');
+  await expect(dj.locator('.jump-chip')).toHaveText(['你的狀況', '老師總評', '你適合什麼工作（深入說明）', '你的綜合推薦', '你的興趣與性格', '工作運：未來 10 年']);
+  // 改了選項，外框裡的卡整張換掉：標籤要跳到現在那一張（記住舊的卡，重畫後點了不會動）
+  await dv.locator('#job-plan').getByRole('combobox', { name: '你最在意的' }).selectOption('stable');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await dj.locator('.jump-chip', { hasText: '老師總評' }).click();
+  await expect(page.locator('h2:focus')).toHaveText('老師總評');
+  await expect(dv.locator('#job-master h2')).toBeInViewport();
+  // 選了現在的工作，外框裡多出「選項比一比」「本事能去哪裡」：「跳到」也跟著多兩顆，點了跳得到
+  const form = dv.locator('#job-plan');
+  await form.getByRole('button', { name: /^目前的工作/ }).click();
+  await form.getByRole('searchbox', { name: '搜尋目前的工作' }).fill('會計');
+  await form.locator('.job-hit', { has: page.locator('b', { hasText: /^會計$/ }) }).click();
+  await expect(dj.locator('.jump-chip')).toHaveText(['你的狀況', '老師總評', '你適合什麼工作（深入說明）', '你的選項比一比', '你的綜合推薦', '你的本事能去哪裡', '你的興趣與性格', '工作運：未來 10 年']);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await dj.locator('.jump-chip', { hasText: '你的選項比一比' }).click();
+  await expect(page.locator('h2:focus')).toHaveText('你的選項比一比');
+  await expect(dv.locator('#job-compare h2')).toBeInViewport();
+
+  // 時辰不確定：「不管哪個時辰都一樣」「會跟著時辰變的」也包在外框裡
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('hours');
+  await settled(page, 'destiny');
+  await expect(dj.locator('.jump-chip')).toHaveText(['你的時辰對照', '推測時辰（參考）', '不管哪個時辰都一樣', '會跟著時辰變的', '怎麼找到真正的出生時間']);
+  await dj.locator('.jump-chip', { hasText: '會跟著時辰變的' }).click();
+  await expect(page.locator('h2:focus')).toHaveText('會跟著時辰變的');
+  await expect(dv.locator('#hours-vary h2')).toBeInViewport();
+
+  // 解惑：起卦後 7 屏、5 張結果卡，原本沒有「跳到」
+  await oracle(page, '解惑');
+  const jv = page.locator('#oracle-jiehuo');
+  await jv.getByRole('button', { name: '起卦' }).click();
+  await settled(page, 'oracle');
+  const jj = jv.locator('nav.jump');
+  await expect(jj.locator('.jump-chip')).toHaveText([/^.+：.+→.+$/, '六爻細看：事情本身和應期', '你的命盤怎麼看這件事', '什麼時候比較順', '具體怎麼做']);
+  await jj.locator('.jump-chip', { hasText: '具體怎麼做' }).click();
+  await expect(page.locator('h2:focus')).toHaveText('具體怎麼做');
+  await expect(jv.locator('h2', { hasText: '具體怎麼做' })).toBeInViewport();
+});
+
 test('內容安全政策：程式就算想把生日送到別的網站或執行字串程式，瀏覽器也會擋下（請求根本沒送出）', async ({ page }) => {
   // 往外的請求最後怎麼了：Chromium 會先發出「要請求」的事件再擋下，所以看的是結果——一定要是被 CSP 擋、沒有真的連出去
   const outside = new Map();

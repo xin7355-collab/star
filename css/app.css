@@ -1533,6 +1533,9 @@ nav.jump { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
 .jump-row::-webkit-scrollbar { display: none; }
 .jump-chip { flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 22px; background: var(--bg2); color: var(--text); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
 .jump-chip:active { opacity: 0.7; }
+/* 時運：下面的近期提醒、擇日、農民曆不跟著期間列變，標一行分開 */
+.period-note { display: flex; align-items: center; gap: 10px; margin: 20px 0 12px; color: var(--muted); font-size: 13px; }
+.period-note::before, .period-note::after { content: ''; flex: 1; border-top: 1px solid var(--hairline); }
 /* 回到頂端：在分頁列（時運頁還有期間列）上面，往下滑超過兩屏才出現 */
 .to-top { position: fixed; right: 16px; bottom: calc(var(--tabbar-h) + var(--safe-b) + 16px); z-index: 40; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--gold); display: grid; place-items: center; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); cursor: pointer; }
 .to-top[hidden] { display: none; }

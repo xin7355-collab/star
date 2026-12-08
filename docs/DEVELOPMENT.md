@@ -47,6 +47,8 @@
   不要自己寫 `el.style['--i'] = …`（瀏覽器會默默忽略）。
   分數環的 `--p` 要是可繼承的（進度弧畫在 `::before`）。
 - 函式庫輸出的簡體字經 `js/core/zh.js` 的 `tw()` 轉成台灣繁中。
+- 長頁面的「跳到」（`js/ui/jump-nav.js` 的 `jumpNav()`）：把這一頁的卡依畫面順序傳進去，有標題（`.card-head h2`）的卡才列，3 張以上才出現。
+  會跟著選擇重畫的卡，傳「外框」（下一層放 `section.card`），不要傳卡本身：外框換內容時「跳到」會跟著換，傳卡本身的話重畫後點了不會動。
 - 命理預警（流年、流月、流日、神煞）：判斷在 `js/core/warnings.js`／`warnings-base.js`，文字在 `warning-texts.js`，
   神煞查表在 `shensha-rules.js`。加新的預警類型：在 warnings 產生一筆（給 id、type、pillar、score），文字加在 warning-texts，
   分數預設 0（只提醒）；要扣分得先問使用者（平衡提醒）。`tests/warnings.test.js` 會掃描禁用字（一定、必有、血光…）。

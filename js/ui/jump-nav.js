@@ -2,35 +2,58 @@
 // 在 iPhone 13 上量到人生時間軸要滑 13.4 屏、開運佈置 12.8、瑪雅 11.1、八字 10.5，連今日都要 8.1 屏；
 // 想找某一段只能一直往下滑、滑過頭再滑回來。每頁最上面列出這一頁有哪幾張卡，點了直接捲到那張。
 
-import { h, s as svg } from './dom.js';
+import { h, fill, s as svg } from './dom.js';
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off';
 const titleOf = (card) => ((card.querySelector(':scope > .card-head h2, :scope > h2') || {}).textContent || '').trim();
+const isCard = (el) => el.matches('section.card');
+
+/**
+ * 這一頁現在有哪些有標題的卡。卡也可以包在外框裡（外框的下一層），例如工作的老師總評、深入說明、綜合推薦，
+ * 時辰不確定的兩張對照：外框跟著選擇重畫，裡面的卡會整張換掉，也可能多一張、少一張。
+ * 以前只收直接放在頁面上的卡，12/8 盤點量到工作頁 6 張卡只有 3 張進「跳到」，漏掉的正好是最長的三張。
+ */
+const cardsIn = (list) => list.flatMap((el) => (isCard(el) ? [el] : [...el.querySelectorAll(':scope > section.card')]))
+  .map((card) => ({ card, title: titleOf(card) }))
+  .filter((x) => x.title);
+
+function go(card) {
+  card.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+  // 讀螢幕軟體也跟著到那一段：焦點移到那張卡的標題（標題本來不能聚焦，臨時給 tabindex）
+  const head = card.querySelector('h2');
+  if (head) { head.setAttribute('tabindex', '-1'); head.focus({ preventScroll: true }); }
+}
 
 /**
  * 一頁裡每張有標題的卡做一個標籤（3 張以上才放，太少不需要）。
- * @param {Element[]} cards 這一頁的卡片（依畫面順序）
+ * @param {Element[]} cards 這一頁的卡片或卡片的外框（依畫面順序）
  * @param {{name?:string}} o name：標題開頭的「某某的」拿掉（「我的八字」→「八字」），標籤短一點
  */
 export function jumpNav(cards, { name = '' } = {}) {
-  const items = cards.filter((c) => c && c.nodeType === 1 && c.matches('section.card') && !c.matches('[data-no-jump]'))
-    .map((card) => ({ card, title: titleOf(card) }))
-    .filter((x) => x.title);
+  const list = cards.filter((c) => c && c.nodeType === 1);
+  let items = cardsIn(list);
   if (items.length < 3) return null;
   const strip = (t) => (name && t.startsWith(`${name}的`) ? t.slice(name.length + 1) : t);
-  return h('nav', { class: 'jump', 'aria-label': '這一頁有哪些段落' },
-    h('span', { class: 'jump-label', text: '跳到' }),
-    // 用鍵盤（或 iPad 外接鍵盤、讀螢幕軟體）一個一個往右移時，把那顆完整捲進來：Chrome 看到標籤還露出幾 px
-    // 就當作「看得到」不捲，焦點會停在看不到的地方（design-qa 量到的 FOCUS_OBSCURED，WCAG 2.4.11）
-    h('div', { class: 'jump-row', onfocusin: (e) => { if (e.target.classList.contains('jump-chip')) e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } }, items.map((x) => h('button', {
-      type: 'button', class: 'jump-chip', text: strip(x.title),
-      onclick: () => {
-        x.card.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
-        // 讀螢幕軟體也跟著到那一段：焦點移到那張卡的標題（標題本來不能聚焦，臨時給 tabindex）
-        const head = x.card.querySelector('h2');
-        if (head) { head.setAttribute('tabindex', '-1'); head.focus({ preventScroll: true }); }
-      },
-    }))));
+  // 用鍵盤（或 iPad 外接鍵盤、讀螢幕軟體）一個一個往右移時，把那顆完整捲進來：Chrome 看到標籤還露出幾 px
+  // 就當作「看得到」不捲，焦點會停在看不到的地方（design-qa 量到的 FOCUS_OBSCURED，WCAG 2.4.11）
+  const row = h('div', { class: 'jump-row', onfocusin: (e) => { if (e.target.classList.contains('jump-chip')) e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } });
+  // 點的時候才拿 items[i]：外框重畫後 items 換成新的卡，記住舊的卡的話點了不會動（舊卡已經不在頁面上）
+  const paint = () => fill(row, items.map((x, i) => h('button', { type: 'button', class: 'jump-chip', text: strip(x.title), onclick: () => go(items[i].card) })));
+  paint();
+  const nav = h('nav', { class: 'jump', 'aria-label': '這一頁有哪些段落' }, h('span', { class: 'jump-label', text: '跳到' }), row);
+  const boxes = list.filter((el) => !isCard(el));
+  if (boxes.length) {
+    const sig = () => items.map((x) => x.title).join('\n');
+    // 外框換內容時重新點名：標題一樣只換掉記住的卡（標籤不重畫，橫向捲到一半的位置不會跳回去）
+    const mo = new MutationObserver(() => {
+      const before = sig();
+      items = cardsIn(list);
+      nav.hidden = items.length < 3;
+      if (sig() !== before) paint();
+    });
+    boxes.forEach((el) => mo.observe(el, { childList: true }));
+  }
+  return nav;
 }
 
 /**

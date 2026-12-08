@@ -15,6 +15,7 @@ import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 import { TOPICS, overall, liuyaoVerdict } from '../core/jiehuo.js';
 import { loadProfile } from './profile.js';
 import { failureText, STALE_TEXT } from '../ui/stale-module.js';
+import { jumpNav } from '../ui/jump-nav.js';
 
 const TONE_CLASS = { good: 'lv-high', mid: 'lv-mid', care: 'lv-poor' };
 const LINE_NAME = ['初', '二', '三', '四', '五', '上'];
@@ -370,9 +371,9 @@ export function mountJiehuo(root, ctx) {
     h('section', { class: 'card' }, logDetails),
   );
 
-  /** 把結果卡換上去並捲到結果 */
+  /** 把結果卡換上去並捲到結果；結果有 7 屏、5 張卡，最上面列「跳到」（12/8 盤點） */
   function show(cards) {
-    fill(out, ...reveal(cards));
+    fill(out, ...reveal([jumpNav(cards), ...cards].filter(Boolean)));
     out.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 

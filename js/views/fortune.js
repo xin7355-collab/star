@@ -15,6 +15,7 @@ import { hourTimeline, timelineList, heatGrid } from '../ui/widgets.js';
 import { masterCard } from '../ui/master.js';
 import { periodMaster, FIXED_DATE_FIX } from '../core/master-texts.js';
 import { failureText } from '../ui/stale-module.js';
+import { jumpNav } from '../ui/jump-nav.js';
 
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 const TRANSIT_TONE = { good: 'tone-good', care: 'tone-bad', mid: 'tone-info' };
@@ -172,7 +173,7 @@ export function mountFortune(root, ctx) {
 
     // 老師怎麼看這段時間：弱的領域逐項化解、不順的行星角度怎麼應對、強的地方怎麼用
     const pm = periodMaster(f, { label: PERIODS.find((x) => x.id === period).label, name: mine.includes(selected) ? (active?.self ? '你' : active?.name || '你') : sign.name });
-    root.append(masterCard({
+    const master = masterCard({
       title: '老師怎麼看',
       sub: `${sign.name}・${periodLabel(period, f.dates)}：弱的地方怎麼補、強的地方怎麼用`,
       badge: { text: pm.badge, cls: pm.badge === '順' ? 'good' : pm.badge === '宜守' ? 'danger' : 'alt' },
@@ -183,13 +184,19 @@ export function mountFortune(root, ctx) {
       boosts: pm.boosts,
       combos: pm.combos,
       onGo: (view, opts) => ctx.go(view, opts),
-    }));
-    const transits = renderTransits(token);
-    if (transits) root.append(transits);
-    const solarReturn = period === 'year' ? renderSolarReturn(token) : null;
-    if (solarReturn) root.append(solarReturn);
-    if (aiEnabled()) root.append(renderAi(sign, token));
-    root.append(...renderTiming(token), renderAlmanac(token));
+    });
+    const rest = [
+      master,
+      renderTransits(token),
+      period === 'year' ? renderSolarReturn(token) : null,
+      aiEnabled() ? renderAi(sign, token) : null,
+      // 近期提醒、擇日、農民曆不跟著下面的期間列變：切到「今年」還是從今天算，標一行，免得以為切換沒反應
+      h('p', { class: 'period-note', text: '以下不分期間，都從今天算起' }),
+      ...renderTiming(token),
+      renderAlmanac(token),
+    ].filter(Boolean);
+    // 時運要滑 9～11 屏：分數卡下面列「跳到」（分數卡本身不列，和今日一樣）
+    root.append(...[jumpNav(rest), ...rest].filter(Boolean));
     fill(periodSlot, periodBar());
   }
 
@@ -360,7 +367,8 @@ export function mountFortune(root, ctx) {
   // ── 農民曆
   function renderAlmanac(token) {
     const body = h('div', {}, h('p', { class: 'muted', text: '農民曆載入中…' }));
-    const card = h('section', { class: 'card almanac' }, body);
+    // 要有標題才列得進「跳到」（以前只有裡面的小標題「時辰吉凶」，盤點時列成「沒有標題的卡」）
+    const card = h('section', { class: 'card almanac' }, cardHead(h, 'book', '農民曆與時辰吉凶', '宜忌、沖煞、這天幾點做什麼'), body);
     const day = addDays(zoneToday(tz()), almanacOffset);
     Promise.all([import('../core/calendar.js'), import('../core/timing.js'), import('../core/bazi.js')])
       .then(([{ almanac, folkZodiac }, T, B]) => {
