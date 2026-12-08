@@ -909,6 +909,45 @@ test('多胞胎：第 2 個出生時紫微借兄弟宮，解讀說明哪裡一�
   await expect(dv.locator('#maya-twin')).toBeChecked();
 });
 
+/**
+ * 分數環播完以後實際畫出來的弧要剛好到分數：沿著環的中線每 10 度取一個點，分數以前要是環的顏色、以後要是灰底。
+ * 只看元素或樣式會漏掉「弧沒畫出來」「整圈都亮」「露出不該露的半圓」這種錯，所以看截圖。
+ */
+async function ringMistakes(page, ring, value) {
+  await expect.poll(() => ring.evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+  const png = await ring.screenshot();
+  const { width } = await ring.boundingBox();
+  const color = await ring.evaluate((el) => getComputedStyle(el).color);
+  const blank = await page.context().newPage(); // 空白頁沒有 App 的 CSP，才能讀截圖的像素
+  try {
+    return await blank.evaluate(async ({ b64, arc, cssWidth, v }) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth;
+      c.height = img.naturalHeight;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const [R, G, B] = arc.match(/\d+/g).map(Number);
+      const k = c.width / cssWidth;
+      const mid = (cssWidth / 2 - 4) * k; // 8px 寬的環，中線在外緣往內 4px
+      const end = v * 3.6;
+      const out = [];
+      for (let deg = 5; deg < 360; deg += 10) {
+        if (Math.abs(deg - end) < 8) continue; // 弧的尾端有反鋸齒，不判斷
+        const rad = (deg * Math.PI) / 180;
+        const [r, g, b] = ctx.getImageData(Math.round(c.width / 2 + mid * Math.sin(rad)), Math.round(c.height / 2 - mid * Math.cos(rad)), 1, 1).data;
+        const isArc = Math.abs(r - R) + Math.abs(g - G) + Math.abs(b - B) < 60;
+        if (isArc !== deg < end) out.push(`${deg}°${isArc ? '有弧' : '沒弧'}`);
+      }
+      return out;
+    }, { b64: png.toString('base64'), arc: color, cssWidth: width, v: value });
+  } finally {
+    await blank.close();
+  }
+}
+
 test.describe('動畫開啟時', () => {
   test.use({ reducedMotion: 'no-preference' });
 
@@ -918,9 +957,42 @@ test.describe('動畫開啟時', () => {
     const ring = page.locator('#today-hero .score-ring');
     const label = await ring.getAttribute('aria-label');
     const score = label.match(/(\d+) 分/)[1];
+    // 環只能轉 transform（交給 GPU）：換頁排盤時主執行緒卡住也照樣順。以前補間 --p 畫 conic-gradient，
+    // 每格都要主執行緒重畫，忙的時候環停住再跳到底（2026-12-08 實測）
+    const animated = await ring.evaluate(async (el) => {
+      for (let i = 0; i < 180; i += 1) {
+        const anims = el.getAnimations({ subtree: true });
+        if (anims.length) {
+          const props = anims.flatMap((a) => a.effect.getKeyframes().flatMap((k) => Object.keys(k)));
+          return [...new Set(props)].filter((p) => !['offset', 'computedOffset', 'easing', 'composite'].includes(p)).sort();
+        }
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      return [];
+    });
+    expect(animated, '分數環的動畫').toEqual(['transform']);
     await expect(ring.locator('b')).toHaveText(score);
-    // 進度弧畫在 ::before：要檢查偽元素拿到的 --p（只看外層元素會漏掉「弧沒畫出來」的錯）
-    await expect.poll(() => ring.evaluate((el) => getComputedStyle(el, '::before').getPropertyValue('--p').trim())).toBe(score);
+    expect(await ringMistakes(page, ring, Number(score)), `今日 ${score} 分：環上畫錯的位置`).toEqual([]);
+    // 今天的分數每天不同（例如 95 分時，只露出一半的框拿掉也看不出錯）：另外排幾個固定分數，
+    // 涵蓋只用到右半圓、剛好一半、跨到左半圓、全滿
+    const SAMPLES = [8, 33, 50, 72, 100];
+    await page.evaluate(async (values) => {
+      const { ringTo } = await import(new URL('js/ui/motion.js', document.baseURI).href);
+      const box = document.createElement('div');
+      box.id = 'ring-samples';
+      box.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;padding:8px';
+      for (const v of values) {
+        const el = document.createElement('div');
+        el.className = 'score-ring lv-high';
+        el.dataset.value = String(v);
+        el.append(Object.assign(document.createElement('b'), { textContent: String(v) }));
+        box.append(ringTo(el, v));
+      }
+      document.querySelector('#view-today').prepend(box);
+    }, SAMPLES);
+    for (const v of SAMPLES) {
+      expect(await ringMistakes(page, page.locator(`#ring-samples .score-ring[data-value="${v}"]`), v), `${v} 分：環上畫錯的位置`).toEqual([]);
+    }
     await expect(page.locator('#view-today .balls .ball')).toHaveCount(6);
     await expect(page.locator('#view-today .hours .hour')).toHaveCount(13);
     await tab(page, 'destiny');

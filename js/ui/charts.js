@@ -175,9 +175,9 @@ export function wuxingWheel(ys, dm) {
   );
 }
 
-/** 載入中：一圈八卦慢慢轉，取代「計算中…」純文字 */
+/** 載入中：一圈八卦慢慢轉，取代「計算中…」純文字（轉的是整個 svg，見 app.css .loader-svg） */
 export function loader(text = '排盤中…') {
-  const ring = s('g', { class: 'ld-ring' });
+  const ring = s('g', {});
   Object.values(DIR_DEG).forEach((deg, i) => ring.append(trigram(40, 40, 22, deg, Object.values(HOUTIAN)[i])));
   return s('svg', { viewBox: '0 0 80 80', class: 'loader-svg', role: 'img', 'aria-label': text }, ring, s('circle', { cx: 40, cy: 40, r: 9, class: 'ld-core' }));
 }

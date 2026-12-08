@@ -14,6 +14,7 @@ import { shiShen, branchRelations, ZHI, SHISHEN_TEXT } from './bazi.js';
 import { addDays, isoDate } from './date.js';
 import { localToUtcLenient, wallFields, DEFAULT_TZ } from './tz.js';
 import { bodySpeed, positionsAt } from './astro.js';
+import { memo } from './memo.js';
 import { SIGNS } from './zodiac.js';
 import { dayScores } from './fortune.js';
 import { folkDays, shenSha } from './calendar.js';
@@ -241,8 +242,11 @@ function localDateOf(utcMs, tz) {
   return { y: w.y, m: w.m, d: w.d };
 }
 
+// 找逆行要把前後 100 天的每一天換成當地中午的 UTC 時刻，三顆行星各換一次；今日、時運、流年、交叉分析又是同一批日子。
+// 時區換算每次要問好幾次 Intl（CPU 慢 4 倍時一頁約 80 毫秒），記起來：一筆不到 100 位元組，1500 筆約四年的日子。
+const NOONS = memo(1500);
 function noonUtc(date, tz) {
-  return localToUtcLenient({ ...date, h: 12, mi: 0 }, tz);
+  return NOONS.get(`${tz}|${date.y}-${date.m}-${date.d}`, () => localToUtcLenient({ y: date.y, m: date.m, d: date.d, h: 12, mi: 0 }, tz));
 }
 
 /** 逆行與順行交界的時刻（二分法找到一小時以內） */
@@ -289,20 +293,37 @@ export function retrogradePeriods(key, from, days, tz = DEFAULT_TZ) {
 
 const ECLIPSE_KIND = { penumbral: '半影', partial: '偏', annular: '環', total: '全' };
 
+// 日月食是從某一刻起一個接一個往後找（Search… 再 Next…），每找一個都要算很久。今日（30 天）、時運（45 天）、
+// 流年（一年多）都從同一天開始找，只是長短不同：記住每個起點已經找到的那一串，要更長就接著往後找，不從頭算。
+const ECLIPSE_FIND = {
+  lunar: [Astronomy.SearchLunarEclipse, Astronomy.NextLunarEclipse],
+  solar: [Astronomy.SearchGlobalSolarEclipse, Astronomy.NextGlobalSolarEclipse],
+};
+const ECLIPSE_CHAINS = memo(8);
+
+/** 從 startMs 起的日食或月食，一路找到最後一個的時間已經到 endMs（或找不到下一個）為止 */
+function eclipseChain(kind, startMs, endMs) {
+  const chain = ECLIPSE_CHAINS.get(`${kind}|${startMs}`, () => ({ items: [], done: false }));
+  const [search, next] = ECLIPSE_FIND[kind];
+  while (!chain.done) {
+    const last = chain.items[chain.items.length - 1];
+    if (last && last.peak.date.getTime() >= endMs) break;
+    const found = last ? next(last.peak) : search(new Date(startMs));
+    if (found) chain.items.push(found);
+    else chain.done = true;
+  }
+  return chain.items.filter((e) => e.peak.date.getTime() < endMs);
+}
+
 /** 期間內的日食、月食 */
 export function eclipsesBetween(from, days, tz = DEFAULT_TZ) {
-  const start = new Date(noonUtc(from, tz) - DAY_MS / 2);
-  const endMs = start.getTime() + days * DAY_MS;
+  const startMs = noonUtc(from, tz) - DAY_MS / 2;
+  const endMs = startMs + days * DAY_MS;
   const out = [];
-  let le = Astronomy.SearchLunarEclipse(start);
-  while (le && le.peak.date.getTime() < endMs) {
-    out.push({ kind: 'lunar', type: ECLIPSE_KIND[le.kind] || '', date: localDateOf(le.peak.date.getTime(), tz) });
-    le = Astronomy.NextLunarEclipse(le.peak);
-  }
-  let se = Astronomy.SearchGlobalSolarEclipse(start);
-  while (se && se.peak.date.getTime() < endMs) {
-    out.push({ kind: 'solar', type: ECLIPSE_KIND[se.kind] || '', date: localDateOf(se.peak.date.getTime(), tz) });
-    se = Astronomy.NextGlobalSolarEclipse(se.peak);
+  for (const kind of ['lunar', 'solar']) {
+    for (const e of eclipseChain(kind, startMs, endMs)) {
+      out.push({ kind, type: ECLIPSE_KIND[e.kind] || '', date: localDateOf(e.peak.date.getTime(), tz) });
+    }
   }
   return out;
 }

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { hourGuide, hourSummary, chooseDays, personalDay, retrogradePeriods, eclipsesBetween, moonPhasesBetween, monthChangesBetween, upcoming, attentionSummary, ACTIVITIES, badDayMarks } from '../js/core/timing.js';
 import { buildBazi } from '../js/core/bazi.js';
 import { isoDate } from '../js/core/date.js';
+import * as Astronomy from '../vendor/astronomy.min.js';
 
 const INPUT = { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
 const BAZI = buildBazi(INPUT, { gender: '男', today: { y: 2026, m: 11, d: 24 } });
@@ -70,6 +71,39 @@ test('日月食：2026-03-03 月全食、2026-08-13 日全食（台灣時間）'
   assert.equal(find('lunar', '2026-03-03').type, '全');
   assert.equal(find('solar', '2026-08-13').type, '全');
   assert.equal(find('solar', '2026-02-17').type, '環');
+});
+
+test('日月食記住找過的：同一天起算先查短再查長、先查長再查短、換一天起算，都和從頭一個一個找一樣', () => {
+  // 今日（30 天）、時運（45 天）、流年（412 天）都從今天起找；改快取以前每次都從頭找。這裡照以前的寫法直接找來對照。
+  const KIND = { penumbral: '半影', partial: '偏', annular: '環', total: '全' };
+  const TPE = 8 * 3600000; // 台灣 1979 年以後沒有日光節約時間
+  const direct = (from, days) => {
+    const start = new Date(Date.UTC(from.y, from.m - 1, from.d) - TPE); // 當地 0 點
+    const endMs = start.getTime() + days * 86400000;
+    const out = [];
+    const local = (ms) => {
+      const d = new Date(ms + TPE);
+      return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() };
+    };
+    for (let e = Astronomy.SearchLunarEclipse(start); e.peak.date.getTime() < endMs; e = Astronomy.NextLunarEclipse(e.peak)) out.push({ kind: 'lunar', type: KIND[e.kind] || '', date: local(e.peak.date.getTime()) });
+    for (let e = Astronomy.SearchGlobalSolarEclipse(start); e.peak.date.getTime() < endMs; e = Astronomy.NextGlobalSolarEclipse(e.peak)) out.push({ kind: 'solar', type: KIND[e.kind] || '', date: local(e.peak.date.getTime()) });
+    return out;
+  };
+  const A = { y: 2026, m: 12, d: 8 };
+  const B = { y: 2027, m: 3, d: 1 };
+  for (const [from, days] of [[A, 30], [A, 412], [A, 45], [A, 30], [B, 412], [B, 30], [B, 200], [A, 800]]) {
+    assert.deepEqual(eclipsesBetween(from, days), direct(from, days), `${iso(from)} 起 ${days} 天`);
+  }
+  // 真的有東西可比：412 天內有日月食、30 天內沒有
+  assert.ok(direct(A, 412).length >= 3);
+  assert.equal(direct(A, 30).length, 0);
+});
+
+test('換時區不會拿到別的時區記住的「當地中午」（快取的鍵含時區）：2026-08-12 日全食在台灣是 8/13 凌晨、紐約是 8/12 下午', () => {
+  const aug13 = { y: 2026, m: 8, d: 13 };
+  assert.deepEqual(eclipsesBetween(aug13, 1, 'Asia/Taipei').map((e) => iso(e.date)), ['2026-08-13']);
+  assert.deepEqual(eclipsesBetween(aug13, 1, 'America/New_York'), []);
+  assert.deepEqual(eclipsesBetween({ y: 2026, m: 8, d: 12 }, 1, 'America/New_York').map((e) => iso(e.date)), ['2026-08-12']);
 });
 
 test('月相：2026-11-24 滿月、2026-12-09 新月', () => {

@@ -6,6 +6,7 @@ import { astro } from '../../vendor/iztro.js';
 import { baziClock, clockEdge, clockEdgeLead } from './bazi.js';
 import { solarToLunar, leapMonthOf, lunarMonthDays, lunarToSolar } from './calendar.js';
 import { addDays } from './date.js';
+import { memo } from './memo.js';
 
 // 命盤格子位置：傳統排法，寅在左下、依逆時針排列地支；4×4 的外圈 12 格
 export const GRID = {
@@ -55,13 +56,27 @@ function star(s) {
  * - sect：和八字的「子時換日」一致——1＝23 點起算隔天（iztro 的 forward），2＝0 點換日（current）
  */
 // iztro 的設定是全域的：每次排盤前設好、排完改回預設，不讓一次的選擇影響到別的畫面
+const DEFAULT_CONFIG = { algorithm: 'default', yearDivide: 'normal', dayDivide: 'forward' };
+const keyOfConfig = (c) => `${c.algorithm}|${c.yearDivide}|${c.dayDivide}`;
+let configKey = keyOfConfig(DEFAULT_CONFIG);
 function withConfig({ school = 'default', yearDivide = 'normal', sect = 1 }, fn) {
-  astro.config({ algorithm: school === 'zhongzhou' ? 'zhongzhou' : 'default', yearDivide: yearDivide === 'exact' ? 'exact' : 'normal', dayDivide: sect === 2 ? 'current' : 'forward' });
+  const config = { algorithm: school === 'zhongzhou' ? 'zhongzhou' : 'default', yearDivide: yearDivide === 'exact' ? 'exact' : 'normal', dayDivide: sect === 2 ? 'current' : 'forward' };
+  astro.config(config);
+  configKey = keyOfConfig(config);
   try {
     return fn();
   } finally {
-    astro.config({ algorithm: 'default', yearDivide: 'normal', dayDivide: 'forward' });
+    astro.config(DEFAULT_CONFIG);
+    configKey = keyOfConfig(DEFAULT_CONFIG);
   }
+}
+
+// 同一個人的紫微盤，綜合解讀、紫微、交叉分析、流年各排一次，每次約 20 毫秒（CPU 慢 4 倍的手機上 80 毫秒），
+// 換頁時一起卡住畫面。排好的盤記起來：鍵要含派別、年分界、子時設定（同一個生日不同設定排出來的盤不同），
+// 盤只拿來讀，horoscope() 不改盤（2026-12-08 查過 iztro 原始碼）。名單通常只有幾個人，記 12 張夠用。
+const CHARTS = memo(12);
+function solarChart(date, timeIndex, gender) {
+  return CHARTS.get(`${configKey}|${date}|${timeIndex}|${gender}`, () => astro.bySolar(date, timeIndex, gender, true, 'zh-TW'));
 }
 
 /**
@@ -71,16 +86,17 @@ function withConfig({ school = 'default', yearDivide = 'normal', sect = 1 }, fn)
 export function buildZiwei(input, { gender, solarTime = 'standard', at = null, sect = 1, school = 'default', yearDivide = 'normal', flows = null } = {}) {
   if (!input.time) return { ok: false, error: '紫微命盤需要出生時間（命宮看時辰）。請在名單裡補上時間。' };
   if (gender !== '男' && gender !== '女') return { ok: false, error: '紫微命盤需要性別（大限順逆行看性別）。請在名單裡選擇性別。' };
-  // 流日的四化表要在 withConfig 外面先取好：它自己也會設定、還原 iztro，包在裡面會把這次的派別設定提早改回預設
-  const table = flows ? mutagenTable(school) : null;
+  // 流日的四化表要在 withConfig 外面先取好：沒有先寫好的派別要向 iztro 取，它自己也會設定、還原 iztro，
+  // 包在裡面會把這次的派別設定提早改回預設
+  const table = flows ? yearMutagenTable({ school }) : null;
   return withConfig({ school, yearDivide, sect }, () => chartOf(input, { gender, solarTime, at, school, flows, table }));
 }
 
 /**
- * 流年四化表（天干 → [化祿, 化權, 化科, 化忌] 的星）：依目前的紫微派別設定向 iztro 取得，不自己背表
- * （各派的庚、壬等年有不同說法）。推測時辰比對人生大事時，每一年的流年四化只看那一年的天干。
+ * 向 iztro 取流年四化表（天干 → [化祿, 化權, 化科, 化忌] 的星）：排一張盤、看 10 個流年。很慢（約 80 毫秒），
+ * 只給單元測試比對 KNOWN_TABLES 用，以及 KNOWN_TABLES 沒有的派別。
  */
-export function yearMutagenTable({ school = 'default', yearDivide = 'normal', sect = 1 } = {}) {
+export function iztroMutagenTable({ school = 'default', yearDivide = 'normal', sect = 1 } = {}) {
   return withConfig({ school, yearDivide, sect }, () => {
     const chart = astro.bySolar('1990-6-15', 6, '男', true, 'zh-TW');
     const out = {};
@@ -92,11 +108,34 @@ export function yearMutagenTable({ school = 'default', yearDivide = 'normal', se
   });
 }
 
-// 天干 → 四化表只跟派別有關：每次排流日都重取一次要 10 次 horoscope()（約 60 毫秒）
-const TABLES = new Map();
-function mutagenTable(school) {
-  if (!TABLES.has(school)) TABLES.set(school, yearMutagenTable({ school }));
-  return TABLES.get(school);
+// 各派別的流年四化表，照 iztro 算出來的結果寫在這裡（不是自己背的表：各派的庚、壬等年有不同說法，以 iztro 為準）。
+// 為什麼不現算：開紫微、時辰推測、人生專題都要這張表，現算要排 10 次流年，CPU 慢 4 倍的手機上卡 0.4 秒，
+// 是開紫微卡住的主因（2026-12-08 實測）。tests/ziwei-flow.test.js 每次都向 iztro 重新取一次，
+// 逐派別、年分界、子時設定比對；iztro 改版、說法變了測試就會失敗，照測試印的結果更新這裡。
+const SAME_IN_IZTRO = {
+  甲: ['廉貞', '破軍', '武曲', '太陽'],
+  乙: ['天機', '天梁', '紫微', '太陰'],
+  丙: ['天同', '天機', '文昌', '廉貞'],
+  丁: ['太陰', '天同', '天機', '巨門'],
+  戊: ['貪狼', '太陰', '右弼', '天機'],
+  己: ['武曲', '貪狼', '天梁', '文曲'],
+  庚: ['太陽', '武曲', '太陰', '天同'],
+  辛: ['巨門', '太陽', '文曲', '文昌'],
+  壬: ['天梁', '紫微', '左輔', '武曲'],
+  癸: ['破軍', '巨門', '太陰', '貪狼'],
+};
+const freezeTable = (t) => Object.freeze(Object.fromEntries(Object.entries(t).map(([k, v]) => [k, Object.freeze([...v])])));
+export const KNOWN_TABLES = Object.freeze({ default: freezeTable(SAME_IN_IZTRO), zhongzhou: freezeTable(SAME_IN_IZTRO) });
+const FETCHED = new Map();
+
+/**
+ * 流年四化表：推測時辰比對人生大事時，每一年的流年四化只看那一年的天干。年分界、子時設定不影響這張表
+ * （測試逐一比對過），參數留著是讓呼叫的地方照樣把設定傳進來。表是唯讀的（大家共用）。
+ */
+export function yearMutagenTable({ school = 'default', yearDivide = 'normal', sect = 1 } = {}) {
+  if (Object.hasOwn(KNOWN_TABLES, school)) return KNOWN_TABLES[school];
+  if (!FETCHED.has(school)) FETCHED.set(school, freezeTable(iztroMutagenTable({ school, yearDivide, sect })));
+  return FETCHED.get(school);
 }
 
 function solarOf(year, month, day, isLeap) {
@@ -212,14 +251,14 @@ function chartOf(input, { gender, solarTime, at, school, flows = null, table = n
   const clk = baziClock(input, { solarTime });
   if (!clk.ok) return clk;
   const { y, m, d, h } = clk.clock;
-  const chart = astro.bySolar(`${y}-${m}-${d}`, timeIndexOf(h), gender, true, 'zh-TW');
+  const chart = solarChart(`${y}-${m}-${d}`, timeIndexOf(h), gender);
   const uncertain = [...clk.warnings];
   // 命宮看時辰：出生時間靠近換時辰的時刻，差幾分鐘命宮就移一格、主星全換。用另一邊的時間重排一次來比，
   // 不自己推算：iztro 把 23 點後的晚子時當成隔天，0 點那條線兩邊其實是同一張盤，比過才知道要不要提醒。
   const ce = clockEdge(clk.clock);
   if (ce) {
     const o = ce.other;
-    const alt = astro.bySolar(`${o.y}-${o.m}-${o.d}`, timeIndexOf(o.h), gender, true, 'zh-TW');
+    const alt = solarChart(`${o.y}-${o.m}-${o.d}`, timeIndexOf(o.h), gender);
     const ming = (c) => {
       const p = c.palaces.find((q) => q.name === '命宮');
       return `「${c.earthlyBranchOfSoulPalace}」宮（${p && p.majorStars.length ? p.majorStars.map((s) => s.name).join('、') : '沒有主星'}）`;

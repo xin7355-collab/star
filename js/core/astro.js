@@ -4,6 +4,7 @@
 
 import * as Astronomy from '../../vendor/astronomy.min.js';
 import { DEGREE_ASPECTS, signOfLongitude } from './zodiac.js';
+import { memo } from './memo.js';
 
 export const BODIES = [
   { key: 'Sun', name: '太陽' },
@@ -33,11 +34,17 @@ export function bodyLongitude(key, date) {
   return norm360(Astronomy.Ecliptic(vec).elon);
 }
 
+// 找逆行要逐日取樣前後 100 天的速度：今日、時運、流年、交叉分析取的是同一批日子（當地中午），記起來就不用每頁重算。
+// 一筆約 100 位元組，6000 筆約 0.6MB；三顆行星各一年多的日子都放得下。
+const SPEED = memo(6000);
+
 /** 黃經每日變化量（負值 = 逆行） */
 export function bodySpeed(key, utcMs) {
-  const before = bodyLongitude(key, utcMs - 0.05 * DAY_MS);
-  const after = bodyLongitude(key, utcMs + 0.05 * DAY_MS);
-  return (norm360(after - before + 180) - 180) / 0.1;
+  return SPEED.get(`${key}|${utcMs}`, () => {
+    const before = bodyLongitude(key, utcMs - 0.05 * DAY_MS);
+    const after = bodyLongitude(key, utcMs + 0.05 * DAY_MS);
+    return (norm360(after - before + 180) - 180) / 0.1;
+  });
 }
 
 /** 某時刻所有行星位置 */

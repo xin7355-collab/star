@@ -241,25 +241,27 @@ th, td { padding: 8px 6px; text-align: left; border-bottom: 1px solid var(--divi
 thead th { color: var(--muted); font-weight: 500; font-size: 13px; }
 tbody th { font-weight: 600; }
 
-/* ── 分數環：conic-gradient 畫進度，--p 由 0 動到分數（@property 讓瀏覽器能補間） */
-/* inherits: true：進度弧畫在 ::before，偽元素要繼承得到 --p（設成不繼承時弧永遠是 0，整圈灰色） */
-@property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
+/* ── 分數環：灰色底環（::before）＋兩個半圓（motion.js ringTo 建立）。
+   每個半圓是只畫上、右兩邊框的整圓（剛好半圈），放在只露出一半的框裡（overflow: hidden），轉 transform 就露出不同長度：
+   右半圓管 0–50 分、左半圓管 50–100 分，最後的角度在 --r、--l。只轉 transform 才能交給 GPU：
+   以前用 @property --p 補間 conic-gradient，每格都要主執行緒重畫，換頁一忙環就停住再跳到底（2026-12-08 實測）。 */
 .score-hero { display: flex; align-items: center; gap: 16px; margin: 8px 0 12px; }
 .score-ring {
-  --p: 0;
   position: relative;
   width: 92px; height: 92px; flex: none; border-radius: 50%;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   color: var(--gold);
-  transition: --p 1.3s var(--ease-out);
 }
-.score-ring::before {
-  content: '';
-  position: absolute; inset: 0; border-radius: 50%;
-  background: conic-gradient(currentColor calc(var(--p) * 1%), var(--track) 0);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), var(--mask-solid) calc(100% - 7px));
-  mask: radial-gradient(farthest-side, transparent calc(100% - 8px), var(--mask-solid) calc(100% - 7px));
+.score-ring::before { content: ''; position: absolute; inset: 0; box-sizing: border-box; border-radius: 50%; border: 8px solid var(--track); }
+.ring-half { position: absolute; top: 0; width: 50%; height: 100%; overflow: hidden; }
+.ring-half.r { left: 50%; }
+.ring-half.l { left: 0; }
+.ring-half i {
+  position: absolute; top: 0; width: 200%; height: 100%; box-sizing: border-box;
+  border-radius: 50%; border: 8px solid transparent; border-top-color: currentColor; border-right-color: currentColor;
 }
+.ring-half.r i { left: -100%; transform: rotate(var(--r, -135deg)); }
+.ring-half.l i { left: 0; transform: rotate(var(--l, 45deg)); }
 .score-ring b { position: relative; font-size: 28px; line-height: 1; color: var(--text); font-variant-numeric: tabular-nums; }
 .score-ring small { position: relative; font-size: 12px; color: var(--muted); margin-top: 3px; }
 .score-ring.big { width: 118px; height: 118px; }
@@ -818,7 +820,7 @@ ol.plan li { padding: 5px 0; animation: rise 0.45s var(--ease-out) both; animati
 .room-wall { fill: var(--bg2); stroke: var(--line); stroke-width: 2; }
 .room-door { stroke: var(--card); stroke-width: 6; }
 .room-arc { fill: none; stroke: var(--gold); stroke-width: 1.5; stroke-dasharray: 3 3; }
-.room-spot { fill: var(--accent-soft); stroke: var(--gold); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: spot 2.4s ease-in-out infinite; }
+.room-spot { fill: var(--accent-soft); stroke: var(--gold); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: spot 2.4s ease-in-out 3; }
 .room-label { fill: var(--text); font-size: 12px; }
 .room-label.muted { fill: var(--muted); }
 @keyframes spot { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
@@ -934,10 +936,10 @@ ol.plan li { padding: 5px 0; animation: rise 0.45s var(--ease-out) both; animati
 /* 在畫面下方的圖：先停在第一格，滑到眼前才開始播（不然使用者滑到時動畫早就播完了） */
 .await-view, .await-view * { animation-play-state: paused !important; }
 
-/* 載入中：一圈八卦慢慢轉 */
+/* 載入中：一圈八卦慢慢轉。轉整個 <svg>（不是裡面的 <g>）：SVG 裡面的元素動畫要主執行緒一格一格畫，
+   排盤正忙的時候（就是顯示這個圖的時候）會停住；轉外層元素交給 GPU，主執行緒忙也照樣轉。中間的圓在圓心，跟著轉看不出來。 */
 .loader { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 0; color: var(--muted); }
-.loader-svg { width: 72px; height: 72px; }
-.ld-ring { transform-box: view-box; transform-origin: 50% 50%; animation: ld-spin 6s linear infinite; }
+.loader-svg { width: 72px; height: 72px; animation: ld-spin 6s linear infinite; }
 @keyframes ld-spin { to { transform: rotate(360deg); } }
 .ld-core { fill: none; stroke: var(--gold); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: pulse 1.6s ease-in-out infinite; }
 
@@ -1345,7 +1347,7 @@ path.palm-line.pl-life, path.palm-line.pl-head, path.palm-line.pl-heart, path.pa
 .tz-cell.yellow { fill: var(--maya-yellow); }
 .tz-cell.ws { opacity: 0.85; }
 @keyframes tz-in { from { opacity: 0; } }
-.tz-me { fill: none; stroke: var(--gold); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: tz-pulse 1.6s ease-in-out infinite; animation-delay: 1.2s; }
+.tz-me { fill: none; stroke: var(--gold); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: tz-pulse 1.6s ease-in-out 3; animation-delay: 1.2s; }
 @keyframes tz-pulse { 50% { stroke-width: 3.2; } }
 .tz-today { fill: none; stroke: var(--text); stroke-width: 1.2; stroke-dasharray: 2 1.6; }
 .tz-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; color: var(--muted); }

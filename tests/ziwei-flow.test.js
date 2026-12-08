@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { astro } from '../vendor/iztro.js';
-import { buildZiwei, flowMonthRange, flowYearRange, timeIndexOf, FLOW_MAX_DAYS } from '../js/core/ziwei.js';
+import { buildZiwei, flowMonthRange, flowYearRange, timeIndexOf, FLOW_MAX_DAYS, yearMutagenTable, iztroMutagenTable, KNOWN_TABLES } from '../js/core/ziwei.js';
+import { ZIWEI_SCHOOLS, ZIWEI_YEARS } from '../js/core/schools.js';
 import { solarToLunar } from '../js/core/calendar.js';
 import { addDays } from '../js/core/date.js';
 import { flowReading, dayMarks, palaceLabel } from '../js/core/ziwei-flow.js';
@@ -191,4 +192,22 @@ test('白話：整年逐日、逐月的句子都完整（沒有斷句、空值�
   assert.ok(n > 1000, `檢查了 ${n} 段`);
   const z = YEAR_2026();
   assert.throws(() => flowReading(z, { index: 0, stemBranch: '甲子', mutagen: ['不存在的星', '破軍', '武曲', '太陽'] }), /不存在的星/);
+});
+
+test('流年四化表：先寫好的表和向 iztro 現算的一模一樣（每個派別 × 年分界 × 子時設定都比；不一樣就照這裡印的更新 ziwei.js）', () => {
+  for (const { value: school } of ZIWEI_SCHOOLS) {
+    assert.ok(Object.hasOwn(KNOWN_TABLES, school), `派別 ${school} 沒有先寫好的表：開紫微會慢 0.4 秒`);
+    for (const { value: yearDivide } of ZIWEI_YEARS) {
+      for (const sect of [1, 2]) {
+        const fresh = iztroMutagenTable({ school, yearDivide, sect });
+        assert.deepEqual(yearMutagenTable({ school, yearDivide, sect }), fresh, `${school}／${yearDivide}／子時 ${sect}：iztro 現在算出 ${JSON.stringify(fresh)}`);
+      }
+    }
+  }
+  // 表是大家共用的：誰改了別人就拿到錯的四化
+  assert.throws(() => {
+    yearMutagenTable().甲[0] = '天府';
+  }, TypeError);
+  // 沒寫好的派別照樣向 iztro 取（iztro 不認得的派別用通行版排）
+  assert.deepEqual(yearMutagenTable({ school: 'constructor' }), iztroMutagenTable({ school: 'constructor' }));
 });

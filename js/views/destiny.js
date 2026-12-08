@@ -692,6 +692,9 @@ export function mountDestiny(root, ctx) {
         svg('polygon', { points: [a, b, c].map((pt) => pt.join(',')).join(' '), pathLength: 1, class: 'sf-tri' }),
         svg('line', { x1: a[0], y1: a[1], x2: d[0], y2: d[1], pathLength: 1, class: 'sf-opp' }),
         [a, b, c, d].map((pt, i) => svg('circle', { cx: pt[0], cy: pt[1], r: i ? 3 : 4.5, class: i ? 'sf-dot' : 'sf-dot self' })));
+      // 描線要主執行緒一格一格畫：第一次畫正好碰上整頁排盤、畫卡片，點宮位時也要同時填好下面的說明，
+      // 馬上開始會停在半路再跳到底。等連線在眼前、畫面閒下來才開始描。
+      playWhenVisible(lines);
     }
     if (typeof ResizeObserver === 'function') new ResizeObserver(drawLines).observe(grid);
     function showPalace(pal, { scroll = true } = {}) {

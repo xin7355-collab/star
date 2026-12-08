@@ -13,6 +13,7 @@ import { load, save } from '../ui/storage.js';
 import { masterCard } from '../ui/master.js';
 import { coupleReading, sharedDays, STATUSES, RED_FLAGS } from '../core/couple.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
+import { ringTo } from '../ui/motion.js';
 
 const ROWS = [
   ['Sun', '太陽'],
@@ -193,7 +194,7 @@ export function mountMatch(root, ctx) {
           'section',
           { class: 'card' },
           h('h2', { text: `${people[0].name} × ${people[1].name}` }),
-          h('div', { class: 'score-hero' }, h('div', { class: `score-ring ${scoreClass(r.total)}` }, h('b', { text: String(r.total) }), h('small', { text: r.label })), h('p', { class: 'summary', text: aspects.length ? `最關鍵的連結：${aspects[0].text}` : r.story ? `${r.story.summary}${r.story.flavor}` : '' })),
+          h('div', { class: 'score-hero' }, ringTo(h('div', { class: `score-ring ${scoreClass(r.total)}` }, h('b', { text: String(r.total) }), h('small', { text: r.label })), r.total), h('p', { class: 'summary', text: aspects.length ? `最關鍵的連結：${aspects[0].text}` : r.story ? `${r.story.summary}${r.story.flavor}` : '' })),
           h('div', { class: 'table-wrap' }, h('table', { class: 'compare' }, h('thead', {}, h('tr', {}, h('th', { text: '' }), h('th', { text: people[0].name }), h('th', { text: people[1].name }))), h('tbody', {}, rows))),
           r.bands.filter((b) => b.available).map((b) => bandBar(b)),
           aspects.length ? [
@@ -218,7 +219,7 @@ export function mountMatch(root, ctx) {
           'section',
           { class: 'card' },
           h('h2', { text: `${people.length} 人合盤` }),
-          h('div', { class: 'score-hero' }, h('div', { class: `score-ring ${scoreClass(g.total)}` }, h('b', { text: String(g.total) }), h('small', { text: g.label })), h('p', { class: 'summary', text: '多人分數是所有兩兩組合的平均，人數不同也能比較。' })),
+          h('div', { class: 'score-hero' }, ringTo(h('div', { class: `score-ring ${scoreClass(g.total)}` }, h('b', { text: String(g.total) }), h('small', { text: g.label })), g.total), h('p', { class: 'summary', text: '多人分數是所有兩兩組合的平均，人數不同也能比較。' })),
           h('ol', { class: 'pairs' }, pairs.map((p) => h('li', { class: scoreClass(p.total) }, h('span', { text: `${p.a} × ${p.b}` }), h('b', { text: `${p.total}・${p.label}` })))),
           shareButton(`${people.length} 人合盤`, g.total, g.label, pairs.slice(0, 4).map((p) => `${p.a} × ${p.b}：${p.total}`)),
         ),
