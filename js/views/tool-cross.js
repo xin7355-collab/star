@@ -7,7 +7,7 @@ import { cardHead } from '../ui/icons.js';
 import { load, save } from '../ui/storage.js';
 import { DEFAULT_TZ } from '../core/tz.js';
 import { addDays, isoDate, daysInMonth, MAX_YEAR } from '../core/date.js';
-import { DIR_WORD, DATA_NOTE, LEVEL_LABEL, STEP_LABEL, LIMITS } from '../core/cross-texts.js';
+import { DIR_WORD, DATA_NOTE, LEVEL_LABEL, STEP_LABEL, LIMITS, TOPIC_GROUPS } from '../core/cross-texts.js';
 import { loadProfile, ziweiOpts } from './profile.js';
 
 const TONE = { good: 'tone-good', bad: 'tone-bad', mixed: 'tone-info', info: 'tone-info' };
@@ -78,7 +78,7 @@ export async function drawCross(p, input, opts, { ctx }) {
   const note = h('p', { class: 'muted small', id: 'cross-period-note' });
   const periods = h('div', { class: 'cross-periods' });
   const warnBody = h('div', { class: 'cross-warn-body' });
-  const rowsBody = h('div', { class: 'cross-rows-body' });
+  const groupBodies = TOPIC_GROUPS.map(() => h('div', { class: 'cross-rows-body' }));
 
   function go(d) {
     date = d;
@@ -139,7 +139,7 @@ export async function drawCross(p, input, opts, { ctx }) {
       const msg = `這一段算不出來（${err && err.message ? err.message : '計算錯誤'}）：換一天再試，或按「回到今天」。`;
       fill(periods, h('p', { class: 'warn', text: msg }));
       fill(warnBody);
-      fill(rowsBody);
+      groupBodies.forEach((body) => fill(body));
       return;
     }
     fill(periods, h('h3', { text: r.label }), h('ul', { class: 'cross-systems' }, r.systems.map(sysLine)));
@@ -148,7 +148,9 @@ export async function drawCross(p, input, opts, { ctx }) {
         h('div', { class: 'hour-head' }, h('b', { text: w.label }), h('span', { class: `badge ${LEVEL_BADGE[w.level]}`, text: LEVEL_LABEL[w.level] })),
         h('span', { class: 'small', text: w.text }))))
       : h('p', { class: 'muted', text: '這段期間沒有系統說要小心的主題。' }));
-    fill(rowsBody, h('ol', { class: 'cross-rows' }, r.rows.map((row) => rowBlock(row, r.systems))));
+    // 每個主題都分到一張（tests/cross-analysis.test.js 檢查），換期間時三張一起重畫
+    groupBodies.forEach((body, i) => fill(body, h('ol', { class: 'cross-rows' },
+      r.rows.filter((row) => TOPIC_GROUPS[i].ids.includes(row.topic)).map((row) => rowBlock(row, r.systems)))));
   }
 
   const head = h('section', { class: 'card feature', id: 'cross-intro' },
@@ -161,12 +163,14 @@ export async function drawCross(p, input, opts, { ctx }) {
     h('details', { class: 'more', id: 'cross-periods' }, h('summary', { text: '各系統看的期間（起訖不一樣）' }), periods));
   const warnCard = h('section', { class: 'card', id: 'cross-warn' },
     cardHead(h, 'bell', '要注意的主題', '有系統說要小心的，多系統一致的排前面'), warnBody);
-  const rowsCard = h('section', { class: 'card', id: 'cross-topics' },
-    cardHead(h, 'book', '9 個主題逐一看', '每個主題：幾個系統一致、誰說順、誰說要小心'),
-    rowsBody,
-    h('details', { class: 'more', id: 'cross-rules' }, h('summary', { text: '怎麼判斷的' }),
+  const last = TOPIC_GROUPS.length - 1;
+  const topicCards = TOPIC_GROUPS.map((g, i) => h('section', { class: 'card', id: `cross-topics-${i + 1}` },
+    cardHead(h, 'book', g.title, i === 0 ? '每個主題：幾個系統一致、誰說順、誰說要小心' : null),
+    groupBodies[i],
+    i === last ? h('details', { class: 'more', id: 'cross-rules' }, h('summary', { text: '怎麼判斷的' }),
       X.RULES_TEXT.map((t) => h('p', { class: 'small', text: t })),
-      h('p', { class: 'muted small', text: `${LIMITS[0]}；命理只是參考，重大決定還是看實際情況。` })));
+      h('p', { class: 'muted small', text: `${LIMITS[0]}；命理只是參考，重大決定還是看實際情況。` })) : null));
   paint();
-  return [head, warnCard, rowsCard];
+  // 三張包在一個 #cross-topics 裡：「跳到」會把裡面的三張各列一顆
+  return [head, warnCard, h('div', { id: 'cross-topics' }, topicCards)];
 }

@@ -760,7 +760,7 @@ export function mountDestiny(root, ctx) {
     grid.append(center);
     // 一打開就先看命宮（不捲動畫面）：連線、雙星與三方四正都先示範一次
     showPalace(z.palaces.find((q) => q.name === '命宮') || z.palaces[0], { scroll: false });
-    // 紫微重點：先給一頁看得懂的總結（命宮、身宮、四化、強弱宮、大限、今年），再點命盤看細節
+    // 紫微重點：先給一頁看得懂的總結（命宮、身宮、四化、強弱宮），再點命盤看細節
     const S = ziweiSummary(z);
     const TONE_CLS = { good: 'lv-high', mid: 'lv-flat', bad: 'lv-poor' };
     const TONE_WORD = { good: '順', mid: '平', bad: '辛苦' };
@@ -775,8 +775,10 @@ export function mountDestiny(root, ctx) {
       h('h3', { text: '十二宮：強項和要多花心力的地方' }),
       h('p', {}, h('b', { text: '強項：' }), h('span', { text: S.strong.length ? S.strong.join('、') : '沒有特別突出的宮，各方面平均' })),
       h('p', {}, h('b', { text: '要多花心力：' }), h('span', { text: S.weak.length ? S.weak.join('、') : '沒有特別弱的宮' })),
-      h('p', { class: 'muted small', text: '每一宮都看三方四正（本宮、對宮、兩個三合宮）的吉星、煞星和四化加總。' }),
-      h('h3', { text: '大限：十年一步的走勢' }),
+      h('p', { class: 'muted small', text: '每一宮都看三方四正（本宮、對宮、兩個三合宮）的吉星、煞星和四化加總。' }));
+    // 大限和今年流年自己一張（12/8 介面盤點：放在紫微重點裡一張 3.1 屏，「跳到」也找不到大限）
+    const decadesCard = h('section', { class: 'card', id: 'ziwei-decades' },
+      cardHead(h, 'calendar', S.year ? '大限與流年' : '大限', S.year ? '十年一步的走勢，和今年走到哪一宮' : '十年一步的走勢'),
       h('ol', { class: 'decades' }, S.decades.map((d) => h('li', { class: d.current ? 'now' : '' },
         h('div', { class: 'dc-head' }, h('b', { text: `${d.from}–${d.to} 歲` }), h('span', { text: `${d.palace}大限` }), d.current ? h('span', { class: 'badge', text: '現在' }) : null, h('span', { class: `ly-level ${TONE_CLS[d.tone]}`, text: TONE_WORD[d.tone] })),
         h('div', { class: 'muted small', text: d.focus })))),
@@ -798,7 +800,14 @@ export function mountDestiny(root, ctx) {
       name: p.self ? '你' : p.name, natalJi: jiOf(S.mutagens), yearJi: S.year ? jiOf(S.year.mutagens) : null, year: opts.today.y,
       summary: S, mingTone: sanFang(z, z.palaces.find((q) => q.name === '命宮')).tone, pattern: pats[0] || null,
     });
-    return [masterOf(zm), summaryCard, ziweiFlowCard(p, z, { today: opts.today, yearChart, F }), h(
+    // 命宮格局放在命盤後面自己一張（12/8 介面盤點：在命盤卡最底下，命盤卡 3.2 屏、「跳到」找不到）
+    const patternCard = h('section', { class: 'card', id: 'ziwei-pattern' },
+      cardHead(h, 'gem', '命宮格局', '命宮和三方四正的主星組合'),
+      pats.length
+        ? h('ul', { class: 'reasons' }, pats.map((x) => h('li', { class: PATTERN_TONE[x.tone] }, h('b', { text: `${x.name}：` }), h('span', { text: x.text }))))
+        : h('p', { text: '命宮沒有符合常見的特殊格局：照主星與三方四正的吉凶看即可，一般格局反而少大起大落。' }),
+      h('p', { class: 'hint', text: '格局取各派共通、條件明確的說法；同一張盤常同時有吉格和凶格，兩邊都要看。' }));
+    return [masterOf(zm), summaryCard, decadesCard, ziweiFlowCard(p, z, { today: opts.today, yearChart, F }), h(
       'section',
       { class: 'card' },
       h('h2', { text: `${p.name}的紫微命盤` }),
@@ -825,16 +834,9 @@ export function mountDestiny(root, ctx) {
       hs ? h('p', { class: 'small', text: `今年流年四化：${hs.yearlyMutagen.map((s, i) => `${s}化${'祿權科忌'[i]}`).join('、')}` }) : null,
       h('p', { class: 'hint', text: '點任一宮：下方放大顯示星曜解說，命盤上畫出它的三方四正。' }),
       detail,
-      h('h3', { text: '命宮格局' }),
-      (() => {
-        return pats.length
-          ? h('ul', { class: 'reasons' }, pats.map((x) => h('li', { class: PATTERN_TONE[x.tone] }, h('b', { text: `${x.name}：` }), h('span', { text: x.text }))))
-          : h('p', { text: '命宮沒有符合常見的特殊格局：照主星與三方四正的吉凶看即可，一般格局反而少大起大落。' });
-      })(),
-      h('p', { class: 'hint', text: '格局取各派共通、條件明確的說法；同一張盤常同時有吉格和凶格，兩邊都要看。' }),
       h('p', { class: 'hint', text: '排盤由 iztro 計算；星曜簡介為本 App 撰寫的一般性描述，僅供參考。' }),
       actions(p, 'ziwei', '紫微命盤', `命宮${z.soulBranch}・${z.fiveElementsClass}・命主${z.soul}`),
-    )];
+    ), patternCard];
   }
 
   // ── 紫微流月流日：今天／這個流月／今年三段，切換只重畫這張卡，不重排整張命盤
@@ -1422,6 +1424,9 @@ export function mountDestiny(root, ctx) {
     const nameInput = h('input', { type: 'text', maxlength: 6, value: p.fullName || (looksLikeName ? p.name : ''), 'aria-label': '姓名（含姓氏）', placeholder: '例如：王小明' });
     const surSel = h('select', { 'aria-label': '姓氏字數' }, h('option', { value: '0', text: '姓氏：自動判斷' }), h('option', { value: '1', text: '單姓（1 個字）' }), h('option', { value: '2', text: '複姓／雙姓（2 個字）' }));
     const out = h('div', {});
+    // 五格、三才、唸法的卡放在輸入卡外面（12/8 介面盤點：包在輸入卡裡面，一張 4.3 屏、「跳到」也看不到）；分數留在輸入卡。
+    // 外層要有 id：design-qa 只往上找 4 層組量測代號，沒有 id 時這裡的「名詞白話」和輸入卡的會組成同一個代號
+    const results = h('div', { id: 'name-results' });
     const overrides = {};
     const bz = B.buildBazi(input, opts);
     const bazi = bz.ok ? bz : null;
@@ -1438,9 +1443,12 @@ export function mountDestiny(root, ctx) {
           const box = h('input', { type: 'text', inputmode: 'numeric', maxlength: 2, 'aria-label': `「${ch}」的康熙筆畫`, placeholder: `「${ch}」幾畫`, onchange: (e) => { const n = parseInt(e.target.value, 10); if (n > 0) overrides[ch] = n; } });
           return h('div', { class: 'field' }, h('span', { class: 'field-label', text: `「${ch}」的康熙筆畫（可查教育部異體字字典）` }), box);
         }), h('button', { type: 'button', class: 'btn small', text: '用這些筆畫分析', onclick: analyze })) : null);
+        fill(results);
         return;
       }
-      fill(out, ...reveal(nameResult(p, r)));
+      const [score, ...rest] = nameResult(p, r);
+      fill(out, ...reveal([score]));
+      fill(results, ...reveal(rest));
     };
     const card = h(
       'section',
@@ -1564,7 +1572,7 @@ export function mountDestiny(root, ctx) {
       trialBox,
       h('p', { class: 'hint', text: '這裡的名字不會存檔、不會進紀錄，重新開啟 App 就清掉；分數不含八字，可以直接比較。' }),
     );
-    return [card, altCard, trialCard];
+    return [card, results, altCard, trialCard];
   }
 
   function nameResult(p, r) {
@@ -1577,7 +1585,7 @@ export function mountDestiny(root, ctx) {
       return h('li', {}, h('b', { text: `${k} ${g.value}${g.n81 !== g.value ? `（${g.n81}）` : ''}・${g.title}・${g.gradeText}` }), h('div', { class: 'muted small', text: `${g.scope}。${g.note}` }), h('div', { text: g.text }), g.disputed ? h('div', { class: 'muted small', text: '這個數各家書籍的吉凶說法不一，參考就好。' }) : null);
     }));
     return [
-      h('section', { class: 'card' },
+      h('div', { class: 'name-score' },
         h('div', { class: 'name-chars' }, chars),
         h('div', { class: 'score-hero' }, ring, h('ul', { class: 'reasons' }, r.summary.slice(0, 3).map((t) => h('li', { class: 'tone-info', text: t })))),
         gridCards),

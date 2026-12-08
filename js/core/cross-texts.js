@@ -15,6 +15,14 @@ export const TOPICS = [
   { id: 'change', label: '人生變動' },
 ];
 
+// 畫面上 9 個主題分三張卡、每張 3 個（12/8 介面盤點：一張 3.3 屏，「跳到」只看得到一個「9 個主題逐一看」）。
+// 標題寫死、不拿上面的 label 組：「整體狀態」放進標題太長
+export const TOPIC_GROUPS = [
+  { title: '整體・事業・財運', ids: ['overall', 'career', 'money'] },
+  { title: '感情・家庭・健康', ids: ['love', 'family', 'health'] },
+  { title: '交通・學業・人生變動', ids: ['travel', 'study', 'change'] },
+];
+
 export const PERIOD_TYPES = [
   { value: 'day', label: '一天' },
   { value: 'month', label: '一個月' },

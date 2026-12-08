@@ -278,10 +278,11 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
       h('ul', { class: 'reasons' }, r.rules.avoid.map((t) => h('li', { class: 'tone-bad', text: t }))),
       h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: '財位是窗戶、走道或廁所？看化解', onclick: () => gotoFix('wealth') })),
     ),
+    // 羅盤八宅和今年九宮飛星分成兩張（12/8 介面盤點：合在一起 4.2 屏，「跳到」只看得到「方位」，找不到今年的財位）
     h(
       'section',
-      { class: 'card' },
-      cardHead(h, 'compass', '方位', r.personal ? `你是${r.personal.name}（${r.personal.group}）・${r.year} 年九宮飛星` : `${r.year} 年九宮飛星`),
+      { class: 'card', id: 'fs-direction' },
+      cardHead(h, 'compass', '方位', r.personal ? `你是${r.personal.name}（${r.personal.group}）・羅盤與吉凶方` : '羅盤與手機指南針'),
       playWhenVisible(luopan(r.personal)),
       r.personal ? h('div', { class: 'lp-legend', 'aria-hidden': 'true' }, h('span', { class: 'good', text: '你的吉方' }), h('span', { class: 'bad', text: '你的凶方' })) : null,
       h('p', { class: 'muted small center', text: '羅盤北在上：外圈是二十四山，中圈是八個方位（有填性別會標出你的八宅吉凶），內圈是後天八卦。' }),
@@ -292,7 +293,11 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
       r.personal
         ? h('ul', { class: 'reasons' }, r.personal.stars.map((s) => h('li', { class: s.good ? 'tone-good' : 'tone-bad' }, h('b', { text: `${s.dir}・${s.key}（${s.star}${s.wx}）：` }), h('span', { text: `${s.use}。${s.tip}。${s.good ? `加強：${s.boost}。` : `改不了的話，化解：${s.cure}。`}` }))))
         : h('p', { class: 'muted', text: '個人吉方（八宅命卦）要看性別，到「我的」補上就會出現。' }),
-      h('h3', { text: `${r.year} 年的財位與煞位` }),
+    ),
+    h(
+      'section',
+      { class: 'card', id: 'fs-flying' },
+      cardHead(h, 'grid', `${r.year} 年的財位與煞位`, '九宮飛星：今年財星、五黃、太歲各在哪個方向'),
       playWhenVisible(h('div', { class: 'luoshu-wrap' }, h('div', { class: 'luoshu', role: 'group', 'aria-label': `${r.year} 年九宮飛星，上北下南` }, cells), flightPath())),
       h('p', { class: 'muted small center', text: `上北下南（和地圖一樣）。大字是 ${r.year} 年的星，小字是這個月（${r.month.from.m}/${r.month.from.d}–${r.month.to.m}/${r.month.to.d}）的星。金線是飛星的順序：從中宮出發，依洛書飛到西北、西、東北、南、北、西南、東、東南。` }),
       h('p', { class: 'muted small', text: fs.period.note }),

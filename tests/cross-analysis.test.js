@@ -10,6 +10,7 @@ import { personalDayNumber } from '../js/core/windfall.js';
 import { addDays, isoDate } from '../js/core/date.js';
 import { analyzePeriod, compareSystems, buildWarnings, srPlaceFor, TOPICS, PERIOD_TYPES, PERIOD_NOTE, CLASS_LABEL, RULES_TEXT } from '../js/core/cross-analysis.js';
 import { returnMoment } from '../js/core/solar-return.js';
+import { TOPIC_GROUPS } from '../js/core/cross-texts.js';
 import { wallFields } from '../js/core/tz.js';
 import { GOOD_SAY, BAD_SAY, GOOD_DO, BAD_DO, PARTIAL_NOTE, NONE_DO, FEW_NOTE, LIMITS } from '../js/core/cross-texts.js';
 
@@ -431,4 +432,10 @@ test('文字檢查：不出現定論、恐嚇、機率的字眼，也沒有斷�
     assert.doesNotMatch(t, /：[。；，、：]|（）|。。|，，|^[，。]/, `斷掉的句子：${t}`);
   }
   assert.equal(TOPICS.length, 9);
+});
+
+test('9 個主題分三張卡（12/8 拆大卡）：每個主題剛好分到一張、順序和原本一樣，以後多一個主題沒分組會在這裡紅', () => {
+  // 少分一個主題，那一列就從畫面上消失；分兩次會出現兩列
+  assert.deepEqual(TOPIC_GROUPS.flatMap((g) => g.ids), TOPICS.map((t) => t.id));
+  assert.deepEqual(TOPIC_GROUPS.map((g) => g.title), ['整體・事業・財運', '感情・家庭・健康', '交通・學業・人生變動']);
 });

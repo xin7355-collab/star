@@ -699,12 +699,12 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(dv.locator('ol.months > li')).toHaveCount(12);
   await tool.selectOption('ziwei');
   await expect(dv.locator('.ziwei-grid .palace')).toHaveCount(12);
-  // 紫微重點：命宮、身宮、生年四化（庚年：太陽祿、武曲權、太陰科、天同忌）、大限只有一步是「現在」
+  // 紫微重點：命宮、身宮、生年四化（庚年：太陽祿、武曲權、太陰科、天同忌）；大限另外一張，只有一步是「現在」
   const zs = dv.locator('section.card.feature', { hasText: '的紫微重點' });
   await expect(zs).toContainText('命宮天機、天梁');
   await expect(zs).toContainText('身宮在遷移宮');
   await expect(zs).toContainText('天同化忌在財帛');
-  await expect(zs.locator('ol.decades > li.now')).toHaveCount(1);
+  await expect(dv.locator('#ziwei-decades ol.decades > li.now')).toHaveCount(1);
   // 一打開就示範命宮的三方四正：連線、三個被照會的宮；命宮格局列出機月同梁
   await expect(dv.locator('.sf-lines polygon')).toHaveCount(1);
   await expect(dv.locator('.palace.sf-on')).toHaveCount(3);
@@ -3382,6 +3382,54 @@ test('拆大卡（12/8 介面盤點）：人生時間軸的接下來 12 個月�
   await expect(y2.locator(':scope > p').first()).toBeHidden();
   await y2.locator(':scope > summary').click();
   await expect(y2.locator(':scope > p').first()).toBeVisible();
+});
+
+test('拆大卡（12/8 介面盤點）：姓名、開運佈置的方位、紫微重點和命盤、交叉分析的 9 個主題拆成一個主題一張，每張都不超過 3 屏、拆出來的卡都在「跳到」裡', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-08T10:00:00+08:00'));
+  await seed(page);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  const chips = dv.locator('nav.jump .jump-chip');
+  // 以前（iPhone 13 大小）：姓名分析 4.3 屏（結果卡包在輸入卡裡）、方位 4.2、紫微重點 3.1、紫微命盤 3.2、9 個主題 3.3
+  const tall = () => dv.locator('.destiny-out section.card:not(.master)').evaluateAll((cs) => cs
+    .map((c) => [(c.querySelector('h2') || {}).textContent, Math.round((c.getBoundingClientRect().height / innerHeight) * 10) / 10])
+    .filter(([, n]) => n > 3));
+  // 姓名：分數留在輸入卡，五格、三才、唸法各自一張（以前包在輸入卡裡面，「跳到」看不到）
+  await tool.selectOption('name');
+  await expect(dv.locator('.name-chars .hz')).toHaveText(['王', '小', '明']);
+  expect(await tall()).toEqual([]);
+  await expect(dv.locator('section.card section.card')).toHaveCount(0);
+  await expect(chips).toContainText(['姓名分析', '五格白話', /^三才「/, '唸法與音律', '藝名、筆名', '匿名試算']);
+  // 改名字重新分析：結果卡整組換掉，不會多出一份
+  const nameBox = dv.getByRole('textbox', { name: '姓名（含姓氏）' });
+  await nameBox.fill('王大明');
+  await dv.getByRole('button', { name: '分析', exact: true }).click();
+  await expect(dv.locator('.name-chars .hz')).toHaveText(['王', '大', '明']);
+  await expect(dv.locator('section.card', { has: page.getByRole('heading', { name: '五格白話' }) })).toHaveCount(1);
+  // 開運佈置：方位拆成「方位」（羅盤、八宅）和「今年的財位與煞位」（九宮飛星）
+  await tool.selectOption('fengshui');
+  await expect(dv.locator('#fs-flying .luoshu .ls-cell')).toHaveCount(9);
+  await expect(dv.locator('#fs-direction')).toContainText('你的吉方與凶方（八宅）');
+  expect(await tall()).toEqual([]);
+  await expect(chips).toContainText(['方位', '2026 年的財位與煞位', '宅盤（玄空飛星）']);
+  // 紫微：大限和今年流年、命宮格局各自一張
+  await tool.selectOption('ziwei');
+  await expect(dv.locator('#ziwei-decades ol.decades > li.now')).toHaveCount(1);
+  await expect(dv.locator('#ziwei-decades')).toContainText('2026 年的紫微流年');
+  await expect(dv.locator('#ziwei-pattern ul.reasons li', { hasText: '機月同梁' })).toBeVisible();
+  expect(await tall()).toEqual([]);
+  await expect(chips).toContainText(['紫微重點', '大限與流年', '紫微流月流日', '紫微命盤', '命宮格局']);
+  // 交叉分析：9 個主題分三張；換「一個月」三張一起重畫，9 列都還在
+  await tool.selectOption('cross');
+  await expect(dv.locator('#cross-topics li.cross-row')).toHaveCount(9);
+  expect(await tall()).toEqual([]);
+  await expect(chips).toContainText(['整體・事業・財運', '感情・家庭・健康', '交通・學業・人生變動']);
+  await expect(dv.locator('#cross-topics-2 li.cross-row')).toHaveCount(3);
+  await dv.locator('#cross-intro').getByRole('radiogroup', { name: '看多長的一段' }).locator('label', { hasText: '一個月' }).click();
+  await expect(dv.locator('#cross-topics li.cross-row')).toHaveCount(9);
+  await expect(dv.locator('#cross-topics-2 li.cross-row')).toHaveCount(3);
 });
 
 test('內容安全政策：程式就算想把生日送到別的網站或執行字串程式，瀏覽器也會擋下（請求根本沒送出）', async ({ page }) => {

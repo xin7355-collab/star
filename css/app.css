@@ -489,6 +489,8 @@ details.maya-code[open] > summary::after { transform: rotate(45deg); }
 .point:last-child { border-bottom: 0; }
 
 /* ── 姓名 */
+/* 姓名的分數留在輸入卡裡（五格、三才、唸法另外成卡）：用一條線和上面的表單分開 */
+.name-score { margin-top: 14px; padding-top: 4px; border-top: 1px solid var(--line); }
 .name-chars { display: flex; justify-content: center; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
 .name-char {
   width: 76px; padding: 8px 4px; border-radius: 16px; text-align: center;
