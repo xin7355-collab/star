@@ -2429,7 +2429,8 @@ test('占卜：解惑（選困擾、起卦、命盤、好日子、具體做法�
   await expect(jv.locator('table.liuyao tr.yong .ly-sy')).toHaveText('世');
   await expect(jv.locator('table.liuyao .ly-line.moving')).toHaveCount(1);
   await expect(jv.getByText('應期：接下來 30 天比較可能有消息的日子')).toBeVisible();
-  await expect(jv.getByText('你的命盤怎麼看這件事')).toBeVisible();
+  // 找標題：結果頁最上面的「跳到」也有一顆同名的標籤
+  await expect(jv.getByRole('heading', { name: '你的命盤怎麼看這件事' })).toBeVisible();
   await expect(jv.getByText('接下來 30 天適合處理這件事的日子')).toBeVisible();
   await expect(jv.getByText(/1925 安心專線/)).toBeVisible();
   await expect(jv).not.toContainText('[object Object]');
