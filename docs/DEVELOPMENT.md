@@ -15,7 +15,7 @@
 | `npm run check` | 收尾檢查：品質底線沒被放寬（floor-guard，和 origin/main 比）＋效能預算（首次開啟下載量）＋單元測試、計算核心覆蓋率、測試數（門檻都在 `CONSTRAINTS.md`） | Node 22、git；先 `git fetch origin main` |
 | `npm run scan:code` | 程式碼弱點掃描（Semgrep；版本在 requirements-dev.txt、規則庫 commit 在 `scripts/code-scan.mjs`，第一次會用 git 抓規則到 `node_modules/.cache`） | `pip install -r requirements-dev.txt` |
 | `npm ci --ignore-scripts` | 安裝開發套件（版本固定在 package-lock.json） | 下面幾個指令都要先跑 |
-| `npm run test:e2e` | 手機尺寸端對端測試（Playwright，iPhone 13） | 加 `PW_WEBKIT=1` 另跑 WebKit |
+| `npm run test:e2e` | 手機尺寸端對端測試（Playwright，iPhone 13） | 加 `PW_WEBKIT=1` 另跑 WebKit（Safari 的引擎；先 `npx playwright install webkit`，雲端環境要允許 cdn.playwright.dev） |
 | `npm run qa:design` | design-qa 版面稽核：320／390／1440 與長內容的快照全部要 CLEAN（張數隨分頁增加，2026-12-07 是 179 張）；可操作的控制項量測代號重複也算失敗（量測程式只往上找 4 層 id，巢狀太深要替外層容器加 id）；`node scripts/design-qa.cjs selftest` 只跑它自己的自我測試 | Python 3 |
 | `npm run build` | 重新打包 `vendor/`（農曆、紫微、天文函式庫）與 `worker/dist/` | |
 | `node scripts/gen-preload.mjs` | 重新產生 `index.html` 的 modulepreload 清單 | |

@@ -5,7 +5,9 @@
 
 import { calibFromLandmarks } from '../core/palm.js';
 
-const BASE = new URL('../../vendor/mediapipe/', import.meta.url);
+// 相對於頁面，不相對於這個檔案：service worker 給的頁面裡程式網址帶版本（v/版本/js/…，見 sw.js），
+// 跟著程式走的話模型網址每版都不同，22MB 的快取每次換版都要重抓。用到時才算（測試環境沒有 document）。
+const mpBase = () => new URL('vendor/mediapipe/', document.baseURI);
 const FILES = { bundle: 'vision_bundle.mjs', loader: 'vision_wasm_internal.js', wasm: 'vision_wasm_internal.wasm', model: 'hand_landmarker.task' };
 // 伺服器沒給檔案大小時用來算進度（和 vendor/mediapipe 的檔案一致，tests/pwa.test.js 會檢查）
 export const SIZES = { wasm: 14603354, model: 7819105 };
@@ -67,16 +69,16 @@ export async function locateHand(canvas, { onProgress = () => {} } = {}) {
   try {
     // 依序下載（不同時開兩個大檔），進度合在一起算
     const tick = (base) => (n) => onProgress(`下載辨識模型 ${Math.min(99, Math.round(((base + n) / (SIZES.wasm + SIZES.model)) * 100))}%（第一次約 ${TOTAL_MB}MB，之後不用再下載）`);
-    const wasm = await fetchBytes(new URL(FILES.wasm, BASE), SIZES.wasm, tick(0));
-    const model = await fetchBytes(new URL(FILES.model, BASE), SIZES.model, tick(SIZES.wasm));
+    const wasm = await fetchBytes(new URL(FILES.wasm, mpBase()), SIZES.wasm, tick(0));
+    const model = await fetchBytes(new URL(FILES.model, mpBase()), SIZES.model, tick(SIZES.wasm));
     onProgress('辨識中…');
-    const { HandLandmarker } = await import(new URL(FILES.bundle, BASE).href);
+    const { HandLandmarker } = await import(new URL(FILES.bundle, mpBase()).href);
     // wasm 用自己下載好的那份（blob 網址），不要讓載入器再抓一次；型別給 application/wasm 才能邊下載邊編譯
     wasmUrl = URL.createObjectURL(new Blob([wasm], { type: 'application/wasm' }));
     // 模型的執行紀錄（GL 版本、XNNPACK…）會一直印在主控台：只留真正的錯誤
     self.Module = { print: () => {}, printErr: (t) => { if (/^(E\d|F\d|Error)/.test(String(t))) console.warn('[手部辨識]', t); } };
     landmarker = await HandLandmarker.createFromOptions(
-      { wasmLoaderPath: new URL(FILES.loader, BASE).href, wasmBinaryPath: wasmUrl },
+      { wasmLoaderPath: new URL(FILES.loader, mpBase()).href, wasmBinaryPath: wasmUrl },
       { baseOptions: { modelAssetBuffer: model, delegate: 'CPU' }, runningMode: 'IMAGE', numHands: 1, minHandDetectionConfidence: 0.3, minHandPresenceConfidence: 0.3 },
     );
     const res = landmarker.detect(canvas);

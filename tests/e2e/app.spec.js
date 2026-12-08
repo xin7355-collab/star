@@ -1935,15 +1935,29 @@ async function openControlled(page, url) {
   return v1;
 }
 
+/**
+ * 這一頁載入過的程式裡，網址沒帶 v/版本/ 的。iPhone 的 Safari 重新載入時，上一頁預先載入過的同網址程式會直接從記憶體拿、
+ * 不經過 service worker（2026-12-08 WebKit 實測），所以 service worker 給的頁面每個程式網址都要帶版本。
+ */
+async function unversionedScripts(page, ver) {
+  const urls = await page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name)
+    .filter((u) => /\.m?js$/.test(new URL(u).pathname) && !new URL(u).pathname.endsWith('/sw.js')));
+  expect(urls.length, '至少要載入 20 個程式才算有檢查到').toBeGreaterThan(20);
+  return urls.filter((u) => !new URL(u).pathname.includes(`/v/${ver}/`));
+}
+
 test('換版：新版 service worker 接手時，開著的舊頁面自動重新載入成新版，命盤不會混到兩版的檔案', async ({ page }) => {
   const dir = await siteCopy();
   const server = await startServer(dir);
   try {
     const v1 = await openControlled(page, server.url);
+    expect(await unversionedScripts(page, v1), '程式網址要帶這一版的資料夾').toEqual([]);
     await deployV2(dir, v1, { sw: true });
     // 瀏覽器自己發現 sw.js 變了（打開 App 時、或隔一段時間）：不經過 App 的版本檢查，新版直接接手這一頁
     await page.evaluate(() => { navigator.serviceWorker.getRegistration().then((r) => r.update()); });
     await expect(page.locator('#app-ver')).toHaveText(`星命玄境　版本 ${V2}`);
+    // 重新載入後的每個程式都是新版的網址：模組裡的相對 import 也要跟著帶版本（service worker 要用請求的網址回應）
+    expect(await unversionedScripts(page, V2), '重新載入後還有沒帶新版資料夾的程式').toEqual([]);
     await tab(page, 'destiny');
     await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toBeVisible();
     await expect(page.locator('#view-destiny')).not.toContainText(/計算失敗|載入失敗|App 剛更新/);

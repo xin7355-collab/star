@@ -40,6 +40,8 @@
   - 授權全部是 MIT 或 Apache-2.0，登記在 `NOTICE.md`。
 - **Service worker**（`sw.js`）：先用快取開（秒開、離線可用）。`ASSETS` 清單列出要快取的檔案，`VERSION` 改了就換新快取。
   每一版的快取裝好就不再改（不在背景更新），安裝時檢查 `js/version.js` 是同一版，避免新舊檔案混在一起。
+  service worker 回的 `index.html` 把程式網址改成 `v/版本/js/…`（再對應回快取裡的檔案）：iPhone 的 Safari 重新載入時，
+  上一頁預先載入過的同網址程式會直接從記憶體拿、不經過 service worker，網址帶版本才不會拿到上一版的。
   `js/ui/update.js` 在打開和切回 App 時比對 `version.json`，有新版就請 service worker 更新；新版接手（`controllerchange`）就重載一次。
   用到才載入的檔案還是對不上時，`js/ui/stale-module.js` 自動重載一次，再壞就請使用者把 App 滑掉重開。
 - **計算核心** `js/core/`：純函式，可以在 Node 直接測（單元測試覆蓋率約 99%）。畫面在 `js/views/`、共用元件在 `js/ui/`。

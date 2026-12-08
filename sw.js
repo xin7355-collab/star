@@ -2,11 +2,13 @@
 // 快取裝好就不再改：以前「回快取的同時在背景抓網站上的新檔寫回去」，網站換版後舊版快取混進新檔，
 // 開著的舊頁面載到新檔就壞（2026-12-08 使用者回報命盤顯示「Indirectly exported binding name … is not found」）。
 // 新版靠 sw.js 內容改變（VERSION）觸發安裝；接手後頁面會重新載入（js/ui/update.js）。
+// 每一版的程式網址都不同（v/版本/js/…，見 versionShell）：iPhone 的 Safari 重新載入時，上一頁預先載入（modulepreload）
+// 過的程式會直接從記憶體拿、不經過 service worker，新版接手、重新載入後同一頁仍有四十個舊檔（2026-12-08 用 WebKit 實測）。
 // 只處理同網域的 GET；AI Worker（跨網域）一律直接走網路，不快取。
 // 發佈新版時 VERSION 要跟 js/version.js 的 APP_VER、version.json 一致（tests/pwa.test.js 會檢查），
 // 舊快取會在新版啟用時清除。
 
-const VERSION = '2026.12.08-3';
+const VERSION = '2026.12.08-4';
 
 const ASSETS = [
   './',
@@ -213,6 +215,47 @@ const icsMissing = () => new Response(
   { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } },
 );
 
+// 帶版本的程式網址放在這個資料夾底下：網站上沒有這個資料夾，只有 service worker 認得（對應回快取裡的檔案）
+const VDIR = 'v/';
+
+/** 帶版本的網址 → 快取裡的真正路徑：/star/v/2026.12.08-4/js/app.js → /star/js/app.js；不是帶版本的網址就原樣回傳 */
+function realPath(pathname, scopePath) {
+  const prefix = `${scopePath}${VDIR}`;
+  if (!pathname.startsWith(prefix)) return pathname;
+  const rest = pathname.slice(prefix.length);
+  const slash = rest.indexOf('/');
+  return slash > 0 ? scopePath + rest.slice(slash + 1) : pathname;
+}
+
+/**
+ * 離線快取裡的 index.html，程式和樣式的網址前面加上這一版的資料夾（js/app.js → v/版本/js/app.js）。
+ * 模組裡的 import 都是相對路徑，會跟著進同一個資料夾，所以整頁的程式網址都帶版本，舊版的不可能被拿來用。
+ * 只改 service worker 回的這份：第一次打開（還沒有 service worker）用網站上的原檔、原本的網址。
+ */
+function versionShell(html, version) {
+  return html.replace(/(<(?:script|link)\b[^>]*?\s(?:src|href)=")((?:js|css|vendor)\/)/g, `$1${VDIR}${version}/$2`);
+}
+
+/** 回給瀏覽器的 index.html（帶版本的網址）。新建一個回應：快取裡的標頭可能寫著 gzip，內容其實已經解開了 */
+async function shellResponse(res) {
+  const html = versionShell(await res.text(), VERSION);
+  return new Response(html, { status: res.status, statusText: res.statusText, headers: { 'content-type': 'text/html; charset=utf-8' } });
+}
+const isHtml = (res) => (res.headers.get('content-type') || '').includes('text/html');
+
+/**
+ * 帶版本的請求，用「請求的網址」回應（新建一個回應，內容一樣）。瀏覽器照回應的網址算模組裡的相對 import：
+ * 直接回快取裡那份（網址是 js/app.js），app.js 的 import 就算回沒帶版本的舊網址，又拿到記憶體裡的舊檔
+ * （2026-12-08 WebKit 實測：只改 index.html 不夠，113 個程式裡還有 60 個是舊網址）。
+ */
+function asRequested(res) {
+  const headers = new Headers(res.headers);
+  // 內容已經解開了：留著 gzip、長度標頭，瀏覽器可能當成還沒解開
+  headers.delete('content-encoding');
+  headers.delete('content-length');
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
@@ -241,22 +284,28 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  const req = event.request;
-  if (req.method !== 'GET') return;
-  const url = new URL(req.url);
+  const asked = event.request;
+  if (asked.method !== 'GET') return;
+  const url = new URL(asked.url);
   if (url.origin !== self.location.origin) return;
-  if (NETWORK_ONLY.some((name) => url.pathname.endsWith(`/${name}`))) return;
-  if (url.pathname.includes(MP_DIR)) {
+  const path = realPath(url.pathname, new URL(self.registration.scope).pathname);
+  // 帶版本的網址改成真正的檔案網址再查快取、上網抓（網站上沒有 v/ 資料夾），回應時再換回請求的網址（asRequested）。
+  // 帶版本的只有程式和樣式，不會是頁面本身（navigate），所以換成一般請求沒關係。
+  const versioned = path !== url.pathname;
+  const req = versioned ? new Request(new URL(path + url.search, url.origin).href) : asked;
+  const reply = (res) => (versioned && res ? asRequested(res) : res);
+  if (NETWORK_ONLY.some((name) => path.endsWith(`/${name}`))) return;
+  if (path.includes(MP_DIR)) {
     event.respondWith(caches.open(MP_CACHE).then(async (cache) => {
       const hit = await cache.match(req, { ignoreSearch: true });
-      if (hit) return hit;
+      if (hit) return reply(hit);
       const res = await fetch(req); // guardrails: ignore（同網域靜態檔，失敗時頁面會說明並讓使用者手動點）
       if (res.ok && res.type === 'basic') cache.put(req, res.clone());
-      return res;
+      return reply(res);
     }));
     return;
   }
-  if (url.pathname.endsWith(ICS_PATH)) {
+  if (path.endsWith(ICS_PATH)) {
     event.respondWith(caches.open(ICS_CACHE).then((c) => c.match(req, { ignoreSearch: true })).then((res) => res || icsMissing()));
     return;
   }
@@ -266,15 +315,15 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.open(VERSION).then(async (cache) => {
       const cached = await cache.match(req, { ignoreSearch: true });
-      if (cached) return cached;
+      if (cached) return req.mode === 'navigate' && isHtml(cached) ? shellResponse(cached) : reply(cached);
       // 失敗不重試：離線時重試只會拖慢回應，下面改回離線說明
       const network = fetch(req) // guardrails: ignore（同網域靜態檔，快取優先，不需退避）
         .catch(() => null);
       const res = await network;
-      if (res) return res;
+      if (res) return reply(res);
       if (req.mode === 'navigate') {
         const shell = await cache.match('./index.html');
-        if (shell) return shell;
+        if (shell) return shellResponse(shell);
       }
       return new Response('離線中，且此檔案尚未快取。請連上網路後重新開啟。', {
         status: 503,
