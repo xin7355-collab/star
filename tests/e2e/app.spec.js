@@ -2160,6 +2160,16 @@ async function openControlled(page, url) {
 }
 
 /**
+ * 叫瀏覽器去檢查 sw.js（跟瀏覽器自己隔一段時間去檢查一樣），不等結果——換版成不成功看後面的檢查。
+ * 錯誤一定要接住：WebKit 是由頁面自己去抓 sw.js，新版接手後頁面會重新載入，還在路上的那次抓取被取消，
+ * 這個 promise 就以「Script …/sw.js load failed」失敗；沒接住會被當成 App 的執行期錯誤，測試偶發紅燈
+ * （2026-12-08 CI 與本機完整 E2E 各一次）。App 自己的檢查（update.js、app.js 的 register）本來就有接住。
+ */
+const nudgeUpdate = (page) => page.evaluate(() => {
+  navigator.serviceWorker.getRegistration().then((r) => r.update()).catch(() => { /* 頁面重新載入取消了這次抓取：見上面說明 */ });
+});
+
+/**
  * 這一頁載入過的程式裡，網址沒帶 v/版本/ 的。iPhone 的 Safari 重新載入時，上一頁預先載入過的同網址程式會直接從記憶體拿、
  * 不經過 service worker（2026-12-08 WebKit 實測），所以 service worker 給的頁面每個程式網址都要帶版本。
  */
@@ -2178,7 +2188,7 @@ test('換版：新版 service worker 接手時，開著的舊頁面自動重新�
     expect(await unversionedScripts(page, v1), '程式網址要帶這一版的資料夾').toEqual([]);
     await deployV2(dir, v1, { sw: true });
     // 瀏覽器自己發現 sw.js 變了（打開 App 時、或隔一段時間）：不經過 App 的版本檢查，新版直接接手這一頁
-    await page.evaluate(() => { navigator.serviceWorker.getRegistration().then((r) => r.update()); });
+    await nudgeUpdate(page);
     await expect(page.locator('#app-ver')).toHaveText(`星命玄境　版本 ${V2}`);
     // 重新載入後的每個程式都是新版的網址：模組裡的相對 import 也要跟著帶版本（service worker 要用請求的網址回應）
     expect(await unversionedScripts(page, V2), '重新載入後還有沒帶新版資料夾的程式').toEqual([]);
@@ -2244,7 +2254,7 @@ test('換版：網站部署到一半（sw.js 已是新版、version.js 還是舊
     await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toBeVisible();
     // 部署完成：這次裝得起來，接手後自動重新載入成新版
     await editSite(dir, 'js/version.js', (s) => `${s.replace(v1, V2)}\nexport const ONLY_IN_V2 = true;\n`);
-    await page.evaluate(() => { navigator.serviceWorker.getRegistration().then((r) => r.update()); });
+    await nudgeUpdate(page);
     await expect(page.locator('#app-ver')).toHaveText(`星命玄境　版本 ${V2}`);
     await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toBeVisible();
     await expect(page.locator('#view-destiny')).not.toContainText(/計算失敗|載入失敗|App 剛更新/);

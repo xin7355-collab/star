@@ -1253,7 +1253,6 @@ path.palm-line.pl-life, path.palm-line.pl-head, path.palm-line.pl-heart, path.pa
 .tz-card.tilting .tz-sheen { transition: none; }
 .tz-text h2 { margin: 0 0 6px; }
 
-/* 抽牌儀式（全螢幕）：洗牌 → 扇形攤開 → 挑牌 → 翻牌 */
 /* 擲銅錢的龜殼（全畫面）：殼在上、紅絨布桌面在下，銅錢從殼口灑到桌上。只動 transform／opacity */
 .cs { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: calc(12px + var(--safe-t)) 16px calc(16px + var(--safe-b)); overflow-x: hidden; overflow-y: auto; color: var(--text); background: radial-gradient(ellipse at 50% 30%, var(--rt-bg-1) 0%, var(--rt-bg-2) 55%, var(--bg) 100%); animation: fade 0.25s ease-out both; }
 .cs.closing { animation: rt-out 0.22s ease-in both; }
@@ -1293,6 +1292,8 @@ path.palm-line.pl-life, path.palm-line.pl-head, path.palm-line.pl-heart, path.pa
 .cs-which { color: var(--gold-2); font-size: 15px; }
 .cs-what { font-size: 16px; }
 .cs-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: auto; }
+
+/* 抽牌儀式（全螢幕）：洗牌 → 扇形攤開 → 挑牌 → 翻牌 */
 .rt { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: calc(12px + var(--safe-t)) 16px 0; overflow: hidden; color: var(--text); background: radial-gradient(ellipse at 50% 30%, var(--rt-bg-1) 0%, var(--rt-bg-2) 55%, var(--bg) 100%); animation: fade 0.25s ease-out both; }
 .rt.closing { animation: rt-out 0.22s ease-in both; }
 @keyframes rt-out { to { opacity: 0; } }
