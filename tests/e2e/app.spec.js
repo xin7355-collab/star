@@ -824,7 +824,7 @@ test('擇日排除歲破月破、農民曆吉神與胎神、八字記號、流�
   await expect(page.locator('#fs-fix details.fix', { hasText: '床的上方有橫樑' })).toBeVisible();
   // 八字：神煞、五行生剋圖；流年：干支各自對照喜用
   await page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' }).selectOption('bazi');
-  await expect(page.locator('#view-destiny').getByRole('heading', { name: /^神煞（天乙貴人、羊刃、飛刃、桃花、驛馬、災煞）$/ })).toBeVisible();
+  await expect(page.locator('#view-destiny #bazi-shensha .card-head .sub')).toHaveText('你的盤上有：天乙貴人、羊刃、飛刃、桃花、驛馬、災煞');
   await expect(page.locator('#view-destiny svg.wx-wheel')).toHaveAttribute('aria-label', /日主水.*喜用火、木/);
   await page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' }).selectOption('liunian');
   await expect(page.locator('#view-destiny .ln-head').first().locator('.badge', { hasText: '干喜・支喜' })).toBeVisible();
@@ -3244,7 +3244,7 @@ test('找東西更快：每頁的「跳到」標籤、往上滑才出現的回�
   await expect(dv.locator('#tool-grid')).not.toHaveAttribute('open', '');
   // 十神關係圖：中間是日主，五類字各有幾份、喜用還是忌神；圖的內容寫在 aria-label（讀螢幕軟體念得出來）
   await expect(dv.locator('#bazi-shishen svg.ssc')).toHaveAttribute('aria-label', /^十神關係圖：你的日主是壬水（身強）。生你的金是「印」（貴人、學習）1\.5 份，是忌神；.*你剋的火是「財」（錢、資源）0\.5 份，是喜用。$/);
-  await expect(dv.locator('nav.jump .jump-chip')).toHaveText(['老師怎麼看', '十神關係圖', '八字命盤']);
+  await expect(dv.locator('nav.jump .jump-chip')).toHaveText(['老師怎麼看', '十神關係圖', '八字命盤', '五行與喜用神', '格局', '神煞', '大運']);
   // 紫微：12 宮大字地圖（宮名＋管什麼），點「財帛」捲到下面的放大說明
   await dv.locator('#tool-grid > summary').click();
   await dv.locator('#tool-grid .tool-chip', { hasText: '紫微' }).click();
@@ -3322,6 +3322,33 @@ test('「跳到」補齊（12/8 介面盤點）：時運有跳到、不分期間
   await jj.locator('.jump-chip', { hasText: '具體怎麼做' }).click();
   await expect(page.locator('h2:focus')).toHaveText('具體怎麼做');
   await expect(jv.locator('h2', { hasText: '具體怎麼做' })).toBeInViewport();
+});
+
+test('拆大卡（12/8 介面盤點）：八字命盤以前一張 7 屏，拆成命盤、五行與喜用神、格局、神煞、大運，一個主題一張、都在「跳到」裡、都不超過 3 屏；大運不用點開', async ({ page }) => {
+  await seed(page);
+  await page.addInitScript(() => localStorage.setItem('star.v1.destinyTool', JSON.stringify('bazi')));
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  await expect(dv.locator('table.pillars')).toBeVisible();
+  // 量每張卡的高度（老師怎麼看另外處理：先給三行結論）；以前「我的八字命盤」一張 7.1 屏
+  const tall = await dv.locator('.destiny-out > section.card:not(.master)').evaluateAll((cs) => cs.map((c) => [(c.querySelector('h2') || {}).textContent, Math.round((c.getBoundingClientRect().height / innerHeight) * 10) / 10]));
+  expect(tall.filter(([, n]) => n > 3)).toEqual([]);
+  // 每張的內容放對地方：盤面和其他記號；「字面上缺土」和「缺的不一定要補」在同一張（不會只看到缺什麼就嚇到）、
+  // 喜用神和調候並列；格局的印章；神煞列在標題下；大運直接攤開
+  await expect(dv.locator('#bazi-chart')).toContainText(/空亡（日柱旬空）：寅卯/);
+  await expect(dv.locator('#bazi-chart').getByRole('button', { name: '存到紀錄' })).toBeVisible();
+  await expect(dv.locator('#bazi-yongshen')).toContainText('字面上缺：土');
+  await expect(dv.locator('#bazi-yongshen')).toContainText('字面上缺的五行不一定要補');
+  await expect(dv.locator('#bazi-yongshen').getByRole('heading', { name: /^調候用神：/ })).toBeVisible();
+  await expect(dv.locator('#bazi-geju .seal')).toHaveText('偏印格');
+  await expect(dv.locator('#bazi-shensha .card-head .sub')).toHaveText('你的盤上有：天乙貴人、羊刃、飛刃、桃花、驛馬、災煞');
+  await expect(dv.locator('#bazi-dayun details')).toHaveCount(0);
+  // 點「大運」：捲到大運那張、焦點在標題，目前這步運看得到
+  await dv.locator('nav.jump .jump-chip', { hasText: '大運' }).click();
+  await expect(page.locator('h2:focus')).toHaveText('大運');
+  await expect(dv.locator('#bazi-dayun h2')).toBeInViewport();
+  await expect(dv.locator('#bazi-dayun ol.dayun > li.current')).toBeVisible();
 });
 
 test('內容安全政策：程式就算想把生日送到別的網站或執行字串程式，瀏覽器也會擋下（請求根本沒送出）', async ({ page }) => {

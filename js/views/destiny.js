@@ -369,15 +369,32 @@ export function mountDestiny(root, ctx) {
       h('b', { text: `${b.wuxing.counts[w]}` }),
       h('span', { class: 'muted small', text: `含藏干 ${b.wuxing.withHidden[w]}` }),
     ));
-    const yunBlock = b.yun
-      ? h(
-        'details',
-        { class: 'more', open: true },
-        h('summary', { text: `大運（${b.yun.forward ? '順行' : '逆行'}，${b.yun.approx ? '約' : ''}${b.yun.start.years} 年 ${b.yun.start.months} 個月後起運）` }),
+    // 以前喜用、調候、格局、神煞、大運全擠在「八字命盤」一張卡（iPhone 上 7 屏，大運在最底下的摺疊裡）：
+    // 拆成一個主題一張、各有標題，「跳到」直接列得出來（12/8 介面盤點：超過 3 屏的大卡要拆）
+    const yunCard = h('section', { class: 'card', id: 'bazi-dayun' },
+      cardHead(h, 'calendar', '大運', b.yun ? `每 10 年換一步運；${b.yun.forward ? '順行' : '逆行'}，${b.yun.approx ? '約' : ''}${b.yun.start.years} 年 ${b.yun.start.months} 個月後起運` : '每 10 年換一步運'),
+      b.yun ? [
         h('ol', { class: 'dayun' }, b.yun.list.map((d) => h('li', { class: d.current ? 'current' : '' }, h('b', { text: d.ganzhi }), h('span', { text: ` ${d.startAge}–${d.endAge} 歲（虛歲，${d.startYear}–${d.endYear}）` }), h('span', { class: 'badge', text: d.shishen }), (() => { const t = ganzhiTone(b, d.ganzhi); return t ? h('span', { class: `badge ${t.gan === '忌' && t.zhi === '忌' ? 'danger' : 'alt'}`, text: `干${t.gan}・支${t.zhi}` }) : null; })(), d.current ? h('span', { class: 'badge alt', text: '目前' }) : null))),
         h('p', { class: 'hint', text: `歲數是傳統的虛歲（出生就算 1 歲，比實歲多 1）；起運是出生後實際經過的時間。${b.yun.approx ? '沒有出生時間，起運歲數可能差幾個月。' : ''}` }),
-      )
-      : h('p', { class: 'hint', text: '在「我的」幫這個人選性別，就能排大運。' });
+      ] : h('p', { class: 'hint', text: '在「我的」幫這個人選性別，就能排大運。' }));
+    // 「字面上缺土」和「缺的不一定要補」放同一張：分開的話，只看到缺什麼的人會以為要趕快補
+    const ysCard = h('section', { class: 'card', id: 'bazi-yongshen' },
+      cardHead(h, 'compass', '五行與喜用神', '字面上各有幾個，和真正對你有幫助的是哪個'),
+      h('h3', { text: '五行（八字字面）' }),
+      wxBars,
+      h('p', { text: b.wuxing.missing.length ? `字面上缺：${b.wuxing.missing.join('、')}` : '五行俱全' }),
+      ys ? h('h3', { text: `喜用神：${ys.primary}（${ys.roles.primary}），其次${ys.secondary}` }) : null,
+      ys ? playWhenVisible(wuxingWheel(ys, b.dayMaster.wx)) : null,
+      ys ? h('p', { class: 'muted small center', text: '外圈箭頭是相生、內圈的線是相剋；圈越大，這個五行在命盤裡的份量越重（月令加三倍）。綠底是喜用，紅底是忌神。' }) : null,
+      ys ? h('ul', { class: 'reasons' }, ys.reasons.map((t) => h('li', { class: 'tone-info', text: t }))) : null,
+      h('p', { class: 'hint', text: '字面上缺的五行不一定要補；喜用神看的是日主強弱（扶抑法），開運佈置、幸運色、姓名搭配都用這個結果。' }),
+      tiaohouBlock(tiaohou(b, ys)));
+    const gejuCard = g ? h('section', { class: 'card', id: 'bazi-geju' }, cardHead(h, 'gem', '格局', '一生的主軸、靠什麼成事'), gejuBlock(g)) : null;
+    const ss = shensha(b);
+    const shaCard = h('section', { class: 'card', id: 'bazi-shensha' },
+      cardHead(h, 'shield', '神煞', ss.length ? `你的盤上有：${ss.map((x) => x.name).join('、')}` : '盤上沒有常見的神煞'),
+      ss.length ? h('ul', { class: 'reasons' }, ss.map((x) => h('li', { class: SHA.has(x.name) ? 'tone-info' : 'tone-good' }, h('b', { text: `${x.name}（${shaWhere(x)}）：` }), h('span', { text: x.text })))) : null,
+      h('p', { class: 'hint', text: '神煞是輔助參考：天乙貴人、文昌看日干和年干（文昌兩種查法分開寫：子平看日干，《三命通會》以出生年的天干為主），羊刃、飛刃看日干，桃花、驛馬、華蓋、劫煞、災煞看年支和日支。羊刃、飛刃只論陽干（《三命通會・論陽刃》）。吉凶還是以日主強弱和喜用神為主，有吉神不代表都好、有凶神也不代表都壞。' }));
     const gz = cols.filter(Boolean).map((c) => c.gan + c.zhi).join(' ');
     // 十神關係圖：老師解盤講的「財、官、印、食傷、比劫」是哪一類字，一張圖看懂（使用者回饋：財星、喜用看字不懂）
     const ssc = shishenChart(b);
@@ -387,7 +404,7 @@ export function mountDestiny(root, ctx) {
       h('p', { class: 'muted small', text: '綠框是喜用（這一類多一點對你有幫助），紅框是忌神（太多反而是負擔）；「有幾份」是八字裡這一類字的數量，天干算 1、藏干算 0.5。' })) : null;
     return [bm ? masterOf(bm) : null, sscCard, h(
       'section',
-      { class: 'card' },
+      { class: 'card', id: 'bazi-chart' },
       h('h2', { text: `${p.name}的八字命盤` }),
       b.clockText ? h('p', { class: 'muted small', text: `排盤時間：${b.clockText}${opts.solarTime === 'true' ? '（真太陽時）' : '（標準時間）'}` }) : null,
       // 會讓柱子不同的提醒（交界、交節氣）用醒目的樣式放在盤面上方；一般說明維持小字
@@ -400,33 +417,14 @@ export function mountDestiny(root, ctx) {
       h('h3', { text: `十神分布：${dom.group}最多` }),
       h('p', { text: SHISHEN_GROUPS[dom.group].text }),
       h('p', { class: 'muted small', text: `天干算 1、藏干算 0.5：${Object.entries(dom.score).map(([k, v]) => `${k} ${v}`).join('、')}。` }),
-      h('h3', { text: '五行（八字字面）' }),
-      wxBars,
-      h('p', { text: b.wuxing.missing.length ? `字面上缺：${b.wuxing.missing.join('、')}` : '五行俱全' }),
-      ys ? h('h3', { text: `喜用神：${ys.primary}（${ys.roles.primary}），其次${ys.secondary}` }) : null,
-      ys ? playWhenVisible(wuxingWheel(ys, b.dayMaster.wx)) : null,
-      ys ? h('p', { class: 'muted small center', text: '外圈箭頭是相生、內圈的線是相剋；圈越大，這個五行在命盤裡的份量越重（月令加三倍）。綠底是喜用，紅底是忌神。' }) : null,
-      ys ? h('ul', { class: 'reasons' }, ys.reasons.map((t) => h('li', { class: 'tone-info', text: t }))) : null,
-      h('p', { class: 'hint', text: '字面上缺的五行不一定要補；喜用神看的是日主強弱（扶抑法），開運佈置、幸運色、姓名搭配都用這個結果。' }),
-      tiaohouBlock(tiaohou(b, ys)),
-      gejuBlock(g),
       h('h3', { text: '命盤上的其他記號' }),
       h('ul', { class: 'plain' },
         h('li', { text: `空亡（日柱旬空）：${b.extra.kong}${b.extra.kongPillars.length ? `，落在${b.extra.kongPillars.join('、')}：這一柱代表的人事力量比較虛，常是「看得到、抓不牢」` : '，其他柱沒有落空'}。` }),
         h('li', { text: `胎元：${b.extra.taiYuan}（受孕的月份，傳統用來看先天體質與根基）` }),
         b.extra.mingGong ? h('li', { text: `命宮：${b.extra.mingGong}（先天的格局與一生的主軸）・身宮：${b.extra.shenGong}（後天努力的方向）` }) : h('li', { class: 'muted', text: '命宮、身宮需要出生時間。' }),
         h('li', { text: `十二長生：日主在四柱地支的狀態，長生、臨官、帝旺代表有力，衰、病、死、墓、絕代表較弱。` })),
-      (() => {
-        const ss = shensha(b);
-        return [
-          h('h3', { text: `神煞（${ss.length ? ss.map((x) => x.name).join('、') : '沒有常見的神煞'}）` }),
-          ss.length ? h('ul', { class: 'reasons' }, ss.map((x) => h('li', { class: SHA.has(x.name) ? 'tone-info' : 'tone-good' }, h('b', { text: `${x.name}（${shaWhere(x)}）：` }), h('span', { text: x.text })))) : null,
-          h('p', { class: 'hint', text: '神煞是輔助參考：天乙貴人、文昌看日干和年干（文昌兩種查法分開寫：子平看日干，《三命通會》以出生年的天干為主），羊刃、飛刃看日干，桃花、驛馬、華蓋、劫煞、災煞看年支和日支。羊刃、飛刃只論陽干（《三命通會・論陽刃》）。吉凶還是以日主強弱和喜用神為主，有吉神不代表都好、有凶神也不代表都壞。' }),
-        ];
-      })(),
-      yunBlock,
       actions(p, 'bazi', '八字命盤', `${gz}；日主${b.dayMaster.gan}${b.dayMaster.wx}`, { title: `${p.name}的八字`, subtitle: b.clockText || '未填時間', private: ['subtitle'], lines: [gz, `日主 ${b.dayMaster.gan}${b.dayMaster.wx}`, b.wuxing.missing.length ? `缺 ${b.wuxing.missing.join('、')}` : '五行俱全'] }),
-    )];
+    ), ysCard, gejuCard, shaCard, yunCard];
   }
 
   /** master-texts 的結果 → 「老師怎麼看」卡片（搭配工具的按鈕切到命盤的其他工具或其他分頁） */
