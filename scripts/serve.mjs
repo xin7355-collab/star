@@ -1,12 +1,13 @@
 // 本機預覽／測試用的靜態伺服器（不需安裝套件）：gzip 壓縮、正確的 MIME，接近 GitHub Pages 的行為。
-// 用法：node scripts/serve.mjs [port]（預設 4173；0 = 自動挑），開 http://127.0.0.1:4173/
+// 用法：node scripts/serve.mjs [port] [網站資料夾]（預設 4173；0 = 自動挑），開 http://127.0.0.1:4173/
+// 網站資料夾預設是這個 repo；E2E 的更新測試另外複製一份到暫存資料夾，改成新版再看手機上怎麼換版。
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
-import { extname, join, normalize, sep } from 'node:path';
+import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const ROOT = process.argv[3] ? `${resolve(process.argv[3])}${sep}` : fileURLToPath(new URL('..', import.meta.url));
 const PORT = Number(process.argv[2] || process.env.PORT || 4173);
 const TYPES = {
   '.html': 'text/html; charset=utf-8',

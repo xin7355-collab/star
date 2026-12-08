@@ -17,6 +17,7 @@ import { jumpNav } from '../ui/jump-nav.js';
 import { GUESS_BY } from '../core/hour-windows.js';
 import { baziMaster, ziweiMaster, yearMaster, numerologyMaster } from '../core/master-texts.js';
 import { MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS } from '../core/schools.js';
+import { failureText, STALE_TEXT } from '../ui/stale-module.js';
 
 // 匿名試算的名字：只放在這次開著的 App 記憶體裡，不存檔、不進紀錄，換人也保留（不屬於任何人）；重開 App 就清掉
 const trial = { names: [], bazi: false };
@@ -259,7 +260,10 @@ export function mountDestiny(root, ctx) {
         }
       })
       .catch((err) => {
-        if (my === token) fill(out, warnCard(`計算失敗：${err && err.message ? err.message : '請確認網路後重新開啟 App'}`));
+        // 新舊版檔案混在一起（換版到一半）：先自動重新載入一次；以前直接把瀏覽器的英文錯誤印給使用者看
+        // 下載不到程式時顯示網路說明，不印瀏覽器的英文錯誤
+        const text = failureText(err, `計算失敗：${err && err.message ? err.message : '請確認網路後重新開啟 App'}`, { net: STALE_TEXT.fetch });
+        if (my === token && text) fill(out, warnCard(text));
       });
   }
 

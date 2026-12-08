@@ -14,6 +14,7 @@ import { ringTo } from '../ui/motion.js';
 import { hourTimeline, timelineList, heatGrid } from '../ui/widgets.js';
 import { masterCard } from '../ui/master.js';
 import { periodMaster, FIXED_DATE_FIX } from '../core/master-texts.js';
+import { failureText } from '../ui/stale-module.js';
 
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 const TRANSIT_TONE = { good: 'tone-good', care: 'tone-bad', mid: 'tone-info' };
@@ -223,10 +224,11 @@ export function mountFortune(root, ctx) {
             h('p', { class: 'hint', text: r.basis }),
             h('p', { class: 'hint', text: '三分相、六分相比較順；四分相、對分相比較有壓力；合相看是哪顆行星。土星、天王星、海王星、冥王星走得慢，一個相位會持續好幾個月，影響比較大；太陽、水星、金星、火星只有幾天。僅供參考。' })),
         );
-      }, () => {
-        // 下載不到程式（離線又還沒快取到）：這種才請使用者檢查網路
+      }, (err) => {
+        // 下載不到程式（離線又還沒快取到）：這種才請使用者檢查網路；新舊版檔案混在一起則先自動重新載入一次
         if (token !== renderToken) return;
-        fill(body, h('p', { class: 'warn', text: '行運元件載入失敗，請確認網路後重新開啟 App。' }));
+        const text = failureText(err, '行運元件載入失敗，請確認網路後重新開啟 App。');
+        if (text) fill(body, h('p', { class: 'warn', text }));
       })
       .catch((err) => {
         // 程式已經載到、算到一半出錯：是程式的問題，叫人檢查網路只會白忙；照實寫出錯誤，其他卡片不受影響

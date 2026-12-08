@@ -10,7 +10,8 @@ import { anonymizeSpec, namesOf } from './core/privacy.js';
 import * as store from './ui/records-store.js';
 import { mountMe } from './views/me.js';
 import { mountToday } from './views/today.js';
-import { startUpdateWatcher } from './ui/update.js';
+import { startUpdateWatcher, watchControllerChange } from './ui/update.js';
+import { failureText, staleKind } from './ui/stale-module.js';
 import { APP_VER } from './version.js';
 import { enterView, applyMotion } from './ui/motion.js';
 import { zoneToday, DEFAULT_TZ } from './core/tz.js';
@@ -153,9 +154,11 @@ async function ensureMounted(view) {
       const mount = await LAZY[view]();
       clear(el);
       viewApis[view] = mount(el, ctx) || {};
-    } catch {
+    } catch (err) {
       mounted.delete(view);
-      el.textContent = '載入失敗，請確認網路後重新開啟 App。';
+      // 新舊版檔案混在一起（換版到一半）：先自動重新載入一次；真的下載不到才請人檢查網路
+      const text = failureText(err, '載入失敗，請確認網路後重新開啟 App。');
+      if (text) el.textContent = text;
     }
   }
   return viewApis[view];
@@ -286,8 +289,19 @@ viewApis.today = mountToday($('#view-today'), ctx);
 const lastView = load('view');
 go(state.people.length ? (VIEWS.includes(lastView) && lastView !== 'me' ? lastView : 'today') : 'me');
 
+// 各分頁裡沒有自己接錯誤的延後載入（import()）：新舊版檔案混在一起時一樣先自動重新載入一次，不讓畫面卡在載入中
+window.addEventListener('unhandledrejection', (e) => {
+  // 只管新舊版混在一起；下載不到（多半是沒網路）重載也沒用，照瀏覽器原本的處理
+  if (staleKind(e.reason) !== 'link') return;
+  e.preventDefault();
+  const text = failureText(e.reason, null);
+  if (text) toast(text);
+});
+
 // 離線快取（只在 https 或 localhost 註冊）＋偵測新版自動更新
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  // 新版 service worker 接手就重新載入：開 App 就掛上（瀏覽器自己檢查到新版也會接手，不會經過下面的版本檢查）
+  watchControllerChange();
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
     startUpdateWatcher({ onUpdating: () => toast('發現新版本，更新中…') });

@@ -1,6 +1,8 @@
 // 手機尺寸端對端測試：真的打開網頁、點按鈕，確認功能、隱私（不上傳）、離線與版面。
 import { spawn } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import { QUESTIONS, scoreQuiz, itemsOf } from '../../js/core/quiz.js';
@@ -79,9 +81,9 @@ test.afterEach(() => {
   expect(errors, `不應有執行期錯誤；失敗的請求：${failedRequests.join('、') || '無'}`).toEqual([]);
 });
 
-/** 另開一個本機伺服器（系統自動挑連接埠）；stop() 之後網站就連不上，跟手機沒訊號一樣 */
-async function startServer() {
-  const proc = spawn(process.execPath, [SERVE, '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
+/** 另開一個本機伺服器（系統自動挑連接埠）；stop() 之後網站就連不上，跟手機沒訊號一樣。root：網站資料夾（預設這個 repo） */
+async function startServer(root) {
+  const proc = spawn(process.execPath, [SERVE, '0', ...(root ? [root] : [])], { stdio: ['ignore', 'pipe', 'inherit'] });
   const url = await new Promise((resolve, reject) => {
     proc.stdout.on('data', (d) => {
       const m = String(d).match(/http:\/\/127\.0\.0\.1:\d+\//);
@@ -1728,6 +1730,23 @@ test.describe('我的行運出錯時說得出原因（攔截行運程式）', ()
     // 下載失敗是這個測試故意造成的
     errors = errors.filter((e) => !/Failed to load resource|natal-transits\.js|dynamically imported module/i.test(e));
   });
+
+  test('命盤下載不到計算程式：請人檢查網路、不印瀏覽器的英文錯誤，也不自動重新載入（重載也下載不到，還會洗掉正在看的東西）', async ({ page }) => {
+    await seed(page);
+    await page.addInitScript(() => localStorage.setItem('star.v1.destinyTool', JSON.stringify('chenggu')));
+    await page.route('**/js/core/chenggu.js', (route) => route.abort());
+    let loads = 0;
+    page.on('load', () => { loads += 1; });
+    await page.goto('/');
+    await tab(page, 'destiny');
+    const out = page.locator('#view-destiny .destiny-out');
+    await expect(out).toContainText('有檔案下載不到，請確認網路後重新開啟 App。');
+    await expect(out).not.toContainText(/計算失敗|fetch|module|import/i);
+    await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toBeVisible();
+    expect(loads, '不自動重新載入').toBe(1);
+    // 下載失敗是這個測試故意造成的
+    errors = errors.filter((e) => !/Failed to load resource|chenggu\.js|dynamically imported module/i.test(e));
+  });
 });
 
 test('備份：匯出 → 清除 → 匯入，名單與紀錄都還原', async ({ page }) => {
@@ -1808,6 +1827,161 @@ test('離線：載入過一次後，連不上網站也能開啟並計算', async
   await expect(page.locator('.grids .grid-cell')).toHaveCount(5);
   // 檢查新版的 version.json 刻意不快取：連不上時瀏覽器會記一筆載入失敗，App 照常使用、不提示
   errors = errors.filter((e) => !/version\.json/.test(e));
+});
+
+// ── 換版（2026-12-08 使用者回報：每次更新後，命盤顯示「Indirectly exported binding name 'PILLAR_THEME' is not found」，
+// 頁底版本還是舊的）。原因：新版 service worker 接手了開著的舊頁面卻沒有重新載入，舊頁面之後才載入的檔案是新版，
+// 對上記憶體裡一開始就載入的舊版檔案就壞了；而且舊寫法會在背景把網站上的新檔寫進舊版的快取，同一版的快取也混到新檔。
+// 下面把網站複製一份到暫存資料夾，改出「新版」，看手機上的頁面怎麼換版。
+const SITE = fileURLToPath(new URL('../../', import.meta.url));
+const V2 = '2099.01.01-1';
+/** 網站複製一份（不含 22MB 的掌紋辨識模型，換版測試用不到） */
+async function siteCopy() {
+  const dir = await mkdtemp(join(tmpdir(), 'star-site-'));
+  for (const f of ['index.html', 'sw.js', 'version.json', 'manifest.webmanifest']) await cp(join(SITE, f), join(dir, f));
+  for (const d of ['css', 'js', 'icons']) await cp(join(SITE, d), join(dir, d), { recursive: true });
+  await cp(join(SITE, 'vendor'), join(dir, 'vendor'), { recursive: true, filter: (src) => !src.includes(`${sep}mediapipe`) });
+  return dir;
+}
+const editSite = async (dir, file, fn) => writeFile(join(dir, file), fn(await readFile(join(dir, file), 'utf8')));
+/** 「新版」的命盤（用到才載入）要用到新版 version.js（一開始就載入）才有的東西：舊頁面載到新版命盤就會出錯，和使用者遇到的一樣 */
+async function deployV2(dir, v1, { sw, versionJs = true }) {
+  if (versionJs) await editSite(dir, 'js/version.js', (s) => `${s.replace(v1, V2)}\nexport const ONLY_IN_V2 = true;\n`);
+  await editSite(dir, 'js/views/destiny.js', (s) => `${s}\nexport { ONLY_IN_V2 } from '../version.js';\n`);
+  await editSite(dir, 'version.json', (s) => s.replace(v1, V2));
+  if (sw) await editSite(dir, 'sw.js', (s) => s.replace(`const VERSION = '${v1}'`, `const VERSION = '${V2}'`));
+}
+/** 打開網站並等 service worker 接手這一頁（跟手機上第二次打開一樣：檔案都從快取來），回傳目前的版本 */
+async function openControlled(page, url) {
+  await seed(page);
+  await page.goto(url);
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  const v1 = (await page.locator('#app-ver').textContent()).replace('星命玄境　版本 ', '');
+  expect(v1).not.toBe(V2);
+  return v1;
+}
+
+test('換版：新版 service worker 接手時，開著的舊頁面自動重新載入成新版，命盤不會混到兩版的檔案', async ({ page }) => {
+  const dir = await siteCopy();
+  const server = await startServer(dir);
+  try {
+    const v1 = await openControlled(page, server.url);
+    await deployV2(dir, v1, { sw: true });
+    // 瀏覽器自己發現 sw.js 變了（打開 App 時、或隔一段時間）：不經過 App 的版本檢查，新版直接接手這一頁
+    await page.evaluate(() => { navigator.serviceWorker.getRegistration().then((r) => r.update()); });
+    await expect(page.locator('#app-ver')).toHaveText(`星命玄境　版本 ${V2}`);
+    await tab(page, 'destiny');
+    await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toBeVisible();
+    await expect(page.locator('#view-destiny')).not.toContainText(/計算失敗|載入失敗|App 剛更新/);
+  } finally {
+    await server.stop();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('換版：service worker 還沒換版前，網站上的新檔案不會混進舊版的快取（同一頁的檔案永遠是同一版）', async ({ page }) => {
+  const dir = await siteCopy();
+  const server = await startServer(dir);
+  try {
+    const v1 = await openControlled(page, server.url);
+    // 網站上已經是新版的檔案，sw.js 卻還沒換（部署到一半、或瀏覽器還沒檢查到）
+    await deployV2(dir, v1, { sw: false });
+    await editSite(dir, 'version.json', (s) => s.replace(V2, v1)); // 不讓 App 的版本檢查先去更新，只看快取本身
+    await page.reload();
+    await expect(page.locator('#today-hero')).toBeVisible();
+    // 舊寫法：回快取裡的檔案，同時在背景抓網站上的新檔寫回同一個快取。給它 2 秒，寫進去了就提早結束
+    const polluted = await page.evaluate(async ([ver, next]) => {
+      for (let i = 0; i < 20; i += 1) {
+        const text = await caches.open(ver).then((c) => c.match('./js/version.js')).then((r) => r.text());
+        if (text.includes(next)) return true;
+        await new Promise((r) => { setTimeout(r, 100); });
+      }
+      return false;
+    }, [v1, V2]);
+    expect(polluted, '舊版的快取被寫進新版的 version.js').toBe(false);
+    await page.reload();
+    await expect(page.locator('#app-ver')).toHaveText(`星命玄境　版本 ${v1}`);
+    await tab(page, 'destiny');
+    await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toBeVisible();
+  } finally {
+    await server.stop();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('換版：網站部署到一半（sw.js 已是新版、version.js 還是舊的）不安裝半新半舊的版本；部署完成後才換版', async ({ page }) => {
+  const dir = await siteCopy();
+  const server = await startServer(dir);
+  /** 請瀏覽器檢查 sw.js，等新版安裝出結果：activated（換版了）、redundant（安裝失敗、留在舊版） */
+  const update = () => page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.getRegistration();
+    await reg.update(); // 抓到新的 sw.js 就算成功；安裝失敗是之後的事，看下面的 state
+    const w = reg.installing || reg.waiting;
+    if (!w) return 'none';
+    const done = () => w.state === 'redundant' || w.state === 'activated';
+    if (done()) return w.state;
+    return new Promise((r) => { w.addEventListener('statechange', () => { if (done()) r(w.state); }); });
+  });
+  try {
+    const v1 = await openControlled(page, server.url);
+    await deployV2(dir, v1, { sw: true, versionJs: false });
+    expect(await update()).toBe('redundant');
+    expect(await page.evaluate(() => caches.keys())).not.toContain(V2);
+    await expect(page.locator('#app-ver')).toHaveText(`星命玄境　版本 ${v1}`);
+    await tab(page, 'destiny');
+    await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toBeVisible();
+    // 部署完成：這次裝得起來，接手後自動重新載入成新版
+    await editSite(dir, 'js/version.js', (s) => `${s.replace(v1, V2)}\nexport const ONLY_IN_V2 = true;\n`);
+    await page.evaluate(() => { navigator.serviceWorker.getRegistration().then((r) => r.update()); });
+    await expect(page.locator('#app-ver')).toHaveText(`星命玄境　版本 ${V2}`);
+    await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toBeVisible();
+    await expect(page.locator('#view-destiny')).not.toContainText(/計算失敗|載入失敗|App 剛更新/);
+  } finally {
+    await server.stop();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('換版：手機上的檔案已經新舊混在一起時，不顯示看不懂的錯誤——自動重新載入一次；還是不行就請使用者把 App 滑掉重開', async ({ page }) => {
+  await seed(page);
+  await page.goto('/');
+  await page.waitForFunction(() => !!(navigator.serviceWorker && navigator.serviceWorker.controller), null, { timeout: 30_000 });
+  const ver = (await page.locator('#app-ver').textContent()).replace('星命玄境　版本 ', '');
+  // 快取裡的命盤換成「新版」：用到這一頁記憶體裡的 version.js 沒有的東西（Safari 會說 Indirectly exported binding name … is not found）
+  const destinySrc = await page.evaluate(async (v) => {
+    const cache = await caches.open(v);
+    const text = await (await cache.match('./js/views/destiny.js')).text();
+    await cache.put('./js/views/destiny.js', new Response(`${text}\nexport { ONLY_IN_V2 } from '../version.js';\n`, { headers: { 'content-type': 'text/javascript; charset=utf-8' } }));
+    return text;
+  }, ver);
+  let loads = 0;
+  page.on('load', () => { loads += 1; });
+  await tab(page, 'destiny');
+  const view = page.locator('#view-destiny');
+  await expect(view).toContainText('App 剛更新');
+  await expect(view).toContainText('從多工畫面往上滑掉');
+  expect(loads, '自動重新載入一次，不會一直重載').toBe(1);
+  await expect(view).not.toContainText(/binding|export named|請確認網路/);
+
+  // 使用者截圖的那一條路：命盤本身載入了，「綜合解讀」排盤時才載入的 synthesis-texts.js 是新版，
+  // 要從記憶體裡的舊版 warning-texts.js 拿它沒有的東西。以前畫面顯示「計算失敗：Indirectly exported binding name …」
+  await page.evaluate(async ([v, orig]) => {
+    const js = { headers: { 'content-type': 'text/javascript; charset=utf-8' } };
+    const cache = await caches.open(v);
+    await cache.put('./js/views/destiny.js', new Response(orig, js));
+    const text = await (await cache.match('./js/core/synthesis-texts.js')).text();
+    await cache.put('./js/core/synthesis-texts.js', new Response(`${text}\nexport { ONLY_IN_V2 } from './warning-texts.js';\n`, js));
+    localStorage.setItem('star.v1.destinyTool', JSON.stringify('reading'));
+    sessionStorage.setItem('star.staleReloadAt', '0'); // 當作已經過了 5 分鐘：可以再自動重載一次
+  }, [ver, destinySrc]);
+  await page.reload();
+  // 命盤本身載入成功（工具選單在），失敗的是排盤那一步：換成說明，不再顯示「計算失敗：」加英文
+  await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toBeVisible();
+  await expect(view.locator('.destiny-out')).toContainText('App 剛更新');
+  expect(loads, '手動開一次＋自動重新載入一次').toBe(3);
+  await expect(view).not.toContainText(/計算失敗|binding|export named/);
 });
 
 // iPhone 主畫面的圖示和名稱是加入當下的快照、頁首只寫分頁名：沒有這行，使用者在 App 裡無從確認新版到了沒

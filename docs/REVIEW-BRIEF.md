@@ -39,7 +39,9 @@
   - MediaPipe tasks-vision 1.2.2：掌紋找手，按了才下載，已關掉它的使用量回報。
   - 授權全部是 MIT 或 Apache-2.0，登記在 `NOTICE.md`。
 - **Service worker**（`sw.js`）：先用快取開（秒開、離線可用）。`ASSETS` 清單列出要快取的檔案，`VERSION` 改了就換新快取。
-  `js/ui/update.js` 在打開和切回 App 時比對 `version.json`，有新版就更新並重載一次。
+  每一版的快取裝好就不再改（不在背景更新），安裝時檢查 `js/version.js` 是同一版，避免新舊檔案混在一起。
+  `js/ui/update.js` 在打開和切回 App 時比對 `version.json`，有新版就請 service worker 更新；新版接手（`controllerchange`）就重載一次。
+  用到才載入的檔案還是對不上時，`js/ui/stale-module.js` 自動重載一次，再壞就請使用者把 App 滑掉重開。
 - **計算核心** `js/core/`：純函式，可以在 Node 直接測（單元測試覆蓋率約 99%）。畫面在 `js/views/`、共用元件在 `js/ui/`。
 - 簡體字一律經 `js/core/zh.js` 轉成台灣繁中。
 

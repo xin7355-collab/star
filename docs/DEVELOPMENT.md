@@ -33,6 +33,10 @@
 - 新增前端檔案（`js/`、`css/`、`vendor/`）要加進 `sw.js` 的 `ASSETS`，否則離線打不開（`tests/pwa.test.js` 會擋）。
 - 每次改前端都把 `js/version.js`、`version.json`、`sw.js` 的版本號一起改（測試檢查三者一致）；
   手機上的舊頁面看到新版本號會自動更新。
+  - 版本號沒改就不會換快取：service worker 的快取裝好就不再改（不在背景更新），改了檔案沒改版本號，手機上永遠是舊檔。
+  - 新版接手時，開著的舊頁面記憶體裡還是舊檔：一開始就載入的模組改了 export（改名、搬檔），舊頁面延後載入的新檔就會對不上。
+    `js/ui/update.js` 會在接手時重載、`js/ui/stale-module.js` 會自動恢復，但改 export 時還是先想一下舊頁面會不會載到新檔。
+  - `js/ui/stale-module.js` 不能 import 任何檔案（測試會擋）：換版途中舊頁面也可能載到新版的它。
 - 改了 import 關係後跑 `node scripts/gen-preload.mjs`（測試檢查清單同步）。預設分頁「今日」一定會動態載入的模組列在
   `EAGER`，也一起預載；其他分頁的模組維持用到才載入。
 - 畫面文字一律用 `textContent`，不用 `innerHTML`（測試會擋）。換掉子元素用 `dom.js` 的 `fill()`，

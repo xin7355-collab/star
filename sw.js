@@ -1,9 +1,12 @@
-// 離線快取：App 檔案先從快取讀（秒開、沒網路也能用），同時在背景抓新版更新快取。
+// 離線快取：每一版的檔案在安裝時整批存進那一版的快取（名稱就是 VERSION），之後只從那份快取讀（秒開、沒網路也能用）。
+// 快取裝好就不再改：以前「回快取的同時在背景抓網站上的新檔寫回去」，網站換版後舊版快取混進新檔，
+// 開著的舊頁面載到新檔就壞（2026-12-08 使用者回報命盤顯示「Indirectly exported binding name … is not found」）。
+// 新版靠 sw.js 內容改變（VERSION）觸發安裝；接手後頁面會重新載入（js/ui/update.js）。
 // 只處理同網域的 GET；AI Worker（跨網域）一律直接走網路，不快取。
 // 發佈新版時 VERSION 要跟 js/version.js 的 APP_VER、version.json 一致（tests/pwa.test.js 會檢查），
 // 舊快取會在新版啟用時清除。
 
-const VERSION = '2026.12.08-1';
+const VERSION = '2026.12.08-2';
 
 const ASSETS = [
   './',
@@ -159,6 +162,7 @@ const ASSETS = [
   './js/ui/records-store.js',
   './js/ui/storage.js',
   './js/ui/update.js',
+  './js/ui/stale-module.js',
   './js/ui/motion.js',
   './js/ui/icons.js',
   './js/ui/widgets.js',
@@ -212,8 +216,17 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(VERSION)
-      // cache: 'reload' 跳過瀏覽器 HTTP 快取（GitHub Pages 會快取 10 分鐘），確保存進來的是新版檔案
-      .then((cache) => cache.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' }))))
+      .then(async (cache) => {
+        // cache: 'reload' 跳過瀏覽器 HTTP 快取（GitHub Pages 會快取 10 分鐘），確保存進來的是新版檔案
+        await cache.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' })));
+        // 網站部署到一半（或 CDN 還有舊檔）時，抓到的 version.js 可能不是這一版：這份快取會新舊混在一起，不能裝。
+        // 讓這次安裝失敗、留在目前的版本，瀏覽器下次檢查再裝。
+        const ver = await cache.match('./js/version.js');
+        if (!ver || !(await ver.text()).includes(`'${VERSION}'`)) {
+          await caches.delete(VERSION);
+          throw new Error(`js/version.js 不是 ${VERSION}，這次不安裝`);
+        }
+      })
       .then(() => self.skipWaiting()),
   );
 });
@@ -247,20 +260,15 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // 這一版的檔案只從這一版的快取拿，不在背景更新（理由見檔案開頭）。
+  // 快取裡沒有的才走網路，而且不寫進這一版的快取：網站上的可能已經是下一版，寫進來就新舊混在一起。
   event.respondWith(
     caches.open(VERSION).then(async (cache) => {
       const cached = await cache.match(req, { ignoreSearch: true });
-      // 背景更新快取；失敗不重試：使用者手上已有快取版本，下次開啟會再抓，重試只會拖慢離線時的回應
+      if (cached) return cached;
+      // 失敗不重試：離線時重試只會拖慢回應，下面改回離線說明
       const network = fetch(req) // guardrails: ignore（同網域靜態檔，快取優先，不需退避）
-        .then((res) => {
-          if (res && res.ok && res.type === 'basic') cache.put(req, res.clone());
-          return res;
-        })
         .catch(() => null);
-      if (cached) {
-        event.waitUntil(network);
-        return cached;
-      }
       const res = await network;
       if (res) return res;
       if (req.mode === 'navigate') {

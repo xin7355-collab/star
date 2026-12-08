@@ -13,6 +13,7 @@ import { partsList } from '../ui/widgets.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 import { TOPICS, overall, liuyaoVerdict } from '../core/jiehuo.js';
 import { loadProfile } from './profile.js';
+import { failureText, STALE_TEXT } from '../ui/stale-module.js';
 
 const TONE_CLASS = { good: 'lv-high', mid: 'lv-mid', care: 'lv-poor' };
 const LINE_NAME = ['初', '二', '三', '四', '五', '上'];
@@ -375,7 +376,9 @@ export function mountJiehuo(root, ctx) {
       const extra = await personal(a.topic);
       show(render({ ...a, mods, q, extra, verdict: overall(a.v, extra ? extra.yearTone : 'mid'), mode: 'new', rep: rep ? { ...rep, now } : null, M: await coinsOf(a.cast) }));
     } catch (err) {
-      fill(out, h('section', { class: 'card' }, h('p', { class: 'warn', text: `起卦失敗：${err && err.message ? err.message : '請確認網路後重新開啟 App'}` })));
+      // 新舊版檔案混在一起（換版到一半）：先自動重新載入一次
+      const text = failureText(err, `起卦失敗：${err && err.message ? err.message : '請確認網路後重新開啟 App'}`, { net: STALE_TEXT.fetch });
+      if (text) fill(out, h('section', { class: 'card' }, h('p', { class: 'warn', text })));
     } finally {
       castBtn.disabled = false;
       castBtn.textContent = '起卦';
