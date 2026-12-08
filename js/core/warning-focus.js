@@ -3,6 +3,8 @@
 // 兩邊共用同一份，才不會交叉分析說「交通」、今日頁卻沒提。
 // 2026-12-08 使用者要「說詞確定一點，例如今年開車要注意」：把一年的預警歸納成生活領域，直接講要注意什麼、
 // 怎麼做，每一項附依據（哪幾筆預警）。仍然不寫「一定、車禍」這類定論。
+// 同一天使用者再問「注意開車是不是照我說的刻意做的、會不會失去真實性」：依據的災煞、羊刃在古書是突發的意外、
+// 受傷，沒有特指交通；屬鼠碰午年，傳統第一句講的是沖太歲。所以改名「意外與出門安全」、寫出處，碰到太歲先講太歲。
 
 import { PILLAR_THEME } from './warning-texts.js';
 
@@ -12,7 +14,13 @@ import { PILLAR_THEME } from './warning-texts.js';
  * 放這裡不放 warning-texts.js：那個檔流日也要用、第一次打開就下載，這些字只有人生時間軸和今日卡用到時才需要。
  */
 export const FOCUS = {
-  travel: { label: '開車與出門安全', advice: '開車、騎車放慢，不趕時間；長途和夜間能免則免，累了就不要開。' },
+  // 依據只會是災煞、羊刃（SHENSHA_TOPICS）。建議裡講開車，是把古書的「突發的意外」套到現代生活：出處要寫明，
+  // 不寫的話看起來像古書說了會出車禍（使用者就是因此懷疑是照他的要求刻意加的）
+  travel: {
+    label: '意外與出門安全',
+    advice: '開車、騎車放慢，不趕時間，長途和夜間能免則免；運動、爬高、用刀具多留意。',
+    note: '出處：災煞古書又名白虎煞，主突發的意外；羊刃是剛強衝動、容易和人起衝突或受傷。古書沒有特指交通，提醒開車、騎車放慢是現代生活的套用。',
+  },
   health: { label: '身體健康', advice: '作息正常，運動、爬高多留意；身體不舒服早點看醫生，該做的檢查不要拖。' },
   family: { label: '家人與住所', advice: '多關心家中長輩；搬家、裝修先評估好再動。' },
   money: { label: '錢財', advice: '大筆支出、借錢給人、替人作保都先緩，留一筆預備金。' },
@@ -71,17 +79,26 @@ export function focusAreas(warnings, type = 'year') {
       if (!basis.get(t).includes(w.title)) basis.get(t).push(w.title);
     }
   }
-  return FOCUS_ORDER.filter((t) => basis.has(t)).map((t) => ({ topic: t, label: FOCUS[t].label, advice: FOCUS[t].advice, basis: basis.get(t) }));
+  return FOCUS_ORDER.filter((t) => basis.has(t)).map((t) => ({ topic: t, label: FOCUS[t].label, advice: FOCUS[t].advice, basis: basis.get(t), note: FOCUS[t].note || null }));
+}
+
+/** 這一年碰到的太歲（值、沖、刑、害、破；一年可能同時兩個，例如沖又刑），照預警的先後；沒有就是空陣列 */
+export function taisuiOf(warnings) {
+  return [...new Set((warnings || []).filter((w) => w.category === 'taisui').map((w) => w.title))];
 }
 
 /**
- * 今日頁的一句話：「今年（丙午年）最要注意 A，其次是 B、C（依據：…）。」沒有要注意的回 null，不硬講。
+ * 今日頁的一句話：「今年（丙午年）沖太歲，最要注意 A，其次是 B、C（依據：…）。」沒有要注意的回 null，不硬講。
+ * 碰到太歲先講太歲，再講生活領域（領域照安全優先排）：傳統上太歲是那一年的第一句話，只講「最要注意意外」
+ * 會讓神煞的提醒看起來比太歲重要。開頭講過的太歲不再列進依據。
  * 依據最多列 3 筆、其餘寫「等」：今日卡在手機上一行約 20 字，全列會拉成五六行；完整的在人生時間軸。
  */
-export function focusLine(areas, ganzhi, max = 3) {
+export function focusLine(areas, ganzhi, { max = 3, taisui = [] } = {}) {
   if (!areas || !areas.length) return null;
   const top = areas.slice(0, max);
-  const basis = [...new Set(top.flatMap((a) => a.basis))];
+  const basis = [...new Set(top.flatMap((a) => a.basis))].filter((t) => !taisui.includes(t));
   const rest = top.slice(1).map((a) => a.label);
-  return `今年（${ganzhi}年）最要注意${top[0].label}${rest.length ? `，其次是${rest.join('、')}` : ''}（依據：${basis.slice(0, 3).join('、')}${basis.length > 3 ? '等' : ''}）。`;
+  const head = taisui.length ? `${taisui.join('、')}，` : '';
+  const why = basis.length ? `（依據：${basis.slice(0, 3).join('、')}${basis.length > 3 ? '等' : ''}）` : '';
+  return `今年（${ganzhi}年）${head}最要注意${top[0].label}${rest.length ? `，其次是${rest.join('、')}` : ''}${why}。`;
 }

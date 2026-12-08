@@ -84,11 +84,12 @@ export function mountToday(root, ctx) {
       items: T.upcoming({ from: today, days: 30, bazi, birth, signIndex }),
       signIndex,
     };
-    // 今年最要注意哪方面（2026-12-08 使用者要「說詞確定一點，例如今年開車要注意」）：以立春換年、
-    // 和人生時間軸同一份預警（yearWarnings → focusAreas），兩邊不會一個說要注意開車、另一個沒提
+    // 今年最要注意哪方面（2026-12-08 使用者要「說詞確定一點」）：以立春換年、和人生時間軸同一份預警
+    // （yearWarnings → focusAreas），兩邊不會一個說要注意意外、另一個沒提；碰到太歲先講太歲（focusLine 說明）
     if (bazi) {
       const [ln] = liunian(bazi, [liChunYear(today)]);
-      data.yearLine = ln ? WF.focusLine(WF.focusAreas(WR.yearWarnings(bazi, ln)), ln.ganzhi) : null;
+      const ws = ln ? WR.yearWarnings(bazi, ln) : null;
+      data.yearLine = ws ? WF.focusLine(WF.focusAreas(ws), ln.ganzhi, { taisui: WF.taisuiOf(ws) }) : null;
     }
     data.hourLines = T.hourSummary(data.hours);
     data.attention = T.attentionSummary(data.items, today);

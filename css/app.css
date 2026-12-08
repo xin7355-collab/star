@@ -308,6 +308,7 @@ tbody th { font-weight: 600; }
 .ly-focus { margin: 4px 0 8px; }
 .ly-focus > p { margin: 0 0 2px; }
 .ly-focus small { font-size: 13px; } /* 依據是補充，小一號但不低於 12px（design-qa 的底線） */
+.ly-focus .focus-note { display: block; margin-top: 2px; } /* 出處另起一行：和建議黏在一起會分不出哪句是古書、哪句是現代套用 */
 /* 紫微大限：十年一步，現在這一步金框 */
 ol.decades { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 ol.decades > li { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; background: var(--bg2); }

@@ -130,7 +130,7 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   daily.js                    今日綜合指數、幸運色與方位
   reading.js reading-texts.js 多系統綜合解讀、多胞胎、各系統白話內容
   cross-analysis.js cross-texts.js  交叉分析：同一段期間（一天、一個月、一年）各系統怎麼看，依 9 個主題分五類並列（判斷和文字分開）
-  warning-focus.js            「今年要注意」：預警歸納成生活領域（開車與出門安全、身體健康…）＋預警的主題對照（交叉分析共用）
+  warning-focus.js            「今年要注意」：預警歸納成生活領域（意外與出門安全、身體健康…）、碰到的太歲（taisuiOf）＋預警的主題對照（交叉分析共用）
   records.js                  名單與紀錄的驗證、備份格式
   zh.js zh-data.js            簡轉台灣繁中
 js/ui/                共用元件（生日表單、圖卡、儲存、AI 佇列、自動更新、動畫 motion.js（含動畫強度）、圖示 icons.js、命理圖 charts.js（羅盤、飛星路線、五行生剋圖、八卦載入）、

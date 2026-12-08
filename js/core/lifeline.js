@@ -5,7 +5,7 @@
 
 import { liunian, shiShen, ganzhiTone, liChunYear, yearGanZhi } from './bazi.js';
 import { yearWarnings, monthWarnings, markCaution } from './warnings.js';
-import { focusAreas } from './warning-focus.js';
+import { focusAreas, taisuiOf } from './warning-focus.js';
 import { bodyLongitude } from './astro.js';
 import { monthChangesBetween, retrogradePeriods, eclipsesBetween } from './timing.js';
 import { addDays, isoDate } from './date.js';
@@ -154,8 +154,9 @@ export function buildLifeline({ bazi = null, natal = null, birth, today, gender 
     if (yk) add('瑪雅', 'info', `流年印記 KIN ${yk.kin}「${yk.title}」（生日起的一年）：${SEAL_TEXT[yk.seal.n].keys.join('、')}。`);
     score = Math.round(score * 10) / 10;
     const level = levelOf(score);
-    // focus：這一年的預警歸納成「要注意哪方面、怎麼做」（使用者要的明確說法），分數和等級不受影響
-    return { year, age: year - birth.y, ganzhi: ln ? ln.ganzhi : null, shishen: ln ? ln.shishen : null, score, level, tags, events, focus: focusAreas(warnings), warnings: markCaution(warnings, level === '小心') };
+    // focus：這一年的預警歸納成「要注意哪方面、怎麼做」（使用者要的明確說法），分數和等級不受影響；
+    // taisui：碰到的太歲另外列，畫面上先講太歲再講領域（傳統上太歲是那一年的第一句話）
+    return { year, age: year - birth.y, ganzhi: ln ? ln.ganzhi : null, shishen: ln ? ln.shishen : null, score, level, tags, events, focus: focusAreas(warnings), taisui: taisuiOf(warnings), warnings: markCaution(warnings, level === '小心') };
   });
   const watch = out.filter((y) => y.level === '注意' || y.level === '小心').sort((a, b) => a.score - b.score || a.year - b.year).slice(0, 3);
   const good = out.filter((y) => y.level === '順' || y.level === '小順').sort((a, b) => b.score - a.score || a.year - b.year).slice(0, 3);

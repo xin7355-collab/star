@@ -2314,32 +2314,46 @@ test('每頁最下面寫出 App 名稱和正在跑的版本（和 version.json �
 });
 
 // 使用者 2026-12-08：「說詞幫我調整確定一點，比如說今年要開車要注意」。今日卡和人生時間軸要講同一件事、直接講領域和做法。
-// 虛構的屬鼠（壬子年）：2026 丙午年沖太歲、年柱天剋地沖，午又是子年的災煞
-test('今年要注意：今日卡和人生時間軸講同一件事——屬鼠碰丙午年最要注意開車與出門安全，寫出怎麼做和依據；順的年份改口（固定 2026-12-08）', async ({ page }) => {
+// 同一天再改：改名「意外與出門安全」並寫出處（災煞、羊刃古書講的是突發的意外，開車是現代套用），碰到太歲先講太歲。
+// 虛構的屬鼠（壬子年）：2026 丙午年沖太歲、年柱天剋地沖，午又是子年的災煞；2029 己酉年小順但破太歲
+test('今年要注意：今日卡和人生時間軸講同一件事——屬鼠碰丙午年先講沖太歲，最要注意意外與出門安全，寫出怎麼做、依據和出處；順的年份改口（固定 2026-12-08）', async ({ page }) => {
   const RAT = { ...ME, id: 'p-00000000000000aa', name: '阿鼠', fullName: '林小鼠', raw: { ...ME.raw, year: 61, month: 3, day: 1, time: '10:00' } };
   await page.clock.setFixedTime(new Date('2026-12-08T10:00:00+08:00'));
   await seed(page, [RAT]);
   await page.goto('/');
-  const line = '今年（丙午年）最要注意開車與出門安全，其次是身體健康、家人與住所（依據：流年逢災煞、天剋地沖（年支）、沖太歲）。';
+  // 開頭講過沖太歲，依據就不再重複列
+  const line = '今年（丙午年）沖太歲，最要注意意外與出門安全，其次是身體健康、家人與住所（依據：流年逢災煞、天剋地沖（年支））。';
   const card = page.locator('#view-today section.card', { has: page.getByRole('heading', { name: '今天要注意' }) });
   await expect(card.locator('ul.reasons > li', { hasText: line })).toHaveClass(/tone-bad/);
+  await expect(card).not.toContainText('開車與出門安全');
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('liunian');
   const life = dv.locator('section.card.feature', { hasText: '的人生時間軸' });
-  // 標題那行：要注意的年份直接帶出最要注意的兩項，不用點開
-  await expect(life.locator('p', { hasText: '最需要注意：' })).toContainText(/2026（[^）]*；開車與出門安全、身體健康）/);
+  // 標題那行：要注意的年份直接帶出原因（沖太歲在內）和最要注意的兩項，不用點開
+  await expect(life.locator('p', { hasText: '最需要注意：' })).toContainText('2026（天剋地沖、沖太歲；意外與出門安全、身體健康）');
   const y2026 = life.locator('details.ly').first();
   await y2026.locator(':scope > summary').click();
-  await expect(y2026.locator('.ly-focus > p')).toHaveText('這一年要注意：開車與出門安全、身體健康、家人與住所、生活變動');
+  await expect(y2026.locator('.ly-focus > p')).toHaveText('這一年沖太歲，要注意：意外與出門安全、身體健康、家人與住所、生活變動');
   const first = y2026.locator('.ly-focus li').first();
-  await expect(first).toContainText('開車與出門安全：開車、騎車放慢，不趕時間；長途和夜間能免則免，累了就不要開。');
+  await expect(first).toContainText('意外與出門安全：開車、騎車放慢，不趕時間，長途和夜間能免則免；運動、爬高、用刀具多留意。');
   await expect(first).toContainText('（依據：流年逢災煞）');
+  // 出處另起一行：分得出哪句是古書、哪句是現代套用；只有這一項有
+  const note = first.locator('.focus-note');
+  await expect(note).toHaveText('出處：災煞古書又名白虎煞，主突發的意外；羊刃是剛強衝動、容易和人起衝突或受傷。古書沒有特指交通，提醒開車、騎車放慢是現代生活的套用。');
+  await expect(note).toHaveCSS('display', 'block');
+  await expect(y2026.locator('.ly-focus .focus-note')).toHaveCount(1);
+  await expect(y2026.locator('.ly-focus li').nth(1)).not.toContainText('出處');
   // 2028 是順的一年：照樣列（白虎、劫煞和分數無關），開頭改口
   const y2028 = life.locator('details.ly').nth(2);
   await y2028.locator(':scope > summary').click();
   await expect(y2028.locator('.ly-level')).toHaveText('順');
   await expect(y2028.locator('.ly-focus > p')).toContainText('整體順，這幾方面還是留意：');
+  // 2029 小順但破太歲：改口之外，太歲照樣先講
+  const y2029 = life.locator('details.ly').nth(3);
+  await y2029.locator(':scope > summary').click();
+  await expect(y2029.locator('.ly-level')).toHaveText('小順');
+  await expect(y2029.locator('.ly-focus > p')).toHaveText('整體順，但破太歲，這幾方面還是留意：意外與出門安全、身體健康、感情與伴侶、生活變動');
   await expect(life).not.toContainText(/undefined|null|NaN/);
 });
 
