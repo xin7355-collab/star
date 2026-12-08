@@ -319,6 +319,12 @@ ol.months { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-dir
 .mo { border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 .mo-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .mo-head .ly-level { margin-left: auto; }
+/* 接下來 12 個月、八字流年細節：只攤開最近的一個，其他收成一行；整行可以點（44px 高），右邊的＋打開後轉成× */
+.mo > details > summary, ol.liunian > li > details > summary { list-style: none; cursor: pointer; min-height: 44px; align-items: center; }
+.mo > details > summary::-webkit-details-marker, ol.liunian > li > details > summary::-webkit-details-marker { display: none; }
+.mo > details > summary::after, ol.liunian > li > details > summary::after { content: '＋'; color: var(--gold); transition: transform 0.3s var(--ease-out); }
+.mo > details[open] > summary::after, ol.liunian > li > details[open] > summary::after { transform: rotate(45deg); }
+ol.liunian > li > details > summary::after { margin-left: auto; }
 
 /* ── 運勢 */
 .sign-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }

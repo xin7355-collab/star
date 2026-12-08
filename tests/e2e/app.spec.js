@@ -3351,6 +3351,39 @@ test('拆大卡（12/8 介面盤點）：八字命盤以前一張 7 屏，拆成
   await expect(dv.locator('#bazi-dayun ol.dayun > li.current')).toBeVisible();
 });
 
+test('拆大卡（12/8 介面盤點）：人生時間軸的接下來 12 個月、八字流年細節只攤開最近的一個月、一年，其他收成一行（看得到日期和等級），點了才展開；每張都不超過 3 屏', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-08T10:00:00+08:00'));
+  await seed(page);
+  await page.addInitScript(() => localStorage.setItem('star.v1.destinyTool', JSON.stringify('liunian')));
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const months = dv.locator('#life-months');
+  await expect(months.locator('ol.months > li')).toHaveCount(12);
+  // 以前 12 個月全部攤開（4.5 屏）、近 5 年全部攤開（3.6 屏）
+  const tall = await dv.locator('.destiny-out > section.card:not(.master)').evaluateAll((cs) => cs.map((c) => [(c.querySelector('h2') || {}).textContent, Math.round((c.getBoundingClientRect().height / innerHeight) * 10) / 10]));
+  expect(tall.filter(([, n]) => n > 3)).toEqual([]);
+  // 這個月攤開，其他 11 個月收起來，但一行裡看得到日期、干支月和等級
+  await expect(months.locator('ol.months > li > details[open]')).toHaveCount(1);
+  await expect(months.locator('ol.months > li').first().locator(':scope > details')).toHaveAttribute('open', '');
+  // 月份裡面還有「其他傳統說法」的小摺疊，只認月份本身那一層
+  const next = months.locator('ol.months > li').nth(1).locator(':scope > details');
+  await expect(next.locator(':scope > summary')).toHaveText(/^\d+\/\d+～\d+\/\d+.+月.*(順|小順|平|注意|小心)$/);
+  await expect(next.locator(':scope > ul.reasons')).toBeHidden();
+  await next.locator(':scope > summary').click();
+  await expect(next.locator(':scope > ul.reasons')).toBeVisible();
+  // 八字流年：今年攤開、後面 4 年收起來（標題列的徽章照樣看得到）
+  const years = dv.locator('#life-liunian');
+  await expect(years.locator('ol.liunian > li')).toHaveCount(5);
+  await expect(years.locator('ol.liunian > li > details[open]')).toHaveCount(1);
+  await expect(years.locator('.ln-head').first()).toContainText('2026 丙午');
+  const y2 = years.locator('ol.liunian > li').nth(1).locator(':scope > details');
+  await expect(y2.locator('.ln-head .badge').first()).toBeVisible();
+  await expect(y2.locator(':scope > p').first()).toBeHidden();
+  await y2.locator(':scope > summary').click();
+  await expect(y2.locator(':scope > p').first()).toBeVisible();
+});
+
 test('內容安全政策：程式就算想把生日送到別的網站或執行字串程式，瀏覽器也會擋下（請求根本沒送出）', async ({ page }) => {
   // 往外的請求最後怎麼了：Chromium 會先發出「要請求」的事件再擋下，所以看的是結果——一定要是被 CSP 擋、沒有真的連出去
   const outside = new Map();

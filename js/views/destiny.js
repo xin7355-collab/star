@@ -561,36 +561,40 @@ export function mountDestiny(root, ctx) {
       h('p', { class: 'hint', text: `${LIFELINE_NOTE}八字流年從立春（約 2/4）起算，流年印記從生日起算，年齡是當年生日過後的實歲。` }),
       calendarBlock({ p, input, b, L, M, today: opts.today, mayaCount: opts.mayaCount }));
     // ── 接下來 12 個月（以節氣換月）
-    const monthsCard = h('section', { class: 'card' },
+    // 12 個月全部攤開要 4.5 屏（12/8 介面盤點）：只攤開這個月，其他收成一行（日期、干支月、等級看得到），點了才展開
+    const monthsCard = h('section', { class: 'card', id: 'life-months' },
       cardHead(h, 'bell', '接下來 12 個月', '流月、水星逆行、日月食'),
-      h('ol', { class: 'months' }, M.map((m) => h('li', { class: 'mo' },
-        h('div', { class: 'mo-head' },
-          h('b', { text: `${m.start.m}/${m.start.d}～${m.end.m}/${m.end.d}` }),
-          h('span', { class: 'muted small', text: `${m.ganzhi}月${m.shishen ? `・${m.shishen}` : ''}` }),
-          h('span', { class: `ly-level ${LV[m.level]}`, text: m.level })),
-        m.notes.length ? h('ul', { class: 'reasons small' }, m.notes.map((n) => h('li', { class: `tone-${n.tone}`, text: n.text }))) : null,
-        extraWarnings(m.warnings)))),
-      h('p', { class: 'hint', text: '流月以節氣換月（例如 12/7 大雪起是子月），和國曆、農曆的月份不一樣。「注意」「小心」的月份，重要的決定和簽約可以避開或多準備。' }));
+      h('ol', { class: 'months' }, M.map((m, i) => h('li', { class: 'mo' },
+        h('details', { open: i === 0 },
+          h('summary', { class: 'mo-head' },
+            h('b', { text: `${m.start.m}/${m.start.d}～${m.end.m}/${m.end.d}` }),
+            h('span', { class: 'muted small', text: `${m.ganzhi}月${m.shishen ? `・${m.shishen}` : ''}` }),
+            h('span', { class: `ly-level ${LV[m.level]}`, text: m.level })),
+          m.notes.length ? h('ul', { class: 'reasons small' }, m.notes.map((n) => h('li', { class: `tone-${n.tone}`, text: n.text }))) : null,
+          extraWarnings(m.warnings))))),
+      h('p', { class: 'hint', text: '點月份看那個月要注意什麼。流月以節氣換月（例如 12/7 大雪起是子月），和國曆、農曆的月份不一樣。「注意」「小心」的月份，重要的決定和簽約可以避開或多準備。' }));
     const years = liunian(b, [y0, y0 + 1, y0 + 2, y0 + 3, y0 + 4]);
     const current = b.yun ? b.yun.list.find((d) => d.current) : null;
+    // 5 年全部攤開要 3.6 屏（12/8 介面盤點）：今年攤開，後面 4 年收成一行（年份、十神、喜忌、太歲徽章看得到）
     const yearCard = h(
       'section',
-      { class: 'card' },
+      { class: 'card', id: 'life-liunian' },
       h('h2', { text: `${p.name}的八字流年細節（近 5 年）` }),
       current ? h('p', {}, h('b', { text: `目前大運：${current.ganzhi}（${current.shishen}）` }), h('span', { class: 'muted', text: ` ${current.startYear}–${current.endYear}` })) : h('p', { class: 'hint', text: b.yun ? '' : '在「我的」幫這個人選性別，就能顯示大運。' }),
       h(
         'ol',
         { class: 'liunian' },
-        years.map((ln) => h(
+        years.map((ln, i) => h(
           'li',
           {},
-          h('div', { class: 'ln-head' }, h('b', { text: `${ln.year} ${ln.ganzhi}（${ln.animal}）年` }), h('span', { class: 'badge', text: ln.shishen }), ln.tone ? h('span', { class: 'badge alt', text: `干${ln.tone.gan}・支${ln.tone.zhi}` }) : null, ln.taisui.map((t) => h('span', { class: 'badge danger', text: t })), ln.triggers.map((t) => h('span', { class: 'badge danger', text: t.type }))),
-          ln.tone ? h('p', { class: toneCls(ln.tone), text: `天干${ln.tone.ganWx}、地支${ln.tone.zhiWx}，對你：${ln.tone.text}` }) : null,
-          h('p', { text: ln.shishenText }),
-          ln.triggers.length ? h('ul', { class: 'reasons' }, ln.triggers.map((t) => h('li', { class: 'tone-bad', text: t.text }))) : null,
-          ln.relations.length ? h('ul', { class: 'plain small' }, ln.relations.map((r) => h('li', { text: r.text }))) : null,
-          shaLine(L.years.find((x) => x.year === ln.year)),
-          ln.dayun ? h('p', { class: 'muted small', text: `所在大運：${ln.dayun.ganzhi}` }) : null,
+          h('details', { open: i === 0 },
+            h('summary', { class: 'ln-head' }, h('b', { text: `${ln.year} ${ln.ganzhi}（${ln.animal}）年` }), h('span', { class: 'badge', text: ln.shishen }), ln.tone ? h('span', { class: 'badge alt', text: `干${ln.tone.gan}・支${ln.tone.zhi}` }) : null, ln.taisui.map((t) => h('span', { class: 'badge danger', text: t })), ln.triggers.map((t) => h('span', { class: 'badge danger', text: t.type }))),
+            ln.tone ? h('p', { class: toneCls(ln.tone), text: `天干${ln.tone.ganWx}、地支${ln.tone.zhiWx}，對你：${ln.tone.text}` }) : null,
+            h('p', { text: ln.shishenText }),
+            ln.triggers.length ? h('ul', { class: 'reasons' }, ln.triggers.map((t) => h('li', { class: 'tone-bad', text: t.text }))) : null,
+            ln.relations.length ? h('ul', { class: 'plain small' }, ln.relations.map((r) => h('li', { text: r.text }))) : null,
+            shaLine(L.years.find((x) => x.year === ln.year)),
+            ln.dayun ? h('p', { class: 'muted small', text: `所在大運：${ln.dayun.ganzhi}` }) : null),
         )),
       ),
       h('p', { class: 'hint', text: '流年以立春為界（每年約 2/4 起算）。「干喜・支忌」是流年的天干、地支各自對照你的喜用神（扶抑法）：喜是助力、忌是壓力、平是不偏不倚，這比只看十神名稱更準。十神看日主與流年天干的關係，地支看與四柱的沖合刑害破；伏吟是流年和某一柱完全相同，天剋地沖（反吟）是天干相沖（甲庚、乙辛、丙壬、丁癸）、地支又相沖，歲運並臨是流年和大運相同。皆為傳統說法，僅供參考。' }),
