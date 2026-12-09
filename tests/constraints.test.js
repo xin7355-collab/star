@@ -86,8 +86,21 @@ test('CI 系統套件快取：安裝前取回，裝好或失敗都存，快取�
   assert.match(step('uses: actions/cache/save@'), /!cancelled\(\) && github\.event_name == 'push'/, '只在 push 存（pull request 存的快取別的分支用不到）');
   // 快取只是加速，每一步本身都不能失敗：放回、整理的指令失敗時印警告往下跑；下載卡住要放棄（當作沒取到），不能等到逾時
   assert.match(step('sudo cp -t /var/cache/apt/archives'), /-exec sudo cp -t \/var\/cache\/apt\/archives \{\} \+ \|\| echo "\$WARN"/);
-  assert.match(step('id: apt-debs'), /sudo apt-get autoclean -qq \|\| true/);
-  assert.match(step('id: apt-debs'), /-exec cp -t ~\/apt-debs \{\} \+ \|\| echo "\$WARN"/);
+  const collect = step('id: apt-debs');
+  const has = (s) => { const i = collect.indexOf(s); assert.ok(i >= 0, `整理那一步少了：${s}`); return i; };
+  has('cp -t ~/apt-debs) || echo "$WARN"');
+  // 裝好時只留現在裝著的那個版本，舊版本、新映像檔用不到的丟掉，快取才不會越存越大。
+  // apt-get autoclean 不夠：鏡像站還下載得到的舊版本它不刪（841500a 重跑那次 207 個變 210 個）。3 次都失敗時全部留著給 Re-run
+  has('INSTALL: ${{ steps.install.outcome }}');
+  const branch = ['if [ "$INSTALL" = success ]; then',
+    "dpkg-query -W -f='${Package}_${Version}_${Architecture}.deb\\n' | sed 's/:/%3a/g' > \"$RUNNER_TEMP/apt-installed.txt\"",
+    'grep -Fx -f "$RUNNER_TEMP/apt-installed.txt" "$RUNNER_TEMP/apt-all.txt" > "$RUNNER_TEMP/apt-keep.txt"',
+    'else', 'cp "$RUNNER_TEMP/apt-all.txt" "$RUNNER_TEMP/apt-keep.txt"', '-a "$RUNNER_TEMP/apt-keep.txt" cp -t ~/apt-debs'].map(has);
+  assert.deepEqual([...branch].sort((a, b) => a - b), branch, '裝好才篩「裝著的版本」，失敗時全部留著，最後照清單複製');
+  // 存的大小有上限：超過兩段（每段 128 MB）取回會多一段，下面「時限比兩段多 1 分鐘」的算法就不成立
+  const cap = Number(collect.match(/if \[ "\$size" -gt (\d+) \]; then echo "\$BIG"; exit 0; fi/)?.[1]);
+  assert.ok(cap > 0 && cap < 256, `要存的大小上限 ${cap} MB，要小於兩段（256 MB）`);
+  assert.ok(has('"$BIG"') < has('echo "key='), '超過上限要在輸出名稱之前結束（沒有名稱，存那一步就跳過）');
   // actions/cache 下載每 128 MB 一段、每段各算一次上限（v6.1.0 原始碼）：套件 160～180 MB 是兩段，最慢「2×上限」才放棄。
   // 時限要比這個多至少 1 分鐘（查詢、解壓縮），不然慢但還在動的下載會撞到時限，這一步失敗、測試全部不跑
   const restore = step('uses: actions/cache/restore@');

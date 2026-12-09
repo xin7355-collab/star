@@ -163,26 +163,40 @@ jobs:
         if: always()
         run: npm run qa:copy
       # 裝好或 3 次都失敗都整理、都存（做多少存多少）：失敗時已經下載完的套件也存起來，Re-run 時接著下載。
-      # 放在測試之後：存快取出事頂多這一步紅，測試已經跑完。autoclean 先刪掉鏡像站已經沒有的舊版本，快取不會越存越大
+      # 放在測試之後：存快取出事頂多這一步紅，測試已經跑完。
+      # 裝好時只留「現在裝著的那個版本」：舊版本、換了映像檔後用不到的都丟掉，快取不會越存越大。
+      # 原本用 apt-get autoclean，但鏡像站還下載得到的舊版本它不刪：841500a 重跑那次映像檔換新、一個套件改版，207 個變 210 個。
+      # 檔名照 apt 的規則：套件_版本_架構.deb，版本裡的冒號寫成 %3a。
+      # 超過 240 MB 不存：取回時會多一段下載（每段 128 MB），可能撞到取回的時限（tests/constraints.test.js 用兩段算時限）
       - name: 整理要存進快取的系統套件
         id: apt-debs
         if: ${{ !cancelled() && (steps.install.outcome == 'success' || steps.install.outcome == 'failure') }}
         env:
           PREFIX: ${{ steps.apt-key.outputs.prefix }}
-          NOTE: 要存進快取的系統套件（個）
+          INSTALL: ${{ steps.install.outcome }}
+          NOTE: 要存進快取的系統套件（留下的個數／apt 資料夾裡的個數）
           WARN: '::warning title=套件快取::有套件複製不出來，這次只存複製到的部分'
-          NONE: '::warning title=套件快取::安裝後在 apt 的下載資料夾找不到套件，這次存不了快取，下次一樣從鏡像站下載。看這一步上面 apt 印的訊息'
+          NONE: '::warning title=套件快取::安裝後在 apt 的下載資料夾找不到要留的套件，這次存不了快取，下次一樣從鏡像站下載。看這一步上面 apt 印的訊息'
+          BIG: '::warning title=套件快取::要存的套件超過 240 MB，取回時會多一段下載、可能撞到時限，這次不存。要存的話先調高取回的時限和這個上限'
         run: |
-          sudo apt-get autoclean -qq || true
           rm -rf ~/apt-debs
           mkdir -p ~/apt-debs
-          find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/apt-debs {} + || echo "$WARN"
+          find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -printf '%f\n' > "$RUNNER_TEMP/apt-all.txt" || true
+          if [ "$INSTALL" = success ]; then
+            dpkg-query -W -f='${Package}_${Version}_${Architecture}.deb\n' | sed 's/:/%3a/g' > "$RUNNER_TEMP/apt-installed.txt" || true
+            grep -Fx -f "$RUNNER_TEMP/apt-installed.txt" "$RUNNER_TEMP/apt-all.txt" > "$RUNNER_TEMP/apt-keep.txt" || true
+          else
+            cp "$RUNNER_TEMP/apt-all.txt" "$RUNNER_TEMP/apt-keep.txt" || true
+          fi
+          (cd /var/cache/apt/archives && xargs -r -d '\n' -a "$RUNNER_TEMP/apt-keep.txt" cp -t ~/apt-debs) || echo "$WARN"
           count=$(find ~/apt-debs -name '*.deb' | wc -l)
+          size=$(du -sm --apparent-size ~/apt-debs | cut -f1)
           echo "count=${count}" >> "$GITHUB_OUTPUT"
+          echo "${NOTE}: ${count}/$(wc -l < "$RUNNER_TEMP/apt-all.txt") (${size} MB)"
           if [ "$count" -eq 0 ]; then echo "$NONE"; exit 0; fi
+          if [ "$size" -gt 240 ]; then echo "$BIG"; exit 0; fi
           hash=$(find ~/apt-debs -name '*.deb' -printf '%f\n' | LC_ALL=C sort | sha256sum | cut -c1-16)
           echo "key=${PREFIX}${hash}" >> "$GITHUB_OUTPUT"
-          echo "${NOTE}: ${count} ($(du -sh ~/apt-debs | cut -f1))"
       # 只在 push 存：pull request 存的快取只有那個 PR 用得到；和取回的那份一樣就不重存
       - name: 存進快取（內容有變才存）
         if: ${{ !cancelled() && github.event_name == 'push' && steps.apt-debs.outputs.key != '' && steps.apt-debs.outputs.key != steps.apt-cache.outputs.cache-matched-key }}
