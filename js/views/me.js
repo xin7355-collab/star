@@ -431,7 +431,8 @@ export function mountMe(root, ctx) {
           h('button', { type: 'button', class: 'btn', text: '匯入備份檔', onclick: () => fileInput.click() }),
           storage && storage.persist ? h('button', { type: 'button', class: 'btn ghost', text: '請瀏覽器長期保存', onclick: () => storage.persist().then((ok) => ctx.toast(ok ? '已允許長期保存' : '瀏覽器沒有同意，請加入主畫面並定期備份')).catch(() => ctx.toast('這個瀏覽器不支援')) }) : null,
         ),
-        h('p', { class: 'hint', text: '備份檔包含名單、紀錄、設定和各工具的選擇。匯入前會先列出檔案裡有什麼，選錯檔或檔案不完整會說明原因，不會動到手機上的資料。' }),
+        // 拿掉 accept 的代價：iPhone 會先跳「照片圖庫／拍照／選擇檔案」，備份檔在「選擇檔案」裡，先講好免得以為按錯
+        h('p', { class: 'hint', text: '備份檔包含名單、紀錄、設定和各工具的選擇。iPhone 會先問從哪裡選，請點「選擇檔案」。匯入前會先列出檔案裡有什麼，選錯檔或檔案不完整會說明原因，不會動到手機上的資料。' }),
         deckNote,
         fileInput,
         importBox,

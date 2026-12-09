@@ -24,7 +24,7 @@ test('讀檔編碼：BOM、UTF-16（有沒有 BOM、大小端）、Big5 都讀�
   assert.equal(decodeText(Uint8Array.from([0xef, 0xbb, 0xbf, ...enc.encode(json)])), json);
   assert.equal(decodeText(Uint8Array.from([0xff, 0xfe, ...le])), json);
   assert.equal(decodeText(Uint8Array.from([0xfe, 0xff, ...be])), json);
-  assert.equal(decodeText(le), json, '沒有 BOM 的 UTF-16LE（Windows 另存成 Unicode）');
+  assert.equal(decodeText(le), json, '沒有 BOM 的 UTF-16LE（有些工具另存時不寫 BOM；記事本存成「Unicode」是有 BOM 的那種）');
   assert.equal(decodeText(be), json, '沒有 BOM 的 UTF-16BE');
   // Windows 記事本存成 ANSI（繁中版是 Big5）
   const big5 = Uint8Array.from([...enc.encode('{"name":"'), 0xa4, 0xfd, 0xa4, 0x70, 0xa9, 0xfa, ...enc.encode('"}')]);

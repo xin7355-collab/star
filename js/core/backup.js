@@ -8,7 +8,7 @@ import { SCHEMA, LIMITS, ID_RE, sanitizePerson, sanitizeHistory, sanitizeSetting
 import { MOUNTAINS } from './compass.js';
 import { isZipHead, listZip, readEntry, readEntryBytes, readBytes } from './unzip.js';
 
-// 備份檔上限：照規則存滿（50 人、300 筆紀錄、每筆細節 4KB）約 2MB；舊版匯出有縮排，最多再大兩三倍。
+// 備份檔上限：照規則存滿（50 人、300 筆紀錄、每筆細節 4KB）實測 1.6MB；舊版匯出有縮排，同樣的資料大 2～25%。
 // 再大就不是本 App 的備份檔（多半選錯檔），先擋下來，不把大檔讀進記憶體。
 export const MAX_JSON_BYTES = 8 * 1024 * 1024;
 // zip 裡的一張圖最多 30MB（和自訂牌組直接選圖的上限一樣）
@@ -121,7 +121,7 @@ export function exportData({ people, history, settings, prefs = {} }, { now = ne
 }
 
 /**
- * 備份檔的文字（不縮排：照規則存滿也只有 2MB 左右；縮排會讓大的紀錄細節膨脹好幾倍）。
+ * 備份檔的文字（不縮排：照規則存滿實測 1.6MB；縮排會讓有好幾層細節的紀錄大兩成多，舊版 1MB 上限就是這樣被撐破的）。
  * 匯出前自己匯入一次檢查：有資料讀不回來就在畫面上講，不交出「看起來成功、其實少東西」的檔案。
  */
 export function backupText(state, opts) {

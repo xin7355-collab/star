@@ -4,7 +4,9 @@ import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test, expect } from '@playwright/test';
+import { deflateRawSync } from 'node:zlib';
+import { test, expect, devices } from '@playwright/test';
+import { crc32 } from '../../js/core/zip.js';
 import { QUESTIONS, scoreQuiz, itemsOf } from '../../js/core/quiz.js';
 import { FEATURES } from '../../js/core/find-index.js';
 
@@ -2086,6 +2088,255 @@ test('備份：匯出 → 清除 → 匯入，名單與紀錄都還原', async (
   await me.getByRole('button', { name: '合併（保留手機上的）' }).click();
   await expect(page.getByRole('dialog', { name: '匯入結果' })).toContainText('已匯入：名單 1 人、紀錄 1 筆');
   await expect(me.locator('ul.people li')).toHaveCount(1);
+});
+
+/** 備份檔的內容（和 App 匯出的格式一樣） */
+const backupOf = (people, extra = {}) => JSON.stringify({
+  app: 'star', schema: 1, exportedAt: '2026-11-24T12:00:00.000Z', appVer: '2026.11.24-01', people, history: [], settings: { activeId: people[0].id }, prefs: {}, ...extra,
+});
+
+/**
+ * 用 deflate 壓縮的 zip：iPhone「檔案」App 的「壓縮」、Windows、Mac 做出來的都是這種（App 自己匯出的牌組 zip 沒有壓縮）。
+ * 檔名用 UTF-8（旗標 0x0800）。
+ */
+function deflateZip(files) {
+  const parts = [];
+  const central = [];
+  let offset = 0;
+  for (const { name, data } of files) {
+    const nameBytes = Buffer.from(name, 'utf8');
+    const raw = Buffer.from(data);
+    const comp = deflateRawSync(raw);
+    const crc = crc32(raw);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(0x0800, 6);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(comp.length, 18);
+    local.writeUInt32LE(raw.length, 22);
+    local.writeUInt16LE(nameBytes.length, 26);
+    parts.push(local, nameBytes, comp);
+    const entry = Buffer.alloc(46);
+    entry.writeUInt32LE(0x02014b50, 0);
+    entry.writeUInt16LE(20, 4);
+    entry.writeUInt16LE(20, 6);
+    entry.writeUInt16LE(0x0800, 8);
+    entry.writeUInt16LE(8, 10);
+    entry.writeUInt32LE(crc, 16);
+    entry.writeUInt32LE(comp.length, 20);
+    entry.writeUInt32LE(raw.length, 24);
+    entry.writeUInt16LE(nameBytes.length, 28);
+    entry.writeUInt32LE(offset, 42);
+    central.push(entry, nameBytes);
+    offset += 30 + nameBytes.length + comp.length;
+  }
+  const dir = Buffer.concat(central);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(files.length, 8);
+  end.writeUInt16LE(files.length, 10);
+  end.writeUInt32LE(dir.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...parts, dir, end]);
+}
+
+/** 用程式畫一張牌圖（不用網路上的圖），回傳 PNG 的位元組 */
+const drawCard = async (page, color) => Buffer.from(await page.evaluate((fill) => {
+  const c = document.createElement('canvas');
+  c.width = 300;
+  c.height = 500;
+  const g = c.getContext('2d');
+  g.fillStyle = fill;
+  g.fillRect(0, 0, 300, 500);
+  return c.toDataURL('image/png').split(',')[1];
+}, color), 'base64');
+
+const PREF_KEYS_SHOWN = ['fsHouse', 'srPlaces', 'shareAnon', 'tarotDailyNotes'];
+const readPrefs = (page) => page.evaluate((keys) => Object.fromEntries(keys.map((k) => [k, localStorage.getItem(`star.v1.${k}`)])), PREF_KEYS_SHOWN);
+
+test('備份：換手機——舊手機匯出備份檔和牌組 zip，新手機（全新的瀏覽器）匯入後名單、紀錄、各工具的選擇、牌圖都在', async ({ page, browser, baseURL }) => {
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  await page.clock.setFixedTime(new Date('2026-11-25T10:00:00+08:00'));
+  await seed(page, [ME, MOM]);
+  // 各工具的選擇：宅盤、媽媽的回歸盤地點、分享時匿名、塔羅今日一張的心得（以前都不在備份檔裡，換手機要重設）
+  await page.addInitScript(([me, mom]) => {
+    if (localStorage.getItem('star.v1.fsHouse')) return;
+    localStorage.setItem('star.v1.fsHouse', JSON.stringify({ sit: '子', year: 2005, deg: 2.5 }));
+    localStorage.setItem('star.v1.srPlaces', JSON.stringify({ [mom]: 'tokyo' }));
+    localStorage.setItem('star.v1.shareAnon', 'true');
+    localStorage.setItem('star.v1.tarotDailyNotes', JSON.stringify({ [`2026-11-25|${me}`]: '先把手上的事做完' }));
+  }, [ME.id, MOM.id]);
+  await page.goto('/');
+  // 舊手機：抽一次塔羅（一筆紀錄）、換一張自訂牌圖
+  await oracle(page, '塔羅');
+  const tv = page.locator('#oracle-tarot');
+  await tv.getByRole('button', { name: '洗牌並抽牌' }).click();
+  await tv.locator('summary', { hasText: '牌組：' }).click();
+  await tv.locator('input[type="file"][multiple]').setInputFiles({ name: '權杖三.png', mimeType: 'image/png', buffer: await drawCard(page, '#d94f8a') });
+  await expect(tv.locator('p[role="status"]', { hasText: /^已匯入/ })).toHaveText('已匯入 1 張');
+  const oldPrefs = await readPrefs(page);
+
+  await tab(page, 'me');
+  const me = page.locator('#view-me');
+  await me.locator('#me-backup').click();
+  // 牌圖太大不放進備份檔：有自訂牌圖時要提醒另外匯出，按鈕就在旁邊
+  await expect(me.getByText(/^自訂塔羅牌圖 1 張比較大，不放進備份檔/)).toBeVisible();
+  await me.getByRole('button', { name: '匯出備份檔' }).click();
+  const link = page.locator('#sheet a[download]');
+  await expect(link).toHaveAttribute('download', 'star-backup-20261125-1000.json');
+  await expect(page.locator('#sheet')).toContainText('名單 2 人、紀錄 1 筆、工具設定 4 項');
+  const backup = await page.evaluate(async (u) => (await fetch(u)).text(), await link.getAttribute('href'));
+  expect(Object.keys(JSON.parse(backup).prefs).sort()).toEqual([...PREF_KEYS_SHOWN].sort());
+  await page.click('#sheet-close');
+  await me.getByRole('button', { name: '匯出牌組（zip）' }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#sheet a[download]').click()]);
+  const deckZip = await readFile(await download.path());
+  await page.click('#sheet-close');
+
+  // 新手機：全新的瀏覽器（沒有任何資料）
+  const phone = await browser.newContext({ ...devices['iPhone 13'], baseURL, locale: 'zh-TW', timezoneId: 'Asia/Taipei', reducedMotion: 'reduce' });
+  const p2 = await phone.newPage();
+  // 和 beforeEach 對主頁面做的一樣：CSP 擋下什麼都印出來（第二支手機不會自動套用）
+  await p2.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (e) => console.error(`CSP 擋下：${e.effectiveDirective || e.violatedDirective} ${e.blockedURI} ${e.sample || ''} ${e.sourceFile || ''}:${e.lineNumber || ''}`));
+  });
+  // 新手機的錯誤另外收、在關掉之前檢查：關掉時 Playwright 會先截一張圖備用，截圖時塞進頁面的 <style>
+  // 會被網站的 CSP 擋下，WebKit 把這件事印成錯誤（不是 App 的問題）
+  const errors2 = [];
+  p2.on('pageerror', (e) => errors2.push(`pageerror: ${e.message}`));
+  p2.on('console', (m) => { if (m.type() === 'error') errors2.push(`console: ${m.text()}`); });
+  p2.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  await p2.clock.setFixedTime(new Date('2026-11-25T10:00:00+08:00'));
+  await p2.goto('/');
+  const me2 = p2.locator('#view-me');
+  await expect(me2.getByRole('heading', { name: '輸入你的生日' })).toBeVisible();
+  await me2.locator('#me-backup').click();
+  // 從通訊軟體存下來的檔常常沒有副檔名：一樣認得出是備份檔
+  await me2.locator('input[type="file"]').setInputFiles({ name: 'star-backup', mimeType: 'application/octet-stream', buffer: Buffer.from(backup) });
+  const box = me2.locator('.import-box');
+  await expect(box).toContainText('2026/11/25 10:00 匯出・名單 2 人・紀錄 1 筆・工具設定 4 項');
+  await expect(box).toContainText('名單：我、媽媽');
+  await box.getByRole('button', { name: '合併（保留手機上的）' }).click();
+  const result = p2.getByRole('dialog', { name: '匯入結果' });
+  await expect(result).toContainText('已匯入：名單 2 人、紀錄 1 筆、工具設定 4 項');
+  await result.getByRole('button', { name: '好' }).click();
+  await expect(me2.locator('ul.people li')).toHaveCount(2);
+  expect(await readPrefs(p2), '各工具的選擇和舊手機一樣').toEqual(oldPrefs);
+
+  // 牌組 zip 在「我的」也能匯入（不用先找到塔羅頁）
+  await me2.locator('#me-backup').click();
+  await me2.locator('input[type="file"]').setInputFiles({ name: 'star-tarot-deck-2026-11-25.zip', mimeType: 'application/zip', buffer: deckZip });
+  await expect(box).toContainText('塔羅牌圖 1 張');
+  await box.getByRole('button', { name: '匯入牌圖（1 張）' }).click();
+  await expect(result).toContainText('牌圖已匯入 1 張');
+  await result.getByRole('button', { name: '好' }).click();
+  await oracle(p2, '塔羅');
+  await expect(p2.locator('#oracle-tarot .daily-tarot .ta-face.custom .ta-name')).toHaveText('權杖三');
+  expect(errors2, '新手機不應有執行期錯誤').toEqual([]);
+  await phone.close();
+  // 全部在手機裡處理：沒有對外請求、沒有送出資料
+  expect(requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url))).toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET')).toEqual([]);
+});
+
+test('備份：被轉成 UTF-16、沒有副檔名、壓縮成 zip 的備份檔照樣匯得進來；照片、網頁、只傳到一半的檔說得出原因，手機上的資料不變', async ({ page }) => {
+  await seed(page);
+  await page.goto('/');
+  await tab(page, 'me');
+  const me = page.locator('#view-me');
+  const box = me.locator('.import-box');
+  // 匯入成功後「我的」整頁重畫、這一段會收起來：收起來就先打開
+  const pick = async (file) => {
+    if (!(await me.locator('details:has(#me-backup)').evaluate((d) => d.open))) await me.locator('#me-backup').click();
+    await me.locator('input[type="file"]').setInputFiles(file);
+  };
+  const json = backupOf([ME, MOM]);
+  const bad = [
+    [{ name: 'IMG_2041.HEIC', mimeType: 'image/heic', buffer: Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypheic'), Buffer.alloc(16)]) }, '你選的是照片，不是備份檔'],
+    [{ name: 'star-backup.json', mimeType: 'application/json', buffer: Buffer.from(json.slice(0, Math.floor(json.length / 2))) }, '備份檔不完整，只有前面一段'],
+    [{ name: 'star-backup.json', mimeType: 'text/html', buffer: Buffer.from('<!DOCTYPE html><html><body>Not Found</body></html>') }, '這是網頁檔，不是備份檔'],
+    [{ name: 'star-backup.json', mimeType: 'application/json', buffer: Buffer.alloc(0) }, '這個檔案是空的'],
+    [{ name: 'notes.json', mimeType: 'application/json', buffer: Buffer.from('{"title":"購物清單","items":["牛奶"]}') }, '這不是星命玄境的備份檔'],
+  ];
+  for (const [file, text] of bad) {
+    await pick(file);
+    await expect(box.getByRole('alert')).toContainText(text);
+    await box.getByRole('button', { name: '知道了' }).click();
+    await expect(box).toBeHidden();
+  }
+  // Windows 記事本另存成 Unicode、從通訊軟體存下來沒有副檔名（還帶 BOM）、在 Mac 壓縮成 zip（多一個 __MACOSX 資料夾）
+  const ok = [
+    { name: 'star-backup.txt', mimeType: 'text/plain', buffer: Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(json, 'utf16le')]) },
+    { name: 'star-backup', mimeType: 'application/octet-stream', buffer: Buffer.from(`﻿${json}`) },
+    { name: 'star-backup.zip', mimeType: 'application/zip', buffer: deflateZip([{ name: '__MACOSX/._star-backup.json', data: Buffer.from([0, 5, 22, 7]) }, { name: 'star-backup.json', data: Buffer.from(json) }]) },
+  ];
+  for (const file of ok) {
+    await pick(file);
+    await expect(box).toContainText('名單 2 人・紀錄 0 筆');
+    await expect(box).toContainText('合併：新增名單 1 人、紀錄 0 筆；1 人手機上已經有（我），保留手機上的。');
+    await box.getByRole('button', { name: '取消' }).click();
+  }
+  // 上面都只是看看：手機上的資料一筆都沒動
+  await expect(me.locator('ul.people li')).toHaveCount(1);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('star.v1.people')).map((p) => p.name))).toEqual(['我']);
+  // 真的匯入壓縮檔；同一個檔再匯入一次不會多出重複的人
+  await pick(ok[2]);
+  await box.getByRole('button', { name: '合併（保留手機上的）' }).click();
+  const result = page.getByRole('dialog', { name: '匯入結果' });
+  await expect(result).toContainText('已匯入：名單 1 人、紀錄 0 筆；1 人手機上已經有，保留手機上的');
+  await result.getByRole('button', { name: '好' }).click();
+  await expect(me.locator('ul.people li')).toHaveCount(2);
+  await pick(ok[2]);
+  await expect(box).toContainText('合併：新增名單 0 人、紀錄 0 筆；2 人手機上已經有（我、媽媽），保留手機上的。');
+});
+
+test('備份：手機空間不足寫不進去時什麼都不改，說清楚要怎麼做（不會先說「已匯入」）', async ({ page }) => {
+  await seed(page);
+  await page.goto('/');
+  await tab(page, 'me');
+  const me = page.locator('#view-me');
+  // 模擬空間不足：名單變大（多了媽媽）寫不進去；寫回原本那份可以
+  await page.evaluate((momId) => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function setItem(key, value) {
+      if (key === 'star.v1.people' && String(value).includes(momId)) throw new DOMException('空間不足', 'QuotaExceededError');
+      return set.call(this, key, value);
+    };
+  }, MOM.id);
+  await me.locator('#me-backup').click();
+  await me.locator('input[type="file"]').setInputFiles({ name: 'star-backup.json', mimeType: 'application/json', buffer: Buffer.from(backupOf([ME, MOM], { prefs: { shareAnon: true } })) });
+  await me.getByRole('button', { name: '合併（保留手機上的）' }).click();
+  const result = page.getByRole('dialog', { name: '匯入結果' });
+  await expect(result.getByRole('alert')).toContainText('這次什麼都沒有匯入，手機上原本的資料沒有變');
+  await expect(result).not.toContainText('已匯入');
+  await expect(page.locator('#toast')).toBeHidden();
+  await result.getByRole('button', { name: '好' }).click();
+  await expect(me.locator('ul.people li')).toHaveCount(1);
+  expect(await page.evaluate(() => [JSON.parse(localStorage.getItem('star.v1.people')).length, localStorage.getItem('star.v1.shareAnon')])).toEqual([1, null]);
+});
+
+test('塔羅：匯入牌圖可以直接選牌組 zip（壓縮過、放在資料夾裡也行）；選到備份檔會說要去哪裡匯入', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-25T10:00:00+08:00'));
+  await seed(page);
+  await page.goto('/');
+  await oracle(page, '塔羅');
+  const tv = page.locator('#oracle-tarot');
+  await tv.locator('summary', { hasText: '牌組：' }).click();
+  // Mac 壓縮的 zip 會多 __MACOSX 資料夾，裡面的 ._權杖三.png 看起來像牌圖、其實不是圖：要略過，不能算成讀不進來的牌
+  const zip = deflateZip([
+    { name: 'deck/權杖三.png', data: await drawCard(page, '#3a7bd5') },
+    { name: 'deck/.DS_Store', data: Buffer.from('junk') },
+    { name: '__MACOSX/deck/._權杖三.png', data: Buffer.from([0, 5, 22, 7, 0, 2, 0, 0]) },
+  ]);
+  await tv.locator('input[type="file"][multiple]').setInputFiles([
+    { name: 'my-deck.zip', mimeType: 'application/zip', buffer: zip },
+    { name: 'star-backup.json', mimeType: 'application/json', buffer: Buffer.from(backupOf([ME])) },
+  ]);
+  await expect(tv.locator('p[role="status"]', { hasText: /^已匯入/ })).toHaveText('已匯入 1 張；star-backup.json 是備份檔（名單、紀錄），請到「我的 → 備份與隱私 → 匯入備份檔」匯入');
+  await expect(tv.locator('.daily-tarot .ta-face.custom .ta-name')).toHaveText('權杖三');
 });
 
 test('隱私：所有請求都在同網域、沒有送出任何資料，網址不含生日', async ({ page, baseURL }) => {
