@@ -123,6 +123,29 @@ test('CI 系統套件快取：安裝前取回，裝好或失敗都存，快取�
   const cap = Number(collect.match(/if \[ "\$size" -gt (\d+) \]; then echo "\$BIG"; exit 0; fi/)?.[1]);
   assert.ok(cap > 0 && cap < 256, `要存的大小上限 ${cap} MB，要小於兩段（256 MB）`);
   assert.ok(has('"$BIG"') < has('echo "key='), '超過上限要在輸出名稱之前結束（沒有名稱，存那一步就跳過）');
+  // 名稱每次都不一樣（內容雜湊＋執行編號＋第幾次）：快取存了就不能改、已經有同名的就存不進去，取回時又是拿「最新建立」的那份。
+  // 只用內容雜湊當名稱，內容變回以前存過的樣子就存不進去，最新的一直是舊的那份（c4e0641 分支：取回殘缺的 20 個，
+  // 整理出的 207 個和 841500a 存過的同名，被拒絕）。和取回的那份內容一樣就不存，不然每次 push 都多存一份 170 MB。
+  // 把工作流裡比對和輸出名稱的那幾行拿出來，用 bash 真的跑
+  has('MATCHED: ${{ steps.apt-cache.outputs.cache-matched-key }}');
+  const naming = collect.match(/\n(\s+old=[\s\S]*?\n\s+echo "key=[^\n]*)/)?.[1];
+  assert.ok(naming, '整理那一步要先和取回的那份比對雜湊，再輸出名稱');
+  const p = 'apt-debs-resolute-amd64-';
+  const name = (matched, hash) => {
+    const dir = mkdtempSync(join(tmpdir(), 'apt-name-'));
+    try {
+      const out = join(dir, 'out');
+      writeFileSync(out, '');
+      const env = { PATH: process.env.PATH, PREFIX: p, MATCHED: matched, SAME: 'SAME', GITHUB_RUN_ID: '777', GITHUB_RUN_ATTEMPT: '2', GITHUB_OUTPUT: out };
+      const said = execFileSync('bash', ['-e', '-c', `hash=${hash}\n${naming}`], { encoding: 'utf8', env }).trim();
+      return { said, key: readFileSync(out, 'utf8').trim() };
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  };
+  assert.deepEqual(name(`${p}3a67cc52423c4c2d`, '13caccfe94d9d5dc'), { said: '', key: `key=${p}13caccfe94d9d5dc-777-2` },
+    '內容和取回的不一樣就存，名稱要加執行編號和第幾次（只用雜湊會撞到以前存過的同名快取）');
+  assert.deepEqual(name('', '13caccfe94d9d5dc'), { said: '', key: `key=${p}13caccfe94d9d5dc-777-2` }, '沒取到快取就存');
+  assert.deepEqual(name(`${p}13caccfe94d9d5dc`, '13caccfe94d9d5dc'), { said: 'SAME', key: '' }, '和取回的那份（只有雜湊的舊名稱）內容一樣就不存');
+  assert.deepEqual(name(`${p}13caccfe94d9d5dc-48429009761-1`, '13caccfe94d9d5dc'), { said: 'SAME', key: '' }, '和取回的那份內容一樣就不存');
   // actions/cache 下載每 128 MB 一段、每段各算一次上限（v6.1.0 原始碼）：套件 160～180 MB 是兩段，最慢「2×上限」才放棄。
   // 時限要比這個多至少 1 分鐘（查詢、解壓縮），不然慢但還在動的下載會撞到時限，這一步失敗、測試全部不跑
   const restore = step('uses: actions/cache/restore@');

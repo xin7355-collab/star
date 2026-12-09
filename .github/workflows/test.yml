@@ -104,7 +104,7 @@ jobs:
       # 放回、整理的指令失敗時印警告、照樣往下跑。存快取放在測試之後，就算出事也不會讓測試沒跑。
       # 取回的時限 3 分鐘：套件 160～180 MB 是兩段，最慢 2 分鐘才放棄，再留 1 分鐘查詢和解壓縮。時限比放棄的時間短的話，
       # 慢但還在動的下載會撞到時限，這一步失敗、測試全部不跑（tests/constraints.test.js 會檢查）。
-      # 名稱＝系統代號＋架構＋套件檔名清單的雜湊：內容沒變就不重存；取回時用前綴拿最新的一份
+      # 名稱＝系統代號＋架構＋套件檔名清單的雜湊＋執行編號：內容沒變就不重存；取回時用前綴拿最新建立的那份
       - name: 套件快取的名稱
         id: apt-key
         run: |
@@ -175,8 +175,10 @@ jobs:
         if: ${{ !cancelled() && (steps.install.outcome == 'success' || steps.install.outcome == 'failure') }}
         env:
           PREFIX: ${{ steps.apt-key.outputs.prefix }}
+          MATCHED: ${{ steps.apt-cache.outputs.cache-matched-key }}
           INSTALL: ${{ steps.install.outcome }}
           NOTE: 要存進快取的系統套件（留下的個數／apt 資料夾裡的個數）
+          SAME: 和取回的那份內容一樣，不用重存
           WARN: '::warning title=套件快取::有套件複製不出來，這次只存複製到的部分'
           NONE: '::warning title=套件快取::安裝後在 apt 的下載資料夾找不到要留的套件，這次存不了快取，下次一樣從鏡像站下載。看這一步上面 apt 印的訊息'
           BIG: '::warning title=套件快取::要存的套件超過 240 MB，取回時會多一段下載、可能撞到時限，這次不存。要存的話先調高取回的時限和這個上限'
@@ -198,10 +200,15 @@ jobs:
           if [ "$count" -eq 0 ]; then echo "$NONE"; exit 0; fi
           if [ "$size" -gt 240 ]; then echo "$BIG"; exit 0; fi
           hash=$(find ~/apt-debs -name '*.deb' -printf '%f\n' | LC_ALL=C sort | sha256sum | cut -c1-16)
-          echo "key=${PREFIX}${hash}" >> "$GITHUB_OUTPUT"
-      # 只在 push 存：pull request 存的快取只有那個 PR 用得到；和取回的那份一樣就不重存
+          old=${MATCHED#"$PREFIX"}
+          if [ "${old:0:16}" = "$hash" ]; then echo "$SAME"; exit 0; fi
+          echo "key=${PREFIX}${hash}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+      # 只在 push 存：pull request 存的快取只有那個 PR 用得到；和取回的那份一樣就不重存（上一步比對雜湊）。
+      # 名稱後面加執行編號、每次都不一樣：快取存了就不能改，已經有同名的就存不進去，取回時又是拿「最新建立」的那份。
+      # 只用內容雜湊當名稱的話，內容變回以前存過的樣子就存不進去，最新的那份一直是舊的
+      # （c4e0641 分支：取回殘缺的 20 個、整理出 207 個，和 841500a 存過的同名，被拒絕，下次又取回殘缺的那份）
       - name: 存進快取（內容有變才存）
-        if: ${{ !cancelled() && github.event_name == 'push' && steps.apt-debs.outputs.key != '' && steps.apt-debs.outputs.key != steps.apt-cache.outputs.cache-matched-key }}
+        if: ${{ !cancelled() && github.event_name == 'push' && steps.apt-debs.outputs.key != '' }}
         timeout-minutes: 2
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
