@@ -81,7 +81,8 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
-    # 安裝瀏覽器偶爾很慢（2026-11-25 連兩次各 12～13 分鐘，平常 30 秒），加上測試約 6 分鐘；留足時間，免得被切成紅燈
+    # 最壞情況：安裝瀏覽器 3 次×5.5 分鐘（平常 30～60 秒）＋E2E 約 14 分鐘＋版面稽核 3 分鐘＋其他 1 分鐘，約 35 分鐘。
+    # tests/constraints.test.js 會算這筆帳：改了重試次數或每次的上限，要放得進這個時限
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -91,13 +92,21 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       # WebKit 是 Safari 的引擎：雲端工作階段沒有，CI 補跑一次，更接近 iPhone 實機
-      # 每次最多 15 分鐘，卡住或失敗重試一次（timeout 會連同底下的 apt-get 一起結束，重試不會卡在套件鎖）
+      # Ubuntu 鏡像站偶爾慢到一秒幾十 KB（2026-11-25 兩次各 12～13 分鐘；2026-12-09 兩次 15 分鐘只下載 135／177 MB），
+      # 所以每次最多 5 分鐘、共 3 次，換新連線再抓；已下載完的套件留在 /var/cache/apt/archives，重試只補剩下的。
+      # 重試前一定要收尾：Playwright 用 sudo 以 root 開 apt-get，timeout 以 runner 身分送的訊號傳不到它，
+      # 它會留下來佔著套件鎖，重試一開始就失敗（2026-12-09：「Could not get lock … held by process … (apt-get)」）
       - name: 安裝 Chromium、WebKit（卡住會重試）
         run: |
-          for attempt in 1 2; do
-            timeout --kill-after=30 900 npx playwright install --with-deps chromium webkit && exit 0
-            echo "第 ${attempt} 次安裝失敗或超過 15 分鐘，重試"
+          for attempt in 1 2 3; do
+            timeout --kill-after=30 300 npx playwright install --with-deps chromium webkit && exit 0
+            echo "第 ${attempt} 次安裝失敗或超過 5 分鐘"
+            sudo pkill -KILL -x apt-get || true
+            sudo pkill -KILL -x dpkg || true
+            sleep 2
+            sudo dpkg --configure -a || true
           done
+          echo "::error title=瀏覽器裝不起來::連試 3 次都失敗，多半是 Ubuntu 鏡像站變慢或斷線，不是程式的問題。到這次執行的頁面按 Re-run jobs 重跑即可"
           exit 1
       - run: npm run test:e2e
         env:

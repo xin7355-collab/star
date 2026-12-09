@@ -98,6 +98,8 @@
 2. **code-scan**：Semgrep 程式碼弱點掃描（和 unit 平行跑）：ERROR 等級 0 個、WARNING 不能比 `CONSTRAINTS.md` 的上限多。
 3. **e2e**：Chromium 與 WebKit（Safari 的引擎）各跑一次 E2E（預設在「減少動態效果」下跑，另有一組開著動畫），
    再跑 design-qa；報告與快照上傳成 Actions 附件（保留 7 天）。
+   安裝瀏覽器每次最多 5 分鐘、共 3 次（Ubuntu 鏡像站偶爾很慢），重試前先收掉上一次留下來的 apt-get；
+   3 次都失敗多半是鏡像站的問題，到那次執行的頁面按 Re-run jobs 重跑。
 
 第三方 action 一律固定到 commit（後面註明版本）：標籤可以被改指到別的程式。升級時用
 `git ls-remote https://github.com/actions/checkout 'refs/tags/v7*'` 查新版的 commit 再換（`tests/constraints.test.js` 檢查沒有用標籤）。

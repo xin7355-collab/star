@@ -49,6 +49,24 @@ test('CI 真的有跑 CONSTRAINTS.md 標「CI」的檢查，而且沒有讓失�
   for (const u of uses) assert.match(u, /@[0-9a-f]{40}$/, `沒有固定 commit：${u}`);
 });
 
+test('CI 安裝瀏覽器：重試前收掉留下來的 apt-get，最壞的安裝時間加上測試放得進 e2e 的時限', () => {
+  const yml = read('.github/workflows/test.yml');
+  const job = yml.slice(yml.indexOf('\n  e2e:'));
+  // 2026-12-09：逾時後 sudo 開的 apt-get 沒跟著結束、佔著套件鎖，重試一開始就失敗（docs/DECISIONS.md）
+  for (const cmd of ['sudo pkill -KILL -x apt-get', 'sudo pkill -KILL -x dpkg', 'sudo dpkg --configure -a']) {
+    assert.ok(job.includes(cmd), `e2e 的安裝重試少了收尾：${cmd}`);
+  }
+  const tries = job.match(/for attempt in ([\d ]+); do/)[1].trim().split(/\s+/).length;
+  const [, kill, limit] = job.match(/timeout --kill-after=(\d+) (\d+) npx playwright install/).map(Number);
+  const jobMin = Number(job.match(/timeout-minutes: (\d+)/)[1]);
+  // 安裝之後的步驟：E2E 最慢約 14 分鐘＋版面稽核 3 分鐘＋文案稽核與前置約 1 分鐘（2026-12 的 CI 紀錄）
+  const restMin = 18;
+  const installMin = (tries * (limit + kill)) / 60;
+  assert.ok(tries >= 2, '安裝要能重試');
+  assert.ok(installMin + restMin <= jobMin,
+    `安裝最壞 ${tries} 次×${limit + kill} 秒＝${installMin} 分鐘，加上測試 ${restMin} 分鐘，超過 e2e 的時限 ${jobMin} 分鐘：重試到最後一次時，測試會跑不完就被切掉`);
+});
+
 test('package.json：npm run check 跑底線和覆蓋率；npm test 照舊（快）', () => {
   const { scripts } = JSON.parse(read('package.json'));
   assert.equal(scripts['check:floor'], 'node scripts/floor-guard.mjs');
