@@ -58,13 +58,50 @@ test('CI 安裝瀏覽器：重試前收掉留下來的 apt-get，最壞的安裝
   }
   const tries = job.match(/for attempt in ([\d ]+); do/)[1].trim().split(/\s+/).length;
   const [, kill, limit] = job.match(/timeout --kill-after=(\d+) (\d+) npx playwright install/).map(Number);
-  const jobMin = Number(job.match(/timeout-minutes: (\d+)/)[1]);
-  // 安裝之後的步驟：E2E 最慢約 14 分鐘＋版面稽核 3 分鐘＋文案稽核與前置約 1 分鐘（2026-12 的 CI 紀錄）
+  const jobMin = Number(job.match(/\n {4}timeout-minutes: (\d+)/)[1]);
+  // 有自己時限的步驟（取回、存快取）以最壞情況算滿
+  const stepMin = [...job.matchAll(/\n {8}timeout-minutes: (\d+)/g)].reduce((sum, m) => sum + Number(m[1]), 0);
+  // 其餘步驟：E2E 最慢約 14 分鐘＋版面稽核 3 分鐘＋文案稽核與前置約 1 分鐘（2026-12 的 CI 紀錄）
   const restMin = 18;
   const installMin = (tries * (limit + kill)) / 60;
   assert.ok(tries >= 2, '安裝要能重試');
-  assert.ok(installMin + restMin <= jobMin,
-    `安裝最壞 ${tries} 次×${limit + kill} 秒＝${installMin} 分鐘，加上測試 ${restMin} 分鐘，超過 e2e 的時限 ${jobMin} 分鐘：重試到最後一次時，測試會跑不完就被切掉`);
+  assert.ok(installMin + stepMin + restMin <= jobMin,
+    `安裝最壞 ${tries} 次×${limit + kill} 秒＝${installMin} 分鐘，加上有時限的步驟 ${stepMin} 分鐘和測試 ${restMin} 分鐘，超過 e2e 的時限 ${jobMin} 分鐘：重試到最後一次時，測試會跑不完就被切掉`);
+});
+
+test('CI 系統套件快取：安裝前取回，裝好或失敗都存，快取出錯不擋測試', () => {
+  const yml = read('.github/workflows/test.yml');
+  const job = yml.slice(yml.indexOf('\n  e2e:'));
+  // 2026-12-09：鏡像站慢的機器 3 次重試都裝不完（525922a），改從 Actions 快取拿套件（docs/DECISIONS.md）
+  const at = (s) => { const i = job.indexOf(s); assert.ok(i >= 0, `e2e 少了：${s}`); return i; };
+  // 存快取排在測試之後：CI 不准用「出錯照樣算過」的設定，存快取出事時，至少測試已經跑完
+  const steps = ['uses: actions/cache/restore@', 'sudo cp -t /var/cache/apt/archives', 'npx playwright install --with-deps',
+    'npm run test:e2e', 'id: apt-debs', 'uses: actions/cache/save@'];
+  const pos = steps.map(at);
+  assert.deepEqual([...pos].sort((a, b) => a - b), pos, `順序要是：${steps.join(' → ')}`);
+  const step = (s) => { const i = at(s); const start = job.lastIndexOf('\n      - ', i); return job.slice(start, job.indexOf('\n      - ', i)); };
+  // 3 次都失敗也要整理、存：已經下載完的套件留給 Re-run，不用從頭下載
+  assert.match(step('id: apt-debs'), /if: \$\{\{ !cancelled\(\) && \(steps\.install\.outcome == 'success' \|\| steps\.install\.outcome == 'failure'\) \}\}/);
+  assert.match(step('id: install'), /npx playwright install/, '安裝那一步要有 id: install，整理那一步才知道它成功或失敗');
+  assert.match(step('uses: actions/cache/save@'), /!cancelled\(\) && github\.event_name == 'push'/, '只在 push 存（pull request 存的快取別的分支用不到）');
+  // 快取只是加速，每一步本身都不能失敗：放回、整理的指令失敗時印警告往下跑；下載卡住要放棄（當作沒取到），不能等到逾時
+  assert.match(step('sudo cp -t /var/cache/apt/archives'), /-exec sudo cp -t \/var\/cache\/apt\/archives \{\} \+ \|\| echo "\$WARN"/);
+  assert.match(step('id: apt-debs'), /sudo apt-get autoclean -qq \|\| true/);
+  assert.match(step('id: apt-debs'), /-exec cp -t ~\/apt-debs \{\} \+ \|\| echo "\$WARN"/);
+  // actions/cache 下載每 128 MB 一段、每段各算一次上限（v6.1.0 原始碼）：套件 160～180 MB 是兩段，最慢「2×上限」才放棄。
+  // 時限要比這個多至少 1 分鐘（查詢、解壓縮），不然慢但還在動的下載會撞到時限，這一步失敗、測試全部不跑
+  const restore = step('uses: actions/cache/restore@');
+  const seg = Number(restore.match(/SEGMENT_DOWNLOAD_TIMEOUT_MINS: '([\d.]+)'/)?.[1]);
+  const limit = Number(restore.match(/timeout-minutes: (\d+)/)?.[1]);
+  assert.ok(seg > 0, '取回要設 SEGMENT_DOWNLOAD_TIMEOUT_MINS（預設 10 分鐘，卡住會等到逾時）');
+  assert.ok(limit - 2 * seg >= 1, `取回的時限 ${limit} 分鐘，要比兩段下載的上限（2×${seg} 分鐘）多至少 1 分鐘`);
+  // 取回用的前綴和存的名稱同一個來源，不然永遠取不到存的那份
+  assert.match(step('uses: actions/cache/restore@'), /restore-keys: \$\{\{ steps\.apt-key\.outputs\.prefix \}\}/);
+  assert.match(step('id: apt-debs'), /PREFIX: \$\{\{ steps\.apt-key\.outputs\.prefix \}\}/);
+  // 固定到同一個 commit（40 碼），不跟著標籤跑
+  const shas = [...job.matchAll(/uses: actions\/cache\/(?:restore|save)@([0-9a-f]+) # v[\d.]+/g)].map((m) => m[1]);
+  assert.equal(shas.length, 2, '取回和存都要寫成「@40 碼 commit # 版本」');
+  assert.ok(shas.every((s) => s.length === 40 && s === shas[0]), `取回和存要固定在同一個 commit：${shas.join('、')}`);
 });
 
 /** 工作流裡每個 run 的內容（`run: |` 區塊和單行 `run: …` 都算） */

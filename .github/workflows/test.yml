@@ -85,8 +85,9 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
-    # 最壞情況：安裝瀏覽器 3 次×5.5 分鐘（平常 30～60 秒）＋E2E 約 14 分鐘＋版面稽核 3 分鐘＋其他 1 分鐘，約 35 分鐘。
-    # tests/constraints.test.js 會算這筆帳：改了重試次數或每次的上限，要放得進這個時限
+    # 最壞情況：安裝瀏覽器 3 次×5.5 分鐘（平常 30～60 秒）＋取回快取最多 3 分鐘、存最多 2 分鐘（平常幾秒）
+    # ＋E2E 約 14 分鐘＋版面稽核 3 分鐘＋其他 1 分鐘，約 39.5 分鐘。
+    # tests/constraints.test.js 會算這筆帳：改了重試次數、每次的上限或步驟的時限，要放得進這個時限
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -95,6 +96,38 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
+      # WebKit 要的系統套件（160～180 MB）存在 Actions 快取，不再每次從 Ubuntu 鏡像站下載：2026-12-09 同一分鐘開始的
+      # 兩台機器，一台 78.6 MB/s、一台約 40 KB/s，慢的那台 3 次重試都裝不完（525922a）。快取從 GitHub 自己的儲存空間拿。
+      # 快取只是加速：拿不到（第一次、一週沒用被 GitHub 清掉、快取服務出錯）就照舊從鏡像站下載，下面的重試還在。
+      # CI 不准用「出錯照樣算過」的設定（會把真的失敗藏起來），所以改成每一步本身不會失敗：
+      # actions/cache 出錯只印警告；下載每 128 MB 一段，一段超過 1 分鐘就放棄（SEGMENT_DOWNLOAD_TIMEOUT_MINS），當作沒取到；
+      # 放回、整理的指令失敗時印警告、照樣往下跑。存快取放在測試之後，就算出事也不會讓測試沒跑。
+      # 取回的時限 3 分鐘：套件 160～180 MB 是兩段，最慢 2 分鐘才放棄，再留 1 分鐘查詢和解壓縮。時限比放棄的時間短的話，
+      # 慢但還在動的下載會撞到時限，這一步失敗、測試全部不跑（tests/constraints.test.js 會檢查）。
+      # 名稱＝系統代號＋架構＋套件檔名清單的雜湊：內容沒變就不重存；取回時用前綴拿最新的一份
+      - name: 套件快取的名稱
+        id: apt-key
+        run: |
+          . /etc/os-release
+          echo "prefix=apt-debs-${VERSION_CODENAME}-$(dpkg --print-architecture)-" >> "$GITHUB_OUTPUT"
+      - name: 取回上次下載的系統套件
+        id: apt-cache
+        timeout-minutes: 3
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        env:
+          SEGMENT_DOWNLOAD_TIMEOUT_MINS: '1'
+        with:
+          path: ~/apt-debs
+          key: ${{ steps.apt-key.outputs.prefix }}${{ github.run_id }}
+          restore-keys: ${{ steps.apt-key.outputs.prefix }}
+      - name: 把取回的套件放進 apt 的下載資料夾
+        if: steps.apt-cache.outputs.cache-matched-key != ''
+        env:
+          NOTE: 從快取放回的系統套件（個）
+          WARN: '::warning title=套件快取::取回的套件放不進 apt 的下載資料夾，這次照舊從鏡像站下載'
+        run: |
+          find ~/apt-debs -maxdepth 1 -name '*.deb' -exec sudo cp -t /var/cache/apt/archives {} + || echo "$WARN"
+          echo "${NOTE}: $(find /var/cache/apt/archives -maxdepth 1 -name '*.deb' | wc -l)"
       # WebKit 是 Safari 的引擎：雲端工作階段沒有，CI 補跑一次，更接近 iPhone 實機
       # Ubuntu 鏡像站偶爾慢到一秒幾十 KB（2026-11-25 兩次各 12～13 分鐘；2026-12-09 兩次 15 分鐘只下載 135／177 MB），
       # 所以每次最多 5 分鐘、共 3 次，換新連線再抓；已下載完的套件留在 /var/cache/apt/archives，重試只補剩下的。
@@ -102,9 +135,10 @@ jobs:
       # 它會留下來佔著套件鎖，重試一開始就失敗（2026-12-09：「Could not get lock … held by process … (apt-get)」）
       # pkill 加 -e 印出收掉了哪個程式：不印的話，重試成功時看不出 apt-get 是被收掉的還是自己結束的
       - name: 安裝 Chromium、WebKit（卡住會重試）
+        id: install
         env:
           RETRY_NOTE: 安裝失敗或超過 5 分鐘，收掉留下來的 apt-get 再試
-          GIVE_UP: '::error title=瀏覽器裝不起來::連試 3 次都失敗，多半是 Ubuntu 鏡像站變慢或斷線，不是程式的問題。到這次執行的頁面按 Re-run jobs 重跑即可'
+          GIVE_UP: '::error title=瀏覽器裝不起來::連試 3 次都失敗，多半是 Ubuntu 鏡像站變慢或斷線，不是程式的問題。到這次執行的頁面按 Re-run jobs 重跑即可（這次已經下載完的套件會存進快取，重跑時只補剩下的）'
         run: |
           for attempt in 1 2 3; do
             timeout --kill-after=30 300 npx playwright install --with-deps chromium webkit && exit 0
@@ -128,6 +162,35 @@ jobs:
       - name: 文案稽核（唸標題、結論和依據重複、術語沒白話、壞掉的字）
         if: always()
         run: npm run qa:copy
+      # 裝好或 3 次都失敗都整理、都存（做多少存多少）：失敗時已經下載完的套件也存起來，Re-run 時接著下載。
+      # 放在測試之後：存快取出事頂多這一步紅，測試已經跑完。autoclean 先刪掉鏡像站已經沒有的舊版本，快取不會越存越大
+      - name: 整理要存進快取的系統套件
+        id: apt-debs
+        if: ${{ !cancelled() && (steps.install.outcome == 'success' || steps.install.outcome == 'failure') }}
+        env:
+          PREFIX: ${{ steps.apt-key.outputs.prefix }}
+          NOTE: 要存進快取的系統套件（個）
+          WARN: '::warning title=套件快取::有套件複製不出來，這次只存複製到的部分'
+          NONE: '::warning title=套件快取::安裝後在 apt 的下載資料夾找不到套件，這次存不了快取，下次一樣從鏡像站下載。看這一步上面 apt 印的訊息'
+        run: |
+          sudo apt-get autoclean -qq || true
+          rm -rf ~/apt-debs
+          mkdir -p ~/apt-debs
+          find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/apt-debs {} + || echo "$WARN"
+          count=$(find ~/apt-debs -name '*.deb' | wc -l)
+          echo "count=${count}" >> "$GITHUB_OUTPUT"
+          if [ "$count" -eq 0 ]; then echo "$NONE"; exit 0; fi
+          hash=$(find ~/apt-debs -name '*.deb' -printf '%f\n' | LC_ALL=C sort | sha256sum | cut -c1-16)
+          echo "key=${PREFIX}${hash}" >> "$GITHUB_OUTPUT"
+          echo "${NOTE}: ${count} ($(du -sh ~/apt-debs | cut -f1))"
+      # 只在 push 存：pull request 存的快取只有那個 PR 用得到；和取回的那份一樣就不重存
+      - name: 存進快取（內容有變才存）
+        if: ${{ !cancelled() && github.event_name == 'push' && steps.apt-debs.outputs.key != '' && steps.apt-debs.outputs.key != steps.apt-cache.outputs.cache-matched-key }}
+        timeout-minutes: 2
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/apt-debs
+          key: ${{ steps.apt-debs.outputs.key }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
