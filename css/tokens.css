@@ -108,6 +108,25 @@
   --ball: #f6e4b0;
   --ball-alt: #cbb8ff;
   --ball-text: #17120a;
+  --ball-hi: #fffaf0;
+  --ball-edge: #caa25a;
+  --ball-alt-edge: #8f73d9;
+  /* 樂透搖獎機：透明球箱、玻璃軌道、托盤（號碼球的字在 --ball 上對比 15:1） */
+  --lr-bg-1: #2b2266;
+  --lr-bg-2: #110e33;
+  --lr-glass-1: rgba(160, 190, 255, 0.08);
+  --lr-glass-2: rgba(120, 150, 230, 0.18);
+  --lr-glass-shade: rgba(5, 6, 20, 0.35);
+  --lr-rim: rgba(205, 220, 255, 0.4);
+  --lr-gloss: rgba(255, 255, 255, 0.4);
+  --lr-gloss-low: rgba(255, 255, 255, 0.12);
+  --lr-hole: rgba(6, 6, 18, 0.75);
+  --lr-air: rgba(140, 200, 255, 0.45);
+  --lr-tube: rgba(170, 195, 255, 0.16);
+  --lr-tube-hi: rgba(235, 242, 255, 0.35);
+  --lr-stand-1: #4a4f78;
+  --lr-stand-2: #262a48;
+  --lr-socket: rgba(6, 6, 20, 0.45);
   /* 擇日熱度格：越綠越適合；白字在最亮的格子上仍有 6:1 以上 */
   --heat-0: #2a2140;
   --heat-1: #33305c;

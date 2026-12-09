@@ -32,7 +32,7 @@
 |---|---|---|---|
 | 底線 | 上面的底線都沒有違反 | `node scripts/floor-guard.mjs` | 收尾、CI |
 | 單元測試 | 全部通過 | `npm test` | 每次改完、CI |
-| 單元測試數 | ≥ 773 個 | `node scripts/coverage-gate.mjs` | 收尾、CI |
+| 單元測試數 | ≥ 785 個 | `node scripts/coverage-gate.mjs` | 收尾、CI |
 | 計算核心覆蓋率（行） | ≥ 98.5% | `node scripts/coverage-gate.mjs` | 收尾、CI |
 | 計算核心覆蓋率（分支） | ≥ 90.5% | `node scripts/coverage-gate.mjs` | 收尾、CI |
 | 計算核心覆蓋率（函式） | ≥ 97.5% | `node scripts/coverage-gate.mjs` | 收尾、CI |
@@ -42,7 +42,7 @@
 | 金鑰 | 推上去的變更沒有金鑰（只報位置、不印出值） | `secret_gate.py --range` | CI |
 | 套件漏洞（外部資料庫） | 沒有 high 以上 | `npm audit --audit-level=high` | CI |
 | 程式碼弱點（Semgrep ERROR） | ≤ 0 個 | `node scripts/code-scan.mjs` | CI |
-| 程式碼弱點（Semgrep WARNING） | ≤ 37 個 | `node scripts/code-scan.mjs` | CI |
+| 程式碼弱點（Semgrep WARNING） | ≤ 34 個 | `node scripts/code-scan.mjs` | CI |
 | 程式碼弱點（Semgrep 掃不了的） | ≤ 2 個 | `node scripts/code-scan.mjs` | CI |
 | 首次開啟下載量（gzip） | ≤ 360 KB | `node scripts/perf-budget.mjs` | 收尾、CI |
 
@@ -53,6 +53,7 @@
 至少要有一項不是這個專案自己寫的判斷：套件漏洞用 npm 的外部漏洞資料庫、程式碼弱點用 Semgrep 的規則庫，AI 改程式騙不過它們。
 
 程式碼弱點的 WARNING 上限是 2026-11-30 逐條判斷完的數量，37 個都是誤報或已知的低風險（判斷理由在 docs/DECISIONS.md）。
+2026-12-09 收到 34 個：design-qa 腳本裡開 App 的函式原本叫 `open`，Semgrep 當成讀寫檔案的 `fs.open`，改名 `openApp` 後少了 3 個誤報。
 新程式不能讓它變多；要嘛修掉，要嘛照上面的規矩問使用者。掃不了的 2 個是 Semgrep 兩條規則在工作流檔上的內部錯誤，
 不是我們的程式有問題，但也不能變多（多了代表有檔案沒被掃到）。Semgrep 版本（requirements-dev.txt）和規則庫的 commit
 （scripts/code-scan.mjs）都固定，升級要一起改並重新判斷。
@@ -65,7 +66,7 @@
 
 | 指標 | 今天 | 方向 |
 |---|---|---|
-| E2E 測試數（iphone-chromium） | 88 | 不能變少（刪測試由 floor-guard 擋） |
+| E2E 測試數（iphone-chromium） | 91 | 不能變少（刪測試由 floor-guard 擋） |
 
 ## 例外
 

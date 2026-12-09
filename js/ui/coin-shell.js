@@ -10,6 +10,7 @@ import { createShakeDetector } from '../core/shake.js';
 import { coinFlight } from '../core/toss-path.js';
 import { TRIGRAMS } from '../core/iching-hexagram.js';
 import { loadStyle } from './lazy-style.js';
+import { openLayer } from './ritual-layer.js';
 
 const TAP_SHAKE_MS = 900; // 點龜殼：自動搖多久再灑
 const TIP_MS = 240; // 龜殼往前傾，到第一枚銅錢開始滑出
@@ -434,11 +435,7 @@ export function openCoinShell({ motion, progress, label, toss, onCast, opener = 
     paintHint();
   });
 
-  // ── 開、關
-  const inerted = [];
-  const onKey = (e) => {
-    if (e.key === 'Escape') finish('back');
-  };
+  // ── 開、關（背後的頁面暫時不能點、不能用 Tab 跑過去：見 ritual-layer.js）
   function finish(how) {
     if (closed) return;
     closed = true;
@@ -446,28 +443,12 @@ export function openCoinShell({ motion, progress, label, toss, onCast, opener = 
     timers.forEach(clearTimeout);
     clearInterval(poller);
     window.removeEventListener('devicemotion', onMotion);
-    document.removeEventListener('keydown', onKey);
-    overlay.getAnimations({ subtree: true }).forEach((a) => a.cancel());
-    inerted.forEach((el) => { el.inert = false; });
-    document.body.style.overflow = '';
-    overlay.classList.add('closing');
-    setTimeout(() => overlay.remove(), 220);
-    const back = how === 'cast' || !opener || opener.disabled ? castTarget : opener;
-    if (back && back.focus) back.focus();
+    layer.close(how === 'cast' || !opener || opener.disabled ? castTarget : opener);
     onClose();
     if (how === 'cast') onCast();
   }
 
-  document.addEventListener('keydown', onKey);
-  document.body.style.overflow = 'hidden';
-  // 背後的頁面暫時不能點、不能用 Tab 跑過去（只能操作龜殼這一層）
-  for (const el of document.body.children) {
-    if (!el.inert) {
-      el.inert = true;
-      inerted.push(el);
-    }
-  }
-  document.body.append(overlay);
+  const layer = openLayer(overlay, { onEscape: () => finish('back') });
   // 龜殼放到桌上：從高一點的地方落下來，影子從遠處靠過來
   art.animate([{ transform: 'translateY(-24px) scale(1.14)', opacity: 0 }, { transform: 'translateY(0px) scale(1)', opacity: 1 }], { duration: 480, easing: 'cubic-bezier(0.2, 1.3, 0.4, 1)' });
   shellShadow.animate([{ transform: 'translate(16px, 24px) scale(0.85)', opacity: 0 }, { transform: SHELL_SHADOW, opacity: 1 }], { duration: 480, easing: 'ease-out' });

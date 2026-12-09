@@ -284,9 +284,10 @@ async function snap(page, name, width) {
   return file;
 }
 
-async function open(browser, width, { people = null, history = [], activeIdx = 0, fixedTime = null, mockAi = false } = {}) {
-  // 量的是動畫結束後的樣子：開「減少動態效果」讓畫面直接到最終狀態（動畫中半透明的字會量錯對比）
-  const ctx = await browser.newContext({ viewport: { width, height: 760 }, locale: 'zh-TW', timezoneId: 'Asia/Taipei', serviceWorkers: mockAi ? 'block' : 'allow', reducedMotion: 'reduce' });
+async function openApp(browser, width, { people = null, history = [], activeIdx = 0, fixedTime = null, mockAi = false, motion = false } = {}) {
+  // 量的是動畫結束後的樣子：開「減少動態效果」讓畫面直接到最終狀態（動畫中半透明的字會量錯對比）。
+  // 例外是 motion：全畫面儀式（樂透搖獎機）在減少動態時根本不會打開，只能讓動畫照常播，measure 會等有限長度的動畫播完再量
+  const ctx = await browser.newContext({ viewport: { width, height: 760 }, locale: 'zh-TW', timezoneId: 'Asia/Taipei', serviceWorkers: mockAi ? 'block' : 'allow', reducedMotion: motion ? 'no-preference' : 'reduce' });
   if (people) {
     await ctx.addInitScript(({ people, history, active }) => {
       if (!localStorage.getItem('star.v1.people')) {
@@ -316,6 +317,47 @@ async function open(browser, width, { people = null, history = [], activeIdx = 0
   if (fixedTime) await page.clock.setFixedTime(new Date(fixedTime));
   await page.goto(BASE, { waitUntil: 'networkidle' });
   return { ctx, page };
+}
+
+/**
+ * 全畫面儀式層（樂透搖獎機）的一張快照。量之前改兩件事，都是為了量得到、而且量的是使用者這時看到的：
+ * 1. 背後的頁面設了 inert：被整片不透明的儀式層蓋住、點不到、Tab 也到不了。先藏起來，
+ *    不然那些按鈕會被當成「Tab 走不到的控制項」（使用者這時本來就按不到它們）。
+ * 2. 儀式層和號碼球的背景是漸層，量測程式遇到漸層就不算對比（只會報「量不到」）。換成漸層裡對比最差的那一格再量：
+ *    淺色字的整層背景換成最亮的 --lr-bg-1，深色字的號碼球換成最暗的邊緣色——最差的一格過了，整片漸層都過。
+ * 只用 CSSOM 改 style（App 的內容安全政策不准行內 <style>），量完整個瀏覽器分頁就關掉。
+ */
+async function snapLayer(page, name, width) {
+  await page.evaluate(() => {
+    for (const el of document.body.children) if (el.inert) el.style.visibility = 'hidden';
+    const css = getComputedStyle(document.documentElement);
+    const solid = (el, token) => Object.assign(el.style, { backgroundImage: 'none', backgroundColor: css.getPropertyValue(token).trim() });
+    solid(document.querySelector('.lr'), '--lr-bg-1');
+    for (const b of document.querySelectorAll('.lr-ball')) solid(b, b.classList.contains('alt') ? '--ball-alt-edge' : '--ball-edge');
+  });
+  return snap(page, name, width);
+}
+
+/**
+ * 樂透搖獎機：剛打開（提示、球箱、空托盤、回到幸運號碼）和開完獎（托盤上的球、結果、再搖一組、完成）各量一張。
+ * 用威力彩：托盤最擠（六顆＋「＋」＋第二區一顆）。320 寬模擬沒給搖動權限：提示最長（三行），版面最緊
+ */
+async function drumTour(browser, width) {
+  const { ctx, page } = await openApp(browser, width, { people: [ME], motion: true });
+  if (width < 360) await page.evaluate(() => { DeviceMotionEvent.requestPermission = () => Promise.resolve('denied'); });
+  await oracle(page, '樂透');
+  const lotto = page.locator('#oracle-lotto');
+  await lotto.getByRole('combobox', { name: '選擇彩券' }).selectOption({ label: '威力彩' });
+  await lotto.getByRole('button', { name: '隨機抽一組' }).click();
+  await page.waitForSelector('.lr .lr-drum');
+  const files = [await snapLayer(page, 'lotto-drum', width)];
+  // 用鍵盤開獎（Enter：自動攪拌一秒再開），等七顆都滾進托盤、排好
+  await page.locator('.lr-drum').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('.lr-result').textContent !== '', null, { timeout: 20000 });
+  files.push(await snapLayer(page, 'lotto-drum-done', width));
+  await ctx.close();
+  return files;
 }
 
 const tab = async (page, view) => { await page.locator(`.tabbar [data-view="${view}"]`).click(); await page.waitForTimeout(300); };
@@ -351,7 +393,7 @@ async function practiceTrace(page) {
 /** 有資料的各分頁：今日 → 時運（今日、今年）→ 我的 → 命盤（綜合解讀、八字、紫微、時辰對照、人生專題、姓名、工作方向、開運佈置、家人、血型、生命靈數）→ 占卜（解惑、配對、塔羅、樂透） */
 async function tour(browser, width, prefix, opts) {
   const files = [];
-  let { ctx, page } = await open(browser, width, { ...opts, activeIdx: 0 });
+  let { ctx, page } = await openApp(browser, width, { ...opts, activeIdx: 0 });
   await page.waitForSelector('#today-hero');
   files.push(await snap(page, `${prefix}today`, width));
   await tab(page, 'fortune');
@@ -372,7 +414,7 @@ async function tour(browser, width, prefix, opts) {
   files.push(await snap(page, `${prefix}me`, width));
   await ctx.close();
   // 長內容組：正在看的人換成 20 字英文名字，檢查命盤、配對的標題與表格
-  ({ ctx, page } = await open(browser, width, { ...opts, activeIdx: opts.people.length > 2 ? 2 : 0 }));
+  ({ ctx, page } = await openApp(browser, width, { ...opts, activeIdx: opts.people.length > 2 ? 2 : 0 }));
   await tab(page, 'destiny');
   await page.waitForSelector('#view-destiny details.area');
   files.push(await snap(page, `${prefix}reading`, width));
@@ -558,7 +600,7 @@ async function capture(browser, group) {
   if (group === 'standard') {
     for (const width of [320, 390]) {
       // 第一次使用（空白狀態）
-      const { ctx, page } = await open(browser, width);
+      const { ctx, page } = await openApp(browser, width);
       files.push(await snap(page, 'empty-me', width));
       await tab(page, 'today');
       await page.waitForSelector('#view-today .card.feature h2');
@@ -567,6 +609,7 @@ async function capture(browser, group) {
       files.push(await snap(page, 'empty-destiny', width));
       await ctx.close();
       files.push(...(await tour(browser, width, '', { people: [ME] })));
+      files.push(...(await drumTour(browser, width)));
     }
   } else if (group === 'long') {
     for (const width of [320, 390]) files.push(...(await tour(browser, width, 'long-', { people: LONG, history: LONG_HISTORY, fixedTime: '2027-12-31T10:00:00+08:00', mockAi: true })));

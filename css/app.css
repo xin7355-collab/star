@@ -427,6 +427,8 @@ body:not([data-view="fortune"]) .period-slot { display: none; }
   animation-delay: calc(var(--i, 0) * 90ms);
 }
 .ball.alt { background: var(--ball-alt); }
+/* 搖獎機裡已經看過球滾出來：回到頁面時不再掉一次 */
+.balls.still .ball { animation: none; }
 @keyframes ball-drop { from { transform: translateY(-36px) scale(0.4) rotate(-90deg); opacity: 0; } to { transform: none; opacity: 1; } }
 .ball-sep { align-self: center; color: var(--muted); font-size: 14px; }
 

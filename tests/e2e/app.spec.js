@@ -1069,6 +1069,69 @@ async function watchToss(page, label) {
   return () => page.evaluate(() => window.__tossWatch);
 }
 
+/**
+ * 開始記搖獎機：提示換過哪些字、動畫動到哪些屬性、每顆球沿軌道滾的第一格和最後一格，記到開獎結果出現為止。
+ * 先掛好再按、再搖：「開獎中……」只出現一下，事後才去看會漏掉。回傳拿結果的函式
+ */
+async function watchDrum(page) {
+  await page.evaluate(() => {
+    const box = document.querySelector('.lr');
+    const hint = box.querySelector('.lr-hint');
+    const hints = [hint.textContent];
+    const props = new Set();
+    const rolls = [];
+    const seen = new WeakSet();
+    const note = () => { if (hints.at(-1) !== hint.textContent) hints.push(hint.textContent); };
+    const mo = new MutationObserver(note);
+    mo.observe(hint, { childList: true, characterData: true, subtree: true });
+    window.__drumWatch = (async () => {
+      const until = performance.now() + 20000;
+      for (;;) {
+        for (const a of box.getAnimations({ subtree: true })) {
+          const frames = a.effect.getKeyframes();
+          for (const k of frames) for (const p of Object.keys(k)) props.add(p);
+          const el = a.effect.target;
+          // 沿軌道滾的那一段是一格一格算好的關鍵影格；排好順序、淡出只有兩三格
+          if (el.matches('.lr-ball') && frames.length > 3 && !seen.has(a)) {
+            seen.add(a);
+            rolls.push({ n: el.textContent, alt: el.classList.contains('alt'), first: frames[0].transform, last: frames.at(-1).transform, x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop + el.offsetHeight / 2 });
+          }
+        }
+        if (box.querySelector('.lr-result').textContent || performance.now() > until) break;
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      note();
+      mo.disconnect();
+      const drum = box.querySelector('.lr-drum');
+      return {
+        hints,
+        rolls,
+        drum: { x: drum.offsetLeft + drum.offsetWidth / 2, top: drum.offsetTop, d: drum.offsetWidth },
+        props: [...props].filter((p) => !['offset', 'computedOffset', 'easing', 'composite'].includes(p)).sort(),
+      };
+    })();
+  });
+  return () => page.evaluate(() => window.__drumWatch);
+}
+
+/** 軌道關鍵影格的 transform → [往右, 往下, 轉幾度, 放大倍數]（相對於托盤上那一格） */
+function rollAt(t) {
+  const num = (re, d) => {
+    const m = t.match(re);
+    return m ? Number(m[1]) : d;
+  };
+  const tr = t.match(/translate\((-?[\d.]+)px(?:,\s*(-?[\d.]+)px)?\)/);
+  return [Number(tr[1]), Number(tr[2] ?? 0), num(/rotate\((-?[\d.]+)deg\)/, 0), num(/scale\(([\d.]+)\)/, 1)];
+}
+
+/** 搖獎機的球箱中心按住 → 回傳放開的函式 */
+async function holdDrum(page) {
+  const box = await page.locator('.lr-drum').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  return () => page.mouse.up();
+}
+
 test.describe('動畫開啟時', () => {
   test.use({ reducedMotion: 'no-preference' });
 
@@ -1303,6 +1366,239 @@ test.describe('動畫開啟時', () => {
     await expect(page.locator('.cs')).toHaveCount(0);
     expect(await page.evaluate(() => window.__motion.asks.length)).toBe(asked);
   });
+
+  test('樂透搖獎機：點下去的當下問搖動權限；按住球箱攪拌、放開開獎，球一顆顆沿軌道滾進托盤再由小到大排好；再搖一組改搖手機、跳過動畫；頁面上的號碼跟著換、不再掉一次', async ({ page }) => {
+    await seed(page);
+    await fakeMotion(page, 'granted');
+    const urls = [];
+    page.on('request', (r) => urls.push(r.url()));
+    await page.goto('/');
+    await oracle(page, '樂透');
+    const lv = page.locator('#oracle-lotto');
+    const randomBtn = lv.getByRole('button', { name: '隨機抽一組' });
+    expect(await page.locator('link[href*="lotto-ritual.css"]').count(), '搖獎機的樣式表用到才載入（第一次開 App 不用下載）').toBe(0);
+    // 連點兩下也只打開一台
+    await randomBtn.dblclick();
+    const lr = page.getByRole('dialog', { name: /搖號碼/ });
+    await expect(lr).toBeVisible();
+    await expect(page.locator('.lr')).toHaveCount(1);
+    // 樣式表載好才打開：機器有版面（不是一堆沒有樣式的元素）
+    expect(await page.evaluate(() => ({
+      link: !!document.querySelector('link[rel="stylesheet"][href*="lotto-ritual.css"]'),
+      machine: getComputedStyle(document.querySelector('.lr-machine')).position,
+    }))).toEqual({ link: true, machine: 'relative' });
+    const asks = await page.evaluate(() => window.__motion.asks);
+    expect(asks.length > 0 && asks.every(Boolean), '問搖動權限要在點下去的當下（載入搖獎機的程式之前）').toBe(true);
+    await expect(lr.locator('.lr-game')).toHaveText('大樂透');
+    const hint = lr.locator('.lr-hint');
+    const READY = '心裡想著想要的事，搖一搖手機；或按住球箱攪拌，放開就開獎。';
+    const DONE = '開好了。想再來一次，按「再搖一組」。';
+    await expect(hint).toHaveText(READY);
+    const drum = lr.getByRole('button', { name: /^球箱/ });
+    await expect(drum).toBeFocused();
+    const tray = lr.locator('.lr-tray');
+    const balls = tray.locator('.lr-ball');
+    const result = lr.locator('.lr-result');
+    await expect(tray).toHaveAttribute('aria-label', '還沒開獎');
+    // 背後的頁面暫時不能點、不能捲；有權限才聽感測器
+    expect(await page.evaluate(() => ({
+      inert: [...document.body.children].filter((el) => !el.matches('.lr')).every((el) => el.inert),
+      overflow: document.body.style.overflow,
+      live: window.__motion.live(),
+    }))).toEqual({ inert: true, overflow: 'hidden', live: 1 });
+    // iPhone 13 一個畫面放得下：標題、提示、球箱、托盤、按鈕都看得到，不用捲；球箱用掉空出來的地方（至少畫面寬的七成）
+    expect(await page.evaluate(() => {
+      const box = document.querySelector('.lr');
+      const vw = document.documentElement.clientWidth;
+      const vh = document.documentElement.clientHeight;
+      const out = box.scrollHeight > box.clientHeight + 1 ? [`要捲動才看得完：內容高 ${box.scrollHeight}，畫面 ${box.clientHeight}`] : [];
+      const d = document.querySelector('.lr-drum').offsetWidth;
+      if (d < vw * 0.7) out.push(`球箱太小：${d}`);
+      for (const el of box.querySelectorAll('.lr-top, .lr-hint, .lr-drum, .lr-socket, .lr-actions button:not([hidden])')) {
+        const r = el.getBoundingClientRect();
+        if (r.left < 0 || r.right > vw || r.top < 0 || r.bottom > vh) out.push(`${el.className}：${Math.round(r.left)},${Math.round(r.top)}～${Math.round(r.right)},${Math.round(r.bottom)}`);
+      }
+      return out;
+    })).toEqual([]);
+
+    // 按住球箱：箱底吹風、球滿箱飛；放開就開獎
+    let watched = await watchDrum(page);
+    const letGo = await holdDrum(page);
+    await expect(hint).toHaveText('攪拌中……放開就開獎。');
+    await expect(drum).toHaveClass(/blowing/);
+    const moved = await page.evaluate(async () => {
+      const c = document.querySelector('.lr-canvas');
+      const g = c.getContext('2d');
+      const a = g.getImageData(0, 0, c.width, c.height).data;
+      await new Promise((r) => setTimeout(r, 250));
+      const b = g.getImageData(0, 0, c.width, c.height).data;
+      let changed = 0;
+      for (let i = 3; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 64) changed += 1;
+      return changed / (a.length / 4);
+    });
+    expect(moved, '攪拌時箱子裡的球在飛（畫面一直在變）').toBeGreaterThan(0.02);
+    await letGo();
+    let seen = await watched();
+    expect(seen.hints).toEqual([READY, '攪拌中……放開就開獎。', '開獎中……', ...[1, 2, 3, 4, 5, 6].map((k) => `開獎中：第 ${k}／6 顆`), DONE]);
+    expect(seen.props.filter((p) => p !== 'opacity' && p !== 'transform'), '動畫只動 transform、opacity').toEqual([]);
+    // 每顆球從箱頂的出口出來（比托盤上的小：還在箱子裡），沿軌道滾到托盤那一格停下、轉整圈（號碼是正的）
+    expect(seen.rolls).toHaveLength(6);
+    for (const r of seen.rolls) {
+      const [fx, fy, , fs] = rollAt(r.first);
+      const [lx, ly, turn, ls] = rollAt(r.last);
+      expect(Math.abs(r.x + fx - seen.drum.x), `${r.n} 從出口出來（左右）`).toBeLessThan(1.5);
+      const down = r.y + fy - seen.drum.top;
+      expect(down > 0 && down < seen.drum.d * 0.15, `${r.n} 從出口出來（離箱頂 ${down}）`).toBe(true);
+      expect(fs).toBeLessThan(1);
+      expect([lx, ly, ls]).toEqual([0, 0, 1]);
+      expect(turn <= -360 && turn % 360 === 0, `${r.n} 轉了 ${turn} 度`).toBe(true);
+    }
+    // 開完：托盤上由小到大排好、每顆都在自己那一格；結果、托盤的朗讀文字都對得上
+    await page.evaluate(() => Promise.all(document.querySelector('.lr').getAnimations({ subtree: true }).map((a) => a.finished)));
+    let nums = await balls.allTextContents();
+    expect(nums).toHaveLength(6);
+    expect(new Set(nums).size).toBe(6);
+    expect([...nums].sort()).toEqual(nums);
+    expect(seen.rolls.map((r) => r.n).sort(), '滾出來的就是開出的這幾顆').toEqual(nums);
+    await expect(result).toHaveText(`大樂透：${nums.join('、')}`);
+    await expect(tray).toHaveAttribute('aria-label', `已開出：${nums.join('、')}`);
+    const spots = await page.evaluate(() => {
+      const mid = (el) => {
+        const r = el.getBoundingClientRect();
+        return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)];
+      };
+      return { balls: [...document.querySelectorAll('.lr-ball')].map(mid), sockets: [...document.querySelectorAll('.lr-socket')].map(mid) };
+    });
+    expect(spots.balls).toEqual(spots.sockets);
+    await expect(lr.getByRole('button', { name: '完成' })).toBeFocused();
+    // 頁面上的號碼已經換成這一組（關掉也留著）
+    const pageBalls = lv.locator('.balls');
+    await expect(pageBalls).toHaveAttribute('aria-label', `大樂透：${nums.map(Number).join('、')}`);
+
+    // 再搖一組：托盤清空、球回到箱子裡；這次搖手機，開獎中按「跳過動畫」
+    await lr.getByRole('button', { name: '再搖一組' }).click();
+    await expect(balls).toHaveCount(0);
+    await expect(result).toHaveText('');
+    await expect(tray).toHaveAttribute('aria-label', '還沒開獎');
+    await expect(hint).toHaveText(READY);
+    await expect(drum).toBeFocused();
+    watched = await watchDrum(page);
+    await shakePhone(page);
+    await lr.getByRole('button', { name: '跳過動畫' }).click();
+    seen = await watched();
+    expect(seen.hints.slice(0, 2)).toEqual([READY, '搖……停下來就開獎。']);
+    expect(seen.hints.at(-1)).toBe(DONE);
+    nums = await balls.allTextContents();
+    expect(nums).toHaveLength(6);
+    expect([...nums].sort()).toEqual(nums);
+    expect(await balls.evaluateAll((els) => els.flatMap((el) => el.getAnimations()).length), '跳過：托盤上沒有還在滾的球').toBe(0);
+    await expect(result).toHaveText(`大樂透：${nums.join('、')}`);
+    await expect(pageBalls).toHaveAttribute('aria-label', `大樂透：${nums.map(Number).join('、')}`);
+
+    await lr.getByRole('button', { name: '完成' }).click();
+    await expect(page.locator('.lr')).toHaveCount(0);
+    await expect(randomBtn).toBeFocused();
+    // 關掉後：背後的頁面恢復可以點、可以捲，感測器不再聽
+    expect(await page.evaluate(() => ({
+      inert: [...document.body.children].some((el) => el.inert),
+      overflow: document.body.style.overflow,
+      live: window.__motion.live(),
+    }))).toEqual({ inert: false, overflow: '', live: 0 });
+    // 頁面上的彩球：在搖獎機裡已經看過滾出來，回到頁面不再掉一次
+    expect(await lv.locator('.balls .ball').evaluateAll((els) => els.map((el) => getComputedStyle(el).animationName))).toEqual(Array(6).fill('none'));
+    // 號碼用手機自己的亂數，沒有連到任何外部網站
+    expect(urls.filter((u) => !u.startsWith('http://127.0.0.1:4173/'))).toEqual([]);
+  });
+
+  test('樂透搖獎機：威力彩第二區最後開、排在「＋」後面；沒給搖動權限用按的；鍵盤也能開獎；320 寬不超出；開獎中 Esc 關掉，頁面上已經是整組；動畫強度「輕量」不開搖獎機', async ({ page }) => {
+    await seed(page);
+    await fakeMotion(page, 'denied');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/');
+    await oracle(page, '樂透');
+    const lv = page.locator('#oracle-lotto');
+    await lv.getByRole('combobox', { name: '選擇彩券' }).selectOption('superlotto638');
+    const randomBtn = lv.getByRole('button', { name: '隨機抽一組' });
+    await randomBtn.click();
+    const lr = page.getByRole('dialog', { name: /搖號碼/ });
+    await expect(lr.locator('.lr-game')).toHaveText('威力彩');
+    const hint = lr.locator('.lr-hint');
+    const READY = '沒有「動作與方向」權限：按住球箱攪拌，放開就開獎。想用搖的，把 App 從多工畫面滑掉再打開，選「允許」。';
+    await expect(hint).toHaveText(READY);
+    expect(await page.evaluate(() => window.__motion.live()), '沒權限就不聽感測器').toBe(0);
+    // 320 寬：都在畫面內，不會左右捲（托盤 7 格加「＋」也擠得下）
+    const outside = () => page.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      const box = document.querySelector('.lr');
+      const out = box.scrollWidth > box.clientWidth ? [`搖獎機內容寬 ${box.scrollWidth}`] : [];
+      for (const el of box.querySelectorAll('.lr-top, .lr-hint, .lr-drum, .lr-socket, .lr-sep, .lr-ball, .lr-result, .lr-actions button:not([hidden])')) {
+        const r = el.getBoundingClientRect();
+        if (r.left < 0 || r.right > vw) out.push(`${el.className}：${Math.round(r.left)}～${Math.round(r.right)}`);
+      }
+      return out;
+    });
+    expect(await outside()).toEqual([]);
+
+    // 鍵盤：球箱有焦點，按 Enter 自動攪拌一下就開獎
+    const drum = lr.getByRole('button', { name: /^球箱/ });
+    await expect(drum).toBeFocused();
+    const watched = await watchDrum(page);
+    await page.keyboard.press('Enter');
+    const seen = await watched();
+    expect(seen.hints).toEqual([READY, '攪拌中……', '開獎中……', ...[1, 2, 3, 4, 5, 6, 7].map((k) => `開獎中：第 ${k}／7 顆`), '開好了。想再來一次，按「再搖一組」。']);
+    expect(seen.rolls.map((r) => r.alt), '第二區（紫色球）最後開').toEqual([false, false, false, false, false, false, true]);
+    await page.evaluate(() => Promise.all(document.querySelector('.lr').getAnimations({ subtree: true }).map((a) => a.finished)));
+    const tray = lr.locator('.lr-tray');
+    const balls = tray.locator('.lr-ball');
+    await expect(balls).toHaveCount(7);
+    await expect(balls.last()).toHaveClass(/alt/);
+    const nums = await balls.allTextContents();
+    const main = nums.slice(0, 6);
+    const second = nums[6];
+    expect([...main].sort()).toEqual(main);
+    expect(Number(second) >= 1 && Number(second) <= 8).toBe(true);
+    await expect(lr.locator('.lr-result')).toHaveText(`威力彩：${main.join('、')}，第二區 ${second}`);
+    await expect(tray).toHaveAttribute('aria-label', `已開出：${main.join('、')}，第二區 ${second}`);
+    // 「＋」夾在第一區最後一顆和第二區中間
+    expect(await page.evaluate(() => {
+      const b = [...document.querySelectorAll('.lr-ball')].map((el) => el.getBoundingClientRect());
+      const sep = document.querySelector('.lr-sep').getBoundingClientRect();
+      return b[5].right <= sep.left + 1 && sep.right <= b[6].left + 1;
+    })).toBe(true);
+    expect(await outside()).toEqual([]);
+    const firstSet = `威力彩：${main.map(Number).join('、')}，第二區 ${Number(second)}`;
+    await expect(lv.locator('.balls')).toHaveAttribute('aria-label', firstSet);
+
+    // 再搖一組，按住球箱再放開；開到一半按 Esc：搖獎機關掉，頁面上已經是開出的整組，焦點回到按鈕
+    await lr.getByRole('button', { name: '再搖一組' }).click();
+    await expect(balls).toHaveCount(0);
+    const letGo = await holdDrum(page);
+    await expect(hint).toHaveText('攪拌中……放開就開獎。');
+    await letGo();
+    await expect(balls.first()).toBeAttached();
+    await expect(hint).toHaveText(/^開獎中：第 [1-6]／7 顆$/);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.lr')).toHaveCount(0);
+    await expect(randomBtn).toBeFocused();
+    expect(await page.evaluate(() => [...document.body.children].some((el) => el.inert))).toBe(false);
+    await expect(lv.locator('.balls .ball')).toHaveCount(7);
+    await expect(lv.locator('.balls')).toHaveAttribute('aria-label', /^威力彩：(\d+、){5}\d+，第二區 \d$/);
+    await expect(lv.locator('.balls'), '開獎一開始就換成新的這一組（不是開完才換）').not.toHaveAttribute('aria-label', firstSet);
+
+    // 輕量：直接在頁面上抽，不開搖獎機、不跳出搖動權限的詢問
+    const asked = await page.evaluate(() => window.__motion.asks.length);
+    await tab(page, 'me');
+    await page.locator('#view-me summary', { hasText: '顯示與動畫' }).click();
+    await page.locator('#view-me .seg label', { hasText: '輕量' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'lite');
+    await oracle(page, '樂透');
+    const before = await lv.locator('.balls').getAttribute('aria-label');
+    await randomBtn.click();
+    await expect(lv.locator('.balls')).not.toHaveAttribute('aria-label', before);
+    await expect(lv.locator('.balls')).not.toHaveClass(/still/);
+    await expect(page.locator('.lr')).toHaveCount(0);
+    expect(await page.evaluate(() => window.__motion.asks.length)).toBe(asked);
+  });
 });
 
 test.describe('動畫開啟時、沒有離線快取', () => {
@@ -1326,6 +1622,30 @@ test.describe('動畫開啟時、沒有離線快取', () => {
     await expect(jv.getByRole('button', { name: '手機幫我擲（第 2 次）' })).toBeEnabled();
     // 故意讓樣式表下載失敗：瀏覽器主控台會記一筆「Failed to load resource」，只放過這一個檔案，其他錯誤照樣算
     errors = errors.filter((e) => !/Failed to load resource.*coin-shell\.css/.test(e));
+  });
+
+  test('樂透搖獎機：樣式表下載不到就不打開沒有樣式的搖獎機，直接在頁面上抽並說明原因；網路回來再按就打得開', async ({ page }) => {
+    await seed(page);
+    let offline = true;
+    await page.route('**/lotto-ritual.css', (r) => (offline ? r.abort('internetdisconnected') : r.continue()));
+    await page.goto('/');
+    await oracle(page, '樂透');
+    const lv = page.locator('#oracle-lotto');
+    const before = await lv.locator('.balls').getAttribute('aria-label');
+    const randomBtn = lv.getByRole('button', { name: '隨機抽一組' });
+    await randomBtn.click();
+    await expect(page.locator('#toast')).toContainText('搖獎機需要網路下載一次，先直接幫你抽。');
+    await expect(lv.locator('.balls')).not.toHaveAttribute('aria-label', before);
+    await expect(lv.getByText('這組是用手機加密亂數另外抽的。')).toBeVisible();
+    await expect(page.locator('.lr')).toHaveCount(0);
+    expect(await page.evaluate(() => [...document.body.children].some((el) => el.inert)), '背後的頁面沒有被鎖住').toBe(false);
+    // 網路回來：再按一次就重新下載、打開搖獎機（下載失敗的不記住）
+    offline = false;
+    await randomBtn.click();
+    await expect(page.getByRole('dialog', { name: /搖號碼/ })).toBeVisible();
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector('.lr-machine')).position)).toBe('relative');
+    // 故意讓樣式表下載失敗：瀏覽器主控台會記一筆「Failed to load resource」，只放過這一個檔案，其他錯誤照樣算
+    errors = errors.filter((e) => !/Failed to load resource.*lotto-ritual\.css/.test(e));
   });
 });
 

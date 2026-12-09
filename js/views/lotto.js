@@ -4,7 +4,9 @@
 import { h, clear, scoreClass, fill } from '../ui/dom.js';
 import { load, save } from '../ui/storage.js';
 import { cardHead } from '../ui/icons.js';
-import { order, reveal } from '../ui/motion.js';
+import { order, reveal, motionLevel, reducedMotion } from '../ui/motion.js';
+import { askMotion } from '../ui/orientation.js';
+import { failureText } from '../ui/stale-module.js';
 import { ballsRow, partsList } from '../ui/widgets.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 import { mainSunSign } from '../core/zodiac.js';
@@ -75,13 +77,53 @@ export function mountLotto(root, ctx) {
     const reasons = h('ul', { class: 'reasons' });
     const meta = h('p', { class: 'muted small' });
     let last = null;
-    const draw = (random) => {
-      const r = W.luckyNumbers(game, { seedKey: person ? person.id : 'guest', date: today, profile, random });
+    const numbers = (random) => W.luckyNumbers(game, { seedKey: person ? person.id : 'guest', date: today, profile, random });
+    // still：搖獎機裡已經看過球滾出來，回到頁面時不再播一次彩球掉下來
+    const show = (r, random, { still = false } = {}) => {
       last = r;
-      fill(ballsBox, ballsRow(r));
+      fill(ballsBox, ballsRow(r, { still }));
       meta.textContent = `${r.game.rule}。${random ? '這組是用手機加密亂數另外抽的。' : '這是你今天固定的幸運號碼，重新整理也不會變。'}`;
       fill(reasons, ...(r.reasons.length ? r.reasons : ['目前沒有生日資料，號碼沒有加權。']).map((t) => h('li', { class: 'tone-info', text: t })));
     };
+    const draw = (random) => show(numbers(random), random);
+    // 動畫強度「完整」：打開搖獎機（按住球箱或搖手機，球一顆顆滾出來）；輕量、關閉、系統要求減少動態：直接在這裡抽
+    let drumOpen = false;
+    const randomBtn = h('button', {
+      type: 'button',
+      class: 'btn primary',
+      text: '隨機抽一組',
+      onclick: () => {
+        if (motionLevel() !== 'full' || reducedMotion()) {
+          draw(true);
+          return;
+        }
+        // iPhone 要在點下去的當下（還沒 await 之前）問搖動權限，晚一步就不會跳出詢問
+        openDrum(askMotion());
+      },
+    });
+    async function openDrum(motion) {
+      if (drumOpen) return;
+      drumOpen = true;
+      try {
+        // 樣式表（css/lotto-ritual.css）也是用到才載入：載好才打開，載不到就直接在頁面上抽
+        const R = await import('../ui/lotto-ritual.js').then((m) => m.lottoRitualReady().then(() => m));
+        R.openLottoRitual({
+          game: W.GAMES[game],
+          motion,
+          pick: () => numbers(true),
+          onResult: (r) => show(r, true, { still: true }),
+          opener: randomBtn,
+          onClose: () => { drumOpen = false; },
+        });
+      } catch (err) {
+        drumOpen = false;
+        // 搖獎機載不到（換版到一半會先自動重新載入）：不卡住，直接在這裡抽
+        const text = failureText(err, '搖獎機載入失敗，先直接幫你抽。', { net: '搖獎機需要網路下載一次，先直接幫你抽。' });
+        if (text === null) return;
+        ctx.toast(text);
+        draw(true);
+      }
+    }
     const sel = h('select', { 'aria-label': '選擇彩券', onchange: (e) => { game = e.target.value; save('lottoGame', game); draw(false); } }, Object.values(W.GAMES).map((g) => h('option', { value: g.id, text: g.name })));
     sel.value = game;
     draw(false);
@@ -93,7 +135,7 @@ export function mountLotto(root, ctx) {
       ballsBox,
       meta,
       h('div', { class: 'actions' },
-        h('button', { type: 'button', class: 'btn primary', text: '隨機抽一組', onclick: () => draw(true) }),
+        randomBtn,
         h('button', { type: 'button', class: 'btn', text: '今日號碼', onclick: () => draw(false) }),
         h('button', {
           type: 'button',

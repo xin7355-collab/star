@@ -16,7 +16,7 @@
 | `npm run scan:code` | 程式碼弱點掃描（Semgrep；版本在 requirements-dev.txt、規則庫 commit 在 `scripts/code-scan.mjs`，第一次會用 git 抓規則到 `node_modules/.cache`） | `pip install -r requirements-dev.txt` |
 | `npm ci --ignore-scripts` | 安裝開發套件（版本固定在 package-lock.json） | 下面幾個指令都要先跑 |
 | `npm run test:e2e` | 手機尺寸端對端測試（Playwright，iPhone 13） | 加 `PW_WEBKIT=1` 另跑 WebKit（Safari 的引擎；先 `npx playwright install webkit`，雲端環境要允許 cdn.playwright.dev） |
-| `npm run qa:design` | design-qa 版面稽核：320／390／1440 與長內容的快照全部要 CLEAN（張數隨分頁增加，2026-12-07 是 179 張）；可操作的控制項量測代號重複也算失敗（量測程式只往上找 4 層 id，巢狀太深要替外層容器加 id）；`node scripts/design-qa.cjs selftest` 只跑它自己的自我測試 | Python 3 |
+| `npm run qa:design` | design-qa 版面稽核：320／390／1440 與長內容的快照全部要 CLEAN（張數隨分頁增加，2026-12-09 是 183 張；全畫面的樂透搖獎機另外開動畫量，漸層背景用對比最差的那一格量）；可操作的控制項量測代號重複也算失敗（量測程式只往上找 4 層 id，巢狀太深要替外層容器加 id）；`node scripts/design-qa.cjs selftest` 只跑它自己的自我測試 | Python 3 |
 | `npm run build` | 重新打包 `vendor/`（農曆、紫微、天文函式庫）與 `worker/dist/` | |
 | `node scripts/gen-preload.mjs` | 重新產生 `index.html` 的 modulepreload 清單 | |
 | `npm run gen:icons` | 重新產生 App 圖示 `icons/*.png`（192、512、iPhone 180、maskable 512）；設計是 `scripts/gen-icons.mjs` 裡的 SVG，改設計只改那裡 | npm（Playwright） |
@@ -118,6 +118,7 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   family.js                   家人關係：兩人互動、通關五行、六親與宮位、全家五行與房間方位
   iching-hexagram.js          卦象核心（梅花、六爻、金錢卦共用）：八卦、六十四卦、本變互錯綜、爻題、考變占讀哪幾句
   iching-coins.js             金錢卦：幾個背面換成 6～9、手機代擲、六次排成一卦
+  shake.js toss-path.js       搖手機偵測（開始搖、停下來）、龜殼灑出銅錢的軌跡（全畫面龜殼用）
   iching-interpret.js         起卦結果配《周易》原文與白話（照考變占讀哪幾句；只在起卦後才載入）
   iching-log.js               解惑的起卦紀錄：參數白名單（備份檔也走這裡）、照參數重算、規則版本 RULES、24 小時內重複起卦、篩選
   iching-zhouyi-data.js       《周易》64 卦的卦辭、彖傳、大象、爻辭、小象（gen-zhouyi.py 產生，請勿手改）
@@ -129,6 +130,7 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   jiehuo.js                   解惑的困擾類型與具體步驟
   blood.js                    血型性格與相處（流行文化）
   windfall.js                 偏財指數、樂透幸運號碼
+  ball-drum.js                樂透搖獎機的物理（吹風、碰撞、停住）、版面、球沿軌道滾的關鍵影格（只管演出，號碼由 windfall.js 決定）
   daily.js                    今日綜合指數、幸運色與方位
   reading.js reading-texts.js 多系統綜合解讀、多胞胎、各系統白話內容
   cross-analysis.js cross-texts.js  交叉分析：同一段期間（一天、一個月、一年）各系統怎麼看，依 9 個主題分五類並列（判斷和文字分開）
@@ -137,7 +139,8 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   zh.js zh-data.js            簡轉台灣繁中
 js/ui/                共用元件（生日表單、圖卡、儲存、AI 佇列、自動更新、動畫 motion.js（含動畫強度）、圖示 icons.js、命理圖 charts.js（羅盤、飛星路線、五行生剋圖、八卦載入）、
                       吉時條／彩球／時間軸／擇日格／兩端刻度 widgets.js、掌紋圖 palm-chart.js、塔羅牌面與放大 tarot-art.js、
-                      抽牌儀式 tarot-ritual.js（用到才載入）、自訂牌圖倉庫 deck-store.js（IndexedDB））
+                      全畫面儀式（都用到才載入）：抽牌 tarot-ritual.js、龜殼擲銅錢 coin-shell.js、樂透搖獎機 lotto-ritual.js，
+                      背後頁面鎖住與關閉共用 ritual-layer.js、樣式表用到才下載 lazy-style.js；自訂牌圖倉庫 deck-store.js（IndexedDB））
 js/views/             today（今日）、fortune（時運）、destiny（命盤：tool-career、tool-fengshui、tool-family、tool-blood、tool-palm、tool-cross（交叉分析）、tool-qimen（奇門遁甲））、
                       oracle（占卜：jiehuo（起卦紀錄清單 jiehuo-log.js 打開才載入）、tarot、lotto、match）、me（我的）；profile.js 把一個人的各系統命盤一次算好
 vendor/               打包好的第三方函式庫（來源與授權見 NOTICE.md）

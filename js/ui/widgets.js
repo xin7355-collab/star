@@ -48,11 +48,11 @@ export function hourTimeline(hours, { markNow = false } = {}) {
 }
 
 /** 樂透彩球（windfall.luckyNumbers() 的結果） */
-export function ballsRow(r) {
+export function ballsRow(r, { still = false } = {}) {
   const balls = r.main.map((n) => h('span', { class: 'ball', text: String(n).padStart(2, '0') }));
   if (r.second) balls.push(h('span', { class: 'ball-sep', text: '＋' }), h('span', { class: 'ball alt', text: String(r.second).padStart(2, '0') }));
   order(balls.filter((b) => b.classList.contains('ball')));
-  return h('div', { class: 'balls', role: 'img', 'aria-label': `${r.game.name}：${r.main.join('、')}${r.second ? `，第二區 ${r.second}` : ''}` }, balls);
+  return h('div', { class: still ? 'balls still' : 'balls', role: 'img', 'aria-label': `${r.game.name}：${r.main.join('、')}${r.second ? `，第二區 ${r.second}` : ''}` }, balls);
 }
 
 /** 近期提醒時間軸（timing.upcoming() 的結果） */
