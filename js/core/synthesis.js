@@ -197,8 +197,11 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
 
   // ── 重點：每一點是「結論＋為什麼（哪幾個系統、哪一項）＋怎麼做」
   const points = [];
+  // top：三行結論（ui/master.js 的 pickTop）列哪幾點。斷語已經講了特質和工作方向，三行補斷語沒講的做法：
+  // 第一個特質怎麼用、錢、今年怎麼做（12/8 介面盤點 #231）
   for (const e of core) {
     points.push({
+      top: e === core[0],
       tone: 'good',
       claim: `最明顯的特質：「${e.label}」`,
       because: `${e.systems.length} 個系統各自算，都說到這一點：${sourcesText(e.sources)}${e.check ? `；${checkText(e.check)}` : ''}。好處是${TRAIT_TEXT[e.tag].edge.replace(/你/g, W)}。`,
@@ -231,7 +234,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   }
   if (wealth) {
     const w = WEALTH[wealth.kind];
-    points.push({ tone: 'info', claim: w.claim, because: `八字和紫微都這樣看（${wealth.by.map((x) => `${x.system}：${x.source}`).join('；')}）。${w.meaning}`, so: w.so });
+    points.push({ top: true, tone: 'info', claim: w.claim, because: `八字和紫微都這樣看（${wealth.by.map((x) => `${x.system}：${x.source}`).join('；')}）。${w.meaning}`, so: w.so });
   }
   if (loveTop || fate) {
     const style = loveTop ? `「${TAGS[loveTop.tag].label}」` : '';
@@ -258,6 +261,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     ];
     const useTheme = !hotBad.length && hotGood.length && THEME_USE[hotGood[0].theme] ? hotGood[0].theme : null;
     yearPoint = {
+      top: true,
       tone: overall === 'bad' ? 'bad' : overall === 'good' ? 'good' : 'info',
       claim: `${yearLabel}${yearWord}${hotBad.length ? `，最該花心思的是「${hotBad[0].theme}」` : hotGood.length ? `，最有機會的是「${hotGood[0].theme}」` : ''}`,
       because: `${tones ? `各系統對這一年的看法：${tones}。` : ''}${named.length ? `${named.join('；')}。` : '各系統點名的事都不一樣，沒有一件被兩個以上系統同時提到。'}`,

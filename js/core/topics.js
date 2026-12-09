@@ -290,9 +290,10 @@ function moneyTopic(C) {
   const leak = f.bijie || (zw && (zw.ji || zw.void));
   const keepClaim = f.vault ? (leak ? '有財庫，但要防錢被分走' : '守得住：天生存得了錢') : f.vaultOpen ? '大進大出：要靠規則守財' : '錢不會自己留下來：要靠方法守';
   const keepSo = [f.noVault && KEEP_TIPS.noVault, f.vaultOpen && KEEP_TIPS.openVault, f.vault && '把錢慢慢換成看得到的資產（房子、定存、長期投資），讓財庫發揮作用。', f.bijie && KEEP_TIPS.bijie, zw && (zw.ji || zw.void) && KEEP_TIPS.leak].filter(Boolean).slice(0, 2).join('');
-  points.push({ tone: f.vault && !leak ? 'good' : leak || f.vaultOpen ? 'bad' : 'info', claim: keepClaim, because: end(keepWhy.join('；')), so: keepSo });
+  points.push({ top: true, tone: f.vault && !leak ? 'good' : leak || f.vaultOpen ? 'bad' : 'info', claim: keepClaim, because: end(keepWhy.join('；')), so: keepSo });
   // 4. 最適合、不建議的賺錢方式（8 種全部比一比在下面）
   points.push({
+    top: true,
     tone: 'good',
     claim: ch.top.length ? `最適合：${ch.top.map(shortLabel).join('、')}` : '沒有特別突出的方式：以本業為主',
     because: ch.top.length ? `依命盤和測驗加減分，分數最高的三種：${ch.top.map((c) => `${shortLabel(c)}（${firstReason(c, 1)}）`).join('；')}。` : '8 種賺錢方式依命盤和測驗加減分，沒有一種明顯比較適合。',
@@ -301,6 +302,7 @@ function moneyTopic(C) {
   // 5. 什麼時候衝、什麼時候守
   if (yp.good.length || yp.care.length) {
     points.push({
+      top: true,
       tone: yp.good.length ? 'good' : 'bad',
       claim: [yp.good.length && `財運比較好：${yp.good.map((y) => y.year).join('、')}`, yp.care.length && `要保守：${yp.care.map((y) => y.year).join('、')}`].filter(Boolean).join('；'),
       because: `看每一年的干支和你的八字、紫微四化有沒有進管錢的宮：${yearsWhy([...yp.good, ...yp.care].sort((a, b) => a.year - b.year))}。`,
@@ -470,6 +472,7 @@ function loveTopic(C) {
   const yp = pickYears(yrs, { goodAt: 1, careAt: -1 });
   if (yp.good.length || yp.care.length) {
     points.push({
+      top: true,
       tone: yp.good.length ? 'good' : 'bad',
       claim: [yp.good.length && `感情事件比較多：${yp.good.map((y) => y.year).join('、')}`, yp.care.length && `要多溝通：${yp.care.map((y) => y.year).join('、')}`].filter(Boolean).join('；'),
       because: `看每一年的干支有沒有碰到${C.gender ? '配偶星、' : ''}日支（婚姻的位置）、紅鸞天喜（喜事的星，以出生年的地支查），和紫微四化有沒有進夫妻宮：${yearsWhy([...yp.good, ...yp.care].sort((a, b) => a.year - b.year))}。`,
@@ -559,6 +562,7 @@ function helpersTopic(C) {
   const yp = pickYears(yrs, { goodAt: 1, careAt: -1 });
   if (yp.good.length || yp.care.length) {
     points.push({
+      top: true,
       tone: yp.good.length ? 'good' : 'bad',
       claim: [yp.good.length && `貴人比較多：${yp.good.map((y) => y.year).join('、')}`, yp.care.length && `人際要小心：${yp.care.map((y) => y.year).join('、')}`].filter(Boolean).join('；'),
       because: `看每一年的地支是不是你的天乙貴人、天干是不是印星，和紫微四化進不進管人際的宮：${yearsWhy([...yp.good, ...yp.care].sort((a, b) => a.year - b.year))}。`,
@@ -629,6 +633,7 @@ function homeTopic(C) {
   const yp = pickYears(yrs, { goodAt: 1, careAt: -1 });
   if (yp.good.length || yp.care.length) {
     points.push({
+      top: true,
       tone: yp.good.length ? 'good' : 'bad',
       claim: [yp.good.length && `適合買房、搬家：${yp.good.map((y) => y.year).join('、')}`, yp.care.length && `要保守：${yp.care.map((y) => y.year).join('、')}`].filter(Boolean).join('；'),
       because: `看財庫哪幾年被沖動、哪幾年是正印年，和紫微四化進不進田宅宮：${yearsWhy([...yp.good, ...yp.care].sort((a, b) => a.year - b.year))}。`,
@@ -730,6 +735,7 @@ function studyTopic(C) {
   const yp = pickYears(yrs, { goodAt: 1, careAt: -1 });
   if (yp.good.length || yp.care.length) {
     points.push({
+      top: true,
       tone: yp.good.length ? 'good' : 'bad',
       claim: [yp.good.length && `適合考試、進修：${yp.good.map((y) => y.year).join('、')}`, yp.care.length && `文書要多檢查：${yp.care.map((y) => y.year).join('、')}`].filter(Boolean).join('；'),
       because: `看每一年是不是印星年（學習）、正官年（考試、升等）、文昌年（日干、年干兩種查法都看），和紫微的化科有沒有進命宮、官祿宮、父母宮：${yearsWhy([...yp.good, ...yp.care].sort((a, b) => a.year - b.year))}。`,
@@ -789,7 +795,7 @@ function healthTopic(C) {
   });
   const yp = pickYears(yrs, { goodAt: 99, careAt: -1 });
   points.push(yp.care.length
-    ? { tone: 'bad', claim: `要多照顧身體：${yp.care.map((y) => y.year).join('、')}`, because: `看每一年的干支和你的八字有沒有劇烈的衝撞（天剋地沖、伏吟、沖日支、犯太歲），和紫微的化忌有沒有進疾厄宮：${yearsWhy(yp.care)}。`, so: '這幾年健康檢查、保險先安排好，別過勞。' }
+    ? { top: true, tone: 'bad', claim: `要多照顧身體：${yp.care.map((y) => y.year).join('、')}`, because: `看每一年的干支和你的八字有沒有劇烈的衝撞（天剋地沖、伏吟、沖日支、犯太歲），和紫微的化忌有沒有進疾厄宮：${yearsWhy(yp.care)}。`, so: '這幾年健康檢查、保險先安排好，別過勞。' }
     : { tone: 'good', claim: '未來 10 年沒有特別要小心的年份', because: '每一年的干支和紫微四化，都沒有碰到身體相關的劇烈衝撞。', so: '維持好習慣，每年固定健康檢查。' });
   const ys = C.ys;
   return {
@@ -805,6 +811,8 @@ function healthTopic(C) {
   };
 }
 
+// top：老師解盤的三行結論（ui/master.js 的 pickTop）一定要列的點。斷語講不到「哪幾年」，機械挑法只挑得到前面幾點，
+// 所以每個專題的年份都標；財運的斷語已經講了是哪一型，另外標守財和最適合的賺錢方式（12/8 介面盤點 #231）
 const BUILDERS = { money: moneyTopic, love: loveTopic, helpers: helpersTopic, home: homeTopic, study: studyTopic, health: healthTopic };
 
 /**

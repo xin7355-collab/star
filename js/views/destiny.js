@@ -1378,6 +1378,13 @@ export function mountDestiny(root, ctx) {
       remedies: syn.remedies,
       remedyTitle: '要注意的地方',
       boosts: syn.boosts,
+      // 缺資料會讓結論少幾個系統：放在三行結論下面、「看完整解讀」外面，不能跟著收起來
+      notice: missing.length ? [
+        h('p', { class: 'warn', text: `補上這些資料，參與的系統會更多：${missing.join('、')}。` }),
+        h('div', { class: 'actions' },
+          h('button', { type: 'button', class: 'btn small', text: '到「我的」補資料', onclick: () => ctx.go('me') }),
+          !input.time ? hoursBtn() : null),
+      ] : [],
       extra: [
         syn.notes.map((t) => h('p', { class: 'hint', text: t })),
         syn.conflicts.length ? [h('h3', { text: '說法不一致的地方' }), h('ul', { class: 'reasons syn-conflicts' }, syn.conflicts.map((t) => h('li', { class: 'tone-info', text: t }))),
@@ -1385,10 +1392,6 @@ export function mountDestiny(root, ctx) {
         syn.singles.length ? h('details', { class: 'more', id: 'syn-singles' }, h('summary', { text: `只有一個系統提到的（${syn.singles.length} 項，沒寫進結論）` }),
           h('ul', { class: 'plain small' }, syn.singles.map((x) => h('li', {}, h('b', { text: `${x.label}：` }), h('span', { text: x.text }))))) : null,
         !p.quiz ? h('div', { class: 'actions' }, h('span', { class: 'muted small', text: '做了興趣與性格測驗，這裡會用測驗當裁判：命盤說你有、測驗說不像的，不寫成你的特質。' }), h('button', { type: 'button', class: 'btn small ghost', text: '去做測驗', onclick: () => switchTool('career', 'quiz-card') })) : null,
-        missing.length ? h('p', { class: 'warn', text: `補上這些資料，參與的系統會更多：${missing.join('、')}。` }) : null,
-        missing.length ? h('div', { class: 'actions' },
-          h('button', { type: 'button', class: 'btn small', text: '到「我的」補資料', onclick: () => ctx.go('me') }),
-          !input.time ? hoursBtn() : null) : null,
         h('details', { class: 'more', id: 'syn-how' }, h('summary', { text: '老師解盤怎麼整合的' }),
           h('ul', { class: 'plain small' },
             h('li', { text: `參與的系統：${syn.systems.join('、')}。每個系統依你的盤面說你有哪些特質、今年哪些事順、哪些要小心。` }),

@@ -518,6 +518,8 @@ ol.pairs { list-style: none; padding: 0; margin: 8px 0; }
 ol.pairs li { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--divider); }
 ol.pairs li span { color: var(--text); min-width: 0; }
 ol.pairs li b { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* 配對結果有好幾張卡（分數、老師怎麼看、你們現在的關係）：和頁面上的卡一樣隔 14px，以前黏在一起 */
+.match-result, .master-box { display: flex; flex-direction: column; gap: 14px; }
 .match-result:empty { display: none; }
 
 /* ── 塔羅：每張牌從牌背翻到牌面（3D），逆位整張牌面倒過來；文字在牌的右邊 */
@@ -1522,6 +1524,15 @@ body.ar-open { overflow: hidden; }
 .master .pt-line { margin: 6px 0 0; font-size: 15px; line-height: 1.75; }
 .master .pt-k { display: inline-block; margin-right: 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; font-size: 12px; font-weight: 700; line-height: 1.6; color: var(--muted); vertical-align: 1px; }
 .master .pt-k.so { color: var(--gold); border-color: var(--gold); }
+/* 三行結論（#231）：正文色不用 muted；左框和重點圓點同一套顏色，看得出哪行是提醒 */
+.master ol.master-sum { list-style: none; margin: 8px 0 4px; padding: 0; display: grid; gap: 8px; }
+.master ol.master-sum > li { padding: 8px 12px; border-left: 3px solid var(--accent2); border-radius: var(--radius-s); background: var(--track); }
+.master ol.master-sum > li.tone-good { border-left-color: var(--good); }
+.master ol.master-sum > li.tone-bad { border-left-color: var(--poor); }
+.master .sum-claim { display: block; font-size: 16px; line-height: 1.55; }
+.master .sum-do { margin: 4px 0 0; font-size: 15px; line-height: 1.7; }
+.master details.master-full { margin-top: 12px; }
+.master details.master-full > summary { font-weight: 700; }
 /* 匯入牌圖：檔名對不到牌時，看縮圖指定是哪張牌（縮圖固定 60×100，下拉選單占剩下的寬度） */
 ol.assign-list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; }
 ol.assign-list > li { display: grid; grid-template-columns: 60px 1fr; gap: 12px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-s); }

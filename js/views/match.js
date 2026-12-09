@@ -11,6 +11,7 @@ import { SIGNS, mainSunSign } from '../core/zodiac.js';
 import { bloodMatch } from '../core/blood.js';
 import { load, save } from '../ui/storage.js';
 import { masterCard } from '../ui/master.js';
+import { cardHead } from '../ui/icons.js';
 import { coupleReading, sharedDays, STATUSES, RED_FLAGS } from '../core/couple.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 import { ringTo } from '../ui/motion.js';
@@ -254,12 +255,22 @@ export function mountMatch(root, ctx) {
           draw();
         },
       });
-      const extra = [
+      // 依關係換的建議自己一張卡（#231）：收進老師解盤的「看完整解讀」，換關係時畫面上看不出變了什麼；
+      // 整段留在外面，老師解盤又變成 2 屏多。選關係的按鈕和它換掉的建議放同一張，紅燈（保護自己）也不多藏一層
+      const pathCard = h('section', { class: 'card', id: 'match-path' },
+        cardHead(h, 'heart', '你們現在的關係', '選一個，下面的建議跟著換'),
+        statusSeg,
         h('h3', { text: m.path.title }),
         h('p', { text: m.path.lead }),
         h('ul', { class: 'reasons' }, m.path.checklist.map((t) => h('li', { class: 'tone-info', text: t }))),
         h('p', { class: 'gold', text: m.path.rule }),
         m.path.help ? h('p', { class: 'small', text: m.path.help }) : null,
+        h('details', { class: 'more red-flags' },
+          h('summary', { text: RED_FLAGS.title }),
+          h('ul', { class: 'reasons' }, RED_FLAGS.items.map((t) => h('li', { class: 'tone-bad', text: t }))),
+          h('p', { text: RED_FLAGS.note }),
+          h('p', { class: 'small', text: RED_FLAGS.help })));
+      const extra = [
         m.thisYear.length ? [h('h3', { text: '今年要多體諒對方的地方' }), h('ul', { class: 'reasons' }, m.thisYear.map((t) => h('li', { class: 'tone-info', text: t })))] : null,
         days ? [
           h('h3', { text: '兩個人都順的日子（約會、告白、重要的談話）' }),
@@ -268,11 +279,6 @@ export function mountMatch(root, ctx) {
             : h('p', { class: 'muted small', text: '接下來 45 天沒有兩個人都順的日子：重要的事挑其中一人順的日子，另一人多包容。' }),
           h('p', { class: 'muted small', text: '看兩人各自的流日沖合、農民曆宜忌；只有一個人填生日的話，到「時運」→擇日看自己的。' }),
         ] : null,
-        h('details', { class: 'more red-flags' },
-          h('summary', { text: RED_FLAGS.title }),
-          h('ul', { class: 'reasons' }, RED_FLAGS.items.map((t) => h('li', { class: 'tone-bad', text: t }))),
-          h('p', { text: RED_FLAGS.note }),
-          h('p', { class: 'small', text: RED_FLAGS.help })),
       ];
       fill(box, masterCard({
         sub: bazi ? '星盤合盤＋八字合婚一起看' : people.every((p) => p.input) ? '星盤合盤' : '只看太陽星座；用「精準」選有生日的人，會加上八字合婚',
@@ -282,11 +288,13 @@ export function mountMatch(root, ctx) {
         why: m.why,
         remedies: m.remedies,
         boosts: m.boosts,
-        lead: [h('div', { class: 'field' }, h('span', { class: 'field-label', text: '你們現在的關係（建議會跟著換）' }), statusSeg), baziNote ? h('p', { class: 'muted small', text: baziNote }) : null],
+        lead: baziNote ? [h('p', { class: 'muted small', text: baziNote })] : [],
         extra,
         combos: m.combos,
         onGo: (view, opts) => ctx.go(view, opts),
-      }));
+        // 換關係會連老師解盤一起重畫（搭配看、今年要多體諒跟著換）：打開的完整解讀照樣開著，不然上面突然縮短、畫面跳走
+        fullOpen: !!box.querySelector('details.master-full')?.open,
+      }), pathCard);
     };
     draw();
     if (!people.every((p) => p.input)) return;

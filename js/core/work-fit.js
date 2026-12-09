@@ -113,7 +113,10 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你' }) 
   }).filter(Boolean);
   const quizNote = style.notes.map((x) => `${BIG5_NAME[x.trait]} ${x.score}`).join('、');
   if (words.length) {
+    // top：三行結論（ui/master.js 的 pickTop）一定列這一點。斷語已經講了天賦和行業，
+    // 「挑工作先問三件事」是斷語沒講、拿到職缺就用得上的做法；天賦第一名和比較吃力的由機械挑法補上（#231）
     points.push({
+      top: true,
       tone: 'info',
       claim: `適合${words.slice(0, 2).join('、')}的工作`,
       because: `${why3.length ? `${why3.join('；')}。` : '你的前幾名工作性質方向不一，跟人和專心、穩定和變化都做得來。'}${quizNote ? `測驗的${quizNote}，也一起算進來。` : ''}`,

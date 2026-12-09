@@ -32,7 +32,7 @@
 |---|---|---|---|
 | 底線 | 上面的底線都沒有違反 | `node scripts/floor-guard.mjs` | 收尾、CI |
 | 單元測試 | 全部通過 | `npm test` | 每次改完、CI |
-| 單元測試數 | ≥ 717 個 | `node scripts/coverage-gate.mjs` | 收尾、CI |
+| 單元測試數 | ≥ 728 個 | `node scripts/coverage-gate.mjs` | 收尾、CI |
 | 計算核心覆蓋率（行） | ≥ 98.5% | `node scripts/coverage-gate.mjs` | 收尾、CI |
 | 計算核心覆蓋率（分支） | ≥ 90.5% | `node scripts/coverage-gate.mjs` | 收尾、CI |
 | 計算核心覆蓋率（函式） | ≥ 97.5% | `node scripts/coverage-gate.mjs` | 收尾、CI |
@@ -65,7 +65,7 @@
 
 | 指標 | 今天 | 方向 |
 |---|---|---|
-| E2E 測試數（iphone-chromium） | 78 | 不能變少（刪測試由 floor-guard 擋） |
+| E2E 測試數（iphone-chromium） | 79 | 不能變少（刪測試由 floor-guard 擋） |
 
 ## 例外
 

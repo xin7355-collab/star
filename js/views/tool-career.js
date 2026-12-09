@@ -372,8 +372,9 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
           h('p', { class: 'hint', text: '八字（格局）、紫微（官祿宮）、占星（天頂、太陽）、生命靈數、血型各投兩型；兩個以上系統都投的才算天賦。測驗不在這裡投票，另外和每個工作比。' })),
         r.aiAdvice ? h('p', { class: 'ai-box' }, h('b', { text: 'AI 時代，你可以這樣做：' }), h('span', { text: r.aiAdvice.text })) : null,
         h('details', { class: 'more' }, h('summary', { text: `新興產業適不適合你（${r.emerging.length} 個）` }), emList, h('p', { class: 'hint', text: EMERGING_NOTE })),
-        prof.missing.length ? h('p', { class: 'warn', text: `補上這些資料會更準：${prof.missing.join('、')}。` }) : null,
       ],
+      // 缺資料的提醒留在「看完整解讀」外面：它影響的是上面的結論
+      notice: prof.missing.length ? [h('p', { class: 'warn', text: `補上這些資料會更準：${prof.missing.join('、')}。` })] : [],
       id: 'job-talent',
     });
   }

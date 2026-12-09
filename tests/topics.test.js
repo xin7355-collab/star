@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { topicContext, buildTopic, rankChannels, TOPIC_LIST } from '../js/core/topics.js';
 import { CHANNELS } from '../js/core/topics-texts.js';
 import { lintMaster } from './helpers/copy-lint.js';
+import { pickTop } from '../js/ui/master.js';
 import { buildBazi } from '../js/core/bazi.js';
 import { buildZiwei, yearMutagenTable } from '../js/core/ziwei.js';
 import { buildNatal } from '../js/core/natal.js';
@@ -88,6 +89,20 @@ test('財運是哪一型：八字財星和紫微財帛宮一起看——一致�
   assert.match(verdict(ctxOf(pian, { gender: '女', caiMajor: [] })), /^「偏財型」.+主星從缺（借對面的宮看）沒有明顯偏哪一種，以八字為主。/);
   // 1985-01-02 10:00：八字正財比較多；沒有紫微就照實說
   assert.match(verdict(ctxOf(at(1985, 1, 2), { gender: '女', ziwei: false })), /^「正財型」.+正財比較多（沒有出生時間或性別，紫微沒有算進來）。/);
+});
+
+test('三行結論（#231）：六個專題的「哪幾年」都列進三行（斷語講不到）；財運列守財、最適合的方式、年份，哪一型斷語已經講了', () => {
+  const C = ctxOf(INPUT);
+  for (const { id } of TOPIC_LIST) {
+    const m = buildTopic(id, C);
+    const top = pickTop(m.points).map((p) => p.claim);
+    assert.equal(top.length, 3, id);
+    const years = m.points.at(-1).claim;
+    assert.match(years, /\d{4}/, `${id} 的最後一點是年份`);
+    assert.ok(top.includes(years), `${id} 的三行要有年份：${top.join('／')}`);
+  }
+  assert.deepEqual(pickTop(buildTopic('money', C).points).map((p) => p.claim),
+    ['錢不會自己留下來：要靠方法守', '最適合：本業薪水、專業接案、長期投資', '財運比較好：2026、2027、2034；要保守：2030、2033']);
 });
 
 test('財運的內容：哪一型、接不接得住、守不守得住、最適合的方式、時機，每一點都有原因；8 種方式都列；註明不是投資建議', () => {

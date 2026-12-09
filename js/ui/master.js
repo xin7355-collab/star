@@ -13,6 +13,23 @@ const TONE = { good: 'tone-good', bad: 'tone-bad', info: 'tone-info' };
 const WHY_DEFAULT = '為什麼這樣說';
 
 /**
+ * 三行結論挑哪幾點（#231）：產生器標 top 的優先（斷語講過的不重複、機械挑不到的要列）；不夠時依序補
+ * 第 1 點、第一個要注意的、好的、不是好話的。提醒排在好的前面：不然只看三行會以為全是好話。照原本順序回傳。
+ */
+export function pickTop(points, max = 3) {
+  const pts = (points || []).filter((p) => p && p.claim);
+  if (pts.length <= max) return pts;
+  const picked = new Set(pts.filter((p) => p.top).slice(0, max));
+  const add = (p) => { if (p && picked.size < max) picked.add(p); };
+  add(pts[0]);
+  add(pts.find((p) => p.tone === 'bad' && !picked.has(p)));
+  add(pts.find((p) => p.tone === 'good' && !picked.has(p)));
+  add(pts.find((p) => p.tone !== 'good' && !picked.has(p)));
+  pts.forEach((p) => add(p));
+  return pts.filter((p) => picked.has(p));
+}
+
+/**
  * lead：斷語上面要先放的東西（例如配對的「你們現在的關係」切換：斷語和建議都跟著它變，要先選）
  * whyTitle、remedyTitle：小標題（工作的總評講的是「修正你的想法」「怎麼做」，不是化解）
  * points：逐點講的重點 { tone, claim（結論）, because（為什麼，白話的證據）, so（怎麼做） }；
@@ -20,17 +37,18 @@ const WHY_DEFAULT = '為什麼這樣說';
  * @param {{title?:string, sub?:string, badge?:{text:string, cls?:string}|null, verdict:string, lead?:Node[], why?:{tone:string,text:string}[],
  *   points?:{tone?:string, claim:string, because?:string, so?:string}[],
  *   remedies?:{title:string, steps:string[], note?:string}[], boosts?:string[], extra?:Node[], combos?:{label:string, why:string, go:any[]}[],
- *   onGo?:(view:string, opts:object)=>void}} o
+ *   onGo?:(view:string, opts:object)=>void, notice?:Node[], fullOpen?:boolean}} o
+ * 三行結論（#231）：一張以前 2–5 屏、滑不到化解。斷語下面先列 3 點，其餘（含 extra）收進「看完整解讀」；
+ *   lead、notice（缺資料這類影響結論的提醒）、搭配看留在外面。fullOpen：重畫時保持打開（配對換關係）
  */
 /* inline：放在別的卡片裡面（例如瑪雅密碼的摺疊區塊），不再包一層卡片；id 給 design-qa 和捲動定位用 */
-export function masterCard({ title = '老師怎麼看', sub = '斷語、原因、化解，一次講清楚', badge = null, verdict, lead = [], points = [], pointsTitle = '重點：為什麼、怎麼做', why = [], remedies = [], boosts = [], extra = [], combos = [], onGo = null, whyTitle = WHY_DEFAULT, remedyTitle = '怎麼化解', boostTitle = '好的地方怎麼用', inline = false, id = null }) {
+export function masterCard({ title = '老師怎麼看', sub = '斷語、原因、化解，一次講清楚', badge = null, verdict, lead = [], points = [], pointsTitle = '重點：為什麼、怎麼做', why = [], remedies = [], boosts = [], extra = [], combos = [], onGo = null, whyTitle = WHY_DEFAULT, remedyTitle = '怎麼化解', boostTitle = '好的地方怎麼用', inline = false, id = null, notice = [], fullOpen = false }) {
   const pts = (points || []).filter((p) => p && p.claim);
-  return h(
-    inline ? 'div' : 'section',
-    { class: inline ? 'master master-inline' : 'card master', id },
-    cardHead(h, 'sparkle', title, sub),
-    lead,
-    h('p', { class: 'master-verdict' }, badge ? h('span', { class: `badge ${badge.cls || ''}`, text: badge.text }) : null, badge ? ' ' : null, verdict),
+  const top = pickTop(pts);
+  const hasExtra = [extra].flat(Infinity).some(Boolean);
+  // 沒東西可收就不收：摺起來只是多按一下
+  const fold = top.length > 0 && (pts.length > top.length || pts.some((p) => p.because) || why.length > 0 || remedies.length > 0 || boosts.length > 0 || hasExtra);
+  const full = [
     pts.length ? [
       h('h3', { text: pointsTitle }),
       h('ol', { class: 'points' }, pts.map((p) => h('li', { class: TONE[p.tone] || 'tone-info' },
@@ -50,7 +68,24 @@ export function masterCard({ title = '老師怎麼看', sub = '斷語、原因�
         r.note ? h('p', { class: 'muted small', text: r.note }) : null)),
     ] : null,
     boosts.length ? h('details', { class: 'more' }, h('summary', { text: boostTitle }), h('ul', { class: 'reasons' }, boosts.map((t) => h('li', { class: 'tone-good', text: t })))) : null,
-    extra,
+  ];
+  return h(
+    inline ? 'div' : 'section',
+    { class: inline ? 'master master-inline' : 'card master', id },
+    cardHead(h, 'sparkle', title, sub),
+    lead,
+    h('p', { class: 'master-verdict' }, badge ? h('span', { class: `badge ${badge.cls || ''}`, text: badge.text }) : null, badge ? ' ' : null, verdict),
+    // 用自己的 class 不用 pt-claim：展開後同一句出現兩次，E2E 和文案稽核只數完整的那份
+    fold ? [
+      h('ol', { class: 'master-sum' }, top.map((p) => h('li', { class: TONE[p.tone] || 'tone-info' },
+        h('b', { class: 'sum-claim', text: p.claim }),
+        p.so ? h('p', { class: 'sum-do' }, h('span', { class: 'pt-k so', text: '怎麼做' }), h('span', { text: p.so })) : null))),
+      notice,
+      h('details', { class: 'more master-full', open: fullOpen },
+        h('summary', { text: `看完整解讀（${pts.length} 個重點${remedies.length ? `、${remedyTitle}` : ''}）` }),
+        full,
+        extra),
+    ] : [full, notice, extra],
     combos.length && onGo ? [
       h('h3', { text: '搭配看，看得更準' }),
       h('ul', { class: 'combos' }, combos.map((c) => h('li', {},

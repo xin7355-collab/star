@@ -12,6 +12,7 @@ import { TRAIT_TEXT, THEMES, THEME_FIX, THEME_USE, PALACE_THEME, PILLAR_THEME, S
 import { TAGS } from '../js/core/reading-texts.js';
 import { GEJU_INFO } from '../js/core/geju.js';
 import { lintMaster } from './helpers/copy-lint.js';
+import { pickTop } from '../js/ui/master.js';
 
 const INPUT = { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
 const TODAY = { y: 2026, m: 11, d: 28 };
@@ -93,6 +94,11 @@ test('完整的盤：斷語一句話（特質、適合的工作、今年）；�
   assert.equal(m.name, undefined);
   // 指名道姓
   assert.match(synthesize(full(), { year: 2026, name: '媽媽' }).verdict, /^老師看媽媽的整體命盤：媽媽最明顯/);
+});
+
+test('三行結論（#231）：斷語已經講了特質和工作方向，三行補第一個特質怎麼用、財運、今年怎麼做', () => {
+  const m = synthesize(full(), { year: 2026 });
+  assert.deepEqual(pickTop(m.points).map((p) => p.claim), ['最明顯的特質：「愛思考、會分析」', '財運：正財型', '2026 年整體偏順，最有機會的是「錢」']);
 });
 
 test('只有一個系統說的不寫進結論；血型性格算半個系統，和一個系統一起說還不夠', () => {

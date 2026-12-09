@@ -10,6 +10,7 @@ import { buildCareer } from '../js/core/career.js';
 import { recommendJobs, NATURES, familyOf } from '../js/core/jobs.js';
 import { workFitReport, workStyle, NATURE_DAY } from '../js/core/work-fit.js';
 import { lintMaster } from './helpers/copy-lint.js';
+import { pickTop } from '../js/ui/master.js';
 
 const INPUT = { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
 const TODAY = { y: 2026, m: 11, d: 30 };
@@ -62,6 +63,11 @@ test('範例命盤（沒做測驗）：天賦前兩名寫出誰投的、每天�
   assert.match(m.remedies[0].steps[0], /^找一位正在做「.+」的人聊 30 分鐘/);
   assert.deepEqual(lintMaster(m), []);
   assert.ok(m.why.length >= 4 && m.why.every((w) => /^(八字|紫微|占星|生命靈數|血型)：/.test(w.text)));
+});
+
+test('三行結論（#231）：斷語已經講了天賦和行業，三行是天賦第一名怎麼用、挑工作先問的三件事、比較吃力的型態', () => {
+  const m = workFitReport({ career: CAREER, pool: poolOf(null), name: '你' });
+  assert.deepEqual(pickTop(m.points).map((p) => p.claim), ['天賦第一名：公眾溝通型', '適合常跟人打交道、穩定中帶一點變化的工作', '比較吃力：穩定制度型的工作']);
 });
 
 test('做了測驗：外向性、開放性、盡責性算進工作方式；命盤和測驗不一樣時照實講、說清楚各看什麼', () => {
