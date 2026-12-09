@@ -43,7 +43,7 @@
 | 套件漏洞（外部資料庫） | 沒有 high 以上 | `npm audit --audit-level=high` | CI |
 | 程式碼弱點（Semgrep ERROR） | ≤ 0 個 | `node scripts/code-scan.mjs` | CI |
 | 程式碼弱點（Semgrep WARNING） | ≤ 34 個 | `node scripts/code-scan.mjs` | CI |
-| 程式碼弱點（Semgrep 掃不了的） | ≤ 2 個 | `node scripts/code-scan.mjs` | CI |
+| 程式碼弱點（Semgrep 掃不了的） | ≤ 0 個 | `node scripts/code-scan.mjs` | CI |
 | 首次開啟下載量（gzip） | ≤ 360 KB | `node scripts/perf-budget.mjs` | 收尾、CI |
 
 計算核心是 `js/core/`（可以在 Node 測的純計算）。覆蓋率門檻是 2026-11-30 量到的值（行 99.07%、分支 91.21%、函式 98.21%）
@@ -54,8 +54,9 @@
 
 程式碼弱點的 WARNING 上限是 2026-11-30 逐條判斷完的數量，37 個都是誤報或已知的低風險（判斷理由在 docs/DECISIONS.md）。
 2026-12-09 收到 34 個：design-qa 腳本裡開 App 的函式原本叫 `open`，Semgrep 當成讀寫檔案的 `fs.open`，改名 `openApp` 後少了 3 個誤報。
-新程式不能讓它變多；要嘛修掉，要嘛照上面的規矩問使用者。掃不了的 2 個是 Semgrep 兩條規則在工作流檔上的內部錯誤，
-不是我們的程式有問題，但也不能變多（多了代表有檔案沒被掃到）。Semgrep 版本（requirements-dev.txt）和規則庫的 commit
+新程式不能讓它變多；要嘛修掉，要嘛照上面的規矩問使用者。掃不了的原本有 2 個，以為是 Semgrep 的內部錯誤；
+2026-12-09 查出是工作流 run 裡「比較基準」的「基」被 Semgrep 換成反引號、整段讀不懂，改掉後是 0 個，上限跟著收到 0
+（有檔案沒被掃到就紅燈；工作流的 run 只寫 ASCII，tests/constraints.test.js 檢查）。Semgrep 版本（requirements-dev.txt）和規則庫的 commit
 （scripts/code-scan.mjs）都固定，升級要一起改並重新判斷。
 
 首次開啟下載量是 index.html 宣告的樣式表、預載模組、入口程式加起來 gzip 後的大小。量大小不量時間：雲端 CI 量時間每次差很多。

@@ -95,7 +95,10 @@
    - 效能預算：第一次打開要下載的量（gzip）不能超過 `CONSTRAINTS.md` 的預算。
    - 金鑰掃描（commit-craft 的 `secret_gate.py`，只報位置不印出值）、`npm audit`（high 以上的已知漏洞）。
    - 重新打包並確認 `vendor/`、`worker/dist/`、`index.html` 和 repo 裡的一樣（防止改了原始碼忘記重打包）。
-2. **code-scan**：Semgrep 程式碼弱點掃描（和 unit 平行跑）：ERROR 等級 0 個、WARNING 不能比 `CONSTRAINTS.md` 的上限多。
+2. **code-scan**：Semgrep 程式碼弱點掃描（和 unit 平行跑）：ERROR 等級 0 個、WARNING 不能比 `CONSTRAINTS.md` 的上限多，
+   有檔案沒被掃到（掃不了）也紅燈。`npm run check` 不含 Semgrep：改了工作流或 JS，推之前先跑 `npm run scan:code`。
+   工作流的 `run:` 只寫 ASCII，中文放 `env:` 再用 `$變數` 印（Semgrep 會把 run 裡的中文換成亂碼再解析，有些字變成反引號，
+   整段讀不懂；`tests/constraints.test.js` 檢查）。
 3. **e2e**：Chromium 與 WebKit（Safari 的引擎）各跑一次 E2E（預設在「減少動態效果」下跑，另有一組開著動畫），
    再跑 design-qa；報告與快照上傳成 Actions 附件（保留 7 天）。
    安裝瀏覽器每次最多 5 分鐘、共 3 次（Ubuntu 鏡像站偶爾很慢），重試前先收掉上一次留下來的 apt-get；

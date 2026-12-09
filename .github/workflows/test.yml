@@ -11,6 +11,9 @@ permissions:
 # 第三方 action 一律固定到 commit（後面註明版本）：標籤（v7）可以被改指到別的程式，固定 commit 才不會被換掉。
 # 要升級時用 git ls-remote https://github.com/actions/checkout 'refs/tags/v7*' 查新版的 commit 再換。
 
+# run 裡只寫 ASCII，給人看的中文放 env 再用 $變數 印：Semgrep 會把 run 裡的中文逐位元組換成英文字母再當 bash 解析，
+# 「基」「執」「查」「知」這類字會變成反引號，整段讀不懂、那幾條規則等於沒掃（tests/constraints.test.js 檢查）
+
 jobs:
   unit:
     runs-on: ubuntu-latest
@@ -33,11 +36,12 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
+          LABEL: 比較基準
         run: |
           BASE="${PR_BASE:-$BEFORE}"
           if [ -z "$BASE" ] || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then BASE=origin/main; fi
           echo "CHECK_BASE=$BASE" >> "$GITHUB_ENV"
-          echo "比較基準：$BASE"
+          echo "${LABEL}: $BASE"
       # 品質底線（CONSTRAINTS.md）：刪測試、加 skip、斷言變少、放寬門檻、前端新增對外請求……沒在 commit 說明登記例外就紅燈
       - name: 品質底線沒有被放寬（floor-guard）
         run: node scripts/floor-guard.mjs --base "$CHECK_BASE"
@@ -97,16 +101,19 @@ jobs:
       # 重試前一定要收尾：Playwright 用 sudo 以 root 開 apt-get，timeout 以 runner 身分送的訊號傳不到它，
       # 它會留下來佔著套件鎖，重試一開始就失敗（2026-12-09：「Could not get lock … held by process … (apt-get)」）
       - name: 安裝 Chromium、WebKit（卡住會重試）
+        env:
+          RETRY_NOTE: 安裝失敗或超過 5 分鐘，收掉留下來的 apt-get 再試
+          GIVE_UP: '::error title=瀏覽器裝不起來::連試 3 次都失敗，多半是 Ubuntu 鏡像站變慢或斷線，不是程式的問題。到這次執行的頁面按 Re-run jobs 重跑即可'
         run: |
           for attempt in 1 2 3; do
             timeout --kill-after=30 300 npx playwright install --with-deps chromium webkit && exit 0
-            echo "第 ${attempt} 次安裝失敗或超過 5 分鐘"
+            echo "[${attempt}/3] ${RETRY_NOTE}"
             sudo pkill -KILL -x apt-get || true
             sudo pkill -KILL -x dpkg || true
             sleep 2
             sudo dpkg --configure -a || true
           done
-          echo "::error title=瀏覽器裝不起來::連試 3 次都失敗，多半是 Ubuntu 鏡像站變慢或斷線，不是程式的問題。到這次執行的頁面按 Re-run jobs 重跑即可"
+          echo "$GIVE_UP"
           exit 1
       - run: npm run test:e2e
         env:

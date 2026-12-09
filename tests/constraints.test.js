@@ -3,7 +3,7 @@
 // 有人把 CI 的檢查拿掉時這裡會失敗；要讓它過就得刪這裡的斷言——那會被 floor-guard 擋（assertion-removed）。離線可跑。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { RULES } from '../scripts/floor-guard.mjs';
 import { limitsOf, resultsOf, judge } from '../scripts/coverage-gate.mjs';
 
@@ -65,6 +65,34 @@ test('CI 安裝瀏覽器：重試前收掉留下來的 apt-get，最壞的安裝
   assert.ok(tries >= 2, '安裝要能重試');
   assert.ok(installMin + restMin <= jobMin,
     `安裝最壞 ${tries} 次×${limit + kill} 秒＝${installMin} 分鐘，加上測試 ${restMin} 分鐘，超過 e2e 的時限 ${jobMin} 分鐘：重試到最後一次時，測試會跑不完就被切掉`);
+});
+
+/** 工作流裡每個 run 的內容（`run: |` 區塊和單行 `run: …` 都算） */
+function runsOf(yml) {
+  const lines = yml.split('\n');
+  const out = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const m = lines[i].match(/^(\s*)(- )?run:\s*(.*)$/);
+    if (!m) continue;
+    if (!/^[|>][-+]?\s*$/.test(m[3])) { out.push(m[3]); continue; }
+    const key = m[1].length + (m[2] ? 2 : 0);
+    const body = [];
+    while (i + 1 < lines.length && (lines[i + 1].trim() === '' || lines[i + 1].search(/\S/) > key)) body.push(lines[(i += 1)]);
+    out.push(body.join('\n'));
+  }
+  return out;
+}
+
+test('工作流的 run 只寫 ASCII（給人看的中文放 env），Semgrep 才讀得懂', () => {
+  // Semgrep 把 run 裡的非 ASCII 位元組換成英文字母再當 bash 解析：「基」「執」「查」「知」這類字（UTF-8 裡有 0x9F）會變成反引號，
+  // 整段讀不懂、那幾條規則等於沒掃。2026-12-09 查出：原本一直「掃不了 2 個」就是「比較基準」的「基」，加「執行」的「執」又多 2 個
+  const runs = readdirSync(new URL('../.github/workflows/', import.meta.url)).filter((f) => /\.ya?ml$/.test(f))
+    .flatMap((f) => runsOf(read(`.github/workflows/${f}`)).map((run) => ({ f, run })));
+  assert.ok(runs.length >= 10 && runs.some(({ run }) => run.includes('npx playwright install')), `沒抓到工作流的 run（抓到 ${runs.length} 個）`);
+  for (const { f, run } of runs) {
+    const bad = [...new Set(run.match(/[^\x00-\x7f]/g) || [])].join('');
+    assert.equal(bad, '', `${f} 的 run 裡有「${bad}」：改放到 env，run 裡用 $變數 印出來`);
+  }
 });
 
 test('package.json：npm run check 跑底線和覆蓋率；npm test 照舊（快）', () => {
