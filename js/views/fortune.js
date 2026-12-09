@@ -368,7 +368,7 @@ export function mountFortune(root, ctx) {
   function renderAlmanac(token) {
     const body = h('div', {}, h('p', { class: 'muted', text: '農民曆載入中…' }));
     // 要有標題才列得進「跳到」（以前只有裡面的小標題「時辰吉凶」，盤點時列成「沒有標題的卡」）
-    const card = h('section', { class: 'card almanac' }, cardHead(h, 'book', '農民曆與時辰吉凶', '宜忌、沖煞、這天幾點做什麼'), body);
+    const card = h('section', { class: 'card almanac', id: 'almanac' }, cardHead(h, 'book', '農民曆與時辰吉凶', '宜忌、沖煞、這天幾點做什麼'), body);
     const day = addDays(zoneToday(tz()), almanacOffset);
     Promise.all([import('../core/calendar.js'), import('../core/timing.js'), import('../core/bazi.js')])
       .then(([{ almanac, folkZodiac }, T, B]) => {
@@ -472,5 +472,14 @@ export function mountFortune(root, ctx) {
     render();
   });
   render();
-  return { refresh: render };
+  return {
+    refresh: render,
+    // 找功能（#232）：太陽回歸盤只在「今年」才有，先換到今年；捲到那一段由找功能自己做
+    open(o) {
+      if (!o || !PERIODS.some((p) => p.id === o.period) || o.period === period) return;
+      period = o.period;
+      save('period', period);
+      render();
+    },
+  };
 }

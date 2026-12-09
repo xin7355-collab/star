@@ -179,7 +179,7 @@ export function mountMe(root, ctx) {
 
     return h(
       'section',
-      { class: 'card result' },
+      { class: 'card result', id: 'me-natal' },
       head,
       h(
         'div',
@@ -275,7 +275,7 @@ export function mountMe(root, ctx) {
   function renderPeople(people, active) {
     return h(
       'section',
-      { class: 'card' },
+      { class: 'card', id: 'me-people' },
       h('h2', { text: `名單（${people.length}）` }),
       h(
         'ul',
@@ -359,7 +359,7 @@ export function mountMe(root, ctx) {
       { class: 'card' },
       h(
         'details',
-        { class: 'more first' },
+        { class: 'more first', id: 'me-display' },
         h('summary', { text: '顯示與動畫' }),
         h('p', { class: 'field-label', text: '動畫強度' }),
         segmented({
@@ -421,7 +421,8 @@ export function mountMe(root, ctx) {
       h(
         'details',
         { class: 'more first' },
-        h('summary', { text: '備份與隱私' }),
+        // 找功能的 id 放在標題，不放在 details：放在 details 會改掉裡面隱藏檔案選擇器的路徑，版面稽核的例外就對不上
+        h('summary', { id: 'me-backup', text: '備份與隱私' }),
         h('p', { text: '名單、紀錄、設定都只存在這支手機，App 不會上傳。換手機或怕資料被清除時，請匯出備份檔自己保存。' }),
         status,
         h(

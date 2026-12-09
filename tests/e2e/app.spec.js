@@ -6,6 +6,7 @@ import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import { QUESTIONS, scoreQuiz, itemsOf } from '../../js/core/quiz.js';
+import { FEATURES } from '../../js/core/find-index.js';
 
 const SERVE = fileURLToPath(new URL('../../scripts/serve.mjs', import.meta.url));
 
@@ -3563,6 +3564,162 @@ test('內容安全政策：程式就算想把生日送到別的網站或執行�
   await expect.poll(() => [...outside].filter(([, how]) => !/CSP|Content Security Policy|blocked/i.test(how)), { message: '往外的請求一定要被 CSP 擋下' }).toEqual([]);
   // 上面是故意的違規：主控台裡這幾筆「被擋下」是預期中的，不算這個測試的錯誤
   errors = errors.filter((e) => !/example\.invalid|unsafe-eval|CSP 擋下：script-src eval/.test(e));
+});
+
+/**
+ * 找功能帶到的那一段：看得到、而且停在標題列下面（不是只露出一角）。
+ * 捲完才把焦點給標題（scroll-to.js）：等焦點到了再量，量的是停下來的位置；沒有標題的卡（我的本命星盤）等位置對了就好。
+ */
+async function landed(page, id) {
+  const el = page.locator(`#${id}`);
+  await expect(el, `${id} 要看得到`).toBeVisible();
+  // 收起來的段落（顯示與動畫、紫微 12 宮放大說明）要打開，不是只捲到標題。
+  // id 在 summary 上的（備份與隱私）：summary 收著也看得到，要另外看外面的 details 有沒有打開
+  const tag = await el.evaluate((n) => n.tagName);
+  if (tag === 'DETAILS') await expect(el, `${id} 要打開`).toHaveAttribute('open', '');
+  if (tag === 'SUMMARY') await expect.poll(() => el.evaluate((n) => n.parentElement.open), { message: `${id} 外面的 details 要打開` }).toBe(true);
+  const head = await el.evaluate((n) => !!(n.tagName === 'DETAILS' ? n.querySelector(':scope > summary') : n.tagName === 'SUMMARY' ? n : n.querySelector('h2, h3')));
+  if (head) await expect.poll(() => el.evaluate((n) => n.contains(document.activeElement)), { message: `${id} 的標題要拿到焦點` }).toBe(true);
+  await expect.poll(() => el.evaluate((n) => Math.round(n.getBoundingClientRect().top)), { message: `${id} 要停在畫面上方` }).toBeLessThanOrEqual(140);
+  expect(await el.evaluate((n) => n.getBoundingClientRect().top), `${id} 不能被捲過頭`).toBeGreaterThanOrEqual(0);
+}
+/** 命盤工具格裡的找功能（沒攤開就先攤開） */
+async function findBox(page) {
+  await tab(page, 'destiny');
+  const grid = page.locator('#tool-grid');
+  if (!(await grid.evaluate((d) => d.open))) await grid.locator('> summary').click();
+  return { grid, box: grid.getByRole('searchbox', { name: '找功能' }), status: grid.getByRole('status'), hits: grid.locator('.job-hit') };
+}
+
+test('找功能（12/8 介面盤點）：工具格裡打「大運」「農民曆」，點了直接帶到那一段（也會換分頁）；選字中不搜、找不到和缺資料都會說', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-08T10:00:00+08:00'));
+  const AUNT = { ...MOM, id: 'p-00000000000a0b0c', name: '阿姨', fullName: '林小華', raw: { ...MOM.raw, knowTime: false, time: '' } };
+  await seed(page, [ME, MOM, AUNT]);
+  await page.goto('/');
+  // 第一次打開工具格是攤開的，最上面就是找功能（不另外佔第一屏）
+  let { grid, box, status, hits } = await findBox(page);
+  await expect(grid.locator('> summary')).toHaveText('找功能・看全部工具（17 個）');
+  // 大運：寫出在哪裡；點了換到八字、大運那張卡停在標題列下面，焦點在它的標題；工具格收起來、搜尋清掉
+  await box.fill('大運');
+  await expect(status).toHaveText('找到 1 個');
+  await expect(hits).toHaveCount(1);
+  await expect(hits.first()).toContainText('大運');
+  await expect(hits.first()).toContainText('命盤・八字命盤');
+  await hits.first().click();
+  await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toHaveValue('bazi');
+  await landed(page, 'bazi-dayun');
+  await expect(grid).not.toHaveAttribute('open', '');
+  ({ grid, box, status, hits } = await findBox(page));
+  await expect(box).toHaveValue('');
+  await expect(hits).toHaveCount(0);
+  // 已經在八字：不重畫，直接捲到喜用神；工具格一樣收起來（不然捲回上面還攤著上次的結果）
+  await box.fill('喜用神');
+  await hits.first().click();
+  await landed(page, 'bazi-yongshen');
+  await expect(page.locator('#tool-grid')).not.toHaveAttribute('open', '');
+
+  // 打注音選字中不搜（每打一個符號就跳「找不到」會一直閃）；選好字才搜
+  ({ grid, box, status, hits } = await findBox(page));
+  await box.evaluate((el) => el.dispatchEvent(new CompositionEvent('compositionstart', { data: '' })));
+  await box.fill('ㄋㄨㄥˊ');
+  await page.waitForTimeout(300);
+  await expect(status).toHaveText('');
+  await expect(hits).toHaveCount(0);
+  await box.evaluate((el) => {
+    el.value = '農民曆';
+    el.dispatchEvent(new CompositionEvent('compositionend', { data: '農民曆' }));
+  });
+  await expect(status).toHaveText('找到 1 個');
+  // iPhone 鍵盤的「搜尋」鍵：收起鍵盤（不自動選第一個）
+  await box.focus();
+  await box.press('Enter');
+  await expect(box).not.toBeFocused();
+  await expect(page.locator('body')).toHaveAttribute('data-view', 'destiny');
+  // 農民曆在時運：換分頁再捲到那張卡。第一次打開分頁時，捲過去之後上面的卡才陸續畫完、把它往下推：
+  // 這裡在捲過去 50ms 後故意在上面塞 600px，要追著捲到新的位置，不能停在原本的地方（那時候它已經被推出畫面）
+  await page.evaluate(() => {
+    const push = () => {
+      if (window.scrollY < 100) return;
+      removeEventListener('scroll', push);
+      setTimeout(() => document.querySelector('#view-fortune').prepend(Object.assign(document.createElement('div'), { style: 'height: 600px' })), 50);
+    };
+    addEventListener('scroll', push);
+  });
+  await hits.first().click();
+  await expect(page.locator('body')).toHaveAttribute('data-view', 'fortune');
+  await landed(page, 'almanac');
+  // 回到命盤：工具格收著、搜尋清掉（換分頁前就收好）
+  await tab(page, 'destiny');
+  await expect(page.locator('#tool-grid')).not.toHaveAttribute('open', '');
+
+  // 找不到要說怎麼辦；太多筆先列 6 個並說可以多打幾個字
+  ({ grid, box, status, hits } = await findBox(page));
+  await box.fill('量子力學');
+  await expect(status).toHaveText('找不到「量子力學」：換個說法（例如「財運」「八字」「流年」），或從下面的工具找。');
+  await expect(hits).toHaveCount(0);
+  await box.fill('運');
+  await expect(status).toHaveText(/^找到 \d+ 個，先列前 6 個；多打幾個字可以縮小範圍。$/);
+  await expect(hits).toHaveCount(6);
+
+  // 缺出生時間：紫微排不出來，大限那一段不會出現。照樣帶到紫微，但要說為什麼停在最上面（不默默失敗）
+  await page.locator('#who').selectOption({ label: '阿姨' });
+  ({ grid, box, status, hits } = await findBox(page));
+  await box.fill('大限');
+  await hits.first().click();
+  await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toHaveValue('ziwei');
+  await expect(page.locator('#toast')).toHaveText('這個人的資料還看不到「大限」，先停在最上面。多半是缺出生時間，可以到「我的」補上。');
+  await expect(page.locator('#ziwei-decades')).toHaveCount(0);
+});
+
+// 每一筆都真的點過：卡片改了 id、搬到別的工具或分頁，這裡會紅（單元測試只看得到 id 有沒有寫在程式裡）
+for (const [label, list] of [['命盤的工具', FEATURES.filter((f) => f.go.tool)], ['今日、時運、占卜、我的', FEATURES.filter((f) => f.go.view)]]) {
+  test(`找功能：每一筆都帶得到、看得到（${label}，${list.length} 筆）`, async ({ page }) => {
+    test.setTimeout(240_000);
+    await page.clock.setFixedTime(new Date('2026-12-08T10:00:00+08:00'));
+    await seed(page, [ME, MOM]);
+    await page.goto('/');
+    for (const f of list) {
+      const { hits } = await findBox(page);
+      await page.locator('#tool-grid').getByRole('searchbox', { name: '找功能' }).fill(f.name);
+      await hits.filter({ has: page.getByText(f.name, { exact: true }) }).click();
+      const g = f.go;
+      if (g.tool) await expect(page.getByRole('combobox', { name: '選擇命理工具' }), f.name).toHaveValue(g.tool);
+      else await expect(page.locator('body'), f.name).toHaveAttribute('data-view', g.view);
+      if (g.topic) await expect(page.getByRole('combobox', { name: '選擇專題' }), f.name).toHaveValue(g.topic);
+      if (g.panel) await expect(page.locator(`#oracle-${g.panel}`), f.name).toBeVisible();
+      if (g.period) await expect(page.locator(`.period-bar input[value="${g.period}"]`), f.name).toBeChecked();
+      if (g.focus) await landed(page, g.focus);
+    }
+  });
+}
+
+// 找功能跳到「工具本身」（沒有要捲的段落）後，「捲不到時要說的話」不能留著給下一次捲動用。
+// 修之前：改測驗答案、那一項改完消失時，跳出「這個人的資料還看不到「綜合解讀」…多半是缺出生時間」，這個人明明有出生時間
+test('找功能跳到工具本身之後，改測驗答案、那一項改完消失，不會跳出「看不到」的提示', async ({ page }) => {
+  const answers = QUESTIONS.map(() => 4);
+  // 企業型 6 題：4 題非常喜歡、2 題很不喜歡 → 「有主見、能帶頭」算一半一半；再改 1 題就說中，這一項從清單消失
+  const E = itemsOf('ri', 'E');
+  E.forEach((i, k) => { answers[i] = k < 4 ? 5 : 1; });
+  await seed(page, [{ ...ME, quiz: scoreQuiz(answers, '2026-11-29') }]);
+  await page.goto('/');
+  let { box, hits } = await findBox(page);
+  await box.fill('八字命盤');
+  await hits.first().click();
+  await landed(page, 'bazi-chart');
+  ({ box, hits } = await findBox(page));
+  await box.fill('綜合解讀');
+  await hits.first().click();
+  await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toHaveValue('reading');
+  await page.locator('#tc-half > summary').click();
+  const diff = page.locator('#tc-diff-lead');
+  await diff.locator('summary').click();
+  const q = E[4] + 1;
+  await diff.getByRole('combobox', { name: new RegExp(`^第 ${q} 題：`) }).selectOption('5');
+  await expect(page.locator('#toast')).toHaveText(`第 ${q} 題已改，分數重算好了`);
+  await expect(page.locator('#tc-diff-lead')).toHaveCount(0);
+  // 要確認的是「1.5 秒後沒有發生的事」（捲不到時最多等 1.5 秒才說），只能等過那個時間再看
+  await page.waitForTimeout(2500);
+  await expect(page.locator('#toast')).toHaveText(`第 ${q} 題已改，分數重算好了`);
 });
 
 test('版面：320px 寬的手機，各分頁與面板都沒有水平捲動、沒有「null／undefined」字樣', async ({ page }) => {

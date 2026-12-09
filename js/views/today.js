@@ -246,7 +246,7 @@ export function mountToday(root, ctx) {
   function hoursCard(data) {
     return h(
       'section',
-      { class: 'card' },
+      { class: 'card', id: 'today-hours' },
       cardHead(h, 'clock', '吉時表：什麼時間做什麼', '點一格看那個時段適合做的事'),
       hourTimeline(data.hours, { markNow: true }),
       h('ul', { class: 'reasons' }, data.hourLines.map((t) => h('li', { class: t.startsWith('好') ? 'tone-good' : 'tone-bad', text: t }))),
@@ -271,7 +271,7 @@ export function mountToday(root, ctx) {
     drawBalls(false);
     return h(
       'section',
-      { class: 'card feature' },
+      { class: 'card feature', id: 'today-luck' },
       cardHead(h, 'coin', '偏財運與幸運號碼', `財神方位：${windfall.caiPosition}`),
       h('div', { class: 'score-hero' }, h('div', { class: 'center', style: { minWidth: '92px' } }, num, h('div', { class: `small ${LEVEL_CLASS[windfall.level] || ''}`, text: windfall.level })), h('p', { class: 'summary', text: windfall.advice })),
       windfall.parts.length ? h('details', { class: 'more' }, h('summary', { text: '偏財指數的依據' }), partsList(windfall.parts)) : null,
@@ -294,7 +294,7 @@ export function mountToday(root, ctx) {
     ].filter(Boolean);
     return h(
       'section',
-      { class: 'card' },
+      { class: 'card', id: 'today-lucky' },
       cardHead(h, 'gem', '今日幸運小物', lucky.element ? `依你的喜用五行「${lucky.element}」` : '填生日後依你的八字推算'),
       h('div', { class: 'stat-row' }, stats.map((s) => h('div', { class: 'stat' }, h('div', { class: 'sv' }, s.v), h('div', { class: 'sl', text: s.l })))),
       h('p', { class: 'hint', text: '幸運色與尾數看你的喜用五行（依日主強弱）；方位取自當天農民曆。' }),

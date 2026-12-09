@@ -14,6 +14,7 @@ import { wuxingWheel, loader } from '../ui/charts.js';
 import { shareFile } from '../ui/poster.js';
 import { masterCard } from '../ui/master.js';
 import { jumpNav } from '../ui/jump-nav.js';
+import { scrollToSection } from '../ui/scroll-to.js';
 import { GUESS_BY } from '../core/hour-windows.js';
 import { baziMaster, ziweiMaster, yearMaster, numerologyMaster } from '../core/master-texts.js';
 import { MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS } from '../core/schools.js';
@@ -148,17 +149,98 @@ export function mountDestiny(root, ctx) {
   let settingsOpen = false;
   const mayaTwinTime = (p, input) => (input.time && (twinOverride.has(p.id) ? twinOverride.get(p.id) : !!p.birthOrder) ? input.time : null);
   let token = 0;
-  // 換工具後要捲到的卡片（例如測驗結果的「看各系統說中幾句」）：工具是非同步畫的，畫完才捲得到
+  // 換工具或存檔重畫後要捲到的卡片（例如測驗結果的「看各系統說中幾句」）：工具是非同步畫的，畫完才捲得到。
+  // { id, miss }：miss 是捲不到時要說的話（找功能才給；例如缺出生時間，紫微的段落不會畫出來）。
+  // 兩個綁成一筆：分開記的話，找功能跳到「工具本身」留下的 miss 會被下一次捲動撿去，
+  // 改測驗答案、那一項改完消失時，會跳出「看不到「綜合解讀」」這種不相干的話
   let focusAfter = null;
   // 換工具（工具格、搭配看的按鈕、別的分頁連過來）都算「選過了」：工具格收起來
-  const switchTool = (id, focus = null) => {
+  const switchTool = (id, focus = null, miss = null) => {
     gridOpen = false;
     tool = id;
     save('destinyTool', tool);
-    focusAfter = focus;
+    focusAfter = focus ? { id: focus, miss } : null;
     render();
     window.scrollTo(0, 0);
   };
+  // 換到某個工具的某一段（找功能、別的分頁連過來）：專題要先記住選哪個，畫出來才是那個專題。
+  // 已經在那個工具上就不重畫，直接捲過去（以前同一個工具什麼都不做，連過來停在原地）
+  const openTool = (o, miss = null) => {
+    const topicChanged = !!o.topic && o.topic !== load('destinyTopic', 'money');
+    if (o.topic) save('destinyTopic', o.topic);
+    if (o.tool !== tool || topicChanged) switchTool(o.tool, o.focus || null, miss);
+    else if (o.focus) scrollToSection(o.focus, { onMissing: miss });
+    else window.scrollTo(0, 0);
+  };
+
+  // ── 找功能（12/8 介面盤點 #232）：打「大運」「農民曆」，點了直接帶到那一段（在別的分頁也會換過去）。
+  // 放在工具格裡：工具格本來就是「不知道在哪」的人會打開的地方，第一屏不多佔一行。
+  // 索引第一次打字才載入；打注音選字中（composition）不搜，不然每打一個符號就跳出「找不到」。
+  function findBox() {
+    const input = h('input', { type: 'search', 'aria-label': '找功能', placeholder: '例如：大運、農民曆、財位', autocomplete: 'off', enterkeyhint: 'search' });
+    const status = h('p', { class: 'muted small', role: 'status' });
+    // 和工作選單的搜尋結果同一個樣子：css/app.css 是第一次打開就要下載的檔，不為了換個名字多寫一份
+    const list = h('ul', { class: 'job-hits' });
+    let composing = false;
+    let seq = 0;
+    // 帶過去之前先收起工具格、清掉搜尋：回到命盤時不會停在上次的結果，工具格也不會占掉第一屏
+    const reset = () => {
+      const grid = input.closest('details');
+      if (grid) grid.open = false;
+      gridOpen = false;
+      input.value = '';
+      seq += 1;
+      status.textContent = '';
+      fill(list);
+    };
+    const goTo = (f) => {
+      reset();
+      const miss = () => ctx.toast(`這個人的資料還看不到「${f.name}」，先停在最上面。多半是缺出生時間，可以到「我的」補上。`);
+      if (f.go.tool) return openTool(f.go, miss);
+      const { view, focus, ...o } = f.go;
+      // 別的分頁：換過去（占卜換面板、時運換期間由那一頁自己處理）再捲；那一頁可能是第一次打開，要等它畫好
+      return ctx.go(view, Object.keys(o).length ? o : undefined).then(() => (focus ? scrollToSection(focus, { onMissing: miss }) : null));
+    };
+    const run = () => {
+      if (composing) return;
+      const q = input.value.trim();
+      const my = (seq += 1);
+      if (!q) {
+        status.textContent = '';
+        fill(list);
+        return;
+      }
+      import('../core/find-index.js')
+        .then(({ findFeatures }) => {
+          if (my !== seq) return;
+          const all = findFeatures(q, 99);
+          const hits = all.slice(0, 6);
+          status.textContent = !all.length ? `找不到「${q}」：換個說法（例如「財運」「八字」「流年」），或從下面的工具找。`
+            : all.length > hits.length ? `找到 ${all.length} 個，先列前 ${hits.length} 個；多打幾個字可以縮小範圍。`
+              : `找到 ${all.length} 個`;
+          fill(list, hits.map((f) => h('li', {},
+            h('button', { type: 'button', class: 'job-hit', onclick: () => goTo(f) }, h('b', { text: f.name }), h('span', { class: 'muted small', text: f.where })))));
+        })
+        .catch((err) => {
+          // 新舊版混在一起會自動重載（failureText 回 null）；真的下載不到才請人檢查網路
+          if (my === seq) status.textContent = failureText(err, '找功能沒有載入成功，請確認網路後再打一次字。', { net: STALE_TEXT.fetch }) || '';
+        });
+    };
+    input.addEventListener('compositionstart', () => { composing = true; });
+    input.addEventListener('compositionend', () => {
+      composing = false;
+      run();
+    });
+    input.addEventListener('input', run);
+    // iPhone 鍵盤的「搜尋」鍵：收起鍵盤讓結果露出來（不自動選第一個，免得帶錯地方）
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        input.blur();
+      }
+    });
+    return h('div', { class: 'find' }, input, status, list);
+  }
 
   function render() {
     token += 1;
@@ -183,7 +265,8 @@ export function mountDestiny(root, ctx) {
         { class: 'card controls', 'data-no-glossary': '' },
         h('div', { class: 'field' }, h('span', { class: 'field-label', text: people.length > 1 ? `工具（正在看：${p.name}，換人在右上角）` : '工具' }), toolSel),
         h('details', { class: 'more first tool-grid', id: 'tool-grid', open: gridOpen, ontoggle: (e) => { gridOpen = e.target.open; } },
-          h('summary', { text: `看全部工具（${TOOLS.length} 個）` }),
+          h('summary', { text: `找功能・看全部工具（${TOOLS.length} 個）` }),
+          findBox(),
           h('nav', { 'aria-label': '全部命理工具' }, TOOL_GROUPS.map((g) => h('div', { class: 'tool-group' },
             h('span', { class: 'tool-group-label', text: g.label }),
             h('div', { class: 'tool-chips' }, g.ids.map((id) => h('button', {
@@ -225,7 +308,7 @@ export function mountDestiny(root, ctx) {
     const opts = { gender: p.gender || null, sect: settings.sect, solarTime: settings.solarTime, today: zoneToday(DEFAULT_TZ), mayaCount: settings.mayaCount, ziweiSchool: settings.ziweiSchool, ziweiYear: settings.ziweiYear };
     // 新工具放在各自的檔案，用到才載入；共用存紀錄按鈕與多胞胎瑪雅設定
     // focus：存檔會整頁重畫，畫完捲回這張卡；onTool：換到別的工具（例如「去做測驗」）
-    const kit = { ctx, actions, mayaTime: mayaTwinTime(p, input), focus: (id) => { focusAfter = id; }, onTool: (id, f) => switchTool(id, f) };
+    const kit = { ctx, actions, mayaTime: mayaTwinTime(p, input), focus: (id) => { focusAfter = { id, miss: null }; }, onTool: (id, f) => switchTool(id, f) };
     const draw = {
       reading: () => drawReading(p, input, opts),
       career: () => import('./tool-career.js').then((m) => m.drawCareer(p, input, opts, kit)),
@@ -259,9 +342,10 @@ export function mountDestiny(root, ctx) {
         const jump = jumpNav(cards.flat(Infinity), { name: p.name });
         fill(out, ...reveal([jump, ...cards].filter(Boolean)));
         if (focusAfter) {
-          const id = focusAfter;
+          const { id, miss } = focusAfter;
           focusAfter = null;
-          requestAnimationFrame(() => { const el = document.getElementById(id); if (el) el.scrollIntoView({ block: 'start' }); });
+          // 收在 details 裡的會先打開；工具已經畫完，還要等的只有卡片裡非同步的部分，等不到很快就說（不讓人乾等 6 秒）
+          scrollToSection(id, { wait: 1500, onMissing: miss });
         }
       })
       .catch((err) => {
@@ -447,7 +531,7 @@ export function mountDestiny(root, ctx) {
   // 檔案在手機上產生、不上傳，內容只有提醒和原因，不含生日（tests/ics.test.js 會檢查）。
   function calendarBlock({ p, input, b, L, M, today, mayaCount = 'dreamspell' }) {
     const body = h('div', { class: 'ics-body' }, h('p', { class: 'muted small', text: '計算中…' }));
-    const box = h('details', { class: 'more ics' }, h('summary', { text: '把要注意的日子加到手機行事曆' }), body);
+    const box = h('details', { class: 'more ics', id: 'liunian-ics' }, h('summary', { text: '把要注意的日子加到手機行事曆' }), body);
     let built = false;
     box.addEventListener('toggle', async () => {
       if (!box.open || built) return;
@@ -603,7 +687,7 @@ export function mountDestiny(root, ctx) {
     const mine = b.zodiac.name;
     const taiSuiCard = h(
       'section',
-      { class: 'card' },
+      { class: 'card', id: 'liunian-taisui' },
       h('h2', { text: '犯太歲' }),
       [y0, y0 + 1].map((y) => {
         const list = taiSuiList(y);
@@ -1317,7 +1401,7 @@ export function mountDestiny(root, ctx) {
     const diffs = QA.quizDiffs(r.said, p.quiz, { skip: (x) => circular && x.hour });
     const pick = (i, v, tag) => {
       openDiff.add(tag);
-      focusAfter = `tc-diff-${tag}`;
+      focusAfter = { id: `tc-diff-${tag}`, miss: null };
       const res = QE.saveAnswer(ctx, p, i, v);
       if (!res.ok) return ctx.toast(res.error);
       ctx.toast(`第 ${i + 1} 題已改，分數重算好了`);
@@ -1617,9 +1701,9 @@ export function mountDestiny(root, ctx) {
   ctx.onProfile(render);
   render();
   return {
-    // 其他分頁可以直接跳到某個工具（例如今日的「財位與開運擺設」）
+    // 其他分頁可以直接跳到某個工具的某一段（例如今日的「財位與開運擺設」、老師解盤的「搭配看」）
     open(o) {
-      if (o && o.tool && TOOLS.some((t) => t.id === o.tool) && o.tool !== tool) switchTool(o.tool, o.focus || null);
+      if (o && o.tool && TOOLS.some((t) => t.id === o.tool)) openTool(o);
     },
   };
 }
