@@ -284,7 +284,8 @@ export function mountJiehuo(root, ctx) {
     if (shellOpen) return;
     shellOpen = true;
     try {
-      const [S, M] = await Promise.all([import('../ui/coin-shell.js'), coinsModule()]);
+      // 樣式表（css/coin-shell.css）也是用到才載入：載好才打開，載不到就照下面的方式直接擲
+      const [S, M] = await Promise.all([import('../ui/coin-shell.js').then((m) => m.coinShellReady().then(() => m)), coinsModule()]);
       S.openCoinShell({
         motion,
         progress: () => ({ next: throws.indexOf(null), filled: throws.filter(Boolean).length }),

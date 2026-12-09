@@ -9,8 +9,8 @@ const WINDOW_MS = 5 * 60 * 1000;
 
 // 模組對不上（Safari、Chrome、Firefox 的說法）：一定是新舊版混在一起
 const LINK = /binding name .+ is not found|does not provide an export named|import not found|ambiguous indirect export/i;
-// 檔案下載不到：多半是沒網路、又還沒存進手機
-const FETCH = /Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module/i;
+// 檔案下載不到：多半是沒網路、又還沒存進手機（最後一種是 lazy-style.js 載不到用到才載入的樣式表）
+const FETCH = /Importing a module script failed|Failed to fetch dynamically imported module|error loading dynamically imported module|Failed to load stylesheet/i;
 
 /** 'link'（新舊版混在一起）、'fetch'（檔案下載不到）或 null（其他錯誤，例如計算到一半出錯） */
 export function staleKind(err) {

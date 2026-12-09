@@ -1042,6 +1042,8 @@ async function watchToss(page, label) {
     const hint = document.querySelector('.cs-hint');
     const hints = [];
     const props = new Set();
+    let lift = 0;
+    let tips = false;
     const mo = new MutationObserver(() => { if (hints.at(-1) !== hint.textContent) hints.push(hint.textContent); });
     mo.observe(hint, { childList: true, characterData: true, subtree: true });
     window.__tossWatch = (async () => {
@@ -1049,13 +1051,19 @@ async function watchToss(page, label) {
       // 結果出現後再記一次：標籤的淡入和結果是同一刻開始的，先判斷「出現了」就停會漏掉它
       for (;;) {
         for (const a of document.querySelector('.cs').getAnimations({ subtree: true })) {
-          for (const k of a.effect.getKeyframes()) for (const p of Object.keys(k)) props.add(p);
+          for (const k of a.effect.getKeyframes()) {
+            for (const p of Object.keys(k)) props.add(p);
+            // 俯瞰：銅錢飛起來看起來變大（scale）、龜殼往前傾（rotateX 負的）倒出銅錢
+            const sc = String(k.transform || '').match(/scale\(([\d.]+)\)/);
+            if (sc && a.effect.target.matches('.cs-fly')) lift = Math.max(lift, Number(sc[1]));
+            if (a.effect.target.matches('.cs-art') && /rotateX\(-\d/.test(String(k.transform || ''))) tips = true;
+          }
         }
         if (document.querySelector('.cs-which')?.textContent === want || performance.now() > until) break;
         await new Promise((r) => requestAnimationFrame(r));
       }
       mo.disconnect();
-      return { hints, props: [...props].filter((p) => !['offset', 'computedOffset', 'easing', 'composite'].includes(p)).sort() };
+      return { hints, lift, tips, props: [...props].filter((p) => !['offset', 'computedOffset', 'easing', 'composite'].includes(p)).sort() };
     })();
   }, label);
   return () => page.evaluate(() => window.__tossWatch);
@@ -1164,9 +1172,15 @@ test.describe('動畫開啟時', () => {
     await oracle(page, '解惑');
     const jv = page.locator('#oracle-jiehuo');
     await jv.locator('.seg label', { hasText: '擲銅錢' }).click();
+    expect(await page.locator('link[href*="coin-shell.css"]').count(), '龜殼的樣式表用到才載入（第一次開 App 不用下載）').toBe(0);
     await jv.getByRole('button', { name: '手機幫我擲（第 1 次）' }).click();
     const cs = page.getByRole('dialog', { name: /擲銅錢/ });
     await expect(cs).toBeVisible();
+    // 樣式表載好才打開：桌面有版面（不是一堆沒有樣式的元素）
+    expect(await page.evaluate(() => ({
+      link: !!document.querySelector('link[rel="stylesheet"][href*="coin-shell.css"]'),
+      table: getComputedStyle(document.querySelector('.cs-table')).position,
+    }))).toEqual({ link: true, table: 'relative' });
     expect(await page.evaluate(() => window.__motion.asks), '問搖動權限要在點下去的當下（載入龜殼的程式之前）').toEqual([true]);
     await expect(cs.locator('.cs-hint')).toHaveText('心裡想著問題，擲第 1 次（初爻）。拿穩手機搖一搖，停下來銅錢就灑出來；也可以點一下龜殼。');
     await expect(cs.getByRole('button', { name: /^龜殼/ })).toBeFocused();
@@ -1188,7 +1202,23 @@ test.describe('動畫開啟時', () => {
       '看好了就擲第 2 次（二爻）：拿穩手機搖一搖，停下來銅錢就灑出來；也可以點一下龜殼。',
     ]);
     expect(seen.props).toEqual(['opacity', 'transform']);
+    expect(seen.tips, '龜殼往前傾，銅錢從殼口倒出來').toBe(true);
+    expect(seen.lift, '銅錢飛起來（俯瞰：越高看起來越大）').toBeGreaterThan(1.2);
     await expect(cs.locator('.cs-count')).toHaveText('已擲 1／6');
+    // 俯瞰：三枚都落在桌面上、殼口前方，彼此不疊在一起；標籤也在桌面裡
+    expect(await page.evaluate(() => {
+      const r = (el) => el.getBoundingClientRect();
+      const table = r(document.querySelector('.cs-table'));
+      const mouth = r(document.querySelector('.cs-mouth'));
+      const coins = [...document.querySelectorAll('.cs-coin')].map(r);
+      const tags = [...document.querySelectorAll('.cs-tag')].map(r);
+      const inside = (b) => b.left >= table.left && b.right <= table.right && b.top >= table.top && b.bottom <= table.bottom;
+      return {
+        onTable: [...coins, ...tags].every(inside),
+        pastMouth: coins.every((c) => c.top + c.height / 2 > mouth.bottom),
+        apart: coins.every((a, i) => coins.every((b, j) => i >= j || Math.hypot(a.x - b.x, a.y - b.y) >= a.width)),
+      };
+    })).toEqual({ onTable: true, pastMouth: true, apart: true });
     const pile = cs.locator('.cs-coins');
     await expect(pile).toHaveAttribute('aria-label', /^三枚銅錢：[字背]、[字背]、[字背]$/);
     const faces = (await pile.getAttribute('aria-label')).replace('三枚銅錢：', '').split('、');
@@ -1272,6 +1302,30 @@ test.describe('動畫開啟時', () => {
     await expect(jv.locator('.coin-row select').nth(1)).not.toHaveValue('');
     await expect(page.locator('.cs')).toHaveCount(0);
     expect(await page.evaluate(() => window.__motion.asks.length)).toBe(asked);
+  });
+});
+
+test.describe('動畫開啟時、沒有離線快取', () => {
+  // 擋掉 service worker：快取裡有樣式表的話，模擬不了「沒網路又還沒存進手機」
+  test.use({ reducedMotion: 'no-preference', serviceWorkers: 'block' });
+
+  test('擲銅錢龜殼：樣式表下載不到（沒網路、還沒存進手機）就不打開沒有樣式的龜殼，直接幫你擲並說明原因', async ({ page }) => {
+    await seed(page);
+    await fakeMotion(page, 'granted');
+    await page.route('**/coin-shell.css', (r) => r.abort('internetdisconnected'));
+    await page.goto('/');
+    await oracle(page, '解惑');
+    const jv = page.locator('#oracle-jiehuo');
+    await jv.locator('.seg label', { hasText: '擲銅錢' }).click();
+    await jv.getByRole('button', { name: '手機幫我擲（第 1 次）' }).click();
+    await expect(page.locator('#toast')).toContainText('龜殼畫面需要網路下載一次，先直接幫你擲。');
+    await expect(jv.locator('.coin-stage .coin')).toHaveCount(3);
+    await expect(jv.locator('.coin-row select').first()).not.toHaveValue('');
+    await expect(page.locator('.cs')).toHaveCount(0);
+    expect(await page.evaluate(() => [...document.body.children].some((el) => el.inert)), '背後的頁面沒有被鎖住').toBe(false);
+    await expect(jv.getByRole('button', { name: '手機幫我擲（第 2 次）' })).toBeEnabled();
+    // 故意讓樣式表下載失敗：瀏覽器主控台會記一筆「Failed to load resource」，只放過這一個檔案，其他錯誤照樣算
+    errors = errors.filter((e) => !/Failed to load resource.*coin-shell\.css/.test(e));
   });
 });
 

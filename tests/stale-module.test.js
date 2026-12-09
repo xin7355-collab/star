@@ -30,6 +30,8 @@ const FETCH = [
   'Importing a module script failed.',
   'Failed to fetch dynamically imported module: https://example.invalid/star/js/views/destiny.js',
   'error loading dynamically imported module: https://example.invalid/star/js/views/destiny.js',
+  // 用到才載入的樣式表（js/ui/lazy-style.js）載不到：一樣是沒網路，不是新舊版混用，不能自動重載
+  'Failed to load stylesheet（下載不到）：https://example.invalid/star/v/2026.12.09-03/css/coin-shell.css',
 ];
 
 test('認得 Safari、Chrome、Firefox 的「模組對不上」與「檔案抓不到」；計算出錯等其他錯誤不算', () => {
