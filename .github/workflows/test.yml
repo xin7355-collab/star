@@ -100,6 +100,7 @@ jobs:
       # 所以每次最多 5 分鐘、共 3 次，換新連線再抓；已下載完的套件留在 /var/cache/apt/archives，重試只補剩下的。
       # 重試前一定要收尾：Playwright 用 sudo 以 root 開 apt-get，timeout 以 runner 身分送的訊號傳不到它，
       # 它會留下來佔著套件鎖，重試一開始就失敗（2026-12-09：「Could not get lock … held by process … (apt-get)」）
+      # pkill 加 -e 印出收掉了哪個程式：不印的話，重試成功時看不出 apt-get 是被收掉的還是自己結束的
       - name: 安裝 Chromium、WebKit（卡住會重試）
         env:
           RETRY_NOTE: 安裝失敗或超過 5 分鐘，收掉留下來的 apt-get 再試
@@ -108,8 +109,8 @@ jobs:
           for attempt in 1 2 3; do
             timeout --kill-after=30 300 npx playwright install --with-deps chromium webkit && exit 0
             echo "[${attempt}/3] ${RETRY_NOTE}"
-            sudo pkill -KILL -x apt-get || true
-            sudo pkill -KILL -x dpkg || true
+            sudo pkill -e -KILL -x apt-get || true
+            sudo pkill -e -KILL -x dpkg || true
             sleep 2
             sudo dpkg --configure -a || true
           done

@@ -53,7 +53,7 @@ test('CI 安裝瀏覽器：重試前收掉留下來的 apt-get，最壞的安裝
   const yml = read('.github/workflows/test.yml');
   const job = yml.slice(yml.indexOf('\n  e2e:'));
   // 2026-12-09：逾時後 sudo 開的 apt-get 沒跟著結束、佔著套件鎖，重試一開始就失敗（docs/DECISIONS.md）
-  for (const cmd of ['sudo pkill -KILL -x apt-get', 'sudo pkill -KILL -x dpkg', 'sudo dpkg --configure -a']) {
+  for (const cmd of ['sudo pkill -e -KILL -x apt-get', 'sudo pkill -e -KILL -x dpkg', 'sudo dpkg --configure -a']) {
     assert.ok(job.includes(cmd), `e2e 的安裝重試少了收尾：${cmd}`);
   }
   const tries = job.match(/for attempt in ([\d ]+); do/)[1].trim().split(/\s+/).length;
