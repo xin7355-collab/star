@@ -9,3 +9,4 @@ details > div > div:nth-of-type(2) > input,TARGET_TOO_SMALL,WCAG 2.5.8 例外「
 details > div > div:nth-of-type(2) > input,FOCUS_UNVERIFIED,刻意 tabindex=-1：鍵盤使用者用「匯入牌圖」按鈕開啟（按鈕焦點已實測）
 div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(2) > input,TARGET_TOO_SMALL,WCAG 2.5.8 例外「Equivalent」：逐張換圖的隱藏檔案選擇器，由旁邊 44px 的「選圖」按鈕觸發
 div:nth-of-type(1) > div:nth-of-type(2) > div:nth-of-type(2) > input,FOCUS_UNVERIFIED,刻意 tabindex=-1：鍵盤使用者用「選圖」按鈕開啟（按鈕焦點已實測）
+#sr-announce,TEXT_CLIPPED,讀螢幕軟體專用的播報區（aria-live）：VoiceOver 念起卦、抽牌、配對的結論；畫面上看不到。用標準的 1px＋clip 藏法，量測程式把它當成被切掉的字；念完至少 7 秒就清空。使用者 2026-12-09 同意放行

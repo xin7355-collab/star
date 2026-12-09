@@ -3,8 +3,8 @@
 // 想找某一段只能一直往下滑、滑過頭再滑回來。每頁最上面列出這一頁有哪幾張卡，點了直接捲到那張。
 
 import { h, fill, s as svg } from './dom.js';
+import { scrollToEl, reducedMotion } from './motion.js';
 
-const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'off';
 const titleOf = (card) => ((card.querySelector(':scope > .card-head h2, :scope > h2') || {}).textContent || '').trim();
 const isCard = (el) => el.matches('section.card');
 
@@ -18,7 +18,7 @@ const cardsIn = (list) => list.flatMap((el) => (isCard(el) ? [el] : [...el.query
   .filter((x) => x.title);
 
 function go(card) {
-  card.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
+  scrollToEl(card);
   // 讀螢幕軟體也跟著到那一段：焦點移到那張卡的標題（標題本來不能聚焦，臨時給 tabindex）
   const head = card.querySelector('h2');
   if (head) { head.setAttribute('tabindex', '-1'); head.focus({ preventScroll: true }); }
@@ -62,7 +62,7 @@ export function jumpNav(cards, { name = '' } = {}) {
  * iPhone Safari 的工具列也是這樣：往上滑才出來。滑最底時不會蓋到最後一張卡（app.css 的 body 底部多留了按鈕的高度）。
  */
 export function mountToTop() {
-  const btn = h('button', { type: 'button', class: 'to-top', 'aria-label': '回到頂端', hidden: true, onclick: () => window.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' }) });
+  const btn = h('button', { type: 'button', class: 'to-top', 'aria-label': '回到頂端', hidden: true, onclick: () => window.scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' }) });
   btn.append(svg('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true' },
     svg('path', { d: 'M12 5l-7 7m7-7l7 7M12 5v14', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })));
   document.body.append(btn);

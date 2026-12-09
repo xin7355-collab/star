@@ -6,6 +6,7 @@ import { h, fill } from './dom.js';
 import { screenAngle } from './orientation.js';
 import { liveCompass } from './charts.js';
 import { headingFromEvent, dirOf, mountainOf, smooth, unwrap, turnHint, isFlat, DIR_DEG } from '../core/compass.js';
+import { pauseWhenHidden } from './motion.js';
 
 /**
  * 開始聽方位，回傳停止函式。Android 會同時發相對、絕對兩種事件：收到過「有資料的」絕對事件後就只用絕對的。
@@ -112,10 +113,17 @@ export function openCompass({ sheet, personal, targets, pick = null }) {
       paint();
     },
   }, targets.map((t) => h('option', { value: t.id, text: `${t.label}：${t.dir}` })));
-  const stop = watchHeading((r) => {
+  const onReading = (r) => {
     reading = r;
     heading = smooth(heading, r.heading);
     if (!raf) raf = requestAnimationFrame(paint);
+  };
+  let stop = watchHeading(onReading);
+  // 切到別的 App、鎖螢幕：不聽方位感測器（省電），回來再接著聽。指針跟著手機轉是羅盤本身的功能，不是裝飾動畫，
+  // 所以「減少動態效果」時照樣轉（平滑只是濾掉感測器的抖動）
+  const unwatchHidden = pauseWhenHidden((hidden) => {
+    stop();
+    stop = hidden ? () => {} : watchHeading(onReading);
   });
   // 幾秒都沒有資料：多半是電腦或沒有指南針的平板，給替代做法
   const timer = setTimeout(() => {
@@ -143,6 +151,7 @@ export function openCompass({ sheet, personal, targets, pick = null }) {
     h('p', { class: 'hint', text: '用的是磁北，和傳統羅盤一樣。方位感測器的資料只用來轉動畫面，不會存起來或送出去。' }));
   sheet.open(() => {
     stop();
+    unwatchHidden();
     clearTimeout(timer);
     if (raf) cancelAnimationFrame(raf);
   }, pick ? pick.title : '手機羅盤');

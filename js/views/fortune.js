@@ -10,7 +10,7 @@ import { isoDate, addDays } from '../core/date.js';
 import { aiEnabled, getAiFortune } from '../ui/ai.js';
 import { load, save } from '../ui/storage.js';
 import { cardHead } from '../ui/icons.js';
-import { ringTo } from '../ui/motion.js';
+import { ringTo, reveal, swapIn } from '../ui/motion.js';
 import { hourTimeline, timelineList, heatGrid } from '../ui/widgets.js';
 import { masterCard } from '../ui/master.js';
 import { periodMaster, FIXED_DATE_FIX } from '../core/master-texts.js';
@@ -73,6 +73,7 @@ export function mountFortune(root, ctx) {
     return cache.get(key);
   }
 
+  let painted = false;
   function render() {
     renderToken += 1;
     const token = renderToken;
@@ -198,6 +199,10 @@ export function mountFortune(root, ctx) {
     // 時運要滑 9～11 屏：分數卡下面列「跳到」（分數卡本身不列，和今日一樣）
     root.append(...[jumpNav(rest), ...rest].filter(Boolean));
     fill(periodSlot, periodBar());
+    // 第一次打開：卡片一張張浮上來。之後換期間、換星座：整頁淡淡換過去，不然每切一次 10 張卡又從頭排隊浮一次
+    if (painted) swapIn(root);
+    else reveal([...root.children]);
+    painted = true;
   }
 
   // ── 個人行運：行星對目前查看的人本命盤的角度，期間跟著下面的期間列

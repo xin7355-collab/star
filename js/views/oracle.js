@@ -2,7 +2,7 @@
 
 import { h, segmented, fill } from '../ui/dom.js';
 import { load, save } from '../ui/storage.js';
-import { reducedMotion, playEntering } from '../ui/motion.js';
+import { reducedMotion, playEntering, settle } from '../ui/motion.js';
 import { mountTarot } from './tarot.js';
 import { mountMatch } from './match.js';
 import { mountLotto } from './lotto.js';
@@ -21,6 +21,7 @@ export function mountOracle(root, ctx) {
   const boxes = Object.fromEntries(PANELS.map((p) => [p.value, h('div', { class: 'subview', id: `oracle-${p.value}` })]));
   const segBox = h('div', { class: 'oracle-switch' });
   let lotto = null;
+  const seen = new Set();
 
   function show(next) {
     panel = next;
@@ -33,6 +34,9 @@ export function mountOracle(root, ctx) {
       lotto.refresh();
     }
     if (!reducedMotion()) playEntering(boxes[panel]);
+    // 切回看過的子面板：裡面的牌、彩球、卦象不要再從頭播一次（跟換分頁一樣，app.js 的 go）
+    if (seen.has(panel)) settle(boxes[panel]);
+    seen.add(panel);
   }
 
   mountJiehuo(boxes.jiehuo, ctx);

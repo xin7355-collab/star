@@ -1,7 +1,8 @@
-// 動畫小工具（js/ui/motion.js）裡不碰畫面的部分：等畫面閒下來再開始、分數環兩個半圓的角度。
+// 動畫小工具（js/ui/motion.js）：等畫面閒下來再開始、分數環兩個半圓的角度，
+// 以及用假的 document／matchMedia 測的強度判斷、設定變更通知、進背景暫停、數字跳動、換內容淡入、回到分頁不重播。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { whenQuiet, ringAngles } from '../js/ui/motion.js';
+import { whenQuiet, ringAngles, motionPolicy, applyMotion, onMotionChange, pauseWhenHidden, countUp, swapIn, settle } from '../js/ui/motion.js';
 
 // 假的畫面更新：frame(t) 模擬瀏覽器在 t 毫秒畫一格
 function fakeFrames() {
@@ -62,4 +63,126 @@ test('分數環角度：0 分兩半都藏起來、50 分右半滿、100 分全�
   close(ringAngles(150), ringAngles(100));
   close(ringAngles(-5), ringAngles(0));
   close(ringAngles('abc'), ringAngles(0));
+});
+
+// ── 假的瀏覽器環境：只做 motion.js 用到的部分（html 的 data-motion、事件、document.hidden、系統「減少動態效果」）
+const mql = Object.assign(new EventTarget(), { matches: false });
+globalThis.matchMedia = () => mql;
+const doc = Object.assign(new EventTarget(), { documentElement: { dataset: {} }, hidden: false });
+globalThis.document = doc;
+const frames = [];
+globalThis.requestAnimationFrame = (cb) => frames.push(cb);
+/** 把排著的畫面更新跑完：每格間隔 16 毫秒（whenQuiet 看到連續準時的格才開始），從 t0 開始算 */
+function flushFrames(t0, max = 20) {
+  for (let i = 0; i < max && frames.length; i += 1) frames.splice(0).forEach((cb) => cb(t0 + i * 16));
+}
+function setEnv({ level = 'full', reduced = false } = {}) {
+  if (level === 'full') delete doc.documentElement.dataset.motion;
+  else doc.documentElement.dataset.motion = level;
+  mql.matches = reduced;
+}
+
+test('motionPolicy：系統要求減少動態時一律是 off，不然照 App 裡選的強度（6 種組合）', () => {
+  const want = { full: 'full', lite: 'lite', off: 'off' };
+  for (const level of ['full', 'lite', 'off']) {
+    setEnv({ level, reduced: false });
+    assert.equal(motionPolicy(), want[level], `${level}／系統沒要求`);
+    setEnv({ level, reduced: true });
+    assert.equal(motionPolicy(), 'off', `${level}／系統要求減少動態`);
+  }
+  setEnv();
+});
+
+test('applyMotion＋onMotionChange：強度真的變了才通知、系統設定改了也通知、取消後不再通知', () => {
+  setEnv();
+  const got = [];
+  const stop = onMotionChange((p) => got.push(p));
+  applyMotion('lite');
+  applyMotion('lite'); // 存別的設定也會呼叫，強度沒變：不通知
+  applyMotion('full');
+  mql.matches = true;
+  mql.dispatchEvent(new Event('change'));
+  assert.deepEqual(got, ['lite', 'full', 'off']);
+  stop();
+  mql.matches = false;
+  mql.dispatchEvent(new Event('change'));
+  applyMotion('off');
+  assert.equal(got.length, 3, '取消之後不再通知');
+  setEnv();
+});
+
+test('pauseWhenHidden：進背景收到 true、回來收到 false；取消後不再收到', () => {
+  const got = [];
+  const stop = pauseWhenHidden((hidden) => got.push(hidden));
+  doc.hidden = true;
+  doc.dispatchEvent(new Event('visibilitychange'));
+  doc.hidden = false;
+  doc.dispatchEvent(new Event('visibilitychange'));
+  stop();
+  doc.hidden = true;
+  doc.dispatchEvent(new Event('visibilitychange'));
+  doc.hidden = false;
+  assert.deepEqual(got, [true, false]);
+});
+
+test('countUp：同一個元素開始數新的數字，舊的那一輪不再寫字（不會兩輪搶著改）', () => {
+  setEnv();
+  frames.length = 0;
+  const el = { textContent: '', isConnected: true };
+  countUp(el, 50);
+  // 重畫時改成直接顯示（例如剛把動畫關掉）：80 要留著，舊的 50 那一輪不能在之後的畫面更新裡蓋回去
+  setEnv({ level: 'off' });
+  countUp(el, 80);
+  assert.equal(el.textContent, '80');
+  setEnv();
+  flushFrames(performance.now() + 5000);
+  assert.equal(el.textContent, '80');
+});
+
+test('countUp：數到一半元素被拿掉，直接寫上最後的數字並停下來，不再排下一格', () => {
+  setEnv();
+  frames.length = 0;
+  const el = { textContent: '', isConnected: true };
+  countUp(el, 40, { suffix: '分' });
+  assert.equal(el.textContent, '0分');
+  el.isConnected = false;
+  // 時間停在開始附近（還沒數完）：被拿掉的元素要直接是最後的數字
+  flushFrames(performance.now());
+  assert.equal(el.textContent, '40分');
+  assert.equal(frames.length, 0, '停下來，不再排下一格');
+});
+
+test('swapIn：關閉動畫時不動；完整、輕量時淡淡換過去（只動 opacity）', () => {
+  const calls = [];
+  const el = { animate: (k, o) => calls.push({ k, o }) };
+  setEnv({ level: 'off' });
+  swapIn(el);
+  setEnv({ reduced: true });
+  swapIn(el);
+  assert.equal(calls.length, 0);
+  setEnv({ level: 'lite' });
+  swapIn(el);
+  setEnv();
+  assert.equal(swapIn(el), el);
+  assert.equal(calls.length, 2);
+  for (const c of calls) assert.deepEqual(Object.keys(Object.assign({}, ...c.k)), ['opacity']);
+});
+
+test('settle：只把播放中、會結束的進場動畫跳到最後；分頁滑入、暫停中（等捲到）、無限循環、沒有效果的不動', () => {
+  const anim = (over) => {
+    const a = { playState: 'running', animationName: 'rise', effect: { getComputedTiming: () => ({ endTime: 500 }) }, done: false, finish() { a.done = true; }, ...over };
+    return a;
+  };
+  const list = [
+    anim(),
+    anim({ animationName: 'tc-flip' }),
+    anim({ animationName: 'view-in' }),
+    anim({ playState: 'paused' }),
+    anim({ effect: { getComputedTiming: () => ({ endTime: Infinity }) } }),
+    anim({ effect: null }),
+  ];
+  settle({ getAnimations: () => list });
+  assert.deepEqual(list.map((a) => a.done), [true, true, false, false, false, false]);
+  settle(null);
+  settle({});
 });

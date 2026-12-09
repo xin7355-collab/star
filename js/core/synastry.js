@@ -155,8 +155,9 @@ export function lookupMatrix(matrix, a, b) {
 }
 
 // ── 精準模式：度數相位合盤
-const SYN_BODIES = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'];
-const SYN_NAME = { Sun: '太陽', Moon: '月亮', Mercury: '水星', Venus: '金星', Mars: '火星', Jupiter: '木星', Saturn: '土星' };
+/** 合盤比的 7 顆星（依序；配對頁的連線圖也照這個順序排） */
+export const SYN_BODIES = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'];
+export const SYN_NAME = { Sun: '太陽', Moon: '月亮', Mercury: '水星', Venus: '金星', Mars: '火星', Jupiter: '木星', Saturn: '土星' };
 // 合盤容許度：日月 8°、個人行星 6°、木土 5°；六分相取六成。天王、海王、冥王同年代的人都差不多，不列入
 const ORB = { Sun: 8, Moon: 8, Mercury: 6, Venus: 6, Mars: 6, Jupiter: 5, Saturn: 5 };
 const SYN_ASPECTS = [

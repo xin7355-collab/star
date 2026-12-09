@@ -8,7 +8,7 @@ import { load, save } from '../ui/storage.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 import { isoWeekday } from '../core/date.js';
 import { cardHead } from '../ui/icons.js';
-import { reveal, order, ringTo, playWhenVisible } from '../ui/motion.js';
+import { reveal, order, ringTo, playWhenVisible, scrollToEl, motionPolicy } from '../ui/motion.js';
 import { loadProfile } from './profile.js';
 import { wuxingWheel, loader } from '../ui/charts.js';
 import { shareFile } from '../ui/poster.js';
@@ -134,6 +134,31 @@ function shaLine(row) {
   return sha.length ? h('p', { class: 'small' }, h('b', { text: '神煞：' }), h('span', { text: sha.map((w) => `${w.title}（${w.condition}）`).join('；') })) : null;
 }
 
+/** 元素中心在整個頁面（不是畫面）上的位置：量完之後頁面捲到最上面也還對得上 */
+function pageCenter(el) {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2 + window.scrollX, y: r.top + r.height / 2 + window.scrollY };
+}
+
+/**
+ * 換工具時，新工具的內容從剛剛點的那顆按鈕的位置長出來（等比例放大＋淡入，字不會被拉扁）：看得出「點了這顆、打開的是這個」。
+ * 輕量只淡入；關閉或系統減少動態效果時不動。動畫不留在元素上（播完 transform 就拿掉），裡面固定位置的東西不受影響。
+ */
+function growFrom(el, at) {
+  const level = motionPolicy();
+  if (!el || typeof el.animate !== 'function' || level === 'off') return;
+  if (level === 'lite') {
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+    return;
+  }
+  const r = el.getBoundingClientRect();
+  const origin = `${Math.round(at.x - r.left - window.scrollX)}px ${Math.round(at.y - r.top - window.scrollY)}px`;
+  el.animate([
+    { transform: 'scale(0.88)', opacity: 0, transformOrigin: origin },
+    { transform: 'none', opacity: 1, transformOrigin: origin },
+  ], { duration: 320, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+}
+
 export function mountDestiny(root, ctx) {
   // 第一次打開命盤（還沒選過工具）：全部工具的格子預設打開
   let gridOpen = load('destinyTool', null) === null;
@@ -155,13 +180,16 @@ export function mountDestiny(root, ctx) {
   // 改測驗答案、那一項改完消失時，會跳出「看不到「綜合解讀」」這種不相干的話
   let focusAfter = null;
   // 換工具（工具格、搭配看的按鈕、別的分頁連過來）都算「選過了」：工具格收起來
-  const switchTool = (id, focus = null, miss = null) => {
+  const switchTool = (id, focus = null, miss = null, from = null) => {
+    // 點的是工具格裡的哪一顆：先記下它在頁面上的位置（重畫後工具格會收起來，按鈕就不見了）
+    const at = from ? pageCenter(from) : null;
     gridOpen = false;
     tool = id;
     save('destinyTool', tool);
     focusAfter = focus ? { id: focus, miss } : null;
     render();
     window.scrollTo(0, 0);
+    if (at) growFrom(root.querySelector('.destiny-out'), at);
   };
   // 換到某個工具的某一段（找功能、別的分頁連過來）：專題要先記住選哪個，畫出來才是那個專題。
   // 已經在那個工具上就不重畫，直接捲過去（以前同一個工具什麼都不做，連過來停在原地）
@@ -271,7 +299,7 @@ export function mountDestiny(root, ctx) {
             h('span', { class: 'tool-group-label', text: g.label }),
             h('div', { class: 'tool-chips' }, g.ids.map((id) => h('button', {
               type: 'button', class: `tool-chip${id === tool ? ' on' : ''}`, text: TOOL_SHORT[id], 'aria-current': id === tool ? 'true' : null,
-              onclick: () => switchTool(id),
+              onclick: (e) => switchTool(id, null, null, e.currentTarget),
             }))))))),
         h(
           'details',
@@ -766,7 +794,16 @@ export function mountDestiny(root, ctx) {
     const lines = svg('svg', { class: 'sf-lines', 'aria-hidden': 'true' });
     const grid = h('div', { class: 'ziwei-grid' }, cells, lines);
     let selected = null;
+    let ro = null;
+    let shown = false;
     function drawLines() {
+      // 盤被換掉（換人、換工具）之後還留著監聽尺寸的話，每換一次就多一個沒人用的監聽器跟著畫面改大小。
+      // 要先在畫面上出現過才算「被換掉」：剛建好、還沒放上去時監聽器就會先回報一次
+      if (grid.isConnected) shown = true;
+      else if (shown && ro) {
+        ro.disconnect();
+        return;
+      }
       if (!selected || !grid.offsetWidth) return;
       // 用 offset* 量版面位置：宮格進場時有位移動畫，getBoundingClientRect 會量到動畫中的位置，線就歪了
       const anchor = (i) => {
@@ -787,7 +824,10 @@ export function mountDestiny(root, ctx) {
       // 馬上開始會停在半路再跳到底。等連線在眼前、畫面閒下來才開始描。
       playWhenVisible(lines);
     }
-    if (typeof ResizeObserver === 'function') new ResizeObserver(drawLines).observe(grid);
+    if (typeof ResizeObserver === 'function') {
+      ro = new ResizeObserver(drawLines);
+      ro.observe(grid);
+    }
     function showPalace(pal, { scroll = true } = {}) {
       selected = pal;
       for (const [idx, el] of btnOf) {
@@ -828,7 +868,7 @@ export function mountDestiny(root, ctx) {
         h('p', { class: `sf-verdict ${sf.tone}`, text: sf.text }),
         h('p', { class: 'hint', text: '看一宮不能只看本宮：對宮、兩個三合宮的星曜與四化都會影響這一宮。吉凶是把吉星、煞星和四化加總的粗略判斷。' }),
       );
-      if (scroll) detail.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      if (scroll) scrollToEl(detail, 'nearest');
     }
     const center = h(
       'div',
@@ -1565,7 +1605,7 @@ export function mountDestiny(root, ctx) {
       nameInput.value = name;
       surSel.value = '0';
       analyze();
-      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      scrollToEl(card);
     };
     const cmpTable = (items, { baziCol = false } = {}) => {
       const best = Math.max(...items.filter((x) => x.r.ok).map((x) => x.r.score));

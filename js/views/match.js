@@ -3,10 +3,10 @@
 // 兩個人時，下面再加「老師怎麼看」：依兩人的關係（還在認識／交往中／已婚）給斷語、化解、下一步、紅燈與專線；
 // 精準模式兩人都有生日時，併入八字合婚（日主生剋、喜用互補、生肖與日柱合沖、通關）和兩個人都順的日子。
 
-import { h, clear, segmented, scoreClass, fill } from '../ui/dom.js';
+import { h, s, clear, segmented, scoreClass, fill } from '../ui/dom.js';
 import { createBirthForm } from '../ui/birthform.js';
 import { buildNatal, signOptions } from '../core/natal.js';
-import { scorePair, scoreGroup, MAX_PEOPLE } from '../core/synastry.js';
+import { scorePair, scoreGroup, MAX_PEOPLE, SYN_BODIES, SYN_NAME } from '../core/synastry.js';
 import { SIGNS, mainSunSign } from '../core/zodiac.js';
 import { bloodMatch } from '../core/blood.js';
 import { load, save } from '../ui/storage.js';
@@ -14,7 +14,8 @@ import { masterCard } from '../ui/master.js';
 import { cardHead } from '../ui/icons.js';
 import { coupleReading, sharedDays, STATUSES, RED_FLAGS } from '../core/couple.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
-import { ringTo } from '../ui/motion.js';
+import { ringTo, scrollToEl, reveal, playWhenVisible } from '../ui/motion.js';
+import { revealResult, announce } from '../ui/reveal.js';
 
 const ROWS = [
   ['Sun', '太陽'],
@@ -190,44 +191,52 @@ export function mountMatch(root, ctx) {
       const aspects = r.mode === 'aspects' ? r.aspects : [];
       // 相處建議改由下面的「老師怎麼看」給（依弱項逐項化解），這裡不再重複列
       const masterBox = h('div', { class: 'master-box' });
-      resultBox.append(
-        h(
-          'section',
-          { class: 'card' },
-          h('h2', { text: `${people[0].name} × ${people[1].name}` }),
-          h('div', { class: 'score-hero' }, ringTo(h('div', { class: `score-ring ${scoreClass(r.total)}` }, h('b', { text: String(r.total) }), h('small', { text: r.label })), r.total), h('p', { class: 'summary', text: aspects.length ? `最關鍵的連結：${aspects[0].text}` : r.story ? `${r.story.summary}${r.story.flavor}` : '' })),
-          h('div', { class: 'table-wrap' }, h('table', { class: 'compare' }, h('thead', {}, h('tr', {}, h('th', { text: '' }), h('th', { text: people[0].name }), h('th', { text: people[1].name }))), h('tbody', {}, rows))),
-          r.bands.filter((b) => b.available).map((b) => bandBar(b)),
-          aspects.length ? [
-            h('h3', { text: '兩張星盤的主要相位' }),
-            h('ul', { class: 'reasons' }, aspects.slice(0, 5).map(aspectLi)),
-            aspects.length > 5 ? h('details', { class: 'more' }, h('summary', { text: `其他 ${aspects.length - 5} 個相位` }), h('ul', { class: 'reasons' }, aspects.slice(5).map(aspectLi))) : null,
-          ] : null,
-          h('p', { class: 'hint', text: `計分依據：${r.basis}。` }),
-          r.story && aspects.length ? h('p', { class: 'muted small', text: `太陽星座：${r.story.summary}${r.story.flavor}` }) : null,
-          bm ? h('div', { class: 'point' }, h('span', { class: 'sys sys-血型', text: '血型' }), h('span', { text: `${bm.pair}：${bm.text}（流行文化說法，不計分）` })) : null,
-          shareButton(`${people[0].name} × ${people[1].name}`, r.total, r.label, aspects.length ? aspects.slice(0, 3).map((x) => `${x.title}（差 ${x.dev}°）`) : [r.story ? r.story.summary : '', ...(r.story ? r.story.tips : [])]),
-        ),
-        masterBox,
+      const hero = h('div', { class: 'score-hero' }, ringTo(h('div', { class: `score-ring ${scoreClass(r.total)}` }, h('b', { text: String(r.total) }), h('small', { text: r.label })), r.total), h('p', { class: 'summary', text: aspects.length ? `最關鍵的連結：${aspects[0].text}` : r.story ? `${r.story.summary}${r.story.flavor}` : '' }));
+      const card = h(
+        'section',
+        { class: 'card' },
+        h('h2', { text: `${people[0].name} × ${people[1].name}` }),
+        hero,
+        aspects.length ? [
+          playWhenVisible(synastryMap([people[0].name, people[1].name], aspects)),
+          h('div', { class: 'fam-legend', 'aria-hidden': 'true' },
+            h('span', { class: 'good', text: '互相加分' }), h('span', { class: 'mid', text: '有好有壞' }), h('span', { class: 'care', text: '容易摩擦' })),
+        ] : null,
+        h('div', { class: 'table-wrap' }, h('table', { class: 'compare' }, h('thead', {}, h('tr', {}, h('th', { text: '' }), h('th', { text: people[0].name }), h('th', { text: people[1].name }))), h('tbody', {}, rows))),
+        r.bands.filter((b) => b.available).map((b) => bandBar(b)),
+        aspects.length ? [
+          h('h3', { text: '兩張星盤的主要相位' }),
+          h('ul', { class: 'reasons' }, aspects.slice(0, 5).map(aspectLi)),
+          aspects.length > 5 ? h('details', { class: 'more' }, h('summary', { text: `其他 ${aspects.length - 5} 個相位` }), h('ul', { class: 'reasons' }, aspects.slice(5).map(aspectLi))) : null,
+        ] : null,
+        h('p', { class: 'hint', text: `計分依據：${r.basis}。` }),
+        r.story && aspects.length ? h('p', { class: 'muted small', text: `太陽星座：${r.story.summary}${r.story.flavor}` }) : null,
+        bm ? h('div', { class: 'point' }, h('span', { class: 'sys sys-血型', text: '血型' }), h('span', { text: `${bm.pair}：${bm.text}（流行文化說法，不計分）` })) : null,
+        shareButton(`${people[0].name} × ${people[1].name}`, r.total, r.label, aspects.length ? aspects.slice(0, 3).map((x) => `${x.title}（差 ${x.dev}°）`) : [r.story ? r.story.summary : '', ...(r.story ? r.story.tips : [])]),
       );
+      resultBox.append(...reveal([card, masterBox]));
+      // 分數環轉完（1.3 秒）才亮一下分數那一塊；讀螢幕軟體念一次分數
+      revealResult(hero, { delay: 1300 });
+      announce(`${people[0].name}和${people[1].name}：${r.total} 分，${r.label}。`);
       paintMaster(masterBox, people, r);
       ctx.addHistory({ type: 'match', personId: null, title: `${people[0].name} × ${people[1].name}`, summary: `${r.total} 分・${r.label}${aspects.length ? `。${aspects[0].title}` : r.story ? `。${r.story.summary}` : ''}` });
     } else {
       const g = scoreGroup(people);
       const pairs = [...g.pairs].sort((a, b) => b.total - a.total);
-      resultBox.append(
-        h(
-          'section',
-          { class: 'card' },
-          h('h2', { text: `${people.length} 人合盤` }),
-          h('div', { class: 'score-hero' }, ringTo(h('div', { class: `score-ring ${scoreClass(g.total)}` }, h('b', { text: String(g.total) }), h('small', { text: g.label })), g.total), h('p', { class: 'summary', text: '多人分數是所有兩兩組合的平均，人數不同也能比較。' })),
-          h('ol', { class: 'pairs' }, pairs.map((p) => h('li', { class: scoreClass(p.total) }, h('span', { text: `${p.a} × ${p.b}` }), h('b', { text: `${p.total}・${p.label}` })))),
-          shareButton(`${people.length} 人合盤`, g.total, g.label, pairs.slice(0, 4).map((p) => `${p.a} × ${p.b}：${p.total}`)),
-        ),
-      );
+      const hero = h('div', { class: 'score-hero' }, ringTo(h('div', { class: `score-ring ${scoreClass(g.total)}` }, h('b', { text: String(g.total) }), h('small', { text: g.label })), g.total), h('p', { class: 'summary', text: '多人分數是所有兩兩組合的平均，人數不同也能比較。' }));
+      resultBox.append(...reveal([h(
+        'section',
+        { class: 'card' },
+        h('h2', { text: `${people.length} 人合盤` }),
+        hero,
+        h('ol', { class: 'pairs' }, pairs.map((p) => h('li', { class: scoreClass(p.total) }, h('span', { text: `${p.a} × ${p.b}` }), h('b', { text: `${p.total}・${p.label}` })))),
+        shareButton(`${people.length} 人合盤`, g.total, g.label, pairs.slice(0, 4).map((p) => `${p.a} × ${p.b}：${p.total}`)),
+      )]));
+      revealResult(hero, { delay: 1300 });
+      announce(`${people.length} 人合盤：平均 ${g.total} 分，${g.label}。`);
       ctx.addHistory({ type: 'match', personId: null, title: `${people.length} 人合盤`, summary: `${g.total} 分・${g.label}；${pairs.map((p) => `${p.a}×${p.b} ${p.total}`).join('、')}` });
     }
-    resultBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    scrollToEl(resultBox);
   }
 
   /**
@@ -323,6 +332,34 @@ export function mountMatch(root, ctx) {
   }
 
   // 一個相位：哪兩顆星、差幾度（越小越強）、白話；沒有出生時間而不確定的標「可能」
+  /**
+   * 兩張星盤的連線圖：左邊一排是第一位的 7 顆星、右邊是第二位的，有相位就連一條線（綠＝加分、金＝有好有壞、紅＝容易摩擦），
+   * 最重要的 10 條依重要性一條條畫出來（捲到才畫，最重要的 3 條畫粗）。逐條的說明在下面的相位清單，圖是讓人一眼看出連在哪裡。
+   */
+  function synastryMap(names, aspects) {
+    const W = 320;
+    const top = 44;
+    const gap = 30;
+    const H = top + gap * (SYN_BODIES.length - 1) + 18;
+    const xa = 86;
+    const xb = W - 86;
+    const yOf = (k) => top + gap * SYN_BODIES.indexOf(k);
+    const shown = aspects.slice(0, 10);
+    const used = { a: new Set(shown.map((x) => x.x)), b: new Set(shown.map((x) => x.y)) };
+    const TONE = { good: 'good', mixed: 'mid', hard: 'care' };
+    const short = (n) => (n.length > 6 ? `${n.slice(0, 5)}…` : n);
+    const col = (side, x) => SYN_BODIES.map((k, i) => s('g', { class: 'fam-pop', style: { '--i': String(i) } },
+      s('circle', { cx: x, cy: yOf(k), r: used[side].has(k) ? 6 : 4, class: 'fam-dot', style: { color: used[side].has(k) ? 'var(--gold)' : 'var(--hairline-strong)' } }),
+      s('text', { x: side === 'a' ? x - 12 : x + 12, y: yOf(k) + 4, 'text-anchor': side === 'a' ? 'end' : 'start', class: 'fam-sub', text: SYN_NAME[k] })));
+    const count = (tone) => shown.filter((x) => x.tone === tone).length;
+    return s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'fam-map syn-map', role: 'img', 'aria-label': `兩張星盤的連線圖：${shown.length} 條主要相位，互相加分 ${count('good')} 條、容易摩擦 ${count('hard')} 條、有好有壞 ${count('mixed')} 條。逐條說明在下面的相位清單。` },
+      s('text', { x: xa, y: 16, 'text-anchor': 'middle', class: 'fam-name', text: short(names[0]) }),
+      s('text', { x: xb, y: 16, 'text-anchor': 'middle', class: 'fam-name', text: short(names[1]) }),
+      shown.map((x, i) => s('line', { x1: xa + 7, y1: yOf(x.x), x2: xb - 7, y2: yOf(x.y), pathLength: 1, class: `fam-edge ${TONE[x.tone] || 'mid'}`, style: { '--i': String(i), strokeWidth: i < 3 ? '3' : '1.8' } })),
+      col('a', xa),
+      col('b', xb));
+  }
+
   function aspectLi(x) {
     return h('li', { class: x.tone === 'good' ? 'tone-good' : x.tone === 'hard' ? 'tone-bad' : 'tone-info' },
       h('b', { text: x.title }),

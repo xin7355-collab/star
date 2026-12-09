@@ -6,7 +6,7 @@
 
 import { h, fill } from '../ui/dom.js';
 import { cardHead } from '../ui/icons.js';
-import { order } from '../ui/motion.js';
+import { order, settle, swapIn } from '../ui/motion.js';
 import { DEFAULT_TZ, wallFields } from '../core/tz.js';
 import { addDays, isoDate, MIN_YEAR, MAX_YEAR } from '../core/date.js';
 import { HOUR_SLOTS, slotOfHour } from '../core/hour-windows.js';
@@ -58,6 +58,7 @@ export async function drawQimen(p, input, opts) {
   let cells = [];
   let current = null;
   let life = null;
+  let painted = false;
 
   const dateInput = h('input', {
     type: 'date', 'aria-label': '日期', min: isoDate(FIRST), max: isoDate(LAST), value: isoDate(when),
@@ -261,6 +262,12 @@ export async function drawQimen(p, input, opts) {
     cells = LAYOUT.map((n) => cellEl(c, n));
     order(cells);
     fill(gridBox, h('div', { class: 'qm-grid', role: 'group', 'aria-label': '時家奇門九宮盤，上南下北' }, cells));
+    // 換日期、換時辰：九宮不要整盤一格格重新浮上來（一直按「下一個時辰」時很吵），整盤淡淡換過去就好
+    if (painted) {
+      settle(gridBox);
+      swapIn(gridBox);
+    }
+    painted = true;
     cells = cells.filter((b) => b.dataset.p);
     fill(goodLine, goods.length
       ? `這個時辰比較順的方向：${goods.map((r) => `${r.dir}（${r.gua}）`).join('、')}。點格子看為什麼。`

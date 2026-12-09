@@ -4,7 +4,7 @@
 import { h, s as svg, fill, segmented } from '../ui/dom.js';
 import { load, save, remove } from '../ui/storage.js';
 import { cardHead } from '../ui/icons.js';
-import { order, playWhenVisible } from '../ui/motion.js';
+import { order, playWhenVisible, scrollToEl } from '../ui/motion.js';
 import { AREAS, ISSUES, PRINCIPLE, tailor, pickIssues, STAR_CURE_WHY } from '../core/fengshui-fix.js';
 import { loadProfile } from './profile.js';
 import { luopan, flightPath, FLY_ORDER } from '../ui/charts.js';
@@ -218,7 +218,7 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
     save('fsArea', area);
     areaSel.value = area;
     paintFix();
-    fixCard.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    scrollToEl(fixCard);
   };
 
   const ys = r.ys;

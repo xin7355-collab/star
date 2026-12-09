@@ -1,0 +1,58 @@
+/* 解惑（梅花、擲銅錢、六爻）結果卡的卦象、吉凶圓章、起卦算式、六爻排盤表和它們的動畫。
+   起卦算好、要畫結果時才載入（js/views/jiehuo.js 和起卦模組一起載），第一次開 App 不用下載。
+   用到的 rise、fade 動畫定義在 app.css（一直都在）。只動 transform／opacity。
+   完整動畫的順序：梅花算式三格浮上來 → 三個數飛進本卦（下卦、上卦、動爻）→ 本卦由下往上畫出來 →
+   箭頭滑進來 → 變卦整個出現、變的爻由下往上一條一條翻 → 主結果亮一圈（js/ui/reveal.js）。
+   --h0：本卦等數字飛到才畫（只有梅花、只在完整動畫）；--hd：變卦等箭頭出來；--m：第幾個翻的動爻。
+   減少動態效果或關閉動畫：app.css 檔尾把延遲歸零、時間縮到 0.01ms，直接停在最後一格（變過的爻）。 */
+.hexa-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 10px 0; }
+:root:not([data-motion]) .hexa-row.mh { --h0: 1s; }
+.hexa-arrow { font-size: 22px; color: var(--gold); animation: arrow-in 0.4s var(--ease-out) both; animation-delay: calc(var(--h0, 0s) + 0.9s); }
+@keyframes arrow-in { from { transform: translateX(-10px); opacity: 0; } }
+.hexa-box { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.hexa-box.bian { --hd: calc(var(--h0, 0s) + 1.1s); }
+.hexa-box.bian > b, .hexa-box.bian > small { animation: fade 0.4s ease-out both; animation-delay: var(--hd); }
+.hexa-box b { font-size: 16px; }
+.hexa-box small { font-size: 12px; }
+.hexa { display: flex; flex-direction: column; gap: 7px; width: 96px; }
+.yao { display: flex; gap: 12px; height: 11px; transform-origin: center; animation: yao-in 0.5s var(--ease-out) both; animation-delay: calc(var(--h0, 0s) + var(--i, 0) * 90ms); }
+/* 變卦和本卦只差變的那幾爻：整個一起出現，眼睛只要看接下來翻的那幾條 */
+.hexa-box.bian .yao { animation-delay: var(--hd); }
+.yao i { flex: 1; border-radius: 3px; background: var(--text); }
+.yao.moving i { background: var(--gold); animation: yao-glow 1.2s ease-in-out 2 both; animation-delay: calc(var(--h0, 0s) + 0.8s); }
+@keyframes yao-in { from { transform: scaleX(0); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes yao-glow { 50% { opacity: 0.4; } }
+/* 變卦裡變的那幾爻：先顯示原本的樣子，再由下往上一條一條翻成新的爻 */
+.yao.flip { position: relative; }
+.yao.flip > span { position: absolute; inset: 0; display: flex; gap: 12px; transform-origin: center; }
+.yao.flip > span i { flex: 1; border-radius: 3px; background: var(--gold); }
+.yao-from { animation: yao-out 0.45s ease-in both; animation-delay: calc(var(--hd, 0s) + 0.55s + var(--m, 0) * 0.55s); }
+.yao-to { animation: yao-in-flip 0.45s var(--ease-out) both; animation-delay: calc(var(--hd, 0s) + 1s + var(--m, 0) * 0.55s); }
+@keyframes yao-out { from { transform: none; opacity: 1; } to { transform: scaleY(0); opacity: 0; } }
+@keyframes yao-in-flip { from { transform: scaleY(0); opacity: 0; } to { transform: none; opacity: 1; } }
+/* 輕量：不等箭頭、翻得快，幾個動爻幾乎一起翻 */
+:root[data-motion="lite"] .hexa-box.bian { --hd: 0s; }
+:root[data-motion="lite"] .hexa-arrow { animation-delay: 0s; }
+:root[data-motion="lite"] .yao-from { animation-duration: 0.2s; animation-delay: calc(0.5s + var(--m, 0) * 0.15s); }
+:root[data-motion="lite"] .yao-to { animation-duration: 0.2s; animation-delay: calc(0.7s + var(--m, 0) * 0.15s); }
+
+.verdict { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none; width: 92px; height: 92px; border: 3px solid currentColor; border-radius: 50%; animation: rise 0.5s var(--ease-spring) both; }
+.verdict b { font-size: 26px; line-height: 1; color: var(--text); }
+.verdict small { margin-top: 4px; font-size: 12px; color: var(--muted); }
+
+/* 梅花：怎麼算出這一卦（上卦、下卦、動爻三格）。完整動畫時圓圈裡的數字會飛進本卦的位置（jiehuo.js 的 flyCalc） */
+.mh-calc { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.mh-calc li { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg2); color: var(--muted); font-size: 12px; text-align: center; animation: rise 0.4s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 120ms); }
+.mh-r { display: flex; align-items: center; gap: 5px; color: var(--text); font-size: 14px; font-weight: 700; }
+.mh-n { position: relative; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--gold); color: var(--on-accent); font-size: 13px; font-weight: 800; }
+.mh-token { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; background: var(--gold); color: var(--on-accent); box-shadow: 0 0 14px var(--accent-ring); pointer-events: none; z-index: 2; }
+
+/* 六爻排盤表：五欄在 320px 寬也要放得下，所以字小一號、爻用短線條 */
+table.liuyao { font-size: 13px; }
+/* 窄螢幕時「官鬼 辰土」在空格處換行，不要把整張表撐出卡片 */
+table.liuyao th, table.liuyao td { padding: 7px 2px; text-align: center; white-space: normal; word-break: keep-all; }
+table.liuyao tr.yong td { background: var(--accent-soft); font-weight: 700; }
+table.liuyao tr.yong td:first-child { box-shadow: inset 3px 0 0 var(--gold); }
+/* 捲到表格時由初爻往上一行行亮起來，用神那一行最後亮（看這一行）；--i 由 jiehuo.js 設 */
+table.liuyao tbody td { animation: fade 0.35s ease-out both; animation-delay: calc(var(--i, 0) * 80ms); }
+table.liuyao tbody tr.yong td { animation-delay: 0.7s; }

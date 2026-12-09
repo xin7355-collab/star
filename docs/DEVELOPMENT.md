@@ -42,7 +42,21 @@
 - 畫面文字一律用 `textContent`，不用 `innerHTML`（測試會擋）。換掉子元素用 `dom.js` 的 `fill()`，
   不要直接用 `replaceChildren`（它會把 null 印成文字「null」，測試會擋）。
 - 動畫只動 transform／opacity（線條另可動 stroke-dashoffset）；要尊重「減少動態效果」與「我的 → 動畫強度」
-  （`css/app.css` 檔尾、`:root[data-motion]`、`js/ui/motion.js` 的 `reducedMotion()`／`motionLevel()`）。
+  （`css/app.css` 檔尾、`:root[data-motion]`）。JS 裡一律問 `js/ui/motion.js` 的 `motionPolicy()`（full／lite／off，
+  系統的「減少動態效果」已經算進去）：全畫面儀式只在 full 打開；建立時就決定要不要的東西（儀式開關）用 `onMotionChange()` 跟著重畫。
+- `motion.js` 的共用小工具：`scrollToEl()` 捲動（關動畫時直接跳）、`settle()` 回到看過的分頁／子面板時把進場動畫跳到最後一格
+  （從 hidden 回來，瀏覽器會把 CSS 動畫從頭再播）、`swapIn()` 換內容時整塊淡入（不讓每格重新浮上來）、
+  `pauseWhenHidden()` 切到背景時停掉感測器、相機（CSS 動畫由 html 的 `data-hidden` 統一暫停）。
+- 結果揭曉用 `js/ui/reveal.js`：`revealResult(主結果, { delay: remaining(容器, 'CSS 動畫名') })` 等前面的動畫播完再亮一圈，
+  `announce(文字)` 給讀螢幕軟體念一次。延遲從 CSS 讀，不要在 JS 另抄一份秒數。
+  播報區是 `#sr-announce`（整個 App 共用一個），念完至少 7 秒就清空：不然 VoiceOver 滑到頁尾、換到別的分頁還念得到舊結論。
+  它用 1px＋clip 藏起來，版面稽核會誤判成「字被切掉」；放行只登記這一個代號（使用者 2026-12-09 同意），別的藏起來的字不要沿用。
+- 動畫要量位置（從哪飛到哪）時，量的那一刻卡片常還在進場（往下 16px、縮一點）：用 `offsetLeft`／`offsetTop` 量排版位置，
+  不要用 `getBoundingClientRect()`（會把進場的位移算進去；梅花數字的落點曾因此整整高一爻）。
+- 全畫面儀式、只有某個工具用的大塊樣式放獨立的 css 檔，用 `js/ui/lazy-style.js` 的 `loadStyle()` 載好才打開；
+  載不到就不打開、直接給結果並說明原因。新檔記得加進 `sw.js` 的快取清單。
+- E2E 驗一閃而過的效果（亮一圈、飛的數字）用 `recordAnimate(page)`：在呼叫 `element.animate()` 的當下記下影格和時間，
+  不怕機器慢、測試查到時已經播完。讀螢幕軟體念了什麼用 `recordSpoken(page)`＋`said(page)`（播報區念完會清空，不要直接讀畫面上的字）。
 - 依序出現的動畫用 CSS 變數 `--i` 算延遲：`h()`／`s()` 的 style 物件會用 `setProperty` 寫 CSS 變數；
   不要自己寫 `el.style['--i'] = …`（瀏覽器會默默忽略）。
   分數環的 `--p` 要是可繼承的（進度弧畫在 `::before`）。

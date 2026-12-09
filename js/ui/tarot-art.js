@@ -222,17 +222,28 @@ export function openCardView({ face, reversed, title, body }) {
   const closeBtn = h('button', { type: 'button', class: 'btn small', text: '關閉', onclick: close });
   const panel = h('div', { class: 'tz', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, onclick: (e) => { if (e.target === panel) close(); } },
     h('div', { class: 'tz-panel' }, stage, h('div', { class: 'tz-text' }, h('h2', { text: title }), body, h('div', { class: 'actions' }, closeBtn))));
+  // 手指移動一秒會回報上百次（iPhone 高更新率螢幕 120 次）：記住最後一個位置，每一格畫面只量一次、改一次
+  let pending = null;
+  let raf = 0;
   const tilt = (e) => {
     if (reducedMotion()) return;
-    const r = card.getBoundingClientRect();
-    const x = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width) * 2 - 1));
-    const y = Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height) * 2 - 1));
-    card.classList.add('tilting');
-    card.style.setProperty('--ry', `${(x * 16).toFixed(1)}deg`);
-    card.style.setProperty('--rx', `${(-y * 13).toFixed(1)}deg`);
-    card.style.setProperty('--sx', `${(x * 55).toFixed(0)}%`);
+    pending = e;
+    if (raf) return;
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      if (!pending) return;
+      const r = card.getBoundingClientRect();
+      const x = Math.max(-1, Math.min(1, ((pending.clientX - r.left) / r.width) * 2 - 1));
+      const y = Math.max(-1, Math.min(1, ((pending.clientY - r.top) / r.height) * 2 - 1));
+      pending = null;
+      card.classList.add('tilting');
+      card.style.setProperty('--ry', `${(x * 16).toFixed(1)}deg`);
+      card.style.setProperty('--rx', `${(-y * 13).toFixed(1)}deg`);
+      card.style.setProperty('--sx', `${(x * 55).toFixed(0)}%`);
+    });
   };
   const reset = () => {
+    pending = null;
     card.classList.remove('tilting');
     for (const k of ['--ry', '--rx', '--sx']) card.style.removeProperty(k);
   };

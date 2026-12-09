@@ -4,9 +4,10 @@
 import { h, clear, scoreClass, fill } from '../ui/dom.js';
 import { load, save } from '../ui/storage.js';
 import { cardHead } from '../ui/icons.js';
-import { order, reveal, motionLevel, reducedMotion } from '../ui/motion.js';
+import { order, reveal, motionPolicy } from '../ui/motion.js';
 import { askMotion } from '../ui/orientation.js';
 import { failureText } from '../ui/stale-module.js';
+import { revealResult } from '../ui/reveal.js';
 import { ballsRow, partsList } from '../ui/widgets.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 import { mainSunSign } from '../core/zodiac.js';
@@ -93,7 +94,7 @@ export function mountLotto(root, ctx) {
       class: 'btn primary',
       text: '隨機抽一組',
       onclick: () => {
-        if (motionLevel() !== 'full' || reducedMotion()) {
+        if (motionPolicy() !== 'full') {
           draw(true);
           return;
         }
@@ -107,13 +108,21 @@ export function mountLotto(root, ctx) {
       try {
         // 樣式表（css/lotto-ritual.css）也是用到才載入：載好才打開，載不到就直接在頁面上抽
         const R = await import('../ui/lotto-ritual.js').then((m) => m.lottoRitualReady().then(() => m));
+        let drew = false;
         R.openLottoRitual({
           game: W.GAMES[game],
           motion,
           pick: () => numbers(true),
-          onResult: (r) => show(r, true, { still: true }),
+          onResult: (r) => {
+            drew = true;
+            show(r, true, { still: true });
+          },
           opener: randomBtn,
-          onClose: () => { drumOpen = false; },
+          onClose: () => {
+            drumOpen = false;
+            // 有開出號碼才亮：搖獎機淡出（0.22 秒）的同時，頁面上那排號碼描一圈金邊，告訴人號碼已經換成這組
+            if (drew) revealResult(ballsBox.firstElementChild, { delay: 200 });
+          },
         });
       } catch (err) {
         drumOpen = false;

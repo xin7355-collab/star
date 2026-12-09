@@ -8,7 +8,9 @@
 import { h, fill, segmented } from '../ui/dom.js';
 import { load, save } from '../ui/storage.js';
 import { cardHead } from '../ui/icons.js';
-import { reveal, order, motionLevel, reducedMotion } from '../ui/motion.js';
+import { reveal, order, motionPolicy, scrollToEl, playWhenVisible } from '../ui/motion.js';
+import { loadStyle } from '../ui/lazy-style.js';
+import { revealResult, remaining, announce } from '../ui/reveal.js';
 import { askMotion } from '../ui/orientation.js';
 import { partsList } from '../ui/widgets.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
@@ -29,29 +31,100 @@ const pad = (n) => String(n).padStart(2, '0');
 /** 卦名：金錢卦六爻沒動時沒有變卦，只寫本卦 */
 const hexName = (cast) => (cast.method === 'coins' && !cast.movingLines.length ? cast.base.name : `${cast.base.name}→${cast.bian.name}`);
 
-/** 起卦和解讀要用到的模組。周易原文與白話約 30KB gzip，起卦時才載入，不算進首次開啟 */
-const loadMods = () => Promise.all([import('../core/iching.js'), import('../core/liuyao.js'), import('../core/iching-texts.js'), import('../core/iching-interpret.js'), import('../core/iching-log.js')])
+/**
+ * 起卦和解讀要用到的模組。周易原文與白話約 30KB gzip，起卦時才載入，不算進首次開啟。
+ * 卦象、六爻表的樣式（css/jiehuo.css）一起載：樣式還沒到就畫結果，爻會是看不見的空白條。
+ */
+const loadMods = () => Promise.all([import('../core/iching.js'), import('../core/liuyao.js'), import('../core/iching-texts.js'), import('../core/iching-interpret.js'), import('../core/iching-log.js'), loadStyle(new URL('../../css/jiehuo.css', import.meta.url))])
   .then(([I, L, T, Z, Log]) => ({ I, L, T, Z, Log }));
 
 const bars = (yang) => (yang ? [h('i')] : [h('i'), h('i')]);
 
 /**
  * 六爻圖：由上（上爻）畫到下（初爻），動爻標金色。
- * flip：變卦裡變過來的爻——先顯示本卦原本的樣子，再翻成新的爻（減少動態效果時直接顯示新的）。
- * moving、flip 都是爻位的陣列：梅花只有一個動爻，擲銅錢可能有好幾個。
+ * flip：變卦裡變過來的爻——先顯示本卦原本的樣子，再由下往上一條一條翻成新的爻（--m 是第幾個翻；減少動態效果時直接顯示新的）。
+ * moving、flip 都是爻位的陣列：梅花只有一個動爻，擲銅錢可能有好幾個。有 flip 的是變卦（.bian）：等箭頭出來才畫（css/jiehuo.css）。
  */
 function hexaEl(hx, moving = [], label = '', flip = []) {
   const lines = [...hx.lower.lines, ...hx.upper.lines];
+  const flips = flip.slice().sort((a, b) => a - b);
   const rows = [];
   for (let i = 5; i >= 0; i -= 1) {
     if (flip.includes(i + 1)) {
-      rows.push(h('span', { class: `yao flip ${lines[i] ? 'yang' : 'yin'}` }, h('span', { class: 'yao-from' }, bars(!lines[i])), h('span', { class: 'yao-to' }, bars(lines[i]))));
+      rows.push(h('span', { class: `yao flip ${lines[i] ? 'yang' : 'yin'}`, style: { '--m': flips.indexOf(i + 1) } }, h('span', { class: 'yao-from' }, bars(!lines[i])), h('span', { class: 'yao-to' }, bars(lines[i]))));
       continue;
     }
     rows.push(h('span', { class: `yao ${lines[i] ? 'yang' : 'yin'}${moving.includes(i + 1) ? ' moving' : ''}` }, bars(lines[i])));
   }
   order(rows.slice().reverse());
-  return h('div', { class: 'hexa-box' }, h('div', { class: 'hexa', role: 'img', 'aria-label': `${label}${hx.name}${moving.length ? `，第 ${moving.join('、')} 爻動` : ''}` }, rows), h('b', { text: hx.name }), label ? h('small', { class: 'muted', text: label }) : null);
+  return h('div', { class: flip.length ? 'hexa-box bian' : 'hexa-box' }, h('div', { class: 'hexa', role: 'img', 'aria-label': `${label}${hx.name}${moving.length ? `，第 ${moving.join('、')} 爻動` : ''}` }, rows), h('b', { text: hx.name }), label ? h('small', { class: 'muted', text: label }) : null);
+}
+
+/**
+ * 梅花：怎麼算出這一卦。上卦、下卦除 8，動爻除 6，除得盡取 8、取 6（iching.js 的 calc，和排卦用的是同一組數）。
+ * 每格的圓圈數字在完整動畫時會飛進本卦的位置（flyCalc）。
+ */
+function calcStrip(cast) {
+  const c = cast.calc;
+  const step = (label, sum, by, r, name) => h('li', {},
+    h('span', { text: label }),
+    h('span', { text: sum <= by ? `直接取 ${sum}` : `${sum} 除 ${by} ${sum % by ? `餘 ${r}` : `整除取 ${by}`}` }),
+    h('span', { class: 'mh-r' }, h('b', { class: 'mh-n', text: String(r) }), name));
+  const items = [
+    step('上卦', c.upper, 8, cast.base.upper.num, cast.base.upper.name),
+    step('下卦', c.lower, 8, cast.base.lower.num, cast.base.lower.name),
+    step('動爻', c.moving, 6, cast.moving, `${LINE_NAME[cast.moving - 1]}爻`),
+  ];
+  order(items);
+  return h('ol', { class: 'mh-calc', 'aria-label': '怎麼算出這一卦' }, items);
+}
+
+/**
+ * 完整動畫：算式三格的數字一個個飛進本卦——下卦（初爻到三爻）、上卦（四爻到上爻）、動爻那一條，
+ * 照畫卦由下往上的順序；本卦等數字飛到才開始畫（css/jiehuo.css 的 --h0）。
+ * 數字是另外疊上去的複本，飛完就拿掉；輕量、關閉、減少動態效果時不飛（算式和卦都已經在畫面上）。
+ * 兩頭都在同一張卡裡，頁面捲動、卡片浮上來都一起移動：量一次排版位置的差就夠。
+ */
+function flyCalc(root, cast) {
+  if (motionPolicy() !== 'full' || !cast.calc) return;
+  const chips = [...root.querySelectorAll('.mh-calc .mh-n')];
+  const hexa = root.querySelector('.hexa-row.mh .hexa-box:not(.bian) .hexa');
+  if (chips.length !== 3 || !hexa || typeof hexa.animate !== 'function') return;
+  const rows = [...hexa.children]; // 上爻在最前面
+  // 量排好版的位置（offsetLeft／offsetTop 不受 transform 影響）：這一刻卡片和算式格都還停在浮上來的第一格（往下 16px、縮一點），
+  // 用 getBoundingClientRect 量會把這段位移算進去，數字落點整整高一爻，上爻那顆落到卦外面（2026-12-09 E2E 抓到）
+  const at = (el) => {
+    let x = 0;
+    let y = 0;
+    for (let n = el; n; n = n.offsetParent) {
+      x += n.offsetLeft;
+      y += n.offsetTop;
+    }
+    return { x, y };
+  };
+  const center = (els) => {
+    const a = at(els[0]);
+    const b = at(els[els.length - 1]);
+    return { x: a.x + els[0].offsetWidth / 2, y: (a.y + b.y + els[els.length - 1].offsetHeight) / 2 };
+  };
+  // [從哪一格, 飛到哪幾爻]：先下卦、再上卦、最後動爻
+  const plan = [[1, rows.slice(3)], [0, rows.slice(0, 3)], [2, [rows[6 - cast.moving]]]];
+  plan.forEach(([k, target], n) => {
+    const chip = chips[k];
+    const from = center([chip]);
+    const to = center(target);
+    const token = h('span', { class: 'mh-token', 'aria-hidden': 'true', text: chip.textContent });
+    chip.append(token);
+    const move = `translate(${Math.round(to.x - from.x)}px, ${Math.round(to.y - from.y)}px)`;
+    const a = token.animate([
+      { transform: 'none', opacity: 0 },
+      { transform: 'scale(1.2)', opacity: 1, offset: 0.12 },
+      { transform: `${move} scale(0.8)`, opacity: 1, offset: 0.85 },
+      { transform: `${move} scale(0.4)`, opacity: 0 },
+    ], { duration: 650, delay: 450 + n * 150, easing: 'cubic-bezier(0.3, 0.7, 0.3, 1)', fill: 'backwards' });
+    const done = () => token.remove();
+    a.finished.then(done, done);
+  });
 }
 
 /** 一爻的小圖（陽一條、陰兩段），動爻標金色並加 ○（陽變陰）或 ×（陰變陽） */
@@ -87,9 +160,11 @@ function liuyaoTable(ly) {
     h('td', { class: 'ly-sy', text: r.shi ? '世' : r.ying ? '應' : '' }),
     h('td', { text: r.change ? `${r.change.qin} ${r.change.zhi}${r.change.wx}` : '' }),
   ));
-  return h('div', { class: 'table-wrap' }, h('table', { class: 'liuyao' },
+  // 由初爻往上一行行亮起來（css/jiehuo.css），捲到表格才開始
+  order(rows.slice().reverse());
+  return playWhenVisible(h('div', { class: 'table-wrap' }, h('table', { class: 'liuyao' },
     h('thead', {}, h('tr', {}, ['六神', '六親', '爻', '世應', '變出'].map((t) => h('th', { scope: 'col', text: t })))),
-    h('tbody', {}, rows)));
+    h('tbody', {}, rows))));
 }
 
 /** 原神、忌神、仇神現在的狀態：在動的才會起作用（含成了局的），動了但被剋住的另外講 */
@@ -148,7 +223,7 @@ export function mountJiehuo(root, ctx) {
     class: 'btn',
     text: '手機幫我擲（第 1 次）',
     onclick: () => {
-      if (motionLevel() !== 'full' || reducedMotion()) {
+      if (motionPolicy() !== 'full') {
         toss();
         return;
       }
@@ -375,7 +450,19 @@ export function mountJiehuo(root, ctx) {
   /** 把結果卡換上去並捲到結果；結果有 7 屏、5 張卡，最上面列「跳到」（12/8 盤點） */
   function show(cards) {
     fill(out, ...reveal([jumpNav(cards), ...cards].filter(Boolean)));
-    out.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    scrollToEl(out);
+  }
+
+  /**
+   * 起好的卦（新起的、紀錄重開、第一次的結果）：換上結果卡，梅花的數字飛進卦裡，
+   * 爻都畫完、翻完以後卦象那張卡亮一圈，讀螢幕軟體念一次結論。
+   */
+  function present(a, more) {
+    show(render({ ...a, ...more }));
+    flyCalc(out, a.cast);
+    const main = out.querySelector('.hexa-row');
+    revealResult(main && main.closest('.card'), { delay: Math.max(remaining(out, 'yao-in-flip'), remaining(out, 'yao-in')) });
+    announce(`${a.topic.label}：${hexName(a.cast)}，${a.v.level}。解讀在下面。`);
   }
 
   /**
@@ -425,7 +512,7 @@ export function mountJiehuo(root, ctx) {
       save(RECENT, mods.Log.pushRecent(recent, { params: r.params, q }, now));
       const a = analyze(r.params, r.cast, mods);
       const extra = await personal(a.topic);
-      show(render({ ...a, mods, q, extra, verdict: overall(a.v, extra ? extra.yearTone : 'mid'), mode: 'new', rep: rep ? { ...rep, now } : null, M: await coinsOf(a.cast) }));
+      present(a, { mods, q, extra, verdict: overall(a.v, extra ? extra.yearTone : 'mid'), mode: 'new', rep: rep ? { ...rep, now } : null, M: await coinsOf(a.cast) });
     } catch (err) {
       // 新舊版檔案混在一起（換版到一半）：先自動重新載入一次
       const text = failureText(err, `起卦失敗：${err && err.message ? err.message : '請確認網路後重新開啟 App'}`, { net: STALE_TEXT.fetch });
@@ -456,14 +543,20 @@ export function mountJiehuo(root, ctx) {
 
   async function showFirst(rep, now, mods) {
     const a = firstOf(rep, mods);
-    show(render({ ...a, mods, q: question.value.trim(), mode: 'first', ago: mods.Log.agoText(rep.first.at, now), M: await coinsOf(a.cast) }));
+    present(a, { mods, q: question.value.trim(), mode: 'first', ago: mods.Log.agoText(rep.first.at, now), M: await coinsOf(a.cast) });
   }
 
   /** 從起卦紀錄打開：用現在的規則重算 */
   async function openRecord(item) {
-    const mods = await loadMods();
-    const a = analyze(item.params, mods.Log.castOf(item.params), mods);
-    show(render({ ...a, mods, q: item.q, mode: 'record', item, M: await coinsOf(a.cast) }));
+    try {
+      const mods = await loadMods();
+      const a = analyze(item.params, mods.Log.castOf(item.params), mods);
+      present(a, { mods, q: item.q, mode: 'record', item, M: await coinsOf(a.cast) });
+    } catch (err) {
+      // 起卦模組或卦象樣式載不到（沒網路、換版到一半）：講清楚怎麼辦，不是點了沒反應
+      const text = failureText(err, `紀錄打不開：${err && err.message ? err.message : '請確認網路後重新開啟 App'}`, { net: STALE_TEXT.fetch });
+      if (text) fill(out, h('section', { class: 'card' }, h('p', { class: 'warn', text })));
+    }
   }
 
   /**
@@ -526,7 +619,8 @@ export function mountJiehuo(root, ctx) {
       // 看到聽到的算式很長（320 寬會擠成五行），標題下只放看到什麼，算式放進下面第一條
       cardHead(h, 'sparkle', `${topic.label}：${cast.base.name} → ${cast.bian.name}`, cast.omen ? `看到聽到・${cast.omen.label}` : cast.basis),
       q ? h('p', { class: 'muted', text: `你問：${q}` }) : null,
-      h('div', { class: 'hexa-row' }, hexaEl(cast.base, [cast.moving], '本卦（現況）'), h('span', { class: 'hexa-arrow', 'aria-hidden': 'true', text: '→' }), hexaEl(cast.bian, [], '變卦（結果）', [cast.moving])),
+      cast.calc ? calcStrip(cast) : null,
+      h('div', { class: cast.calc ? 'hexa-row mh' : 'hexa-row' }, hexaEl(cast.base, [cast.moving], '本卦（現況）'), h('span', { class: 'hexa-arrow', 'aria-hidden': 'true', text: '→' }), hexaEl(cast.bian, [], '變卦（結果）', [cast.moving])),
       h('div', { class: 'score-hero' }, h('div', { class: `verdict ${TONE_CLASS[cast.verdict.tone]}` }, h('b', { text: cast.verdict.level }), h('small', { text: cast.verdict.title })), h('p', { class: 'summary', text: verdict.text })),
       h('ul', { class: 'reasons' },
         cast.omen ? h('li', { class: 'tone-info', text: `怎麼起的卦：${cast.basis}。` }) : null,

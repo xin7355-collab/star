@@ -6,7 +6,7 @@ import { h, fill, segmented } from '../ui/dom.js';
 import { load, save, remove } from '../ui/storage.js';
 import { cardHead, icon } from '../ui/icons.js';
 import { traitScale } from '../ui/widgets.js';
-import { playWhenVisible } from '../ui/motion.js';
+import { playWhenVisible, scrollToEl } from '../ui/motion.js';
 import { palmDiagram, palmThumb, diagramFields, traceGuide, photoExamples, practicePalm, PRACTICE_ANSWER } from '../ui/palm-chart.js';
 import {
   CALIB, newPhoto, freePhoto, readPhoto, enhancedCanvas, sampleGray, frameOf, uvTraces, copyStrokes, tracedLines, changedLines, photoCanvas, traceInput,
@@ -236,7 +236,7 @@ export function drawPalm(p, { ctx, actions }) {
         h('button', { type: 'button', class: 'btn small', text: '上一題', disabled: i === 0, onclick: () => { session.step[hand] = i - 1; paintPicker(); } }),
         i < list.length - 1
           ? h('button', { type: 'button', class: 'btn small', text: cur ? '下一題' : '先跳過', onclick: () => { session.step[hand] = i + 1; paintPicker(); } })
-          : h('button', { type: 'button', class: 'btn small primary', text: '看結果', onclick: () => resultBox.scrollIntoView({ behavior: 'smooth', block: 'start' }) })),
+          : h('button', { type: 'button', class: 'btn small primary', text: '看結果', onclick: () => scrollToEl(resultBox) })),
     );
   }
 
@@ -650,7 +650,7 @@ export function drawPalm(p, { ctx, actions }) {
     let flow = null;
     if (!next && count(target)) {
       if (nextLine) flow = h('button', { type: 'button', class: 'btn small primary', text: `下一條：${LINE_NAME[nextLine]}`, onclick: () => { session.target = nextLine; paintPhoto(); } });
-      else if (!ph.demo) flow = h('button', { type: 'button', class: 'btn small primary', text: count('simian') ? '主要的線都描好了，看解讀' : '四條線都描好了，看解讀', onclick: () => resultBox.scrollIntoView({ behavior: 'smooth', block: 'start' }) });
+      else if (!ph.demo) flow = h('button', { type: 'button', class: 'btn small primary', text: count('simian') ? '主要的線都描好了，看解讀' : '四條線都描好了，看解讀', onclick: () => scrollToEl(resultBox) });
     }
     // 照片看起來是另一隻手：男左女右之下描錯手，解讀就整個看錯手。前鏡頭拍的照片可能左右相反，所以只提醒、讓他決定
     const side = frame && !ph.demo && !ph.sideOk && frame.side !== hand ? frame.side : null;

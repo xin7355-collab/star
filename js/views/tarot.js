@@ -6,7 +6,9 @@ import { h, fill, segmented } from '../ui/dom.js';
 import { drawSpread, shuffleDeck, fromPicks, dailyCard, SPREADS, TOPIC_SPREAD, DECK } from '../core/tarot.js';
 import { readCard, readSpread, cardMark, TOPICS } from '../core/tarot-reading.js';
 import { load, save } from '../ui/storage.js';
-import { order, motionLevel, reducedMotion } from '../ui/motion.js';
+import { order, motionPolicy, scrollToEl, settle, onMotionChange } from '../ui/motion.js';
+import { failureText } from '../ui/stale-module.js';
+import { revealResult, remaining, announce } from '../ui/reveal.js';
 import { tarotCard, openCardView, cardFace, cardBack } from '../ui/tarot-art.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 import { illustration } from '../ui/illustration.js';
@@ -47,7 +49,7 @@ export function mountTarot(root, ctx) {
   const deckBox = h('div', {});
 
   const faceOf = (c) => ({ major: c.major, index: c.index, suit: c.suit, rank: c.rank, element: c.element, mark: cardMark(c), name: c.card, image: images.get(c.id) || null });
-  const useRitual = () => ritualOn && motionLevel() === 'full' && !reducedMotion();
+  const useRitual = () => ritualOn && motionPolicy() === 'full';
   const optionName = (pos) => (pos === '選擇 A' && optA.value.trim() ? `選擇 A（${optA.value.trim()}）` : pos === '選擇 B' && optB.value.trim() ? `選擇 B（${optB.value.trim()}）` : pos);
 
   /** 一張牌放大時下面的解讀 */
@@ -77,11 +79,28 @@ export function mountTarot(root, ctx) {
     return btn;
   };
 
+  /**
+   * 重畫同一塊內容（讀完自訂牌圖、換牌圖、改設定）時，新的牌接著舊的牌翻到哪裡繼續，不要每重畫一次就從牌背再翻一次。
+   * 用舊動畫裡跑最久的那個時間：都播完了＝新的直接停在最後一格；還在翻＝從同一個地方接下去。看不到（子面板藏著）時不動。
+   */
+  function redraw(box, paint) {
+    const t = Math.max(0, ...box.getAnimations({ subtree: true }).map((a) => Number(a.currentTime) || 0));
+    paint();
+    if (t) for (const a of box.getAnimations({ subtree: true })) a.currentTime = t;
+  }
+
   // ── 今日一張：同一個人同一天固定同一張
+  let dailyKey = '';
   function renderDaily() {
     shownDate = dateKey();
     const p = ctx.getActive();
     const key = `${shownDate}|${p ? p.id : ''}`;
+    // 同一天同一個人：接著翻；換人或換日子才是新的一張，從牌背翻
+    if (key === dailyKey) redraw(dailyBox, () => paintDaily(key, p));
+    else paintDaily(key, p);
+    dailyKey = key;
+  }
+  function paintDaily(key, p) {
     const c = readCard(dailyCard(shownDate, p ? p.id : ''), 'general');
     const notes = load('tarotDailyNotes', {}) || {};
     const note = h('input', { type: 'text', maxlength: 60, value: typeof notes[key] === 'string' ? notes[key] : '', placeholder: '今天的心得（可不填，只存在這支手機）', 'aria-label': '今日一張的心得' });
@@ -140,21 +159,40 @@ export function mountTarot(root, ctx) {
       spread !== rec ? h('p', { class: 'small muted' }, `問${TOPICS.find((t) => t.id === topic).label}推薦用「${recSpread.label}」。`, h('button', { type: 'button', class: 'link', text: '改用推薦', onclick: () => { spread = rec; save('tarotSpread', spread); showEmpty(); renderControls(); } })) : null,
       spread === 'choice' ? h('div', { class: 'row2' }, h('div', { class: 'field' }, h('span', { class: 'field-label', text: '選擇 A' }), optA), h('div', { class: 'field' }, h('span', { class: 'field-label', text: '選擇 B' }), optB)) : null,
       question,
-      motionLevel() === 'full' && !reducedMotion()
+      motionPolicy() === 'full'
         ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: ritualOn, onchange: (e) => { ritualOn = e.target.checked; save('tarotRitual', ritualOn); } }), h('span', { text: '抽牌時進入儀式畫面（洗牌、攤牌、自己挑牌）' }))
         : null,
       h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn primary', text: '洗牌並抽牌', onclick: draw })),
       h('p', { class: 'hint', text: '使用手機的加密亂數洗整副牌：78 張每張機率相同、同一次不會重複，正逆位各半；儀式裡挑哪一張都一樣公平。抽到的牌會存進「我的」查詢紀錄（只在這支手機），問題不會存。' })));
   }
 
+  // 連按兩下：儀式的程式和樣式還在下載時再按一次，會疊兩個儀式、抽兩次存兩筆紀錄
+  let drawing = false;
   async function draw() {
+    if (drawing) return;
+    drawing = true;
+    try {
+      await drawOnce();
+    } finally {
+      drawing = false;
+    }
+  }
+
+  async function drawOnce() {
     const sp = SPREADS.find((s) => s.id === spread);
     const topicLabel = TOPICS.find((t) => t.id === topic).label;
     let r;
     let ritual = null;
     if (useRitual()) {
-      // 儀式模組載不到（例如更新到一半）就直接抽，不能讓按鈕按了沒反應
-      ritual = await import('../ui/tarot-ritual.js').catch(() => null);
+      // 儀式的程式和樣式表（css/tarot-ritual.css）都是用到才載入：載不到（換版到一半會先自動重新載入、沒網路）就直接抽，
+      // 不能讓按鈕按了沒反應，也不能打開一個沒有樣式、整頁亂掉的全畫面
+      try {
+        ritual = await import('../ui/tarot-ritual.js').then((m) => m.tarotRitualReady().then(() => m));
+      } catch (err) {
+        const text = failureText(err, '抽牌儀式載入失敗，先直接幫你抽。', { net: '抽牌儀式需要網路下載一次，先直接幫你抽。' });
+        if (text === null) return;
+        ctx.toast(text);
+      }
     }
     if (ritual) {
       const deck = shuffleDeck();
@@ -174,9 +212,14 @@ export function mountTarot(root, ctx) {
     }
     lastResult = { r, topic, q: question.value.trim() };
     renderResult();
+    // 儀式裡已經一張張翻開看過了：下面的解讀直接是翻開的牌，不要再從牌背翻一次
+    if (ritual) resultBox.querySelectorAll('.tc').forEach(settle);
+    // 牌都翻開了才亮一下整張結果卡；讀螢幕軟體念一次抽到哪幾張
+    revealResult(resultBox.firstElementChild, { delay: remaining(resultBox, 'tc-flip') });
+    announce(`抽好了：${r.cards.map((c) => `${c.card}（${c.orientation}）`).join('、')}。解讀在下面。`);
     // 存進本機紀錄：只存牌與主題，不存問題（畫面上承諾問題不儲存）
     ctx.addHistory({ type: 'tarot', title: `${r.label}牌陣・${topicLabel}`, summary: r.cards.map((c) => `${c.position}：${c.card}（${c.orientation}）`).join('；') });
-    resultBox.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+    scrollToEl(resultBox);
   }
 
   function renderResult() {
@@ -248,7 +291,7 @@ export function mountTarot(root, ctx) {
     }
     renderDeck();
     renderDaily();
-    if (lastResult) renderResult();
+    if (lastResult) redraw(resultBox, renderResult);
   }
   let pickId = 'major-0'; // 逐張換圖目前選的牌
 
@@ -257,7 +300,7 @@ export function mountTarot(root, ctx) {
     images = await store.loadDeck();
     renderDeck(message);
     renderDaily();
-    if (lastResult) renderResult();
+    if (lastResult) redraw(resultBox, renderResult);
   }
 
   /** 整副自訂圖打包成 zip（檔名是中文牌名），用分享面板存到「檔案」或傳出去（「我的 → 備份與隱私」也用同一個） */
@@ -447,7 +490,7 @@ export function mountTarot(root, ctx) {
             images = new Map();
             renderDeck('已移除，改回內建牌面');
             renderDaily();
-            if (lastResult) renderResult();
+            if (lastResult) redraw(resultBox, renderResult);
           },
         }) : null,
         input),
@@ -465,10 +508,9 @@ export function mountTarot(root, ctx) {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && dateKey() !== shownDate) renderDaily();
   });
-  ctx.onProfile(() => {
-    renderDaily();
-    renderControls(); // 動畫強度改了，儀式開關要跟著顯示或隱藏
-  });
+  ctx.onProfile(renderDaily);
+  // 動畫強度改了（App 裡的設定或系統的「減少動態效果」），儀式開關要跟著顯示或隱藏
+  onMotionChange(renderControls);
 
   root.append(dailyBox, controls, resultBox, h('section', { class: 'card' }, h('details', { class: 'more first' }, h('summary', { text: '牌組：內建牌面或自訂（例如動漫風牌圖）' }), deckBox)));
   renderDaily();

@@ -1132,6 +1132,49 @@ async function holdDrum(page) {
   return () => page.mouse.up();
 }
 
+/**
+ * 記下每一次 element.animate()：哪個元素、關鍵影格、延遲與長度、當下在頁面上的位置。
+ * 為什麼不直接查 getAnimations()：亮一圈、數字飛進卦位這類效果播完就把元素拿掉，
+ * 機器慢（CI、WebKit）時測試還沒查到就播完了，會誤判成「沒有動畫」；在呼叫的當下記下來就不會錯過。
+ */
+async function recordAnimate(page) {
+  await page.addInitScript(() => {
+    const seen = [];
+    window.__animate = seen;
+    const play = Element.prototype.animate;
+    Element.prototype.animate = function animate(keyframes, options) {
+      const r = this.getBoundingClientRect();
+      seen.push({
+        cls: this.getAttribute('class') || '',
+        id: this.id || '',
+        parent: (this.parentElement && this.parentElement.getAttribute('class')) || '',
+        text: (this.textContent || '').slice(0, 40),
+        keyframes: JSON.parse(JSON.stringify(keyframes)),
+        timing: typeof options === 'number' ? { duration: options } : { ...options },
+        box: { x: r.left + scrollX, y: r.top + scrollY },
+      });
+      return play.call(this, keyframes, options);
+    };
+  });
+}
+/** 讀螢幕軟體念的那一句（App 共用的朗讀區，畫面上看不到） */
+// 讀螢幕軟體念了哪幾句（依序）：播報區（#sr-announce）念完幾秒就清空，直接讀畫面上的字會跟時間賽跑，
+// 所以從開頁就把每一句記下來；也看得出是不是只念一次
+async function recordSpoken(page) {
+  await page.addInitScript(() => {
+    const said = [];
+    window.__said = said;
+    let prev = '';
+    new MutationObserver(() => {
+      const el = document.getElementById('sr-announce');
+      const text = el ? el.textContent : '';
+      if (text && text !== prev) said.push(text);
+      prev = text;
+    }).observe(document, { subtree: true, childList: true, characterData: true });
+  });
+}
+const said = (page) => page.evaluate(() => window.__said);
+
 test.describe('動畫開啟時', () => {
   test.use({ reducedMotion: 'no-preference' });
 
@@ -1367,9 +1410,10 @@ test.describe('動畫開啟時', () => {
     expect(await page.evaluate(() => window.__motion.asks.length)).toBe(asked);
   });
 
-  test('樂透搖獎機：點下去的當下問搖動權限；按住球箱攪拌、放開開獎，球一顆顆沿軌道滾進托盤再由小到大排好；再搖一組改搖手機、跳過動畫；頁面上的號碼跟著換、不再掉一次', async ({ page }) => {
+  test('樂透搖獎機：點下去的當下問搖動權限；按住球箱攪拌、放開開獎，球一顆顆沿軌道滾進托盤再由小到大排好；再搖一組改搖手機、跳過動畫；頁面上的號碼跟著換、不再掉一次、亮一圈', async ({ page }) => {
     await seed(page);
     await fakeMotion(page, 'granted');
+    await recordAnimate(page);
     const urls = [];
     page.on('request', (r) => urls.push(r.url()));
     await page.goto('/');
@@ -1504,8 +1548,10 @@ test.describe('動畫開啟時', () => {
       overflow: document.body.style.overflow,
       live: window.__motion.live(),
     }))).toEqual({ inert: false, overflow: '', live: 0 });
-    // 頁面上的彩球：在搖獎機裡已經看過滾出來，回到頁面不再掉一次
+    // 頁面上的彩球：在搖獎機裡已經看過滾出來，回到頁面不再掉一次；整組亮一圈告訴你「號碼在這裡」，亮完就拿掉
     expect(await lv.locator('.balls .ball').evaluateAll((els) => els.map((el) => getComputedStyle(el).animationName))).toEqual(Array(6).fill('none'));
+    expect(await page.evaluate(() => window.__animate.filter((a) => a.cls === 'glow-ring').map((a) => [a.parent, a.timing.delay, a.timing.duration]))).toEqual([[expect.stringMatching(/\bballs\b/), 200, 900]]);
+    await expect(lv.locator('.balls > .glow-ring')).toHaveCount(0);
     // 號碼用手機自己的亂數，沒有連到任何外部網站
     expect(urls.filter((u) => !u.startsWith('http://127.0.0.1:4173/'))).toEqual([]);
   });
@@ -1599,6 +1645,281 @@ test.describe('動畫開啟時', () => {
     await expect(page.locator('.lr')).toHaveCount(0);
     expect(await page.evaluate(() => window.__motion.asks.length)).toBe(asked);
   });
+
+  test('解惑梅花（三個數字）：算式寫出怎麼除；數字依下卦、上卦、動爻飛進本卦；本卦等數字到了才畫、箭頭出來才畫變卦、動爻翻完卦象卡才亮一圈；念一次結論；六爻表捲到才由初爻往上亮', async ({ page }) => {
+    await seed(page);
+    await recordAnimate(page);
+    await recordSpoken(page);
+    await page.goto('/');
+    await oracle(page, '解惑');
+    const jv = page.locator('#oracle-jiehuo');
+    expect(await page.locator('link[href*="jiehuo.css"]').count(), '卦象的樣式表起卦才載入（第一次開 App 不用下載）').toBe(0);
+    await jv.locator('.seg label', { hasText: '三個數字' }).click();
+    // 16 除 8 整除取 8＝坤（上卦）、27 除 8 餘 3＝離（下卦）、12 除 6 整除取 6＝上爻動：地火明夷變山火賁
+    for (const [i, n] of ['16', '27', '12'].entries()) await jv.getByRole('spinbutton', { name: `第 ${i + 1} 個數字` }).fill(n);
+    await jv.getByRole('button', { name: '起卦' }).click();
+    const card = jv.locator('section.card').filter({ has: page.locator('.hexa-row') });
+    await expect(card.locator('.card-head h2')).toContainText('地火明夷 → 山火賁');
+    expect(await page.locator('link[rel="stylesheet"][href*="jiehuo.css"]').count()).toBe(1);
+    // 順序寫在 css/jiehuo.css：本卦 1 秒開始由初爻往上畫、1.9 秒箭頭、2.1 秒變卦、2.65 秒上爻開始翻
+    const delays = await card.evaluate((el) => {
+      const d = (node, name) => Math.round(node.getAnimations().find((a) => a.animationName === name)?.effect.getTiming().delay ?? -1);
+      const rows = (box) => [...el.querySelectorAll(`${box} .hexa > .yao`)].reverse(); // 畫面上上爻在最上面：倒過來變成初爻在前
+      return {
+        base: rows('.hexa-box:not(.bian)').map((y) => d(y, 'yao-in')),
+        arrow: d(el.querySelector('.hexa-arrow'), 'arrow-in'),
+        bian: rows('.hexa-box.bian').map((y) => d(y, 'yao-in')),
+        flip: [d(el.querySelector('.yao-from'), 'yao-out'), d(el.querySelector('.yao-to'), 'yao-in-flip')],
+      };
+    });
+    expect(delays).toEqual({ base: [1000, 1090, 1180, 1270, 1360, 1450], arrow: 1900, bian: Array(6).fill(2100), flip: [2650, 3100] });
+    // 算式：怎麼除、餘幾、對到哪個卦
+    const calc = card.getByRole('list', { name: '怎麼算出這一卦' });
+    await expect(calc.locator('li > span:first-child')).toHaveText(['上卦', '下卦', '動爻']);
+    await expect(calc.locator('li > span:nth-child(2)')).toHaveText(['16 除 8 整除取 8', '27 除 8 餘 3', '12 除 6 整除取 6']);
+    // 數字照畫卦由下往上的順序飛：先下卦、再上卦、最後動爻；飛完就拿掉（圓圈裡不會留兩個數字）
+    const flights = await page.evaluate(() => window.__animate.filter((a) => a.cls === 'mh-token'));
+    expect(flights.map((f) => [f.text, f.timing.delay, f.timing.duration])).toEqual([['3', 450, 650], ['8', 600, 650], ['6', 750, 650]]);
+    await expect(card.locator('.mh-token')).toHaveCount(0);
+    await expect(calc.locator('.mh-r')).toHaveText(['8坤', '3離', '6上爻']);
+    // 亮一圈：等動爻翻完（3.1 秒開始翻、翻 0.45 秒）才亮，亮在卦象那張卡上；亮完就拿掉
+    const rings = await page.evaluate(() => window.__animate.filter((a) => a.cls === 'glow-ring'));
+    expect(rings.map((r) => [/\bcard\b/.test(r.parent), r.timing.duration])).toEqual([[true, 900]]);
+    expect(Math.round(rings[0].timing.delay)).toBeGreaterThan(3400);
+    expect(Math.round(rings[0].timing.delay)).toBeLessThanOrEqual(3550);
+    await expect(card.locator('.glow-ring')).toHaveCount(0);
+    // 每個數字飛到的地方：下卦那三爻、上卦那三爻、上爻那一條的中心（全部畫完之後量）
+    const want = await card.evaluate((el) => {
+      const chips = [...el.querySelectorAll('.mh-calc .mh-n')];
+      const rows = [...el.querySelectorAll('.hexa-box:not(.bian) .hexa > .yao')];
+      const mid = (els) => {
+        const a = els[0].getBoundingClientRect();
+        const b = els[els.length - 1].getBoundingClientRect();
+        return [(a.left + a.right) / 2, (a.top + b.bottom) / 2];
+      };
+      const vec = (chip, els) => {
+        const from = mid([chip]);
+        return mid(els).map((v, k) => v - from[k]);
+      };
+      return [vec(chips[1], rows.slice(3)), vec(chips[0], rows.slice(0, 3)), vec(chips[2], [rows[0]])];
+    });
+    flights.forEach((f, i) => {
+      const got = f.keyframes[2].transform.match(/translate\((-?\d+)px, (-?\d+)px\)/).slice(1).map(Number);
+      expect(Math.abs(got[0] - want[i][0]) + Math.abs(got[1] - want[i][1]), `飛的數字 ${f.text} 落點偏了幾 px（要 ${want[i].map(Math.round)}，飛到 ${got}）`).toBeLessThanOrEqual(4);
+    });
+    // 讀螢幕軟體念一次：問的類型、本卦→變卦、吉凶（和畫面上的圓章同一個字）
+    const topic = await jv.getByRole('combobox', { name: '困擾的類型' }).evaluate((s) => s.selectedOptions[0].textContent);
+    const level = await card.locator('.verdict b').textContent();
+    await expect.poll(() => said(page), { message: '念一次結論' }).toEqual([`${topic}：地火明夷→山火賁，${level}。解讀在下面。`]);
+    // 六爻表：捲到才開始，由初爻（最下面一行）往上一行行亮
+    const wrap = jv.locator('.table-wrap').filter({ has: page.locator('table.liuyao') });
+    expect(await wrap.locator('tbody tr').evaluateAll((rows) => rows.map((r) => r.style.getPropertyValue('--i')))).toEqual(['5', '4', '3', '2', '1', '0']);
+    await expect(wrap).not.toBeInViewport();
+    await expect(wrap).toHaveClass(/await-view/);
+    await wrap.scrollIntoViewIfNeeded();
+    await expect(wrap).not.toHaveClass(/await-view/);
+  });
+
+  test('解惑擲銅錢三個動爻：變卦由下往上一爻一爻翻（初爻先、五爻最後），全部翻完卦象卡才亮一圈；擲銅錢沒有算式，不飛數字', async ({ page }) => {
+    await seed(page);
+    await recordAnimate(page);
+    await page.goto('/');
+    await oracle(page, '解惑');
+    const jv = page.locator('#oracle-jiehuo');
+    await jv.locator('.seg label', { hasText: '擲銅錢' }).click();
+    // 幾個背面 0、1、3、2、0、1（＝6、7、9、8、6、7）：初爻、三爻、五爻動
+    for (const [i, n] of [0, 1, 3, 2, 0, 1].entries()) await jv.getByRole('combobox', { name: `第 ${i + 1} 次（${'初二三四五上'[i]}爻）有幾個背面` }).selectOption(String(n));
+    await jv.getByRole('button', { name: '起卦' }).click();
+    const card = jv.locator('section.card').filter({ has: page.locator('.hexa-row') }).first();
+    await expect(card.locator('.hexa-box.bian .yao.flip')).toHaveCount(3);
+    // 每個動爻：[開始收起舊爻, 開始畫出新爻]（毫秒）。一個翻完再翻下一個（隔 0.55 秒），初爻最先
+    const flips = await card.evaluate((el) => {
+      const d = (node, name) => Math.round(node.getAnimations().find((a) => a.animationName === name)?.effect.getTiming().delay ?? -1);
+      return [...el.querySelectorAll('.hexa-box.bian .yao.flip')].reverse().map((y) => [d(y.querySelector('.yao-from'), 'yao-out'), d(y.querySelector('.yao-to'), 'yao-in-flip')]);
+    });
+    expect(flips).toEqual([[1650, 2100], [2200, 2650], [2750, 3200]]);
+    const seen = await page.evaluate(() => window.__animate.map((a) => [a.cls, a.timing.delay]));
+    expect(seen.filter(([c]) => c === 'mh-token'), '擲銅錢沒有算式，不飛數字').toEqual([]);
+    const ring = seen.filter(([c]) => c === 'glow-ring');
+    expect(ring).toHaveLength(1);
+    expect(Math.round(ring[0][1]), '最後一個動爻（五爻）3.2 秒開始翻、翻 0.45 秒').toBeGreaterThan(3500);
+    expect(Math.round(ring[0][1])).toBeLessThanOrEqual(3650);
+  });
+
+  test('動畫強度「輕量」：解惑不飛數字、卦象卡只淡淡亮一下（結果本身一直看得到）；換命盤工具只淡入；背景星空不閃', async ({ page }) => {
+    await seed(page, [ME], { motion: 'lite' });
+    await recordAnimate(page);
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'lite');
+    expect(await page.evaluate(() => getComputedStyle(document.body, '::after').animationName), '背景星空不閃').toBe('none');
+    await oracle(page, '解惑');
+    const jv = page.locator('#oracle-jiehuo');
+    await jv.locator('.seg label', { hasText: '三個數字' }).click();
+    for (const [i, n] of ['16', '27', '12'].entries()) await jv.getByRole('spinbutton', { name: `第 ${i + 1} 個數字` }).fill(n);
+    await jv.getByRole('button', { name: '起卦' }).click();
+    const card = jv.locator('section.card').filter({ has: page.locator('.hexa-row') });
+    await expect(card.locator('.mh-calc li')).toHaveCount(3);
+    const seen = await page.evaluate(() => window.__animate.map((a) => ({
+      cls: a.cls,
+      props: [...new Set(a.keyframes.flatMap((k) => Object.keys(k)))].filter((k) => !['offset', 'easing', 'composite'].includes(k)).sort(),
+      duration: a.timing.duration,
+    })));
+    expect(seen.filter((a) => a.cls === 'mh-token'), '輕量不飛數字').toEqual([]);
+    expect(seen.filter((a) => a.cls === 'glow-ring'), '只淡淡亮一下、不縮放').toEqual([{ cls: 'glow-ring', props: ['opacity'], duration: 450 }]);
+    // 結果卡本身不動：以前輕量是把整張結果卡從透明淡入，等爻畫完的那一秒整張是空白的
+    expect(seen.filter((a) => /\bcard\b/.test(a.cls))).toEqual([]);
+    await tab(page, 'destiny');
+    await page.locator('#view-destiny #tool-grid .tool-chip', { hasText: '紫微' }).click();
+    await expect.poll(() => page.evaluate(() => window.__animate.filter((a) => a.cls === 'destiny-out').map((a) => [a.keyframes, a.timing.duration]))).toEqual([[[{ opacity: 0 }, { opacity: 1 }], 200]]);
+  });
+
+  test('App 進背景（切到別的 App、鎖螢幕）：一直循環的動畫原地暫停，回來接著播', async ({ page }) => {
+    await seed(page);
+    await page.goto('/');
+    await settled(page, 'today');
+    const loops = () => page.evaluate(() => [...new Set(document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().endTime === Infinity).map((a) => a.playState))]);
+    const background = (hidden) => page.evaluate((v) => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => v });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (v ? 'hidden' : 'visible') });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+    expect(await loops(), '今日頁有一直循環的動畫（背景星空、現在時辰的脈動點）').toEqual(['running']);
+    await background(true);
+    expect(await page.evaluate(() => document.documentElement.hasAttribute('data-hidden'))).toBe(true);
+    expect(await loops(), '進背景：全部暫停').toEqual(['paused']);
+    await background(false);
+    expect(await page.evaluate(() => document.documentElement.hasAttribute('data-hidden'))).toBe(false);
+    expect(await loops(), '回來：接著播').toEqual(['running']);
+  });
+
+  test('回到看過的分頁：卡片直接停在最後一格，不再一張張重新浮上來（第一次打開照常浮上來）', async ({ page }) => {
+    await seed(page);
+    await page.goto('/');
+    await settled(page, 'today');
+    expect(await page.locator('#view-today .rv').count(), '今日第一次打開：卡片一張張浮上來').toBeGreaterThan(3);
+    await tab(page, 'fortune');
+    await settled(page, 'fortune');
+    expect(await page.locator('#view-fortune .rv').count(), '時運第一次打開：卡片一張張浮上來').toBeGreaterThan(3);
+    // 切分頁的當下（同一個工作裡）數還在浮上來的卡：不受機器快慢影響
+    const rising = (view) => page.evaluate((v) => {
+      document.querySelector(`.tabbar [data-view="${v}"]`).click();
+      return document.querySelector(`#view-${v}`).getAnimations({ subtree: true }).filter((a) => a.animationName === 'rise' && a.playState === 'running').length;
+    }, view);
+    expect(await rising('today'), '回到「今日」').toBe(0);
+    await settled(page, 'today');
+    expect(await rising('fortune'), '回到「時運」').toBe(0);
+  });
+
+  test('塔羅儀式：牌挑好、正在翻牌時按 ✕＝收下這幾張（不是不抽），下面的解讀不再從牌背翻一次；連按兩下只開一個儀式；樣式表用到才載入；念出抽到哪幾張', async ({ page }) => {
+    await seed(page);
+    await recordAnimate(page);
+    await recordSpoken(page);
+    await page.goto('/');
+    await oracle(page, '塔羅');
+    const tv = page.locator('#oracle-tarot');
+    expect(await page.locator('link[href*="tarot-ritual.css"]').count(), '儀式的樣式表用到才載入（第一次開 App 不用下載）').toBe(0);
+    await tv.getByRole('button', { name: '洗牌並抽牌' }).dblclick();
+    const rt = page.getByRole('dialog', { name: /抽牌儀式/ });
+    await expect(rt).toBeVisible();
+    await expect(page.locator('.rt'), '連按兩下：只開一個儀式').toHaveCount(1);
+    expect(await page.locator('link[rel="stylesheet"][href*="tarot-ritual.css"]').count()).toBe(1);
+    await expect(page.locator('.rt-fan:not(.shuffling)')).toHaveCount(1, { timeout: 5000 });
+    await rt.getByRole('button', { name: '幫我隨機挑' }).click();
+    await expect(page.locator('.rt-slot .tc')).toHaveCount(3);
+    // 翻牌中：✕ 的說明換成「關閉，看解讀」，按了收下這三張
+    await rt.getByRole('button', { name: '關閉，看解讀' }).click();
+    await expect(page.locator('.rt')).toHaveCount(0);
+    const items = tv.locator('ol.tarot-list > li');
+    await expect(items).toHaveCount(3);
+    // 儀式裡已經一張張翻開看過：下面的牌直接是翻開的
+    expect(await tv.locator('ol.tarot-list').evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.animationName === 'tc-flip' && a.playState === 'running').length)).toBe(0);
+    // 念一次抽到哪幾張（和下面列出來的是同三張）；整張結果卡亮一圈
+    await expect.poll(() => said(page).then((list) => list.length), { message: '只念一次抽到哪幾張' }).toBe(1);
+    const [line] = await said(page);
+    expect(line).toMatch(/^抽好了：[^、]+（[正逆]位）、[^、]+（[正逆]位）、[^、]+（[正逆]位）。解讀在下面。$/);
+    const names = line.replace(/^抽好了：|。解讀在下面。$/g, '').split('、').map((x) => x.replace(/（[正逆]位）$/, ''));
+    for (const [i, name] of names.entries()) await expect(items.nth(i)).toContainText(name);
+    expect(await page.evaluate(() => window.__animate.filter((a) => a.cls === 'glow-ring').length)).toBe(1);
+  });
+
+  test('配對（精準）：兩張星盤的連線圖（最多 10 條，線的兩頭接在有相位的星上，顏色數目和圖說對得上）、捲到才畫；分數環轉完才亮一圈；念出分數', async ({ page }) => {
+    await seed(page, [ME, MOM]);
+    await recordAnimate(page);
+    await recordSpoken(page);
+    await page.goto('/');
+    await oracle(page, '配對');
+    const mv = page.locator('#oracle-match');
+    await mv.locator('.seg label', { hasText: '精準' }).click();
+    await mv.getByRole('button', { name: '開始配對' }).click();
+    const map = mv.locator('.match-result svg.syn-map');
+    await expect(map).toHaveAttribute('role', 'img');
+    const m = (await map.getAttribute('aria-label')).match(/^兩張星盤的連線圖：(\d+) 條主要相位，互相加分 (\d+) 條、容易摩擦 (\d+) 條、有好有壞 (\d+) 條。逐條說明在下面的相位清單。$/);
+    expect(m, '圖說寫出幾條線、各是哪一種').not.toBeNull();
+    const [n, good, hard, mixed] = m.slice(1).map(Number);
+    expect(n).toBeGreaterThan(0);
+    expect(n).toBeLessThanOrEqual(10);
+    expect(good + hard + mixed).toBe(n);
+    await expect(map.locator('line.fam-edge')).toHaveCount(n);
+    await expect(map.locator('line.fam-edge.good')).toHaveCount(good);
+    await expect(map.locator('line.fam-edge.care')).toHaveCount(hard);
+    await expect(map.locator('line.fam-edge.mid')).toHaveCount(mixed);
+    // 線的兩頭都接在「有相位」的星（放大的點）上：左邊是第一位、右邊是第二位
+    const ends = await map.evaluate((svg) => {
+      const big = [...svg.querySelectorAll('circle.fam-dot')].filter((c) => c.getAttribute('r') === '6').map((c) => [Number(c.getAttribute('cx')), Number(c.getAttribute('cy'))]);
+      const on = (x, y) => big.some(([cx, cy]) => Math.abs(cx - x) <= 7 && cy === y);
+      return [...svg.querySelectorAll('line.fam-edge')].map((l) => on(Number(l.getAttribute('x1')), Number(l.getAttribute('y1'))) && on(Number(l.getAttribute('x2')), Number(l.getAttribute('y2'))));
+    });
+    expect(ends).toEqual(Array(n).fill(true));
+    await expect(mv.locator('.match-result .fam-legend span')).toHaveText(['互相加分', '有好有壞', '容易摩擦']);
+    // 圖在畫面下方：捲到才開始畫線
+    await map.scrollIntoViewIfNeeded();
+    await expect(map).not.toHaveClass(/await-view/);
+    // 分數那一塊：分數環轉完（1.3 秒）才亮一圈；念出兩個人的分數
+    const rings = await page.evaluate(() => window.__animate.filter((a) => a.cls === 'glow-ring').map((a) => [a.parent, a.timing.delay]));
+    expect(rings).toEqual([['score-hero', 1300]]);
+    const score = await mv.locator('.match-result .score-ring b').first().textContent();
+    const label = await mv.locator('.match-result .score-ring small').first().textContent();
+    await expect.poll(() => said(page), { message: '念一次兩個人的分數' }).toEqual([`我和媽媽：${score} 分，${label}。`]);
+    // 念完就清掉（短的一句留 7 秒）：不然 VoiceOver 滑到頁尾、換到別的分頁還會念到這一句
+    await expect.poll(() => page.locator('#sr-announce').textContent(), { message: '播報區念完要清空', timeout: 12000 }).toBe('');
+  });
+
+  test('時運：第一次打開卡片一張張浮上來；換期間整頁淡淡換過去，不會每換一次 10 張卡又從頭排隊浮上來', async ({ page }) => {
+    await seed(page);
+    await recordAnimate(page);
+    await page.goto('/');
+    await tab(page, 'fortune');
+    const fv = page.locator('#view-fortune');
+    await expect(fv.locator('.chip-row.yi .chip').first()).toBeVisible();
+    expect(await fv.locator(':scope > .rv').count(), '第一次打開：卡片一張張浮上來').toBeGreaterThan(3);
+    await page.locator('.period-bar label', { hasText: '本週' }).click();
+    await expect(fv.locator(':scope > .rv')).toHaveCount(0);
+    await expect(fv.locator('.chip-row.yi .chip').first()).toBeVisible();
+    expect(await page.evaluate(() => window.__animate.filter((a) => a.id === 'view-fortune').map((a) => [a.keyframes, a.timing.duration]))).toEqual([[[{ opacity: 0.35 }, { opacity: 1 }], 180]]);
+  });
+
+  test('命盤工具格：點哪一顆，新工具的內容就從那顆按鈕的位置長出來（等比例放大加淡入）', async ({ page }) => {
+    await seed(page);
+    await recordAnimate(page);
+    await page.goto('/');
+    await tab(page, 'destiny');
+    const chip = page.locator('#view-destiny #tool-grid .tool-chip', { hasText: '紫微' });
+    await chip.scrollIntoViewIfNeeded();
+    const at = await chip.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2 + scrollX, y: r.top + r.height / 2 + scrollY };
+    });
+    await chip.click();
+    await expect.poll(() => page.evaluate(() => window.__animate.filter((a) => a.cls === 'destiny-out').length)).toBe(1);
+    const grow = await page.evaluate(() => window.__animate.find((a) => a.cls === 'destiny-out'));
+    expect(grow.keyframes.map((k) => [k.transform, k.opacity])).toEqual([['scale(0.88)', 0], ['none', 1]]);
+    expect(grow.timing.duration).toBe(320);
+    // 放大的中心＝剛剛點的那顆按鈕（換成新內容自己的座標）
+    const [ox, oy] = grow.keyframes[0].transformOrigin.match(/-?\d+/g).map(Number);
+    expect(Math.abs(ox - (at.x - grow.box.x)), '橫的位置').toBeLessThanOrEqual(2);
+    expect(Math.abs(oy - (at.y - grow.box.y)), '直的位置').toBeLessThanOrEqual(2);
+    expect(grow.keyframes[1].transformOrigin).toBe(grow.keyframes[0].transformOrigin);
+  });
 });
 
 test.describe('動畫開啟時、沒有離線快取', () => {
@@ -1646,6 +1967,27 @@ test.describe('動畫開啟時、沒有離線快取', () => {
     expect(await page.evaluate(() => getComputedStyle(document.querySelector('.lr-machine')).position)).toBe('relative');
     // 故意讓樣式表下載失敗：瀏覽器主控台會記一筆「Failed to load resource」，只放過這一個檔案，其他錯誤照樣算
     errors = errors.filter((e) => !/Failed to load resource.*lotto-ritual\.css/.test(e));
+  });
+
+  test('第一次打開的分頁：程式還在下載時先畫出骨架（讀螢幕軟體念「載入中…」），下載好換成內容', async ({ page }) => {
+    await seed(page);
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    // 網路慢：時運分頁的程式先卡住，看骨架；放行後換成內容
+    await page.route('**/js/views/fortune.js', async (r) => {
+      await gate;
+      await r.continue();
+    });
+    await page.goto('/');
+    await tab(page, 'fortune');
+    const fv = page.locator('#view-fortune');
+    await expect(fv).toHaveAttribute('aria-busy', 'true');
+    await expect(fv.locator('.skeleton').first()).toBeVisible();
+    await expect(fv.locator('p.visually-hidden')).toHaveText('載入中…');
+    release();
+    await expect(fv.locator('.sign-btn.selected')).toBeVisible();
+    await expect(fv.locator('.skeleton')).toHaveCount(0);
+    expect(await fv.evaluate((el) => el.hasAttribute('aria-busy'))).toBe(false);
   });
 });
 

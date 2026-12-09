@@ -13,7 +13,7 @@ import { mountToday } from './views/today.js';
 import { startUpdateWatcher, watchControllerChange } from './ui/update.js';
 import { failureText, staleKind } from './ui/stale-module.js';
 import { APP_VER } from './version.js';
-import { enterView, applyMotion } from './ui/motion.js';
+import { enterView, applyMotion, settle } from './ui/motion.js';
 import { zoneToday, DEFAULT_TZ } from './core/tz.js';
 import { applyHourGuess } from './core/hour-windows.js';
 import { watchGlossary } from './ui/glossary-ui.js';
@@ -31,6 +31,8 @@ const viewApis = {};
 
 let state = store.loadAll();
 applyMotion(state.settings.motion);
+// App 進背景（切到別的 App、鎖螢幕）：CSS 動畫全部原地暫停（星空閃爍、脈動點、儀式），回來接著播（app.css 的 data-hidden）
+document.addEventListener('visibilitychange', () => document.documentElement.toggleAttribute('data-hidden', document.hidden));
 const natalCache = new Map();
 const profileListeners = [];
 // 目前顯示的分頁（頁首的切換人、go() 都要看；放在最前面，載入時就呼叫也不會碰到還沒宣告的 let）
@@ -135,21 +137,25 @@ function commit(kind) {
 
 // ── 分頁
 const mounted = new Set();
+const seenViews = new Set();
 async function ensureMounted(view) {
   if (mounted.has(view)) return viewApis[view];
   mounted.add(view);
   const el = $(`#view-${view}`);
   if (LAZY[view]) {
-    clear(el);
-    const loading = document.createElement('p');
-    loading.className = 'muted center';
-    loading.textContent = '載入中…';
-    el.append(loading);
+    // 骨架（卡片形狀＋閃光）代替一行「載入中…」：版面先出來，載好換成真的卡片時不會從一行字跳成一整頁。
+    // 讀螢幕軟體念的還是「載入中…」（藏起來的字），分頁標成忙碌中
+    el.setAttribute('aria-busy', 'true');
+    fill(el, h('p', { class: 'visually-hidden', text: '載入中…' }),
+      h('section', { class: 'card', 'aria-hidden': 'true' }, h('div', { class: 'skeleton', style: { height: '96px' } }), h('div', { class: 'skeleton', style: { width: '60%' } })),
+      h('section', { class: 'card', 'aria-hidden': 'true' }, h('div', { class: 'skeleton', style: { height: '64px' } })));
     try {
       const mount = await LAZY[view]();
       clear(el);
+      el.removeAttribute('aria-busy');
       viewApis[view] = mount(el, ctx) || {};
     } catch (err) {
+      el.removeAttribute('aria-busy');
       mounted.delete(view);
       // 新舊版檔案混在一起（換版到一半）：先自動重新載入一次；真的下載不到才請人檢查網路
       const text = failureText(err, '載入失敗，請確認網路後重新開啟 App。');
@@ -177,7 +183,14 @@ async function go(view, opts) {
   paintWho();
   save('view', view);
   window.scrollTo(0, 0);
-  if (changed) enterView($(`#view-${view}`));
+  if (changed) {
+    const el = $(`#view-${view}`);
+    enterView(el);
+    // 回到看過的分頁：分頁從 hidden 回來，瀏覽器會把每張卡的進場動畫從頭再播，等於每切一次分頁整頁卡片重新浮上來。
+    // 只留分頁自己的滑入，卡片直接停在最後一格（第一次打開還是照常一張張浮上來）
+    if (seenViews.has(view)) settle(el);
+    seenViews.add(view);
+  }
   const api = await ensureMounted(view);
   if (opts && api && api.open) api.open(opts);
 }

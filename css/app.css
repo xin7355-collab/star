@@ -883,19 +883,7 @@ ol.plan li { padding: 5px 0; animation: rise 0.45s var(--ease-out) both; animati
 .qm-detail h3 .badge { vertical-align: middle; }
 .qm-edge { margin: 6px 0; }
 .qm-edge .btn { margin-top: 4px; }
-.hexa-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 10px 0; }
-.hexa-arrow { font-size: 22px; color: var(--gold); }
-.hexa-box { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
-.hexa-box b { font-size: 16px; }
-.hexa-box small { font-size: 12px; }
-.hexa { display: flex; flex-direction: column; gap: 7px; width: 96px; }
-.yao { display: flex; gap: 12px; height: 11px; transform-origin: center; animation: yao-in 0.5s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 90ms); }
-.yao i { flex: 1; border-radius: 3px; background: var(--text); }
-.yao.moving i { background: var(--gold); }
-@keyframes yao-in { from { transform: scaleX(0); opacity: 0; } to { transform: none; opacity: 1; } }
-.verdict { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none; width: 92px; height: 92px; border: 3px solid currentColor; border-radius: 50%; animation: rise 0.5s var(--ease-spring) both; }
-.verdict b { font-size: 26px; line-height: 1; color: var(--text); }
-.verdict small { margin-top: 4px; font-size: 12px; color: var(--muted); }
+/* 解惑結果的卦象、吉凶圓章在 css/jiehuo.css（起卦時才載入） */
 /* 羅盤：轉盤從 -100° 轉進來定位，八個方位的吉凶扇形依序亮起，最後指南針擺動幾下停在正北 */
 .luopan { display: block; width: 100%; max-width: 300px; height: auto; margin: 6px auto 4px; overflow: visible; }
 .lp-dial { transform-box: view-box; transform-origin: 50% 50%; animation: lp-turn 1.2s var(--ease-out) both; }
@@ -956,17 +944,6 @@ ol.plan li { padding: 5px 0; animation: rise 0.45s var(--ease-out) both; animati
 @keyframes ld-spin { to { transform: rotate(360deg); } }
 .ld-core { fill: none; stroke: var(--gold); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: pulse 1.6s ease-in-out infinite; }
 
-/* 解惑：變卦裡變的那一爻，先顯示原本的樣子，翻過去變成新的爻 */
-.yao.flip { position: relative; }
-.yao.flip > span { position: absolute; inset: 0; display: flex; gap: 12px; transform-origin: center; }
-.yao.flip > span i { flex: 1; border-radius: 3px; background: var(--gold); }
-.yao-from { animation: yao-out 0.45s ease-in both; animation-delay: 1s; }
-.yao-to { animation: yao-in-flip 0.45s var(--ease-out) both; animation-delay: 1.45s; }
-@keyframes yao-out { from { transform: none; opacity: 1; } to { transform: scaleY(0); opacity: 0; } }
-@keyframes yao-in-flip { from { transform: scaleY(0); opacity: 0; } to { transform: none; opacity: 1; } }
-.yao.moving i { animation: yao-glow 1.2s ease-in-out 2 both; animation-delay: 0.8s; }
-@keyframes yao-glow { 50% { opacity: 0.4; } }
-
 /* 家人關係圖：連線用 pathLength=1 從中心畫出去，節點依序彈出；減少動態效果時（檔尾全關動畫）直接顯示畫好的圖 */
 .fam-map { display: block; width: 100%; max-width: 360px; height: auto; margin: 4px auto 0; overflow: visible; }
 .fam-orbit { fill: none; stroke: var(--hairline); stroke-width: 1; stroke-dasharray: 2 6; }
@@ -1005,12 +982,6 @@ ol.plan li { padding: 5px 0; animation: rise 0.45s var(--ease-out) both; animati
 .fix-alt { display: block; margin-top: 4px; font-size: 14px; color: var(--muted); }
 .fix-alt b { color: var(--gold); font-weight: 700; }
 .fix-checks { margin: 4px 0 8px; }
-/* 六爻排盤表：五欄在 320px 寬也要放得下，所以字小一號、爻用短線條 */
-table.liuyao { font-size: 13px; }
-/* 窄螢幕時「官鬼 辰土」在空格處換行，不要把整張表撐出卡片 */
-table.liuyao th, table.liuyao td { padding: 7px 2px; text-align: center; white-space: normal; word-break: keep-all; }
-table.liuyao tr.yong td { background: var(--accent-soft); font-weight: 700; }
-table.liuyao tr.yong td:first-child { box-shadow: inset 3px 0 0 var(--gold); }
 .ly-line { display: inline-flex; gap: 5px; width: 30px; height: 9px; vertical-align: middle; }
 .ly-line i { flex: 1; border-radius: 2px; background: var(--text); }
 .ly-line.moving i { background: var(--gold); }
@@ -1268,39 +1239,8 @@ path.palm-line.pl-life, path.palm-line.pl-head, path.palm-line.pl-heart, path.pa
 
 /* 擲銅錢的龜殼（全畫面、俯瞰）在 css/coin-shell.css：打開龜殼時才載入（js/ui/coin-shell.js），第一次開 App 不用下載 */
 
-/* 抽牌儀式（全螢幕）：洗牌 → 扇形攤開 → 挑牌 → 翻牌 */
-.rt { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: calc(12px + var(--safe-t)) 16px 0; overflow: hidden; color: var(--text); background: radial-gradient(ellipse at 50% 30%, var(--rt-bg-1) 0%, var(--rt-bg-2) 55%, var(--bg) 100%); animation: fade 0.25s ease-out both; }
-.rt.closing { animation: rt-out 0.22s ease-in both; }
+/* 抽牌儀式（全螢幕）在 css/tarot-ritual.css：打開儀式時才載入。關掉時的淡出（rt-out）三個全畫面儀式共用，留在這裡 */
 @keyframes rt-out { to { opacity: 0; } }
-.rt-top { width: 100%; max-width: 520px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.rt-top b { font-size: 17px; }
-.rt-count { color: var(--gold-2); font-size: 14px; margin-left: 6px; }
-.rt-close { min-width: 44px; min-height: 44px; font-size: 20px; color: var(--muted); }
-.rt-hint { margin: 0; max-width: 520px; text-align: center; font-size: 14px; color: var(--muted); min-height: 2.6em; }
-.rt-slots { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; max-width: 520px; }
-.rt-slot { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 60px; font-size: 11px; color: var(--muted); text-align: center; line-height: 1.25; }
-.rt-slots.two-rows .rt-slot { width: 54px; }
-.rt-slot-card { width: 100%; aspect-ratio: 3 / 5; border-radius: 7px; border: 1px dashed var(--hairline-strong); }
-.rt-slot-card.filled { border: 0; animation: rt-land 0.35s var(--ease-spring) both; }
-.rt-slot-card .ta-back { border-radius: 7px; }
-.rt-slot-card .tc { width: 100%; height: 100%; }
-@keyframes rt-land { from { transform: translateY(40px) scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
-.rt-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.rt-fan { position: relative; flex: 1; width: 100%; min-height: 220px; touch-action: none; }
-.rt-card { position: absolute; left: calc(50% - 23px); bottom: -46px; width: 46px; height: 77px; transform-origin: 50% 100%; transform: rotate(var(--t)) translateY(calc(-1 * var(--r))); transition: transform 0.5s var(--ease-out), opacity 0.3s; transition-delay: calc(var(--k, 0) * 5ms); }
-.rt-card .ta-back { border-radius: 5px; box-shadow: 0 3px 8px var(--shadow); }
-.rt-fan.shuffling .rt-card { transform: translateY(-46vh); transition-delay: 0s; }
-.rt-fan.shuffling .rt-card:nth-child(-n+8) { animation: rt-riffle 0.5s ease-in-out 3 alternate; }
-.rt-fan.shuffling .rt-card:nth-child(odd) { --dir: -1; }
-.rt-fan.shuffling .rt-card:nth-child(even) { --dir: 1; }
-@keyframes rt-riffle { from { transform: translateY(-46vh); } to { transform: translateY(-46vh) translateX(calc(var(--dir, 1) * 34px)) rotate(calc(var(--dir, 1) * 9deg)); } }
-.rt-card.hover { transform: rotate(var(--t)) translateY(calc(-1 * var(--r) - 22px)); transition-duration: 0.15s; transition-delay: 0s; z-index: 2; }
-.rt-card.taken { opacity: 0; transform: rotate(var(--t)) translateY(calc(-1 * var(--r) - 90px)) scale(1.15); transition-delay: 0s; pointer-events: none; }
-.rt-fan.gone .rt-card { opacity: 0; transform: rotate(var(--t)) translateY(calc(-1 * var(--r) + 140px)); }
-.rt-ring { position: absolute; left: -4px; top: -4px; width: calc(100% + 8px); height: calc(100% + 8px); overflow: visible; pointer-events: none; }
-.rt-ring rect { fill: none; stroke: var(--gold-2); stroke-width: 3; stroke-dasharray: 1; stroke-dashoffset: 1; animation: rt-charge 0.6s linear forwards; }
-@keyframes rt-charge { to { stroke-dashoffset: 0; } }
-.rt-done { margin-top: 4px; }
 
 /* ── 瑪雅曆：圖騰方塊、調性的瑪雅數字、五大神諭十字、260 格卓爾金曆 */
 .mg-tile { width: 100%; height: auto; display: block; overflow: visible; }
@@ -1366,7 +1306,7 @@ path.palm-line.pl-life, path.palm-line.pl-head, path.palm-line.pl-heart, path.pa
 .tz-cell.ws { opacity: 0.85; }
 @keyframes tz-in { from { opacity: 0; } }
 .tz-me { fill: none; stroke: var(--gold); stroke-width: 2; transform-box: fill-box; transform-origin: center; animation: tz-pulse 1.6s ease-in-out 3; animation-delay: 1.2s; }
-@keyframes tz-pulse { 50% { stroke-width: 3.2; } }
+@keyframes tz-pulse { 50% { transform: scale(1.22); opacity: 0.55; } }
 .tz-today { fill: none; stroke: var(--text); stroke-width: 1.2; stroke-dasharray: 2 1.6; }
 .tz-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; color: var(--muted); }
 .tz-legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; vertical-align: -1px; }
@@ -1384,9 +1324,20 @@ path.palm-line.pl-life, path.palm-line.pl-head, path.palm-line.pl-heart, path.pa
 .tone-list .mg-tone { flex: 0 0 56px; width: 56px; margin-top: 4px; }
 
 /* 動畫強度：輕量＝拿掉儀式與特效、翻牌變快；關閉＝和系統「減少動態效果」一樣直接顯示結果 */
-:root[data-motion="lite"] .tc-dust, :root[data-motion="lite"] .tc-sheen, :root[data-motion="lite"] .palm-end { display: none; }
+:root[data-motion="lite"] .tc-dust, :root[data-motion="lite"] .tc-sheen { display: none; }
+/* 掌紋線尾的圓點是內容（線在哪裡結束），輕量只拿掉彈出來的動畫，不能整個藏掉 */
+:root[data-motion="lite"] .palm-end { animation: none; opacity: 1; }
+/* 輕量也停掉一直在動的裝飾（背景星光閃爍、現在時辰的脈動點、描線下一步的光圈）：省電，東西都還在原位；
+   載入中的轉圈和骨架閃光留著，那是在告訴你還在算 */
+:root[data-motion="lite"] body::after, :root[data-motion="lite"] .hour.now::after, :root[data-motion="lite"] .guide-ring { animation: none; }
+:root[data-motion="lite"] body::after { opacity: 0.65; }
 :root[data-motion="lite"] .tc-inner { animation-duration: 0.45s; animation-delay: calc(var(--i, 0) * 110ms); }
 :root[data-motion="lite"] ol.tarot-list li, :root[data-motion="lite"] .rv { animation-duration: 0.25s !important; animation-delay: 0s !important; }
+/* 結果揭曉的金色描邊＋光暈（js/ui/reveal.js 放上去，亮一下就拿掉） */
+.glow-ring { position: absolute; inset: 0; border-radius: inherit; border: 1.5px solid var(--gold); box-shadow: 0 0 22px var(--accent-ring), inset 0 0 14px var(--accent-ring); pointer-events: none; }
+.balls > .glow-ring { inset: -6px; border-radius: 28px; }
+/* App 進背景：所有 CSS 動畫原地暫停，回來接著播（app.js 在 visibilitychange 時設 data-hidden） */
+:root[data-hidden] *, :root[data-hidden] *::before, :root[data-hidden] *::after { animation-play-state: paused !important; }
 :root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after {
   animation-duration: 0.01ms !important;
   animation-delay: 0ms !important;
@@ -1432,25 +1383,7 @@ details.ics .checks { display: grid; }
 .cp-key.good b { background: var(--good-bg); border: 1px solid var(--good); }
 .cp-key.bad b { background: var(--danger-bg); border: 1px solid var(--poor); }
 
-/* AR 星空：全螢幕、永遠是夜空的深色（和淺色主題無關）；在面板（50）之上、提示訊息（60）之下 */
-.ar { position: fixed; inset: 0; z-index: 55; background: var(--ar-sky); color: var(--ar-text); overflow: hidden; touch-action: none; overscroll-behavior: contain; }
-body.ar-open { overflow: hidden; }
-.ar-cam, .ar-sky { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ar-cam { object-fit: cover; }
-.ar-cross { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border: 2px solid var(--ar-cross); border-radius: 50%; pointer-events: none; }
-.ar-top { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; }
-.ar-top-right { display: flex; gap: 8px; }
-.ar-btn { min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--ar-btn-line); background: var(--ar-btn-bg); color: var(--ar-text); font: inherit; font-size: 15px; }
-.ar-btn[aria-pressed="true"] { border-color: var(--ar-gold); color: var(--ar-gold); }
-.ar-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 28px 16px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(var(--ar-panel-clear), var(--ar-panel) 28%); }
-.ar-info { min-height: 3.2em; font-size: 16px; line-height: 1.5; }
-.ar-info b { display: block; color: var(--ar-gold); font-size: 18px; }
-.ar-status { margin: 4px 0; font-size: 13px; color: var(--ar-muted); }
-.ar-status .link { color: var(--ar-gold); min-height: 44px; }
-.ar-list { font-size: 14px; }
-.ar-list summary { min-height: 44px; display: flex; align-items: center; color: var(--ar-gold); cursor: pointer; }
-.ar-list-items { max-height: 28vh; overflow: auto; margin: 0; padding-left: 18px; }
-.ar-mine { color: var(--ar-gold); }
+/* AR 星空（全螢幕）在 css/ar-sky.css：打開 AR 時才載入（js/ui/ar-sky.js），第一次開 App 不用下載 */
 
 /* 掌紋：自動找三個位置（按鈕和說明在同一塊，下載進度接在按鈕下面） */
 .palm-auto { margin-top: 8px; }

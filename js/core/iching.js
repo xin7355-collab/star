@@ -136,6 +136,9 @@ export function castHexagram(upperNum, lowerNum, moving, monthZhi = '') {
   };
 }
 
+// 梅花三種起法（時間、數字、外應）都回傳 calc：上卦、下卦、動爻各是哪個數除出來的（除 8、除 6 前的數）。
+// 畫面拿它畫「怎麼算出這一卦」的三格算式，數字再飛進本卦的位置；算式和真正排卦用的是同一組數，不會對不起來。
+
 /**
  * 時間起卦：用起卦當下的農曆年支、月、日、時支。
  * 23 點起算隔天（晚子時）：和八字的預設、六爻的日辰同一套。以前梅花用當天的農曆日、六爻已換到隔天，
@@ -154,6 +157,7 @@ export function castByTime({ y, m, d, h, mi = 0 }) {
     ok: true,
     method: 'time',
     basis: `農曆${dayLunar.getYearZhi()}年（${yearNum}）${monthNum}月${dayNum}日${lunar.getTimeZhi()}時（${hourNum}）${h === 23 ? '，23 點後的子時算隔天' : ''}`,
+    calc: { upper, lower, moving: lower },
     ...castHexagram(mod(upper, 8), mod(lower, 8), mod(lower, 6), lunar.getMonthZhiExact()),
   };
 }
@@ -166,7 +170,7 @@ export function castByNumbers(a, b, c, when = null) {
   const nums = [a, b, c].map((n) => Math.trunc(Number(n)));
   if (nums.some((n) => !Number.isFinite(n) || n < 1 || n > 9999)) return { ok: false, error: '請輸入三個 1～9999 的整數。' };
   const monthZhi = when ? Solar.fromYmdHms(when.y, when.m, when.d, when.h || 0, when.mi || 0, 0).getLunar().getMonthZhiExact() : '';
-  return { ok: true, method: 'numbers', basis: `數字 ${nums.join('、')}`, ...castHexagram(mod(nums[0], 8), mod(nums[1], 8), mod(nums[2], 6), monthZhi) };
+  return { ok: true, method: 'numbers', basis: `數字 ${nums.join('、')}`, calc: { upper: nums[0], lower: nums[1], moving: nums[2] }, ...castHexagram(mod(nums[0], 8), mod(nums[1], 8), mod(nums[2], 6), monthZhi) };
 }
 
 // ── 外應起卦 ──────────────────────────────────────────────
@@ -247,7 +251,7 @@ export function castByOmen(spec, when) {
   const hourZhi = lunar.getTimeZhi();
   const H = ZHI.indexOf(hourZhi) + 1;
   const hourText = `${hourZhi}時（${H}）`;
-  const done = (upper, lower, moving, basis, omen) => ({ ok: true, method: 'omen', basis, omen, ...castHexagram(mod(upper, 8), mod(lower, 8), mod(moving, 6), lunar.getMonthZhiExact()) });
+  const done = (upper, lower, moving, basis, omen) => ({ ok: true, method: 'omen', basis, omen, calc: { upper, lower, moving }, ...castHexagram(mod(upper, 8), mod(lower, 8), mod(moving, 6), lunar.getMonthZhiExact()) });
   const kind = spec && spec.kind;
   // label 是卡片標題下的短句（320 寬放不下整條算式），完整算式在 basis
   if (kind === 'count') {

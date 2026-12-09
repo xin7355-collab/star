@@ -1,0 +1,33 @@
+/* 抽牌儀式（全螢幕）：洗牌 → 扇形攤開 → 挑牌 → 翻牌。打開儀式時才載入（js/ui/tarot-ritual.js 的 tarotRitualReady 先載好再打開），
+   第一次開 App 不用下載。只動 transform／opacity／stroke-dashoffset。用到的 fade、rt-out 動畫定義在 app.css（一直都在）。 */
+.rt { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: calc(12px + var(--safe-t)) 16px 0; overflow: hidden; color: var(--text); background: radial-gradient(ellipse at 50% 30%, var(--rt-bg-1) 0%, var(--rt-bg-2) 55%, var(--bg) 100%); animation: fade 0.25s ease-out both; }
+.rt.closing { animation: rt-out 0.22s ease-in both; }
+.rt-top { width: 100%; max-width: 520px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rt-top b { font-size: 17px; }
+.rt-count { color: var(--gold-2); font-size: 14px; margin-left: 6px; }
+.rt-close { min-width: 44px; min-height: 44px; font-size: 20px; color: var(--muted); }
+.rt-hint { margin: 0; max-width: 520px; text-align: center; font-size: 14px; color: var(--muted); min-height: 2.6em; }
+.rt-slots { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; max-width: 520px; }
+.rt-slot { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 60px; font-size: 11px; color: var(--muted); text-align: center; line-height: 1.25; }
+.rt-slots.two-rows .rt-slot { width: 54px; }
+.rt-slot-card { width: 100%; aspect-ratio: 3 / 5; border-radius: 7px; border: 1px dashed var(--hairline-strong); }
+.rt-slot-card.filled { border: 0; animation: rt-land 0.35s var(--ease-spring) both; }
+.rt-slot-card .ta-back { border-radius: 7px; }
+.rt-slot-card .tc { width: 100%; height: 100%; }
+@keyframes rt-land { from { transform: translateY(40px) scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+.rt-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.rt-fan { position: relative; flex: 1; width: 100%; min-height: 220px; touch-action: none; }
+.rt-card { position: absolute; left: calc(50% - 23px); bottom: -46px; width: 46px; height: 77px; transform-origin: 50% 100%; transform: rotate(var(--t)) translateY(calc(-1 * var(--r))); transition: transform 0.5s var(--ease-out), opacity 0.3s; transition-delay: calc(var(--k, 0) * 5ms); }
+.rt-card .ta-back { border-radius: 5px; box-shadow: 0 3px 8px var(--shadow); }
+.rt-fan.shuffling .rt-card { transform: translateY(-46vh); transition-delay: 0s; }
+.rt-fan.shuffling .rt-card:nth-child(-n+8) { animation: rt-riffle 0.5s ease-in-out 3 alternate; }
+.rt-fan.shuffling .rt-card:nth-child(odd) { --dir: -1; }
+.rt-fan.shuffling .rt-card:nth-child(even) { --dir: 1; }
+@keyframes rt-riffle { from { transform: translateY(-46vh); } to { transform: translateY(-46vh) translateX(calc(var(--dir, 1) * 34px)) rotate(calc(var(--dir, 1) * 9deg)); } }
+.rt-card.hover { transform: rotate(var(--t)) translateY(calc(-1 * var(--r) - 22px)); transition-duration: 0.15s; transition-delay: 0s; z-index: 2; }
+.rt-card.taken { opacity: 0; transform: rotate(var(--t)) translateY(calc(-1 * var(--r) - 90px)) scale(1.15); transition-delay: 0s; pointer-events: none; }
+.rt-fan.gone .rt-card { opacity: 0; transform: rotate(var(--t)) translateY(calc(-1 * var(--r) + 140px)); }
+.rt-ring { position: absolute; left: -4px; top: -4px; width: calc(100% + 8px); height: calc(100% + 8px); overflow: visible; pointer-events: none; }
+.rt-ring rect { fill: none; stroke: var(--gold-2); stroke-width: 3; stroke-dasharray: 1; stroke-dashoffset: 1; animation: rt-charge 0.6s linear forwards; }
+@keyframes rt-charge { to { stroke-dashoffset: 0; } }
+.rt-done { margin-top: 4px; }

@@ -9,11 +9,18 @@ import { skyNow, enu, rotationMatrix, lookMatrix, cameraDirection, iosOffset, pr
 import { smooth, turn, dirOf } from '../core/compass.js';
 import { SIGNS } from '../core/zodiac.js';
 import { AR_SKY as C } from './palette.js';
+import { loadStyle } from './lazy-style.js';
+import { pauseWhenHidden } from './motion.js';
 
 const RAD = Math.PI / 180;
 const VFOV = 66; // 直拿手機時畫面上下的視角（度），接近手機主鏡頭直拍的視角
 const BRIGHT = ['Sun', 'Moon', 'Venus', 'Jupiter', 'Mars', 'Saturn']; // 肉眼看得到、可以拿來校正方向
 const SIZE = { Sun: 15, Moon: 13, Venus: 7, Jupiter: 7, Mars: 6, Saturn: 6, Mercury: 5, Uranus: 4.5, Neptune: 4.5 };
+
+/** 打開 AR 前先載好樣式表（css/ar-sky.css）：第一次開 App 不用下載；載不到就 reject，不打開沒有樣式的全畫面 */
+export function arSkyReady() {
+  return loadStyle(new URL('../../css/ar-sky.css', import.meta.url));
+}
 
 /**
  * 打開 AR 星空（全螢幕）。要先在點擊當下呼叫 askOrientation（iPhone），拿到結果再呼叫這裡。
@@ -375,9 +382,22 @@ export function openArSky({ natalSign = null, orientation = 'granted', toast = (
   function onKey(e) {
     if (e.key === 'Escape') close();
   }
+  // 切到別的 App、鎖螢幕：相機一定關掉（隱私、省電；放著不管 iPhone 有時回來時鏡頭還開著卻是黑畫面）。
+  // 回來不自動重開：重開可能再跳一次權限詢問，使用者會以為 App 又在要相機。只提醒要的話再按一次。
+  const unwatchHidden = pauseWhenHidden((hidden) => {
+    if (!hidden) {
+      dirty = true;
+      return;
+    }
+    if (stream) {
+      stopCamera();
+      status.textContent = '剛剛切到別的地方，相機已經自動關掉；要看實景再按「開相機」。';
+    }
+  });
   function close() {
     cancelAnimationFrame(raf);
     clearTimeout(waitTimer);
+    unwatchHidden();
     window.removeEventListener('deviceorientationabsolute', onOri);
     window.removeEventListener('deviceorientation', onOri);
     window.removeEventListener('resize', resize);

@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Solar } from '../vendor/lunar.js';
-import { castByOmen, castHexagram, castByNumbers, timingOf, OMEN_PEOPLE, OMEN_ANIMALS, OMEN_DIRECTIONS, OMEN_POSTURES } from '../js/core/iching.js';
+import { castByOmen, castHexagram, castByNumbers, castByTime, timingOf, OMEN_PEOPLE, OMEN_ANIMALS, OMEN_DIRECTIONS, OMEN_POSTURES } from '../js/core/iching.js';
 
 const at = (h, d = 6) => ({ y: 2026, m: 12, d, h, mi: 0 });
 const MAO = at(6);
@@ -145,4 +145,35 @@ test('卦氣日子：30 天內依序找日支相符的前 3 天，今天、明�
     if (['巳', '午'].includes(s.getLunar().getDayZhi())) want.push(s.toYmd());
   }
   assert.deepEqual(timingOf(castHexagram(3, 8, 4), at(10)).good.days.map((x) => x.ymd), want);
+});
+
+// 畫面上的「怎麼算出這一卦」三格算式（數字飛進本卦位置的動畫）讀 calc：上卦、下卦、動爻除 8、除 6 前的數。
+// 除得盡取 8（上下卦）、取 6（動爻），和排卦用的是同一組數。
+test('calc：三種梅花起法都附上卦、下卦、動爻除之前的數，除完正好是排出來的卦和動爻', () => {
+  const m8 = (n) => n % 8 || 8;
+  const m6 = (n) => n % 6 || 6;
+  const casts = [
+    castByNumbers(16, 27, 12), // 16、12 都除得盡：上卦取 8（坤）、動爻取 6（上爻）
+    castByNumbers(3, 5, 4),
+    castByTime({ y: 2026, m: 12, d: 9, h: 16 }),
+    castByTime({ y: 2026, m: 11, d: 24, h: 23, mi: 30 }), // 晚子時算隔天
+    castByOmen({ kind: 'count', n: 13 }, at(6)),
+    castByOmen({ kind: 'sound', n: 1, n2: 5 }, at(18)),
+    castByOmen({ kind: 'sound', n: 7 }, at(12)),
+    castByOmen({ kind: 'person', who: OMEN_PEOPLE[0].id, dir: OMEN_DIRECTIONS[3].id }, at(6)),
+    castByOmen({ kind: 'animal', who: OMEN_ANIMALS[2].id, dir: OMEN_DIRECTIONS[6].id }, at(18)),
+  ];
+  for (const c of casts) {
+    assert.equal(c.ok, true);
+    const { upper, lower, moving } = c.calc;
+    for (const n of [upper, lower, moving]) assert.ok(Number.isInteger(n) && n >= 1, `${c.basis}：${n} 要是正整數`);
+    assert.equal(m8(upper), c.base.upper.num, `${c.basis}：上卦`);
+    assert.equal(m8(lower), c.base.lower.num, `${c.basis}：下卦`);
+    assert.equal(m6(moving), c.moving, `${c.basis}：動爻`);
+  }
+  assert.deepEqual(casts[0].calc, { upper: 16, lower: 27, moving: 12 });
+  assert.equal(casts[0].base.upper.name, '坤');
+  assert.equal(casts[0].moving, 6);
+  // 數量起卦：看到幾個作上卦、時數作下卦、兩個加起來取動爻（卯時 4）
+  assert.deepEqual(casts[4].calc, { upper: 13, lower: 4, moving: 17 });
 });

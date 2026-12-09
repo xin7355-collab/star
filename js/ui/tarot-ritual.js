@@ -3,9 +3,13 @@
 // 挑牌方式：點一下就抽；或手指在扇形上滑過，停在同一張 0.6 秒、金邊畫滿就抽出（金邊用 SVG 線條的
 // stroke-dashoffset，不動 box-shadow）。隨時可以「幫我隨機挑」或「跳過儀式」，也能關掉不抽。
 // 動畫只動 transform、opacity、stroke-dashoffset；動畫強度不是「完整」或系統要求減少動態時，畫面根本不會進來。
+// 開關共用 ritual-layer.js：背後的頁面 inert（Tab、讀螢幕軟體不會跑到後面去）、Esc 關。
+// 牌都挑好之後按 ✕ 或 Esc＝收下這幾張去看解讀（翻牌翻到一半關掉，不能把已經抽到的牌丟掉）。
 
 import { h, s, fill } from './dom.js';
 import { cardBack, tarotCard } from './tarot-art.js';
+import { openLayer } from './ritual-layer.js';
+import { loadStyle } from './lazy-style.js';
 
 const DWELL_MS = 600;
 const CARD_W = 46;
@@ -23,9 +27,14 @@ function randomPicks(n, size, taken = []) {
   return out;
 }
 
+/** 打開儀式前先載好樣式表（css/tarot-ritual.css）：第一次開 App 不用下載；載不到就 reject，呼叫的地方改成直接抽 */
+export function tarotRitualReady() {
+  return loadStyle(new URL('../../css/tarot-ritual.css', import.meta.url));
+}
+
 /**
  * @param {{title:string, positions:string[], size?:number, reveal:(fanIndex:number)=>{face:object, reversed:boolean}, backImage?:string}} opts
- * @returns {Promise<number[]|null>} 挑到的扇形位置（依牌位順序）；關掉不抽回傳 null
+ * @returns {Promise<number[]|null>} 挑到的扇形位置（依牌位順序）；還沒挑完就關掉＝不抽，回傳 null
  */
 export function runRitual({ title, positions, size = 78, reveal, backImage = null }) {
   const n = positions.length;
@@ -41,7 +50,7 @@ export function runRitual({ title, positions, size = 78, reveal, backImage = nul
   const fan = h('div', { class: 'rt-fan shuffling', 'aria-hidden': 'true' });
   const randomBtn = h('button', { type: 'button', class: 'btn small', text: '幫我隨機挑', onclick: () => pickMany(randomPicks(n - picks.length, size, picks)) });
   const skipBtn = h('button', { type: 'button', class: 'btn small ghost', text: '跳過儀式', onclick: () => { pickMany(randomPicks(n - picks.length, size, picks), true); } });
-  const closeBtn = h('button', { type: 'button', class: 'link rt-close', 'aria-label': '關閉，不抽牌', text: '✕', onclick: () => finish(null) });
+  const closeBtn = h('button', { type: 'button', class: 'link rt-close', 'aria-label': '關閉，不抽牌', text: '✕', onclick: () => leave() });
   const doneBtn = h('button', { type: 'button', class: 'btn primary rt-done', text: '看完整解讀', hidden: true, onclick: () => finish(picks.slice()) });
   const overlay = h('div', { class: 'rt', role: 'dialog', 'aria-modal': 'true', 'aria-label': `抽牌儀式：${title}` },
     h('div', { class: 'rt-top' }, h('div', {}, h('b', { text: title }), ' ', counter), closeBtn),
@@ -122,6 +131,7 @@ export function runRitual({ title, positions, size = 78, reveal, backImage = nul
   }
 
   function startReveal() {
+    closeBtn.setAttribute('aria-label', '關閉，看解讀');
     fan.classList.add('gone');
     randomBtn.hidden = true;
     skipBtn.hidden = true;
@@ -133,30 +143,31 @@ export function runRitual({ title, positions, size = 78, reveal, backImage = nul
       card.style.setProperty('--i', String(i));
       fill(slot, card);
     });
-    setTimeout(() => {
+    // 等最後一張真的翻完才出現「看完整解讀」：每張隔多久翻只寫在 CSS（app.css 的 .tc-inner）一個地方，這裡不另外抄一份，
+    // 改了 CSS 也不會按鈕先跑出來、牌還在翻。翻牌動畫被取消（關掉儀式）時 finished 會 reject：用 allSettled 不管成功或取消都等全部結束，
+    // 再看 done（已經關掉就什麼都不做），不會因為一張被取消就提早跳出按鈕
+    const flips = slots.getAnimations({ subtree: true }).filter((a) => a.animationName === 'tc-flip');
+    Promise.allSettled(flips.map((a) => a.finished)).then(() => {
       if (done) return;
       hint.textContent = '牌都翻開了。';
       doneBtn.hidden = false;
       doneBtn.focus();
-    }, 900 + n * 260);
+    });
   }
 
   function finish(value) {
     if (done) return;
     done = true;
     clearTimeout(timer);
-    document.removeEventListener('keydown', onKey);
-    overlay.classList.add('closing');
-    document.body.style.overflow = '';
-    setTimeout(() => overlay.remove(), 220);
-    if (opener && opener.focus) opener.focus();
+    clearTimeout(shuffleTimer);
+    layer.close(opener);
     resolveFn(value);
   }
-  const onKey = (e) => { if (e.key === 'Escape') finish(null); };
-  document.addEventListener('keydown', onKey);
+  // ✕、Esc：牌還沒挑完＝不抽；挑完了（正在翻牌）＝收下這幾張
+  const leave = () => finish(picks.length >= n ? picks.slice() : null);
 
-  document.body.style.overflow = 'hidden';
-  document.body.append(overlay);
+  let shuffleTimer = 0;
+  const layer = openLayer(overlay, { onEscape: leave });
   // 牌位多（凱爾特十字兩排）時上面占的高度多，扇形要縮小，最上面的牌才不會蓋住按鈕
   const fitFan = () => {
     const avail = fan.clientHeight || 260;
@@ -165,7 +176,7 @@ export function runRitual({ title, positions, size = 78, reveal, backImage = nul
   fitFan();
   randomBtn.focus();
   // 洗牌：中間一疊牌左右交錯幾次，再攤開成扇形
-  setTimeout(() => {
+  shuffleTimer = setTimeout(() => {
     if (done) return;
     fan.classList.remove('shuffling');
     hint.textContent = `點一下牌就抽；或手指滑過去、停在想要的那張，金邊畫滿就抽出。共要挑 ${n} 張。`;

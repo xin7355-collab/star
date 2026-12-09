@@ -219,10 +219,14 @@ export function mountMe(root, ctx) {
           type: 'button',
           class: 'btn',
           text: '看現在的天空（AR）',
-          // iPhone 的方向權限要在點擊當下要；AR 的程式（畫布、相機）按了才載入，不拖慢開 App
+          // iPhone 的方向權限要在點擊當下要；AR 的程式（畫布、相機）和樣式表按了才載入，不拖慢開 App
           onclick: () => askOrientation()
-            .then((st) => import('../ui/ar-sky.js').then((m) => m.openArSky({ natalSign: natal.sun.certain ? natal.sun.sign : null, orientation: st, toast: ctx.toast })))
-            .catch(() => ctx.toast('AR 星空沒有載入成功：連上網路後再試一次。')),
+            .then((st) => import('../ui/ar-sky.js').then((m) => m.arSkyReady().then(() => m.openArSky({ natalSign: natal.sun.certain ? natal.sun.sign : null, orientation: st, toast: ctx.toast }))))
+            .catch((err) => {
+              // 換版到一半（新舊檔案混在一起）會先自動重新載入一次；真的下載不到才請人連網路
+              const text = failureText(err, 'AR 星空沒有載入成功，請再按一次。', { net: 'AR 星空需要網路下載一次：連上網路後再試一次。' });
+              if (text) ctx.toast(text);
+            }),
         }),
         h('button', {
           type: 'button',

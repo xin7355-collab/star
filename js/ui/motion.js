@@ -11,11 +11,68 @@ export function reducedMotion() {
   return motionLevel() === 'off' || (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
 }
 
-/** 把設定套到 html 上（CSS 依 data-motion 縮短或關閉動畫） */
+/** 實際用的動畫強度：系統要求「減少動態效果」時一律當成關閉。full｜lite｜off（儀式只在 full 打開） */
+export function motionPolicy() {
+  return reducedMotion() ? 'off' : motionLevel();
+}
+
+/** 捲到某個元素：關閉動畫或系統要求減少動態時直接跳過去（平滑捲動對容易暈的人一樣不舒服） */
+export function scrollToEl(el, block = 'start') {
+  if (el) el.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block });
+}
+
+/**
+ * 進場動畫直接跳到最後一格。用在回到看過的分頁、子面板：元素從 hidden 回到畫面，瀏覽器會把 CSS 動畫從頭再播，
+ * 切回分頁就整頁卡片重新浮上來、塔羅牌再翻一次。不動：分頁自己的滑入（view-in）、暫停中的（等捲到才播）、無限循環。
+ */
+export function settle(root) {
+  if (!root || !root.getAnimations) return;
+  for (const a of root.getAnimations({ subtree: true })) {
+    if (a.playState !== 'running' || a.animationName === 'view-in' || !a.effect || a.effect.getComputedTiming().endTime === Infinity) continue;
+    a.finish();
+  }
+}
+
+/** 換內容（換時辰、換期間）時整塊淡淡換過去，不讓裡面每一格重新一個個浮上來；關閉動畫時不動 */
+export function swapIn(el) {
+  if (el && el.animate && motionPolicy() !== 'off') el.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' });
+  return el;
+}
+
+/** 把設定套到 html 上（CSS 依 data-motion 縮短或關閉動畫），並通知 onMotionChange 的人 */
 export function applyMotion(level) {
   if (typeof document === 'undefined') return;
-  if (level === 'lite' || level === 'off') document.documentElement.dataset.motion = level;
-  else delete document.documentElement.dataset.motion;
+  const root = document.documentElement;
+  const before = root.dataset.motion;
+  if (level === 'lite' || level === 'off') root.dataset.motion = level;
+  else delete root.dataset.motion;
+  // 存其他設定也會呼叫這裡：強度真的變了才通知，不然每存一次設定就重畫一次
+  if (root.dataset.motion !== before) document.dispatchEvent(new Event('motionchange'));
+}
+
+/**
+ * 動畫強度改了（App 裡的設定，或系統的「減少動態效果」）就呼叫 fn(新的強度)，回傳取消函式。
+ * 已經畫好的東西（塔羅的「進入儀式畫面」選項、會跟手指動的插圖）只在建立時看一次設定，不聽的話要等重畫才跟上。
+ */
+export function onMotionChange(fn) {
+  const mql = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+  const run = () => fn(motionPolicy());
+  document.addEventListener('motionchange', run);
+  if (mql && mql.addEventListener) mql.addEventListener('change', run);
+  return () => {
+    document.removeEventListener('motionchange', run);
+    if (mql && mql.removeEventListener) mql.removeEventListener('change', run);
+  };
+}
+
+/**
+ * App 進背景（切到別的 App、鎖螢幕）時呼叫 fn(true)，回來 fn(false)，回傳取消函式。
+ * CSS 動畫由 html 的 data-hidden 一起暫停（app.js、app.css）；這個給 JS 自己開的東西：相機、方位感測器。
+ */
+export function pauseWhenHidden(fn) {
+  const run = () => fn(document.hidden);
+  document.addEventListener('visibilitychange', run);
+  return () => document.removeEventListener('visibilitychange', run);
 }
 
 /** 卡片依序浮上來：加上 .rv 並設定順序（CSS 用 --i 算延遲） */
@@ -111,9 +168,14 @@ export function ringTo(el, value) {
   return el;
 }
 
-/** 數字從 0 數到目標（三次方緩出）。等畫面閒下來才開始數，和分數環同一格起跑 */
+/**
+ * 數字從 0 數到目標（三次方緩出）。等畫面閒下來才開始數，和分數環同一格起跑。
+ * 自己會停：元素被拿掉（換頁、關面板）或同一個元素又開始數新的數字（重畫），舊的那一輪就不再寫，不會兩輪搶著改字。
+ */
 export function countUp(el, to, { duration = 900, suffix = '' } = {}) {
   const target = Math.round(Number(to) || 0);
+  const run = (el._count || 0) + 1;
+  el._count = run;
   if (reducedMotion()) {
     el.textContent = `${target}${suffix}`;
     return el;
@@ -122,6 +184,12 @@ export function countUp(el, to, { duration = 900, suffix = '' } = {}) {
   whenQuiet(() => {
     const start = performance.now();
     const step = (t) => {
+      if (el._count !== run) return;
+      // 被拿掉了：直接寫上最後的數字就停（之後又被放回畫面時才不會停在半路的數字）
+      if (!el.isConnected) {
+        el.textContent = `${target}${suffix}`;
+        return;
+      }
       // 這一格的時間可能比 start 早一點（start 是排進去之後才量的），小於 0 當作 0
       const k = Math.max(0, Math.min(1, (t - start) / duration));
       el.textContent = `${Math.round(target * easeOutCubic(k))}${suffix}`;

@@ -8,7 +8,7 @@
 // 發佈新版時 VERSION 要跟 js/version.js 的 APP_VER、version.json 一致（tests/pwa.test.js 會檢查），
 // 舊快取會在新版啟用時清除。
 
-const VERSION = '2026.12.09-04';
+const VERSION = '2026.12.09-06';
 
 const ASSETS = [
   './',
@@ -164,8 +164,11 @@ const ASSETS = [
   './js/ui/maya-glyphs.js',
   './js/ui/tarot-art.js',
   './js/ui/tarot-ritual.js',
+  './css/tarot-ritual.css',
+  './js/ui/reveal.js',
   './js/ui/coin-shell.js',
   './css/coin-shell.css',
+  './css/jiehuo.css',
   './js/ui/lazy-style.js',
   './js/core/toss-path.js',
   './js/ui/ritual-layer.js',
@@ -175,6 +178,7 @@ const ASSETS = [
   './js/core/shake.js',
   './js/ui/deck-store.js',
   './js/ui/palette.js',
+  './css/ar-sky.css',
   './js/ui/poster.js',
   './js/ui/records-store.js',
   './js/ui/storage.js',
