@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sanitizePerson, sanitizeRaw, sanitizeSettings, validateBackup, mergeData, addHistory, exportData, LIMITS, newId, relationLabel, RELATIONS, sanitizeAltNames, ALT_NAME_KINDS } from '../js/core/records.js';
+import { sanitizePerson, sanitizeRaw, sanitizeSettings, addHistory, LIMITS, newId, relationLabel, RELATIONS, sanitizeAltNames, ALT_NAME_KINDS } from '../js/core/records.js';
+import { validateBackup, planImport, exportData } from '../js/core/backup.js';
 
 const raw = { calendar: 'solar', era: 'roc', year: '79', month: '8', day: '15', knowTime: true, time: '06:20', placeId: 'taipei', tz: 'Asia/Taipei' };
 
@@ -58,10 +59,11 @@ test('合併匯入：同 id 以手機上的為準，紀錄依時間排序', () =
   const a = sanitizePerson({ id: 'p-aaaaaaaaaaaaaaaa', name: '手機上的', raw });
   const a2 = sanitizePerson({ id: 'p-aaaaaaaaaaaaaaaa', name: '備份裡的', raw });
   const b = sanitizePerson({ id: 'p-bbbbbbbbbbbbbbbb', name: 'B', raw });
-  const merged = mergeData(
+  const merged = planImport(
     { people: [a], history: [{ id: 'h-1111111111111111', type: 'tarot', at: '2026-01-01T00:00:00.000Z' }], settings: {} },
     { people: [a2, b], history: [{ id: 'h-2222222222222222', type: 'match', at: '2026-06-01T00:00:00.000Z' }] },
-  );
+    'merge',
+  ).state;
   assert.deepEqual(merged.people.map((p) => p.name), ['手機上的', 'B']);
   assert.equal(merged.history[0].id, 'h-2222222222222222');
 });

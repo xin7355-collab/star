@@ -1,6 +1,7 @@
-// 本機紀錄（名單、查詢紀錄、設定）的資料規則與備份檔驗證。只存在使用者手機，不上傳。
+// 本機紀錄（名單、查詢紀錄、設定）的資料規則。只存在使用者手機，不上傳。
 // 這裡是純邏輯（不碰 localStorage／畫面），方便在 Node 測試；讀寫由 js/ui/records-store.js 負責。
-// 匯入的備份檔視為不受信任的輸入：只收白名單欄位、檢查型別與長度、限制筆數，其餘一律丟棄。
+// 手機上存的資料和匯入的備份檔都視為不受信任的輸入：只收白名單欄位、檢查型別與長度、限制筆數，其餘一律丟棄。
+// 備份檔的產生、讀檔、合併在 js/core/backup.js（用到才載入，不算進第一次開啟的下載量）。
 
 import { sanitizePalm } from './palm.js';
 import { sanitizeQuiz } from './quiz.js';
@@ -32,7 +33,7 @@ export function relationLabel(relation, gender) {
   return r.label;
 }
 
-const ID_RE = /^[a-z]{1,2}-[0-9a-f]{8,32}$/;
+export const ID_RE = /^[a-z]{1,2}-[0-9a-f]{8,32}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export function newId(prefix = 'p') {
@@ -206,56 +207,4 @@ export function addHistory(list, entry, max = LIMITS.history) {
   const clean = sanitizeHistory({ at: new Date().toISOString(), ...entry });
   if (!clean) return list;
   return [clean, ...list.filter((x) => x.id !== clean.id)].slice(0, max);
-}
-
-/** 產生備份檔內容 */
-export function exportData({ people, history, settings }) {
-  return { app: 'star', schema: SCHEMA, exportedAt: new Date().toISOString(), people, history, settings };
-}
-
-/**
- * 驗證備份檔（不受信任的輸入）
- * @returns {{ok:true, value:{people,history,settings}, skipped:number} | {ok:false, error:string}}
- */
-export function validateBackup(data) {
-  if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: '檔案內容不是星命玄境的備份' };
-  if (data.app !== 'star') return { ok: false, error: '這不是星命玄境的備份檔' };
-  if (data.schema !== SCHEMA) return { ok: false, error: `備份檔版本（${data.schema}）與目前 App 不相容` };
-  const rawPeople = Array.isArray(data.people) ? data.people : [];
-  const rawHistory = Array.isArray(data.history) ? data.history : [];
-  if (rawPeople.length > LIMITS.people * 4 || rawHistory.length > LIMITS.history * 4) return { ok: false, error: '備份檔資料量異常，已拒絕匯入' };
-  const people = [];
-  const seen = new Set();
-  let skipped = 0;
-  for (const p of rawPeople) {
-    const c = sanitizePerson(p);
-    if (!c || seen.has(c.id)) {
-      skipped += 1;
-      continue;
-    }
-    seen.add(c.id);
-    people.push(c);
-  }
-  const history = [];
-  for (const h of rawHistory) {
-    const c = sanitizeHistory(h);
-    if (c) history.push(c);
-    else skipped += 1;
-  }
-  return {
-    ok: true,
-    value: { people: people.slice(0, LIMITS.people), history: history.slice(0, LIMITS.history), settings: sanitizeSettings(data.settings) },
-    skipped: skipped + Math.max(0, people.length - LIMITS.people) + Math.max(0, history.length - LIMITS.history),
-  };
-}
-
-/** 合併匯入資料：同 id 以手機上現有的為準；紀錄依時間新到舊 */
-export function mergeData(current, incoming) {
-  const ids = new Set(current.people.map((p) => p.id));
-  const people = [...current.people, ...incoming.people.filter((p) => !ids.has(p.id))].slice(0, LIMITS.people);
-  const hids = new Set(current.history.map((h) => h.id));
-  const history = [...current.history, ...incoming.history.filter((h) => !hids.has(h.id))]
-    .sort((a, b) => (a.at < b.at ? 1 : -1))
-    .slice(0, LIMITS.history);
-  return { people, history, settings: current.settings };
 }

@@ -8,7 +8,6 @@ import { readCard, readSpread, cardMark, TOPICS } from '../core/tarot-reading.js
 import { load, save } from '../ui/storage.js';
 import { order, motionLevel, reducedMotion } from '../ui/motion.js';
 import { tarotCard, openCardView, cardFace, cardBack } from '../ui/tarot-art.js';
-import { shareFile } from '../ui/poster.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 import { illustration } from '../ui/illustration.js';
 
@@ -261,15 +260,31 @@ export function mountTarot(root, ctx) {
     if (lastResult) renderResult();
   }
 
-  /** 整副自訂圖打包成 zip（檔名是中文牌名），用分享面板存到「檔案」或傳出去 */
+  /** 整副自訂圖打包成 zip（檔名是中文牌名），用分享面板存到「檔案」或傳出去（「我的 → 備份與隱私」也用同一個） */
   async function exportDeck() {
-    const [store, { zipStore }] = await Promise.all([import('../ui/deck-store.js'), import('../core/zip.js')]);
-    const all = (await store.readAll()).filter((x) => CARD_NAME.has(x.id));
-    if (!all.length) return renderDeck('還沒有自訂牌圖可以匯出。');
-    const ext = (t) => (t === 'image/png' ? 'png' : t === 'image/webp' ? 'webp' : 'jpg');
-    const blob = new Blob(zipStore(all.map((x) => ({ name: `${CARD_NAME.get(x.id)}.${ext(x.type)}`, data: x.data }))), { type: 'application/zip' });
-    await shareFile(blob, `star-tarot-deck-${dateKey()}.zip`, { sheet: ctx.sheet, hint: `共 ${all.length} 張，檔名就是牌名。存到「檔案」App；要內建進 App，把這個檔上傳到 GitHub（使用說明有步驟）。` });
-    return null;
+    const store = await import('../ui/deck-store.js');
+    if (!(await store.exportDeckZip({ sheet: ctx.sheet, date: dateKey() }))) renderDeck('還沒有自訂牌圖可以匯出。');
+  }
+
+  /**
+   * 選到的檔案 → 要匯入的圖：zip（本 App 匯出的牌組、電腦壓的）展開成一張一張（用到才解開，不整包讀進記憶體）；
+   * 選到備份檔或看不懂的檔，說清楚要去哪裡匯入，不當成圖硬讀（以前 zip 會變成「圖片打不開」）。
+   */
+  async function expandPicked(files) {
+    const items = [];
+    const notes = [];
+    for (const f of files) {
+      if (/^image\//.test(f.type) || /\.(jpe?g|png|webp|gif|heic|heif|avif)$/i.test(f.name)) {
+        items.push(f);
+        continue;
+      }
+      const { inspectFile } = await import('../core/backup.js');
+      const r = await inspectFile(f);
+      if (r.kind === 'zip') items.push(...r.cards);
+      if (r.kind === 'error') notes.push(`${f.name}：${r.error}`);
+      else if (r.backup) notes.push(`${f.name}${r.kind === 'zip' ? ' 裡有' : ' 是'}備份檔（名單、紀錄），請到「我的 → 備份與隱私 → 匯入備份檔」匯入`);
+    }
+    return { items, notes };
   }
 
   /**
@@ -339,11 +354,12 @@ export function mountTarot(root, ctx) {
     const hasBack = images.has('back');
     const input = h('input', {
       type: 'file',
-      accept: 'image/*',
+      // 也收 zip：換手機時把「匯出牌組」的 zip 直接選進來
+      accept: 'image/*,.zip,application/zip',
       multiple: true,
       class: 'visually-hidden',
       tabindex: '-1',
-      'aria-label': '選擇牌圖檔案',
+      'aria-label': '選擇牌圖檔案或牌組 zip',
       onchange: async (e) => {
         const files = [...(e.target.files || [])];
         e.target.value = '';
@@ -352,8 +368,9 @@ export function mountTarot(root, ctx) {
         fill(deckBox, status);
         try {
           const store = await import('../ui/deck-store.js');
-          const res = await store.importFiles(files, { onProgress: (i, n) => { status.textContent = `處理中 ${i}／${n}…（一張一張縮小再存，不會上傳）`; } });
-          const parts = [`已匯入 ${res.saved} 張`];
+          const { items, notes } = await expandPicked(files);
+          const res = await store.importFiles(items, { onProgress: (i, n) => { status.textContent = `處理中 ${i}／${n}…（一張一張縮小再存，不會上傳）`; } });
+          const parts = [`已匯入 ${res.saved} 張`, ...notes];
           if (res.failed.length) parts.push(`${res.failed.length} 張讀不進來：${res.failed.slice(0, 3).map((x) => `${x.name}（${x.reason}）`).join('、')}`);
           images = await store.loadDeck();
           // iPhone 相簿的照片都叫 IMG_1234、改不了檔名：對不到牌的不丟掉，讓使用者看縮圖指定是哪張牌
@@ -441,7 +458,7 @@ export function mountTarot(root, ctx) {
           h('li', { text: '小牌：權杖王牌.jpg、聖杯三.jpg、寶劍侍者.jpg、錢幣國王.jpg，或 cups-03.jpg、ace-of-wands.jpg、Pents14.jpg' }),
           h('li', { text: '牌背：back.jpg 或 牌背.jpg（選用）' })),
         h('p', { class: 'small', text: '對不到的不會亂配到別張牌，會請你指定。用 AI 畫的圖請它不要寫字，牌名會由 App 蓋在牌面下方。' })),
-      h('p', { class: 'hint', text: '只匯入你有權使用的圖。圖片縮小後只存在這支手機，不會上傳，也不會放進備份檔；換手機可以先「匯出牌組」，到新手機再匯入。' }));
+      h('p', { class: 'hint', text: '只匯入你有權使用的圖。圖片縮小後只存在這支手機，不會上傳，也不放進備份檔（圖比較大）。換手機：先按「匯出牌組（zip）」存到「檔案」，到新手機按「匯入牌圖」選那個 zip。' }));
   }
 
   // 第二天再打開（App 一直開著）時換今日一張
@@ -459,4 +476,6 @@ export function mountTarot(root, ctx) {
   showEmpty();
   renderDeck();
   refreshImages();
+  // 在「我的 → 備份與隱私」從 zip 匯入牌圖後，這一頁的牌面跟著換
+  window.addEventListener('star-deck-changed', refreshImages);
 }

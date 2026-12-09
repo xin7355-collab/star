@@ -10,6 +10,7 @@ import { newId, RELATIONS, relationLabel, ALT_NAME_KINDS } from '../core/records
 import { HOUR_SLOTS } from '../core/hour-windows.js';
 import { askOrientation } from '../ui/orientation.js';
 import { illustration } from '../ui/illustration.js';
+import { failureText, STALE_TEXT } from '../ui/stale-module.js';
 
 const HISTORY_SHOWN = 50;
 const TYPE_LABEL = {
@@ -31,6 +32,18 @@ export function mountMe(root, ctx) {
     if (editing) root.append(renderPersonForm(editing, false));
     if (active) root.append(renderActive(active));
     root.append(renderPeople(people, active), renderHistory(), renderDisplay(), renderBackup());
+  }
+
+  // 匯出匯入的畫面：打開「備份與隱私」才載入。載入過就直接呼叫，iPhone 的分享面板才會在點擊當下出現
+  let ioMod = null;
+  function withIo(fn, quiet = false) {
+    const fail = (err) => {
+      if (quiet) return; // 預先載入失敗不用講：真的按按鈕時會再載一次，那時才說明
+      const text = failureText(err, '這個動作沒有完成，請再試一次；一直不行請把 App 從多工畫面往上滑掉再打開。', { net: STALE_TEXT.fetch });
+      if (text) ctx.toast(text);
+    };
+    if (ioMod) return Promise.resolve(fn(ioMod)).catch(fail);
+    return import('../ui/backup-io.js').then((m) => { ioMod = m; return fn(m); }).catch(fail);
   }
 
   // ── 新增／編輯一個人
@@ -388,39 +401,25 @@ export function mountMe(root, ctx) {
     } else {
       status.textContent = '建議加入主畫面並定期匯出備份。';
     }
-    // 檔案選擇器藏起來、不進 Tab 順序，由可見的「匯入備份檔」按鈕觸發（避免 1×1 的隱形可聚焦目標）
-    const fileInput = h('input', { type: 'file', accept: 'application/json,.json', class: 'visually-hidden', tabindex: '-1', 'aria-label': '選擇備份檔' });
+    // 檔案選擇器藏起來、不進 Tab 順序，由可見的「匯入備份檔」按鈕觸發（避免 1×1 的隱形可聚焦目標）。
+    // 不設 accept：iPhone 的「檔案」會把對不上的檔變灰色、選不到（被改成 .txt、沒有副檔名、從通訊軟體存下來的備份檔）；
+    // 選錯檔由內容判斷，說清楚選到的是什麼、要改選哪個。
+    const fileInput = h('input', { type: 'file', class: 'visually-hidden', tabindex: '-1', 'aria-label': '選擇備份檔或牌組 zip' });
     const importBox = h('div', { class: 'import-box', hidden: true });
-    fileInput.addEventListener('change', async () => {
+    const deckNote = h('div', { hidden: true });
+    fileInput.addEventListener('change', () => {
       const file = fileInput.files && fileInput.files[0];
+      // 清掉才能再選同一個檔（不清的話選同一個檔不會觸發 change）；已經拿到的 file 照樣讀得到
       fileInput.value = '';
-      if (!file) return;
-      if (file.size > 1024 * 1024) return ctx.toast('備份檔太大（超過 1MB），已拒絕匯入');
-      const text = await file.text();
-      fill(importBox, 
-        h('p', { text: `要怎麼匯入「${file.name}」？` }),
-        h(
-          'div',
-          { class: 'actions' },
-          h('button', { type: 'button', class: 'btn', text: '合併（保留手機上的）', onclick: () => doImport(text, 'merge') }),
-          h('button', { type: 'button', class: 'btn ghost', text: '全部取代', onclick: () => { if (window.confirm('手機上現有的名單與紀錄會被備份檔取代，確定？')) doImport(text, 'replace'); } }),
-          h('button', { type: 'button', class: 'link', text: '取消', onclick: () => { importBox.hidden = true; } }),
-        ),
-      );
-      importBox.hidden = false;
+      if (file) withIo((io) => io.importFile(file, { ctx, box: importBox }));
     });
-    function doImport(text, mode) {
-      const r = ctx.importBackup(text, mode);
-      importBox.hidden = true;
-      if (!r.ok) return ctx.toast(r.error);
-      ctx.toast(`已匯入：名單 ${r.counts.people} 人、紀錄 ${r.counts.history} 筆${r.skipped ? `；略過 ${r.skipped} 筆格式不正確的資料` : ''}`);
-    }
     return h(
       'section',
       { class: 'card' },
       h(
         'details',
-        { class: 'more first' },
+        // 打開就先載入匯出匯入的程式：按「匯出備份檔」時要在點擊當下叫出 iPhone 的分享面板，等下載會被擋掉
+        { class: 'more first', ontoggle: (e) => { if (e.currentTarget.open) withIo((io) => io.showDeckNote(deckNote, ctx), true); } },
         // 找功能的 id 放在標題，不放在 details：放在 details 會改掉裡面隱藏檔案選擇器的路徑，版面稽核的例外就對不上
         h('summary', { id: 'me-backup', text: '備份與隱私' }),
         h('p', { text: '名單、紀錄、設定都只存在這支手機，App 不會上傳。換手機或怕資料被清除時，請匯出備份檔自己保存。' }),
@@ -428,10 +427,12 @@ export function mountMe(root, ctx) {
         h(
           'div',
           { class: 'actions' },
-          h('button', { type: 'button', class: 'btn', text: '匯出備份檔', onclick: () => ctx.exportBackup() }),
+          h('button', { type: 'button', class: 'btn', text: '匯出備份檔', onclick: () => withIo((io) => io.exportBackup(ctx)) }),
           h('button', { type: 'button', class: 'btn', text: '匯入備份檔', onclick: () => fileInput.click() }),
           storage && storage.persist ? h('button', { type: 'button', class: 'btn ghost', text: '請瀏覽器長期保存', onclick: () => storage.persist().then((ok) => ctx.toast(ok ? '已允許長期保存' : '瀏覽器沒有同意，請加入主畫面並定期備份')).catch(() => ctx.toast('這個瀏覽器不支援')) }) : null,
         ),
+        h('p', { class: 'hint', text: '備份檔包含名單、紀錄、設定和各工具的選擇。匯入前會先列出檔案裡有什麼，選錯檔或檔案不完整會說明原因，不會動到手機上的資料。' }),
+        deckNote,
         fileInput,
         importBox,
         h('div', { class: 'actions' }, h('button', {

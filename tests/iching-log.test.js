@@ -13,7 +13,8 @@ import { analyzeLiuyao } from '../js/core/liuyao.js';
 import { interpret } from '../js/core/iching-interpret.js';
 import { TOPICS } from '../js/core/jiehuo.js';
 import { ZHOUYI } from '../js/core/iching-zhouyi-data.js';
-import { addHistory, exportData, validateBackup, LIMITS } from '../js/core/records.js';
+import { addHistory, LIMITS } from '../js/core/records.js';
+import { exportData, validateBackup } from '../js/core/backup.js';
 
 const W = { y: 2026, m: 12, d: 6, h: 10, mi: 0 };
 const NOW = Date.parse('2026-12-06T02:00:00Z');

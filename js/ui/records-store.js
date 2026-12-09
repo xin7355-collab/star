@@ -3,7 +3,7 @@
 
 import { load, save, remove, removeAll } from './storage.js';
 import {
-  sanitizePerson, sanitizeHistory, sanitizeSettings, addHistory, exportData, validateBackup, mergeData, newId, LIMITS,
+  sanitizePerson, sanitizeHistory, sanitizeSettings, addHistory, newId, LIMITS,
 } from '../core/records.js';
 
 export function loadAll() {
@@ -51,25 +51,6 @@ export function deletePerson(state, id) {
 
 export function appendHistory(state, entry) {
   return { ...state, history: addHistory(state.history, { id: newId('h'), ...entry }) };
-}
-
-export function backupJson(state) {
-  return JSON.stringify(exportData(state), null, 2);
-}
-
-/** 解析匯入檔；mode = 'merge' 合併、'replace' 取代 */
-export function importBackup(state, text, mode) {
-  let data;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    return { ok: false, error: '檔案不是有效的 JSON 備份檔' };
-  }
-  const v = validateBackup(data);
-  if (!v.ok) return v;
-  const next = mode === 'replace' ? v.value : mergeData(state, v.value);
-  if (!next.people.some((p) => p.id === next.settings.activeId)) next.settings = { ...next.settings, activeId: next.people[0]?.id || null };
-  return { ok: true, state: next, skipped: v.skipped, counts: { people: v.value.people.length, history: v.value.history.length } };
 }
 
 export function wipeAll() {

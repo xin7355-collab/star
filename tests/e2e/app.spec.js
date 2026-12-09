@@ -2084,7 +2084,7 @@ test('備份：匯出 → 清除 → 匯入，名單與紀錄都還原', async (
   await me.locator('summary', { hasText: '備份與隱私' }).click();
   await me.locator('input[type="file"]').setInputFiles({ name: 'star-backup.json', mimeType: 'application/json', buffer: Buffer.from(backup) });
   await me.getByRole('button', { name: '合併（保留手機上的）' }).click();
-  await expect(page.locator('#toast')).toContainText('名單 1 人、紀錄 1 筆');
+  await expect(page.getByRole('dialog', { name: '匯入結果' })).toContainText('已匯入：名單 1 人、紀錄 1 筆');
   await expect(me.locator('ul.people li')).toHaveCount(1);
 });
 

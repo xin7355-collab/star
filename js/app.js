@@ -5,7 +5,7 @@ import { $, clear, h, fill } from './ui/dom.js';
 import { load, save } from './ui/storage.js';
 import { readRaw } from './ui/birthform.js';
 import { buildNatal } from './core/natal.js';
-import { sharePoster, shareFile } from './ui/poster.js';
+import { sharePoster } from './ui/poster.js';
 import { anonymizeSpec, namesOf } from './core/privacy.js';
 import * as store from './ui/records-store.js';
 import { mountMe } from './views/me.js';
@@ -133,11 +133,6 @@ function commit(kind) {
   if (kind === 'history' || kind === 'all') historyListeners.forEach((fn) => fn());
 }
 
-function todayStamp() {
-  const d = new Date();
-  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-}
-
 // ── 分頁
 const mounted = new Set();
 async function ensureMounted(view) {
@@ -238,18 +233,17 @@ const ctx = {
     state = { ...state, history: [] };
     commit('history');
   },
-  exportBackup() {
-    const blob = new Blob([store.backupJson(state)], { type: 'application/json' });
-    shareFile(blob, `star-backup-${todayStamp()}.json`, { sheet, hint: '備份檔請存到「檔案」或雲端硬碟，換手機時用「匯入備份檔」還原。' })
-      .catch(() => toast('匯出失敗'));
-  },
-  importBackup(text, mode) {
-    const r = store.importBackup(state, text, mode);
-    if (r.ok) {
-      state = r.state;
-      commit('all');
-    }
-    return r;
+  /**
+   * 匯入備份：整份寫進手機才換畫面。寫不進去（空間不足、瀏覽器擋下）就把原本的寫回去，畫面不換——
+   * 不能只換畫面、手機裡卻沒存到，下次打開資料就不見（舊版會先說「已匯入」再跳「沒有存成功」）。
+   * restored：原本的資料有沒有寫回去成功（失敗代表手機裡的資料可能一半新一半舊，要請使用者再匯入一次）。
+   */
+  applyImport(next) {
+    if (!store.persist(next)) return { ok: false, restored: store.persist(state) };
+    state = next;
+    applyMotion(state.settings.motion);
+    commit('all');
+    return { ok: true };
   },
   wipeAll() {
     state = store.wipeAll();
