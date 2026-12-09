@@ -1039,29 +1039,41 @@ const shakePhone = (page, ms = 900) => page.evaluate(async (dur) => {
  */
 async function watchToss(page, label) {
   await page.evaluate((want) => {
+    const box = document.querySelector('.cs');
     const hint = document.querySelector('.cs-hint');
     const hints = [];
     const props = new Set();
     let lift = 0;
     let tips = false;
+    const look = (a) => {
+      for (const k of a.effect.getKeyframes()) {
+        for (const p of Object.keys(k)) props.add(p);
+        // 俯瞰：銅錢飛起來看起來變大（scale）、龜殼往前傾（rotateX 負的）倒出銅錢
+        const sc = String(k.transform || '').match(/scale\(([\d.]+)\)/);
+        if (sc && a.effect.target.matches('.cs-fly')) lift = Math.max(lift, Number(sc[1]));
+        if (a.effect.target.matches('.cs-art') && /rotateX\(-\d/.test(String(k.transform || ''))) tips = true;
+      }
+    };
+    // element.animate() 一呼叫就記：只靠每格查一次 getAnimations()，機器慢時兩格之間可能隔很久（本機加 CPU 負載量到將近 1 秒），
+    // 1.7 秒的往前傾會整段落在兩次查詢之間、播完就不見了（2026-12-09 CI 的 WebKit：龜殼往前傾沒看到，重跑才過）
+    const play = Element.prototype.animate;
+    Element.prototype.animate = function animate(...args) {
+      const a = play.apply(this, args);
+      if (box.contains(this)) look(a);
+      return a;
+    };
     const mo = new MutationObserver(() => { if (hints.at(-1) !== hint.textContent) hints.push(hint.textContent); });
     mo.observe(hint, { childList: true, characterData: true, subtree: true });
     window.__tossWatch = (async () => {
       const until = performance.now() + 15000;
+      // 換 class 開始的 CSS 動畫不經過 element.animate()，照樣每格查一次。
       // 結果出現後再記一次：標籤的淡入和結果是同一刻開始的，先判斷「出現了」就停會漏掉它
       for (;;) {
-        for (const a of document.querySelector('.cs').getAnimations({ subtree: true })) {
-          for (const k of a.effect.getKeyframes()) {
-            for (const p of Object.keys(k)) props.add(p);
-            // 俯瞰：銅錢飛起來看起來變大（scale）、龜殼往前傾（rotateX 負的）倒出銅錢
-            const sc = String(k.transform || '').match(/scale\(([\d.]+)\)/);
-            if (sc && a.effect.target.matches('.cs-fly')) lift = Math.max(lift, Number(sc[1]));
-            if (a.effect.target.matches('.cs-art') && /rotateX\(-\d/.test(String(k.transform || ''))) tips = true;
-          }
-        }
+        for (const a of box.getAnimations({ subtree: true })) look(a);
         if (document.querySelector('.cs-which')?.textContent === want || performance.now() > until) break;
         await new Promise((r) => requestAnimationFrame(r));
       }
+      Element.prototype.animate = play;
       mo.disconnect();
       return { hints, lift, tips, props: [...props].filter((p) => !['offset', 'computedOffset', 'easing', 'composite'].includes(p)).sort() };
     })();
@@ -1123,6 +1135,23 @@ function rollAt(t) {
   const tr = t.match(/translate\((-?[\d.]+)px(?:,\s*(-?[\d.]+)px)?\)/);
   return [Number(tr[1]), Number(tr[2] ?? 0), num(/rotate\((-?[\d.]+)deg\)/, 0), num(/scale\(([\d.]+)\)/, 1)];
 }
+
+/**
+ * 搖獎機球箱的畫面（canvas）隔一段時間變了多少：不透明度差很多的像素佔幾成。
+ * 至少等 250 毫秒、而且至少過了 3 格：沒有 GPU 的 WebKit（CI 跑的就是）這個畫面一格約 0.08 秒，機器忙時約 0.18 秒、
+ * 最久量到 0.9 秒，只等 250 毫秒可能一格都還沒畫，量到「完全沒動」（2026-12-09 CI 兩次紅燈，本機加 CPU 負載重現）
+ */
+const drumMotion = (page) => page.evaluate(async () => {
+  const c = document.querySelector('.lr-canvas');
+  const g = c.getContext('2d');
+  const a = g.getImageData(0, 0, c.width, c.height).data;
+  const t0 = performance.now();
+  for (let n = 0; n < 3 || performance.now() - t0 < 250; n += 1) await new Promise((r) => requestAnimationFrame(r));
+  const b = g.getImageData(0, 0, c.width, c.height).data;
+  let changed = 0;
+  for (let i = 3; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 64) changed += 1;
+  return changed / (a.length / 4);
+});
 
 /** 搖獎機的球箱中心按住 → 回傳放開的函式 */
 async function holdDrum(page) {
@@ -1465,22 +1494,15 @@ test.describe('動畫開啟時', () => {
       return out;
     })).toEqual([]);
 
-    // 按住球箱：箱底吹風、球滿箱飛；放開就開獎
+    // 按住球箱：箱底吹風、球滿箱飛；放開就開獎。
+    // 先等打開時從上面掉下來的球落定（畫面不再變）：不然還在往下掉的球也會讓畫面一直變，
+    // 攪拌時就算沒吹風也量得到「在動」（故意把攪拌的風拿掉，以前的檢查照樣通過）
+    await expect.poll(() => drumMotion(page), { message: '打開時掉下來的球落定' }).toBe(0);
     let watched = await watchDrum(page);
     const letGo = await holdDrum(page);
     await expect(hint).toHaveText('攪拌中……放開就開獎。');
     await expect(drum).toHaveClass(/blowing/);
-    const moved = await page.evaluate(async () => {
-      const c = document.querySelector('.lr-canvas');
-      const g = c.getContext('2d');
-      const a = g.getImageData(0, 0, c.width, c.height).data;
-      await new Promise((r) => setTimeout(r, 250));
-      const b = g.getImageData(0, 0, c.width, c.height).data;
-      let changed = 0;
-      for (let i = 3; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 64) changed += 1;
-      return changed / (a.length / 4);
-    });
-    expect(moved, '攪拌時箱子裡的球在飛（畫面一直在變）').toBeGreaterThan(0.02);
+    expect(await drumMotion(page), '攪拌時箱子裡的球在飛（畫面一直在變）').toBeGreaterThan(0.02);
     await letGo();
     let seen = await watched();
     expect(seen.hints).toEqual([READY, '攪拌中……放開就開獎。', '開獎中……', ...[1, 2, 3, 4, 5, 6].map((k) => `開獎中：第 ${k}／6 顆`), DONE]);
@@ -4481,7 +4503,10 @@ test('老師解盤先給三行結論（12/8 介面盤點）：斷語下面三點
   const rel = mv.locator('#match-path');
   await expect(rel.getByRole('heading', { name: '交往中：要不要走向婚姻？' })).toBeVisible();
   await expect(rel.locator('summary', { hasText: '不管命盤怎麼說，先保護自己' })).toBeVisible();
-  // 分數、老師怎麼看、你們現在的關係三張卡之間有間距（以前黏在一起）
+  // 分數、老師怎麼看、你們現在的關係三張卡之間有間距（以前黏在一起）。
+  // 等進場動畫播完再量：WebKit 在下一次畫面更新之前，剛加進來的分數卡和老師那塊都停在動畫起點（往下 16px、各自縮成 98.5%），
+  // getBoundingClientRect 量到的是動畫中的位置、不是排版的間距（2026-12-09 CI 的 WebKit 量到 [37, 14]）
+  await expect.poll(() => mv.locator('.match-result').evaluate((r) => r.getAnimations({ subtree: true }).every((a) => a.playState === 'finished')), { message: '配對結果的進場動畫播完' }).toBe(true);
   const gaps = await mv.locator('.match-result').evaluate((r) => {
     const cs = [...r.querySelectorAll('section.card')].map((c) => c.getBoundingClientRect());
     return cs.slice(1).map((c, i) => Math.round(c.top - cs[i].bottom));
