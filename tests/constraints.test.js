@@ -3,7 +3,10 @@
 // 有人把 CI 的檢查拿掉時這裡會失敗；要讓它過就得刪這裡的斷言——那會被 floor-guard 擋（assertion-removed）。離線可跑。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { RULES } from '../scripts/floor-guard.mjs';
 import { limitsOf, resultsOf, judge } from '../scripts/coverage-gate.mjs';
 
@@ -93,10 +96,29 @@ test('CI 系統套件快取：安裝前取回，裝好或失敗都存，快取�
   // apt-get autoclean 不夠：鏡像站還下載得到的舊版本它不刪（841500a 重跑那次 207 個變 210 個）。3 次都失敗時全部留著給 Re-run
   has('INSTALL: ${{ steps.install.outcome }}');
   const branch = ['if [ "$INSTALL" = success ]; then',
-    "dpkg-query -W -f='${Package}_${Version}_${Architecture}.deb\\n' | sed 's/:/%3a/g' > \"$RUNNER_TEMP/apt-installed.txt\"",
-    'grep -Fx -f "$RUNNER_TEMP/apt-installed.txt" "$RUNNER_TEMP/apt-all.txt" > "$RUNNER_TEMP/apt-keep.txt"',
+    "dpkg-query -W -f='${Package}_${Version}\\n' | sed 's/:/%3a/g' > \"$RUNNER_TEMP/apt-installed.txt\"",
+    '"$RUNNER_TEMP/apt-installed.txt" "$RUNNER_TEMP/apt-all.txt" > "$RUNNER_TEMP/apt-keep.txt"',
     'else', 'cp "$RUNNER_TEMP/apt-all.txt" "$RUNNER_TEMP/apt-keep.txt"', '-a "$RUNNER_TEMP/apt-keep.txt" cp -t ~/apt-debs'].map(has);
   assert.deepEqual([...branch].sort((a, b) => a - b), branch, '裝好才篩「裝著的版本」，失敗時全部留著，最後照清單複製');
+  // 只比套件＋版本、不比架構：Ubuntu 26.04 一大半套件的檔名是 _amd64v3.deb，dpkg 記的架構卻是 amd64
+  // （dd06731 連架構一起比，207 個只留 20 個）。把工作流裡那行 awk 拿出來，用 CI 上真的檔名跑一次
+  assert.ok(!collect.includes('${Architecture}'), '整理那一步不能比架構（檔名 _amd64v3.deb、dpkg 記 amd64）');
+  const prog = collect.match(/\n\s+awk '([^']+)' "\$RUNNER_TEMP\/apt-installed\.txt"/)?.[1];
+  assert.ok(prog, '整理那一步要用 awk 比對套件＋版本');
+  const keep = (installed, all) => {
+    const dir = mkdtempSync(join(tmpdir(), 'apt-keep-'));
+    try {
+      writeFileSync(join(dir, 'installed'), installed.map((l) => `${l}\n`).join(''));
+      writeFileSync(join(dir, 'all'), all.map((l) => `${l}\n`).join(''));
+      return execFileSync('awk', [prog, join(dir, 'installed'), join(dir, 'all')], { encoding: 'utf8' }).split('\n').filter(Boolean);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  };
+  const debs = ['gstreamer1.0-plugins-good_1.28.2-2ubuntu0.7_amd64v3.deb', 'gstreamer1.0-plugins-good_1.28.2-2ubuntu0.6_amd64v3.deb',
+    'automake_1%3a1.16.5-1.3ubuntu1_all.deb', 'libjson-glib-1.0-0_1.10.8+ds-2_amd64v3.deb', 'sl_5.02-1_amd64.deb'];
+  assert.deepEqual(keep(['gstreamer1.0-plugins-good_1.28.2-2ubuntu0.7', 'automake_1%3a1.16.5-1.3ubuntu1', 'sl_5.02-1', 'zlib1g_1%3a1.3.dfsg-3.1'], debs),
+    ['gstreamer1.0-plugins-good_1.28.2-2ubuntu0.7_amd64v3.deb', 'automake_1%3a1.16.5-1.3ubuntu1_all.deb', 'sl_5.02-1_amd64.deb'],
+    '留裝著的版本（_amd64v3、_all、_amd64 都要認得），丟掉舊版本和沒裝的');
+  assert.deepEqual(keep([], debs), [], 'dpkg-query 什麼都沒列出來時一個都不留（印警告、不存），不能全部當成裝著');
   // 存的大小有上限：超過兩段（每段 128 MB）取回會多一段，下面「時限比兩段多 1 分鐘」的算法就不成立
   const cap = Number(collect.match(/if \[ "\$size" -gt (\d+) \]; then echo "\$BIG"; exit 0; fi/)?.[1]);
   assert.ok(cap > 0 && cap < 256, `要存的大小上限 ${cap} MB，要小於兩段（256 MB）`);

@@ -166,7 +166,9 @@ jobs:
       # 放在測試之後：存快取出事頂多這一步紅，測試已經跑完。
       # 裝好時只留「現在裝著的那個版本」：舊版本、換了映像檔後用不到的都丟掉，快取不會越存越大。
       # 原本用 apt-get autoclean，但鏡像站還下載得到的舊版本它不刪：841500a 重跑那次映像檔換新、一個套件改版，207 個變 210 個。
-      # 檔名照 apt 的規則：套件_版本_架構.deb，版本裡的冒號寫成 %3a。
+      # 檔名是「套件_版本_架構.deb」（版本裡的冒號寫成 %3a），去掉最後一段「_架構.deb」只比套件＋版本：
+      # Ubuntu 26.04 一大半套件是針對較新 CPU 編的，檔名是 _amd64v3.deb，dpkg 記的架構卻是 amd64，
+      # 連架構一起比幾乎全部對不上（dd06731：207 個只留 20 個，留下的全是 _all）。
       # 超過 240 MB 不存：取回時會多一段下載（每段 128 MB），可能撞到取回的時限（tests/constraints.test.js 用兩段算時限）
       - name: 整理要存進快取的系統套件
         id: apt-debs
@@ -183,8 +185,8 @@ jobs:
           mkdir -p ~/apt-debs
           find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -printf '%f\n' > "$RUNNER_TEMP/apt-all.txt" || true
           if [ "$INSTALL" = success ]; then
-            dpkg-query -W -f='${Package}_${Version}_${Architecture}.deb\n' | sed 's/:/%3a/g' > "$RUNNER_TEMP/apt-installed.txt" || true
-            grep -Fx -f "$RUNNER_TEMP/apt-installed.txt" "$RUNNER_TEMP/apt-all.txt" > "$RUNNER_TEMP/apt-keep.txt" || true
+            dpkg-query -W -f='${Package}_${Version}\n' | sed 's/:/%3a/g' > "$RUNNER_TEMP/apt-installed.txt" || true
+            awk 'NR == FNR { ok[$0] = 1; next } { k = $0; sub(/_[^_]*$/, "", k); if (k in ok) print }' "$RUNNER_TEMP/apt-installed.txt" "$RUNNER_TEMP/apt-all.txt" > "$RUNNER_TEMP/apt-keep.txt" || true
           else
             cp "$RUNNER_TEMP/apt-all.txt" "$RUNNER_TEMP/apt-keep.txt" || true
           fi
