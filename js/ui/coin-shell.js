@@ -1,5 +1,5 @@
-// 擲銅錢的全畫面龜殼（俯瞰）：從上往下看紅絨布桌面，龜殼擺在桌上、殼口朝向自己。
-// 搖手機（或點龜殼）→ 龜殼在桌上晃、殼口看得到銅錢在裡面撞 → 停下來龜殼往前傾，三枚銅錢從殼口滑出，
+// 擲銅錢的全畫面龜殼（俯瞰）：從上往下看紅絨布桌面，龜殼擺在靠近自己的這一頭、殼口朝前（畫面上方）。
+// 搖手機（或點龜殼）→ 龜殼在桌上晃、殼口看得到銅錢在裡面撞 → 停下來龜殼往前傾，三枚銅錢從殼口往前滑出，
 // 飛起來翻面（越高看起來越大、影子離越遠）、落桌彈一下、像真的硬幣晃幾下才停。用到才載入（樣式表也是）。
 // 結果不是搖出來的：每一次在灑出來的那一刻才由 iching-coins.js 的 tossCoins（加密亂數）決定，搖多久、多用力都一樣公平。
 // 動畫只動 transform、opacity（交給 GPU）；銅錢的軌跡在 core/toss-path.js 算好（每一格轉幾度有上限，單元測試量過）。
@@ -20,6 +20,8 @@ const GATHER_MS = 260; // 擲下一次之前，桌上的銅錢滑回殼裡
 const COOLDOWN_MS = 1200; // 落定後先看結果，這段時間的搖晃不算下一次
 const POLL_MS = 100;
 const SHELL_SHADOW = 'translate(4px, 7px) scale(1)'; // 龜殼的影子（光從左上照下來）
+const ART_H = 240; // 龜殼圖的 viewBox 高度
+const TAG_GAP = 6; // 銅錢落點離殼的前緣至少多遠（標籤之外再留的空）
 
 /** 打開龜殼前先載好樣式表（css/coin-shell.css）：網址跟著這支程式的版本走，載不到就 reject */
 export function coinShellReady() {
@@ -34,8 +36,10 @@ function rand() {
 }
 const jitter = (n) => (rand() * 2 - 1) * n;
 
-// ── 龜殼（俯瞰）。viewBox 200×240，頭朝下（殼口朝向自己）：中間一列 5 塊椎甲、兩邊各 4 塊肋甲、
-// 外圈一圈緣甲，每塊有兩圈生長紋；正前方是殼口的缺口，搖的時候看得到銅錢，灑的時候銅錢從這裡出來。
+// ── 龜殼（俯瞰）。viewBox 200×240：中間一列 5 塊椎甲、兩邊各 4 塊肋甲、外圈一圈緣甲，每塊有兩圈生長紋；
+// 殼口的缺口搖的時候看得到銅錢，灑的時候銅錢從這裡出來。
+// 下面的形狀照「殼口在下」算（y 往下長，公式好讀），畫的時候整組上下翻過來：殼口朝前（畫面上方），
+// 銅錢往前灑、離自己越來越遠（2026-12-10 使用者：灑出來的方向要往上，不是往下）。
 const C = { x: 100, y: 118 };
 const IN = { rx: 70, ry: 90 }; // 緣甲內圈：椎甲、肋甲都在這圈裡面
 const OUT = { rx: 86, ry: 106 }; // 殼的外緣
@@ -120,18 +124,24 @@ function shellArt() {
     s(
       'defs',
       {},
-      // 漸層的顏色寫在 CSS（stop 的 class）；fill 用屬性指過去：外部樣式表裡的 url(#…) 有的瀏覽器會算成樣式表的網址
-      s('radialGradient', { id: 'cs-scute-g', cx: '50%', cy: '45%', r: '62%' }, s('stop', { offset: '0', class: 'cs-g0' }), s('stop', { offset: '0.6', class: 'cs-g1' }), s('stop', { offset: '1', class: 'cs-g2' })),
-      s('radialGradient', { id: 'cs-dome-g', cx: '38%', cy: '30%', r: '75%' }, s('stop', { offset: '0', class: 'cs-d0' }), s('stop', { offset: '0.45', class: 'cs-d1' }), s('stop', { offset: '1', class: 'cs-d2' })),
+      // 漸層的顏色寫在 CSS（stop 的 class）；fill 用屬性指過去：外部樣式表裡的 url(#…) 有的瀏覽器會算成樣式表的網址。
+      // 漸層的位置也跟著形狀翻：cy 70% 翻過來是上面 30%，亮的地方才會在左上（光從左上照下來）
+      s('radialGradient', { id: 'cs-scute-g', cx: '50%', cy: '55%', r: '62%' }, s('stop', { offset: '0', class: 'cs-g0' }), s('stop', { offset: '0.6', class: 'cs-g1' }), s('stop', { offset: '1', class: 'cs-g2' })),
+      s('radialGradient', { id: 'cs-dome-g', cx: '38%', cy: '70%', r: '75%' }, s('stop', { offset: '0', class: 'cs-d0' }), s('stop', { offset: '0.45', class: 'cs-d1' }), s('stop', { offset: '1', class: 'cs-d2' })),
     ),
-    s('ellipse', { class: 'cs-mouth', cx: C.x, cy: 217, rx: 15, ry: 6 }),
-    s('g', { class: 'cs-peek' }, s('ellipse', { cx: 93, cy: 217, rx: 6, ry: 2.6 }), s('ellipse', { cx: 106, cy: 215.5, rx: 5, ry: 2.3 })),
-    s('path', { class: 'cs-rim', d: rim }),
-    marginSeams(),
-    plates.map((p) => s('path', { class: 'cs-scute', d: p.d, fill: 'url(#cs-scute-g)' })),
-    plates.map((p) => [ring(p, 0.7), ring(p, 0.42)]),
-    s('path', { class: 'cs-shade', d: rim, fill: 'url(#cs-dome-g)' }),
-    s('path', { class: 'cs-gloss', d: 'M48 92 C52 62 72 38 100 30' }),
+    s(
+      'g',
+      { transform: `matrix(1 0 0 -1 0 ${ART_H})` },
+      s('ellipse', { class: 'cs-mouth', cx: C.x, cy: 217, rx: 15, ry: 6 }),
+      s('g', { class: 'cs-peek' }, s('ellipse', { cx: 93, cy: 217, rx: 6, ry: 2.6 }), s('ellipse', { cx: 106, cy: 215.5, rx: 5, ry: 2.3 })),
+      s('path', { class: 'cs-rim', d: rim }),
+      marginSeams(),
+      plates.map((p) => s('path', { class: 'cs-scute', d: p.d, fill: 'url(#cs-scute-g)' })),
+      plates.map((p) => [ring(p, 0.7), ring(p, 0.42)]),
+      s('path', { class: 'cs-shade', d: rim, fill: 'url(#cs-dome-g)' }),
+    ),
+    // 反光不跟著翻（光一直從左上來），停在殼口左下，不畫過殼口
+    s('path', { class: 'cs-gloss', d: 'M48 98 C51 72 66 52 86 41' }),
   );
 }
 
@@ -179,18 +189,19 @@ function coinEl() {
 }
 
 /**
- * 三個落點（桌面座標 px）：殼口前方到桌子下緣（留標籤的位置）之間，左中右各一，各自偏一點。
- * 中間那枚落得遠一點，看起來是從殼口散開的扇形。
+ * 三個落點（桌面座標 px）：桌子上緣到殼口前方之間，左中右各一，各自偏一點。
+ * near：銅錢的中心最多落到哪（再下去，銅錢或下面的標籤會碰到龜殼——龜殼疊在銅錢上面，會被蓋住）。
+ * 中間那枚飛得遠一點（比較靠上），看起來是從殼口往前散開的扇形。
  */
-function landingSpots(w, hgt, mouthY, size) {
-  const lo = mouthY + size * 0.95;
-  const hi = Math.max(lo, hgt - size / 2 - 34);
-  const cy = (lo + hi) / 2;
-  const spread = (hi - lo) / 2;
+function landingSpots(w, near, size) {
+  const far = size / 2 + 12;
+  const lo = Math.max(far, near);
+  const cy = (far + lo) / 2;
+  const spread = (lo - far) / 2;
   const edge = size / 2 + 8;
   return [0.22, 0.5, 0.78].map((f, k) => ({
     x: Math.min(w - edge, Math.max(edge, w * f + jitter(w * 0.035))),
-    y: Math.min(hi, Math.max(lo, cy + (k === 1 ? spread * 0.35 : -spread * 0.15) + jitter(spread * 0.4))),
+    y: Math.min(lo, Math.max(far, cy + (k === 1 ? -spread * 0.35 : spread * 0.15) + jitter(spread * 0.4))),
   }));
 }
 
@@ -333,10 +344,10 @@ export function openCoinShell({ motion, progress, label, toss, onCast, opener = 
       ], { duration: GATHER_MS, delay: k * 40, easing: 'ease-in', fill: 'backwards' });
     });
   }
-  /** 龜殼往前傾（殼尾抬起來、殼口壓向桌面），銅錢倒完再放平 */
+  /** 龜殼往前傾（殼口在上面：以殼口為軸，殼尾抬起來、殼口壓向桌面），銅錢倒完再放平 */
   function tip(total) {
     const rest = 'perspective(700px) translateY(0px) rotateX(0deg) scale(1)';
-    const lean = 'perspective(700px) translateY(6px) rotateX(-28deg) scale(1.05)';
+    const lean = 'perspective(700px) translateY(-6px) rotateX(28deg) scale(1.05)';
     const a = TIP_MS / total;
     const b = (TIP_MS + 2 * STAGGER_MS + 260) / total;
     art.animate([
@@ -348,8 +359,8 @@ export function openCoinShell({ motion, progress, label, toss, onCast, opener = 
     ], { duration: total, easing: 'ease-in-out' });
     shellShadow.animate([
       { transform: SHELL_SHADOW, opacity: 1 },
-      { transform: 'translate(7px, 4px) scale(0.92)', opacity: 0.75, offset: a },
-      { transform: 'translate(7px, 4px) scale(0.92)', opacity: 0.75, offset: b },
+      { transform: 'translate(7px, 10px) scale(0.92)', opacity: 0.75, offset: a },
+      { transform: 'translate(7px, 10px) scale(0.92)', opacity: 0.75, offset: b },
       { transform: SHELL_SHADOW, opacity: 1, offset: Math.min(1, b + 0.25) },
       { transform: SHELL_SHADOW, opacity: 1 },
     ], { duration: total, easing: 'ease-in-out' });
@@ -364,7 +375,10 @@ export function openCoinShell({ motion, progress, label, toss, onCast, opener = 
     const table = pile.getBoundingClientRect();
     const mouth = mouthAt(table);
     const size = coins[0].el.offsetWidth;
-    const spots = landingSpots(table.width, table.height, mouth.y, size);
+    // 殼的前緣（畫面上最上面那一點）以上：要放得下半個銅錢、下面的標籤，再留一點空
+    const { tag } = coins[0];
+    const front = art.querySelector('.cs-rim').getBoundingClientRect().top - table.top;
+    const spots = landingSpots(table.width, front - (tag.offsetTop + tag.offsetHeight - size / 2) - TAG_GAP, size);
     tip(TIP_MS + 2 * STAGGER_MS + FLIGHT_MS);
     const flights = coins.map((c, k) => {
       const back = !!r.coins[k];

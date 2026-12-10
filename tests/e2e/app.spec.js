@@ -1048,10 +1048,10 @@ async function watchToss(page, label) {
     const look = (a) => {
       for (const k of a.effect.getKeyframes()) {
         for (const p of Object.keys(k)) props.add(p);
-        // 俯瞰：銅錢飛起來看起來變大（scale）、龜殼往前傾（rotateX 負的）倒出銅錢
+        // 俯瞰：銅錢飛起來看起來變大（scale）、龜殼往前傾倒出銅錢（殼口在上面：rotateX 正的＝殼尾抬起來）
         const sc = String(k.transform || '').match(/scale\(([\d.]+)\)/);
         if (sc && a.effect.target.matches('.cs-fly')) lift = Math.max(lift, Number(sc[1]));
-        if (a.effect.target.matches('.cs-art') && /rotateX\(-\d/.test(String(k.transform || ''))) tips = true;
+        if (a.effect.target.matches('.cs-art') && /rotateX\([1-9]/.test(String(k.transform || ''))) tips = true;
       }
     };
     // element.animate() 一呼叫就記：只靠每格查一次 getAnimations()，機器慢時兩格之間可能隔很久（本機加 CPU 負載量到將近 1 秒），
@@ -1340,20 +1340,23 @@ test.describe('動畫開啟時', () => {
     expect(seen.tips, '龜殼往前傾，銅錢從殼口倒出來').toBe(true);
     expect(seen.lift, '銅錢飛起來（俯瞰：越高看起來越大）').toBeGreaterThan(1.2);
     await expect(cs.locator('.cs-count')).toHaveText('已擲 1／6');
-    // 俯瞰：三枚都落在桌面上、殼口前方，彼此不疊在一起；標籤也在桌面裡
+    // 俯瞰：殼口朝前（畫面上方），三枚都往前落在桌面上、殼口前方，彼此不疊在一起；
+    // 銅錢和下面的標籤都在桌面裡、在殼的前緣以上（龜殼疊在銅錢上面，碰到會被蓋住）
     expect(await page.evaluate(() => {
       const r = (el) => el.getBoundingClientRect();
       const table = r(document.querySelector('.cs-table'));
       const mouth = r(document.querySelector('.cs-mouth'));
+      const rim = r(document.querySelector('.cs-rim'));
       const coins = [...document.querySelectorAll('.cs-coin')].map(r);
       const tags = [...document.querySelectorAll('.cs-tag')].map(r);
       const inside = (b) => b.left >= table.left && b.right <= table.right && b.top >= table.top && b.bottom <= table.bottom;
       return {
         onTable: [...coins, ...tags].every(inside),
-        pastMouth: coins.every((c) => c.top + c.height / 2 > mouth.bottom),
+        beyondMouth: coins.every((c) => c.top + c.height / 2 < mouth.top),
+        clearOfShell: [...coins, ...tags].every((b) => b.bottom <= rim.top),
         apart: coins.every((a, i) => coins.every((b, j) => i >= j || Math.hypot(a.x - b.x, a.y - b.y) >= a.width)),
       };
-    })).toEqual({ onTable: true, pastMouth: true, apart: true });
+    })).toEqual({ onTable: true, beyondMouth: true, clearOfShell: true, apart: true });
     const pile = cs.locator('.cs-coins');
     await expect(pile).toHaveAttribute('aria-label', /^三枚銅錢：[字背]、[字背]、[字背]$/);
     const faces = (await pile.getAttribute('aria-label')).replace('三枚銅錢：', '').split('、');
