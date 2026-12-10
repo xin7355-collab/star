@@ -286,7 +286,7 @@ async function snap(page, name, width) {
 
 async function openApp(browser, width, { people = null, history = [], activeIdx = 0, fixedTime = null, mockAi = false, motion = false } = {}) {
   // 量的是動畫結束後的樣子：開「減少動態效果」讓畫面直接到最終狀態（動畫中半透明的字會量錯對比）。
-  // 例外是 motion：全畫面儀式（樂透搖獎機）在減少動態時根本不會打開，只能讓動畫照常播，measure 會等有限長度的動畫播完再量
+  // 例外是 motion：全畫面儀式（樂透星落）在減少動態時根本不會打開，只能讓動畫照常播，measure 會等有限長度的動畫播完再量
   const ctx = await browser.newContext({ viewport: { width, height: 760 }, locale: 'zh-TW', timezoneId: 'Asia/Taipei', serviceWorkers: mockAi ? 'block' : 'allow', reducedMotion: motion ? 'no-preference' : 'reduce' });
   if (people) {
     await ctx.addInitScript(({ people, history, active }) => {
@@ -320,7 +320,7 @@ async function openApp(browser, width, { people = null, history = [], activeIdx 
 }
 
 /**
- * 全畫面儀式層（樂透搖獎機）的一張快照。量之前改兩件事，都是為了量得到、而且量的是使用者這時看到的：
+ * 全畫面儀式層（樂透星落）的一張快照。量之前改兩件事，都是為了量得到、而且量的是使用者這時看到的：
  * 1. 背後的頁面設了 inert：被整片不透明的儀式層蓋住、點不到、Tab 也到不了。先藏起來，
  *    不然那些按鈕會被當成「Tab 走不到的控制項」（使用者這時本來就按不到它們）。
  * 2. 儀式層和號碼球的背景是漸層，量測程式遇到漸層就不算對比（只會報「量不到」）。換成漸層裡對比最差的那一格再量：
@@ -339,23 +339,24 @@ async function snapLayer(page, name, width) {
 }
 
 /**
- * 樂透搖獎機：剛打開（提示、球箱、空托盤、回到幸運號碼）和開完獎（托盤上的球、結果、再搖一組、完成）各量一張。
- * 用威力彩：托盤最擠（六顆＋「＋」＋第二區一顆）。320 寬模擬沒給搖動權限：提示最長（三行），版面最緊
+ * 樂透星落：剛打開（提示、整片號碼星、道符、空托盤、回到幸運號碼）和落完（托盤上的球、結果、再來一組、完成）各量一張。
+ * 用威力彩：星最多一排（第二區）、托盤最擠（六顆＋「＋」＋第二區一顆），320 寬的結果會折成兩行。
+ * 320 寬模擬沒給搖動權限：提示最長（三行），版面最緊。星的亮點一直在閃（無限循環），measure 只等有限長度的動畫
  */
-async function drumTour(browser, width) {
+async function starTour(browser, width) {
   const { ctx, page } = await openApp(browser, width, { people: [ME], motion: true });
   if (width < 360) await page.evaluate(() => { DeviceMotionEvent.requestPermission = () => Promise.resolve('denied'); });
   await oracle(page, '樂透');
   const lotto = page.locator('#oracle-lotto');
   await lotto.getByRole('combobox', { name: '選擇彩券' }).selectOption({ label: '威力彩' });
   await lotto.getByRole('button', { name: '隨機抽一組' }).click();
-  await page.waitForSelector('.lr .lr-drum');
-  const files = [await snapLayer(page, 'lotto-drum', width)];
-  // 用鍵盤開獎（Enter：自動攪拌一秒再開），等七顆都滾進托盤、排好
-  await page.locator('.lr-drum').focus();
+  await page.waitForSelector('.lr .lr-fu');
+  const files = [await snapLayer(page, 'lotto-stars', width)];
+  // 用鍵盤引星（Enter：自動蓄力一秒再引），等七顆都落進托盤、排好、道符燒完
+  await page.locator('.lr-fu').focus();
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => document.querySelector('.lr-result').textContent !== '', null, { timeout: 20000 });
-  files.push(await snapLayer(page, 'lotto-drum-done', width));
+  files.push(await snapLayer(page, 'lotto-stars-done', width));
   await ctx.close();
   return files;
 }
@@ -609,7 +610,7 @@ async function capture(browser, group) {
       files.push(await snap(page, 'empty-destiny', width));
       await ctx.close();
       files.push(...(await tour(browser, width, '', { people: [ME] })));
-      files.push(...(await drumTour(browser, width)));
+      files.push(...(await starTour(browser, width)));
     }
   } else if (group === 'long') {
     for (const width of [320, 390]) files.push(...(await tour(browser, width, 'long-', { people: LONG, history: LONG_HISTORY, fixedTime: '2027-12-31T10:00:00+08:00', mockAi: true })));

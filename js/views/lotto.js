@@ -79,7 +79,7 @@ export function mountLotto(root, ctx) {
     const meta = h('p', { class: 'muted small' });
     let last = null;
     const numbers = (random) => W.luckyNumbers(game, { seedKey: person ? person.id : 'guest', date: today, profile, random });
-    // still：搖獎機裡已經看過球滾出來，回到頁面時不再播一次彩球掉下來
+    // still：星落畫面裡已經看過星落進托盤，回到頁面時不再播一次彩球掉下來
     const show = (r, random, { still = false } = {}) => {
       last = r;
       fill(ballsBox, ballsRow(r, { still }));
@@ -87,8 +87,8 @@ export function mountLotto(root, ctx) {
       fill(reasons, ...(r.reasons.length ? r.reasons : ['目前沒有生日資料，號碼沒有加權。']).map((t) => h('li', { class: 'tone-info', text: t })));
     };
     const draw = (random) => show(numbers(random), random);
-    // 動畫強度「完整」：打開搖獎機（按住球箱或搖手機，球一顆顆滾出來）；輕量、關閉、系統要求減少動態：直接在這裡抽
-    let drumOpen = false;
+    // 動畫強度「完整」：打開星落（按住道符或搖手機，號碼星一顆顆被擊落）；輕量、關閉、系統要求減少動態：直接在這裡抽
+    let ritualOpen = false;
     const randomBtn = h('button', {
       type: 'button',
       class: 'btn primary',
@@ -99,12 +99,12 @@ export function mountLotto(root, ctx) {
           return;
         }
         // iPhone 要在點下去的當下（還沒 await 之前）問搖動權限，晚一步就不會跳出詢問
-        openDrum(askMotion());
+        openStarFall(askMotion());
       },
     });
-    async function openDrum(motion) {
-      if (drumOpen) return;
-      drumOpen = true;
+    async function openStarFall(motion) {
+      if (ritualOpen) return;
+      ritualOpen = true;
       try {
         // 樣式表（css/lotto-ritual.css）也是用到才載入：載好才打開，載不到就直接在頁面上抽
         const R = await import('../ui/lotto-ritual.js').then((m) => m.lottoRitualReady().then(() => m));
@@ -119,15 +119,15 @@ export function mountLotto(root, ctx) {
           },
           opener: randomBtn,
           onClose: () => {
-            drumOpen = false;
-            // 有開出號碼才亮：搖獎機淡出（0.22 秒）的同時，頁面上那排號碼描一圈金邊，告訴人號碼已經換成這組
+            ritualOpen = false;
+            // 有開出號碼才亮：星落畫面淡出（0.22 秒）的同時，頁面上那排號碼描一圈金邊，告訴人號碼已經換成這組
             if (drew) revealResult(ballsBox.firstElementChild, { delay: 200 });
           },
         });
       } catch (err) {
-        drumOpen = false;
-        // 搖獎機載不到（換版到一半會先自動重新載入）：不卡住，直接在這裡抽
-        const text = failureText(err, '搖獎機載入失敗，先直接幫你抽。', { net: '搖獎機需要網路下載一次，先直接幫你抽。' });
+        ritualOpen = false;
+        // 星落畫面載不到（換版到一半會先自動重新載入）：不卡住，直接在這裡抽
+        const text = failureText(err, '星落畫面載入失敗，先直接幫你抽。', { net: '星落畫面需要網路下載一次，先直接幫你抽。' });
         if (text === null) return;
         ctx.toast(text);
         draw(true);

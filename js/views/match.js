@@ -3,7 +3,7 @@
 // 兩個人時，下面再加「老師怎麼看」：依兩人的關係（還在認識／交往中／已婚）給斷語、化解、下一步、紅燈與專線；
 // 精準模式兩人都有生日時，併入八字合婚（日主生剋、喜用互補、生肖與日柱合沖、通關）和兩個人都順的日子。
 
-import { h, s, clear, segmented, scoreClass, fill } from '../ui/dom.js';
+import { h, s, clear, segmented, scoreClass, fill, nextId } from '../ui/dom.js';
 import { createBirthForm } from '../ui/birthform.js';
 import { buildNatal, signOptions } from '../core/natal.js';
 import { scorePair, scoreGroup, MAX_PEOPLE, SYN_BODIES, SYN_NAME } from '../core/synastry.js';
@@ -16,6 +16,7 @@ import { coupleReading, sharedDays, STATUSES, RED_FLAGS } from '../core/couple.j
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 import { ringTo, scrollToEl, reveal, playWhenVisible } from '../ui/motion.js';
 import { revealResult, announce } from '../ui/reveal.js';
+import { FATE, fateLayout, signLabel, sparklePath, constellation } from '../core/fate-thread.js';
 
 const ROWS = [
   ['Sun', '太陽'],
@@ -191,7 +192,11 @@ export function mountMatch(root, ctx) {
       const aspects = r.mode === 'aspects' ? r.aspects : [];
       // 相處建議改由下面的「老師怎麼看」給（依弱項逐項化解），這裡不再重複列
       const masterBox = h('div', { class: 'master-box' });
-      const hero = h('div', { class: 'score-hero' }, ringTo(h('div', { class: `score-ring ${scoreClass(r.total)}` }, h('b', { text: String(r.total) }), h('small', { text: r.label })), r.total), h('p', { class: 'summary', text: aspects.length ? `最關鍵的連結：${aspects[0].text}` : r.story ? `${r.story.summary}${r.story.flavor}` : '' }));
+      const ring = ringTo(h('div', { class: `score-ring ${scoreClass(r.total)}` }, h('b', { text: String(r.total) }), h('small', { text: r.label })), r.total);
+      // 分數那一塊改成上下排：上面是「紅線牽星」的圖（分數環就是中間的同心結），下面是最關鍵的連結
+      const hero = h('div', { class: 'score-hero', style: { flexDirection: 'column', alignItems: 'stretch', gap: '6px' } },
+        fateFigure(people, r.total, ring),
+        h('p', { class: 'summary', text: aspects.length ? `最關鍵的連結：${aspects[0].text}` : r.story ? `${r.story.summary}${r.story.flavor}` : '' }));
       const card = h(
         'section',
         { class: 'card' },
@@ -229,6 +234,7 @@ export function mountMatch(root, ctx) {
         { class: 'card' },
         h('h2', { text: `${people.length} 人合盤` }),
         hero,
+        playWhenVisible(groupSky(people, g.pairs)),
         h('ol', { class: 'pairs' }, pairs.map((p) => h('li', { class: scoreClass(p.total) }, h('span', { text: `${p.a} × ${p.b}` }), h('b', { text: `${p.total}・${p.label}` })))),
         shareButton(`${people.length} 人合盤`, g.total, g.label, pairs.slice(0, 4).map((p) => `${p.a} × ${p.b}：${p.total}`)),
       )]));
@@ -329,6 +335,68 @@ export function mountMatch(root, ctx) {
       baziNote = '八字合婚這次沒算出來，先只看星盤；到「我的」確認兩個人的生日資料是否完整。';
     }
     draw();
+  }
+
+  /**
+   * 兩人的「紅線牽星」：兩顆命星（名字、太陽星座）各牽一條月老紅線到中間的同心結——就是分數環；
+   * 分數越高線拉得越緊、越低垂得越鬆（幾何在 js/core/fate-thread.js）。
+   * 樣式全寫在元素上、動畫借星盤連線圖現成的 fam-pop（星彈出來）和 fam-draw（線一路畫過去）：
+   * 配對是用到才載入，app.css 是第一次打開就要下載的，不為一張圖加大。
+   * 圖、名字只是裝飾（名字在標題、星座在下面的表格都有），對讀螢幕軟體藏起來；分數環照樣念得到。
+   * 紅線畫到環的正中心、環鋪卡片底色蓋住線頭：環是固定 92px、圖跟著卡片寬度縮放，環邊在圖上的位置每支手機都不一樣，
+   * 畫到中心才在任何寬度都剛好「牽進」環裡，不會差一截或露出一截。
+   */
+  function fateFigure(people, total, ring) {
+    const L = fateLayout(total);
+    const pct = (v, of) => `${(v / of) * 100}%`;
+    Object.assign(ring.style, { position: 'absolute', left: pct(L.knot.x, L.w), top: pct(L.knot.y, L.h), transform: 'translate(-50%, -50%)', background: 'var(--card)' });
+    ring.classList.add('fate-knot');
+    const halo = nextId('fate-halo');
+    const glow = nextId('fate-glow');
+    // 光暈用放射漸層（中心亮、往外淡掉），不用 filter 模糊：手機上很耗電。結的光暈裡面六成會被分數環蓋住，從環邊開始亮
+    const radial = (id, color, stops) => s('radialGradient', { id }, stops.map(([offset, alpha]) => s('stop', { offset: String(offset), style: { stopColor: color, stopOpacity: String(alpha) } })));
+    const sky = s('svg', { viewBox: `0 0 ${L.w} ${L.h}`, class: 'fate-sky', 'aria-hidden': 'true', style: { display: 'block', width: '100%', height: 'auto', overflow: 'visible' } },
+      s('defs', {}, radial(halo, 'var(--gold)', [[0.6, 0.32], [1, 0]]), radial(glow, 'var(--gold-2)', [[0, 0.6], [1, 0]])),
+      L.dust.map((d, i) => s('circle', { cx: d.x, cy: d.y, r: d.r, class: 'fam-pop', style: { fill: 'var(--star)', animationDelay: `${i * 60}ms` } })),
+      s('circle', { cx: L.knot.x, cy: L.knot.y, r: L.halo, fill: `url(#${halo})`, class: 'fam-pop fate-halo', style: { animationDelay: '0.5s' } }),
+      // 每條線兩層：底下寬而淡的一層是光暈（不用 filter 模糊：手機上很耗電），上面是線本身；兩條同時從星往結畫過去
+      L.threads.map((t) => [
+        s('path', { d: t.d, pathLength: 1, class: 'fam-edge fate-thread glow', style: { fill: 'none', stroke: 'var(--fate-glow)', strokeWidth: '6' } }),
+        s('path', { d: t.d, pathLength: 1, class: 'fam-edge fate-thread', style: { fill: 'none', stroke: 'var(--fate-red)', strokeWidth: '2.2' } }),
+      ]),
+      L.stars.map((p, i) => s('g', { class: 'fam-pop fate-star', style: { '--i': String(i) } },
+        s('circle', { cx: p.x, cy: p.y, r: L.starR, fill: `url(#${glow})` }),
+        s('path', { d: sparklePath(p.x, p.y, 9), style: { fill: 'var(--gold-2)' } }))));
+    const clip = { display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
+    const label = (person, side) => h('div', { class: 'fate-name', 'aria-hidden': 'true', style: { position: 'absolute', top: '0', [side]: '0', width: pct(FATE.starX * 2, 1), textAlign: 'center', lineHeight: '1.3' } },
+      h('b', { text: person.name, style: { ...clip, fontSize: '14px', color: 'var(--text)' } }),
+      h('small', { text: signLabel(person.natal ? signOptions(person.natal, 'Sun') : [person.sunSign]), style: { ...clip, fontSize: '12px', color: 'var(--muted)' } }));
+    return playWhenVisible(h('div', { class: 'fate', style: { position: 'relative', width: '100%', maxWidth: '340px', margin: '0 auto' } },
+      sky, label(people[0], 'left'), label(people[1], 'right'), ring));
+  }
+
+  /**
+   * 三到五人的「星宿圖」：每個人一顆星排在軌道上，兩兩連線；線越粗越合，顏色和下面清單的分數同一套
+   * （綠＝很合、金＝還不錯、橘＝要磨合、紅＝挑戰多）。最合的先畫。逐對的分數在下面的清單。
+   */
+  function groupSky(people, pairsInOrder) {
+    const C = constellation(people.map((p) => p.name), pairsInOrder.map((p) => p.total));
+    const TONE = { 'lv-high': 'var(--good)', 'lv-mid': 'var(--mid)', 'lv-low': 'var(--low)', 'lv-poor': 'var(--poor)' };
+    const order = [...C.edges].sort((a, b) => b.score - a.score);
+    const best = pairsInOrder.reduce((m, p) => (p.total > m.total ? p : m));
+    const worst = pairsInOrder.reduce((m, p) => (p.total < m.total ? p : m));
+    const glow = nextId('sky-glow');
+    return s('svg', { viewBox: `0 0 ${C.w} ${C.h}`, class: 'fam-map group-sky', role: 'img', 'aria-label': `${people.length} 人的星宿圖：最合的是${best.a}和${best.b}（${best.total} 分），最需要磨合的是${worst.a}和${worst.b}（${worst.total} 分）。線越粗越合，各組分數在下面的清單。` },
+      s('defs', {}, s('radialGradient', { id: glow },
+        s('stop', { offset: '0', style: { stopColor: 'var(--gold-2)', stopOpacity: '0.6' } }),
+        s('stop', { offset: '1', style: { stopColor: 'var(--gold-2)', stopOpacity: '0' } }))),
+      s('circle', { cx: C.cx, cy: C.cy, r: C.r, class: 'fam-orbit' }),
+      order.map((e, i) => s('line', { x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2, pathLength: 1, class: 'fam-edge', style: { '--i': String(i), stroke: TONE[scoreClass(e.score)], strokeWidth: String(e.width) } })),
+      // 每個人是一顆有光暈的星（和兩人圖的命星同一個樣子），名字在星的外側
+      C.stars.map((st, i) => s('g', { class: 'fam-pop sky-star', style: { '--i': String(i) } },
+        s('circle', { cx: st.x, cy: st.y, r: C.dot * 2, fill: `url(#${glow})` }),
+        s('path', { d: sparklePath(st.x, st.y, C.dot + 1), style: { fill: 'var(--gold-2)' } }),
+        s('text', { x: st.label.x, y: st.label.y, 'text-anchor': st.label.anchor, class: 'fam-name', style: { fontSize: `${C.font}px` }, text: st.label.text }))));
   }
 
   // 一個相位：哪兩顆星、差幾度（越小越強）、白話；沒有出生時間而不確定的標「可能」

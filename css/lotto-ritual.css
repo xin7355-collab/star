@@ -1,40 +1,63 @@
-/* 樂透搖獎機（全畫面）：透明球箱、右邊繞下來的玻璃軌道、下面一排托盤。打開時才載入（js/ui/lotto-ritual.js 先載好再打開），
-   第一次開 App 不用下載。球箱、軌道、托盤的位置大小由程式量好畫面後算出來（core/ball-drum.js 的 machineLayout）。
-   只動 transform／opacity；箱子裡的球畫在 canvas 上。用到的 fade、rt-out 動畫定義在 app.css（一直都在）。 */
-.lr { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: calc(12px + var(--safe-t)) 16px calc(16px + var(--safe-b)); overflow-x: hidden; overflow-y: auto; color: var(--text); background: radial-gradient(ellipse at 50% 35%, var(--lr-bg-1) 0%, var(--lr-bg-2) 58%, var(--bg) 100%); animation: fade 0.25s ease-out both; }
+/* 樂透星落（全畫面）：上面一片夜空（每個號碼一顆星）、中間一張道符、下面一排托盤。打開時才載入（js/ui/lotto-ritual.js 先載好再打開），
+   第一次開 App 不用下載。星、道符、托盤的位置大小由程式量好畫面後算出來（core/star-fall.js 的 stageLayout）。
+   只動 transform／opacity。用到的 fade、rt-out 動畫定義在 app.css（一直都在）。
+   號碼字、「第二區」、道符上的字底下都沒有漸層（星空本身透明、道符是實色的紙）：版面稽核量得到對比。 */
+.lr { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: calc(12px + var(--safe-t)) 16px calc(16px + var(--safe-b)); overflow-x: hidden; overflow-y: auto; color: var(--text);
+  background: radial-gradient(1.5px 1.5px at 12% 16%, var(--star-dim), transparent), radial-gradient(1px 1px at 81% 8%, var(--star-dim), transparent), radial-gradient(1px 1px at 33% 58%, var(--star-dim), transparent), radial-gradient(1.5px 1.5px at 90% 44%, var(--star-dim), transparent), radial-gradient(1px 1px at 18% 86%, var(--star-dim), transparent), radial-gradient(1px 1px at 66% 92%, var(--star-dim), transparent), radial-gradient(ellipse at 50% 32%, var(--lr-bg-1) 0%, var(--lr-bg-2) 60%, var(--bg) 100%);
+  animation: fade 0.25s ease-out both; }
+/* 每一排都不准被壓扁：內容比畫面高時整層捲動，不能讓結果的第二行縮進按鈕底下（flex 預設會壓，字就疊在一起） */
+.lr > * { flex: none; }
 .lr.closing { animation: rt-out 0.22s ease-in both; }
 .lr-top { width: 100%; max-width: 420px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .lr-title { margin: 0; font-size: 17px; }
 .lr-game { margin-left: 8px; color: var(--gold-2); font-size: 14px; font-weight: 600; }
 .lr-close { min-width: 44px; min-height: 44px; font-size: 20px; color: var(--muted); }
-/* 提示留三行的高度：「攪拌中……」只有一行、說明有兩三行，高度不固定的話球箱會跟著上下跳 */
-.lr-hint { margin: 0; width: 100%; max-width: 420px; text-align: center; text-wrap: balance; font-size: 14px; line-height: 1.5; color: var(--muted); min-height: 4.5em; }
-@media (max-width: 359px) { .lr-hint { min-height: 6em; } }
+/* 提示和結果的高度由程式照最長那句量好留著（lotto-ritual.js 的 reserve）：換句時星空不會上下跳 */
+.lr-hint { margin: 0; width: 100%; max-width: 420px; text-align: center; text-wrap: balance; font-size: 14px; line-height: 1.5; color: var(--muted); }
 
-.lr-machine { --lr-b: 40px; position: relative; flex: none; width: 100%; max-width: 420px; }
-.lr-rail { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.lr-tube { fill: none; stroke: var(--lr-tube); stroke-linecap: round; stroke-linejoin: round; }
-.lr-tube-hi { fill: none; stroke: var(--lr-tube-hi); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.lr-stand { position: absolute; border-radius: 6px 6px 0 0; background: linear-gradient(90deg, var(--lr-stand-2), var(--lr-stand-1) 45%, var(--lr-stand-2)); clip-path: polygon(22% 0, 78% 0, 100% 100%, 0 100%); }
-.lr-sockets { position: absolute; inset: 0; pointer-events: none; }
-.lr-socket { position: absolute; width: var(--lr-b); height: var(--lr-b); border-radius: 50%; background: var(--lr-socket); box-shadow: inset 0 3px 6px var(--shadow-deep); }
+.lr-stage { --lr-b: 40px; position: relative; flex: none; width: 100%; max-width: 420px; }
+.lr-sky, .lr-sockets, .lr-fx, .lr-tray { position: absolute; inset: 0; pointer-events: none; }
+.lr-sky, .lr-sockets { z-index: 1; }
+.lr-fu { z-index: 2; }
+.lr-fx { z-index: 3; }
+.lr-tray { z-index: 4; }
+
+/* 星：left、top 是亮點中心（框 24×26，亮點在框頂往下 5px，和 core/star-fall.js 的 STAR 一致）。
+   只有亮點會閃（各自的快慢與起點），號碼字不閃：讀得清楚、量得到對比 */
+.lr-star { position: absolute; width: 24px; height: 26px; margin: -5px 0 0 -12px; transform-origin: 50% 5px; }
+.lr-star.taken { visibility: hidden; }
+/* 被光打中：號碼已經在流星上，星的號碼字先收起來（不然同一個號碼疊成兩個），只剩亮點亮一下 */
+.lr-star.hit .lr-num { visibility: hidden; }
+.lr-dot { position: absolute; left: 9px; top: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--lr-star); box-shadow: 0 0 6px 2px var(--lr-glow); animation: lr-twinkle var(--tw, 3s) ease-in-out var(--td, 0s) infinite alternate; }
+.lr-star.alt .lr-dot { box-shadow: 0 0 6px 2px var(--lr-alt-glow); }
+.lr-num { position: absolute; left: -4px; right: -4px; top: 11px; font-size: 12px; line-height: 14px; font-weight: 600; text-align: center; color: var(--gold-2); font-variant-numeric: tabular-nums; }
+.lr-star.alt .lr-num, .lr-band { color: var(--accent2); }
+.lr-band { position: absolute; left: 0; right: 0; font-size: 12px; line-height: 14px; text-align: center; }
+@keyframes lr-twinkle { from { opacity: 0.45; transform: scale(0.8); } to { opacity: 1; transform: scale(1.15); } }
+
+.lr-socket { position: absolute; width: var(--lr-b); height: var(--lr-b); border-radius: 50%; background: var(--lr-socket); box-shadow: inset 0 3px 6px var(--shadow-deep), 0 0 0 1px var(--hairline); }
 .lr-sep { position: absolute; width: 16px; text-align: center; color: var(--muted); font-size: 14px; line-height: 20px; }
 
-/* 球箱：按鈕本身不動；玻璃的反光、出口、底部吹風的光都是上面疊的裝飾 */
-.lr-drum { position: absolute; z-index: 2; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle at 50% 58%, var(--lr-glass-1) 0%, var(--lr-glass-2) 72%); box-shadow: inset 0 0 0 3px var(--lr-rim), inset 0 -16px 28px var(--lr-glass-shade), 0 12px 30px var(--shadow-deep); touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; cursor: grab; }
-.lr-drum:active { cursor: grabbing; }
-.lr-drum:focus-visible { outline: 3px solid var(--accent2); outline-offset: 4px; }
-.lr-canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; pointer-events: none; }
-.lr-glass { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; background: radial-gradient(ellipse 34% 22% at 32% 20%, var(--lr-gloss) 0%, transparent 70%), radial-gradient(ellipse 52% 12% at 50% 93%, var(--lr-gloss-low) 0%, transparent 70%); }
-.lr-hole { position: absolute; left: 41%; top: 1.5%; width: 18%; height: 5%; border-radius: 50%; background: var(--lr-hole); box-shadow: 0 0 0 2px var(--lr-rim); pointer-events: none; }
-/* 攪拌時箱底亮起來（風從這裡吹上來）：只換 opacity */
-.lr-air { position: absolute; left: 22%; right: 22%; bottom: 2%; height: 26%; border-radius: 50%; background: radial-gradient(closest-side, var(--lr-air) 0%, transparent 100%); opacity: 0; transition: opacity 0.3s ease; pointer-events: none; }
-.lr-drum.blowing .lr-air { opacity: 1; }
+/* 道符：按鈕是比符紙大一圈的按壓範圍（手指好按）；光暈、符紙是裡面的裝飾。平常輕輕浮著，按住時發抖、光暈變亮 */
+.lr-fu { position: absolute; display: grid; place-items: center; padding: 0; border: 0; border-radius: 12px; background: transparent; color: inherit; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; cursor: grab; }
+.lr-fu:active { cursor: grabbing; }
+.lr-fu:focus-visible { outline: 3px solid var(--accent2); outline-offset: 2px; }
+.lr-fu-glow { position: absolute; inset: -18px -26px; border-radius: 50%; background: radial-gradient(closest-side, var(--fu-glow), transparent); opacity: 0.35; transition: opacity 0.3s ease; pointer-events: none; }
+.lr-fu.lit .lr-fu-glow { opacity: 1; }
+.lr-fu-paper { position: relative; display: flex; flex-direction: column; align-items: center; box-sizing: border-box; width: var(--fu-w, 36px); height: var(--fu-h, 90px); padding-top: 7%; border-radius: 2px; background: var(--fu-paper); box-shadow: inset 0 0 0 2px var(--fu-paper), inset 0 0 0 3px var(--fu-ink), 0 8px 18px var(--shadow-deep); color: var(--fu-ink); font-family: "Songti TC", "Noto Serif CJK TC", serif; font-size: max(12px, calc(var(--fu-h, 90px) * 0.17)); font-weight: 800; line-height: 1.15; pointer-events: none; animation: lr-float 3.2s ease-in-out infinite alternate; }
+.lr-fu-rune { flex: 1; width: 72%; margin-top: 6%; fill: none; stroke: var(--fu-ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.lr-fu.charging .lr-fu-paper { animation: lr-tremble 0.11s linear infinite alternate; }
+@keyframes lr-float { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+@keyframes lr-tremble { from { transform: rotate(-1.6deg) scale(1.03); } to { transform: rotate(1.6deg) scale(1.03); } }
 
-/* 托盤上的號碼球（開出來的才有）：和頁面上的彩球同一種顏色 */
-.lr-tray { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
-.lr-ball { position: absolute; width: var(--lr-b); height: var(--lr-b); border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 34% 30%, var(--ball-hi) 0%, var(--ball) 55%, var(--ball-edge) 100%); color: var(--ball-text); font-size: calc(var(--lr-b) * 0.42); font-weight: 800; font-variant-numeric: tabular-nums; box-shadow: 0 4px 10px var(--shadow); }
-.lr-ball.alt { background: radial-gradient(circle at 34% 30%, var(--ball-hi) 0%, var(--ball-alt) 55%, var(--ball-alt-edge) 100%); }
+/* 引星的光、流星的拖尾：寬度固定，長度用 scaleX 拉；平常看不到（只在動畫裡亮） */
+.lr-beam { position: absolute; height: 3px; border-radius: 2px; transform-origin: 0 50%; background: linear-gradient(90deg, var(--fu-glow), var(--lr-beam)); box-shadow: 0 0 8px var(--lr-glow); opacity: 0; }
+.lr-trail { position: absolute; border-radius: 6px; transform-origin: 100% 50%; background: linear-gradient(90deg, transparent, var(--lr-glow) 60%, var(--lr-beam)); opacity: 0; }
+.lr-trail.alt { background: linear-gradient(90deg, transparent, var(--lr-alt-glow) 60%, var(--lr-beam)); }
 
-.lr-result { margin: 0; width: 100%; max-width: 420px; min-height: 1.5em; text-align: center; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* 托盤上的號碼球（落下來的才有）：和頁面上的彩球同一種顏色，多一圈星光 */
+.lr-ball { position: absolute; width: var(--lr-b); height: var(--lr-b); border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 34% 30%, var(--ball-hi) 0%, var(--ball) 55%, var(--ball-edge) 100%); color: var(--ball-text); font-size: calc(var(--lr-b) * 0.42); font-weight: 800; font-variant-numeric: tabular-nums; box-shadow: 0 0 14px var(--lr-glow), 0 4px 10px var(--shadow); }
+.lr-ball.alt { background: radial-gradient(circle at 34% 30%, var(--ball-hi) 0%, var(--ball-alt) 55%, var(--ball-alt-edge) 100%); box-shadow: 0 0 14px var(--lr-alt-glow), 0 4px 10px var(--shadow); }
+
+.lr-result { margin: 0; width: 100%; max-width: 420px; text-align: center; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .lr-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }

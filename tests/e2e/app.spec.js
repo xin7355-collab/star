@@ -1082,80 +1082,118 @@ async function watchToss(page, label) {
 }
 
 /**
- * 開始記搖獎機：提示換過哪些字、動畫動到哪些屬性、每顆球沿軌道滾的第一格和最後一格，記到開獎結果出現為止。
- * 先掛好再按、再搖：「開獎中……」只出現一下，事後才去看會漏掉。回傳拿結果的函式
+ * 開始記星落：提示換過哪些字、動畫動到哪些屬性、每一道光射到哪、每顆被打中的星、每顆流星的第一格和最後一格，記到結果出現為止。
+ * element.animate() 一呼叫就記：光只亮 0.42 秒、星的亮點閃一下就收起來，機器慢時（CI 的 WebKit 兩格之間量過將近 1 秒）
+ * 每格查一次 getAnimations() 會整段漏掉。先掛好再按、再搖：「星落中……」只出現一下，事後才去看會漏掉。回傳拿結果的函式。
+ * 座標都是舞台上的：星的 left、top 是亮點中心；光的 left 和中線是射出去的那一點；球的 left 加半徑是托盤那一格的中心
  */
-async function watchDrum(page) {
+async function watchStars(page) {
   await page.evaluate(() => {
     const box = document.querySelector('.lr');
     const hint = box.querySelector('.lr-hint');
     const hints = [hint.textContent];
     const props = new Set();
-    const rolls = [];
-    const seen = new WeakSet();
+    const beams = [];
+    const flares = [];
+    const meteors = [];
     const note = () => { if (hints.at(-1) !== hint.textContent) hints.push(hint.textContent); };
+    const px = (v) => parseFloat(v);
+    const play = Element.prototype.animate;
+    Element.prototype.animate = function animate(...args) {
+      const a = play.apply(this, args);
+      if (!box.contains(this)) return a;
+      const frames = a.effect.getKeyframes();
+      for (const k of frames) for (const p of Object.keys(k)) props.add(p);
+      if (this.matches('.lr-beam')) {
+        beams.push({ x: px(this.style.left), y: px(this.style.top) + this.offsetHeight / 2, w: this.offsetWidth, hit: frames[1].transform });
+      } else if (this.matches('.lr-dot')) {
+        const star = this.closest('.lr-star');
+        const num = star.querySelector('.lr-num');
+        flares.push({ n: num.textContent, alt: star.classList.contains('alt'), x: px(star.style.left), y: px(star.style.top), numShown: getComputedStyle(num).visibility !== 'hidden' });
+      } else if (this.matches('.lr-ball') && frames.length > 3) {
+        // 流星是一格一格算好的關鍵影格；排順序、淡出只有兩三格
+        meteors.push({ n: this.textContent, alt: this.classList.contains('alt'), first: frames[0], last: frames.at(-1), x: px(this.style.left) + this.offsetWidth / 2, y: px(this.style.top) + this.offsetHeight / 2 });
+      }
+      return a;
+    };
     const mo = new MutationObserver(note);
     mo.observe(hint, { childList: true, characterData: true, subtree: true });
-    window.__drumWatch = (async () => {
+    window.__starWatch = (async () => {
       const until = performance.now() + 20000;
-      for (;;) {
-        for (const a of box.getAnimations({ subtree: true })) {
-          const frames = a.effect.getKeyframes();
-          for (const k of frames) for (const p of Object.keys(k)) props.add(p);
-          const el = a.effect.target;
-          // 沿軌道滾的那一段是一格一格算好的關鍵影格；排好順序、淡出只有兩三格
-          if (el.matches('.lr-ball') && frames.length > 3 && !seen.has(a)) {
-            seen.add(a);
-            rolls.push({ n: el.textContent, alt: el.classList.contains('alt'), first: frames[0].transform, last: frames.at(-1).transform, x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop + el.offsetHeight / 2 });
-          }
-        }
-        if (box.querySelector('.lr-result').textContent || performance.now() > until) break;
-        await new Promise((r) => requestAnimationFrame(r));
-      }
+      while (!box.querySelector('.lr-result').textContent && performance.now() < until) await new Promise((r) => requestAnimationFrame(r));
+      Element.prototype.animate = play;
       note();
       mo.disconnect();
-      const drum = box.querySelector('.lr-drum');
-      return {
-        hints,
-        rolls,
-        drum: { x: drum.offsetLeft + drum.offsetWidth / 2, top: drum.offsetTop, d: drum.offsetWidth },
-        props: [...props].filter((p) => !['offset', 'computedOffset', 'easing', 'composite'].includes(p)).sort(),
-      };
+      return { hints, beams, flares, meteors, props: [...props].filter((p) => !['offset', 'computedOffset', 'easing', 'composite'].includes(p)).sort() };
     })();
   });
-  return () => page.evaluate(() => window.__drumWatch);
+  return () => page.evaluate(() => window.__starWatch);
 }
 
-/** 軌道關鍵影格的 transform → [往右, 往下, 轉幾度, 放大倍數]（相對於托盤上那一格） */
-function rollAt(t) {
+/** 關鍵影格的 transform → 往右、往下（translate）、轉幾度（rotate）、放大倍數（scale 或 scaleX）；沒寫的用預設值 */
+function tf(t) {
+  const s = String(t);
   const num = (re, d) => {
-    const m = t.match(re);
+    const m = s.match(re);
     return m ? Number(m[1]) : d;
   };
-  const tr = t.match(/translate\((-?[\d.]+)px(?:,\s*(-?[\d.]+)px)?\)/);
-  return [Number(tr[1]), Number(tr[2] ?? 0), num(/rotate\((-?[\d.]+)deg\)/, 0), num(/scale\(([\d.]+)\)/, 1)];
+  const tr = s.match(/translate\((-?[\d.]+)px(?:,\s*(-?[\d.]+)px)?\)/);
+  return { x: tr ? Number(tr[1]) : 0, y: tr ? Number(tr[2] ?? 0) : 0, rot: num(/rotate\((-?[\d.]+)deg\)/, 0), scale: num(/scaleX?\(([\d.]+)\)/, 1) };
 }
 
-/**
- * 搖獎機球箱的畫面（canvas）隔一段時間變了多少：不透明度差很多的像素佔幾成。
- * 至少等 250 毫秒、而且至少過了 3 格：沒有 GPU 的 WebKit（CI 跑的就是）這個畫面一格約 0.08 秒，機器忙時約 0.18 秒、
- * 最久量到 0.9 秒，只等 250 毫秒可能一格都還沒畫，量到「完全沒動」（2026-12-09 CI 兩次紅燈，本機加 CPU 負載重現）
- */
-const drumMotion = (page) => page.evaluate(async () => {
-  const c = document.querySelector('.lr-canvas');
-  const g = c.getContext('2d');
-  const a = g.getImageData(0, 0, c.width, c.height).data;
-  const t0 = performance.now();
-  for (let n = 0; n < 3 || performance.now() - t0 < 250; n += 1) await new Promise((r) => requestAnimationFrame(r));
-  const b = g.getImageData(0, 0, c.width, c.height).data;
-  let changed = 0;
-  for (let i = 3; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) > 64) changed += 1;
-  return changed / (a.length / 4);
-});
+/** 等星落層裡播得完的動畫都播完（星的閃爍、道符的浮動是無限循環，等不完；被取消的也算結束） */
+const settleStars = (page) => page.evaluate(() => Promise.allSettled(document.querySelector('.lr').getAnimations({ subtree: true })
+  .filter((a) => a.effect.getComputedTiming().iterations !== Infinity).map((a) => a.finished)).then((r) => r.length));
 
-/** 搖獎機的球箱中心按住 → 回傳放開的函式 */
-async function holdDrum(page) {
-  const box = await page.locator('.lr-drum').boundingBox();
+/**
+ * 星落畫面哪裡沒排好：左右超出、（fit 時）要捲動才看得完、號碼字疊在一起、道符蓋到星、星擠成一團、結果的字被按鈕蓋到。
+ * 號碼和結果量的是字本身（Range），不是框：號碼的框比字寬；結果的段落會被 flex 壓扁，框沒碰到按鈕、字照樣跑進按鈕底下
+ * （2026-12-10 在 320×640 的威力彩量到：結果折成兩行，第二行被「再來一組」「完成」蓋住）
+ */
+const skyProblems = (page, { fit }) => page.evaluate((needFit) => {
+  const box = document.querySelector('.lr');
+  const vw = document.documentElement.clientWidth;
+  const vh = document.documentElement.clientHeight;
+  const out = [];
+  if (box.scrollWidth > box.clientWidth) out.push(`內容寬 ${box.scrollWidth}`);
+  if (needFit && box.scrollHeight > box.clientHeight + 1) out.push(`要捲動才看得完：內容高 ${box.scrollHeight}，畫面 ${box.clientHeight}`);
+  const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+  const textRect = (el) => {
+    const r = document.createRange();
+    r.selectNodeContents(el);
+    return r.getBoundingClientRect();
+  };
+  const meet = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
+  for (const el of box.querySelectorAll('.lr-top, .lr-hint, .lr-num, .lr-band, .lr-fu-paper, .lr-socket, .lr-sep, .lr-ball, .lr-result, .lr-actions button')) {
+    if (!shown(el)) continue;
+    const r = el.matches('.lr-num, .lr-result') ? textRect(el) : el.getBoundingClientRect();
+    if (r.width === 0) continue;
+    if (r.left < -0.5 || r.right > vw + 0.5 || (needFit && (r.top < -0.5 || r.bottom > vh + 0.5))) out.push(`${el.className}「${el.textContent.slice(0, 12)}」：${Math.round(r.left)},${Math.round(r.top)}～${Math.round(r.right)},${Math.round(r.bottom)}`);
+  }
+  const nums = [...box.querySelectorAll('.lr-num')].filter(shown).map((el) => ({ t: `${el.closest('.alt') ? '第二區 ' : ''}${el.textContent}`, r: textRect(el) }));
+  for (let i = 0; i < nums.length; i += 1) {
+    for (let j = i + 1; j < nums.length; j += 1) if (meet(nums[i].r, nums[j].r)) out.push(`號碼 ${nums[i].t} 和 ${nums[j].t} 疊在一起`);
+  }
+  if (nums.length) {
+    const spread = Math.max(...nums.map((x) => x.r.right)) - Math.min(...nums.map((x) => x.r.left));
+    if (spread < vw * 0.7) out.push(`星擠在中間：只散開 ${Math.round(spread)}px`);
+  }
+  const paper = box.querySelector('.lr-fu-paper');
+  if (shown(paper)) {
+    const p = paper.getBoundingClientRect();
+    for (const s of box.querySelectorAll('.lr-star')) if (shown(s) && meet(p, s.getBoundingClientRect())) out.push(`道符蓋到 ${s.textContent}`);
+  }
+  const res = box.querySelector('.lr-result');
+  if (res.textContent) {
+    const t = textRect(res);
+    for (const b of box.querySelectorAll('.lr-actions button')) if (shown(b) && meet(t, b.getBoundingClientRect())) out.push(`結果的字（${Math.round(t.top)}～${Math.round(t.bottom)}）被「${b.textContent}」蓋到`);
+  }
+  return out;
+}, fit);
+
+/** 按住道符（符紙中間）→ 回傳放開的函式 */
+async function holdTalisman(page) {
+  const box = await page.locator('.lr-fu').boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   return () => page.mouse.up();
@@ -1203,6 +1241,88 @@ async function recordSpoken(page) {
   });
 }
 const said = (page) => page.evaluate(() => window.__said);
+
+/** 快速配對：依序填名字和星座（SIGNS 的序號），人數不夠就按「加一個人」，再開始配對 */
+async function quickMatch(page, people) {
+  const mv = page.locator('#oracle-match');
+  await mv.locator('.seg label', { hasText: '快速' }).click();
+  while (await mv.getByRole('textbox', { name: /^第 \d 位名字$/ }).count() < people.length) await mv.getByRole('button', { name: '＋ 加一個人' }).click();
+  for (const [i, [name, sign]] of people.entries()) {
+    await mv.getByRole('textbox', { name: `第 ${i + 1} 位名字` }).fill(name);
+    await mv.getByRole('combobox', { name: `第 ${i + 1} 位星座` }).selectOption(String(sign));
+  }
+  await mv.getByRole('button', { name: '開始配對' }).click();
+  return mv;
+}
+/**
+ * 兩人「紅線牽星」量到的樣子（畫面上的 px）：分數環是不是在結上、紅線是不是從星牽進環裡、
+ * 露在環外的線有沒有跑出圖或穿過名字、名字有沒有被環蓋到；也回傳線在中點垂了幾 px（比鬆緊）。
+ * 預期的線直接用 App 的幾何算（js/core/fate-thread.js），比對畫出來的 path 是不是照著顯示的分數畫。
+ */
+function fateFacts(fig) {
+  return fig.evaluate(async (el) => {
+    const { fateLayout } = await import('/js/core/fate-thread.js');
+    const problems = [];
+    const svg = el.querySelector('svg.fate-sky');
+    const ring = el.querySelector('.score-ring');
+    const score = Number(ring.querySelector('b').textContent);
+    const L = fateLayout(score);
+    const sb = svg.getBoundingClientRect();
+    const k = sb.width / L.w;
+    const toScreen = (p) => ({ x: sb.left + p.x * k, y: sb.top + p.y * k });
+    const rb = ring.getBoundingClientRect();
+    const rc = { x: rb.left + rb.width / 2, y: rb.top + rb.height / 2 };
+    const rr = rb.width / 2;
+    const knot = toScreen(L.knot);
+    const fb = el.getBoundingClientRect();
+    if (Math.hypot(rc.x - knot.x, rc.y - knot.y) > 1) problems.push(`分數環中心 (${rc.x.toFixed(1)}, ${rc.y.toFixed(1)}) 不在結上 (${knot.x.toFixed(1)}, ${knot.y.toFixed(1)})`);
+    if (rb.top < fb.top - 0.5 || rb.bottom > fb.bottom + 0.5 || rb.left < fb.left - 0.5 || rb.right > fb.right + 0.5) problems.push('分數環超出圖');
+    // 名字、星座的字本身（Range 量字，不是量整個方塊）。太長截短的，Range 量到的是整串字（含被藏起來的那段），
+    // 要再和自己的方塊取交集，才是畫面上看得到的字
+    const words = [...el.querySelectorAll('.fate-name b, .fate-name small')].map((n) => {
+      const r = document.createRange();
+      r.selectNodeContents(n);
+      const b = r.getBoundingClientRect();
+      const box = n.getBoundingClientRect();
+      return { text: n.textContent, l: Math.max(b.left, box.left), r: Math.min(b.right, box.right), t: Math.max(b.top, box.top), b: Math.min(b.bottom, box.bottom), clip: n.scrollWidth > n.clientWidth + 1 };
+    });
+    for (const w of words) {
+      if (w.l < rb.right && rb.left < w.r && w.t < rb.bottom && rb.top < w.b) problems.push(`「${w.text}」被分數環蓋到`);
+      if (w.l < fb.left - 0.5 || w.r > fb.right + 0.5) problems.push(`「${w.text}」超出圖`);
+    }
+    const stars = [...svg.querySelectorAll('.fate-star path')].map((p) => { const b = p.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+    const ctm = svg.getScreenCTM();
+    const cores = [...svg.querySelectorAll('path.fate-thread:not(.glow)')];
+    if (cores.length !== 2) problems.push(`紅線 ${cores.length} 條`);
+    const shownPx = [];
+    for (const [i, p] of cores.entries()) {
+      if (p.getAttribute('d') !== L.threads[i].d) problems.push(`第 ${i + 1} 條線沒照 ${score} 分的鬆緊畫：${p.getAttribute('d')}`);
+      const len = p.getTotalLength();
+      const at = (s) => new DOMPoint(p.getPointAtLength(len * s).x, p.getPointAtLength(len * s).y).matrixTransform(ctm);
+      const a = at(0);
+      const z = at(1);
+      if (Math.hypot(a.x - stars[i].x, a.y - stars[i].y) > 1) problems.push(`第 ${i + 1} 條線不是從命星出發`);
+      if (Math.hypot(z.x - rc.x, z.y - rc.y) > 1) problems.push(`第 ${i + 1} 條線沒有牽進分數環的中心`);
+      let shown = 0;
+      let prev = a;
+      for (let s = 1; s <= 120; s += 1) {
+        const q = at(s / 120);
+        if (Math.hypot(q.x - rc.x, q.y - rc.y) > rr) {
+          shown += Math.hypot(q.x - prev.x, q.y - prev.y);
+          if (q.x < fb.left || q.x > fb.right || q.y < fb.top || q.y > fb.bottom) problems.push(`第 ${i + 1} 條線跑出圖`);
+          for (const w of words) if (q.x > w.l && q.x < w.r && q.y > w.t && q.y < w.b) problems.push(`第 ${i + 1} 條線穿過「${w.text}」`);
+        }
+        prev = q;
+      }
+      shownPx.push(Math.round(shown));
+      if (shown < 30) problems.push(`第 ${i + 1} 條線露在環外只有 ${shown.toFixed(1)}px`);
+    }
+    // 線在中點垂了幾 px：中點和兩端連線中點的高度差
+    const t = L.threads[0];
+    const sagPx = (t.at(0.5).y - (t.at(0).y + t.at(1).y) / 2) * k;
+    return { problems: [...new Set(problems)], score, sagPx, shownPx, words: words.map((w) => w.text), clipped: words.filter((w) => w.clip).map((w) => w.text) };
+  });
+}
 
 test.describe('動畫開啟時', () => {
   test.use({ reducedMotion: 'no-preference' });
@@ -1442,7 +1562,7 @@ test.describe('動畫開啟時', () => {
     expect(await page.evaluate(() => window.__motion.asks.length)).toBe(asked);
   });
 
-  test('樂透搖獎機：點下去的當下問搖動權限；按住球箱攪拌、放開開獎，球一顆顆沿軌道滾進托盤再由小到大排好；再搖一組改搖手機、跳過動畫；頁面上的號碼跟著換、不再掉一次、亮一圈', async ({ page }) => {
+  test('樂透星落：點下去的當下問搖動權限；每個號碼一顆星；按住道符蓄力、放開引星，光一道道打中星、星化成流星落進托盤再由小到大排好、道符燒盡；再來一組改搖手機、跳過動畫；頁面上的號碼跟著換、不再掉一次、亮一圈', async ({ page }) => {
     await seed(page);
     await fakeMotion(page, 'granted');
     await recordAnimate(page);
@@ -1452,85 +1572,81 @@ test.describe('動畫開啟時', () => {
     await oracle(page, '樂透');
     const lv = page.locator('#oracle-lotto');
     const randomBtn = lv.getByRole('button', { name: '隨機抽一組' });
-    expect(await page.locator('link[href*="lotto-ritual.css"]').count(), '搖獎機的樣式表用到才載入（第一次開 App 不用下載）').toBe(0);
-    // 連點兩下也只打開一台
+    expect(await page.locator('link[href*="lotto-ritual.css"]').count(), '星落的樣式表用到才載入（第一次開 App 不用下載）').toBe(0);
+    // 連點兩下也只打開一層
     await randomBtn.dblclick();
-    const lr = page.getByRole('dialog', { name: /搖號碼/ });
+    const lr = page.getByRole('dialog', { name: /星落選號/ });
     await expect(lr).toBeVisible();
     await expect(page.locator('.lr')).toHaveCount(1);
-    // 樣式表載好才打開：機器有版面（不是一堆沒有樣式的元素）
+    // 樣式表載好才打開：舞台有版面（不是一堆沒有樣式的元素）
     expect(await page.evaluate(() => ({
       link: !!document.querySelector('link[rel="stylesheet"][href*="lotto-ritual.css"]'),
-      machine: getComputedStyle(document.querySelector('.lr-machine')).position,
-    }))).toEqual({ link: true, machine: 'relative' });
+      stage: getComputedStyle(document.querySelector('.lr-stage')).position,
+    }))).toEqual({ link: true, stage: 'relative' });
     const asks = await page.evaluate(() => window.__motion.asks);
-    expect(asks.length > 0 && asks.every(Boolean), '問搖動權限要在點下去的當下（載入搖獎機的程式之前）').toBe(true);
+    expect(asks.length > 0 && asks.every(Boolean), '問搖動權限要在點下去的當下（載入星落的程式之前）').toBe(true);
     await expect(lr.locator('.lr-game')).toHaveText('大樂透');
     const hint = lr.locator('.lr-hint');
-    const READY = '心裡想著想要的事，搖一搖手機；或按住球箱攪拌，放開就開獎。';
-    const DONE = '開好了。想再來一次，按「再搖一組」。';
+    const READY = '心裡想著想要的事，搖一搖手機；或按住道符蓄力，放開就引星落下。';
+    const DONE = '星都落下來了。想再來一次，按「再來一組」。';
     await expect(hint).toHaveText(READY);
-    const drum = lr.getByRole('button', { name: /^球箱/ });
-    await expect(drum).toBeFocused();
+    const fu = lr.getByRole('button', { name: /^道符/ });
+    await expect(fu).toBeFocused();
     const tray = lr.locator('.lr-tray');
     const balls = tray.locator('.lr-ball');
     const result = lr.locator('.lr-result');
-    await expect(tray).toHaveAttribute('aria-label', '還沒開獎');
+    await expect(tray).toHaveAttribute('aria-label', '還沒有星落下');
+    // 每個號碼一顆星（01～49），照閱讀順序排
+    expect(await lr.locator('.lr-star .lr-num').allTextContents()).toEqual(Array.from({ length: 49 }, (_, i) => String(i + 1).padStart(2, '0')));
     // 背後的頁面暫時不能點、不能捲；有權限才聽感測器
     expect(await page.evaluate(() => ({
       inert: [...document.body.children].filter((el) => !el.matches('.lr')).every((el) => el.inert),
       overflow: document.body.style.overflow,
       live: window.__motion.live(),
     }))).toEqual({ inert: true, overflow: 'hidden', live: 1 });
-    // iPhone 13 一個畫面放得下：標題、提示、球箱、托盤、按鈕都看得到，不用捲；球箱用掉空出來的地方（至少畫面寬的七成）
-    expect(await page.evaluate(() => {
-      const box = document.querySelector('.lr');
-      const vw = document.documentElement.clientWidth;
-      const vh = document.documentElement.clientHeight;
-      const out = box.scrollHeight > box.clientHeight + 1 ? [`要捲動才看得完：內容高 ${box.scrollHeight}，畫面 ${box.clientHeight}`] : [];
-      const d = document.querySelector('.lr-drum').offsetWidth;
-      if (d < vw * 0.7) out.push(`球箱太小：${d}`);
-      for (const el of box.querySelectorAll('.lr-top, .lr-hint, .lr-drum, .lr-socket, .lr-actions button:not([hidden])')) {
-        const r = el.getBoundingClientRect();
-        if (r.left < 0 || r.right > vw || r.top < 0 || r.bottom > vh) out.push(`${el.className}：${Math.round(r.left)},${Math.round(r.top)}～${Math.round(r.right)},${Math.round(r.bottom)}`);
-      }
-      return out;
-    })).toEqual([]);
+    // iPhone 13 一個畫面放得下：標題、提示、每顆星、道符、托盤、按鈕都看得到，不用捲；星散開到畫面寬的七成以上；
+    // 號碼字兩兩不疊、道符不蓋到星
+    expect(await skyProblems(page, { fit: true })).toEqual([]);
 
-    // 按住球箱：箱底吹風、球滿箱飛；放開就開獎。
-    // 先等打開時從上面掉下來的球落定（畫面不再變）：不然還在往下掉的球也會讓畫面一直變，
-    // 攪拌時就算沒吹風也量得到「在動」（故意把攪拌的風拿掉，以前的檢查照樣通過）
-    await expect.poll(() => drumMotion(page), { message: '打開時掉下來的球落定' }).toBe(0);
-    let watched = await watchDrum(page);
-    const letGo = await holdDrum(page);
-    await expect(hint).toHaveText('攪拌中……放開就開獎。');
-    await expect(drum).toHaveClass(/blowing/);
-    expect(await drumMotion(page), '攪拌時箱子裡的球在飛（畫面一直在變）').toBeGreaterThan(0.02);
+    // 按住道符：符紙發抖、光暈亮起來；放開就引星
+    let watched = await watchStars(page);
+    const letGo = await holdTalisman(page);
+    await expect(hint).toHaveText('蓄力中……放開就引星落下。');
+    await expect(fu).toHaveClass(/charging/);
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector('.lr-fu-paper')).animationName), '蓄力時符紙在發抖').toBe('lr-tremble');
     await letGo();
     let seen = await watched();
-    expect(seen.hints).toEqual([READY, '攪拌中……放開就開獎。', '開獎中……', ...[1, 2, 3, 4, 5, 6].map((k) => `開獎中：第 ${k}／6 顆`), DONE]);
+    expect(seen.hints).toEqual([READY, '蓄力中……放開就引星落下。', '星落中……', ...[1, 2, 3, 4, 5, 6].map((k) => `星落中：第 ${k}／6 顆`), DONE]);
     expect(seen.props.filter((p) => p !== 'opacity' && p !== 'transform'), '動畫只動 transform、opacity').toEqual([]);
-    // 每顆球從箱頂的出口出來（比托盤上的小：還在箱子裡），沿軌道滾到托盤那一格停下、轉整圈（號碼是正的）
-    expect(seen.rolls).toHaveLength(6);
-    for (const r of seen.rolls) {
-      const [fx, fy, , fs] = rollAt(r.first);
-      const [lx, ly, turn, ls] = rollAt(r.last);
-      expect(Math.abs(r.x + fx - seen.drum.x), `${r.n} 從出口出來（左右）`).toBeLessThan(1.5);
-      const down = r.y + fy - seen.drum.top;
-      expect(down > 0 && down < seen.drum.d * 0.15, `${r.n} 從出口出來（離箱頂 ${down}）`).toBe(true);
-      expect(fs).toBeLessThan(1);
-      expect([lx, ly, ls]).toEqual([0, 0, 1]);
-      expect(turn <= -360 && turn % 360 === 0, `${r.n} 轉了 ${turn} 度`).toBe(true);
-    }
-    // 開完：托盤上由小到大排好、每顆都在自己那一格；結果、托盤的朗讀文字都對得上
-    await page.evaluate(() => Promise.all(document.querySelector('.lr').getAnimations({ subtree: true }).map((a) => a.finished)));
+    // 每一道光都從飛起來的道符頂端射出去、往上打，剛好打在一顆星的亮點上；被打中的星號碼字先收起來（號碼已經在流星上），亮點亮一下；
+    // 流星從那顆星的位置出發（剛亮起來：小、透明），最後停在托盤那一格（translate(0px, 0px) scale(1)、不透明）
+    expect([seen.beams.length, seen.flares.length, seen.meteors.length]).toEqual([6, 6, 6]);
+    expect(new Set(seen.beams.map((b) => `${b.x},${b.y}`)).size, '光都從同一點射出去').toBe(1);
+    seen.beams.forEach((b, i) => {
+      const { rot, scale } = tf(b.hit);
+      const end = { x: b.x + Math.cos((rot * Math.PI) / 180) * b.w * scale, y: b.y + Math.sin((rot * Math.PI) / 180) * b.w * scale };
+      const f = seen.flares[i];
+      const m = seen.meteors[i];
+      expect(Math.hypot(end.x - f.x, end.y - f.y), `第 ${i + 1} 道光打在 ${f.n} 的亮點上`).toBeLessThan(1.5);
+      expect(end.y, '光往上打').toBeLessThan(b.y);
+      expect(f.numShown, `${f.n} 被打中時號碼字已經收起來（不會和流星上的號碼疊成兩個）`).toBe(false);
+      expect(m.n, '流星就是被打中的那顆星').toBe(f.n);
+      const first = tf(m.first.transform);
+      expect(Math.hypot(m.x + first.x - f.x, m.y + first.y - f.y), `${m.n} 從星的位置出發`).toBeLessThan(1);
+      expect(first.scale < 1 && Number(m.first.opacity) === 0, `${m.n} 剛亮起來是小的、透明的`).toBe(true);
+      expect([tf(m.last.transform), Number(m.last.opacity)]).toEqual([{ x: 0, y: 0, rot: 0, scale: 1 }, 1]);
+    });
+    // 落完：托盤上由小到大排好、每顆都在自己那一格；天上少了的就是落下來的這幾顆；道符燒完了；結果、托盤的朗讀文字都對得上
+    await settleStars(page);
     let nums = await balls.allTextContents();
     expect(nums).toHaveLength(6);
     expect(new Set(nums).size).toBe(6);
     expect([...nums].sort()).toEqual(nums);
-    expect(seen.rolls.map((r) => r.n).sort(), '滾出來的就是開出的這幾顆').toEqual(nums);
+    expect(seen.meteors.map((m) => m.n).sort(), '落下來的就是開出的這幾顆').toEqual(nums);
+    expect(await lr.locator('.lr-star.taken .lr-num').allTextContents(), '天上少了的就是落下來的這幾顆').toEqual(nums);
+    await expect(lr.locator('.lr-fu')).toBeHidden();
     await expect(result).toHaveText(`大樂透：${nums.join('、')}`);
-    await expect(tray).toHaveAttribute('aria-label', `已開出：${nums.join('、')}`);
+    await expect(tray).toHaveAttribute('aria-label', `已落下：${nums.join('、')}`);
     const spots = await page.evaluate(() => {
       const mid = (el) => {
         const r = el.getBoundingClientRect();
@@ -1539,28 +1655,32 @@ test.describe('動畫開啟時', () => {
       return { balls: [...document.querySelectorAll('.lr-ball')].map(mid), sockets: [...document.querySelectorAll('.lr-socket')].map(mid) };
     });
     expect(spots.balls).toEqual(spots.sockets);
+    expect(await skyProblems(page, { fit: true })).toEqual([]);
     await expect(lr.getByRole('button', { name: '完成' })).toBeFocused();
     // 頁面上的號碼已經換成這一組（關掉也留著）
     const pageBalls = lv.locator('.balls');
     await expect(pageBalls).toHaveAttribute('aria-label', `大樂透：${nums.map(Number).join('、')}`);
 
-    // 再搖一組：托盤清空、球回到箱子裡；這次搖手機，開獎中按「跳過動畫」
-    await lr.getByRole('button', { name: '再搖一組' }).click();
+    // 再來一組：托盤清空、落下的星回到天上、道符重新出現；這次搖手機，星落中按「跳過動畫」
+    await lr.getByRole('button', { name: '再來一組' }).click();
     await expect(balls).toHaveCount(0);
     await expect(result).toHaveText('');
-    await expect(tray).toHaveAttribute('aria-label', '還沒開獎');
+    await expect(tray).toHaveAttribute('aria-label', '還沒有星落下');
     await expect(hint).toHaveText(READY);
-    await expect(drum).toBeFocused();
-    watched = await watchDrum(page);
+    await expect(lr.locator('.lr-star.taken, .lr-star.hit')).toHaveCount(0);
+    await expect(fu).toBeFocused();
+    watched = await watchStars(page);
     await shakePhone(page);
     await lr.getByRole('button', { name: '跳過動畫' }).click();
     seen = await watched();
-    expect(seen.hints.slice(0, 2)).toEqual([READY, '搖……停下來就開獎。']);
+    expect(seen.hints.slice(0, 2)).toEqual([READY, '搖……停下來就引星落下。']);
     expect(seen.hints.at(-1)).toBe(DONE);
     nums = await balls.allTextContents();
     expect(nums).toHaveLength(6);
     expect([...nums].sort()).toEqual(nums);
-    expect(await balls.evaluateAll((els) => els.flatMap((el) => el.getAnimations()).length), '跳過：托盤上沒有還在滾的球').toBe(0);
+    expect(await lr.locator('.lr-star.taken .lr-num').allTextContents(), '跳過：還沒落下的星也直接收起來').toEqual(nums);
+    expect(await balls.evaluateAll((els) => els.flatMap((el) => el.getAnimations()).length), '跳過：托盤上沒有還在落的球').toBe(0);
+    expect(await page.evaluate(() => document.querySelector('.lr-fx').childElementCount), '跳過：光和拖尾都清掉').toBe(0);
     await expect(result).toHaveText(`大樂透：${nums.join('、')}`);
     await expect(pageBalls).toHaveAttribute('aria-label', `大樂透：${nums.map(Number).join('、')}`);
 
@@ -1573,7 +1693,7 @@ test.describe('動畫開啟時', () => {
       overflow: document.body.style.overflow,
       live: window.__motion.live(),
     }))).toEqual({ inert: false, overflow: '', live: 0 });
-    // 頁面上的彩球：在搖獎機裡已經看過滾出來，回到頁面不再掉一次；整組亮一圈告訴你「號碼在這裡」，亮完就拿掉
+    // 頁面上的彩球：在星落裡已經看過落下來，回到頁面不再掉一次；整組亮一圈告訴你「號碼在這裡」，亮完就拿掉
     expect(await lv.locator('.balls .ball').evaluateAll((els) => els.map((el) => getComputedStyle(el).animationName))).toEqual(Array(6).fill('none'));
     expect(await page.evaluate(() => window.__animate.filter((a) => a.cls === 'glow-ring').map((a) => [a.parent, a.timing.delay, a.timing.duration]))).toEqual([[expect.stringMatching(/\bballs\b/), 200, 900]]);
     await expect(lv.locator('.balls > .glow-ring')).toHaveCount(0);
@@ -1581,7 +1701,7 @@ test.describe('動畫開啟時', () => {
     expect(urls.filter((u) => !u.startsWith('http://127.0.0.1:4173/'))).toEqual([]);
   });
 
-  test('樂透搖獎機：威力彩第二區最後開、排在「＋」後面；沒給搖動權限用按的；鍵盤也能開獎；320 寬不超出；開獎中 Esc 關掉，頁面上已經是整組；動畫強度「輕量」不開搖獎機', async ({ page }) => {
+  test('樂透星落：威力彩第二區的星排在最下面一排、最後落、排在「＋」後面；沒給搖動權限用按的；鍵盤也能引星；320 寬一個畫面放得下、結果折成兩行也不被按鈕蓋到；星落中 Esc 關掉，頁面上已經是整組；動畫強度「輕量」不開星落', async ({ page }) => {
     await seed(page);
     await fakeMotion(page, 'denied');
     await page.setViewportSize({ width: 320, height: 640 });
@@ -1591,34 +1711,34 @@ test.describe('動畫開啟時', () => {
     await lv.getByRole('combobox', { name: '選擇彩券' }).selectOption('superlotto638');
     const randomBtn = lv.getByRole('button', { name: '隨機抽一組' });
     await randomBtn.click();
-    const lr = page.getByRole('dialog', { name: /搖號碼/ });
+    const lr = page.getByRole('dialog', { name: /星落選號/ });
     await expect(lr.locator('.lr-game')).toHaveText('威力彩');
     const hint = lr.locator('.lr-hint');
-    const READY = '沒有「動作與方向」權限：按住球箱攪拌，放開就開獎。想用搖的，把 App 從多工畫面滑掉再打開，選「允許」。';
+    const READY = '沒有「動作與方向」權限：按住道符蓄力，放開就引星落下。想用搖的，把 App 從多工畫面滑掉再打開，選「允許」。';
     await expect(hint).toHaveText(READY);
     expect(await page.evaluate(() => window.__motion.live()), '沒權限就不聽感測器').toBe(0);
-    // 320 寬：都在畫面內，不會左右捲（托盤 7 格加「＋」也擠得下）
-    const outside = () => page.evaluate(() => {
-      const vw = document.documentElement.clientWidth;
-      const box = document.querySelector('.lr');
-      const out = box.scrollWidth > box.clientWidth ? [`搖獎機內容寬 ${box.scrollWidth}`] : [];
-      for (const el of box.querySelectorAll('.lr-top, .lr-hint, .lr-drum, .lr-socket, .lr-sep, .lr-ball, .lr-result, .lr-actions button:not([hidden])')) {
-        const r = el.getBoundingClientRect();
-        if (r.left < 0 || r.right > vw) out.push(`${el.className}：${Math.round(r.left)}～${Math.round(r.right)}`);
-      }
-      return out;
-    });
-    expect(await outside()).toEqual([]);
+    // 第一區 01～38、第二區 01～08 各一顆星；第二區在最下面一排，「第二區」小字夾在兩區中間
+    expect(await lr.locator('.lr-star:not(.alt) .lr-num').allTextContents()).toEqual(Array.from({ length: 38 }, (_, i) => String(i + 1).padStart(2, '0')));
+    expect(await lr.locator('.lr-star.alt .lr-num').allTextContents()).toEqual(['01', '02', '03', '04', '05', '06', '07', '08']);
+    expect(await page.evaluate(() => {
+      const main = Math.max(...[...document.querySelectorAll('.lr-star:not(.alt)')].map((el) => el.getBoundingClientRect().bottom));
+      const band = document.querySelector('.lr-band').getBoundingClientRect();
+      const alt = Math.min(...[...document.querySelectorAll('.lr-star.alt')].map((el) => el.getBoundingClientRect().top));
+      return main <= band.top + 0.5 && band.bottom <= alt + 0.5;
+    }), '第二區的星在第一區下面、「第二區」小字夾在中間').toBe(true);
+    // 320×640：一個畫面放得下（畫面矮就把道符縮小一點），都在畫面內、號碼字不疊在一起
+    expect(await skyProblems(page, { fit: true })).toEqual([]);
 
-    // 鍵盤：球箱有焦點，按 Enter 自動攪拌一下就開獎
-    const drum = lr.getByRole('button', { name: /^球箱/ });
-    await expect(drum).toBeFocused();
-    const watched = await watchDrum(page);
+    // 鍵盤：道符有焦點，按 Enter 自動蓄力一下就引星
+    const fu = lr.getByRole('button', { name: /^道符/ });
+    await expect(fu).toBeFocused();
+    const watched = await watchStars(page);
     await page.keyboard.press('Enter');
     const seen = await watched();
-    expect(seen.hints).toEqual([READY, '攪拌中……', '開獎中……', ...[1, 2, 3, 4, 5, 6, 7].map((k) => `開獎中：第 ${k}／7 顆`), '開好了。想再來一次，按「再搖一組」。']);
-    expect(seen.rolls.map((r) => r.alt), '第二區（紫色球）最後開').toEqual([false, false, false, false, false, false, true]);
-    await page.evaluate(() => Promise.all(document.querySelector('.lr').getAnimations({ subtree: true }).map((a) => a.finished)));
+    expect(seen.hints).toEqual([READY, '蓄力中……', '星落中……', ...[1, 2, 3, 4, 5, 6, 7].map((k) => `星落中：第 ${k}／7 顆`), '星都落下來了。想再來一次，按「再來一組」。']);
+    expect(seen.meteors.map((m) => m.alt), '第二區（紫色）的星最後落').toEqual([false, false, false, false, false, false, true]);
+    expect(seen.flares.map((f) => f.n), '被打中的星就是落下來的那幾顆').toEqual(seen.meteors.map((m) => m.n));
+    await settleStars(page);
     const tray = lr.locator('.lr-tray');
     const balls = tray.locator('.lr-ball');
     await expect(balls).toHaveCount(7);
@@ -1628,35 +1748,37 @@ test.describe('動畫開啟時', () => {
     const second = nums[6];
     expect([...main].sort()).toEqual(main);
     expect(Number(second) >= 1 && Number(second) <= 8).toBe(true);
+    expect(await lr.locator('.lr-star.alt.taken .lr-num').allTextContents(), '第二區天上少的就是落下來的那一顆').toEqual([second]);
     await expect(lr.locator('.lr-result')).toHaveText(`威力彩：${main.join('、')}，第二區 ${second}`);
-    await expect(tray).toHaveAttribute('aria-label', `已開出：${main.join('、')}，第二區 ${second}`);
+    await expect(tray).toHaveAttribute('aria-label', `已落下：${main.join('、')}，第二區 ${second}`);
     // 「＋」夾在第一區最後一顆和第二區中間
     expect(await page.evaluate(() => {
       const b = [...document.querySelectorAll('.lr-ball')].map((el) => el.getBoundingClientRect());
       const sep = document.querySelector('.lr-sep').getBoundingClientRect();
       return b[5].right <= sep.left + 1 && sep.right <= b[6].left + 1;
     })).toBe(true);
-    expect(await outside()).toEqual([]);
+    // 落完：結果在 320 寬折成兩行，字不被「再來一組」「完成」蓋到，也一樣不用捲
+    expect(await skyProblems(page, { fit: true })).toEqual([]);
     const firstSet = `威力彩：${main.map(Number).join('、')}，第二區 ${Number(second)}`;
     await expect(lv.locator('.balls')).toHaveAttribute('aria-label', firstSet);
 
-    // 再搖一組，按住球箱再放開；開到一半按 Esc：搖獎機關掉，頁面上已經是開出的整組，焦點回到按鈕
-    await lr.getByRole('button', { name: '再搖一組' }).click();
+    // 再來一組，按住道符再放開；落到一半按 Esc：星落關掉，頁面上已經是開出的整組，焦點回到按鈕
+    await lr.getByRole('button', { name: '再來一組' }).click();
     await expect(balls).toHaveCount(0);
-    const letGo = await holdDrum(page);
-    await expect(hint).toHaveText('攪拌中……放開就開獎。');
+    const letGo = await holdTalisman(page);
+    await expect(hint).toHaveText('蓄力中……放開就引星落下。');
     await letGo();
     await expect(balls.first()).toBeAttached();
-    await expect(hint).toHaveText(/^開獎中：第 [1-6]／7 顆$/);
+    await expect(hint).toHaveText(/^星落中：第 [1-6]／7 顆$/);
     await page.keyboard.press('Escape');
     await expect(page.locator('.lr')).toHaveCount(0);
     await expect(randomBtn).toBeFocused();
     expect(await page.evaluate(() => [...document.body.children].some((el) => el.inert))).toBe(false);
     await expect(lv.locator('.balls .ball')).toHaveCount(7);
     await expect(lv.locator('.balls')).toHaveAttribute('aria-label', /^威力彩：(\d+、){5}\d+，第二區 \d$/);
-    await expect(lv.locator('.balls'), '開獎一開始就換成新的這一組（不是開完才換）').not.toHaveAttribute('aria-label', firstSet);
+    await expect(lv.locator('.balls'), '引星一開始就換成新的這一組（不是落完才換）').not.toHaveAttribute('aria-label', firstSet);
 
-    // 輕量：直接在頁面上抽，不開搖獎機、不跳出搖動權限的詢問
+    // 輕量：直接在頁面上抽，不開星落、不跳出搖動權限的詢問
     const asked = await page.evaluate(() => window.__motion.asks.length);
     await tab(page, 'me');
     await page.locator('#view-me summary', { hasText: '顯示與動畫' }).click();
@@ -1909,6 +2031,47 @@ test.describe('動畫開啟時', () => {
     await expect.poll(() => page.locator('#sr-announce').textContent(), { message: '播報區念完要清空', timeout: 12000 }).toBe('');
   });
 
+  test('配對：紅線牽星——兩顆命星先亮、紅線再從星畫進中間的同心結（分數環）；分數越高線拉得越緊；名字、星座不被環或線蓋到', async ({ page }) => {
+    await seed(page);
+    await page.goto('/');
+    await oracle(page, '配對');
+    const mv = await quickMatch(page, [['測試甲', 0], ['測試乙', 4]]); // 牡羊 × 獅子：100 分
+    const fig = mv.locator('.match-result .fate');
+    await expect(fig.locator('.score-ring b')).toHaveText('100');
+    // 捲到、畫面閒下來才開始播（和分數環同一格起跑）
+    await expect(fig).not.toHaveClass(/await-view/);
+    const anims = await fig.evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.animationName).map((a) => ({
+      name: a.animationName,
+      cls: a.effect.target.getAttribute('class') || '',
+      delay: a.effect.getComputedTiming().delay,
+      end: a.effect.getComputedTiming().endTime,
+      props: [...new Set(a.effect.getKeyframes().flatMap((f) => Object.keys(f)).filter((x) => !['offset', 'computedOffset', 'easing', 'composite'].includes(x)))],
+    })));
+    const of = (cls) => anims.filter((a) => a.cls.split(' ').includes(cls));
+    // 兩顆命星依序彈出來；四層線（兩條線、各一層光暈）同時從星往結畫，比第一顆星晚一點開始
+    expect(of('fate-star').map((a) => [a.name, a.delay])).toEqual([['fam-pop', 0], ['fam-pop', 110]]);
+    expect(of('fate-thread').map((a) => [a.name, a.delay])).toEqual(Array(4).fill(['fam-draw', 250]));
+    expect(anims.every((a) => Number.isFinite(a.end)), '都會播完（沒有無限循環，省電也不擋測試等動畫結束）').toBe(true);
+    expect([...new Set(anims.flatMap((a) => a.props))].sort(), '只動 transform、opacity 和描線').toEqual(['opacity', 'strokeDashoffset', 'transform']);
+    await expect.poll(() => fig.evaluate((el) => el.getAnimations({ subtree: true }).every((a) => a.playState === 'finished')), { message: '動畫播完' }).toBe(true);
+    const tight = await fateFacts(fig);
+    expect(tight.problems).toEqual([]);
+    expect(tight.words).toEqual(['測試甲', '牡羊座', '測試乙', '獅子座']);
+    expect(tight.clipped).toEqual([]);
+    // 圖、名字是裝飾（名字在標題、星座在表格都有），讀螢幕軟體只念分數環
+    await expect(fig.locator('svg.fate-sky')).toHaveAttribute('aria-hidden', 'true');
+    await expect(fig.locator('.fate-name')).toHaveCount(2);
+    for (const n of await fig.locator('.fate-name').all()) await expect(n).toHaveAttribute('aria-hidden', 'true');
+    expect(await fig.locator('.score-ring').evaluate((r) => r.closest('[aria-hidden="true"]'))).toBeNull();
+    // 換成 13 分（牡羊 × 處女）：線垂得比較深，環照樣在結上
+    await quickMatch(page, [['測試甲', 0], ['測試乙', 5]]);
+    await expect(fig.locator('.score-ring b')).toHaveText('13');
+    await expect.poll(() => fig.evaluate((el) => !el.classList.contains('await-view') && el.getAnimations({ subtree: true }).every((a) => a.playState === 'finished')), { message: '動畫播完' }).toBe(true);
+    const slack = await fateFacts(fig);
+    expect(slack.problems).toEqual([]);
+    expect(slack.sagPx, `13 分垂 ${slack.sagPx.toFixed(1)}px，要比 100 分（${tight.sagPx.toFixed(1)}px）深得多`).toBeGreaterThan(tight.sagPx + 15);
+  });
+
   test('時運：第一次打開卡片一張張浮上來；換期間整頁淡淡換過去，不會每換一次 10 張卡又從頭排隊浮上來', async ({ page }) => {
     await seed(page);
     await recordAnimate(page);
@@ -1970,7 +2133,7 @@ test.describe('動畫開啟時、沒有離線快取', () => {
     errors = errors.filter((e) => !/Failed to load resource.*coin-shell\.css/.test(e));
   });
 
-  test('樂透搖獎機：樣式表下載不到就不打開沒有樣式的搖獎機，直接在頁面上抽並說明原因；網路回來再按就打得開', async ({ page }) => {
+  test('樂透星落：樣式表下載不到就不打開沒有樣式的星落畫面，直接在頁面上抽並說明原因；網路回來再按就打得開', async ({ page }) => {
     await seed(page);
     let offline = true;
     await page.route('**/lotto-ritual.css', (r) => (offline ? r.abort('internetdisconnected') : r.continue()));
@@ -1980,16 +2143,16 @@ test.describe('動畫開啟時、沒有離線快取', () => {
     const before = await lv.locator('.balls').getAttribute('aria-label');
     const randomBtn = lv.getByRole('button', { name: '隨機抽一組' });
     await randomBtn.click();
-    await expect(page.locator('#toast')).toContainText('搖獎機需要網路下載一次，先直接幫你抽。');
+    await expect(page.locator('#toast')).toContainText('星落畫面需要網路下載一次，先直接幫你抽。');
     await expect(lv.locator('.balls')).not.toHaveAttribute('aria-label', before);
     await expect(lv.getByText('這組是用手機加密亂數另外抽的。')).toBeVisible();
     await expect(page.locator('.lr')).toHaveCount(0);
     expect(await page.evaluate(() => [...document.body.children].some((el) => el.inert)), '背後的頁面沒有被鎖住').toBe(false);
-    // 網路回來：再按一次就重新下載、打開搖獎機（下載失敗的不記住）
+    // 網路回來：再按一次就重新下載、打開星落（下載失敗的不記住）
     offline = false;
     await randomBtn.click();
-    await expect(page.getByRole('dialog', { name: /搖號碼/ })).toBeVisible();
-    expect(await page.evaluate(() => getComputedStyle(document.querySelector('.lr-machine')).position)).toBe('relative');
+    await expect(page.getByRole('dialog', { name: /星落選號/ })).toBeVisible();
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector('.lr-stage')).position)).toBe('relative');
     // 故意讓樣式表下載失敗：瀏覽器主控台會記一筆「Failed to load resource」，只放過這一個檔案，其他錯誤照樣算
     errors = errors.filter((e) => !/Failed to load resource.*lotto-ritual\.css/.test(e));
   });
@@ -2117,6 +2280,96 @@ test('配對：老師怎麼看——星盤＋八字合婚一起看，依關係�
   await mv.locator('section.master').getByRole('button', { name: '開運佈置' }).click();
   await expect(page.locator('#view-destiny')).toBeVisible();
   await expect(page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' })).toHaveValue('fengshui');
+});
+
+test('配對（減少動態效果）：紅線牽星直接畫好、不播動畫；320 寬名字長也不壓到環、不左右捲動', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await seed(page);
+  await page.goto('/');
+  await oracle(page, '配對');
+  // 名字很長：截短加「…」，不擠到中間的環（完整名字在標題）
+  const mv = await quickMatch(page, [['Christopher Columbus', 2], ['王大明的好朋友小美', 9]]);
+  const fig = mv.locator('.match-result .fate');
+  await expect(fig.locator('.score-ring b')).toHaveText(/^\d+$/);
+  // 「不播」＝每段動畫都縮成 1 毫秒以內（減少動態效果的 CSS 把時間改成 0.01ms）。不看 playState：
+  // WebKit 剛建立的動畫要等下一格才開始，那一瞬間還算 running（2026-12-10 實測）
+  expect(await fig.evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.effect.getComputedTiming().endTime > 1).map((a) => a.animationName || 'WAAPI')), '沒有要播一段時間的動畫').toEqual([]);
+  await expect.poll(() => fig.locator('path.fate-thread').evaluateAll((ps) => ps.map((p) => getComputedStyle(p).strokeDashoffset)), { message: '線直接是畫好的', timeout: 2000 }).toEqual(Array(4).fill('0px'));
+  const f = await fateFacts(fig);
+  expect(f.problems).toEqual([]);
+  expect(f.words).toEqual(['Christopher Columbus', '雙子座', '王大明的好朋友小美', '摩羯座']);
+  expect(f.clipped, '太長的名字截短').toEqual(['Christopher Columbus', '王大明的好朋友小美']);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('配對多人：星宿圖——每個人一顆星、兩兩連線，線的顏色和下面清單的分數同一套、越合越粗、最合的先畫；名字在圖裡不互相疊、不被線穿過；320 寬不左右捲動', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await seed(page);
+  await page.goto('/');
+  await oracle(page, '配對');
+  // 牡羊、金牛、天秤、巨蟹：六對裡很合、還不錯、要磨合、挑戰多四種都有（93、73、53、33、33、13 分）
+  const mv = await quickMatch(page, [['測試甲', 0], ['測試乙', 1], ['測試丙', 6], ['測試丁', 3]]);
+  const sky = mv.locator('.match-result svg.group-sky');
+  await expect(sky).toHaveAttribute('role', 'img');
+  await expect(sky).toHaveAttribute('aria-label', '4 人的星宿圖：最合的是測試乙和測試丁（93 分），最需要磨合的是測試乙和測試丙（13 分）。線越粗越合，各組分數在下面的清單。');
+  await expect(sky.locator('.sky-star')).toHaveCount(4);
+  await expect(sky.locator('line.fam-edge')).toHaveCount(6);
+  const facts = await mv.locator('.match-result').evaluate((root) => {
+    const svg = root.querySelector('svg.group-sky');
+    const hero = root.querySelector('.score-hero');
+    const list = root.querySelector('ol.pairs');
+    const between = Boolean(hero.compareDocumentPosition(svg) & Node.DOCUMENT_POSITION_FOLLOWING) && Boolean(svg.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const stars = [...svg.querySelectorAll('.sky-star')].map((g) => {
+      const b = g.querySelector('path').getBoundingClientRect();
+      return { x: b.left + b.width / 2, y: b.top + b.height / 2, name: g.querySelector('text').textContent };
+    });
+    const nearest = (p) => stars.reduce((m, s) => (Math.hypot(s.x - p.x, s.y - p.y) < Math.hypot(m.x - p.x, m.y - p.y) ? s : m)).name;
+    const ctm = svg.getScreenCTM();
+    const pt = (l, a) => new DOMPoint(Number(l.getAttribute(`x${a}`)), Number(l.getAttribute(`y${a}`))).matrixTransform(ctm);
+    const lines = [...svg.querySelectorAll('line.fam-edge')].map((l) => {
+      const a = pt(l, 1);
+      const b = pt(l, 2);
+      const cs = getComputedStyle(l);
+      return { pair: [nearest(a), nearest(b)].sort().join('×'), stroke: cs.stroke, width: parseFloat(cs.strokeWidth), order: Number(l.style.getPropertyValue('--i')), a: { x: a.x, y: a.y }, b: { x: b.x, y: b.y } };
+    });
+    const rows = [...root.querySelectorAll('ol.pairs li')].map((li) => ({ pair: li.querySelector('span').textContent.split(' × ').sort().join('×'), color: getComputedStyle(li).color, score: parseInt(li.querySelector('b').textContent, 10) }));
+    const sb = svg.getBoundingClientRect();
+    const labels = [...svg.querySelectorAll('text')].map((t) => { const b = t.getBoundingClientRect(); return { text: t.textContent, l: b.left, r: b.right, t: b.top, b: b.bottom }; });
+    const running = root.getAnimations({ subtree: true }).filter((a) => a.effect.getComputedTiming().endTime > 1).length;
+    return { between, stars: stars.map((s) => s.name), lines, rows, labels, box: { l: sb.left, r: sb.right, t: sb.top, b: sb.bottom }, running, scroll: document.documentElement.scrollWidth };
+  });
+  expect(facts.between, '星宿圖在分數下面、清單上面').toBe(true);
+  expect(facts.stars).toEqual(['測試甲', '測試乙', '測試丙', '測試丁']);
+  expect(facts.running, '減少動態效果：沒有要播一段時間的動畫（都縮成 1 毫秒以內）').toBe(0);
+  expect(facts.scroll).toBeLessThanOrEqual(320);
+  // 每一對剛好一條線，顏色和清單那一列的分數顏色一樣
+  expect(facts.rows.map((r) => r.score)).toEqual([93, 73, 53, 33, 33, 13]);
+  for (const row of facts.rows) {
+    const mine = facts.lines.filter((l) => l.pair === row.pair);
+    expect(mine.length, `${row.pair} 的線`).toBe(1);
+    expect(mine[0].stroke, `${row.pair}（${row.score} 分）的線色`).toBe(row.color);
+  }
+  expect(new Set(facts.rows.map((r) => r.color)).size, '四種分數顏色都有').toBe(4);
+  // 越合越粗；最合的那條先畫（--i 0），越不合越晚
+  const byScore = facts.rows.map((r) => ({ ...r, line: facts.lines.find((l) => l.pair === r.pair) }));
+  for (let i = 1; i < byScore.length; i += 1) {
+    const [hi, lo] = [byScore[i - 1], byScore[i]];
+    if (hi.score > lo.score) {
+      expect(hi.line.width, `${hi.pair}（${hi.score}）要比 ${lo.pair}（${lo.score}）粗`).toBeGreaterThan(lo.line.width);
+      expect(hi.line.order, `${hi.pair} 要比 ${lo.pair} 先畫`).toBeLessThan(lo.line.order);
+    }
+  }
+  expect(byScore[0].line.order).toBe(0);
+  // 名字：在圖裡、彼此不疊、沒有線穿過
+  const overlap = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+  for (const [i, lb] of facts.labels.entries()) {
+    expect(lb.l >= facts.box.l - 0.5 && lb.r <= facts.box.r + 0.5 && lb.t >= facts.box.t - 0.5 && lb.b <= facts.box.b + 0.5, `「${lb.text}」超出圖`).toBe(true);
+    for (const other of facts.labels.slice(i + 1)) expect(overlap(lb, other), `「${lb.text}」和「${other.text}」疊在一起`).toBe(false);
+    for (const ln of facts.lines) {
+      const hit = Array.from({ length: 41 }, (_, s) => ({ x: ln.a.x + ((ln.b.x - ln.a.x) * s) / 40, y: ln.a.y + ((ln.b.y - ln.a.y) * s) / 40 })).some((q) => q.x > lb.l && q.x < lb.r && q.y > lb.t && q.y < lb.b);
+      expect(hit, `${ln.pair} 的線穿過「${lb.text}」`).toBe(false);
+    }
+  }
 });
 
 test('工作與未來：照問題排——你的狀況（含最在意的、能撐多久）→ 老師總評（建議路線）→ 適合什麼工作（深入說明）→ 選項比一比（綜合分數、月薪）→ 綜合推薦 → 工作運 10 年；存檔、編輯資料不會洗掉', async ({ page }) => {

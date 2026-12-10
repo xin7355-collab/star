@@ -111,22 +111,20 @@
   --ball-hi: #fffaf0;
   --ball-edge: #caa25a;
   --ball-alt-edge: #8f73d9;
-  /* 樂透搖獎機：透明球箱、玻璃軌道、托盤（號碼球的字在 --ball 上對比 15:1） */
+  /* 樂透星落：夜空、星光、引星的光（星的號碼字在最亮的 --lr-bg-1 上對比 6:1 以上）、道符（硃砂字在符紙上 5.5:1） */
   --lr-bg-1: #2b2266;
   --lr-bg-2: #110e33;
-  --lr-glass-1: rgba(160, 190, 255, 0.08);
-  --lr-glass-2: rgba(120, 150, 230, 0.18);
-  --lr-glass-shade: rgba(5, 6, 20, 0.35);
-  --lr-rim: rgba(205, 220, 255, 0.4);
-  --lr-gloss: rgba(255, 255, 255, 0.4);
-  --lr-gloss-low: rgba(255, 255, 255, 0.12);
-  --lr-hole: rgba(6, 6, 18, 0.75);
-  --lr-air: rgba(140, 200, 255, 0.45);
-  --lr-tube: rgba(170, 195, 255, 0.16);
-  --lr-tube-hi: rgba(235, 242, 255, 0.35);
-  --lr-stand-1: #4a4f78;
-  --lr-stand-2: #262a48;
+  --lr-star: #fff6da;
+  --lr-glow: rgba(255, 224, 150, 0.6);
+  --lr-alt-glow: rgba(190, 165, 255, 0.65);
+  --lr-beam: #fff2c4;
   --lr-socket: rgba(6, 6, 20, 0.45);
+  --fu-paper: #e9c766;
+  --fu-ink: #8e1b14;
+  --fu-glow: rgba(255, 186, 84, 0.6);
+  /* 配對的月老紅線（在卡片底色上對比 4:1 以上）與線下面那層光暈 */
+  --fate-red: #f23d55;
+  --fate-glow: rgba(242, 61, 85, 0.3);
   /* 擇日熱度格：越綠越適合；白字在最亮的格子上仍有 6:1 以上 */
   --heat-0: #2a2140;
   --heat-1: #33305c;

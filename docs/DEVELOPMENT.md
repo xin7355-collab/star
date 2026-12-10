@@ -16,7 +16,7 @@
 | `npm run scan:code` | 程式碼弱點掃描（Semgrep；版本在 requirements-dev.txt、規則庫 commit 在 `scripts/code-scan.mjs`，第一次會用 git 抓規則到 `node_modules/.cache`） | `pip install -r requirements-dev.txt` |
 | `npm ci --ignore-scripts` | 安裝開發套件（版本固定在 package-lock.json） | 下面幾個指令都要先跑 |
 | `npm run test:e2e` | 手機尺寸端對端測試（Playwright，iPhone 13） | 加 `PW_WEBKIT=1` 另跑 WebKit（Safari 的引擎；先 `npx playwright install webkit`，雲端環境要允許 cdn.playwright.dev） |
-| `npm run qa:design` | design-qa 版面稽核：320／390／1440 與長內容的快照全部要 CLEAN（張數隨分頁增加，2026-12-09 是 183 張；全畫面的樂透搖獎機另外開動畫量，漸層背景用對比最差的那一格量）；可操作的控制項量測代號重複也算失敗（量測程式只往上找 4 層 id，巢狀太深要替外層容器加 id）；`node scripts/design-qa.cjs selftest` 只跑它自己的自我測試 | Python 3 |
+| `npm run qa:design` | design-qa 版面稽核：320／390／1440 與長內容的快照全部要 CLEAN（張數隨分頁增加，2026-12-09 是 183 張；全畫面的樂透星落另外開動畫量，漸層背景用對比最差的那一格量）；可操作的控制項量測代號重複也算失敗（量測程式只往上找 4 層 id，巢狀太深要替外層容器加 id）；`node scripts/design-qa.cjs selftest` 只跑它自己的自我測試 | Python 3 |
 | `npm run build` | 重新打包 `vendor/`（農曆、紫微、天文函式庫）與 `worker/dist/` | |
 | `node scripts/gen-preload.mjs` | 重新產生 `index.html` 的 modulepreload 清單 | |
 | `npm run gen:icons` | 重新產生 App 圖示 `icons/*.png`（192、512、iPhone 180、maskable 512）；設計是 `scripts/gen-icons.mjs` 裡的 SVG，改設計只改那裡 | npm（Playwright） |
@@ -60,9 +60,15 @@
 - E2E 驗一閃而過的效果（亮一圈、飛的數字）用 `recordAnimate(page)`：在呼叫 `element.animate()` 的當下記下影格和時間，
   不怕機器慢、測試查到時已經播完。讀螢幕軟體念了什麼用 `recordSpoken(page)`＋`said(page)`（播報區念完會清空，不要直接讀畫面上的字）。
   不要靠「每一格查一次 `getAnimations()`」確認動畫出現過。沒有 GPU 的 WebKit（CI 跑的就是）開著動畫時一格常要 0.08～0.2 秒，
-  本機加 CPU 負載量到將近 1 秒；CI 上龜殼 1.7 秒的往前傾就曾整段被漏掉，`watchToss` 因此改成在 `element.animate()` 呼叫的當下就記。
-  畫布有沒有在動用 `drumMotion(page)`：至少隔 3 格、而且至少 250 毫秒。不要固定等幾毫秒，那段時間可能一格都還沒畫。
-  驗「按了才動」之前，先確認按之前是靜止的：搖獎機以前沒等打開時掉下來的球落定，把攪拌的風拿掉測試照樣通過。
+  本機加 CPU 負載量到將近 1 秒；CI 上龜殼 1.7 秒的往前傾就曾整段被漏掉，`watchToss`、`watchStars`（樂透星落）因此都在 `element.animate()` 呼叫的當下就記。
+  量畫布有沒有在動：至少隔 3 格、而且至少 250 毫秒。不要固定等幾毫秒，那段時間可能一格都還沒畫。
+  驗「按了才動」之前，先確認按之前是靜止的：以前的樂透搖獎機沒等打開時掉下來的球落定，把攪拌的風拿掉測試照樣通過。
+  等「動畫播完」只等有限長度的（`getComputedTiming().iterations !== Infinity`，見 `settleStars`）：星落的星一直在閃，全部都等會等不完。
+  版面「字有沒有被蓋到」量字本身（`Range.getBoundingClientRect()`），不要量段落的框：flex 會把段落壓扁，框沒碰到、字照樣跑進按鈕底下。
+  字被「…」收起來時，Range 量到的是整串字（包括看不到的那段），要和元素自己的框取交集（見 `fateFacts`）。
+  「減少動態效果」時確認沒有在播的動畫：看 `getComputedTiming().endTime <= 1`，不要看 `playState`——
+  WebKit 會把剛建立的 0.01 毫秒動畫報成 running，直到下一格才結束；要看最後的樣子就輪詢到那個值（配對紅線曾在 WebKit 量到 18 個「在播」）。
+  配對的 E2E 用 `quickMatch(page, 人)` 開快速配對、`fateFacts(圖)` 在頁面裡量紅線牽星（環對準結、線頭在星心、線沒蓋到字、看得到的線夠長）。
 - 依序出現的動畫用 CSS 變數 `--i` 算延遲：`h()`／`s()` 的 style 物件會用 `setProperty` 寫 CSS 變數；
   不要自己寫 `el.style['--i'] = …`（瀏覽器會默默忽略）。
   分數環的 `--p` 要是可繼承的（進度弧畫在 `::before`）。
@@ -131,6 +137,7 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   natal-transits.js           行運對本命：行運行星對本命點的相位、找最準的時刻、靠近或遠離、白話（時運「我的行運」，用到才載入）
   solar-return.js solar-return-texts.js  太陽回歸盤：太陽回到出生度數的時刻、整宮制排盤、回歸上升與角宮行星的重點（時運「今年」、交叉分析的一年）
   fortune.js synastry.js      運勢計分、配對（快速看星座；精準看兩張星盤的度數相位）
+  fate-thread.js              配對結果的圖：兩人「紅線牽星」（命星、分數越低垂越多的紅線、星塵）、多人「星宿圖」（星位、連線粗細、名字標籤放得下才擺）的座標（只管畫面位置，分數由 synastry.js 決定）
   tarot.js tarot-reading.js   塔羅抽牌；牌位情境、主題（感情／工作／財運）、整副牌陣分析
   tarot-deck.js               自訂牌組：檔名認牌（中文、英文、常見編號；模糊的不猜）
   palm.js palm-texts.js       掌紋：掌心框座標、線形範本與描線判定、斷掌、白名單；解讀文字（兩端刻度、不論吉凶）
@@ -162,7 +169,7 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   jiehuo.js                   解惑的困擾類型與具體步驟
   blood.js                    血型性格與相處（流行文化）
   windfall.js                 偏財指數、樂透幸運號碼
-  ball-drum.js                樂透搖獎機的物理（吹風、碰撞、停住）、版面、球沿軌道滾的關鍵影格（只管演出，號碼由 windfall.js 決定）
+  star-fall.js                樂透星落：星空裡每顆號碼星的位置、道符和托盤（畫面矮時道符縮小）、光的角度、流星的關鍵影格（只管演出，號碼由 windfall.js 決定）
   daily.js                    今日綜合指數、幸運色與方位
   reading.js reading-texts.js 多系統綜合解讀、多胞胎、各系統白話內容
   cross-analysis.js cross-texts.js  交叉分析：同一段期間（一天、一個月、一年）各系統怎麼看，依 9 個主題分五類並列（判斷和文字分開）
@@ -171,7 +178,7 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   zh.js zh-data.js            簡轉台灣繁中
 js/ui/                共用元件（生日表單、圖卡、儲存、AI 佇列、自動更新、動畫 motion.js（含動畫強度）、圖示 icons.js、命理圖 charts.js（羅盤、飛星路線、五行生剋圖、八卦載入）、
                       吉時條／彩球／時間軸／擇日格／兩端刻度 widgets.js、掌紋圖 palm-chart.js、塔羅牌面與放大 tarot-art.js、
-                      全畫面儀式（都用到才載入）：抽牌 tarot-ritual.js、龜殼擲銅錢 coin-shell.js、樂透搖獎機 lotto-ritual.js，
+                      全畫面儀式（都用到才載入）：抽牌 tarot-ritual.js、龜殼擲銅錢 coin-shell.js、樂透星落 lotto-ritual.js，
                       背後頁面鎖住與關閉共用 ritual-layer.js、樣式表用到才下載 lazy-style.js；自訂牌圖倉庫 deck-store.js（IndexedDB））
 js/views/             today（今日）、fortune（時運）、destiny（命盤：tool-career、tool-fengshui、tool-family、tool-blood、tool-palm、tool-cross（交叉分析）、tool-qimen（奇門遁甲））、
                       oracle（占卜：jiehuo（起卦紀錄清單 jiehuo-log.js 打開才載入）、tarot、lotto、match）、me（我的）；profile.js 把一個人的各系統命盤一次算好
