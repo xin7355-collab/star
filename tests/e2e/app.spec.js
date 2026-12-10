@@ -1191,6 +1191,15 @@ const skyProblems = (page, { fit }) => page.evaluate((needFit) => {
   return out;
 }, fit);
 
+/** 托盤上每顆球的中心、每一格的中心（照順序）：球都放對格子時兩邊一樣 */
+const traySpots = (page) => page.evaluate(() => {
+  const mid = (el) => {
+    const r = el.getBoundingClientRect();
+    return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)];
+  };
+  return { balls: [...document.querySelectorAll('.lr-ball')].map(mid), sockets: [...document.querySelectorAll('.lr-socket')].map(mid) };
+});
+
 /** 按住道符（符紙中間）→ 回傳放開的函式 */
 async function holdTalisman(page) {
   const box = await page.locator('.lr-fu').boundingBox();
@@ -1647,13 +1656,7 @@ test.describe('動畫開啟時', () => {
     await expect(lr.locator('.lr-fu')).toBeHidden();
     await expect(result).toHaveText(`大樂透：${nums.join('、')}`);
     await expect(tray).toHaveAttribute('aria-label', `已落下：${nums.join('、')}`);
-    const spots = await page.evaluate(() => {
-      const mid = (el) => {
-        const r = el.getBoundingClientRect();
-        return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)];
-      };
-      return { balls: [...document.querySelectorAll('.lr-ball')].map(mid), sockets: [...document.querySelectorAll('.lr-socket')].map(mid) };
-    });
+    const spots = await traySpots(page);
     expect(spots.balls).toEqual(spots.sockets);
     expect(await skyProblems(page, { fit: true })).toEqual([]);
     await expect(lr.getByRole('button', { name: '完成' })).toBeFocused();
@@ -1681,6 +1684,8 @@ test.describe('動畫開啟時', () => {
     expect(await lr.locator('.lr-star.taken .lr-num').allTextContents(), '跳過：還沒落下的星也直接收起來').toEqual(nums);
     expect(await balls.evaluateAll((els) => els.flatMap((el) => el.getAnimations()).length), '跳過：托盤上沒有還在落的球').toBe(0);
     expect(await page.evaluate(() => document.querySelector('.lr-fx').childElementCount), '跳過：光和拖尾都清掉').toBe(0);
+    const skipped = await traySpots(page);
+    expect(skipped.balls, '跳過：每顆球直接放進自己那一格').toEqual(skipped.sockets);
     await expect(result).toHaveText(`大樂透：${nums.join('、')}`);
     await expect(pageBalls).toHaveAttribute('aria-label', `大樂透：${nums.map(Number).join('、')}`);
 
@@ -1762,12 +1767,30 @@ test.describe('動畫開啟時', () => {
     const firstSet = `威力彩：${main.map(Number).join('、')}，第二區 ${Number(second)}`;
     await expect(lv.locator('.balls')).toHaveAttribute('aria-label', firstSet);
 
-    // 再來一組，按住道符再放開；落到一半按 Esc：星落關掉，頁面上已經是開出的整組，焦點回到按鈕
+    // 再來一組，按住道符馬上放開：照樣蓄滿 0.7 秒才引星（不會一碰就落）；落到一半按 Esc：星落關掉，頁面上已經是開出的整組，焦點回到按鈕
     await lr.getByRole('button', { name: '再來一組' }).click();
     await expect(balls).toHaveCount(0);
+    // 按下去和開始引星的時間在頁面裡記：setTimeout 不會提早，量到的間隔不受機器快慢影響（機器慢只會更長）
+    await page.evaluate(() => {
+      const hintEl = document.querySelector('.lr-hint');
+      const tap = {};
+      window.__tap = tap;
+      document.querySelector('.lr-fu').addEventListener('pointerdown', () => {
+        tap.down = performance.now();
+      }, { capture: true, once: true });
+      const mo = new MutationObserver(() => {
+        if (!hintEl.textContent.startsWith('星落中')) return;
+        tap.draw = performance.now();
+        mo.disconnect();
+      });
+      mo.observe(hintEl, { childList: true, characterData: true, subtree: true });
+    });
     const letGo = await holdTalisman(page);
     await expect(hint).toHaveText('蓄力中……放開就引星落下。');
     await letGo();
+    await expect(hint).toHaveText(/^星落中/);
+    const tap = await page.evaluate(() => window.__tap);
+    expect(tap.draw - tap.down, '按一下就放開：照樣蓄滿 0.7 秒才引星').toBeGreaterThanOrEqual(690);
     await expect(balls.first()).toBeAttached();
     await expect(hint).toHaveText(/^星落中：第 [1-6]／7 顆$/);
     await page.keyboard.press('Escape');
