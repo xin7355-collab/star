@@ -7,8 +7,10 @@ import { FATE, SKY, sagOf, threadPath, sparklePath, fateLayout, signLabel, textW
 
 // 卡片內容寬：320 寬的手機 254px、375 寬 309、390 寬 324；圖最寬 340
 const WIDTHS = [254, 309, 324, 340];
-// 名字欄：寬 31%，名字 14px＋星座 12px 兩行（行高 1.3）約 34px
+// 名字欄：寬 31%。名字列在圖的上方（HTML），至少佔圖頂端 FATE.nameBand 那一帶、圖用負的上邊距疊回去；
+// 名字換行時這一列長高、把圖往下推。所以在圖的座標裡，兩欄的名字永遠在 y < FATE.nameBand
 const NAME_COL = 0.31;
+// 名字 14px＋星座 12px 兩行（行高 1.3）約 34px
 const NAME_PX = 34;
 const SCORES = Array.from({ length: 11 }, (_, i) => i * 10);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -62,7 +64,8 @@ test('兩人圖：任何卡片寬度，分數環都整個在圖裡、不壓到�
     assert.ok(L.knot.y - ring >= 0, `${px}px：環的頂超出圖`);
     assert.ok(L.knot.x - ring >= L.w * NAME_COL, `${px}px：環的左邊壓到左邊的名字欄`);
     assert.ok(L.knot.x + ring <= L.w * (1 - NAME_COL), `${px}px：環的右邊壓到右邊的名字欄`);
-    for (const st of L.stars) assert.ok((st.y - 9) * k >= NAME_PX + 4, `${px}px：星芒頂端 ${((st.y - 9) * k).toFixed(1)}px 貼到名字（名字底 ${NAME_PX}px）`);
+    assert.ok(FATE.nameBand * k >= NAME_PX, `${px}px：名字帶只有 ${(FATE.nameBand * k).toFixed(1)}px，放不下名字、星座兩行（${NAME_PX}px），名字短也會把圖往下推`);
+    for (const st of L.stars) assert.ok((st.y - 9 - FATE.nameBand) * k >= 8, `${px}px：星芒頂端離名字底只有 ${((st.y - 9 - FATE.nameBand) * k).toFixed(1)}px`);
   }
 });
 
@@ -82,7 +85,7 @@ test('兩人圖：紅線從命星牽到結的中心；露在環外的那段，�
           if (dist(p, L.knot) > ring) {
             shown += dist(p, prev) * k;
             assert.ok(p.x >= 0 && p.x <= L.w && p.y >= 0 && p.y <= L.h, `${score} 分、${px}px：線跑出圖 (${p.x.toFixed(1)}, ${p.y.toFixed(1)})`);
-            assert.ok(p.y * k >= NAME_PX, `${score} 分、${px}px：線穿過名字`);
+            assert.ok(p.y >= FATE.nameBand, `${score} 分、${px}px：線穿過名字`);
           }
           prev = p;
         }
@@ -95,11 +98,10 @@ test('兩人圖：紅線從命星牽到結的中心；露在環外的那段，�
 test('兩人圖：背景小星都在圖裡，不落在名字、命星、結的光暈、任何分數的紅線上', () => {
   const L = fateLayout(50);
   assert.ok(L.dust.length >= 8);
-  const minK = WIDTHS[0] / L.w;
   for (const d of L.dust) {
     const at = `(${d.x}, ${d.y})`;
     assert.ok(d.x - d.r >= 0 && d.x + d.r <= L.w && d.y - d.r >= 0 && d.y + d.r <= L.h, `${at} 超出圖`);
-    const inName = (d.x < L.w * NAME_COL || d.x > L.w * (1 - NAME_COL)) && d.y * minK < NAME_PX + 4;
+    const inName = (d.x < L.w * NAME_COL || d.x > L.w * (1 - NAME_COL)) && d.y - d.r < FATE.nameBand + 4;
     assert.ok(!inName, `${at} 落在名字上`);
     assert.ok(dist(d, L.knot) >= L.halo + d.r, `${at} 落在結的光暈裡`);
     for (const st of L.stars) assert.ok(dist(d, st) >= L.starR + 4, `${at} 太靠近命星`);

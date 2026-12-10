@@ -1265,7 +1265,8 @@ async function quickMatch(page, people) {
 }
 /**
  * 兩人「紅線牽星」量到的樣子（畫面上的 px）：分數環是不是在結上、紅線是不是從星牽進環裡、
- * 露在環外的線有沒有跑出圖或穿過名字、名字有沒有被環蓋到；也回傳線在中點垂了幾 px（比鬆緊）。
+ * 露在環外的線有沒有跑出圖或穿過名字、名字有沒有被環蓋到或壓到命星；也回傳線在中點垂了幾 px（比鬆緊）、
+ * 每個名字和星座排成幾行（太長要換行、整個顯示，不截短）。
  * 預期的線直接用 App 的幾何算（js/core/fate-thread.js），比對畫出來的 path 是不是照著顯示的分數畫。
  */
 function fateFacts(fig) {
@@ -1286,20 +1287,23 @@ function fateFacts(fig) {
     const fb = el.getBoundingClientRect();
     if (Math.hypot(rc.x - knot.x, rc.y - knot.y) > 1) problems.push(`分數環中心 (${rc.x.toFixed(1)}, ${rc.y.toFixed(1)}) 不在結上 (${knot.x.toFixed(1)}, ${knot.y.toFixed(1)})`);
     if (rb.top < fb.top - 0.5 || rb.bottom > fb.bottom + 0.5 || rb.left < fb.left - 0.5 || rb.right > fb.right + 0.5) problems.push('分數環超出圖');
-    // 名字、星座的字本身（Range 量字，不是量整個方塊）。太長截短的，Range 量到的是整串字（含被藏起來的那段），
-    // 要再和自己的方塊取交集，才是畫面上看得到的字
+    // 名字、星座的字本身（Range 量字，不是量整個方塊）。萬一被截短，Range 量到的是整串字（含被藏起來的那段），
+    // 要再和自己的方塊取交集，才是畫面上看得到的字；排成幾行看 Range 的每一段落在幾個不同的高度
     const words = [...el.querySelectorAll('.fate-name b, .fate-name small')].map((n) => {
       const r = document.createRange();
       r.selectNodeContents(n);
       const b = r.getBoundingClientRect();
       const box = n.getBoundingClientRect();
-      return { text: n.textContent, l: Math.max(b.left, box.left), r: Math.min(b.right, box.right), t: Math.max(b.top, box.top), b: Math.min(b.bottom, box.bottom), clip: n.scrollWidth > n.clientWidth + 1 };
+      const lines = new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size;
+      return { text: n.textContent, l: Math.max(b.left, box.left), r: Math.min(b.right, box.right), t: Math.max(b.top, box.top), b: Math.min(b.bottom, box.bottom), lines, clip: n.scrollWidth > n.clientWidth + 1 };
     });
+    const sparkles = [...svg.querySelectorAll('.fate-star path')].map((p) => p.getBoundingClientRect());
     for (const w of words) {
       if (w.l < rb.right && rb.left < w.r && w.t < rb.bottom && rb.top < w.b) problems.push(`「${w.text}」被分數環蓋到`);
       if (w.l < fb.left - 0.5 || w.r > fb.right + 0.5) problems.push(`「${w.text}」超出圖`);
+      for (const s of sparkles) if (w.l < s.right && s.left < w.r && w.t < s.bottom && s.top < w.b) problems.push(`「${w.text}」壓到命星`);
     }
-    const stars = [...svg.querySelectorAll('.fate-star path')].map((p) => { const b = p.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
+    const stars = sparkles.map((b) => ({ x: b.left + b.width / 2, y: b.top + b.height / 2 }));
     const ctm = svg.getScreenCTM();
     const cores = [...svg.querySelectorAll('path.fate-thread:not(.glow)')];
     if (cores.length !== 2) problems.push(`紅線 ${cores.length} 條`);
@@ -1329,7 +1333,7 @@ function fateFacts(fig) {
     // 線在中點垂了幾 px：中點和兩端連線中點的高度差
     const t = L.threads[0];
     const sagPx = (t.at(0.5).y - (t.at(0).y + t.at(1).y) / 2) * k;
-    return { problems: [...new Set(problems)], score, sagPx, shownPx, words: words.map((w) => w.text), clipped: words.filter((w) => w.clip).map((w) => w.text) };
+    return { problems: [...new Set(problems)], score, sagPx, shownPx, words: words.map((w) => w.text), lines: words.map((w) => w.lines), clipped: words.filter((w) => w.clip).map((w) => w.text) };
   });
 }
 
@@ -2081,6 +2085,7 @@ test.describe('動畫開啟時', () => {
     expect(tight.problems).toEqual([]);
     expect(tight.words).toEqual(['測試甲', '牡羊座', '測試乙', '獅子座']);
     expect(tight.clipped).toEqual([]);
+    expect(tight.lines, '名字短：名字、星座各一行').toEqual([1, 1, 1, 1]);
     // 圖、名字是裝飾（名字在標題、星座在表格都有），讀螢幕軟體只念分數環
     await expect(fig.locator('svg.fate-sky')).toHaveAttribute('aria-hidden', 'true');
     await expect(fig.locator('.fate-name')).toHaveCount(2);
@@ -2305,12 +2310,12 @@ test('配對：老師怎麼看——星盤＋八字合婚一起看，依關係�
   await expect(page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' })).toHaveValue('fengshui');
 });
 
-test('配對（減少動態效果）：紅線牽星直接畫好、不播動畫；320 寬名字長也不壓到環、不左右捲動', async ({ page }) => {
+test('配對（減少動態效果）：紅線牽星直接畫好、不播動畫；320 寬名字長就換行、整個看得到，不壓到星和環、不左右捲動', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await seed(page);
   await page.goto('/');
   await oracle(page, '配對');
-  // 名字很長：截短加「…」，不擠到中間的環（完整名字在標題）
+  // 名字很長：換成好幾行、整個顯示（不截短），名字列長高、把圖往下推，不擠到中間的環、不壓到星
   const mv = await quickMatch(page, [['Christopher Columbus', 2], ['王大明的好朋友小美', 9]]);
   const fig = mv.locator('.match-result .fate');
   await expect(fig.locator('.score-ring b')).toHaveText(/^\d+$/);
@@ -2321,7 +2326,8 @@ test('配對（減少動態效果）：紅線牽星直接畫好、不播動畫�
   const f = await fateFacts(fig);
   expect(f.problems).toEqual([]);
   expect(f.words).toEqual(['Christopher Columbus', '雙子座', '王大明的好朋友小美', '摩羯座']);
-  expect(f.clipped, '太長的名字截短').toEqual(['Christopher Columbus', '王大明的好朋友小美']);
+  expect(f.clipped, '名字再長也整個看得到，不截短').toEqual([]);
+  expect(f.lines.map((n) => n > 1), '放不下的名字換行；星座一行').toEqual([true, false, true, false]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 

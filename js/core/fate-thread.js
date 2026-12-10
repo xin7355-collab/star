@@ -9,13 +9,16 @@ const round1 = (v) => Math.round(v * 10) / 10;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /**
- * 兩人圖的座標（viewBox 單位）。名字是 HTML 疊在上面兩角（寬 31%，所以星的 x 在 15.5% 和名字置中對齊）。
+ * 兩人圖的座標（viewBox 單位）。名字是 HTML，在圖上方的一列、左右兩欄各寬 31%（星的 x 在 15.5%，和名字置中對齊）。
+ * 名字不截短（最多 20 個字，放不下就換行）：名字列至少佔圖頂端 nameBand 那一帶，圖用負的上邊距疊回這一帶，
+ * 名字短時就在星的正上方；名字換成好幾行時這一列長高、把圖往下推。所以在圖的座標裡，名字永遠在 y < nameBand。
  * 分數環是固定 92px 的 HTML（js/ui/motion.js ringTo），疊在 knot 上：
  * 卡片在 320 寬的手機上只有 254px，環的半徑換成圖上的單位是 54；390 寬是 43。h 要讓最窄時環也不超出圖的底邊。
  */
 export const FATE = Object.freeze({
   w: 300,
   h: 156,
+  nameBand: 41, // 最窄（254px）時是 34.7px：名字、星座兩行（約 34px）放得進去，名字短就不會把圖往下推
   knot: Object.freeze({ x: 150, y: 100 }),
   starX: 0.155,
   starY: 60,

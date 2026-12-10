@@ -367,12 +367,21 @@ export function mountMatch(root, ctx) {
       L.stars.map((p, i) => s('g', { class: 'fam-pop fate-star', style: { '--i': String(i) } },
         s('circle', { cx: p.x, cy: p.y, r: L.starR, fill: `url(#${glow})` }),
         s('path', { d: sparklePath(p.x, p.y, 9), style: { fill: 'var(--gold-2)' } }))));
-    const clip = { display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
-    const label = (person, side) => h('div', { class: 'fate-name', 'aria-hidden': 'true', style: { position: 'absolute', top: '0', [side]: '0', width: pct(FATE.starX * 2, 1), textAlign: 'center', lineHeight: '1.3' } },
-      h('b', { text: person.name, style: { ...clip, fontSize: '14px', color: 'var(--text)' } }),
-      h('small', { text: signLabel(person.natal ? signOptions(person.natal, 'Sun') : [person.sunSign]), style: { ...clip, fontSize: '12px', color: 'var(--muted)' } }));
-    return playWhenVisible(h('div', { class: 'fate', style: { position: 'relative', width: '100%', maxWidth: '340px', margin: '0 auto' } },
-      sky, label(people[0], 'left'), label(people[1], 'right'), ring));
+    // 名字、星座在圖上方另起一列，不截短：名字最多 20 個字，放不下就換行、整個顯示
+    // （截短的話全名只剩標題看得到；2026-12-10 版面稽核在長名字的快照抓到）。
+    // 這一列至少和圖頂端預留的名字帶（FATE.nameBand）一樣高，圖再用負的上邊距疊回那一帶：名字短時名字就在星的正上方，
+    // 名字換成好幾行時這一列長高、把圖往下推，不會壓到星、線和環。padding、margin 的 % 都照寬度算，圖等比例縮放，每種寬度都對得上
+    const band = pct(FATE.nameBand, FATE.w);
+    const wrap = { display: 'block', overflowWrap: 'break-word' };
+    const label = (person) => h('div', { class: 'fate-name', 'aria-hidden': 'true', style: { width: pct(FATE.starX * 2, 1), textAlign: 'center', lineHeight: '1.3' } },
+      h('b', { text: person.name, style: { ...wrap, fontSize: '14px', color: 'var(--text)' } }),
+      h('small', { text: signLabel(person.natal ? signOptions(person.natal, 'Sun') : [person.sunSign]), style: { ...wrap, fontSize: '12px', color: 'var(--muted)' } }));
+    // 中間那個空的 span 撐出名字帶的高度（夾在兩欄中間，左右兩欄才會貼著兩邊）
+    const names = h('div', { class: 'fate-names', style: { position: 'relative', zIndex: '1', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' } },
+      label(people[0]), h('span', { style: { width: '0', paddingTop: band } }), label(people[1]));
+    // 分數環用 % 定在結上，參考的是這一層（和圖一樣大），不是含名字列的整張圖
+    const stage = h('div', { style: { position: 'relative', marginTop: `-${band}` } }, sky, ring);
+    return playWhenVisible(h('div', { class: 'fate', style: { width: '100%', maxWidth: '340px', margin: '0 auto' } }, names, stage));
   }
 
   /**
