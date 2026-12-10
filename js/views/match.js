@@ -207,7 +207,7 @@ export function mountMatch(root, ctx) {
           h('div', { class: 'fam-legend', 'aria-hidden': 'true' },
             h('span', { class: 'good', text: '互相加分' }), h('span', { class: 'mid', text: '有好有壞' }), h('span', { class: 'care', text: '容易摩擦' })),
         ] : null,
-        h('div', { class: 'table-wrap' }, h('table', { class: 'compare' }, h('thead', {}, h('tr', {}, h('th', { text: '' }), h('th', { text: people[0].name }), h('th', { text: people[1].name }))), h('tbody', {}, rows))),
+        h('div', { class: 'table-wrap' }, h('table', { class: 'compare' }, h('thead', {}, h('tr', {}, h('th', { text: '' }), h('th', { class: 'cmp-name', text: people[0].name }), h('th', { class: 'cmp-name', text: people[1].name }))), h('tbody', {}, rows))),
         r.bands.filter((b) => b.available).map((b) => bandBar(b)),
         aspects.length ? [
           h('h3', { text: '兩張星盤的主要相位' }),

@@ -1264,6 +1264,25 @@ async function quickMatch(page, people) {
   return mv;
 }
 /**
+ * 對照表（table.compare）在畫面上的樣子：框裡還要不要左右滑（overflow）、哪些格子的字露在框外（要滑才看得到）、
+ * 每格的字排成幾行（用字當 key）。名字很長時，表頭的名字要換行，整張表放得進框裡。
+ */
+function compareFacts(wrap) {
+  const wb = wrap.getBoundingClientRect();
+  const hidden = [];
+  const lines = {};
+  for (const c of wrap.querySelectorAll('th, td')) {
+    const t = c.textContent.trim();
+    if (!t) continue;
+    const r = document.createRange();
+    r.selectNodeContents(c);
+    const b = r.getBoundingClientRect();
+    if (b.left < wb.left - 0.5 || b.right > wb.right + 0.5) hidden.push(t);
+    lines[t] = new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size;
+  }
+  return { overflow: wrap.scrollWidth - wrap.clientWidth, hidden, lines };
+}
+/**
  * 兩人「紅線牽星」量到的樣子（畫面上的 px）：分數環是不是在結上、紅線是不是從星牽進環裡、
  * 露在環外的線有沒有跑出圖或穿過名字、名字有沒有被環蓋到或壓到命星；也回傳線在中點垂了幾 px（比鬆緊）、
  * 每個名字和星座排成幾行（太長要換行、整個顯示，不截短）。
@@ -2328,6 +2347,42 @@ test('配對（減少動態效果）：紅線牽星直接畫好、不播動畫�
   expect(f.words).toEqual(['Christopher Columbus', '雙子座', '王大明的好朋友小美', '摩羯座']);
   expect(f.clipped, '名字再長也整個看得到，不截短').toEqual([]);
   expect(f.lines.map((n) => n > 1), '放不下的名字換行；星座一行').toEqual([true, false, true, false]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('對照表：名字很長也整個看得到——表頭的名字換行、整張表放得進來，不用在框裡左右滑才看到第二個人（配對精準／快速、瑪雅合盤，320 寬）', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  // 名字上限 20 個字：沒有空格的英文、20 個中文字
+  const A = { ...ME, name: 'Wolfeschlegelsteinha' };
+  const B = { ...MOM, name: '王陳林黃張李吳劉蔡楊許鄭謝洪郭邱曾廖賴徐' };
+  await seed(page, [A, B]);
+  await page.goto('/');
+  const check = async (wrap, where) => {
+    const t = await wrap.evaluate(compareFacts);
+    expect(t.overflow, `${where}：表格不用左右滑`).toBe(0);
+    expect(t.hidden, `${where}：每一格都在框裡看得到`).toEqual([]);
+    expect([t.lines[A.name] > 1, t.lines[B.name] > 1], `${where}：放不下的名字換行`).toEqual([true, true]);
+    return t;
+  };
+  await oracle(page, '配對');
+  const mv = page.locator('#oracle-match');
+  const table = () => mv.locator('.match-result section.card').first().locator('.table-wrap');
+  await mv.locator('.seg label', { hasText: '精準' }).click();
+  await mv.getByRole('button', { name: '開始配對' }).click();
+  await expect(mv.locator('.match-result h2').first()).toHaveText(`${A.name} × ${B.name}`);
+  const precise = await check(table(), '精準配對');
+  // 只有名字換行：星座照舊一行
+  expect(Object.entries(precise.lines).filter(([k, n]) => n > 1 && k !== A.name && k !== B.name), '精準配對：星座一行').toEqual([]);
+  await quickMatch(page, [[A.name, 2], [B.name, 9]]);
+  await expect(mv.locator('.match-result table.compare tbody th')).toHaveText(['太陽']);
+  await check(table(), '快速配對');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('maya');
+  await dv.locator('details.maya-code > summary').click();
+  await dv.getByRole('combobox', { name: '和誰合盤', exact: true }).selectOption(B.id);
+  await expect(dv.locator('details.maya-code table.compare tbody tr')).toHaveCount(5);
+  await check(dv.locator('details.maya-code .table-wrap'), '瑪雅合盤');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 

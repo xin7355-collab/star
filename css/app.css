@@ -515,6 +515,9 @@ details.maya-code[open] > summary::after { transform: rotate(45deg); }
 .person-head { display: flex; justify-content: space-between; align-items: center; }
 .compare th, .compare td { text-align: center; }
 .compare tbody th { text-align: left; }
+/* 表頭的人名（最多 20 字）不換行會撐寬整張表，第二個人那欄要左右滑才看得到（320 寬：表 459px、框 254px）。
+   只讓名字換行，長英文靠 body 的 overflow-wrap 斷開 */
+.compare th.cmp-name { white-space: normal; vertical-align: bottom; }
 .tips { margin-top: 8px; }
 ol.pairs { list-style: none; padding: 0; margin: 8px 0; }
 ol.pairs li { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--divider); }

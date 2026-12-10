@@ -1065,7 +1065,7 @@ export function mountDestiny(root, ctx) {
         const oi = ctx.inputOf(other);
         if (oi) {
           const rows = compareMaya(r, computeMaya(oi.date));
-          table = h('table', { class: 'compare' }, h('thead', {}, h('tr', {}, h('th', { text: '' }), h('th', { text: p.name }), h('th', { text: other.name }))), h('tbody', {}, rows.map((x) => h('tr', { class: x.same ? 'same' : '' }, h('th', { scope: 'row', text: x.label }), h('td', { text: x.a ?? '—' }), h('td', { text: x.b ?? '—' })))));
+          table = h('table', { class: 'compare' }, h('thead', {}, h('tr', {}, h('th', { text: '' }), h('th', { class: 'cmp-name', text: p.name }), h('th', { class: 'cmp-name', text: other.name }))), h('tbody', {}, rows.map((x) => h('tr', { class: x.same ? 'same' : '' }, h('th', { scope: 'row', text: x.label }), h('td', { text: x.a ?? '—' }), h('td', { text: x.b ?? '—' })))));
           // 每個位置一句白話：上一版只有數字表（使用者回饋「沒有詳細說明」）
           const ex = explainCompare(rows, p.name, other.name, MAYA_KEYWORD_TEXT);
           explain = [
