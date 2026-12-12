@@ -493,7 +493,7 @@ export function upcoming({ from, days = 45, bazi = null, birth = null, signIndex
   if (bazi && bazi.yun) {
     const next = bazi.yun.list.find((d) => d.startYear > from.y && d.startYear <= from.y + 1);
     if (next) {
-      items.push({ date: { y: next.startYear, m: 1, d: 1 }, kind: 'dayun', level: 'info', title: `${next.startYear} 年起換大運：${next.ganzhi}`, text: `接下來十年的主題是「${next.shishen}」：${SHISHEN_TEXT[next.shishen]}`, basis: '八字：大運每十年換一次。' });
+      items.push({ date: { y: next.startYear, m: 1, d: 1 }, kind: 'dayun', level: 'info', title: `${next.startYear} 年（虛歲 ${next.startAge} 歲）起換大運：${next.ganzhi}`, text: `接下來十年的主題是「${next.shishen}」：${SHISHEN_TEXT[next.shishen]}`, basis: '八字：大運每十年換一次。' });
     }
   }
   return items.sort((a, b) => isoDate(a.date).localeCompare(isoDate(b.date)));

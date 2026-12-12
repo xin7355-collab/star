@@ -337,6 +337,8 @@ export function buildBazi(input, { gender = null, sect = 1, solarTime = 'standar
     // 年柱屬於哪一個立春年（和流年同一套換年）：算某個流年的虛歲用。年柱用出生那一刻排，
     // 國曆年頭到立春前出生的是前一年；時區換算跨過元旦的極端情形再往後找一年
     pillarYear: [input.date.y, input.date.y - 1, input.date.y + 1].find((y) => yearGanZhi(y) === yearGz) ?? input.date.y,
+    // 國曆出生年：文案裡「2030（42 歲）」的實歲用它（1 月出生的人 pillarYear 是前一年，會多算一歲）
+    birthYear: input.date.y,
     yun: null,
   };
   // 十二長生、日柱空亡（旬空）、胎元、命宮、身宮
@@ -507,7 +509,7 @@ export function yongShen(bazi) {
   }
   const special = specialPattern(bazi, dm, w10, ratio);
   if (special) {
-    reasons.push(`這個盤可能是「${special.name}」：${special.desc}。有些派別認為要順著這股勢走，喜用會變成「${special.alt.primary}、${special.alt.secondary}」，和上面相反；兩種看法都列出來，參考就好。`);
+    reasons.push(`這個盤合「${special.name}」的條件：${special.desc}。從格一派主張順勢，喜用改取「${special.alt.primary}、${special.alt.secondary}」，和扶抑法相反；兩派說法並列。`);
   }
   return {
     strength,

@@ -7,7 +7,8 @@
 // - 有暴力、控制、威脅這類紅燈，不管命盤多合都先保護自己，附專線（2026-11 查證：113 保護專線、1925 安心專線
 //   都是 24 小時；412-8185 家庭教育諮詢專線，手機撥 02-412-8185，有固定服務時段）。
 // - 民俗化解（通關五行、生肖六合）標明是民俗做法；真正的化解寫成做得到的相處方法。
-// - 口吻是命理老師對面講話：先下斷語，再講白話的原因，最後一定給做法。不嚇人、不打包票。
+// - 口吻照 docs/specs/teacher-voice.md：斷語直接講這兩個人（不用「老師看…：」開場，2026-12-12 使用者要「像真的命理老師」），
+//   原因寫相位、日主這些依據，做法用命令句；不寫分數、算法這類 App 腔，不嚇人、不打包票。
 
 import { branchRelations, ganRelation } from './bazi.js';
 import { BRIDGE } from './family.js';
@@ -71,11 +72,12 @@ const QUICK_FIX = {
   6: { title: '化解：互相吸引又互相拉扯', steps: ['把對方當成鏡子：他讓你不舒服的地方，常常是你自己也有的課題。', '爭執時找第三個選擇，不要比誰贏。', '輪流當決定的人：這次聽你的，下次聽我的。'] },
 };
 
+// 斷語接在「A和B」後面，整句只用一個句號（斷語一句話，docs/specs/teacher-voice.md）
 const VERDICT = {
-  great: '是少見的好組合：彼此懂，也有吸引力。好姻緣也要用心顧，別把順當成理所當然。',
-  good: '整體合得來，個性和相處的節奏大致對得上；有一兩個地方要磨，磨過了就是你們的默契。',
-  work: '是「要用心經營」的組合：不是不合，是相處要多花一點力氣。方法對了，一樣走得長長久久。',
-  hard: '先天的拉扯比較多。老師不會叫你們分開，但要說實話：這段關係要比別人多付出，值不值得、做不做得到，要你們自己決定。',
+  great: '是少見的好組合：彼此懂，也有吸引力；好姻緣也要用心顧，別把順當成理所當然。',
+  good: '合得來：個性和相處節奏大致對得上，有一兩處要磨，磨過了就是你們的默契。',
+  work: '是要用心經營的組合：不是不合，是相處要多花力氣；方法對了，一樣走得長久。',
+  hard: '先天拉扯多：老師不會叫你們分開，但這段要比別人多付出，值不值得由你們決定。',
 };
 // 相位是兩顆星之間的角度：講原因時順便用白話說角度代表什麼（術語第一次出現就解釋）
 const ASPECT_GLOSS = { 合相: '兩顆星疊在一起，影響互相放大', 六分相: '60°，互相幫忙的角度', 三分相: '120°，最順的角度', 四分相: '90°，互相拉扯的角度', 對分相: '180°，互相吸引又拉扯' };
@@ -95,37 +97,51 @@ function aspectReason(astro, themeId, strong) {
   const list = (astro.aspects || []).filter((x) => x.theme === themeId && (strong ? x.effect > 0 : x.effect < 0))
     .sort((p, q) => (strong ? q.effect - p.effect : p.effect - q.effect));
   const x = list[0];
-  if (!x) return { lead: strong ? '' : '兩張星盤在這一項幾乎沒有互相加分的相位，分數偏低。', text: '' };
+  if (!x) return { lead: strong ? '' : '兩張星盤在這一項幾乎沒有互相加分的相位，所以偏弱。', text: '' };
   const name = Object.keys(ASPECT_GLOSS).find((k) => x.title.includes(` ${k} `));
   return { lead: `星盤上最關鍵的是「${x.title.replace(/ /g, '')}」${name ? `（${name}：${ASPECT_GLOSS[name]}）` : ''}：`, text: x.text };
 }
 
-const SPARK = '星盤看你們很來電，八字看過日子的習慣、誰主導容易卡：談戀愛甜，住在一起才是真正的功課。';
-const SLOW = '星盤看個性差得多，八字卻是互相幫忙的組合：一開始不一定來電，越相處越覺得對方可靠，是「日久見真情」型。';
+/**
+ * 合盤的依據（放細節）。synastry.js 的 basis 是寫算法的（「不確定的相位標「可能」」），老師卡不講算法、不用猜測語：
+ * 只取相位數和容許度；沒有出生時間的那一方改寫成條件（月亮差多少、幾個相位只算一半）。
+ * 沒有 basis（測試用的假資料、舊存檔）就不寫，避免留下「依據：undefined。」
+ */
+function basisText(astro) {
+  if (!astro.basis) return '';
+  const [count, ...rest] = String(astro.basis).split('；');
+  const who = (/^(.+?)沒有出生時間/.exec(rest.join('；')) || [])[1];
+  const unsure = (astro.aspects || []).filter((x) => x.certain === false).length;
+  const birth = who ? `；${who}沒有出生時間，月亮會差到 6° 左右${unsure ? `，度數不確定的 ${unsure} 個相位只算一半` : ''}` : '';
+  return `依據：${count}${birth}。`;
+}
+
+const SPARK = '星盤上很來電，八字卻在過日子、誰主導上容易卡：談戀愛甜，同住才是真功課。';
+const SLOW = '星盤上個性差得多，八字卻互相幫忙：一開始未必來電，越相處越可靠，是「日久見真情」型。';
 
 const PATH = {
   dating: {
     title: '還在認識：要不要繼續？',
     lead: {
-      great: '緣分不錯，可以大方往前走。只是「合」不等於「對」，用三個月好好確認下面三件事。',
-      good: '緣分不錯，可以大方往前走。只是「合」不等於「對」，用三個月好好確認下面三件事。',
-      work: '不是不能走，要先看你們願不願意為對方調整。用下面三件事檢查，比分數還準。',
-      hard: '命盤顯示磨合成本高。還在認識的階段，老師建議放慢腳步、不急著定下來，多看看他在壓力下、在你家人朋友面前是什麼樣子。',
+      great: '緣分不錯，宜大方往前走；但「合」不等於「對」，用三個月確認這三件事。',
+      good: '緣分不錯，宜大方往前走；但「合」不等於「對」，用三個月確認這三件事。',
+      work: '走得下去，前提是兩個人都願意為對方調整；用這三件事檢查，比合盤高低更準。',
+      hard: '命盤顯示磨合成本高：還在認識，宜放慢腳步、不急著定下來，多看他在壓力下、在你家人朋友面前的樣子。',
     },
     checklist: [
       '吵架之後能好好和好，問題有被解決，不是同一件事一吵再吵。',
       '對未來（要不要結婚、生小孩、錢怎麼管、住哪裡）談得出共識，至少願意好好談。',
       '跟他在一起，你更像自己、更有力量，不是更累、更小心翼翼。',
     ],
-    rule: '三件都是：分數再低也值得走下去。兩件以上不是：分數再高也要認真想想，及早放手，對兩個人都好。',
+    rule: '三件都做到：合盤再低也值得走下去。兩件以上做不到：合盤再高也要認真考慮及早放手，對兩個人都好。',
   },
   couple: {
     title: '交往中：要不要走向婚姻？',
     lead: {
-      great: '感情的地基好，可以開始談長遠的事了。',
-      good: '感情的地基好，可以開始談長遠的事了。',
-      work: '走得下去，但結婚前要把容易卡的地方先談開。',
-      hard: '先天磨合多。結婚前，老師建議先同住或一起長途旅行看看，真實的生活最準。',
+      great: '感情的地基穩，宜開始談長遠的事。',
+      good: '感情的地基穩，宜開始談長遠的事。',
+      work: '走得下去，結婚前先把容易卡的地方談開。',
+      hard: '先天磨合多：結婚前先同住或一起長途旅行，真實的生活最準。',
     },
     checklist: [
       '錢：要不要共同帳戶、誰管錢、能接受多少負債。',
@@ -188,7 +204,7 @@ export function coupleReading({ astro, bazi = null, status = 'couple', names, wa
   let pattern = null;
   if (b !== null && a >= 2 && b <= 1) pattern = 'spark';
   else if (b !== null && a <= 1 && b >= 2) pattern = 'slow';
-  const verdict = `老師看${A}和${B}這一對：${pattern === 'spark' ? SPARK : pattern === 'slow' ? SLOW : VERDICT[level]}`;
+  const verdict = `${A}和${B}${pattern === 'spark' ? SPARK : pattern === 'slow' ? SLOW : VERDICT[level]}`;
 
   // 重點：每一點是「結論＋為什麼（哪個相位、八字哪一點）＋怎麼做」；細節（四項分數、算法）收起來
   // 使用者回饋（2026-11-29）：以前「依據」只寫「星盤・情感默契最好：情緒很合拍…」，看不出為什麼
@@ -206,7 +222,7 @@ export function coupleReading({ astro, bazi = null, status = 'couple', names, wa
       points.push({ tone: 'bad', claim: `${THEME[w.id].name}要多經營（${w.score} 分）`, because: withTheme(aspectReason(astro, w.id, false), THEME[w.id].weak), so: THEME[w.id].fix.steps[0] });
       remedies.push(THEME[w.id].fix);
     }
-    why.push({ tone: 'info', text: `星盤四項分數（滿分 100，60 分以上算強）：${astro.bands.map((x) => `${THEME[x.id].name} ${x.score}`).join('、')}。算法：${astro.basis}。` });
+    why.push({ tone: 'info', text: `星盤四項（滿分 100，60 分以上算強）：${astro.bands.map((x) => `${THEME[x.id].name} ${x.score}`).join('、')}。${basisText(astro)}` });
   } else if (astro.story) {
     const steps = SIGN_ASPECTS.findIndex((x) => x.name === astro.story.aspect);
     const fix = QUICK_FIX[steps];

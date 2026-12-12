@@ -402,7 +402,7 @@ function wuxingBalance(bazi) {
   const c = bazi.wuxing.withHidden;
   const ys = yongShen(bazi);
   const extra = ys.special
-    ? ` 另外，這個盤可能是「${ys.special.name}」，有些派別的喜用正好相反（${ys.special.alt.primary}、${ys.special.alt.secondary}），兩種都可以參考。`
+    ? ` 另外，這個盤合「${ys.special.name}」的條件，從格一派的喜用正好相反（${ys.special.alt.primary}、${ys.special.alt.secondary}），兩派說法並列。`
     : ys.borderline ? ` 你的身強弱在分界附近，也有人看成「${ys.alt.strength}」（喜用${ys.alt.primary}）。` : '';
   return `五行（含藏干）：${WUXING.map((w) => `${w}${c[w]}`).join('、')}。日主${ys.strength}，喜用五行是「${ys.primary}」（${ys.roles.primary}），其次「${ys.secondary}」；生活上多接觸「${ys.primary}」相關的顏色、環境與興趣來平衡（「開運佈置」有完整做法）。${extra}`;
 }

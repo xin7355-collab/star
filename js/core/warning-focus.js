@@ -71,15 +71,20 @@ const counts = (w) => (w.category === 'branch' ? w.trigger.type === '六沖' : t
  */
 export function focusAreas(warnings, type = 'year') {
   const basis = new Map();
-  for (const w of warnings || []) {
-    if (!counts(w)) continue;
-    for (const t of warningTopicsOf(w, type) || []) {
-      if (!FOCUS[t]) continue; // 整體狀態不是生活領域，講了等於沒講
-      if (!basis.has(t)) basis.set(t, []);
-      if (!basis.get(t).includes(w.title)) basis.get(t).push(w.title);
-    }
+  for (const t of FOCUS_ORDER) {
+    const titles = [...new Set(warningsFor(warnings, t, type).map((w) => w.title))];
+    if (titles.length) basis.set(t, titles);
   }
   return FOCUS_ORDER.filter((t) => basis.has(t)).map((t) => ({ topic: t, label: FOCUS[t].label, advice: FOCUS[t].advice, basis: basis.get(t), note: FOCUS[t].note || null }));
+}
+
+/**
+ * 一段期間裡算進某個生活領域的預警（照原本的順序）。focusAreas 和人生專題的「健康」共用：
+ * 以前健康專題自己挑（只看伏吟、天剋地沖、沖日支、太歲），不看災煞、白虎、羊刃，
+ * 結果時間軸列「身體健康」、健康專題卻說「沒有特別要小心的年份」（虛構的 144 張盤有 40 張打架）。
+ */
+export function warningsFor(warnings, topic, type = 'year') {
+  return (warnings || []).filter((w) => counts(w) && (warningTopicsOf(w, type) || []).includes(topic));
 }
 
 /** 這一年碰到的太歲（值、沖、刑、害、破；一年可能同時兩個，例如沖又刑），照預警的先後；沒有就是空陣列 */

@@ -135,19 +135,20 @@ test('會計想轉 AI 工程師（跨很大）：先經過跳板工作（資料�
   assert.equal(r.path.year, 2027);
   const m = careerMaster(r, [{ label: '專業技術型', desc: '把一門技術做深。', edge: '專精、可靠', trap: '只顧技術', sources: ['八字：正印格', '生命靈數 7'] }]);
   // 斷語一句話；天賦、現況、路線、時機逐點講，原因寫在每一點底下
-  assert.equal(m.verdict, '老師看你的工作——建議：準備好再換到「AI 工程師」。2027 年是比較好的時機。');
+  assert.equal(m.verdict, '你天賦屬專業技術型，宜準備好再換到「AI 工程師」；2027 年逢傷官年，是轉換的好時機。');
   assert.equal(m.badge, '準備好再換');
   assert.equal(m.points[0].claim, '天賦：專業技術型');
   assert.match(m.points[0].because, /^八字：正印格、生命靈數 7都指向這一型。把一門技術做深。$/);
   assert.match(careerMaster(r, [{ label: '專業技術型', desc: '把一門技術做深。', edge: '專精', trap: '', sources: ['八字：偏印格'] }]).points[0].because, /^八字：偏印格指向這一型/); // 只有一個依據不說「都」
   const cur = m.points.find((p) => /^現在的「會計」：綜合 \d+$/.test(p.claim));
   assert.equal(cur.tone, 'bad'); // 命理看要多花力氣
-  assert.match(cur.because, /^綜合分數由這幾項算出來：命理天賦 \d+.*；命理看是「要多花力氣」。$/);
+  assert.match(cur.because, /^綜合看命理天賦 \d+.*；命理上屬「要多花力氣」。$/);
   const route = m.points.find((p) => p.claim === '建議路線：準備好再換到「AI 工程師」');
   assert.match(route.because, /比現在的工作更適合你，但還沒準備好：先補能力/); // 沒填技能、證照：算不出準備度，只講方向
   assert.equal(route.so, r.path.steps[0]);
-  const when = m.points.find((p) => p.claim === '2027 年是比較好的時機');
-  assert.match(when.so, /^正式離職排在 2027 年；.+ 年是要小心的年份，那幾年先別裸辭/);
+  const when = m.points.find((p) => p.claim === '2027 年是轉換的好時機');
+  assert.match(when.because, /^2027 年流年「順」，逢傷官年（主改變、表現）：宜轉換、開新局。$/);
+  assert.match(when.so, /^正式離職排在 2027 年；2029 年流年「小心」，那一年先別裸辭/);
   // 「先別裸辭」已經寫在時機那一點的做法，化解只留完整的路線步驟
   assert.deepEqual(m.remedies.map((x) => x.title), ['建議路線：準備好再換到「AI 工程師」']);
   assert.deepEqual(lintMaster(m), []);
@@ -178,13 +179,13 @@ test('沒有想做的工作：留下往上走（衝的年份爭取升遷加薪�
   assert.equal(stay.path.year, 2027); // 2027 小順以上又有傷官（轉換）的訊號
   assert.ok(stay.path.steps.some((t) => /2027 年：衝的年份，爭取升遷、加薪/.test(t)));
   const sm = careerMaster(stay, []);
-  assert.match(sm.verdict, /2027 年是衝的年份/);
+  assert.match(sm.verdict, /；2027 年逢傷官年，是衝的年份。$/);
   assert.ok(sm.points.some((p) => p.claim === '2027 年是衝的年份'));
   assert.deepEqual(lintMaster(sm), []);
   const none = careerPlan({ ranked: RANKED, ys: YS, years: YEARS });
   assert.equal(none.path, null);
   const nm = careerMaster(none, [{ label: '專業技術型', desc: '把一門技術做深。', edge: '專精', trap: '' }]);
-  assert.match(nm.verdict, /先在上面填你的狀況/);
+  assert.match(nm.verdict, /^你天賦屬專業技術型，最合「.+」；先填「你的狀況」/);
   assert.deepEqual(lintMaster(nm), []);
 });
 
@@ -193,8 +194,8 @@ test('想換的沒有比現在適合：直說，路線是「先換環境，不�
   assert.ok(worse.notes.some((n) => n.tone === 'bad' && /換公司、換部門/.test(n.text)));
   assert.equal(worse.path.id, 'move');
   const wm = careerMaster(worse, []);
-  assert.match(wm.verdict, /建議：先換環境，不急著換行/);
-  assert.match(wm.points.find((p) => /^建議路線/.test(p.claim)).because, /綜合分數都沒有比現在的「軟體工程師」高出 5 分以上/);
+  assert.match(wm.verdict, /^你宜先換環境，不急著換行；/);
+  assert.match(wm.points.find((p) => /^建議路線/.test(p.claim)).because, /綜合都沒有比現在的「軟體工程師」高出 5 分以上/);
   const both = careerPlan({ current: 'accountant', targets: ['admin'], ranked: RANKED, ys: YS, age: 36 });
   assert.ok(!both.notes.some((n) => /方向是對的/.test(n.text)), '兩個都不適合時，比現在稍好不等於方向對');
   assert.ok(both.notes.some((n) => /例行的部分容易被 AI 自動化/.test(n.text))); // 行政 AI 影響高
@@ -343,3 +344,45 @@ test('綜合推薦看得到不同方向（使用者回饋：轉行工作不要�
   assert.deepEqual(lintMaster(m), []);
 });
 const DISTANCE_KEYS = ['near', 'mid', 'far', 'easy'];
+
+test('年份帶實歲（使用者：「年份會發生的事情，都括弧幾歲」）：給了出生年，斷語、時機、路線步驟、提醒都寫「2027（37 歲）」；沒給只寫「2027 年」，不猜歲數', () => {
+  const base = { current: 'accountant', tenure: '5-10', targets: ['ai_eng'], ranked: RANKED, ys: YS, years: YEARS, age: 36 };
+  const talent = [{ label: '專業技術型', desc: '把一門技術做深。', edge: '專精、可靠', trap: '只顧技術', sources: ['八字：正印格', '生命靈數 7'] }];
+  const aged = careerPlan({ ...base, birthYear: 1990 });
+  assert.equal(aged.birthYear, 1990);
+  const m = careerMaster(aged, talent); // 出生年跟著計畫走，畫面只要傳給 careerPlan
+  assert.equal(m.verdict, '你天賦屬專業技術型，宜準備好再換到「AI 工程師」；2027（37 歲）逢傷官年，是轉換的好時機。');
+  const when = m.points.find((p) => p.claim === '2027（37 歲）是轉換的好時機');
+  assert.ok(when, m.points.map((p) => p.claim).join('｜'));
+  assert.match(when.so, /^正式離職排在 2027（37 歲）；2029（39 歲）流年「小心」，那一年先別裸辭/);
+  assert.deepEqual(aged.path.steps.filter((t) => /^\d{4}/.test(t)).map((t) => t.slice(0, 11)), ['2026（36 歲）：', '2027（37 歲）：']);
+  assert.ok(aged.notes.some((n) => /^今年 2026（36 歲）流年「注意」，不建議裸辭.*2027（37 歲）再轉。$/.test(n.text)));
+  assert.deepEqual(lintMaster(m, { birthYear: 1990 }), []);
+  // 明確傳的出生年蓋過計畫裡的（沒有就用計畫的）
+  assert.match(careerMaster(aged, talent, 1991).verdict, /2027（36 歲）/);
+
+  // 沒給出生年：年份照舊、沒有歲數；同一張卡拿去用出生年檢查會被抓到，證明檢查真的在看年份
+  const plain = careerPlan(base);
+  assert.equal(plain.birthYear, null);
+  const pm = careerMaster(plain, talent);
+  const text = [pm.verdict, ...pm.points.flatMap((p) => [p.claim, p.because, p.so]), ...pm.why.map((w) => w.text), ...pm.remedies.flatMap((x) => x.steps)].join('\n');
+  assert.ok(!/歲）/.test(text), text);
+  assert.ok(pm.points.some((p) => p.claim === '2027 年是轉換的好時機'));
+  assert.deepEqual(lintMaster(pm), []);
+  assert.ok(lintMaster(pm, { birthYear: 1990 }).some((t) => t.startsWith('年份要括號歲數')));
+  // 出生年不是整數（資料壞掉）當作沒給，不寫出「NaN 歲」
+  assert.equal(careerPlan({ ...base, birthYear: '1990' }).birthYear, null);
+
+  // 軍職月退的年份也帶歲數：15 年、再 5 年（2031）服滿 20 年
+  const LIFE10 = Array.from({ length: 10 }, (_, i) => ({ year: 2026 + i, level: i === 1 ? '順' : '平', tags: i === 1 ? ['傷官年'] : [] }));
+  const mil = { current: 'mil_comm', service: 'mil', rank: 'nco', svcYears: '15', targets: ['2512'], ranked: RANKED, ys: YS, years: LIFE10, age: 35 };
+  const pen = careerPlan({ ...mil, birthYear: 1991 });
+  assert.equal(pen.path.id, 'pension');
+  assert.match(pen.notes[0].text, /^2031（40 歲）服滿 20 年（還要 5 年）才能請領月退俸/);
+  assert.ok(!/可能/.test(pen.notes[0].text));
+  assert.match(pen.path.title, /^撐到 2031（40 歲）領月退，先備好「/);
+  const pm2 = careerMaster(pen, talent);
+  assert.match(pm2.points.find((p) => /是轉換的好時機$/.test(p.claim)).because, /^2031（40 歲）服滿 20 年，有月退墊底再轉最划算；那一年流年「平」。$/);
+  assert.deepEqual(lintMaster(pm2, { birthYear: 1991 }), []);
+  assert.match(careerPlan(mil).notes[0].text, /^2031 年服滿 20 年（還要 5 年）/);
+});

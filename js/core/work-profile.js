@@ -6,6 +6,8 @@
 // - 純資料＋純函式，不 import jobs.js（jobs.js 會 import 這裡；records.js 經由 jobs.js 在啟動時就載入）。
 // 文字不寫宿命、恐嚇、打包票的字（tests/wording.test.js）。
 
+import { ageAt, yearAge } from './age.js';
+
 /** 搜尋比對用：全形半形（NFKC）、大小寫、空白和連字號不計（「no code」對得上「no-code」；jobs.js 的工作搜尋也用這個） */
 export const norm = (s) => String(s || '').normalize('NFKC').toLowerCase().replace(/[\s\u3000\-_]+/g, '');
 
@@ -493,7 +495,7 @@ export const asksService = (job) => !!job && (job.group === 'military' || SERVIC
  * 警職、文職的月退看年資和起支年齡，條件複雜，只提醒先請人事單位試算，不自己算。
  * @returns {{id:'ok'|'wait'|'early'|'civil', tone:string, text:string, toGo?:number, year?:number}|null}
  */
-export function pensionOf({ service = '', years = '', thisYear = null }) {
+export function pensionOf({ service = '', years = '', thisYear = null, birthYear = null }) {
   if (years === '' || years === null || years === undefined) return null;
   const y = Number(years);
   if (!Number.isFinite(y)) return null;
@@ -503,7 +505,7 @@ export function pensionOf({ service = '', years = '', thisYear = null }) {
     const year = thisYear !== null ? thisYear + toGo : null;
     if (y >= 10) {
       return { id: 'wait', tone: 'bad', toGo, year,
-        text: `再 ${toGo} 年${year ? `（${year} 年）` : ''}服滿 20 年才能請領月退俸；現在離開只能依規定領一次退伍金。兩種差距可能很大，先請人事單位試算再決定。` };
+        text: `${year ? `${ageAt(year, birthYear) === null ? `${year} 年` : yearAge(year, birthYear)}服滿 20 年（還要 ${toGo} 年）` : `再 ${toGo} 年服滿 20 年`}才能請領月退俸；現在離開只能依規定領一次退伍金，兩者差多少依官階、年資而定，先請人事單位試算再決定。` };
     }
     return { id: 'early', tone: 'info', toGo, year, text: '離月退的門檻（服現役滿 20 年）還遠：確定要轉的話，越早轉越容易；未滿 20 年離開不能領月退俸。' };
   }

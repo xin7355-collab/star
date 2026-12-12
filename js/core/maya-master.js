@@ -4,6 +4,10 @@
 // 組成一段指名道姓的解盤。使用者回饋「內容很普通，不知道在講什麼」：上一版只列規則和通用的句子，
 // 這裡每一句都帶入兩個人的名字和圖騰，講清楚「誰的長處補誰的卡點」、卡住時誰可以做什麼。
 // 文字由本 App 依 13 月亮曆的神諭規則和各圖騰的說明組成，參考就好。
+//
+// 口吻（2026-12-12 使用者：「要像真的算命老師…專業還有明確簡單」，規範在 docs/specs/teacher-voice.md）：
+// 斷語直接講「你是磁性紅龍…」，不用「老師看你的銀河印記：」開場；不用「可能」這類猜測語。
+// 三種解盤都不印西元年份（流年印記只寫「從 8/15 生日起這一年」），所以不需要出生年來括號歲數。
 
 import { dayRelation, kinOf, kinInfo, validDate, pairSummary, kinWithLeapDays, compositeKin } from './maya-kin.js';
 import { SEAL_TEXT, TONE_TEXT, COLOR_TEXT, PAIR_MAIN, PAIR_RELATION_TEXT, COLOR_PAIR_TEXT, SEAL_SELF, TONE_HOW, CODE_KW } from './maya-texts.js';
@@ -210,7 +214,7 @@ export function mayaPairMaster({ a, b, sum, code = null, days = null }) {
     points,
     why,
     remedies,
-    boosts: days && days.length ? ['重要的事、要談的話，挑下面兩個人都順的日子。'] : [],
+    boosts: days && days.length ? ['重要的事、要談的話，排在兩個人都順的日子。'] : [],
     days: days || [],
     combos: [
       { label: '配對', why: '星盤＋八字合婚：感情相處的細節、兩人都順的日子', go: ['oracle', { panel: 'match' }] },
@@ -255,9 +259,9 @@ const YEAR_POINT = {
   return: { claim: '今年是你的銀河生日年', where: '就是你的主印記', so: '回到自己最拿手的事，替下一輪許個願。' },
   seal: { claim: '今年做拿手的事特別順', where: '和你同一個圖騰', so: '做最拿手的事，也提防自己的老毛病被放大。' },
   analog: { claim: '今年合作、找幫手特別順', where: '落在你的支持位', so: '別一個人扛：主動找幫手、和人合作。' },
-  antipode: { claim: '今年事情比較卡，但最能成長', where: '落在你的挑戰位', so: '把它當練功的一年：卡住時先問「這件事在教我什麼」。' },
-  occult: { claim: '今年可能有意想不到的幫助', where: '落在你的隱藏推動位', so: '留意突然冒出的念頭和機會，先記下來再評估。' },
-  guide: { claim: '今年做決定可以多聽直覺', where: '落在你的引導位', so: '重要的決定先問自己的直覺，方向感會比較清楚。' },
+  antipode: { claim: '今年阻力多，但最能成長', where: '落在你的挑戰位', so: '把它當練功的一年：卡住時先問「這件事在教我什麼」。' },
+  occult: { claim: '今年有意想不到的助力', where: '落在你的隱藏推動位', so: '留意突然冒出的念頭和機會，先記下來再評估。' },
+  guide: { claim: '今年做決定宜多聽直覺', where: '落在你的引導位', so: '重要的決定先問自己的直覺，方向就清楚了。' },
   color: { claim: '今年照自己的步調走', where: '和你同一個顏色', so: '照自己的節奏走，不必跟別人比快慢。' },
   none: { claim: '今年認識另一種能量', where: '和你的五大神諭沒有直接關係', so: '試試平常不做的事，當成認識另一種能量的一年。' },
 };
@@ -292,7 +296,7 @@ export function mayaSelfMaster(mine, { name = '你', yearKin = null } = {}) {
       tone: 'good',
       claim: `最好的幫手是擅長「${an.skill}」的人`,
       because: `支持位「${an.title}」（五大神諭裡最能補${W}的位置）：這種人的長處正好是${W}比較缺的，和他們一起做事最輕鬆。`,
-      so: `${W}負責「${S.skill}」，另一半交給擅長的人；自己也可以練：${an.practice}。`,
+      so: `${W}負責「${S.skill}」，另一半交給擅長的人；自己也練：${an.practice}。`,
     },
     {
       tone: 'bad',
@@ -317,7 +321,7 @@ export function mayaSelfMaster(mine, { name = '你', yearKin = null } = {}) {
       tone: 'info',
       claim: `壓力大時會冒出「${oc.skill}」的力量`,
       because: `隱藏推動「${oc.title}」（平常不太察覺、關鍵時刻才出現的力量）：低潮或要做大決定時，${W}身上會出現這一面。`,
-      so: `卡關時想想這一招能怎麼用；平常也可以練：${oc.practice}。`,
+      so: `卡關時把這一招拿出來用；平常也練：${oc.practice}。`,
     },
   ];
   let yearRel = null;
@@ -346,11 +350,12 @@ export function mayaSelfMaster(mine, { name = '你', yearKin = null } = {}) {
   }];
   return {
     badge: { text: `${mine.title}`, cls: 'good' },
-    verdict: `老師看${W}的銀河印記：${W}是「${mine.title}」——${S.role}。`,
+    // 直接下斷語，帶出主印記的核心關鍵字（13 月亮曆每個圖騰的第一個關鍵字是它的「作用」）
+    verdict: `${W}是「${mine.title}」，${S.role}；${seal.name}的核心是「${ST.keys[0]}」。`,
     points,
     why,
     remedies,
-    boosts: ['重要的事挑支持日、引導日做：「今日」會顯示當天的瑪雅印記和你的關係。'],
+    boosts: ['重要的事挑支持日、引導日做；每天的印記落在哪個位置，看「今日」。'],
     yearRel,
     combos: [
       { label: '今日', why: '每天的瑪雅印記和你的關係', go: ['today', {}] },
@@ -403,11 +408,13 @@ export function mayaCodeMaster(maya, { name = '你' } = {}) {
   if (K('C')) {
     points.push({ tone: 'info', claim: `心裡真正想要的是${K('C').drive}`, because: `潛意識 C（心裡的動力，常常連自己都沒發現）是「${kw('C')}」：${MAYA_KEYWORD_TEXT[kw('C')]}`, so: `做決定時問自己：「這件事能不能讓我更接近『${K('C').drive}』？」` });
   }
+  // 斷語直接講人（不用「老師看你的瑪雅密碼：」開場）：有主題先講主題，再講外表和內心
+  const deText = de ? (kw('D') === kw('E') ? `裡外都是${first(K('D').look)}的人` : `外表看起來${first(K('D').look)}，內心其實${first(K('E').core)}`) : null;
   const headParts = [
-    theme ? `主題是「${theme.word}」（${MAYA_KEYWORD_TEXT[theme.word].replace(/。$/, '')}）` : null,
-    de ? (kw('D') === kw('E') ? `裡外都是${first(K('D').look)}的人` : `外表看起來${first(K('D').look)}，內心其實${first(K('E').core)}`) : null,
+    theme ? `${W}的瑪雅密碼主題是「${theme.word}」（${MAYA_KEYWORD_TEXT[theme.word].replace(/。$/, '')}）` : null,
+    deText && (theme ? deText : `${W}${deText}`),
   ].filter(Boolean);
-  const verdict = `老師看${W}的瑪雅密碼：${headParts.join('；')}。`;
+  const verdict = `${headParts.join('；')}。`;
   // 細節：五個位置的數字和關鍵字（例外年份的 A、B 不適用）
   const notApplicable = maya.items.filter((x) => !x.keyword).map((x) => CODE_NAME[x.key]);
   const why = [

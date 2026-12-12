@@ -14,6 +14,7 @@ import { revealResult, remaining, announce } from '../ui/reveal.js';
 import { askMotion } from '../ui/orientation.js';
 import { partsList } from '../ui/widgets.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
+import { yearAge } from '../core/age.js';
 import { TOPICS, overall, liuyaoVerdict } from '../core/jiehuo.js';
 import { loadProfile } from './profile.js';
 import { failureText, STALE_TEXT } from '../ui/stale-module.js';
@@ -600,7 +601,7 @@ export function mountJiehuo(root, ctx) {
     const days = T.chooseDays(topic.activity, { from: today, days: 30, bazi: prof.bazi, signIndex, gender: p.gender || null }).best.slice(0, 3);
     const thisYear = career.future.years[0];
     const ys = prof.bazi ? (await import('../core/bazi.js')).yongShen(prof.bazi) : null;
-    return { p, area, days, thisYear, yearTone: thisYear.tone, blood: BLOOD[p.bloodType] || null, ys, items: ys ? F.ELEMENT_ITEMS[ys.primary] : null };
+    return { p, area, days, thisYear, birthYear: input.date.y, yearTone: thisYear.tone, blood: BLOOD[p.bloodType] || null, ys, items: ys ? F.ELEMENT_ITEMS[ys.primary] : null };
   }
 
   /** 換個角度看：互卦、錯卦、綜卦。梅花的互卦遇乾坤改取變卦的互卦，和上面體用四階段用的是同一個 */
@@ -768,7 +769,7 @@ export function mountJiehuo(root, ctx) {
       cards.push(h(
         'section',
         { class: 'card' },
-        cardHead(h, 'calendar', '什麼時候比較順', `${extra.thisYear.year} 年：${extra.thisYear.headline}`),
+        cardHead(h, 'calendar', '什麼時候比較順', `${yearAge(extra.thisYear.year, extra.birthYear, ' 年')}：${extra.thisYear.headline}`),
         h('ul', { class: 'reasons' }, extra.thisYear.doList.map((t) => h('li', { class: 'tone-good', text: t })), extra.thisYear.watchList.map((t) => h('li', { class: 'tone-bad', text: t }))),
         extra.days.length ? h('h3', { text: '接下來 30 天適合處理這件事的日子' }) : null,
         extra.days.length ? h('ul', { class: 'reasons' }, extra.days.map((d) => h('li', { class: 'tone-good', text: `${d.label} ${d.score} 分：${d.reasons.filter((x) => x.tone === 'good').slice(0, 2).map((x) => x.text).join('；') || '沒有特別的沖煞'}` }))) : null,

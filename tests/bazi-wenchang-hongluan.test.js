@@ -58,19 +58,20 @@ test('紅鸞、天喜：卯起子年逆數到出生年支、對宮是天喜；12
 test('感情年份加紅鸞天喜：虛歲 50 以前才算（「五十年後不相宜」）；50 以後不加分、也不寫成壞事', () => {
   // 1990 庚午年生：紅鸞在酉、天喜在卯 → 2029 己酉年（虛歲 40）紅鸞年、2035 乙卯年（虛歲 46）天喜年
   const me = ctxOf(1990, 8, 15);
-  assert.match(whyOf('love', me, 2029), /紅鸞年/);
-  assert.match(whyOf('love', me, 2035), /天喜年/);
+  // 依據寫成老師的講法：「紅鸞星動（主姻緣、喜事）」「天喜星動（主喜事）」
+  assert.match(whyOf('love', me, 2029), /紅鸞星動/);
+  assert.match(whyOf('love', me, 2035), /天喜星動/);
   assert.doesNotMatch(whyOf('love', me, 2030), /紅鸞|天喜/);
-  // 紅鸞年單獨就到「比較好」的門檻（和配偶星年同分）；天喜只加半分
+  // 紅鸞年單獨就到「感情運旺」的門檻（和配偶星年同分）；天喜只加半分
   const yp = buildTopic('love', me).years;
   assert.ok(yp.all.find((x) => x.year === 2029).score >= yp.goodAt);
   // 紅鸞、天喜只會落在虛歲雙數的年份，所以門檻 50 的兩邊是 50 和 52：
   // 1979 己未年生，紅鸞在申 → 2028 戊申年剛好虛歲 50，算
-  assert.match(whyOf('love', ctxOf(1979, 8, 15), 2028), /紅鸞年/);
+  assert.match(whyOf('love', ctxOf(1979, 8, 15), 2028), /紅鸞星動/);
   // 1978 戊午年生，紅鸞在酉 → 2029 己酉年虛歲 52，不算，也不提
   const old = ctxOf(1978, 8, 15);
   assert.doesNotMatch(whyOf('love', old, 2029), /紅鸞|天喜/);
-  assert.ok(!JSON.stringify(buildTopic('love', old)).includes('紅鸞年'));
+  assert.ok(!JSON.stringify(buildTopic('love', old)).includes('紅鸞星動'));
   // 年初（立春前）出生的人，虛歲照立春換年算：1979/1/20 是戊午年（和 1978 同一個生肖年）
   const jan = baziOf(1979, 1, 20);
   assert.equal(jan.pillarYear, 1978);

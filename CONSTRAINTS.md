@@ -38,7 +38,7 @@
 | 計算核心覆蓋率（函式） | ≥ 97.5% | `node scripts/coverage-gate.mjs` | 收尾、CI |
 | E2E（iPhone 尺寸，Chromium 和 WebKit） | 全部通過、沒有對外請求 | `npm run test:e2e` | 收尾、CI |
 | 版面稽核 | 每張快照都 CLEAN | `npm run qa:design` | 收尾、CI |
-| 文案稽核 | 四類問題都是 0 | `npm run qa:copy` | 收尾、CI |
+| 文案稽核 | 五類問題都是 0（含老師口吻） | `npm run qa:copy` | 收尾、CI |
 | 金鑰 | 推上去的變更沒有金鑰（只報位置、不印出值） | `secret_gate.py --range` | CI |
 | 套件漏洞（外部資料庫） | 沒有 high 以上 | `npm audit --audit-level=high` | CI |
 | 程式碼弱點（Semgrep ERROR） | ≤ 0 個 | `node scripts/code-scan.mjs` | CI |

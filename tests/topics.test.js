@@ -11,6 +11,7 @@ import { buildZiwei, yearMutagenTable } from '../js/core/ziwei.js';
 import { buildNatal } from '../js/core/natal.js';
 import { buildReading } from '../js/core/reading.js';
 import { computeMaya } from '../js/core/maya.js';
+import { buildLifeline } from '../js/core/lifeline.js';
 
 const TODAY = { y: 2026, m: 11, d: 29 };
 const INPUT = { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
@@ -44,10 +45,11 @@ test('六個專題都排得出來：沒有 undefined／null 之類的字、每�
       assert.equal(typeof t, 'string', `${id}: ${t}`);
       assert.doesNotMatch(t, /undefined|null|NaN|\[object/, `${id}: ${t}`);
     }
-    // 斷語一句話；重點逐點講（使用者回饋：原因不要藏在依據裡、不要像在唸標題）
-    assert.match(m.verdict, /^老師看你的.+。$/);
+    // 斷語一句話、直接斷（2026-12-12 老師口吻：不用「老師看你的…：」開場）；重點逐點講（使用者回饋：原因不要藏在依據裡、不要像在唸標題）
+    assert.match(m.verdict, /^你.+。$/);
+    assert.doesNotMatch(m.verdict, /^老師看/);
     assert.ok(!m.verdict.includes('\n'), id);
-    assert.deepEqual(lintMaster(m), [], id);
+    assert.deepEqual(lintMaster(m, { birthYear: 1990 }), [], id);
     for (const p of m.points) assert.ok(p.so, `${id}：${p.claim} 要有怎麼做`);
     // 未來 10 年：從今年起連續 10 年；比較好的最多 3 年、要保守的最多 2 年，都要過門檻
     const yp = m.years;
@@ -64,7 +66,7 @@ test('六個專題都排得出來：沒有 undefined／null 之類的字、每�
   // 健康不挑「比較好的年」（只提醒要多照顧的年份）
   assert.deepEqual(buildTopic('health', C).years.good, []);
   // 稱呼：看別人的盤用名字
-  assert.match(buildTopic('helpers', C, { name: '小明' }).verdict, /^老師看小明的貴人/);
+  assert.match(buildTopic('helpers', C, { name: '小明' }).verdict, /^小明的貴人屬/);
 });
 
 test('財運是哪一型：八字財星和紫微財帛宮一起看——一致就說一致、相反就說兩種都有、只有一邊照實標是誰的看法', () => {
@@ -74,9 +76,9 @@ test('財運是哪一型：八字財星和紫微財帛宮一起看——一致�
   // 範例盤：八字財星不明顯（經營累積），紫微財帛宮天同、太陰（正財）→ 採紫微的看法
   const fx = ctxOf(INPUT);
   assert.equal(badge(fx), '正財型');
-  assert.match(verdict(fx), /^「正財型」（八字裡代表錢的字叫財星：正財是穩定、可預期的錢/);
-  assert.match(verdict(fx), /你的八字正財 0\.5、偏財 0（天干算 1、地支裡藏的算 0\.5），兩種都不多；紫微看管錢的財帛宮，主星天同、太陰是穩定累積的正財型，所以採用紫微的看法。/);
-  assert.equal(buildTopic('money', fx).verdict, '老師看你的財運：正財型，接得住，要靠方法守。');
+  assert.match(verdict(fx), /^「正財型」（財星是八字裡代表錢的字：正財是穩定、可預期的錢/);
+  assert.match(verdict(fx), /你命中正財 0\.5、偏財 0（天干算 1、藏干算 0\.5），財星不顯；紫微財帛宮（管錢的宮）主星天同、太陰，屬穩定累積的正財星，以紫微為準。/);
+  assert.equal(buildTopic('money', fx).verdict, '你是正財命，錢靠本業穩穩累積；財來接得住，錢要靠方法守；2026（36 歲）財運最旺。');
   assert.equal(badge(ctxOf(INPUT, { caiMajor: ['貪狼'] })), '偏財型');
   // 沒有紫微：只看八字，財星不明顯就是經營累積型，不標「誰的看法」
   const noZw = ctxOf(INPUT, { ziwei: false });
@@ -84,11 +86,11 @@ test('財運是哪一型：八字財星和紫微財帛宮一起看——一致�
   assert.ok(!/紫微/.test(buildTopic('money', noZw).points[0].because));
   // 1985-01-01 10:00：八字偏財比較多
   const pian = at(1985, 1, 1);
-  assert.match(verdict(ctxOf(pian, { gender: '女', caiMajor: ['貪狼'] })), /^「偏財型」.+偏財比較多；紫微看管錢的財帛宮，主星貪狼是敢冒險的偏財型.*，八字和紫微一致。/);
-  assert.match(verdict(ctxOf(pian, { gender: '女', caiMajor: ['武曲'] })), /^「正財偏財都有」.+主星武曲是穩定累積的正財型，八字和紫微各說一種，所以兩種都有。/);
-  assert.match(verdict(ctxOf(pian, { gender: '女', caiMajor: [] })), /^「偏財型」.+主星從缺（借對面的宮看）沒有明顯偏哪一種，以八字為主。/);
+  assert.match(verdict(ctxOf(pian, { gender: '女', caiMajor: ['貪狼'] })), /^「偏財型」.+偏財為主；紫微財帛宮（管錢的宮）主星貪狼，屬敢衝的偏財星.*，八字、紫微同斷。/);
+  assert.match(verdict(ctxOf(pian, { gender: '女', caiMajor: ['武曲'] })), /^「正財偏財都有」.+主星武曲，屬穩定累積的正財星，八字、紫微各見一種，正偏財兩路都有。/);
+  assert.match(verdict(ctxOf(pian, { gender: '女', caiMajor: [] })), /^「偏財型」.+主星從缺（借對面的宮看），不偏正財也不偏偏財，以八字為主。/);
   // 1985-01-02 10:00：八字正財比較多；沒有紫微就照實說
-  assert.match(verdict(ctxOf(at(1985, 1, 2), { gender: '女', ziwei: false })), /^「正財型」.+正財比較多（沒有出生時間或性別，紫微沒有算進來）。/);
+  assert.match(verdict(ctxOf(at(1985, 1, 2), { gender: '女', ziwei: false })), /^「正財型」.+正財為主（沒有出生時間或性別，紫微不論）。/);
 });
 
 test('三行結論（#231）：六個專題的「哪幾年」都列進三行（斷語講不到）；財運列守財、最適合的方式、年份，哪一型斷語已經講了', () => {
@@ -97,32 +99,34 @@ test('三行結論（#231）：六個專題的「哪幾年」都列進三行（�
     const m = buildTopic(id, C);
     const top = pickTop(m.points).map((p) => p.claim);
     assert.equal(top.length, 3, id);
-    const years = m.points.at(-1).claim;
-    assert.match(years, /\d{4}/, `${id} 的最後一點是年份`);
-    assert.ok(top.includes(years), `${id} 的三行要有年份：${top.join('／')}`);
+    // 年份那一點（好的年份；沒有好年份時是要守的年份）一定在三行裡，年份後面括號歲數
+    const years = m.points.find((p) => p.top && /\d{4}（\d+ 歲）/.test(p.claim));
+    assert.ok(years, `${id} 要有帶歲數的年份重點`);
+    assert.ok(top.includes(years.claim), `${id} 的三行要有年份：${top.join('／')}`);
   }
   assert.deepEqual(pickTop(buildTopic('money', C).points).map((p) => p.claim),
-    ['錢不會自己留下來：要靠方法守', '最適合：本業薪水、專業接案、長期投資', '財運比較好：2026、2027、2034；要保守：2030、2033']);
+    ['錢不會自己留下來：要靠方法守', '最適合：本業薪水、專業接案、長期投資', '財運旺：2026（36 歲）、2027（37 歲）、2034（44 歲）']);
 });
 
 test('財運的內容：哪一型、接不接得住、守不守得住、最適合的方式、時機，每一點都有原因；8 種方式都列；註明不是投資建議', () => {
   const m = buildTopic('money', ctxOf(INPUT));
   assert.deepEqual(m.channels.map((c) => c.id).sort(), CHANNELS.map((c) => c.id).sort());
   assert.deepEqual(m.points.map((p) => p.claim), [
-    '正財型：錢主要靠穩定的工作和專業累積', '接得住：賺錢的事你做起來順手', '錢不會自己留下來：要靠方法守',
-    '最適合：本業薪水、專業接案、長期投資', '財運比較好：2026、2027、2034；要保守：2030、2033']);
+    '正財型：錢靠本業和專業穩穩累積', '財來接得住：賺錢的事你做得順手', '錢不會自己留下來：要靠方法守',
+    '最適合：本業薪水、專業接案、長期投資', '財運旺：2026（36 歲）、2027（37 歲）、2034（44 歲）', '守財：2030（40 歲）、2033（43 歲）']);
   // 術語第一次出現就有白話；守財的原因寫在那一點底下
-  assert.match(m.points[1].because, /^財星對你是喜用（對你有幫助的五行）.+日主（八字裡代表你自己的字）身強/);
+  assert.match(m.points[1].because, /^財星是你的喜用（對你有幫助的五行）.+日主（八字裡代表你自己的字）身強/);
   assert.match(m.points[2].because, /八字沒有財庫（收藏財星的那個地支不在你的命盤裡）.+比劫（代表朋友、同儕的字）有 2.+財帛宮有化忌（卡關、放不下的記號）/);
   assert.match(m.points[3].so, /^不建議或只能小額：短線操作（短線的勝率對誰都低）；創業（比劫多：合夥容易起糾紛）；彩券（/);
-  assert.match(m.points[4].because, /2033：劫財年（容易破財、被借錢）/);
+  // 年份的依據直接寫那一年的干支（老師口吻），年份帶歲數
+  assert.match(m.points[5].because, /2033（43 歲）癸丑年：劫財年（劫財奪財，防破財、被借錢）/);
   assert.deepEqual(m.remedies.map((r) => r.title), ['守財做法，一步一步來']);
   assert.match(m.notes[0], /^這不是投資建議/);
   assert.match(m.channels.find((c) => c.id === 'lottery').note, /只當娛樂/);
   // 壬水日主：2033 癸丑是劫財年 → 扣分、寫原因
   const y2033 = m.years.all.find((y) => y.year === 2033);
   assert.ok(y2033.score < 0);
-  assert.ok(y2033.why.includes('劫財年（容易破財、被借錢）'));
+  assert.ok(y2033.why.includes('劫財年（劫財奪財，防破財、被借錢）'));
   assert.ok(m.years.care.some((y) => y.year === 2033));
 });
 
@@ -133,8 +137,8 @@ test('財運：只因流年干支對你不利就列進「要保守」的年份�
   const y = m.years.care.find((x) => x.year === 2034);
   assert.ok(y, '2034 要列在要保守');
   assert.deepEqual(y.why, ['干支都屬木（對你不利）']);
-  const p = m.points.find((x) => /要保守/.test(x.claim));
-  assert.match(p.because, /2034：干支都屬木（對你不利）。$/);
+  const p = m.points.find((x) => /^守財/.test(x.claim));
+  assert.match(p.because, /2034（59 歲）甲寅年：干支都屬木（對你不利）。$/);
   // 每一個有加減分的年份都要寫原因：逐年看的清單才不會一邊標「要保守」、一邊寫「沒有特別的訊號」
   for (const x of m.years.all) if (x.score) assert.ok(x.why.length, `${x.year}（${x.score} 分）沒有寫原因`);
   // 其他句型：干支不同五行、只有天干、只有地支有喜忌
@@ -183,7 +187,7 @@ test('賺錢方式的排法：每一分都有原因、最適合的最多 3 個�
   assert.ok(row(bijie, 'spec').reasons.some((x) => x.text === '比劫多：容易被朋友帶著投資、破財'));
   const moody = rankChannels({ quiz: QUIZ[1], consensus: new Set(['steady']) }, base);
   assert.ok(row(moody, 'spec').reasons.some((x) => x.v === -2 && x.text.startsWith('測驗：情緒容易起伏')));
-  assert.ok(row(moody, 'salary').reasons.some((x) => x.text === '個性穩重自律（好幾個系統一致）'));
+  assert.ok(row(moody, 'salary').reasons.some((x) => x.text === '個性穩重自律（兩家以上命理同斷）'));
   // 偏財型又撐得起財：創業、短線都加分
   const bold = rankChannels({ quiz: null, consensus: new Set() }, { ...base, pian: true });
   assert.equal(row(bold, 'biz').score, 2);
@@ -195,9 +199,9 @@ test('貴人：天乙貴人看日干和年干（壬日、庚年 → 屬兔、蛇
   assert.equal(C.bazi.dayMaster.gan, '壬');
   assert.equal(C.bazi.pillars[0].gan, '庚');
   const m = buildTopic('helpers', C);
-  assert.match(m.verdict, /^老師看你的貴人：屬兔、蛇、牛、羊的人比較會幫你/);
-  assert.equal(m.points[0].claim, '屬兔、蛇、牛、羊的人比較容易幫你');
-  assert.match(m.points[0].because, /天乙貴人（最有名的貴人星）看出生日和出生年的天干：你的日干壬、年干庚/);
+  assert.match(m.verdict, /^你的貴人屬兔、蛇、牛、羊，/);
+  assert.equal(m.points[0].claim, '屬兔、蛇、牛、羊的人是你的貴人');
+  assert.match(m.points[0].because, /天乙貴人（最有名的貴人星）以日干、年干查：你日干壬、年干庚/);
   assert.ok(['長輩貴人', '朋友貴人', '主動經營'].includes(m.badge));
   // 瑪雅支持位由畫面傳進來，有才講
   const withMaya = buildTopic('helpers', { ...C, mayaAnalog: '「白巫師」（擅長療癒）' });
@@ -213,19 +217,20 @@ test('缺資料時：沒有紫微照實說沒算進來；沒有性別不看配�
   const love = buildTopic('love', noGender);
   assert.match(love.notes[0], /^沒有性別：八字的配偶星、紫微夫妻宮都不能看/);
   assert.ok(!love.points.some((p) => /配偶星/.test(`${p.claim}${p.because}`)), '沒有性別：不提配偶星');
-  // 男命看財星、女命看官殺（傳統說法），兩種寫法分得出來
-  assert.ok(buildTopic('love', ctxOf(INPUT)).points.some((p) => p.because.includes('男命看財星')));
-  assert.ok(buildTopic('love', ctxOf(INPUT, { gender: '女' })).points.some((p) => p.because.includes('女命看官殺')));
+  // 男命看財星、女命看官殺（子平的配偶星），兩種寫法分得出來
+  assert.ok(buildTopic('love', ctxOf(INPUT)).points.some((p) => p.because.includes('男命以財星為妻星')));
+  assert.ok(buildTopic('love', ctxOf(INPUT, { gender: '女' })).points.some((p) => p.because.includes('女命以官殺為夫星')));
   // 沒有八字：財運、貴人、置產、考試、健康都不排；感情只剩「說法分散」
   const none = topicContext({ today: TODAY });
   for (const id of ['money', 'helpers', 'home', 'study', 'health']) assert.equal(buildTopic(id, none), null, id);
-  assert.match(buildTopic('love', none).verdict, /愛的方式各系統說法分散/);
+  assert.match(buildTopic('love', none).verdict, /愛的方式沒有一致的斷法/);
   assert.equal(buildTopic('nope', none), null);
 });
 
 test('三種常見的人（有時間的男生、有時間的女生、不知道時間的長輩）六個專題都過文案檢查', () => {
   for (const C of [ctxOf(INPUT), ctxOf(at(1985, 1, 1), { gender: '女' }), ctxOf({ ...at(1958, 3, 9), time: null }, { ziwei: false })]) {
-    for (const { id } of TOPIC_LIST) assert.deepEqual(lintMaster(buildTopic(id, C)), [], id);
+    // 給出生年：每個年份後面都要括號歲數（2026-12-12「年份會發生的事情，都括弧幾歲」）
+    for (const { id } of TOPIC_LIST) assert.deepEqual(lintMaster(buildTopic(id, C), { birthYear: C.bazi.birthYear }), [], id);
   }
 });
 
@@ -254,4 +259,23 @@ test('健康：含藏干一樣少時挑實際份量更輕的五行，不是照�
   assert.match(m.verdict, /保養重點是「木」/);
   assert.match(m.points[0].because, /「木」最少（2，和火一樣多；.*「木」最輕）/);
   assert.deepEqual(lintMaster(m), []);
+});
+
+test('健康和人生時間軸同一套身體提醒：時間軸列「身體健康」的年份，健康專題都要講到，不會說「沒有特別要小心」', () => {
+  // 2026-12-12 使用者回報：健康專題說未來 10 年沒有要小心的年份，人生時間軸卻在好幾年列「身體健康」。
+  // 原因是健康專題自己挑（伏吟、天剋地沖、沖日支、太歲各算），不看災煞、白虎、羊刃；虛構的 144 張盤有 40 張打架。
+  // 1960-01-03、1960-03-03、1960-05-03 都是當時打架的盤（10 點、男，沒有紫微）
+  for (const input of [at(1960, 1, 3), at(1960, 3, 3), at(1960, 5, 3), INPUT]) {
+    const bazi = buildBazi(input, { gender: '男', today: TODAY });
+    const L = buildLifeline({ bazi, natal: null, birth: input.date, today: TODAY, gender: '男' });
+    const lineYears = L.years.filter((y) => y.focus.some((f) => f.topic === 'health')).map((y) => y.year);
+    const m = buildTopic('health', topicContext({ bazi, gender: '男', today: TODAY }));
+    const text = textsOf(m).join('\n');
+    const label = `${input.date.y}-${input.date.m}-${input.date.d}`;
+    assert.ok(lineYears.length, `${label} 這張盤時間軸要有身體健康（測試資料不對）`);
+    assert.doesNotMatch(text, /沒有特別要小心/, label);
+    for (const y of lineYears) assert.ok(text.includes(String(y)), `${label}：時間軸 ${y} 有身體健康，健康專題沒講`);
+    // 反過來：健康專題挑出最要照顧的年份，時間軸也一定有（沒有紫微時，健康年份只來自時間軸那一套）
+    for (const y of m.years.care) assert.ok(lineYears.includes(y.year), `${label}：健康專題挑 ${y.year}，時間軸沒有`);
+  }
 });

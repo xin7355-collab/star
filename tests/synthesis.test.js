@@ -68,11 +68,13 @@ test('綜合解讀的訊號：「幾個系統」算的是系統不是句子；�
 
 test('完整的盤：斷語一句話（特質、適合的工作、今年）；重點逐點寫結論、為什麼（哪幾個系統、哪一項）、怎麼做；沒有任何空值', () => {
   const m = synthesize(full(), { year: 2026 });
-  assert.equal(m.verdict, '老師看你的整體命盤：你最明顯的是「愛思考、會分析」和「會照顧人、重家庭」，適合動腦分析、規劃，或照顧、幫助人的工作；2026 年整體偏順。');
+  // 老師口吻（2026-12-12）：直接下斷語，不用「老師看你的整體命盤：」開場
+  assert.equal(m.verdict, '你命中最明顯的是「愛思考、會分析」和「會照顧人、重家庭」，宜做動腦分析、規劃，或照顧、幫助人的工作；2026 年整體偏順。');
   assert.deepEqual(m.core, ['analytic', 'caring']);
   // 原因寫在每一點底下：不用再到依據裡找（使用者回饋：「感覺在唸標題，還要看依據裡面才會講」）
   assert.equal(m.points[0].claim, '最明顯的特質：「愛思考、會分析」');
-  assert.match(m.points[0].because, /^3 個系統各自算，都說到這一點：占星（上升處女座）、八字（日主壬水）、紫微（命宮天機）。好處是看得透、會抓重點/);
+  // 依據直接點名哪幾家、哪一項，不寫「3 個系統各自算」這種講程式怎麼算的字
+  assert.match(m.points[0].because, /^占星（上升處女座）、八字（日主壬水）、紫微（命宮天機），三家同斷。好處是看得透、會抓重點/);
   assert.match(m.points[0].so, /挑「動腦分析、規劃」的/);
   assert.ok(m.points.some((p) => p.claim === '適合的工作方向：研究、分析、技術、規劃類工作' && /偏印格/.test(p.because)));
   assert.ok(m.points.some((p) => p.claim === '財運：正財型' && /八字和紫微都這樣看/.test(p.because)));
@@ -81,7 +83,7 @@ test('完整的盤：斷語一句話（特質、適合的工作、今年）；�
   assert.match(yp.because, /「錢」：八字（丙午是偏財年）、紫微（流年化祿在財帛）都點名有機會/);
   // 最多 6 點：換大運的提醒併進今年那一點
   assert.ok(m.points.length <= 6);
-  assert.match(yp.because, /2028 年起的大運戊子是「辛苦」/);
+  assert.match(yp.because, /2028 年起換戊子大運，轉為辛苦/);
   // 細節只放只有一個系統提到的事，不重複重點
   assert.ok(m.why.every((w) => /^2026 年只有.+提到：/.test(w.text)));
   assert.deepEqual(lintMaster(m), []);
@@ -93,7 +95,7 @@ test('完整的盤：斷語一句話（特質、適合的工作、今年）；�
   assert.ok(m.posterLines.length <= 3);
   assert.equal(m.name, undefined);
   // 指名道姓
-  assert.match(synthesize(full(), { year: 2026, name: '媽媽' }).verdict, /^老師看媽媽的整體命盤：媽媽最明顯/);
+  assert.match(synthesize(full(), { year: 2026, name: '媽媽' }).verdict, /^媽媽命中最明顯的是/);
 });
 
 test('三行結論（#231）：斷語已經講了特質和工作方向，三行補第一個特質怎麼用、財運、今年怎麼做', () => {
@@ -113,10 +115,12 @@ test('只有一個系統說的不寫進結論；血型性格算半個系統，�
     { system: '血型', source: '血型 O 型（流行文化）', tags: ['lead'] },
   ]), { year: 2026 });
   assert.deepEqual(half.core, []);
-  assert.match(half.verdict, /各系統的說法很分散/);
+  assert.match(half.verdict, /命盤沒有兩家同斷的特質/);
   assert.equal(half.remedies.length, 0);
   assert.deepEqual(half.singles.map((x) => x.label), ['有主見、能帶頭']);
-  assert.match(half.singles[0].text, /算半個系統/);
+  assert.match(half.singles[0].text, /血型只算一半，不足兩家同斷/);
+  // 血型和兩家一起說：寫「兩家同斷」、血型另外講，不把血型算成一家（不會出現「三家同斷」）
+  assert.match(m.points[0].because, /^占星（太陽獅子座）、八字（日主丙火），兩家同斷，血型 O 型（流行文化）也這樣說。/);
 });
 
 test('測驗當裁判：命盤說有、測驗說不像的特質不寫成你的特質（事業的結論也不用），列在「說法不一致」', () => {
@@ -130,7 +134,7 @@ test('測驗當裁判：命盤說有、測驗說不像的特質不寫成你的�
   const m = synthesize(fake(said, { career: [{ system: '八字', source: '八字：偏印格', tags: ['analytic', 'independent'] }] }), { year: 2026, quiz });
   assert.deepEqual(m.core, ['caring']);
   assert.match(m.verdict, /最明顯的是「會照顧人、重家庭」/);
-  assert.match(m.points[0].because, /^2 個系統各自算.+；測驗也說中/);
+  assert.match(m.points[0].because, /^生命靈數 6、瑪雅（銀河印記超頻紅月），兩家同斷；測驗也說中/);
   assert.ok(m.conflicts.some((t) => /命盤說你「愛思考、會分析」（占星、紫微），測驗不像（研究型 15、開放性 20）/.test(t)));
   // 事業：分析型有三個系統，但測驗說不像，不拿來當結論
   assert.ok(!m.points.some((p) => /研究、分析、技術/.test(p.claim)));
@@ -140,7 +144,7 @@ test('測驗當裁判：命盤說有、測驗說不像的特質不寫成你的�
 test('命盤沒有一致的特質：有測驗就先用測驗最明顯的兩項（標明是測驗說的）', () => {
   const m = synthesize(fake([{ system: '占星', source: '占星：太陽牡羊座', tags: ['lead', 'adventurous'] }]), { year: 2026, quiz: quizOf({ C: 90, S: 85 }, { C: 80 }) });
   assert.match(m.verdict, /先以測驗最明顯的「穩重踏實」「自律負責、守規矩」為準/);
-  assert.ok(m.points.some((p) => p.claim === '測驗最明顯：「穩重踏實」' && /沒有一個特質被兩個以上系統同時說到/.test(p.because)));
+  assert.ok(m.points.some((p) => p.claim === '測驗最明顯：「穩重踏實」' && /命盤上沒有兩家同斷的特質/.test(p.because)));
 });
 
 test('方向相反的特質兩邊都有人說：照實講；有測驗就看測驗偏哪邊，另一邊不寫成你的特質', () => {
@@ -185,7 +189,7 @@ test('今年：兩個以上系統點名同一件事才是重點；同一個系�
   assert.deepEqual(mixed.year.hotBad, []);
   assert.deepEqual(mixed.year.focus, []);
   assert.equal(mixed.year.overall, 'calm');
-  assert.ok(mixed.points.some((p) => /沒有一件被兩個以上系統同時提到/.test(p.because)));
+  assert.ok(mixed.points.some((p) => /八字、紫微點到的事各不相同，沒有一件兩家同時點名/.test(p.because)));
 });
 
 test('財運、感情緣分、這十年：兩個系統一致才下結論，相反就列在「說法不一致」', () => {
@@ -195,8 +199,9 @@ test('財運、感情緣分、這十年：兩個系統一致才下結論，相�
     decade: [{ system: '八字', tone: 'good', source: '大運甲子（2020–2029）' }, { system: '紫微', tone: 'good', source: '官祿大限（35–44 歲）' }],
   }), { year: 2026 });
   assert.ok(agree.points.some((p) => p.claim === '財運：偏財有緣' && /八字：偏財星 2 個；紫微：財帛宮偏財型/.test(p.because)));
-  assert.ok(agree.points.some((p) => p.claim === '感情：緣分要主動經營' && /八字財星不明顯、紫微夫妻宮三方四正偏辛苦，兩邊說法一致/.test(p.because)));
-  assert.ok(agree.points.some((p) => p.claim === '這十年整體順' && /八字大運甲子（2020–2029）、紫微官祿大限（35–44 歲）兩邊都說順/.test(p.because)));
+  assert.ok(agree.points.some((p) => p.claim === '感情：緣分要主動經營' && /八字財星不明顯、紫微夫妻宮三方四正偏辛苦，兩家同斷/.test(p.because)));
+  // 紫微大限的歲數本來就是虛歲（傳統排法），標「虛歲」，免得和年份後面的實歲混看
+  assert.ok(agree.points.some((p) => p.claim === '這十年整體順' && /八字甲子大運 2020–2029、紫微官祿大限（虛歲 35–44 歲）都看順/.test(p.because)));
   const clash = synthesize(fake([], {
     wealth: [{ system: '八字', kind: 'pian', source: '偏財星 2 個' }, { system: '紫微', kind: 'zheng', source: '財帛宮正財型' }],
     loveFate: [{ system: '八字', level: 'low', source: '財星不明顯' }, { system: '紫微', level: 'high', source: '夫妻宮三方四正偏吉' }],
@@ -234,9 +239,40 @@ test('文案檢查：三種常見的盤（有時間的男生、有時間的女�
   for (const [I, g] of cases) {
     const r = buildReading({ natal: buildNatal(I), bazi: buildBazi(I, { gender: g, today: T }), ziwei: I.time ? buildZiwei(I, { gender: g, at: T }) : null, birth: I.date, maya: computeMaya(I.date), today: T, gender: g, bloodType: 'A' });
     for (const quiz of [null, quizOf({ C: 85, A: 70 }, { I: 80, S: 65 })]) {
-      const m = synthesize(r, { year: 2026, quiz });
-      assert.deepEqual(lintMaster(m), [], `${I.date.y}-${I.date.m}-${I.date.d}${quiz ? '（有測驗）' : ''}`);
-      assert.ok(m.points.length >= 3 && m.points.length <= 6);
+      // 畫面會傳國曆出生年（bazi.birthYear）：給了就要每個年份都帶歲數，沒給（資料不完整）也要過其他規則
+      for (const birthYear of [null, I.date.y]) {
+        const m = synthesize(r, { year: 2026, quiz, birthYear });
+        assert.deepEqual(lintMaster(m, { birthYear }), [], `${I.date.y}-${I.date.m}-${I.date.d}${quiz ? '（有測驗）' : ''}${birthYear ? '（給出生年）' : ''}`);
+        assert.ok(m.points.length >= 3 && m.points.length <= 6);
+      }
     }
   }
+});
+
+test('年份帶實歲（使用者 2026-12-12：「年份會發生的事情，都括弧幾歲」）：今年、換大運的年份、大運期間都括號歲數，紫微大限標虛歲；沒給出生年就只寫年份', () => {
+  const r = full();
+  const m = synthesize(r, { year: 2026, birthYear: 1990 });
+  assert.match(m.verdict, /；2026 年（36 歲）整體偏順。$/);
+  const yp = m.points.find((p) => /^2026 年/.test(p.claim));
+  assert.equal(yp.claim, '2026 年（36 歲）整體偏順，最有機會的是「錢」');
+  // 換大運的年份寫那一年的實歲（和人生時間軸同一個算法）：1990 年生，2028 年 38 歲
+  assert.match(yp.because, /2028 年（38 歲）起換戊子大運，轉為辛苦/);
+  assert.match(yp.so, /2028 年（38 歲）前先存糧、打底/);
+  assert.ok(m.why.length && m.why.every((w) => /^2026 年（36 歲）只有.+提到：/.test(w.text)));
+  assert.match(m.posterLines[2], /^2026 年（36 歲）整體偏順/);
+  assert.deepEqual(lintMaster(m, { birthYear: 1990 }), []);
+  // 沒給出生年：只寫年份、不猜歲數；同一份字拿出生年去檢查會被抓到（證明檢查真的有在看年份）
+  const plain = synthesize(r, { year: 2026 });
+  assert.match(plain.verdict, /；2026 年整體偏順。$/);
+  assert.doesNotMatch([plain.verdict, ...plain.points.map((p) => `${p.claim}${p.because}${p.so}`)].join(''), /\d 歲）/);
+  assert.deepEqual(lintMaster(plain), []);
+  assert.ok(lintMaster(plain, { birthYear: 1990 }).some((p) => p.startsWith('年份要括號歲數「2026」')));
+  // 這十年：八字大運的期間帶實歲；紫微大限的歲數是虛歲（傳統排法），標「虛歲」不混用
+  const dec = synthesize(fake([], { decade: [{ system: '八字', tone: 'bad', source: '大運甲子（2020–2029）' }, { system: '紫微', tone: 'bad', source: '官祿大限（35–44 歲）' }] }), { year: 2026, birthYear: 1990 });
+  const dp = dec.points.find((p) => p.claim === '這十年以守為主');
+  assert.equal(dp.because, '八字甲子大運 2020–2029（30–39 歲）、紫微官祿大限（虛歲 35–44 歲）都看辛苦。');
+  assert.deepEqual(lintMaster(dec, { minPoints: 1, birthYear: 1990 }), []);
+  // 說法相反、列在「說法不一致」的也一樣帶歲數
+  const clash = synthesize(fake([], { decade: [{ system: '八字', tone: 'good', source: '大運甲子（2020–2029）' }, { system: '紫微', tone: 'bad', source: '官祿大限（35–44 歲）' }] }), { year: 2026, birthYear: 1990 });
+  assert.equal(clash.conflicts[0], '這十年：八字甲子大運 2020–2029（30–39 歲）看順、紫微官祿大限（虛歲 35–44 歲）看辛苦，兩家說法相反；逐年的細節看「人生時間軸」。');
 });

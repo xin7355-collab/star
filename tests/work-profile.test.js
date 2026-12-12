@@ -97,7 +97,11 @@ test('月退門檻（軍職服現役滿 20 年）：滿 20 年可領；10～19 �
   assert.equal(wait.id, 'wait');
   assert.equal(wait.toGo, 7);
   assert.equal(wait.year, 2033);
-  assert.match(wait.text, /再 7 年（2033 年）服滿 20 年才能請領月退俸/);
+  assert.match(wait.text, /2033 年服滿 20 年（還要 7 年）才能請領月退俸/);
+  // 給國曆出生年就帶實歲（虛構人物 1988 年生）；年資沒算到哪一年時只講還要幾年
+  assert.match(pensionOf({ service: 'mil', years: '13', thisYear: 2026, birthYear: 1988 }).text, /^2033（45 歲）服滿 20 年（還要 7 年）才能請領月退俸/);
+  assert.match(pensionOf({ service: 'mil', years: '13' }).text, /^再 7 年服滿 20 年才能請領月退俸/);
+  assert.doesNotMatch(wait.text, /可能/);
   assert.equal(pensionOf({ service: 'mil', years: '4', thisYear: 2026 }).id, 'early');
   assert.equal(pensionOf({ service: 'police', years: '8' }).id, 'civil');
   assert.equal(pensionOf({ service: 'mil', years: '' }), null);

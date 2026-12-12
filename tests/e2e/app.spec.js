@@ -659,14 +659,14 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   // 預設是綜合解讀：最上面是老師解盤（只採用兩個以上系統一致的說法，括號寫依據），七個面向收在「各系統怎麼說」
   const syn = dv.locator('section.master').first();
   // 斷語一句話；重點逐點講，每一點的原因（哪幾個系統、哪一項）寫在那一點底下（使用者回饋：不要像在唸標題）
-  await expect(syn.locator('.master-verdict')).toContainText('老師看你的整體命盤：你最明顯的是「愛思考、會分析」和「會照顧人、重家庭」，適合');
+  await expect(syn.locator('.master-verdict')).toContainText('你命中最明顯的是「愛思考、會分析」和「會照顧人、重家庭」，宜做');
   // 逐點的原因收在「看完整解讀」裡（#231 三行結論）
   await syn.locator('details.master-full > summary').click();
   await expect(syn.locator('ol.points > li', { hasText: '最明顯的特質：「愛思考、會分析」' })).toContainText('紫微（命宮天機）');
   await expect(syn.locator('ol.points > li', { hasText: '適合的工作方向：' })).toContainText('都指向這一類');
-  await expect(syn.locator('ol.points > li', { hasText: /\d{4} 年整體/ })).toBeVisible();
+  await expect(syn.locator('ol.points > li', { hasText: /\d{4} 年（\d+ 歲）整體/ })).toBeVisible();
   // 只有一個系統說的不進結論，收在摺疊裡
-  await expect(syn.locator('#syn-singles summary')).toContainText('只有一個系統提到的');
+  await expect(syn.locator('#syn-singles summary')).toContainText('只有一家提到的');
   await expect(syn).not.toContainText(/undefined|null|NaN/);
   await expect(dv.locator('details.area')).toHaveCount(7);
   await expect(dv.locator('details.area[open]')).toHaveCount(0);
@@ -681,7 +681,7 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(dv.locator('table.pillars tr.big').first()).toContainText('庚甲壬癸');
   // 八字的老師怎麼看是讀盤：日主像什麼、喜用是哪一種十神（白話）、十神最多的是幫手還是負擔、格局
   const bzm = dv.locator('section.master');
-  await expect(bzm.locator('.master-verdict')).toContainText('壬水、能量足，最需要「火」——資源、金錢和實際成果');
+  await expect(bzm.locator('.master-verdict')).toContainText('你是身強的壬水，最需要「火」——資源、金錢和實際成果');
   // 原因逐點寫在結論底下：為什麼是身強、為什麼最需要火、格局怎麼來的
   await bzm.locator('details.master-full > summary').click();
   await expect(bzm.locator('ol.points > li', { hasText: '最需要「火」' })).toContainText('火對日主水來說是「財」');
@@ -723,7 +723,7 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(zm.locator('ol.points')).toContainText('坐的是天機、天梁');
   await expect(zm.locator('ol.points')).toContainText('命宮格局是機月同梁（吉格）');
   await expect(zm.locator('ol.points')).toContainText('化祿（好運、順利的記號）落在夫妻宮，化忌（卡關、放不下的記號）落在財帛宮');
-  await expect(zm.locator('ol.points')).toContainText(/現在這十年（\d+–\d+ 歲）/);
+  await expect(zm.locator('ol.points')).toContainText(/現在這十年（虛歲 \d+–\d+ 歲）/);
   await dv.locator('.palace', { hasText: '財帛' }).click();
   await expect(dv.locator('.palace-detail h3')).toContainText('財帛');
   await expect(dv.locator('.palace-detail')).toContainText('同陰同宮');
@@ -740,7 +740,7 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(dv.locator('.maya-cell')).toHaveCount(5);
   // 銀河印記的老師解盤：五個位置對「你」是什麼（誰幫你、你缺什麼、迷惘時往哪走）
   const sm = page.locator('#maya-self-master');
-  await expect(sm.locator('.master-verdict')).toContainText('老師看你的銀河印記：你是「超頻紅月」');
+  await expect(sm.locator('.master-verdict')).toContainText('你是「超頻紅月」');
   // 重點逐點講：誰幫你、你缺什麼，原因（哪個位置的哪個印記）就寫在那一點底下
   await expect(sm.locator('ol.points > li', { hasText: '最好的幫手是擅長「忠誠與陪伴」的人' })).toContainText('支持位「超頻白狗」');
   await expect(sm.locator('ol.points > li', { hasText: '最大的功課是「推動改變」' })).toContainText('挑戰位「超頻藍風暴」');
@@ -813,7 +813,7 @@ test('擇日排除歲破月破、農民曆吉神與胎神、八字記號、流�
   // 壬子日柱的旬空是寅卯，時柱癸卯落空
   await expect(dv.getByText(/空亡（日柱旬空）：寅卯，落在時柱/)).toBeVisible();
   await tool.selectOption('liunian');
-  await expect(dv.locator('.ln-head').first()).toContainText('2026 丙午');
+  await expect(dv.locator('.ln-head').first()).toContainText('2026（36 歲）丙午');
   await expect(dv.locator('.ln-head').first().locator('.badge.danger', { hasText: '天剋地沖' })).toBeVisible();
   await tool.selectOption('fengshui');
   await expect(dv.locator('.luoshu .ls-month')).toHaveCount(9);
@@ -2300,7 +2300,9 @@ test('配對：老師怎麼看——星盤＋八字合婚一起看，依關係�
   const card = mv.locator('section.master');
   await expect(card.getByRole('heading', { name: '老師怎麼看' })).toBeVisible();
   await expect(card.locator('.sub')).toHaveText('星盤合盤＋八字合婚一起看');
-  await expect(card.locator('.master-verdict')).toContainText('老師看我和小美這一對：');
+  // 斷語前面是等級徽章，接著直接斷（不用「老師看…：」開場，2026-12-12 老師口吻）
+  await expect(card.locator('.master-verdict')).toContainText(/^(\S+ )?我和小美(是少見的好組合|合得來|是要用心經營的組合|先天拉扯多|星盤上)/);
+  await expect(card.locator('.master-verdict')).not.toContainText('老師看');
   await expect(card.locator('ol.points > li').filter({ hasText: '八字合婚：' })).toHaveCount(1);
   // 兩個人都順的日子收在「看完整解讀」裡（#231 三行結論）
   await card.locator('details.master-full > summary').click();
@@ -2456,7 +2458,7 @@ test('配對多人：星宿圖——每個人一顆星、兩兩連線，線的�
   }
 });
 
-test('工作與未來：照問題排——你的狀況（含最在意的、能撐多久）→ 老師總評（建議路線）→ 適合什麼工作（深入說明）→ 選項比一比（綜合分數、月薪）→ 綜合推薦 → 工作運 10 年；存檔、編輯資料不會洗掉', async ({ page }) => {
+test('工作與未來：照問題排——你的狀況（含最在意的、能撐多久）→ 老師總評（建議路線）→ 適合什麼工作（深入說明）→ 選項比一比（綜合分數、月薪）→ 綜合推薦 → 工作運 30 年；存檔、編輯資料不會洗掉', async ({ page }) => {
   await seed(page);
   await page.goto('/');
   await tab(page, 'destiny');
@@ -2480,7 +2482,7 @@ test('工作與未來：照問題排——你的狀況（含最在意的、能�
   await expect(form.locator('.job-summary')).toHaveText('現在：會計（5～10 年）・最在意：穩定・收入：不能變少・想做：AI 工程師');
   // 老師總評：收入不能變少 → 副業先行
   const master = page.locator('#view-destiny section.master').filter({ has: page.getByRole('heading', { name: '老師總評' }) });
-  await expect(master.locator('.master-verdict')).toContainText('建議：留著現職，「AI 工程師」先當副業');
+  await expect(master.locator('.master-verdict')).toContainText('宜留著現職，「AI 工程師」先當副業');
   await expect(master.locator('.master-verdict .badge')).toHaveText('副業先行');
   await expect(master.locator('details.remedy summary').first()).toHaveText('建議路線：留著現職，「AI 工程師」先當副業');
   // 選項比一比：現在和想做的並排，綜合分數（各項指標）、真實月薪和現實面的傾向
@@ -2523,11 +2525,17 @@ test('工作與未來：照問題排——你的狀況（含最在意的、能�
   const top = async (sel) => page.locator(sel).evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
   expect(await top('#job-master')).toBeLessThan(await top('#job-talent'));
   expect(await top('#job-talent')).toBeLessThan(await top('#job-compare'));
-  // 工作運：10 年、衝穩守，標出建議轉換的那一年
-  const tl = page.locator('#view-destiny section.card').filter({ has: page.getByRole('heading', { name: '工作運：未來 10 年' }) });
-  await expect(tl.locator('.career-years .cy')).toHaveCount(10);
-  await expect(tl.locator('.cy .badge', { hasText: /^(衝|穩|守)$/ })).toHaveCount(10);
+  // 工作運：30 年（前 10 年攤開、後 20 年收起）、衝穩守，標出建議轉換的那一年；最上面一句話回答升官年在哪一年
+  const tl = page.locator('#view-destiny section.card').filter({ has: page.getByRole('heading', { name: '工作運：未來 30 年' }) });
+  await expect(tl.locator('ol.career-years').first().locator(':scope > .cy')).toHaveCount(10);
+  await expect(tl.locator('#job-years-later .cy')).toHaveCount(20);
+  await expect(tl.locator('#job-years-later > summary')).toHaveText(/^再看後面 20 年：\d{4}–\d{4}（\d+–\d+ 歲）$/);
+  await expect(tl.locator('.cy .badge', { hasText: /^(衝|穩|守)$/ })).toHaveCount(30);
+  await expect(tl.locator('.cy-head small').first()).toHaveText(/^（\d+ 歲）$/);
   await expect(tl.locator('.badge', { hasText: '建議轉換' })).toHaveCount(1);
+  await expect(tl.locator('#job-promo .gold')).toHaveText(/^(近 5 年就有升官年：\d{4}（\d+ 歲）(正官|七殺)年|近 5 年沒有升官年，要等到 \d{4}（\d+ 歲）(正官|七殺)年。|未來 30 年沒有升官年)/);
+  // 有出生時間：不用算各時辰的比例
+  await expect(tl.locator('.cy-share')).toHaveCount(0);
   // 存檔：重新整理還在；到「我的」編輯、儲存不會洗掉
   await expect(form.getByText('有變更還沒儲存')).toBeVisible();
   await form.getByRole('button', { name: '存到我的資料' }).click();
@@ -2559,6 +2567,39 @@ test('工作與未來：照問題排——你的狀況（含最在意的、能�
   await expect(form3.locator('.job-summary')).toHaveText('還沒填：先選現在的工作，老師才能幫你比。');
   await expect(form3.locator('details.job-form')).toHaveAttribute('open', '');
   await expect(form3.getByRole('button', { name: '全部清除，重新填寫' })).toHaveCount(0);
+});
+
+test('沒填出生時間：工作運每一年標「幾成的出生時間」是衝、是升官年，要等到哪一年也分時辰講；感情年份同樣標比例（虛構人物 1995-04-05，清明那天）', async ({ page }) => {
+  const NOTIME = { ...ME, id: 'p-00000000000000bb', name: '小清', fullName: '林小清', gender: '女', raw: { ...ME.raw, year: 84, month: 4, day: 5, knowTime: false, time: '' } };
+  await seed(page, [NOTIME]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('career');
+  const tl = dv.locator('section.card').filter({ has: page.getByRole('heading', { name: '工作運：未來 30 年' }) });
+  await expect(tl.locator('ol.career-years').first().locator(':scope > .cy')).toHaveCount(10);
+  // 年份帶實歲：2026 − 1995 = 31
+  await expect(tl.locator('.cy-head').first()).toContainText('（31 歲）');
+  // 每個時辰各排一次（清明那天，節氣前後分開排）；主盤是衝的年份一定寫比例
+  await expect(tl).toContainText('沒填出生時間：一天每個時辰各排一次盤（交節氣那天，節氣前後分開排）');
+  const share = tl.locator('.cy-share');
+  expect(await share.count()).toBeGreaterThan(0);
+  await expect(share.first()).toHaveText(/^出生時間：(每個時辰都|九成以上|不到一成|近?[一兩三四五六七八九]成多?)是(衝|升官年)/);
+  const goRows = tl.locator('ol.career-years').first().locator(':scope > .cy-go');
+  for (let i = 0; i < await goRows.count(); i += 1) await expect(goRows.nth(i).locator('.cy-share')).toContainText('是衝');
+  // 升官年：一句話回答；有升官年時，第一個升官年也照時辰分開講
+  const head = tl.locator('#job-promo .gold');
+  await expect(head).toHaveText(/^(近 5 年就有升官年|近 5 年沒有升官年，要等到 |未來 30 年沒有升官年)/);
+  if (!/未來 30 年沒有升官年/.test(await head.innerText())) await expect(tl.locator('#job-promo')).toContainText(/第一個升官年(看時辰：|都是)/);
+  // 人生專題 → 感情：感情年份各有幾成的出生時間一樣
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('topics');
+  await dv.getByRole('combobox', { name: '選擇專題' }).selectOption('love');
+  const m = page.locator('#topic-master');
+  await m.locator('details.master-full > summary').click();
+  await expect(m.locator('#topic-love-share')).toContainText(/沒填出生時間，十二個時辰逐一排過，各有幾成的出生時間也是這樣——感情(運旺|要多溝通)：\d{4}（\d+ 歲）(全部|九成以上|不到一成|近?[一兩三四五六七八九]成多?)/);
+  await m.locator('#topic-years-love > summary').click();
+  await expect(m.locator('#topic-years-love li').first()).toContainText(/^\d{4}（\d+ 歲）　(旺|要守|平)/);
+  await expect(m.locator('#topic-years-love li', { hasText: '旺：' }).first()).toContainText(/（(每個時辰都是|(九成以上|不到一成|近?[一兩三四五六七八九]成多?)的出生時間也是)）/);
 });
 
 test('工作選單包含官方職業分類全部職業：口語搜尋、注音組字中不搜尋、找不到的提示、從大類找、存的是官方代碼、門檻高的提醒', async ({ page }) => {
@@ -2709,12 +2750,12 @@ test('軍職海巡：通電資訊專長、身分與年資（月退門檻）、�
   const master = page.locator('#view-destiny section.master').filter({ has: page.getByRole('heading', { name: '老師總評' }) });
   await expect(master.locator('.master-verdict .badge')).toHaveText('先換環境');
   await expect(master.locator('.master-verdict')).toContainText('先換環境，不急著換行');
-  await expect(master.locator('ul.reasons li').first()).toContainText('再 7 年（2033 年）服滿 20 年才能請領月退俸');
+  await expect(master.locator('ul.reasons li').first()).toContainText(/2033（\d+ 歲）服滿 20 年（還要 7 年）才能請領月退俸/);
   // 建議的做法收在「看完整解讀」裡（#231 三行結論）
   await master.locator('details.master-full > summary').click();
   await master.locator('details.remedy summary').first().click();
   await expect(master.locator('details.remedy').first()).toContainText('申請調單位或換職務');
-  await expect(master.locator('details.remedy').first()).toContainText('2033 年：服滿 20 年、可以領月退之後，再決定要不要轉到外面。');
+  await expect(master.locator('details.remedy').first()).toContainText(/2033（\d+ 歲）：服滿 20 年、可以領月退之後，再決定要不要轉到外面。/);
   // 選項比一比：綜合分數多一項準備度，寫出你已經有的；月薪照調查，軍職照實寫不在調查裡
   const opts = page.locator('#view-destiny section.card').filter({ has: page.getByRole('heading', { name: '你的選項比一比' }) });
   const tele = opts.locator('.opt', { hasText: '電信工程技術員' });
@@ -2724,7 +2765,7 @@ test('軍職海巡：通電資訊專長、身分與年資（月退門檻）、�
   await expect(opts.locator('.opt').first().locator('.opt-wage')).toContainText('軍職依俸額表');
   // 本事卡：月退提醒、專長在民間對應的工作（有準備度）、轉換管道
   const ab = page.locator('#job-ability');
-  await expect(ab.locator('.pension-note')).toContainText('再 7 年');
+  await expect(ab.locator('.pension-note')).toContainText(/2033（\d+ 歲）服滿 20 年（還要 7 年）/);
   await expect(ab.getByRole('heading', { name: '「軍職：通信、電子、資訊」在民間對應的工作' })).toBeVisible();
   await expect(ab.locator('.badge', { hasText: /^準備度 \d+$/ }).first()).toBeVisible();
   await ab.locator('summary', { hasText: '軍職轉換的管道' }).click();
@@ -2835,17 +2876,18 @@ test('人生專題：財運逐點講（結論＋為什麼＋怎麼做）、看�
   await expect(intro.getByRole('heading', { name: '我的人生專題' })).toBeVisible();
   await expect(intro.locator('.topic-pick .illo-money svg')).toBeAttached();
   const m = page.locator('#topic-master');
-  // 範例盤：八字財星不明顯、紫微財帛宮天同太陰 → 正財型（採用紫微的看法）；斷語一句話
-  await expect(m.locator('.master-verdict')).toHaveText('正財型 老師看你的財運：正財型，接得住，要靠方法守。');
+  // 範例盤：八字財星不明顯、紫微財帛宮天同太陰 → 正財型（採用紫微的看法）；斷語直接斷：什麼命、接不接得住、守不守得住、最旺的一年（帶歲數）
+  await expect(m.locator('.master-verdict')).toHaveText('正財型 你是正財命，錢靠本業穩穩累積；財來接得住，錢要靠方法守；2026（36 歲）財運最旺。');
   await expect(m.locator('.master-verdict .badge')).toHaveText('正財型');
   // 逐點的完整說明、圖表、8 種方式、逐年表收在「看完整解讀」裡（#231 三行結論）
   await m.locator('details.master-full > summary').click();
   // 重點逐點講：原因（為什麼）就寫在結論底下，不用到依據裡找（使用者回饋）
   const pts = m.locator('ol.points > li');
-  await expect(pts).toHaveCount(5);
-  await expect(pts.first().locator('.pt-claim')).toHaveText('正財型：錢主要靠穩定的工作和專業累積');
-  await expect(pts.first()).toContainText('為什麼八字裡代表錢的字叫財星：正財是穩定、可預期的錢');
-  await expect(pts.first()).toContainText('所以採用紫微的看法');
+  await expect(pts).toHaveCount(6);
+  await expect(pts.first().locator('.pt-claim')).toHaveText('正財型：錢靠本業和專業穩穩累積');
+  await expect(pts.first()).toContainText('為什麼財星是八字裡代表錢的字：正財是穩定、可預期的錢');
+  // 八字財星不顯、紫微財帛宮是正財星：直接說以哪一家為準（老師口吻），不解說怎麼選
+  await expect(pts.first()).toContainText('以紫微為準');
   await expect(pts.nth(2)).toContainText('怎麼做命裡沒有財庫：把「制度」當財庫');
   // 名詞白話：標題右邊的小按鈕，點了在標題下面展開（不再每張卡占一整行、擋在標題前面）
   await m.locator(':scope > .card-head > .gloss-btn').click();
@@ -2876,7 +2918,7 @@ test('人生專題：財運逐點講（結論＋為什麼＋怎麼做）、看�
   // 換專題就換圖，舊的那張拆掉（只留一張）
   await expect(intro.locator('.illo')).toHaveClass(/illo-helpers/);
   await expect(m.getByRole('heading', { name: '我的貴人與人際' })).toBeVisible();
-  await expect(m.locator('.master-verdict')).toContainText('屬兔、蛇、牛、羊的人比較會幫你');
+  await expect(m.locator('.master-verdict')).toContainText('的貴人屬兔、蛇、牛、羊');
   await expect(m.locator('.channel-list')).toHaveCount(0);
   await sel.selectOption('health');
   await expect(m).toContainText('不能取代醫療');
@@ -2965,7 +3007,8 @@ test('推測時辰：沒有出生時間的人用測驗和人生大事排序（�
   await expect(card.locator('li', { hasText: '人生大事（3 件）：' })).toContainText('把資料打亂重算 300 次');
   await expect(card.locator('.guess-row')).toHaveCount(13);
   await card.locator('.guess-row').first().locator('summary', { hasText: '看依據' }).click();
-  await expect(card.locator('.guess-row').first()).toContainText('2008 結婚：');
+  // 人生大事的年份也帶當年歲數（媽媽 1983 年生）
+  await expect(card.locator('.guess-row').first()).toContainText('2008（25 歲）結婚：');
   // 採用第一名
   const first = card.locator('.guess-row').first();
   const name = (await first.locator('.hour-head b').innerText()).trim();
@@ -3675,7 +3718,7 @@ test('今年要注意：今日卡和人生時間軸講同一件事——屬鼠�
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('liunian');
   const life = dv.locator('section.card.feature', { hasText: '的人生時間軸' });
   // 標題那行：要注意的年份直接帶出原因（沖太歲在內）和最要注意的兩項，不用點開
-  await expect(life.locator('p', { hasText: '最需要注意：' })).toContainText('2026（天剋地沖、沖太歲；意外與出門安全、身體健康）');
+  await expect(life.locator('p', { hasText: '最需要注意：' })).toContainText('2026（54 歲）天剋地沖、沖太歲，留意意外與出門安全、身體健康');
   const y2026 = life.locator('details.ly').first();
   await y2026.locator(':scope > summary').click();
   await expect(y2026.locator('.ly-focus > p')).toHaveText('這一年沖太歲，要注意：意外與出門安全、身體健康、家人與住所、生活變動');
@@ -3712,10 +3755,10 @@ test('命盤：工作與方向、開運佈置（財庫、財位、九宮飛星�
   await tool.selectOption('career');
   // 適合什麼工作（深入說明）：天賦第一名寫出是哪幾個系統投的
   await expect(dv.locator('#job-talent .pt-claim').first()).toHaveText(/^天賦第一名：/);
-  await expect(dv.locator('#job-talent ol.points > li').first()).toContainText(/[2-9] 個系統/);
-  // 工作運：10 年一條時間軸（以前分成未來三年、十年兩張卡）
-  await expect(dv.locator('.career-years .cy')).toHaveCount(10);
-  await expect(dv.locator('.career-years .cy').first()).toContainText('2026');
+  await expect(dv.locator('#job-talent ol.points > li').first()).toContainText(/[2-9] 個依據/);
+  // 工作運：一條時間軸（以前分成未來三年、十年兩張卡），前 10 年攤開、後 20 年收起
+  await expect(dv.locator('ol.career-years').first().locator(':scope > .cy')).toHaveCount(10);
+  await expect(dv.locator('.career-years .cy').first()).toContainText('2026（36 歲）');
   // 新興產業：收在天賦卡的摺疊裡，13 個產業依適配度排序、寫出角色和怎麼開始；AI 時代的建議放在新興產業外面
   // （兩個都在「看完整解讀」裡，#231 三行結論）
   await dv.locator('#job-talent details.master-full > summary').click();
@@ -4632,7 +4675,7 @@ test('「跳到」補齊（12/8 介面盤點）：時運有跳到、不分期間
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('career');
   await settled(page, 'destiny');
   const dj = dv.locator('nav.jump');
-  await expect(dj.locator('.jump-chip')).toHaveText(['你的狀況', '老師總評', '你適合什麼工作（深入說明）', '你的綜合推薦', '你的興趣與性格', '工作運：未來 10 年']);
+  await expect(dj.locator('.jump-chip')).toHaveText(['你的狀況', '老師總評', '你適合什麼工作（深入說明）', '你的綜合推薦', '你的興趣與性格', '工作運：未來 30 年']);
   // 改了選項，外框裡的卡整張換掉：標籤要跳到現在那一張（記住舊的卡，重畫後點了不會動）
   await dv.locator('#job-plan').getByRole('combobox', { name: '你最在意的' }).selectOption('stable');
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -4644,7 +4687,7 @@ test('「跳到」補齊（12/8 介面盤點）：時運有跳到、不分期間
   await form.getByRole('button', { name: /^目前的工作/ }).click();
   await form.getByRole('searchbox', { name: '搜尋目前的工作' }).fill('會計');
   await form.locator('.job-hit', { has: page.locator('b', { hasText: /^會計$/ }) }).click();
-  await expect(dj.locator('.jump-chip')).toHaveText(['你的狀況', '老師總評', '你適合什麼工作（深入說明）', '你的選項比一比', '你的綜合推薦', '你的本事能去哪裡', '你的興趣與性格', '工作運：未來 10 年']);
+  await expect(dj.locator('.jump-chip')).toHaveText(['你的狀況', '老師總評', '你適合什麼工作（深入說明）', '你的選項比一比', '你的綜合推薦', '你的本事能去哪裡', '你的興趣與性格', '工作運：未來 30 年']);
   await page.evaluate(() => window.scrollTo(0, 0));
   await dj.locator('.jump-chip', { hasText: '你的選項比一比' }).click();
   await expect(page.locator('h2:focus')).toHaveText('你的選項比一比');
@@ -4722,7 +4765,7 @@ test('拆大卡（12/8 介面盤點）：人生時間軸的接下來 12 個月�
   const years = dv.locator('#life-liunian');
   await expect(years.locator('ol.liunian > li')).toHaveCount(5);
   await expect(years.locator('ol.liunian > li > details[open]')).toHaveCount(1);
-  await expect(years.locator('.ln-head').first()).toContainText('2026 丙午');
+  await expect(years.locator('.ln-head').first()).toContainText('2026（36 歲）丙午');
   const y2 = years.locator('ol.liunian > li').nth(1).locator(':scope > details');
   await expect(y2.locator('.ln-head .badge').first()).toBeVisible();
   await expect(y2.locator(':scope > p').first()).toBeHidden();
@@ -4794,7 +4837,7 @@ test('老師解盤先給三行結論（12/8 介面盤點）：斷語下面三點
   // 財運：斷語已經講了正財型，三行是守財、最適合的方式、哪幾年；圖表、8 種方式、逐年表都收進完整解讀
   await tool.selectOption('topics');
   const m = page.locator('#topic-master');
-  await expect(m.locator('.sum-claim')).toHaveText(['錢不會自己留下來：要靠方法守', '最適合：本業薪水、專業接案、長期投資', /^財運比較好：2026、2027、2034/]);
+  await expect(m.locator('.sum-claim')).toHaveText(['錢不會自己留下來：要靠方法守', '最適合：本業薪水、專業接案、長期投資', /^財運旺：2026（36 歲）、2027（37 歲）、2034（44 歲）/]);
   await expect(m.locator('ol.master-sum > li').first()).toContainText('怎麼做命裡沒有財庫：把「制度」當財庫');
   await expect(m.locator('ol.points')).toBeHidden();
   // 圖表也收在完整解讀裡。十神關係圖自己是打開的 details：WebKit 的 Playwright 只看最近一層 details，用結構判斷
@@ -4802,9 +4845,10 @@ test('老師解盤先給三行結論（12/8 介面盤點）：斷語下面三點
   await expect(m.getByRole('heading', { name: '搭配看，看得更準' })).toBeVisible();
   expect(await tallMasters()).toEqual([]);
   const full = m.locator('details.master-full > summary');
-  await expect(full).toHaveText('看完整解讀（5 個重點、推薦做法）');
+  // 財運旺、守財的年份分成兩點（併成一點時結論超過 40 字）：範例盤兩種都有，共 6 點
+  await expect(full).toHaveText('看完整解讀（6 個重點、推薦做法）');
   await full.click();
-  await expect(m.locator('ol.points > li')).toHaveCount(5);
+  await expect(m.locator('ol.points > li')).toHaveCount(6);
   await expect(m.locator('ol.points > li').first()).toBeVisible();
   await expect(m.locator('#topic-ssc svg.ssc')).toBeVisible();
   // 名詞白話照樣列出收起來那些段落用到的術語（財星只出現在完整解讀和圖表裡）
@@ -4813,7 +4857,7 @@ test('老師解盤先給三行結論（12/8 介面盤點）：斷語下面三點
   // 綜合解讀：斷語講了特質和工作方向，三行補第一個特質怎麼用、錢、今年怎麼做
   await tool.selectOption('reading');
   const syn = dv.locator('section.card.master', { has: page.getByRole('heading', { name: '我的老師解盤' }) });
-  await expect(syn.locator('.sum-claim')).toHaveText(['最明顯的特質：「愛思考、會分析」', '財運：正財型', /^2026 年整體偏順/]);
+  await expect(syn.locator('.sum-claim')).toHaveText(['最明顯的特質：「愛思考、會分析」', '財運：正財型', /^2026 年（36 歲）整體偏順/]);
   expect(await tallMasters()).toEqual([]);
   // 八字：有要注意的點時，三行裡一定有一行是提醒（不會只列好話）
   await tool.selectOption('bazi');

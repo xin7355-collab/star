@@ -1,9 +1,11 @@
 // 適合什麼工作：深入說明（使用者：「我要針對適合什麼工作做一個深入的說明」）。
 // 工作頁原本把答案拆在好幾處：老師總評只有一句天賦、最下面的「天賦」卡只列標籤、推薦又是另一張——
 // 看完還是說不出「我到底適合做什麼樣的事」。這裡把同一批判斷串成一條（深入版；老師總評是摘要版）：
-//   天賦前兩名（哪幾個系統投的、每天做的是什麼、本錢和要小心的）→ 適合的工作方式（跟人或專心、穩定或變化、帶頭或專精）
+//   天賦前兩名（哪幾個依據指向、每天做的是什麼、本錢和要防的）→ 適合的工作方式（跟人或專心、穩定或變化、帶頭或專精）
 //   → 行業（喜用五行）→ 比較吃力的工作型態 → 測驗和命盤一致或不同 → 具體工作（照天賦分）→ 一個月內確認真的適合。
 // 純函式（可在 Node 測試）；只用 buildCareer、測驗、綜合推薦已經算好的結果，不另外算命。文字為本 App 撰寫，命理是參考。
+// 口吻照 docs/specs/teacher-voice.md（2026-12-12）：斷語直接講這個人，不寫「幾個系統投票」「分數」這類 App 腔，
+// 投票改講「幾個依據都指向這一型」（依據＝八字格局、紫微官祿宮、星座、生命靈數、血型）。
 
 import { NATURES, familyOf } from './jobs.js';
 import { RIASEC, interestFit } from './quiz.js';
@@ -87,18 +89,18 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你' }) 
   const ind = career.industries;
   const points = [];
 
-  // 1、2. 天賦前兩名：誰投的、每天做什麼、本錢和要小心的。
-  // 每個系統投兩型，第一、二名常是同一批系統投的：第二名就不再把同一串來源唸一次
+  // 1、2. 天賦前兩名：哪幾個依據指向、每天做什麼、本錢和要防的。
+  // 每個依據指向兩型，第一、二名常是同一批依據：第二名就不再把同一串來源唸一次
   const sameAsFirst = (n) => n !== tops[0] && n.sources.length === tops[0].sources.length && n.sources.every((x) => tops[0].sources.includes(x));
   tops.forEach((n, i) => {
     const d = NATURE_DAY[n.key];
-    const who = sameAsFirst(n) ? `和第一名一樣，是這 ${n.count} 個系統投的`
-      : `${n.sources.join('、')}，${n.count > 1 ? `${n.count} 個系統都投這一型` : '只有這 1 個系統投這一型'}`;
+    const who = sameAsFirst(n) ? `和第一名一樣，是這 ${n.count} 個依據指向的`
+      : `${n.sources.join('、')}，${n.count > 1 ? `${n.count} 個依據都指向這一型` : '只有這一個依據指向這一型'}`;
     points.push({
       tone: 'good',
       claim: `天賦第${i ? '二' : '一'}名：${n.label}`,
-      because: `${who}。這一型每天做的多半是${d.day}，在${d.env}最能發揮。`,
-      so: `本錢是「${n.edge}」：面試、談升遷時舉具體的例子講；要小心的是${n.trap}。`,
+      because: `${who}。這一型每天做的是${d.day}，在${d.env}最能發揮。`,
+      so: `本錢是「${n.edge}」：面試、談升遷時舉具體的例子講；要防的是${n.trap}。`,
     });
   });
 
@@ -119,8 +121,8 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你' }) 
       top: true,
       tone: 'info',
       claim: `適合${words.slice(0, 2).join('、')}的工作`,
-      because: `${why3.length ? `${why3.join('；')}。` : '你的前幾名工作性質方向不一，跟人和專心、穩定和變化都做得來。'}${quizNote ? `測驗的${quizNote}，也一起算進來。` : ''}`,
-      so: `挑工作時先問三件事：每天要見多少人、多久換一次任務、要不要帶人${words[2] ? `；你偏「${words[2]}」` : ''}。和這裡差太多的職位，就算名稱對了，做起來也會累。`,
+      because: `${why3.length ? `${why3.join('；')}。` : '你的前幾名工作性質方向不一，跟人和專心、穩定和變化都做得來。'}${quizNote ? `測驗的${quizNote}，也一併參考。` : ''}`,
+      so: `挑工作先問三件事：每天見多少人、多久換一次任務、要不要帶人${words[2] ? `（你偏「${words[2]}」）` : ''}；和你的方式差太多的職位，名稱再對也做得累。`,
     });
   }
 
@@ -131,7 +133,7 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你' }) 
       claim: `行業挑屬${ind.primary}、${ind.secondary}的`,
       because: ind.reason,
       // 兩個五行都舉例（只取清單前幾個時，全是第一個五行的行業）
-      so: `例如${[...(INDUSTRY[ind.primary] || []).slice(0, 4), ...(INDUSTRY[ind.secondary] || []).slice(0, 3)].join('、')}；同一個職位，放在這些行業裡比較順。`,
+      so: `例如${[...(INDUSTRY[ind.primary] || []).slice(0, 4), ...(INDUSTRY[ind.secondary] || []).slice(0, 3)].join('、')}；同一個職位，放在這些行業做得更順。`,
     });
   }
 
@@ -147,7 +149,7 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你' }) 
     points.push({
       tone: 'bad',
       claim: `比較吃力：${n.label}的工作`,
-      because: `沒有一個系統投這一型，它要的是${NATURE_DAY[weak].day}，${contrast}。不是不能做，是同樣的成果要花比較多力氣。`,
+      because: `沒有一個依據指向這一型：它要的是${NATURE_DAY[weak].day}，${contrast}。做得來，但同樣的成果要多花力氣。`,
       so: `非做不可時：${NATURE_DAY[weak].cope}`,
     });
   }
@@ -162,20 +164,20 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你' }) 
     points.push(agree.length && !differ.length ? {
       tone: 'good',
       claim: `測驗也支持：${agree.map((x) => x.n.label).join('、')}`,
-      because: `你的興趣分數最高的是「${best.join('、')}」。${line}：命盤說的潛力，和你現在真的喜歡的事對得上。`,
+      because: `你的興趣以「${best.join('、')}」最強。${line}：命盤說的潛力，和你現在真的喜歡的事對得上。`,
       so: '兩邊都說的最可靠：優先從這一型的工作開始找。',
     } : {
       tone: 'info',
       claim: differ.length ? '測驗和命盤說的不太一樣' : '測驗只支持一部分',
-      because: `你的興趣分數最高的是「${best.join('、')}」。${line}。命盤看的是長期的潛力，測驗是你現在的喜好，兩者不一樣很常見。`,
-      so: '選工作內容以測驗為準（每天要做的事你得喜歡）；命盤用來看行業、時機和你沒發現的本錢。兩邊都說的，才是最穩的選擇。',
+      because: `你的興趣以「${best.join('、')}」最強。${line}。命盤看的是長期的潛力，測驗是你現在的喜好，兩者不一樣很常見。`,
+      so: '選工作內容以測驗為準（每天要做的事你得喜歡）；行業、時機和你沒發現的本錢，看命盤。',
     });
   } else {
     points.push({
       tone: 'info',
       claim: '做測驗，確認你現在喜不喜歡',
-      because: '上面是命盤看的潛力，不知道你現在對這些工作有沒有興趣；同一型工作，有人做得起勁、有人做得很累。',
-      so: '到下面「興趣與性格測驗」花大約 6 分鐘做完，這裡會自動對照哪些是命盤和測驗都支持的。',
+      because: '命盤看的是潛力，看不出你現在對這些工作有沒有興趣；同一型工作，有人做得起勁、有人做得很累。',
+      so: '做「興趣與性格測驗」（約 6 分鐘），做完自動對照哪些工作命盤和測驗都支持。',
     });
   }
 
@@ -204,8 +206,8 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你' }) 
     points.push({
       tone: 'good',
       claim: '具體的工作（照天賦分）',
-      because: `${groups.map((g) => `${g.nature.label}：${g.jobs.map((s) => `${s.job.name}（${s.overall.score}）`).join('、')}`).join('；')}。括號是綜合分數，已經把收入、穩定、AI 影響算進去。`,
-      so: `${low.length ? `${low.join('、')}：命盤說得通，其他條件不支持，當備案。` : ''}每一個在下面「綜合推薦」或用搜尋都看得到原因和收入；挑一個加到想做的工作，老師幫你排怎麼轉、什麼時候轉。`,
+      because: `${groups.map((g) => `${g.nature.label}：${g.jobs.map((s) => `${s.job.name}（${s.overall.score}）`).join('、')}`).join('；')}。括號是綜合，收入、穩定、AI 影響都一起比過。`,
+      so: `${low.length ? `${low.join('、')}：命盤說得通，其他條件不支持，當備案。` : ''}每一個在「綜合推薦」或用搜尋都看得到原因和收入；挑一個加到想做的工作，老師幫你排怎麼轉、什麼時候轉。`,
     });
   }
 
@@ -220,11 +222,12 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你' }) 
       `找一位正在做「${first ? first.name : tops[0].jobs[0]}」的人聊 30 分鐘：問他一天在做什麼、最累的是什麼、怎麼入行。`,
       `用週末或下班時間試做：兼職、志工、接一個小案，或跟著做一天（${NATURE_DAY[firstKey].short.split('、')[0]}的部分最重要）。`,
       `上一門入門課或讀一本入門書${first && first.skills ? `（先補：${first.skills.split('、').slice(0, 2).join('、')}）` : ''}，做出一個小作品或小成果。`,
-      '做完再回來看：做起來有精神的才是真的適合；分數高但做得很累的，換下一個方向試。',
+      '做完再回來看：做起來有精神的才是真的適合；排名高卻做得很累的，換下一個方向。',
     ],
   }];
 
-  const verdict = `老師看${W}適合的工作：${tops.map((n) => n.label).join('＋')}，${words[0] || '節奏自己掌握'}${ind ? `；行業挑屬${ind.primary}、${ind.secondary}的` : ''}。`;
+  // 斷語直接講這個人（不用「老師看…：」開場）：天賦、工作方式、行業一句講完
+  const verdict = `${W}天賦屬${tops.map((n) => n.label).join('＋')}，宜做${words[0] || '節奏自己掌握'}的工作${ind ? `，行業挑屬${ind.primary}、${ind.secondary}的` : ''}。`;
   return {
     badge: tops[0].label,
     verdict,

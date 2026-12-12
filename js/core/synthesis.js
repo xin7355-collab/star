@@ -7,10 +7,16 @@
 // 3. 方向相反的特質（求穩／求變、理性／感性）兩邊都有人說，照實講，有測驗就看測驗偏哪邊。
 // 4. 今年、這十年：各系統的訊號（reading.js 的 signals）對到同一組主題，好幾個系統點名同一件事才是重點。
 // 純函式，可在 Node 測試（tests/synthesis.test.js）。文字由本 App 撰寫，命理僅供參考。
+//
+// 口吻（2026-12-12 使用者：「要像真的算命老師…專業還有明確簡單」，規範在 docs/specs/teacher-voice.md）：
+// 卡片上不寫「3 個系統」「各系統」這種講程式怎麼算的字，改成直接點名「八字、紫微、占星…三家同斷」；
+// 斷語不用「老師看你的…：」開場。規則（共識門檻、血型算半票、測驗當裁判）不變，只換講法。
+// 年份後面括號實歲（使用者：「年份會發生的事情，都括弧幾歲」）：birthYear 是國曆出生年，沒給就只寫年份、不猜歲數。
 
 import { TAGS } from './reading-texts.js';
 import { verdictOf, TAG_CHECKS } from './trait-check.js';
 import { RIASEC, RIASEC_ORDER } from './quiz.js';
+import { yearAge, spanAge } from './age.js';
 import { TRAIT_TEXT, TENSIONS, RIASEC_TAG, YEAR_VERDICT, THEME_FIX, THEME_USE } from './synthesis-texts.js';
 
 const TAG_ORDER = Object.keys(TAGS);
@@ -22,10 +28,25 @@ const FATE_CLAIM = { low: '緣分要主動經營', mid: '緣分能自然發展',
 // 下一步大運的方向（結論只講方向，前後兩步的好壞寫在「為什麼」）
 const NEXT_WORD = { good: '運勢轉順', bad: '要開始守', mixed: '運勢有起伏', neutral: '運勢轉平穩' };
 const WEALTH = {
-  pian: { claim: '財運：偏財有緣', meaning: '偏財是本業以外、看機會的錢（獎金、投資、副業），這類機會比一般人多。', so: '本業以外的機會可以留意，但要設停損、只用閒錢；細節看「人生專題」的財運。' },
-  zheng: { claim: '財運：正財型', meaning: '正財是穩定、可預期的錢（薪水、固定客戶），錢主要靠它慢慢累積。', so: '穩定收入加上長期理財最適合，投機的勝率不高；細節看「人生專題」的財運。' },
+  pian: { claim: '財運：偏財有緣', meaning: '偏財是本業以外、看機會的錢（獎金、投資、副業），這類機會比一般人多。', so: '本業以外的機會可以接，但先設停損、只用閒錢；細節看「人生專題」的財運。' },
+  zheng: { claim: '財運：正財型', meaning: '正財是穩定、可預期的錢（薪水、固定客戶），錢主要靠它慢慢累積。', so: '宜守穩定收入、做長期理財，忌投機；細節看「人生專題」的財運。' },
 };
 const TONE_WORD = { good: '順', bad: '辛苦', mixed: '好壞參半', neutral: '平穩' };
+const NUM = ['', '一', '兩', '三', '四', '五', '六', '七', '八', '九'];
+/** 「三家同斷」：老師的講法。以前寫「3 個系統各自算」，使用者覺得像在講程式（2026-12-12） */
+const agree = (n) => `${NUM[n] || n}家同斷`;
+/** 「戊子大運」：signals 給的是「大運戊子」，老師習慣把干支放前面 */
+const yunName = (source) => (/^大運./.test(source) ? `${source.slice(2)}大運` : source);
+
+/**
+ * 這十年的依據：八字大運的年份帶實歲（2020–2029（30–39 歲））；紫微大限的歲數本來就是虛歲（傳統排法），
+ * 標「虛歲」，免得和年份後面的實歲混在一起看成同一種算法。
+ */
+function decadeText(d, birthYear) {
+  const m = d.system === '八字' ? /^大運(.+)（(\d{4})–(\d{4})）$/.exec(d.source) : null;
+  if (m) return `八字${m[1]}大運 ${spanAge(Number(m[2]), Number(m[3]), birthYear)}`;
+  return `${d.system}${d.source.replace(/（(\d+)–(\d+) 歲）/, '（虛歲 $1–$2 歲）')}`;
+}
 
 /**
  * 來源依系統分組：「占星（太陽獅子座、上升牡羊座）、生命靈數 1」。
@@ -52,29 +73,41 @@ function checkText(c) {
   return '測驗量不到這一項';
 }
 
-/** 依系統把同一個特質的票合起來 */
+/** 依系統把同一個特質的票合起來；bySystem 留著每句是哪個系統說的（寫「三家同斷」時血型要分開講） */
 function tally(entries) {
   const map = new Map();
   for (const { system, source, tags } of entries) {
     for (const tag of tags) {
       if (!tag) continue;
-      if (!map.has(tag)) map.set(tag, { tag, systems: [], sources: [] });
+      if (!map.has(tag)) map.set(tag, { tag, systems: [], sources: [], bySystem: [] });
       const e = map.get(tag);
       if (!e.systems.includes(system)) e.systems.push(system);
-      if (source) e.sources.push(source);
+      if (source) { e.sources.push(source); e.bySystem.push({ system, source }); }
     }
   }
   return [...map.values()].map((e) => ({ ...e, label: TAGS[e.tag].label, weight: weightOf(e.systems) }));
+}
+
+/**
+ * 特質的依據：「占星（上升處女座）、八字（日主壬水）、紫微（命宮天機），三家同斷」。
+ * 血型是流行文化、只算半票，不算進「幾家」，放在後面另外講（不然會出現「四家同斷」把血型也當成一家命理）
+ */
+function agreeText(e) {
+  const half = (s) => WEIGHT[s] !== undefined;
+  const main = e.bySystem.filter((x) => !half(x.system)).map((x) => x.source);
+  const side = e.bySystem.filter((x) => half(x.system)).map((x) => x.source);
+  return `${sourcesText(main)}，${agree(e.systems.filter((s) => !half(s)).length)}${side.length ? `，${side.join('、')}也這樣說` : ''}`;
 }
 
 const byStrength = (score) => (a, b) => score(b) - score(a) || TAG_ORDER.indexOf(a.tag) - TAG_ORDER.indexOf(b.tag);
 
 /**
  * @param reading buildReading 的結果（要有 said、signals）
- * @param {{quiz?:object|null, name?:string, year?:number, circular?:boolean}} o quiz：興趣與性格測驗（sanitizeQuiz 過的）；
- *   circular：出生時辰是用測驗推的（跟著時辰變的說法不算）
+ * @param {{quiz?:object|null, name?:string, year?:number, circular?:boolean, birthYear?:number|null}} o quiz：興趣與性格測驗（sanitizeQuiz 過的）；
+ *   circular：出生時辰是用測驗推的（跟著時辰變的說法不算）；
+ *   birthYear：國曆出生年（bazi.birthYear），有給才在年份後面寫「（42 歲）」。不能傳 pillarYear：1 月出生的人會多一歲
  */
-export function synthesize(reading, { quiz = null, name = '你', year = null, circular = false } = {}) {
+export function synthesize(reading, { quiz = null, name = '你', year = null, circular = false, birthYear = null } = {}) {
   const W = name && name !== '你' ? name : '你';
   // 時辰是用測驗推出來的：上升星座、紫微命宮是照測驗挑的，再拿來和測驗「互相證明」就是循環論證，整句不用
   const said = (reading.said || []).filter((x) => !(circular && x.hour));
@@ -98,7 +131,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     if (pick) accepted = accepted.filter((e) => e !== (pick === a ? b : a));
   }
   for (const e of contested) {
-    conflicts.push(`命盤說你「${e.label}」（${e.systems.join('、')}），${checkText(e.check)}：可能是還沒發揮，或環境讓你把它收起來了；以你自己的感覺為準，不用硬套。`);
+    conflicts.push(`命盤說你「${e.label}」（${e.systems.join('、')}），${checkText(e.check)}：這一面還沒發揮出來，或被環境收起來了；以你自己的感覺為準，不用硬套。`);
   }
   // 命盤沒有一致的特質時，有測驗就用測驗最明顯的兩項（標明是測驗說的）
   let quizOnly = [];
@@ -130,7 +163,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   if (fates.length >= 2) {
     if (fates.every((f) => f.level === fates[0].level)) fate = { level: fates[0].level, by: fates };
     else if (fates.some((f) => f.level === 'low') && fates.some((f) => f.level === 'high')) {
-      conflicts.push(`感情緣分：${fates.map((f) => `${f.system}說${f.source}`).join('、')}，兩邊說法相反；以實際相處為準。`);
+      conflicts.push(`感情緣分：${fates.map((f) => `${f.system}說${f.source}`).join('、')}，兩家說法相反；以實際相處為準。`);
     }
   }
 
@@ -172,28 +205,28 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   const dec = sig.decade;
   if (dec.length >= 2 && dec.every((d) => d.tone === dec[0].tone) && (dec[0].tone === 'good' || dec[0].tone === 'bad')) decade = { tone: dec[0].tone, by: dec };
   else if (dec.length >= 2 && dec.some((d) => d.tone === 'good') && dec.some((d) => d.tone === 'bad')) {
-    conflicts.push(`這十年：${dec.map((d) => `${d.system}${d.source}說${TONE_WORD[d.tone]}`).join('、')}，兩邊相反；逐年的細節看「人生時間軸」。`);
+    conflicts.push(`這十年：${dec.map((d) => `${decadeText(d, birthYear)}看${TONE_WORD[d.tone]}`).join('、')}，兩家說法相反；逐年的細節看「人生時間軸」。`);
   }
   const nextYun = dec.find((d) => d.system === '八字' && d.next && year && d.next.startYear - year <= 3 && d.next.startYear > year && d.next.tone !== d.tone);
 
   // ── 斷語：一句話（最明顯的特質、適合的工作、今年）；每一件事的原因和做法逐點寫在 points。
   // 使用者回饋（2026-11-29）：以前斷語把依據的標籤串成一段、依據再講一次同一句，讀起來像在唸標題，
   // 真正的原因要到依據裡才看得到。現在斷語只講結論，原因寫在每一點底下，依據只放細節。
-  const yearLabel = year ? `${year} 年` : '今年';
+  const yearLabel = year ? yearAge(year, birthYear, ' 年') : '今年';
   const yearWord = YEAR_VERDICT[overall];
   const jobs = (careerTop.length ? careerTop : lead).map((e) => TRAIT_TEXT[e.tag].job);
-  let verdict = `老師看${W}的整體命盤：`;
-  if (core.length) verdict += `${W}最明顯的是「${core[0].label}」${core[1] ? `和「${core[1].label}」` : ''}，適合${jobs.join('，或')}的工作；`;
-  else if (quizOnly.length) verdict += `各系統的說法很分散，先以測驗最明顯的「${quizOnly.map((x) => x.label).join('」「')}」為準；`;
-  else verdict += '各系統的說法很分散，不適合用一句話定型；';
+  let verdict;
+  if (core.length) verdict = `${W}命中最明顯的是「${core[0].label}」${core[1] ? `和「${core[1].label}」` : ''}，宜做${jobs.join('，或')}的工作；`;
+  else if (quizOnly.length) verdict = `${W}的命盤沒有兩家同斷的特質，先以測驗最明顯的「${quizOnly.map((x) => x.label).join('」「')}」為準；`;
+  else verdict = `${W}的個性多面，命盤沒有兩家同斷的特質，不宜用一句話定型；`;
   verdict += `${yearLabel}${yearWord}。`;
   // 存成圖卡用的短句（圖卡每行最多四行字，整段放不下）
-  const oneLine = lead.length ? `${W}適合${jobs.join('，或')}的工作；最大的功課是${TRAIT_TEXT[lead[0].tag].riskShort}。` : '';
+  const oneLine = lead.length ? `${W}宜做${jobs.join('，或')}的工作；最大的功課是${TRAIT_TEXT[lead[0].tag].riskShort}。` : '';
   let yearLine = `${yearLabel}${yearWord}`;
   if (hotBad.length) yearLine += `，最該花心思的是「${hotBad[0].theme}」（${hotBad[0].bad.map((x) => x.system).join('、')}都點名）`;
   else if (hotGood.length) yearLine += `，最有機會的是「${hotGood[0].theme}」（${hotGood[0].good.map((x) => x.system).join('、')}都指向）`;
   yearLine += '。';
-  const posterLines = [lead.length ? `最明顯：「${lead.map((e) => e.label).join('」「')}」` : '各系統說法分散', oneLine, yearLine].filter(Boolean);
+  const posterLines = [lead.length ? `最明顯：「${lead.map((e) => e.label).join('」「')}」` : '個性多面，命盤沒有兩家同斷', oneLine, yearLine].filter(Boolean);
 
   // ── 重點：每一點是「結論＋為什麼（哪幾個系統、哪一項）＋怎麼做」
   const points = [];
@@ -204,16 +237,16 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
       top: e === core[0],
       tone: 'good',
       claim: `最明顯的特質：「${e.label}」`,
-      because: `${e.systems.length} 個系統各自算，都說到這一點：${sourcesText(e.sources)}${e.check ? `；${checkText(e.check)}` : ''}。好處是${TRAIT_TEXT[e.tag].edge.replace(/你/g, W)}。`,
-      so: `工作和任務挑「${TRAIT_TEXT[e.tag].job}」的，最容易做出成績。`,
+      because: `${agreeText(e)}${e.check ? `；${checkText(e.check)}` : ''}。好處是${TRAIT_TEXT[e.tag].edge.replace(/你/g, W)}。`,
+      so: `工作挑「${TRAIT_TEXT[e.tag].job}」的，最能做出成績。`,
     });
   }
   for (const x of quizOnly) {
     points.push({
       tone: 'info',
       claim: `測驗最明顯：「${x.label}」`,
-      because: `各系統的說法很分散，沒有一個特質被兩個以上系統同時說到；${W}的測驗在這一項分數很明顯（${x.detail}），所以先以測驗為準。`,
-      so: `工作和任務挑「${TRAIT_TEXT[x.tag].job}」的，最容易發揮。`,
+      because: `命盤上沒有兩家同斷的特質；${W}的測驗這一項最突出（${x.detail}），先以測驗為準。`,
+      so: `工作挑「${TRAIT_TEXT[x.tag].job}」的，最能發揮。`,
     });
   }
   if (careerTop.length) {
@@ -221,15 +254,17 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     points.push({
       tone: 'info',
       claim: `適合的工作方向：${TAGS[c.tag].career}`,
-      because: `${sourcesText(c.sources)}都指向這一類（${c.systems.length} 個系統一致）${c2 ? `；其次是「${TAGS[c2.tag].career}」（${c2.systems.join('、')}）` : ''}。`,
+      // 「都指向這一類」不寫成「三家同斷」：事業的票可能有興趣測驗，測驗不是命理的一家
+      because: `${sourcesText(c.sources)}都指向這一類${c2 ? `；其次是「${TAGS[c2.tag].career}」（${c2.systems.join('、')}）` : ''}。`,
       so: '具體的職業、真實薪資和準備度，看「工作與未來方向」。',
     });
   } else {
     points.push({
       tone: 'info',
-      claim: '工作方向：各系統沒有一致的答案',
-      because: '每個系統指的工作類型都不一樣，沒有兩個以上系統說到同一類，所以這裡不下結論。',
-      so: quiz ? '看「工作與未來方向」的綜合推薦，它會把測驗一起算進去。' : '做「興趣與性格測驗」，或看「工作與未來方向」的綜合推薦。',
+      claim: '工作方向：命盤沒有一致的答案',
+      // 有測驗時，測驗說不像的方向也會被拿掉（不一定是各說各話），括號講清楚，不讓人以為命盤完全沒交集
+      because: `沒有兩家指向同一類工作${quiz ? '（測驗說不像的不算）' : ''}，先不下結論。`,
+      so: quiz ? '看「工作與未來方向」的綜合推薦，測驗結果一併參考。' : '做「興趣與性格測驗」，或看「工作與未來方向」的綜合推薦。',
     });
   }
   if (wealth) {
@@ -238,33 +273,37 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   }
   if (loveTop || fate) {
     const style = loveTop ? `「${TAGS[loveTop.tag].label}」` : '';
+    // 怎麼做最多兩件事：愛的方式、緣分各一句；只有一句時才補「兩個人合不合」的去處
+    const todo = [loveTop && TAGS[loveTop.tag].love, fate && LOVE_FATE[fate.level]].filter(Boolean);
+    if (todo.length < 2) todo.push('兩個人合不合，用「占卜 → 配對」一起看');
     points.push({
       tone: fate && fate.level === 'low' ? 'info' : 'good',
       claim: style && fate ? `感情裡${style}，${FATE_CLAIM[fate.level]}` : style ? `感情裡${style}` : `感情：${FATE_CLAIM[fate.level]}`,
-      because: `${[loveTop && `愛的方式：${sourcesText(loveTop.sources)}都說到這一點`, fate && `緣分：${fate.by.map((f) => `${f.system}${f.source}`).join('、')}，兩邊說法一致`].filter(Boolean).join('；')}。`,
-      so: `${[loveTop && TAGS[loveTop.tag].love, fate && LOVE_FATE[fate.level]].filter(Boolean).join('；')}。兩個人合不合，用「占卜 → 配對」一起看。`,
+      because: `${[loveTop && `愛的方式：${sourcesText(loveTop.sources)}都說到這一點`, fate && `緣分：${fate.by.map((f) => `${f.system}${f.source}`).join('、')}，${agree(fate.by.length)}`].filter(Boolean).join('；')}。`,
+      so: `${todo.join('；')}。`,
     });
   }
-  // 今年：哪幾個系統說順、說要小心；被兩個以上系統點名的事，連同各自的原因寫出來
+  // 今年：哪幾家看順、看辛苦；被兩家以上點名的事，連同各自的原因寫出來
   const sysOf = (list) => [...new Set(list.map((x) => x.system))].join('、');
   const evidOf = (list) => list.map((x) => (x.reason ? `${x.system}（${x.reason}）` : x.system)).join('、');
   let yearPoint = null;
   if (sig.year.length) {
-    const goods = toneSystems('good');
-    const bads = toneSystems('bad');
-    const mixed = toneSystems('mixed');
-    const tones = [goods.length && `說順的有${goods.join('、')}`, bads.length && `說要小心的有${bads.join('、')}`, mixed.length && `${mixed.join('、')}說好壞參半`].filter(Boolean).join('；');
+    const tones = ['good', 'bad', 'mixed'].map((t) => [t, toneSystems(t)]).filter(([, s]) => s.length).map(([t, s]) => `${s.join('、')}看${TONE_WORD[t]}`).join('，');
     const named = [
       ...hotBad.map((t) => `「${t.theme}」：${evidOf(t.bad)}都點名要小心`),
       ...hotGood.map((t) => `「${t.theme}」：${evidOf(t.good)}都點名有機會`),
       ...hotFocus.map((t) => `「${t.theme}」有變數：${sysOf(t.all)}都提到`),
     ];
+    // 沒有一件事兩家同時點名：點名是哪幾家點的，不籠統寫「各系統」
+    const pointers = [...new Set(T.flatMap((t) => t.all.map((x) => x.system)))];
+    const quiet = pointers.length >= 2 ? `${pointers.join('、')}點到的事各不相同，沒有一件兩家同時點名。`
+      : pointers.length ? `只有${pointers[0]}點到具體的事，沒有第二家印證。` : '沒有哪一件事被特別點名。';
     const useTheme = !hotBad.length && hotGood.length && THEME_USE[hotGood[0].theme] ? hotGood[0].theme : null;
     yearPoint = {
       top: true,
       tone: overall === 'bad' ? 'bad' : overall === 'good' ? 'good' : 'info',
       claim: `${yearLabel}${yearWord}${hotBad.length ? `，最該花心思的是「${hotBad[0].theme}」` : hotGood.length ? `，最有機會的是「${hotGood[0].theme}」` : ''}`,
-      because: `${tones ? `各系統對這一年的看法：${tones}。` : ''}${named.length ? `${named.join('；')}。` : '各系統點名的事都不一樣，沒有一件被兩個以上系統同時提到。'}`,
+      because: `${tones ? `${tones}。` : ''}${named.length ? `${named.join('；')}。` : quiet}`,
       so: hotBad.length && THEME_FIX[hotBad[0].theme] ? THEME_FIX[hotBad[0].theme][0] : useTheme ? THEME_USE[useTheme] : '照平常的步調就好；每個月的起伏看「時運」，逐年的細節看「人生時間軸」。',
       useTheme,
     };
@@ -274,17 +313,18 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     const parts = [];
     const todo = [];
     if (decade) {
-      parts.push(`${decade.by.map((d) => `${d.system}${d.source}`).join('、')}兩邊都說${TONE_WORD[decade.tone]}`);
-      todo.push(decade.tone === 'good' ? '想做的大事（創業、換跑道、置產）適合排在這幾年' : '以守成、累積實力為主，重大決定多想一步');
+      parts.push(`${decade.by.map((d) => decadeText(d, birthYear)).join('、')}都看${TONE_WORD[decade.tone]}`);
+      todo.push(decade.tone === 'good' ? '大事（創業、換跑道、置產）排在這十年做' : '這十年宜守成、累積實力，重大決定多想一步');
     }
+    // 換大運的年份：年份後面寫那一年的實歲（和人生時間軸同一個算法），大運本身照傳統的虛歲另外標，這裡不混寫
+    const Y = nextYun ? yearAge(nextYun.next.startYear, birthYear, ' 年') : '';
     if (nextYun) {
-      const y = nextYun.next.startYear;
-      parts.push(`八字的大運是每 10 年換一次的運勢階段：現在這一步是「${TONE_WORD[nextYun.tone]}」，${y} 年起的${nextYun.next.source}是「${TONE_WORD[nextYun.next.tone]}」`);
-      todo.push(nextYun.next.tone === 'bad' ? `${y} 年前先存糧、打底：存好緊急預備金、把專業做穩` : nextYun.next.tone === 'good' ? `${y} 年起運勢轉好：現在先準備，機會來了接得住` : `${y} 年前把手上的事收好尾，換運時從容一點`);
+      parts.push(`八字的大運是每 10 年換一次的運勢階段：現在這步大運${TONE_WORD[nextYun.tone]}，${Y}起換${yunName(nextYun.next.source)}，轉為${TONE_WORD[nextYun.next.tone]}`);
+      todo.push(nextYun.next.tone === 'bad' ? `${Y}前先存糧、打底：存好緊急預備金、把專業做穩` : nextYun.next.tone === 'good' ? `${Y}起運勢轉好：現在先準備，機會來了接得住` : `${Y}前把手上的事收好尾，換運時從容一點`);
     }
     const dp = {
       tone: decade ? (decade.tone === 'good' ? 'good' : 'bad') : nextYun.next.tone === 'bad' ? 'bad' : nextYun.next.tone === 'good' ? 'good' : 'info',
-      claim: decade ? `這十年${decade.tone === 'good' ? '整體順' : '以守為主'}${nextYun ? `，${nextYun.next.startYear} 年起換運` : ''}` : `${nextYun.next.startYear} 年起換大運，${NEXT_WORD[nextYun.next.tone] || '運勢有變化'}`,
+      claim: decade ? `這十年${decade.tone === 'good' ? '整體順' : '以守為主'}${nextYun ? `，${Y}起換運` : ''}` : `${Y}起換大運，${NEXT_WORD[nextYun.next.tone] || '運勢有變化'}`,
       because: `${parts.join('；')}。`,
       so: `${todo.join('；')}。`,
     };
@@ -322,7 +362,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
 
   // 只有一個系統說的（沒寫進結論），列出來參考
   const singles = traits.filter((e) => e.weight < 2).sort(byStrength((e) => e.weight))
-    .map((e) => ({ label: e.label, text: `${sourcesText(e.sources)}${e.systems.length > 1 ? '（含血型的流行文化說法，算半個系統）' : ''}` }));
+    .map((e) => ({ label: e.label, text: `${sourcesText(e.sources)}${e.systems.length > 1 ? '（血型只算一半，不足兩家同斷）' : ''}` }));
 
   const notes = circular && (reading.said || []).some((x) => x.hour)
     ? ['出生時間是用測驗推的：上升星座、紫微命宮就是照測驗挑出來的，本來就會像測驗，這裡不拿來當證據。']

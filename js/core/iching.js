@@ -110,7 +110,7 @@ export function castHexagram(upperNum, lowerNum, moving, monthZhi = '') {
   const hexTones = [base.tone, bianHex.tone];
   let toneConflict = null;
   if (j.tone === 'good' && hexTones.every((t) => t === 'care')) toneConflict = '提醒：體用生剋判吉，但本卦和變卦的卦義都偏向要小心。古書遇到這種情況常改看卦名、爻辭，所以這次的吉要打折看，別掉以輕心。';
-  else if (j.tone === 'care' && hexTones.every((t) => t === 'good')) toneConflict = '提醒：體用生剋判凶，但本卦和變卦的卦義都偏向順利。古書遇到這種情況常改看卦名、爻辭，凶不一定成真，照下面的做法穩穩來即可。';
+  else if (j.tone === 'care' && hexTones.every((t) => t === 'good')) toneConflict = '提醒：體用生剋判凶，但本卦和變卦的卦義都偏向順利。古書遇到這種情況改看卦名、爻辭：凶象未必應驗，照後面的做法穩穩來即可。';
   return {
     toneConflict,
     base,
@@ -332,7 +332,7 @@ export function timingOf(cast, when) {
   if (sheng.length) {
     const wx = sheng[0].trigram.wx;
     good = { wx, zhi: WX_ZHI[wx], from: names(sheng), speed: sheng[0].key, days: nextDays(when, WX_ZHI[wx]) };
-    lines.push({ tone: 'good', text: `有進展、有轉機的日子較可能是${wx}日（${good.zhi.join('、')}日），最近是 ${dayList(good.days)}。${SPEED[good.speed]}。` });
+    lines.push({ tone: 'good', text: `有進展、有轉機，應期多在${wx}日（${good.zhi.join('、')}日），最近是 ${dayList(good.days)}。${SPEED[good.speed]}。` });
   }
   if (ke.length) {
     const wx = ke[0].trigram.wx;
@@ -340,10 +340,10 @@ export function timingOf(cast, when) {
     bad = { wx, zhi: WX_ZHI[wx], from: names(ke), delay: [Math.min(...nums), Math.max(...nums)], days: nextDays(when, WX_ZHI[wx]) };
     const span = bad.delay[0] === bad.delay[1] ? `${bad.delay[0]}` : `${bad.delay[0]}～${bad.delay[1]}`;
     lines.push(good
-      ? { tone: 'info', text: `卦裡也有剋你的${bad.from.join('、')}，好中不足、中間可能卡一下：古書「乾剋體阻一日、兌剋體阻二日」照先天數推，大約卡 ${span} 天。` }
+      ? { tone: 'info', text: `卦裡也有剋你的${bad.from.join('、')}，好中不足，中間會卡一下：古書「乾剋體阻一日、兌剋體阻二日」照先天數推，大約卡 ${span} 天。` }
       : { tone: 'bad', text: `卦裡沒有生你的卦、只有剋你的${bad.from.join('、')}，古書說這樣「事不諧」：要小心的是${wx}日（${bad.zhi.join('、')}日），最近是 ${dayList(bad.days)}，那幾天先別做重大決定。` });
   }
-  if (!good && !bad) lines.push({ tone: 'info', text: '卦裡沒有生你或剋你的卦，古書的卦氣應期用不上，時間點看上面的走勢就好。' });
+  if (!good && !bad) lines.push({ tone: 'info', text: '卦裡沒有生你或剋你的卦，古書的卦氣應期用不上：時機照前面的走勢看。' });
   let count = null;
   if (cast.omen && cast.omen.houTian) {
     const p = OMEN_POSTURES.find((x) => x.id === cast.omen.posture) || OMEN_POSTURES[1];

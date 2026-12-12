@@ -30,18 +30,20 @@ test('每一型工作性質都有「每天做什麼、在哪裡發揮、吃力�
 
 test('範例命盤（沒做測驗）：天賦前兩名寫出誰投的、每天做什麼；行業照喜用；比較吃力的型態；提醒做測驗；具體工作照天賦分；過文案規則', () => {
   const m = workFitReport({ career: CAREER, pool: poolOf(null), name: '你' });
-  assert.equal(m.verdict, '老師看你適合的工作：公眾溝通型＋研究分析型，常跟人打交道；行業挑屬火、木的。');
+  assert.equal(m.verdict, '你天賦屬公眾溝通型＋研究分析型，宜做常跟人打交道的工作，行業挑屬火、木的。');
   assert.equal(m.badge, '公眾溝通型');
   const [p1, p2] = m.points;
   assert.equal(p1.claim, '天賦第一名：公眾溝通型');
-  assert.match(p1.because, /^紫微：官祿宮太陽、.+，4 個系統都投這一型。這一型每天做的多半是面對很多人、上台、說明、建立形象，在有舞台、有群眾的地方最能發揮。$/);
+  assert.match(p1.because, /^紫微：官祿宮太陽、.+，4 個依據都指向這一型。這一型每天做的是面對很多人、上台、說明、建立形象，在有舞台、有群眾的地方最能發揮。$/);
   assert.match(p1.so, /^本錢是「表達力強、有舞台魅力」/);
   assert.equal(p2.claim, '天賦第二名：研究分析型');
   // 工作方式：照投票算，三個方向裡最明顯的寫在結論
   assert.ok(m.points.some((p) => p.claim === '適合常跟人打交道、穩定中帶一點變化的工作'));
   const ind = m.points.find((p) => p.claim === '行業挑屬火、木的');
   // 兩個五行都舉例：火 4 個、木 3 個
-  assert.equal(ind.so, '例如餐飲、能源電力、電子科技、傳媒廣告、教育、出版文創、服飾紡織；同一個職位，放在這些行業裡比較順。');
+  assert.equal(ind.so, '例如餐飲、能源電力、電子科技、傳媒廣告、教育、出版文創、服飾紡織；同一個職位，放在這些行業做得更順。');
+  // 原因先講命理依據：日主強弱、喜用神、忌神（術語接白話）
+  assert.match(ind.because, /^你日主(身強|身弱|中和)，喜用神（對你有利的五行）取火、次取木：屬火、木的行業做來順手；.+是忌神，那類行業做得來，但要多花力氣。$/);
   // 比較吃力：沒有系統投、而且最不像你的那一型；你在那個方向是中間值時不硬說「剛好相反」
   const weak = m.points.find((p) => p.tone === 'bad');
   assert.equal(weak.claim, '比較吃力：穩定制度型的工作');
@@ -75,15 +77,15 @@ test('做了測驗：外向性、開放性、盡責性算進工作方式；命�
   assert.deepEqual(style.notes.map((x) => x.trait), ['E', 'O', 'C']);
   assert.ok(style.v[1] > 0.3, '開放性高、盡責性低：偏變化');
   const m = workFitReport({ career: CAREER, quiz: QUIZ, pool: poolOf(QUIZ), name: '小明' });
-  assert.match(m.verdict, /^老師看小明適合的工作：/);
+  assert.match(m.verdict, /^小明天賦屬公眾溝通型＋研究分析型，宜做/);
   const way = m.points.find((p) => p.claim.startsWith('適合'));
-  assert.match(way.because, /測驗的外向性 72、開放性 70、盡責性 35，也一起算進來。$/);
+  assert.match(way.because, /測驗的外向性 72、開放性 70、盡責性 35，也一併參考。$/);
   // 這時「穩定制度型」真的和他偏變化的方式相反
   assert.match(m.points.find((p) => p.tone === 'bad').because, /和你偏「有變化、節奏快」的方式剛好相反/);
   const q = m.points.find((p) => /測驗/.test(p.claim));
   assert.equal(q.claim, '測驗和命盤說的不太一樣');
   // 兩項以上講平均、只有一項講「這一項」
-  assert.match(q.because, /^你的興趣分數最高的是「企業型、藝術型」。公眾溝通型要的是社會型、企業型，你這幾項平均 70 分；研究分析型要的是研究型，你這一項 40 分。/);
+  assert.match(q.because, /^你的興趣以「企業型、藝術型」最強。公眾溝通型要的是社會型、企業型，你這幾項平均 70 分；研究分析型要的是研究型，你這一項 40 分。/);
   assert.match(q.so, /^選工作內容以測驗為準/);
   assert.deepEqual(lintMaster(m), []);
   // 測驗和命盤一致：講「測驗也支持」
@@ -106,7 +108,7 @@ test('資料很少（只有一個系統投票、沒有八字）：照樣寫得�
   const thin = { ranked: [{ key: 'care', ...NATURES.care, count: 1, sources: ['生命靈數 2'] }], natures: [], industries: null, points: [{ system: '生命靈數', text: '適合照顧人的工作。' }] };
   const m = workFitReport({ career: thin, pool: [] });
   assert.equal(m.points[0].claim, '天賦第一名：助人服務型');
-  assert.match(m.points[0].because, /^生命靈數 2，只有這 1 個系統投這一型。/);
+  assert.match(m.points[0].because, /^生命靈數 2，只有這一個依據指向這一型。/);
   assert.ok(!m.points.some((p) => p.claim.startsWith('行業')), '沒有八字就不講喜用行業');
   assert.deepEqual(lintMaster(m), []);
   assert.equal(workFitReport({ career: { ranked: [] } }), null);
@@ -114,8 +116,8 @@ test('資料很少（只有一個系統投票、沒有八字）：照樣寫得�
   const src = ['八字：偏印格', '生命靈數 7'];
   const twin = [{ key: 'expert', ...NATURES.expert, count: 2, sources: src }, { key: 'research', ...NATURES.research, count: 2, sources: [...src].reverse() }];
   const tw = workFitReport({ career: { ranked: twin, natures: twin, industries: null, points: [] }, pool: [] });
-  assert.equal(tw.points[0].because.split('。')[0], '八字：偏印格、生命靈數 7，2 個系統都投這一型');
-  assert.equal(tw.points[1].because.split('。')[0], '和第一名一樣，是這 2 個系統投的');
+  assert.equal(tw.points[0].because.split('。')[0], '八字：偏印格、生命靈數 7，2 個依據都指向這一型');
+  assert.equal(tw.points[1].because.split('。')[0], '和第一名一樣，是這 2 個依據指向的');
   // 工作方式的原因用短說法，不會切出「練到別人取代不了：解決難題」這種半句
   assert.ok(!tw.points.find((p) => p.claim.startsWith('適合')).because.includes('：'));
   assert.deepEqual(lintMaster(tw), []);

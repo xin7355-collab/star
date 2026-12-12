@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { kinInfo, pairSummary, dayRelation, kinOf, mayaKin, yearKin } from '../js/core/maya-kin.js';
 import { mayaPairMaster, sharedMayaDays, methodCompare, mayaSelfMaster, mayaCodeMaster } from '../js/core/maya-master.js';
-import { SEAL_SELF, TONE_HOW, CODE_KW } from '../js/core/maya-texts.js';
+import { SEAL_SELF, SEAL_TEXT, TONE_HOW, CODE_KW } from '../js/core/maya-texts.js';
 import { KEYWORDS } from '../js/core/maya.js';
 import { computeMaya, compareMaya, explainCompare } from '../js/core/maya.js';
 import { MAYA_KEYWORD_TEXT } from '../js/core/reading-texts.js';
@@ -34,7 +34,8 @@ test('老師解盤（KIN 157 磁性紅地球 × KIN 24 光譜黃種子）：斷�
   assert.deepEqual(m.remedies.map((r) => r.title), ['對方卡住時，你可以這樣做', '你卡住時，對方可以這樣做', '相處原則（隱藏推動）']);
   assert.ok(!m.remedies[2].steps.includes(m.points[0].so));
   assert.match(m.remedies[0].steps[2], /^對方自己可以：一次只種一顆種子/);
-  assert.deepEqual(m.boosts, ['重要的事、要談的話，挑下面兩個人都順的日子。']);
+  // 不寫「挑下面…」這種講畫面位置的字（App 腔），直接講怎麼做
+  assert.deepEqual(m.boosts, ['重要的事、要談的話，排在兩個人都順的日子。']);
   assert.ok(m.combos.every((c) => Array.isArray(c.go) && c.go.length === 2));
 });
 
@@ -104,7 +105,8 @@ test('個人盤的老師解盤：260 個 KIN 都講得出「你是誰、誰幫�
   for (let kin = 1; kin <= 260; kin += 1) {
     const mine = kinInfo(kin);
     const m = mayaSelfMaster(mine, {});
-    assert.match(m.verdict, new RegExp(`^老師看你的銀河印記：你是「${mine.title}」——`));
+    // 老師口吻（2026-12-12）：直接下斷語，帶出主印記的核心關鍵字，不用「老師看你的銀河印記：」開場
+    assert.match(m.verdict, new RegExp(`^你是「${mine.title}」，${SEAL_SELF[mine.seal.n].role}；${mine.seal.name}的核心是「${SEAL_TEXT[mine.seal.n].keys[0]}」。$`));
     assert.deepEqual(lintMaster(m, { minPoints: 5 }), [], `KIN ${kin}`);
     assert.ok(m.points.every((p) => p.so), `KIN ${kin}：每一點都有怎麼做`);
     assert.match(m.points[1].claim, /^最好的幫手是擅長「.+」的人$/);
@@ -139,7 +141,7 @@ test('個人盤的特殊位置：調性 1、6、11 的引導是自己；調性 1
   assert.ok(m.why.some((w) => /^五大神諭照圖騰號碼排（紅地球是第 17 號）：支持位相加 19 或 39（白風 2）、挑戰位差 10（藍手 7）、隱藏推動相加 21（黃種子 4）/.test(w.text)));
   // KIN 109 超頻紅月（調性 5）：引導是別的圖騰，波符是紅蛇第 5 天
   const r = mayaSelfMaster(kinInfo(109), { name: '媽媽' });
-  assert.match(r.verdict, /^老師看媽媽的銀河印記：媽媽是「超頻紅月」/);
+  assert.equal(r.verdict, '媽媽是「超頻紅月」，情感細膩、帶著使命感的人；紅月的核心是「淨化」。');
   assert.ok(r.points.some((p) => p.claim === '迷惘時往「抓時機、帶方向」的方向走' && /^引導位「超頻紅地球」/.test(p.because)));
   assert.ok(r.why.some((w) => /^出生在「紅蛇波符」的第 5 天/.test(w.text)));
   // 支持位的印記寫在「為什麼」開頭（畫面上找「支持位「超頻白狗」」就找得到那一點）
@@ -162,7 +164,7 @@ test('瑪雅密碼的老師解盤：重複的關鍵字是主題；外表和內�
   // 1990/8/15：A 9 圓滿、B 0 本源、C 9 圓滿、D＝E 6 承擔 → 主題「圓滿」（A、C）；D、E 一樣
   const m = mayaCodeMaster(computeMaya({ y: 1990, m: 8, d: 15 }));
   assert.equal(m.theme, '圓滿');
-  assert.equal(m.verdict, '老師看你的瑪雅密碼：主題是「圓滿」（包容、收尾、把愛與經驗傳下去）；裡外都是負責、靠得住的人。');
+  assert.equal(m.verdict, '你的瑪雅密碼主題是「圓滿」（包容、收尾、把愛與經驗傳下去）；裡外都是負責、靠得住的人。');
   assert.deepEqual(lintMaster(m), []);
   assert.deepEqual(m.points.map((p) => p.claim), ['你的主題是「圓滿」', '外表和內心一致', '卡關時換個方法：「回到初心想清楚」', '心裡真正想要的是讓身邊的人過得更好']);
   assert.match(m.points[0].because, /^「圓滿」在前世 A、潛意識 C 都出現/);
@@ -187,7 +189,7 @@ test('瑪雅密碼的老師解盤：重複的關鍵字是主題；外表和內�
   }
   // 2015 年（例外年份）：A、B 不適用，不講前世今生；細節寫出為什麼不適用
   const ex = mayaCodeMaster(computeMaya({ y: 2015, m: 6, d: 9 }), { name: '妹妹' });
-  assert.match(ex.verdict, /^老師看妹妹的瑪雅密碼：/);
+  assert.match(ex.verdict, /^妹妹(的瑪雅密碼主題是「|裡外都是|外表看起來)/);
   assert.deepEqual(lintMaster(ex), []);
   assert.ok(!/前世 A|今生 B/.test([ex.verdict, ...ex.points.flatMap((p) => [p.claim, p.because, p.so])].join('')));
   assert.match(ex.why[0].text, /前世 A 不適用、今生 B 不適用/);

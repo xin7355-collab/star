@@ -7,6 +7,7 @@ import { cardHead } from '../ui/icons.js';
 import { relationLabel } from '../core/records.js';
 import { loadProfile } from './profile.js';
 import { playWhenVisible } from '../ui/motion.js';
+import { ageAt } from '../core/age.js';
 
 const MAX = 8; // 關係圖最多放 8 個人，再多手機上看不清楚
 const WX_VAR = { 木: 'wood', 火: 'fire', 土: 'earth', 金: 'metal', 水: 'water' };
@@ -155,7 +156,12 @@ export async function drawFamily(p, input, opts, { ctx, actions }) {
 
   cards.push(h('section', { class: 'card' }, cardHead(h, 'bell', `${year} 年家裡要注意`, '犯太歲、流年沖剋'),
     overview.watch.length
-      ? h('ul', { class: 'reasons' }, overview.watch.map((w) => h('li', { class: 'tone-bad' }, h('b', { text: `${w.name}：` }), h('span', { text: w.items.join(' ') }))))
+      ? h('ul', { class: 'reasons' }, overview.watch.map((w) => {
+        // 今年幾歲（實歲，國曆出生年）：家裡誰要注意時一眼看出是長輩還是小孩
+        const m = members.find((x) => x.call === w.name);
+        const age = m ? ageAt(year, m.bazi.birthYear) : null;
+        return h('li', { class: 'tone-bad' }, h('b', { text: `${w.name}${age === null ? '' : `（${age} 歲）`}：` }), h('span', { text: w.items.join(' ') }));
+      }))
       : h('p', { class: 'gold', text: `今年沒有人犯太歲或流年沖剋：家運平穩，適合一起規劃大事。` })));
 
   if (overview.rooms.length) {

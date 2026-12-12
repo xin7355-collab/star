@@ -1,6 +1,8 @@
 // 命盤 → 人生專題：財運（正財、偏財）、感情與婚姻、貴人與人際、置產與居家、考試與進修、健康保養。
 // 使用者回饋：「有沒有針對偏財、正財來說明？財運以外有價值的也說明清楚，或者推薦我怎麼做」。
 // 每個專題用同一張「老師解盤」卡：你是哪一型 → 依據 → 推薦做法 → 未來 10 年的時機；核心在 core/topics.js。
+// 年份都帶實歲（2026-12-12 使用者：「年份會發生的事情，都括弧幾歲」）。沒填出生時間：感情年份標「幾成的出生時間」也是
+// （birth-variants.js 每個時辰各排一次）。
 
 import { h, fill } from '../ui/dom.js';
 import { cardHead } from '../ui/icons.js';
@@ -8,13 +10,31 @@ import { masterCard } from '../ui/master.js';
 import { load, save } from '../ui/storage.js';
 import { loadProfile } from './profile.js';
 import { illustration } from '../ui/illustration.js';
+import { yearAge } from '../core/age.js';
 
 const FIT = (n) => (n >= 2 ? ['很適合', 'tone-good'] : n >= 1 ? ['適合', 'tone-good'] : n <= -2 ? ['不建議', 'tone-bad'] : n <= -1 ? ['不太建議', 'tone-bad'] : ['普通', 'tone-info']);
 
 export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
-  const [prof, T, Z, MK, MT, SC] = await Promise.all([
-    loadProfile(ctx, p, input, opts, { withName: false }), import('../core/topics.js'), import('../core/ziwei.js'), import('../core/maya-kin.js'), import('../core/maya-texts.js'), import('../ui/shishen-chart.js')]);
+  const noTime = !input.time || !!input.timeGuess;
+  const [prof, T, Z, MK, MT, SC, BV] = await Promise.all([
+    loadProfile(ctx, p, input, opts, { withName: false }), import('../core/topics.js'), import('../core/ziwei.js'), import('../core/maya-kin.js'), import('../core/maya-texts.js'), import('../ui/shishen-chart.js'),
+    noTime ? import('../core/birth-variants.js') : null]);
   const who = p.self ? '你' : p.name;
+  const ya = (y) => yearAge(y, input.date.y);
+  // 感情年份在各時辰的比例：只排八字（沒有時辰就沒有紫微），和專題同一套規則（topics.js 的 loveYears）
+  let love = null;
+  let loveFailed = false;
+  if (BV && prof.bazi && prof.bazi.ok) {
+    try {
+      const raw = { ...input, time: null };
+      delete raw.timeGuess;
+      const vs = BV.birthVariants(raw, { gender: p.gender || null, sect: opts.sect, today: opts.today, window: p.hourWindow || '' });
+      love = { ...BV.loveShares(vs, { gender: p.gender || '', today: opts.today }), window: vs.window };
+    } catch (e) {
+      loveFailed = true;
+    }
+  }
+  const shareX = (y, kind) => (love ? love[kind].get(y) || 0 : 0);
   // 瑪雅支持位：貴人專題用一句話（瑪雅的規則在 maya-master，這裡只拿結果）
   const kin = MK.mayaKin(input.date, opts.mayaCount);
   const analog = kin ? MK.kinInfo(kin.oracle.analog.kin) : null;
@@ -32,10 +52,25 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
 
   const yearsBlock = (yp) => h('details', { class: 'more', id: `topic-years-${topic}` }, h('summary', { text: '未來 10 年逐年看' }),
     h('ul', { class: 'reasons' }, yp.all.map((y) => {
-      const lv = y.score >= yp.goodAt ? ['比較好', 'tone-good'] : y.score <= yp.careAt ? ['要保守', 'tone-bad'] : ['平', 'tone-info'];
-      return h('li', { class: lv[1] }, h('b', { text: `${y.year}　${lv[0]}` }), h('span', { class: 'small', text: y.why.length ? `：${y.why.join('、')}` : '：沒有特別的訊號' }));
+      const lv = y.score >= yp.goodAt ? ['旺', 'tone-good', 'good'] : y.score <= yp.careAt ? ['要守', 'tone-bad', 'care'] : ['平', 'tone-info', ''];
+      const x = topic === 'love' && love && lv[2] ? shareX(y.year, lv[2]) : null;
+      return h('li', { class: lv[1] }, h('b', { text: `${ya(y.year)}　${lv[0]}` }), h('span', { class: 'small', text: y.why.length ? `：${y.why.join('、')}` : '：流年平穩' }),
+        x !== null ? h('span', { class: 'muted small', text: x >= 0.995 ? '（每個時辰都是）' : `（${BV.shareWord(x)}的出生時間也是）` }) : null);
     })),
-    h('p', { class: 'muted small', text: '把八字流年（十神、喜忌、沖合）和紫微流年（流年命宮、四化進哪一宮）對到這個主題加減分；只是提醒，不是預言。' }));
+    h('p', { class: 'muted small', text: '依據：八字流年的十神、喜忌、沖合，紫微流年的命宮與四化。命理講趨勢，事情還是看你怎麼做。' }));
+
+  // 沒填出生時間：感情旺、要守的年份各有幾成的出生時間一樣（攤在外面，不用打開逐年看）
+  const loveShareBlock = (yp) => {
+    if (topic !== 'love') return null;
+    if (loveFailed) return h('p', { class: 'warn', text: '各時辰的比例這次沒算出來；年份照常看，重新整理再試一次。' });
+    if (!love) return null;
+    const pct = (x) => (x >= 0.995 ? '全部' : BV.shareWord(x));
+    const line = (list, kind, label) => (list.length ? `${label}：${list.map((y) => `${ya(y.year)}${pct(shareX(y.year, kind))}`).join('、')}` : '');
+    const rows = [line(yp.good, 'good', '感情運旺'), line(yp.care, 'care', '感情要多溝通')].filter(Boolean);
+    return rows.length ? h('div', { class: 'small', id: 'topic-love-share' },
+      h('p', { text: `${input.timeGuess ? '時辰是推測的' : '沒填出生時間'}，${love.window ? '記得的時段裡的' : '十二個'}時辰逐一排過，各有幾成的出生時間也是這樣——${rows.join('；')}。` }),
+      h('p', { class: 'muted small', text: '每個時辰各排一次盤（交節氣那天，節氣前後分開排）；「九成」＝九成的出生時間排出來，那一年都是。' })) : null;
+  };
 
   // 最適合、不建議的已經在「推薦做法」：這裡是 8 種全部比一比，收起來免得同樣的話在手機上講兩次
   const channelsBlock = (rows) => h('details', { class: 'more', id: 'topic-channels' }, h('summary', { text: `${rows.length} 種賺錢方式全部比一比` }),
@@ -66,7 +101,7 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
     }
     fill(out, masterCard({
       title: `${p.name}的${label}`,
-      sub: '好幾個系統一起看：一致才下結論，附推薦做法和時機',
+      sub: '八字、紫微、占星合參：兩家以上同斷才下結論，附做法和時機',
       badge: { text: m.badge, cls: 'good' },
       // 斷語一句話；原因和做法逐點寫在重點裡（使用者回饋：原因不要藏在依據裡）
       verdict: m.verdict,
@@ -80,6 +115,7 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
         // 財運：正財、偏財都是「你剋的」那一類字——用十神關係圖看財在你八字裡有幾份、是喜用還是忌神
         topic === 'money' ? moneyChart() : null,
         m.channels ? channelsBlock(m.channels) : null,
+        loveShareBlock(m.years),
         yearsBlock(m.years),
         m.notes.map((t) => h('p', { class: 'hint', text: t })),
       ],

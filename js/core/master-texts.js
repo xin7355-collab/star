@@ -1,17 +1,25 @@
-// 各工具的「老師怎麼看」：算出來不好時怎麼化解、好的地方怎麼用、下一步搭配哪個工具。
+// 各工具的「老師怎麼看」：今日、時運、流年、八字、紫微、生命靈數的老師卡文字。
 // 畫面用 js/ui/master.js 的 masterCard 畫；這裡是純函式，可在 Node 測試（tests/master-texts.test.js）。
 //
-// 寫法（以後改文案照這個）：
-// - 斷語只有一句話：這段時間（這張盤）最重要的結論。
-// - 重點（points）逐點講：結論 → 為什麼（這個人盤面上的具體證據，術語第一次出現就用括號講白話）→ 怎麼做。
-//   使用者回饋（2026-11-29）「感覺在唸標題，反而還要看依據裡面才會講」：以前斷語是把依據的標籤串成一段，
-//   依據再講一次同一句；現在原因就寫在結論底下，why 只留「怎麼算出來的」細節，不和重點重複（tests/helpers/copy-lint.js 會抓）。
+// 口吻（2026-12-12 使用者：「所有老師說的事情，我要像真的算命老師還有命理老師說的口吻一樣，要專業還有明確簡單」，
+// 規範在 docs/specs/teacher-voice.md，lintMaster 和文案稽核共用 scripts/copy-rules.mjs 的規則）：
+// - 斷語直接斷，不用「老師看你的…：」開場；依據寫干支、十神、神煞、宮位、星曜，術語第一次出現就接白話。
+// - 用「主、宜、忌、防、利、逢」下斷語，不用猜測語（可能、或許、比較容易…）：拿不準的寫條件，不寫也許。
+// - 不講程式怎麼算（分數、算出來、加總…）：以前寫「把干支和八字對照、看有沒有沖到」，讀起來像說明書，不像老師。
+// - 年份後面括號實歲：2030（42 歲），用 age.js，出生年用 bazi.birthYear；紫微大限講虛歲時標「虛歲」，兩種歲數不混用。
+//   沒給出生年（舊的呼叫端、只有星座的人）就只寫年份，不猜歲數。
+// - 只改講法、不改判斷：哪個等級、哪一年、挑哪幾點，照原本的規則；明確是斷得清楚、做法具體，不是把機率說成必然。
+//
+// 結構（2026-11-29 使用者回饋「感覺在唸標題，反而還要看依據裡面才會講」定下來的）：
+// - 重點（points）逐點講：結論 → 為什麼（這個人盤面上的具體證據）→ 怎麼做（命令句，最多兩件事）；
+//   why 只留「怎麼看出來的」細節，不和重點重複（tests/helpers/copy-lint.js 會抓）。
 // - 化解（remedies）只放重點裡沒講到的步驟；民俗做法（安太歲、六合生肖、喜用色與方位）標明是民俗，排在實際做法後面。
 // - 不寫宿命、恐嚇或打包票的字（tests/wording.test.js 會檢查）。
 
 import { SHENGXIAO, ZHI } from './calendar.js';
 import { WEIGHTS } from './fortune-weights.js';
 import { RELATION } from './warning-texts.js';
+import { yearAge, yearsAge } from './age.js';
 
 /** 地支六合：民俗化解「沖」常用和自己六合的生肖 */
 export const LIUHE = { 子: '丑', 丑: '子', 寅: '亥', 亥: '寅', 卯: '戌', 戌: '卯', 辰: '酉', 酉: '辰', 巳: '申', 申: '巳', 午: '未', 未: '午' };
@@ -28,31 +36,48 @@ export const WX_BOOST = {
 };
 
 const who = (name) => (name && name !== '你' ? name : '你');
+/** 斷語開頭的稱呼：看自己時不寫（「今天宜守不宜攻」比「你今天宜守不宜攻」像當面講），看家人朋友時帶名字 */
+const lead = (name) => (who(name) === '你' ? '' : who(name));
 const afterColon = (t) => { const i = t.indexOf('：'); return i >= 0 ? t.slice(i + 1) : t; };
 const beforeColon = (t) => { const i = t.indexOf('：'); return i >= 0 ? t.slice(0, i) : t; };
 const mod = (a, n) => ((a % n) + n) % n;
+const GAN = '甲乙丙丁戊己庚辛壬癸';
 /** 那一年的生肖（以地支算：2020 庚子＝鼠） */
 const animalOfYear = (y) => SHENGXIAO[mod(y - 4, 12)];
+/** 那一年的干支（2026＝丙午）。只用在以立春年傳進來的年份（人生時間軸），國曆年頭還沒過立春時才不會差一年 */
+const yearGz = (y) => GAN[mod(y - 4, 10)] + ZHI[mod(y - 4, 12)];
+/**
+ * 「2026（36 歲）丙午年」：括號歲數要緊接在年份後面（lint 的 yearsWithoutAge 只認這種位置，
+ * 「2030 庚戌年（42 歲）」這種把歲數放在干支後面的寫法會被當成沒寫歲數）；不知道出生年時是「2026 丙午年」。
+ */
+function yearWithGz(y, birthYear) {
+  const ya = yearAge(y, birthYear);
+  return `${ya}${ya.endsWith('）') ? '' : ' '}${yearGz(y)}年`;
+}
+/** 句子裡的年份：「2028 年（38 歲）起」，沒有出生年時「2028 年起」 */
+const yearIn = (y, birthYear) => yearAge(y, birthYear, ' 年');
+/** 兩個地支照十二支的順序念（「子午相沖」，不念「午子相沖」） */
+const pairOf = (a, b) => [a, b].sort((x, y) => ZHI.indexOf(x) - ZHI.indexOf(y)).join('');
 
 // ── 今日（daily.dailyIndex 的 factors）
 const DAY_HEAD = {
-  大吉: '順風日，想做的事今天推、想見的人今天約。',
-  小吉: '今天不錯，照計畫走就順；大事穩穩推，別貪快。',
-  平: '今天平平，把例行的事做好就是贏；重要的決定先放一晚。',
-  宜守: '今天宜守不宜攻——不是壞事會發生，是力氣容易用錯地方；少衝、少吵、多休息。',
+  大吉: '諸事大吉：想推的事今天推，想見的人今天約。',
+  小吉: '小吉，照計畫走就順：大事穩穩推，不貪快。',
+  平: '平平，守好例行的事：重要的決定隔一晚再定。',
+  宜守: '宜守不宜攻：力氣容易用錯地方，少衝、少吵、多休息。',
 };
-/** 今天的天干對日主是哪一種十神：結論、這種十神是什麼（白話）、怎麼做 */
+/** 今天的天干對日主是哪一種十神：結論、這種十神是什麼（白話，以日主為主詞，看家人時才不會寫成「生你的字」）、怎麼做 */
 const DAY_SHISHEN = {
-  正印: { tone: 'good', claim: '有貴人，適合請教、學習', role: '生你的字，代表貴人和學習', so: '卡住的事今天開口問前輩或老師；適合上課、讀書、求助。' },
-  偏印: { tone: 'info', claim: '想法多，適合研究和獨處', role: '生你的字，代表直覺和研究', so: '適合查資料、做規劃；想太多時先做一小步，別鑽牛角尖。' },
-  正官: { tone: 'good', claim: '適合照規矩辦正事', role: '剋你但有規矩的字，代表制度和長官', so: '送件、開會、見長官可以排今天；照流程走最順。' },
-  七殺: { tone: 'bad', claim: '壓力比較大，別人的要求會變多', role: '剋你的字，代表壓力和挑戰', so: '先答應做得到的，做不到的講清楚什麼時候能好；下班後運動半小時，把壓力排掉。' },
-  正財: { tone: 'good', claim: '適合處理錢和工作', role: '你剋的字，代表穩定的錢和正事', so: '對帳、談價格、把拖著的正事做完。' },
-  偏財: { tone: 'good', claim: '可能有意外的機會', role: '你剋的字，代表機會財和人脈', so: '多和人聊聊、回覆邀約，機會常從人脈來。' },
-  食神: { tone: 'good', claim: '心情好、人緣好', role: '你生出來的字，代表口福和表達', so: '適合聚餐、創作，把想法說出來。' },
-  傷官: { tone: 'bad', claim: '說話容易得罪人', role: '你生出來的字，代表表達和反骨', so: '話說七分就好，批評的話留到明天；重要的訊息先存草稿，十分鐘後再送。' },
-  比肩: { tone: 'info', claim: '適合找朋友、同儕一起做事', role: '和你同五行的字，代表朋友和同儕', so: '找人一起做比一個人硬撐順；分工先講清楚。' },
-  劫財: { tone: 'bad', claim: '容易破財、和人起爭執', role: '和你同五行、會搶資源的字，代表競爭和花錢', so: '今天不借錢、不作保；想買的東西先放購物車，明天再結帳；和朋友分帳先講清楚。' },
+  正印: { tone: 'good', claim: '貴人到，宜請教、進修', role: '生日主的字，代表貴人和學習', so: '卡住的事今天開口問前輩或老師；上課、讀書排今天。' },
+  偏印: { tone: 'info', claim: '想法多，宜研究、獨處', role: '生日主的字，代表直覺和研究', so: '查資料、做規劃；想太多時先動手做一小步。' },
+  正官: { tone: 'good', claim: '宜照規矩辦正事', role: '剋日主但有規矩的字，代表制度和長官', so: '送件、開會、見長官排今天，照流程走。' },
+  七殺: { tone: 'bad', claim: '壓力大，別人的要求變多', role: '剋日主的字，代表壓力和挑戰', so: '做得到的先答應，做不到的講清楚何時能好；下班運動半小時，把壓力排掉。' },
+  正財: { tone: 'good', claim: '宜處理錢和正事', role: '日主剋的字，代表穩定的錢和正事', so: '對帳、談價格，把拖著的正事做完。' },
+  偏財: { tone: 'good', claim: '機會從人脈來，宜多走動', role: '日主剋的字，代表機會財和人脈', so: '多和人聊、回覆邀約，機會就在人脈裡。' },
+  食神: { tone: 'good', claim: '心情好、人緣好', role: '日主生出來的字，代表口福和表達', so: '聚餐、創作排今天，想法說出來。' },
+  傷官: { tone: 'bad', claim: '防口舌，說話易得罪人', role: '日主生出來的字，代表表達和反骨', so: '話說七分，批評留到明天；重要的訊息先存草稿，十分鐘後再送。' },
+  比肩: { tone: 'info', claim: '宜找朋友、同儕一起做', role: '和日主同五行的字，代表朋友和同儕', so: '找人一起做，比一個人硬撐順；分工先講清楚。' },
+  劫財: { tone: 'bad', claim: '防破財、防爭執', role: '和日主同五行、會搶資源的字，代表競爭和花錢', so: '不借錢、不作保；想買的東西先放購物車，明天再結帳。' },
 };
 
 /** 好的時辰（醒著的時段、黃道吉時、不沖生肖），最多兩個，例如「09:00–10:59、13:00–14:59」 */
@@ -61,13 +86,16 @@ function goodHours(hours) {
   return hours.filter((x) => x.good && x.start >= '07:00' && x.start <= '21:00').slice(0, 2).map((x) => `${x.start}–${x.end}`).join('、');
 }
 
-const MINOR_CLAIM = { 相刑: '小摩擦多，文件和規定容易卡關', 自刑: '容易對自己太嚴、鑽牛角尖', 相害: '容易有誤會，說好的事被拖延', 相破: '計畫容易被小事打亂' };
+// 刑、害、破的結論各用自己的字：以前四種都寫「容易…」，同一張卡每句都「容易」，讀起來像在猜
+const MINOR_CLAIM = { 相刑: '防口舌是非、文書卡關', 自刑: '對自己太嚴，防鑽牛角尖', 相害: '防誤會、防說好的事被拖延', 相破: '防計畫被小事打亂' };
 
 /**
  * @param daily dailyIndex 的結果（要有 factors）
- * @param {{name?:string, lucky?:object|null, hours?:object[]|null}} o lucky：luckyItems；hours：hourGuide
+ * @param {{name?:string, lucky?:object|null, hours?:object[]|null, dayGz?:string|null}} o lucky：luckyItems；hours：hourGuide；
+ *   dayGz：今天的日干支（例如「丙午」，農民曆的 almanac().ganzhi.day）。沒給時從 factors.warnings 的期間取（有沖合刑害破的日子才有），
+ *   再沒有就不寫干支，不猜
  */
-export function dailyMaster(daily, { name = '你', lucky = null, hours = null } = {}) {
+export function dailyMaster(daily, { name = '你', lucky = null, hours = null, dayGz = null } = {}) {
   const f = daily.factors || {};
   const W = who(name);
   const points = [];
@@ -75,80 +103,87 @@ export function dailyMaster(daily, { name = '你', lucky = null, hours = null } 
   const boosts = [];
   const hrs = goodHours(hours);
   const zhi = Number.isInteger(f.zodiacIndex) ? ZHI[f.zodiacIndex] : null;
+  const ws = f.warnings || [];
+  const fromWs = ws.find((w) => w.period && w.period.ganzhi);
+  const gz = dayGz || (fromWs ? fromWs.period.ganzhi : null);
+  // 「今天丙午日沖…」：知道日干支就寫出來（老師講日子一定先講干支），不知道就講「今天的地支」
+  const dayIs = gz ? `${gz}日` : '的地支';
   if (f.clash && f.clash.includes('生肖')) {
     points.push({
-      tone: 'bad', claim: '大事容易卡、出門容易有小狀況',
-      because: `今天的地支和${W}的生肖（屬${f.animal}）站在正對面互相衝撞（沖），傳統上這種日子變動多、計畫容易被打亂。`,
-      so: hrs ? `簽約、提案、告白這類大事能改期就改期；改不了就挑今天的吉時：${hrs}。` : '簽約、提案、告白這類大事能改期就改期；改不了就挑吉時表標「吉」的時段。',
+      tone: 'bad', claim: '沖生肖，大事宜緩不宜急',
+      because: `今天${dayIs}沖${W}的生肖（屬${f.animal}）：沖是兩個地支站在正對面互相衝撞，主變動，計畫容易被打亂。`,
+      so: hrs ? `簽約、提案、告白能改期就改期；改不了，挑今天的吉時 ${hrs} 辦。` : '簽約、提案、告白能改期就改期；改不了，挑吉時表標「吉」的時段辦。',
     });
     remedies.push({
       title: `化解：沖生肖（屬${f.animal}）`,
       steps: [
-        '出門前多確認一次行程，開車騎車慢一點。',
+        '出門前把行程再確認一次，開車騎車放慢。',
         zhi ? `民俗做法：身上帶一個屬${liuheAnimal(zhi)}的小物（和屬${f.animal}六合），取「合」來緩和「沖」。` : null,
       ].filter(Boolean),
     });
   }
+  const gan = gz ? gz[0] : '';
   if (f.avoid) {
     points.push({
-      tone: 'bad', claim: '今天做事比較費力、容易累',
-      because: `今天的五行是「${f.avoid}」，是${W}的忌神（對你不利的五行）${f.primary ? `；${W}需要的是「${f.primary}」` : ''}，同樣的事要多花一點力氣。`,
-      so: '重要的事排在精神最好的時段，做完多檢查一次。',
+      tone: 'bad', claim: '逢忌神日，做事費力、易累',
+      because: `今天日干${gan}屬${f.avoid}，是${W}的忌神（對${W}不利的五行）${f.primary ? `；${W}需要的是「${f.primary}」` : ''}，同樣的事要多花力氣。`,
+      so: '重要的事排在精神最好的時段，做完再檢查一次。',
     });
     const b = f.primary ? WX_BOOST[f.primary] : null;
     remedies.push({
       title: `化解：忌神日（${f.avoid}）`,
       steps: [
-        b ? `穿戴${W}的喜用色（${b.color}），提醒自己今天放慢一點。` : '今天放慢一點，重要的事多檢查一次。',
+        b ? `穿戴${W}的喜用色（${b.color}），提醒自己今天放慢。` : '今天放慢，重要的事多檢查一次。',
         lucky ? `重要的事往今天的喜神方（${lucky.xi}）或財神方（${lucky.cai}）去辦。` : null,
         b ? `今天${b.habit}，身體是運的本錢。` : null,
       ].filter(Boolean),
-      note: '喜用色和方位是傳統的補運做法，當作一個讓自己定下心的儀式。',
+      note: '喜用色和方位是傳統的補運做法，當成讓自己定下心的儀式。',
     });
   } else if (f.favor) {
     points.push({
-      tone: 'good', claim: '今天做事比較順手',
-      because: `今天的五行是「${f.favor}」，正好是${W}的喜用（對你有幫助的五行），做事比較省力。`,
+      tone: 'good', claim: '逢喜用日，做事順手',
+      because: `今天日干${gan}屬${f.favor}，正是${W}的喜用（對${W}有幫助的五行），做事省力。`,
       so: '想推的事今天推，想談的事今天談。',
     });
   }
   const ss = DAY_SHISHEN[f.shishen];
   if (ss) {
-    points.push({ tone: ss.tone, claim: ss.claim, because: `今天的天干和${W}的日主（八字裡代表${W}自己的字）比，是「${f.shishen}」——${ss.role}。`, so: ss.so });
+    points.push({ tone: ss.tone, claim: ss.claim, because: `今天日干${gan}對${W}的日主（八字裡代表${W}自己的字）是${f.shishen}（${ss.role}）。`, so: ss.so });
   }
   if (f.clash && f.clash.includes('日支')) {
     points.push({
-      tone: 'bad', claim: '情緒容易起伏，和親近的人容易拌嘴',
-      because: `今天的地支沖到${W}的日支（八字裡代表自己和另一半的位置），傳統上感情和情緒容易起波動。`,
-      so: '和另一半、家人說話放軟，今天不翻舊帳；心情浮躁先停十秒再回話。',
+      tone: 'bad', claim: '沖日支，防情緒起伏、和親近的人拌嘴',
+      because: `今天${dayIs}沖${W}的日支（八字裡代表自己和另一半的位置），主感情、情緒起波動。`,
+      so: '和另一半、家人說話放軟，不翻舊帳；心浮氣躁先停十秒再回話。',
     });
   }
   // 刑、害、破（比沖輕）：一天只講一條，和今日指數只扣一次一致
   if (f.minor && f.minor.length) {
     const m = f.minor[0];
     const pos = m.pillar === '日柱' ? '日支（自己和另一半的位置）' : `生肖（屬${f.animal}）`;
-    points.push({ tone: 'bad', claim: MINOR_CLAIM[m.type], because: `今天的地支和${W}的${pos}${m.type}：${RELATION[m.type].explanation}`, so: RELATION[m.type].advice });
+    points.push({ tone: 'bad', claim: MINOR_CLAIM[m.type], because: `今天${dayIs}和${W}的${pos}${m.type}。${RELATION[m.type].explanation}`, so: RELATION[m.type].advice });
   }
   if (f.harmony && f.harmony.length) {
     const what = f.harmony.map((x) => (x === '日支' ? '日支（自己和另一半的位置）' : x)).join('、');
-    points.push({ tone: 'good', claim: '談事情、找人幫忙比較順', because: `今天的地支和${W}的${what}相合（互相吸引的組合），人和事都比較好說話。`, so: '適合約人、談合作、請人幫忙。' });
+    points.push({ tone: 'good', claim: '逢合，談事、求人都順', because: `今天${dayIs}和${W}的${what}相合（互相吸引的組合），人和事都好說話。`, so: '約人、談合作、請人幫忙，排今天。' });
   }
   if (f.black) {
     points.push({
-      tone: 'info', claim: '傳統上今天重要的事宜低調',
-      because: `農民曆上今天是${f.tianShen}黑道日：傳統把每天分成黃道吉日和黑道日，黑道日辦大事比較不利。`,
-      so: hrs ? `重要的事挑今天的黃道吉時（${hrs}），開始前先寫下步驟、照順序做。` : '重要的事挑吉時表標「吉」的時段，開始前先寫下步驟、照順序做。',
+      tone: 'info', claim: '黑道日，大事宜低調',
+      because: `今天是${f.tianShen}黑道日（農民曆上辦大事不利的日子）。`,
+      so: hrs ? `大事挑黃道吉時（${hrs}）辦，動手前先寫下步驟。` : '大事挑吉時表標「吉」的時段辦，動手前先寫下步驟。',
     });
   } else if (f.tianShen) {
-    points.push({ tone: 'good', claim: '傳統上今天適合辦事', because: `農民曆上今天是${f.tianShen}黃道吉日（傳統上諸事比較順的日子）。`, so: '要送件、簽約、拜訪的事可以排今天。' });
+    points.push({ tone: 'good', claim: '黃道吉日，宜辦事', because: `今天是${f.tianShen}黃道吉日（農民曆上諸事順的日子）。`, so: '送件、簽約、拜訪排今天。' });
   }
   // 好日子的方位（忌神日已經寫在化解裡，不重複）
   if (lucky && !f.avoid && (f.favor || daily.level === '大吉' || daily.level === '小吉')) {
-    boosts.push(`今天的喜神方在${lucky.xi}、財神方在${lucky.cai}：談事情、見客戶可以往那個方向（傳統說法）。`);
+    boosts.push(`今天喜神在${lucky.xi}、財神在${lucky.cai}：談事情、見客戶往這兩個方位去（民俗說法）。`);
   }
+  const head = DAY_HEAD[daily.level] || DAY_HEAD.平;
   return {
     badge: daily.level,
-    verdict: `老師看${W}今天：${DAY_HEAD[daily.level] || DAY_HEAD.平}`,
+    verdict: gz ? `今天${gz}日，${lead(name)}${head}` : `${lead(name)}今天${head}`,
     points: points.slice(0, 6),
     why: [],
     remedies: remedies.slice(0, 3),
@@ -161,49 +196,53 @@ export function dailyMaster(daily, { name = '你', lucky = null, hours = null } 
 }
 
 // ── 時運（fortune.computeFortune 的結果）
-const AREA_NAME = { love: '愛情', career: '事業', money: '財運', health: '健康' };
+const AREA_NAME = { love: '感情', career: '事業', money: '錢', health: '健康' };
+/** 結論裡的講法：感情運、事業運、財運、健康運（「財運運」不能出現，所以不用 AREA_NAME 加「運」） */
+const AREA_LUCK = { love: '感情運', career: '事業運', money: '財運', health: '健康運' };
 const AREA_FIX = {
   love: { title: '化解：感情運低', steps: ['少用訊息吵架，重要的話見面說。', '單身的人先把自己照顧好（運動、打扮、作息），好緣分才看得到你。', '有伴的人安排一次只有你們兩個的約會，聊聊最近的心情。'] },
-  career: { title: '化解：事業運低', steps: ['重要的提案、面試、談判，排在這段期間比較順的日子（看走勢）。', '把手上的事列清單、照優先順序做完；低潮期不開新戰場。', '多問一句「你期待的是什麼」，減少和主管、同事的誤會。'] },
-  money: { title: '化解：財運低', steps: ['大額消費、投資、借貸、作保都先緩一緩。', '這段期間記帳，把用不到的訂閱、月費砍掉。', '想投資先做功課，至少隔一週再決定。'] },
-  health: { title: '化解：健康運低', steps: ['睡眠排第一：固定時間睡，睡前一小時不滑手機。', '運動、開車、騎車慢一點，避免受傷。', '小毛病早點看醫生，不要硬撐。'] },
+  career: { title: '化解：事業運低', steps: ['重要的提案、面試、談判，排在這段時間比較順的日子（看走勢）。', '手上的事列清單、照優先順序做完；低潮期不開新戰場。', '多問一句「你期待的是什麼」，少掉和主管、同事的誤會。'] },
+  money: { title: '化解：財運低', steps: ['大額消費、投資、借貸、作保都先緩一緩。', '這段時間記帳，用不到的訂閱、月費砍掉。', '想投資先做功課，至少隔一週再決定。'] },
+  health: { title: '化解：健康運低', steps: ['睡眠排第一：固定時間睡，睡前一小時不滑手機。', '運動、開車、騎車放慢，避免受傷。', '小毛病早點看醫生，不要硬撐。'] },
 };
 const AREA_USE = {
-  love: '感情運旺：想告白、想約會、想求婚，這段期間是好時機。',
+  love: '感情運旺：告白、約會、求婚，趁這段時間。',
   career: '事業運旺：提案、爭取升遷、談合作，就趁現在。',
-  money: '財運旺：適合談加薪、整理理財計畫；投資還是要做功課。',
-  health: '精神好：適合開始一個運動習慣，或去做健康檢查。',
+  money: '財運旺：談加薪、訂理財計畫；投資照樣先做功課。',
+  health: '精神好：開始一個運動習慣，或去做健康檢查。',
 };
-// 每個面向由哪幾顆星的角度決定（直接用時運算分數的權重表，權重大的在前）：找得到是哪顆星讓它弱或強
+// 每個面向由哪幾顆星的角度決定（直接用時運的權重表，權重大的在前）：找得到是哪顆星讓它弱或強
 const AREA_PLANETS = Object.fromEntries(['love', 'career', 'money', 'health'].map((a) => [a, Object.keys(WEIGHTS[a]).sort((x, y) => WEIGHTS[a][y] - WEIGHTS[a][x])]));
 const PLANET_NAME = { Sun: '太陽', Moon: '月亮', Mercury: '水星', Venus: '金星', Mars: '火星', Jupiter: '木星', Saturn: '土星' };
-const PLANET_ROLE = { Sun: '管自信和活力', Moon: '管情緒', Mercury: '管溝通和文書', Venus: '管感情和花錢', Mars: '管衝勁和火氣', Jupiter: '管機會和擴張', Saturn: '管責任和壓力' };
+const PLANET_ROLE = { Sun: '主自信和活力', Moon: '主情緒', Mercury: '主溝通和文書', Venus: '主感情和花錢', Mars: '主衝勁和火氣', Jupiter: '主機會和擴張', Saturn: '主責任和壓力' };
 // 不順的行星相位：每顆星一句做法
 const PLANET_FIX = {
-  Saturn: '土星帶來壓力：把責任拆小、一次做一件；這是打基礎的時候，不是放棄的時候。',
-  Mars: '火星帶來火氣：脾氣上來先停十秒，運動把多的精力用掉。',
+  Saturn: '土星主壓力：責任拆小、一次做一件；這是打底的時候，不是放棄的時候。',
+  Mars: '火星主火氣：脾氣上來先停十秒，用運動把多的精力消掉。',
   Mercury: '水星卡關：訊息、合約多確認一次，重要的事留文字紀錄。',
-  Moon: '月亮讓情緒起伏：先照顧好心情，再做決定。',
-  Venus: '金星不順：感情和花錢容易不如意，購物車先放一晚。',
-  Sun: '太陽受壓：自信心容易受挫，別和人比較，專心做自己的事。',
-  Jupiter: '木星過頭：容易太樂觀、答應太多，答應前先算算時間和預算。',
+  Moon: '月亮主情緒起伏：先把心情穩住，再做決定。',
+  Venus: '金星不順：感情、花錢易不如意，購物車先放一晚。',
+  Sun: '太陽受壓：自信易受挫，不和人比，專心做自己的事。',
+  Jupiter: '木星過頭：易太樂觀、答應太多，答應前先算時間和預算。',
 };
 const PERIOD_HEAD = [
-  [75, '運勢旺——該衝的就衝，好運是用出來的，不是存起來的。'],
-  [60, '穩中有進——照計畫走，順的地方多出力、弱的地方守住。'],
-  [45, '平平——不求大突破，把基本功做好，等下一波順的時候再衝。'],
-  [0, '宜守——少冒險、多準備，低潮期打的底就是下次翻身的本錢。'],
+  [75, '運勢旺：該衝就衝，好運是用出來的，不是存起來的。'],
+  [60, '穩中有進：照計畫走，順的地方多出力、弱的地方守住。'],
+  [45, '運勢平平：不求突破，練好基本功，等下一波順勢再衝。'],
+  [0, '宜守不宜攻：少冒險、多準備，低潮打的底是下次翻身的本錢。'],
 ];
 
-/** 讓這個面向變弱（或變強）的那顆星，一句白話：「土星在摩羯座，與你的獅子座呈四分相（土星管責任和壓力；角度不和）」 */
+/** 讓這個面向變弱（或變強）的那顆星：「火星在獅子座，與你的獅子座同座（合相）；火星主衝勁和火氣，這個相位是壓力」 */
 function planetWhy(f, area, tone) {
   const hl = (f.highlights || []).find((x) => x.tone === tone && AREA_PLANETS[area].includes(x.key));
   if (!hl) return '';
-  const where = hl.text || PLANET_NAME[hl.key];
-  return `${where}——${PLANET_NAME[hl.key]}${PLANET_ROLE[hl.key]}，這個角度對你是${tone === 'bad' ? '壓力' : '助力'}`;
+  const n = PLANET_NAME[hl.key];
+  return `${hl.text || `${n}角度${tone === 'bad' ? '不順' : '順'}`}；${n}${PLANET_ROLE[hl.key]}，這個相位是${tone === 'bad' ? '壓力' : '助力'}`;
 }
+/** 管這個面向的前三顆星：「金星、月亮、火星」 */
+const planetsOf = (area) => AREA_PLANETS[area].slice(0, 3).map((k) => PLANET_NAME[k]).join('、');
 
-/** @param f computeFortune 的結果；label 例如「本週」「今年」；name 稱呼 */
+/** @param f computeFortune 的結果；label 例如「本週」「今年」；name 稱呼（看別的星座時是星座名） */
 export function periodMaster(f, { label = '這段時間', name = '你' } = {}) {
   const s = f.scores;
   const points = [];
@@ -211,14 +250,15 @@ export function periodMaster(f, { label = '這段時間', name = '你' } = {}) {
   const areas = Object.keys(AREA_NAME).sort((a, b) => s[a] - s[b]);
   const weak = areas.filter((x) => s[x] < 45).slice(0, 2);
   const strong = [...areas].reverse().filter((x) => s[x] >= 70).slice(0, 2);
+  // 兩個面向都偏弱時不能都說「最弱」（以前兩點都寫「最弱的一環」）：偏弱、旺是門檻判斷，相對弱、相對旺才是比出來的
   for (const a of weak) {
     const pw = planetWhy(f, a, 'bad');
-    points.push({ tone: 'bad', claim: `${AREA_NAME[a]}是${label}最弱的一環`, because: `${AREA_NAME[a]} ${s[a]} 分（45 分以下算偏弱）${pw ? `，主要是${pw}` : '：管這方面的幾顆行星角度都不太順'}。`, so: AREA_FIX[a].steps[0] });
+    points.push({ tone: 'bad', claim: `${label}${AREA_LUCK[a]}偏弱`, because: `${pw || `管${AREA_NAME[a]}的${planetsOf(a)}角度都不順`}，${AREA_LUCK[a]}只有 ${s[a]} 分。`, so: AREA_FIX[a].steps[0] });
     remedies.push({ title: AREA_FIX[a].title, steps: AREA_FIX[a].steps.slice(1) });
   }
   for (const a of strong) {
     const pw = planetWhy(f, a, 'good');
-    points.push({ tone: 'good', claim: `${AREA_NAME[a]}是${label}的強項`, because: `${AREA_NAME[a]} ${s[a]} 分（70 分以上算強）${pw ? `，有${pw}幫忙` : '：管這方面的幾顆行星角度都順'}。`, so: afterColon(AREA_USE[a]) });
+    points.push({ tone: 'good', claim: `${label}${AREA_LUCK[a]}旺`, because: `${pw || `管${AREA_NAME[a]}的${planetsOf(a)}角度都順`}，${AREA_LUCK[a]}到 ${s[a]} 分。`, so: afterColon(AREA_USE[a]) });
   }
   // 四個面向都在中間時，至少講相對最弱和最好的（不然只剩一句斷語）
   if (points.length < 2) {
@@ -226,18 +266,20 @@ export function periodMaster(f, { label = '這段時間', name = '你' } = {}) {
     const high = areas[areas.length - 1];
     if (!weak.includes(low)) {
       const pw = planetWhy(f, low, 'bad');
-      points.push({ tone: 'info', claim: `${AREA_NAME[low]}相對最弱`, because: `四個面向裡${AREA_NAME[low]} ${s[low]} 分最低${pw ? `，主要是${pw}` : ''}。`, so: AREA_FIX[low].steps[0] });
+      points.push({ tone: 'info', claim: `${label}${AREA_LUCK[low]}相對弱`, because: `感情、事業、財運、健康四運裡，${AREA_LUCK[low]}最低（${s[low]} 分）${pw ? `：${pw}` : ''}。`, so: AREA_FIX[low].steps[0] });
     }
     if (points.length < 2 && !strong.includes(high) && high !== low) {
       const pw = planetWhy(f, high, 'good');
-      points.push({ tone: 'good', claim: `${AREA_NAME[high]}相對最好`, because: `四個面向裡${AREA_NAME[high]} ${s[high]} 分最高${pw ? `，有${pw}幫忙` : ''}。`, so: afterColon(AREA_USE[high]) });
+      points.push({ tone: 'good', claim: `${label}${AREA_LUCK[high]}相對旺`, because: `感情、事業、財運、健康四運裡，${AREA_LUCK[high]}最高（${s[high]} 分）${pw ? `：${pw}` : ''}。`, so: afterColon(AREA_USE[high]) });
     }
   }
   if (f.period === 'year' && f.worst && f.best && f.worst.m !== f.best.m) {
+    // 看別的星座時 name 是星座名（「獅子座」），看家人時是名字：不能一律寫「你的本命星座」
+    const natal = /座$/.test(name) ? name : `${who(name)}的本命星座`;
     points.push({
-      tone: 'info', claim: `${f.best.m} 月最順、${f.worst.m} 月要保守`,
-      because: `把今年每個月的行星角度分數平均起來比，${f.best.m} 月最高、${f.worst.m} 月最低。`,
-      so: `換工作、搬家、投資自己這類大事排在 ${f.best.m} 月；${f.worst.m} 月不做重大決定。`,
+      tone: 'info', claim: `${f.best.m} 月最順，${f.worst.m} 月宜守`,
+      because: `今年的行星過運（運行中的行星和${natal}形成的角度）以 ${f.best.m} 月最和諧、${f.worst.m} 月最緊繃。`,
+      so: `換工作、搬家、進修這類大事排在 ${f.best.m} 月；${f.worst.m} 月不做重大決定。`,
     });
   }
   const hard = (f.highlights || []).filter((x) => x.tone === 'bad' && PLANET_FIX[x.key]).slice(0, 2);
@@ -245,7 +287,7 @@ export function periodMaster(f, { label = '這段時間', name = '你' } = {}) {
   const [, v] = PERIOD_HEAD.find(([min]) => s.overall >= min);
   return {
     badge: s.overall >= 60 ? '順' : s.overall >= 45 ? '平' : '宜守',
-    verdict: `老師看${who(name)}${label}：整體 ${s.overall} 分，${v}`,
+    verdict: `${lead(name)}${label}${v}`,
     points: points.slice(0, 6),
     why: [],
     remedies: remedies.slice(0, 3),
@@ -258,75 +300,89 @@ export function periodMaster(f, { label = '這段時間', name = '你' } = {}) {
 }
 
 // ── 犯太歲：每一種的白話與化解（以前只有一句「可依習俗安太歲」）
+// plain：「太歲名：主什麼」，結論寫成「今年沖太歲，主環境變動…」
 export const TAISUI_FIX = {
-  值太歲: { plain: '本命年：變動多、心情起伏大', steps: ['大事（換工作、買房、結婚）不是不能做，多準備、多問人，不要衝動決定。', '每個月留一個晚上給自己，把心情整理好。'] },
-  沖太歲: { plain: '和太歲相沖：環境變動大（搬家、換工作、人事調動）', steps: ['與其被動地變，不如主動規劃：今年適合整理、準備，主動選擇要怎麼變。', '開車、運動、出遠門注意安全。'] },
-  刑太歲: { plain: '刑太歲：容易有口舌、合約糾紛或小傷', steps: ['合約看清楚，不幫人作保、不簽看不懂的東西。', '說話留餘地，不在網路上和人吵；注意小傷，定期健檢。'] },
-  害太歲: { plain: '害太歲：容易被誤會、遇到扯後腿的人', steps: ['重要的事留紀錄（Email、訊息），口頭答應的事再用文字確認。', '少說別人閒話，人際上多付出一點。'] },
-  破太歲: { plain: '破太歲：計畫容易被打亂、容易破財', steps: ['時間和預算各多留兩成緩衝。', '不借錢給人，大額消費緩一緩。'] },
+  值太歲: { plain: '值太歲：本命年主變動、心情起伏', steps: ['大事（換工作、買房、結婚）照樣能做，先準備、多問人，不衝動拍板。', '每個月留一個晚上給自己，把心情整理好。'] },
+  沖太歲: { plain: '沖太歲：主環境變動（搬家、換工作、人事調動）', steps: ['與其被動地變，不如主動規劃：今年先整理、準備，自己決定怎麼變。', '開車、運動、出遠門注意安全。'] },
+  刑太歲: { plain: '刑太歲：防口舌、合約糾紛和小傷', steps: ['合約看清楚，不作保、不簽看不懂的東西。', '說話留餘地，不在網路上和人吵；定期健檢。'] },
+  害太歲: { plain: '害太歲：防誤會、防小人扯後腿', steps: ['重要的事留紀錄（Email、訊息），口頭答應的事再用文字確認。', '少說別人閒話，人際上多付出一點。'] },
+  破太歲: { plain: '破太歲：防計畫被打亂、防破財', steps: ['時間和預算各多留兩成緩衝。', '不借錢給人，大額消費緩一緩。'] },
 };
-/** 那一年的生肖和你的生肖是什麼關係（白話） */
+/** 那一年的太歲和你的生肖是什麼關係：mine＝你的生肖地支，sui＝太歲（流年地支）；不知道你的地支時講生肖 */
 const TAISUI_REL = {
-  值太歲: '兩個生肖一樣，叫值太歲（也就是本命年）',
-  沖太歲: '兩個生肖站在正對面互相衝撞，叫沖太歲',
-  刑太歲: '兩個生肖相刑（傳統上主糾紛、小傷的組合），叫刑太歲',
-  害太歲: '兩個生肖相害（傳統上主誤會、小人的組合），叫害太歲',
-  破太歲: '兩個生肖相破（傳統上主計畫被打亂的組合），叫破太歲',
+  值太歲: (mine, sui) => `生肖和太歲同為${sui}，叫值太歲（也就是本命年）`,
+  沖太歲: (mine, sui) => `${mine ? pairOf(mine, sui) : '兩個生肖'}正面相沖（沖：兩個地支站在正對面互相衝撞），叫沖太歲`,
+  刑太歲: (mine, sui) => `${mine ? pairOf(mine, sui) : '兩個生肖'}相刑（主糾紛、小傷），叫刑太歲`,
+  害太歲: (mine, sui) => `${mine ? pairOf(mine, sui) : '兩個生肖'}相害（主誤會、小人），叫害太歲`,
+  破太歲: (mine, sui) => `${mine ? pairOf(mine, sui) : '兩個生肖'}相破（主計畫被打亂），叫破太歲`,
 };
+// why：干支和八字的喜忌、沖合、太歲合起來是助力多還是壓力多（等級本身照人生時間軸算好的，不重算）
 const YEAR_LEVEL = {
-  順: { tone: 'good', claim: '今年整體順，適合主動爭取', so: '換跑道、談加薪、投資自己都可以排今年。' },
-  小順: { tone: 'good', claim: '今年小順，適合主動爭取', so: '換跑道、談加薪、投資自己都可以排今年。' },
-  平: { tone: 'info', claim: '今年平穩，適合打基礎', so: '照自己的節奏走，把下一個好年份要用的本事先練好。' },
-  注意: { tone: 'bad', claim: '今年變動或壓力比較多', so: '守成為主：借貸、作保、衝動投資都避開。' },
-  小心: { tone: 'bad', claim: '今年好幾個壓力疊在一起', so: '守成為主：借貸、作保、衝動投資都避開。' },
+  順: { tone: 'good', claim: '今年運勢順，宜主動爭取', why: '助力多、壓力少', so: '換跑道、談加薪、進修，排在今年。' },
+  小順: { tone: 'good', claim: '今年小順，宜主動爭取', why: '助力多於壓力', so: '換跑道、談加薪、進修，排在今年。' },
+  平: { tone: 'info', claim: '今年平穩，宜打基礎', why: '助力和壓力相當', so: '照自己的節奏走，把下一個好年要用的本事先練好。' },
+  注意: { tone: 'bad', claim: '今年變動、壓力多，宜守成', why: '壓力多於助力', so: '守成為主：借貸、作保、衝動投資都避開。' },
+  小心: { tone: 'bad', claim: '今年多重壓力疊加，宜守成', why: '好幾個壓力疊在一起，壓力明顯多於助力', so: '守成為主：借貸、作保、衝動投資都避開。' },
 };
 
 /**
  * 一整年的化解（人生時間軸）。
- * @param {{name?:string, year:number, animal:string, zodiacZhi:string, taisui:string[], level:string, watchYears?:number[], goodYears?:number[], hardMonths?:string[]}} o
+ * @param {{name?:string, year:number, animal:string, zodiacZhi:string, taisui:string[], level:string, watchYears?:number[], goodYears?:number[],
+ *   hardMonths?:string[], birthYear?:number|null}} o year：立春年（人生時間軸的第一年）；hardMonths：接下來 12 個流月裡「小心」的那幾段；
+ *   birthYear：國曆出生年（bazi.birthYear），有給才在年份後面括號實歲
  */
-export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [], level, watchYears = [], goodYears = [], hardMonths = [] }) {
+export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [], level, watchYears = [], goodYears = [], hardMonths = [], birthYear = null }) {
   const W = who(name);
   const ya = animalOfYear(year);
+  const gz = yearGz(year);
+  const yg = yearWithGz(year, birthYear);
   const L = YEAR_LEVEL[level] || YEAR_LEVEL.平;
   const points = [{
     tone: L.tone, claim: L.claim,
-    because: `把 ${year} 年的干支（流年）和${W}的八字對照：干支是不是${W}的喜用（有幫助的五行）、有沒有沖到八字裡的柱、犯不犯太歲，再加上土星和木星回歸，整體算出來是「${level}」。`,
+    because: `${yg}的干支對照${W}的八字，論喜忌、沖合、太歲，再加土星、木星回歸：${L.why}。`,
     so: L.so,
   }];
   const remedies = [];
   const kinds = taisui.filter((t) => TAISUI_FIX[t]);
+  const sui = gz[1];
   for (const t of kinds) {
-    points.push({ tone: 'bad', claim: `今年${afterColon(TAISUI_FIX[t].plain)}`, because: `${year} 年是${ya}年，${W}屬${animal}：${TAISUI_REL[t]}。`, so: TAISUI_FIX[t].steps.join('') });
+    points.push({ tone: 'bad', claim: `今年${TAISUI_FIX[t].plain.replace('：', '，')}`, because: `今年${gz}，太歲在${sui}（屬${ya}）；${W}屬${animal}，${TAISUI_REL[t](zodiacZhi, sui)}。`, so: TAISUI_FIX[t].steps.join('') });
   }
   if (!kinds.length && animal) {
-    points.push({ tone: 'good', claim: '今年沒有犯太歲', because: `${year} 年是${ya}年，和${W}的生肖（屬${animal}）沒有沖、刑、害、破，也不是本命年。`, so: '不用特別安太歲，照自己的計畫走。' });
+    points.push({ tone: 'good', claim: '今年不犯太歲', because: `今年${gz}，太歲在${sui}（屬${ya}），和${W}的生肖（屬${animal}）不沖、不刑、不害、不破，也不是本命年。`, so: '不用特別安太歲，照自己的計畫走。' });
   }
   if (kinds.length) {
     remedies.push({
       title: '民俗做法：安太歲',
       steps: [`農曆正月到廟裡安太歲，或在家裡擺屬${liuheAnimal(zodiacZhi)}的小擺件（和屬${animal}六合），取「合」來緩和。`, '紅色的貼身衣物、手鍊是常見的習俗，圖個安心。'],
-      note: '民俗做法是讓自己「今年要穩」的提醒；真正的化解是重點裡那些實際的做法。',
+      note: '民俗做法是提醒自己今年要穩；真正的化解是重點裡那些實際的做法。',
     });
   }
   if (level === '注意' || level === '小心') {
-    remedies.push({ title: `化解：${level}的年份`, steps: ['健康檢查、保險先做好，把緩衝準備好。', '大決定前找一個信任的人聽聽意見，別一個人扛。'] });
+    remedies.push({ title: `化解：${level}的年份`, steps: ['健康檢查、保險先做好，把緩衝準備好。', '大決定前找一個信任的人聽聽意見，不一個人扛。'] });
   }
   if (hardMonths.length) {
+    const one = hardMonths.length === 1;
+    // 流月是接下來 12 個月（人生時間軸的「接下來 12 個月」），會跨到明年，所以不寫「今年」
     points.push({
-      tone: 'bad', claim: `今年有 ${hardMonths.length} 段時間要特別小心`,
-      because: `把今年每個月（以節氣換月）的干支和${W}的八字對照，${hardMonths.join('、')} 算出來是「小心」。`,
-      so: '重要的決定和簽約可以避開這幾段，或多準備一點。',
+      tone: 'bad', claim: `接下來 12 個月有 ${hardMonths.length} 個流月要小心`,
+      because: `${hardMonths.join('、')}：${one ? '這個' : `這 ${hardMonths.length} 個`}流月（以節氣換月的每個月干支）對${W}的八字壓力最重。`,
+      so: `重要的決定、簽約避開${one ? '這段' : '這幾段'}；避不開就提早準備。`,
     });
   }
   if (goodYears.length) {
-    points.push({ tone: 'good', claim: `${[...goodYears].sort((a, b) => a - b).join('、')} 年比較順`, because: '把未來 10 年逐年用同樣的方法算，這幾年分數最高。', so: '換跑道、買房、創業這類大事，可以排在那幾年。' });
+    const ys = [...goodYears].sort((a, b) => a - b);
+    points.push({
+      tone: 'good', claim: `運勢最旺：${yearsAge(ys, birthYear)}${Number.isInteger(birthYear) ? '' : ' 年'}`,
+      because: `未來十年的流年裡，${ys.length === 1 ? '這一年' : '這幾年'}干支助力最多、壓力最少。`,
+      so: `換跑道、買房、創業這類大事，排在${ys.length === 1 ? '這一年' : '這幾年'}。`,
+    });
   }
   const verdict = level === '順' || level === '小順'
-    ? `老師看${W} ${year} 年：順風年——好運不會自己來敲門，主動去爭取，今年的努力會有回報。`
+    ? `${yg}是${W}的順風年：主動爭取，努力會有回報。`
     : level === '平'
-      ? `老師看${W} ${year} 年：平穩年——照自己的節奏走，適合打基礎，為後面的好年份做準備。`
-      : `老師看${W} ${year} 年：要多用心的一年——不是壞事會找上門，是要提早準備：穩住、不冒進，就能平安過。`;
+      ? `${yg}是${W}的平穩年：照自己的節奏走，打好基礎等下一個好年。`
+      : `${yg}${kinds.length ? `${kinds.join('、')}，` : ''}是${W}要用心的一年：提早準備、穩住不冒進，就能平安過。`;
   return {
     badge: level,
     verdict,
@@ -359,41 +415,47 @@ export function roleOf(dmWx, wx) {
 const WX_OF_ROLE = (dmWx, role) => ['木', '火', '土', '金', '水'].find((wx) => roleOf(dmWx, wx) === role);
 /** 喜用是這一類十神時：需要的是什麼、怎麼走、做得到的事 */
 export const ROLE_NEED = {
-  印: { what: '貴人、學習和長輩的支持', how: '先充實自己、找到靠山，路會越走越順', act: ['定期請教前輩或老師，遇到難題先問人。', '進修、考證照：學歷和專業是你最好的護身符。'] },
-  比劫: { what: '朋友、夥伴和自信', how: '找夥伴一起做，比一個人硬撐好', act: ['找志同道合的夥伴合作，或加入社群、同業公會。', '多運動、練體力：身體是你的本錢。'] },
-  食傷: { what: '表達、才華和作品', how: '把會的東西展現出來，靠作品說話', act: ['經營一個展現才華的出口：寫作、做影片、教課、作品集。', '工作上主動提案、上台，讓別人看見你的能力。'] },
+  印: { what: '貴人、學習和長輩的支持', how: '先充實自己、找到靠山，路越走越順', act: ['定期請教前輩或老師，遇到難題先問人。', '進修、考證照：學歷和專業是你的護身符。'] },
+  比劫: { what: '朋友、夥伴和自信', how: '找夥伴一起做，不一個人硬撐', act: ['找志同道合的夥伴合作，或加入社群、同業公會。', '多運動、練體力：身體是你的本錢。'] },
+  食傷: { what: '表達、才華和作品', how: '把本事亮出來，靠作品說話', act: ['經營一個展現才華的出口：寫作、做影片、教課、作品集。', '工作上主動提案、上台，讓人看見你的能力。'] },
   財: { what: '資源、金錢和實際成果', how: '把能力變現、務實累積', act: ['把專長變成收入：接案、副業或爭取績效獎金。', '訂好理財計畫，每月固定存、固定投資。'] },
-  官殺: { what: '目標、規範和責任', how: '給自己明確的目標和制度，反而發揮得最好', act: ['替自己訂期限和目標，寫下來、找人監督。', '進制度清楚的組織，或爭取需要扛責任的位置。'] },
+  官殺: { what: '目標、規範和責任', how: '給自己明確的目標和制度，反而發揮得最好', act: ['替自己訂期限和目標，寫下來、找人監督。', '進制度清楚的組織，或爭取扛責任的位置。'] },
 };
-/** 十神最多的偏偏是忌神時，太多會變成什麼負擔 */
+/** 十神最多的偏偏是忌神時，太多會變成什麼負擔（接在「主」後面） */
 export const ROLE_TOO_MUCH = {
-  印: '想太多、依賴別人、光學不做', 比劫: '朋友借錢、合夥糾紛、和人硬碰硬', 食傷: '話太多、太衝、容易得罪人',
+  印: '想太多、依賴別人、光學不做', 比劫: '朋友借錢、合夥糾紛、和人硬碰硬', 食傷: '話太多、太衝、得罪人',
   財: '為錢操勞、投資貪多', 官殺: '壓力太大、被管太多、責任扛不完',
 };
-/** 太多時怎麼做 */
+/** 太多時怎麼做（最多兩件事） */
 const ROLE_TOO_MUCH_FIX = {
-  印: '想到就先做一小步，學了就用，別只想不做。',
-  比劫: '不借錢、不作保，合夥前把錢和責任寫清楚；起爭執先退一步。',
+  印: '想到就先做一小步，學了就用，不要只想不做。',
+  比劫: '不借錢、不作保；合夥前把錢和責任寫清楚。',
   食傷: '話說七分、批評留到隔天；先聽完別人的再表達。',
-  財: '別為錢操勞過度，投資不貪多、只用閒錢。',
+  財: '投資不貪多、只用閒錢；賺錢也要留休息的時間。',
   官殺: '把壓力拆小、學會說不，給自己固定的休息時間。',
 };
-/** 每一類十神是什麼（白話，放在括號裡） */
+/** 每一類十神是什麼（白話，放在括號裡；以日主為主詞，看家人的盤時才不會寫成「你剋的」） */
 const ROLE_GLOSS = {
-  印: '生你的五行，代表貴人、學習',
-  比劫: '和你同五行，代表朋友、夥伴',
-  食傷: '你生出來的五行，代表才華、表達',
-  財: '你剋的五行，代表錢和成果',
-  官殺: '剋你的五行，代表目標、規範和壓力',
+  印: '生日主的五行，代表貴人、學習',
+  比劫: '和日主同五行，代表朋友、夥伴',
+  食傷: '日主生出來的五行，代表才華、表達',
+  財: '日主剋的五行，代表錢和成果',
+  官殺: '剋日主的五行，代表目標、規範和壓力',
 };
 const ROLE_ASSET = { 印: '學歷、證照和長輩的支持', 比劫: '朋友和夥伴', 食傷: '才華和作品', 財: '理財和務實的眼光', 官殺: '紀律和責任感' };
 const STRENGTH = {
-  身強: { short: '能量足', claim: '能量足、扛得住', so: '扛得起壓力和大機會；要小心的是太固執，重要的決定多聽一個人的意見。' },
-  身弱: { short: '能量偏弱', claim: '能量偏弱、需要支援', so: '先把體力和專業顧好、找可靠的夥伴，再接大機會，別一個人硬撐。' },
-  中和: { short: '不強不弱', claim: '能量不強不弱', so: '彈性大：順著喜用的方向走，事半功倍。' },
+  身強: { claim: '能量足、扛得住', so: '大機會、重責任都接得住；防固執，重要的決定多聽一個人的意見。' },
+  身弱: { claim: '能量偏弱，要有人支援', so: '先顧好體力和專業、找可靠的夥伴，再接大機會；不要一個人硬撐。' },
+  中和: { claim: '能量不強不弱', so: '彈性大：順著喜用的方向走，事半功倍。' },
+};
+/** 喜用怎麼來：身強取來平衡、身弱取來補、中和取最能發揮的 */
+const NEED_LEAD = {
+  身強: (p) => `日主旺，取「${p}」來平衡`,
+  身弱: (p) => `日主弱，取「${p}」來補`,
+  中和: (p, W) => `日主中和，「${p}」最能讓${W}發揮`,
 };
 const YUN_WORD = { good: '順風運', bad: '逆風運', mixed: '好壞參半的運', neutral: '平穩的運' };
-const YUN_PLAIN = { good: '干支都是你的喜用。', bad: '干支都是你的忌神。', mixed: '干支一個是喜用、一個是忌神。', neutral: '干支對你不喜也不忌。' };
+const YUN_PLAIN = { good: '干支都是喜用。', bad: '干支都是忌神。', mixed: '干支一個是喜用、一個是忌神。', neutral: '干支不喜也不忌。' };
 const YUN_DO = {
   good: '想做的大事（創業、換跑道、置產）趁這十年做。',
   bad: '守成、學習、存錢：這十年打的底，是下一步大運的本錢。',
@@ -409,7 +471,7 @@ function gzWord(t) {
   return g && b ? 'mixed' : g ? 'good' : b ? 'bad' : 'neutral';
 }
 
-/** 日主強弱的證據（從 yongShen 的理由取出生月和幫身比例，講成白話；取不到就照原句） */
+/** 日主強弱的證據（從 yongShen 的理由取出生月和幫身比例，講成得令、失令；取不到就照原句） */
 function strengthWhy(W, dm, ys) {
   const r0 = (ys.reasons || [])[0] || '';
   const r1 = (ys.reasons || [])[1] || '';
@@ -418,51 +480,52 @@ function strengthWhy(W, dm, ys) {
   const head = `日主（出生那天的天干，代表${W}自己）是${dm.gan}${dm.wx}`;
   if (!m || !pct) return `${head}。${[r0, r1].filter(Boolean).join('')}`;
   const de = r0.includes('得令');
-  return `${head}；生在${m[1]}月，月份的五行（${m[2]}）${de ? '幫得上日主，叫得令' : '幫不上日主，叫失令'}；命盤裡幫日主的力量（同五行的比劫加上生它的印）占 ${pct}%，所以是${ys.strength}。`;
+  return `${head}，生在${m[1]}月，月令（出生月的五行）屬${m[2]}，${de ? '幫得上日主，叫得令' : '幫不上日主，叫失令'}；幫日主的力量（同五行的比劫，加上生它的印）占全盤 ${pct}%，所以${ys.strength}。`;
 }
 
 /**
  * @param {{name?:string, ys:object, gejuStatus?:string|null, dayun?:{ganzhi:string, tone:object|null}|null,
  *   dm?:{gan:string, wx:string}|null, image?:string, dom?:{group:string}|null, geju?:object|null,
- *   nextYun?:{ganzhi:string, startYear:number, tone:object|null}|null, year?:number|null}} o
+ *   nextYun?:{ganzhi:string, startYear:number, tone:object|null}|null, year?:number|null, birthYear?:number|null}} o
  *   ys：yongShen；gejuStatus：geju 的狀態（成格、破格…）；dayun：目前大運和它對你的喜忌（ganzhiTone）；
- *   dm、image、dom、geju、nextYun：有給就逐點讀盤（日主強弱、喜用是哪一種十神、十神最多的是幫手還是負擔、格局主軸、換運）
+ *   dm、image、dom、geju、nextYun：有給就逐點讀盤（日主強弱、喜用是哪一種十神、十神最多的是幫手還是負擔、格局主軸、換運）；
+ *   birthYear：國曆出生年（bazi.birthYear），有給才在換運的年份後面括號實歲
  */
-export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, dm = null, image = '', dom = null, geju = null, nextYun = null, year = null }) {
+export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, dm = null, image = '', dom = null, geju = null, nextYun = null, year = null, birthYear = null }) {
   const W = who(name);
   const p = ys.primary;
   const b = WX_BOOST[p];
   const b2 = WX_BOOST[ys.secondary];
+  const sec = ys.secondary !== p ? `，其次是「${ys.secondary}」` : '';
   const points = [];
   const remedies = [{
     title: `補運：多接觸「${p}」，其次是「${ys.secondary}」`,
     steps: [
       `顏色：衣服、手機殼、錢包用${b.color}${b2 && ys.secondary !== p ? `，其次${b2.color}` : ''}。`,
-      `方位：書桌、床頭朝${b.dir}；出差、找工作可以優先考慮往${b.dir}。`,
+      `方位：書桌、床頭朝${b.dir}；出差、找工作優先往${b.dir}。`,
       `家裡和辦公桌：多放${b.items}。`,
       `生活：${b.act}；${b.habit}。`,
     ],
     note: '這是傳統「補喜用」的做法：讓命盤的五行平衡一點。效果是提醒自己往順的方向走，不是換了顏色運就會變。',
   }];
   const avoid = ys.avoid.map((x) => (WX_BOOST[x] ? `${x}（${WX_BOOST[x].color}）` : x)).join('、');
-  if (avoid) remedies.push({ title: `少碰：${ys.avoid.join('、')}`, steps: [`忌神的顏色、環境少用：${avoid}。`, '不用刻意避開到很極端，大面積、天天用的東西（衣服、房間主色）避開就好。'] });
+  if (avoid) remedies.push({ title: `少碰：${ys.avoid.join('、')}`, steps: [`忌神的顏色、環境少用：${avoid}。`, '不必避到極端：大面積、天天用的東西（衣服、房間主色）避開就好。'] });
   const st = STRENGTH[ys.strength] || STRENGTH.中和;
   const need = dm ? roleOf(dm.wx, p) : null;
   const N = need ? ROLE_NEED[need] : null;
   // 1. 日主和強弱
-  if (dm) points.push({ tone: 'info', claim: `${dm.gan}${dm.wx}${image ? `（${image}）` : ''}，${st.claim}`, because: strengthWhy(W, dm, ys), so: st.so });
+  if (dm) points.push({ tone: 'info', claim: `${dm.gan}${dm.wx}${image ? `（${image}）` : ''}${ys.strength}，${st.claim}`, because: strengthWhy(W, dm, ys), so: st.so });
   // 2. 喜用：換成十神講白話（需要的是什麼），做法是兩件做得到的事
   if (N) {
-    const lead = ys.strength === '身強' ? `${W}的能量偏多，需要「${p}」來平衡` : ys.strength === '身弱' ? `${W}的能量不夠，需要「${p}」來補` : `${W}的能量平衡，「${p}」最能幫${W}發揮`;
     points.push({
       tone: 'good', claim: `最需要「${p}」：${N.what}`,
-      because: `${lead}；${p}對日主${dm.wx}來說是「${need}」（${ROLE_GLOSS[need]}）${ys.secondary !== p ? `，其次是「${ys.secondary}」` : ''}。所以${W}的路是${N.how}。`,
+      because: `${(NEED_LEAD[ys.strength] || NEED_LEAD.中和)(p, W)}；${p}對日主${dm.wx}來說是「${need}」（${ROLE_GLOSS[need]}）${sec}。${W}的路在${N.how}。`,
       so: N.act.join(''),
     });
   } else {
     points.push({
-      tone: 'good', claim: `最需要「${p}」${ys.secondary !== p ? `，其次是「${ys.secondary}」` : ''}`,
-      because: `喜用（對你最有幫助的五行）是讓命盤平衡的那一個：${[ys.reasons && ys.reasons[1], ys.reason].filter(Boolean)[0] || `${W}是${ys.strength}`}`,
+      tone: 'good', claim: `最需要「${p}」${sec}`,
+      because: `喜用（對${W}最有幫助的五行）取讓命盤平衡的那一個：${([ys.reasons && ys.reasons[1], ys.reason].filter(Boolean)[0] || `${W}是${ys.strength}`).replace(/。?$/, '。')}`,
       so: `生活裡多接觸「${p}」：${b.act}。`,
     });
   }
@@ -470,24 +533,25 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
   if (dm && dom && dom.group) {
     const domWx = WX_OF_ROLE(dm.wx, dom.group);
     if (dom.group === need || domWx === ys.secondary) {
-      points.push({ tone: 'good', claim: `命盤裡最多的${dom.group}正好幫得上忙`, because: `把八字的字依十神分類，最多的是${dom.group}（${ROLE_GLOSS[dom.group]}），它的五行「${domWx}」正是${domWx === p ? '喜用' : '次要的喜用'}：天生的資源站在${W}這邊。`, so: `把${ROLE_ASSET[dom.group]}當成主要的武器。` });
+      points.push({ tone: 'good', claim: `命盤${dom.group}最多，正好是助力`, because: `八字十神裡${dom.group}（${ROLE_GLOSS[dom.group]}）最多，五行屬「${domWx}」，正是${domWx === p ? '喜用' : '次要的喜用'}：天生的資源站在${W}這邊。`, so: `把${ROLE_ASSET[dom.group]}當成主要的武器。` });
     } else if (ys.avoid.includes(domWx)) {
-      points.push({ tone: 'bad', claim: `命盤裡${dom.group}太多，反而是負擔`, because: `把八字的字依十神分類，最多的是${dom.group}（${ROLE_GLOSS[dom.group]}），它的五行「${domWx}」是忌神（對你不利的五行），太多時容易${ROLE_TOO_MUCH[dom.group]}。`, so: ROLE_TOO_MUCH_FIX[dom.group] });
+      points.push({ tone: 'bad', claim: `命盤${dom.group}太多，反成負擔`, because: `八字十神裡${dom.group}（${ROLE_GLOSS[dom.group]}）最多，五行屬「${domWx}」，是忌神（對${W}不利的五行）；${dom.group}太多，主${ROLE_TOO_MUCH[dom.group]}。`, so: ROLE_TOO_MUCH_FIX[dom.group] });
     }
   }
   // 4. 格局：主軸和成敗（因為看的是出生月份那個字）
   const status = geju ? geju.status : gejuStatus;
   if (status) {
     const core = geju && geju.info ? geju.info.core : '';
-    const gname = geju ? geju.name : '格局';
-    const look = `看出生月份那個字的十神，${geju ? `格局是${gname}` : '定出格局'}`;
+    const look = `以月令（出生月份那個字）的十神定格${geju ? `，格局是${geju.name}` : ''}`;
     if (status === '成格') {
-      points.push({ tone: 'good', claim: core ? `主軸是${core}，先天條件不錯` : '格局成格，先天條件不錯', because: `${look}，而且命盤裡沒有破壞它的字（成格）。`, so: core ? `往「${core}」的方向發展最順手。` : '順著先天的優勢走就好。' });
+      points.push({ tone: 'good', claim: core ? `主軸是${core}，先天條件好` : '格局成格，先天條件好', because: `${look}，命盤裡沒有破壞它的字（成格）。`, so: core ? `往「${core}」的方向發展，最順手。` : '順著先天的優勢走。' });
     } else if (status === '破格' || status === '成中帶忌') {
       points.push({ tone: 'bad', claim: core ? `主軸是${core}，但有缺口` : '格局有缺口，要靠後天補', because: `${look}，但命盤裡有破壞它的字（${status}），先天的優勢打了折扣。`, so: '先把一兩個強項做深，再用後天的環境補缺口。' });
       remedies.push({ title: '化解：格局有缺口', steps: ['後天補：選和喜用五行相關的工作、環境（到「工作與未來方向」看適合的行業）。', '大運走到喜用的十年是發揮期，提早準備；走到忌神的十年以守成、學習為主。', '專心經營一兩個強項，比到處補洞有效。'] });
     } else if (core) {
-      points.push({ tone: 'info', claim: `一生的主軸：${core}`, because: `${look}；命盤裡沒有特別幫它或破壞它的字（${status}）。`, so: `順著「${core}」的方向發展就好。` });
+      // 敗中有救是「有破壞的字、也有化解的字」：以前和平常一起寫成「沒有特別幫它或破壞它的字」，講反了
+      const why = status === '敗中有救' ? `${look}；命盤裡有破壞它的字，也有把它化解的字（敗中有救），結果還是成局。` : `${look}；命盤裡沒有特別幫它或破壞它的字（${status}）。`;
+      points.push({ tone: 'info', claim: `一生的主軸：${core}`, because: why, so: `順著「${core}」的方向發展。` });
     }
   }
   // 5. 現在的大運，五年內換運就一起講
@@ -495,19 +559,20 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
     const w = gzWord(dayun.tone);
     const change = nextYun && year && nextYun.startYear > year && nextYun.startYear - year <= 5 && gzWord(nextYun.tone) !== w;
     const nw = change ? gzWord(nextYun.tone) : null;
+    const ny = change ? yearIn(nextYun.startYear, birthYear) : '';
     points.push({
       tone: w === 'good' ? 'good' : w === 'bad' ? 'bad' : 'info',
-      claim: `現在這十年是${YUN_WORD[w]}${change ? `，${nextYun.startYear} 年轉為${YUN_WORD[nw]}` : ''}`,
-      because: `大運（每 10 年換一次的運勢）現在走${dayun.ganzhi}：${dayun.tone.text || YUN_PLAIN[w]}${change ? `${nextYun.startYear} 年換成${nextYun.ganzhi}：${(nextYun.tone && nextYun.tone.text) || YUN_PLAIN[nw]}` : ''}`,
-      so: `${YUN_DO[w]}${change ? (nw === 'bad' ? `${nextYun.startYear} 年前先存糧、打底。` : nw === 'good' ? `${nextYun.startYear} 年起可以開始衝，現在先準備。` : '') : ''}`,
+      claim: `現在這十年是${YUN_WORD[w]}${change ? `，${ny}轉為${YUN_WORD[nw]}` : ''}`,
+      because: `大運（每 10 年換一次的運勢）現在走${dayun.ganzhi}運，${dayun.tone.text || YUN_PLAIN[w]}${change ? `${ny}交${nextYun.ganzhi}運，${(nextYun.tone && nextYun.tone.text) || YUN_PLAIN[nw]}` : ''}`,
+      so: `${YUN_DO[w]}${change ? (nw === 'bad' ? `${ny}前先存糧、打底。` : nw === 'good' ? `${ny}起就能衝，現在先準備。` : '') : ''}`,
     });
-    if (dayun.tone.gan === '忌' && dayun.tone.zhi === '忌') remedies.push({ title: '化解：逆風的大運', steps: ['不做超出能力的擔保和投資，重大決定多問人。', '用上面的補運做法把能量補回來。'] });
+    if (dayun.tone.gan === '忌' && dayun.tone.zhi === '忌') remedies.push({ title: '化解：逆風的大運', steps: ['不做超出能力的擔保和投資，重大決定多問人。', '多接觸喜用五行（顏色、方位、環境），把能量補回來。'] });
   }
   // 細節：取用的理由（重點已經講了強弱和喜用，這裡放「為什麼取這個五行」的原句和派別差異）
   const why = (ys.reasons || []).slice(2).map((text) => ({ tone: 'info', text }));
   const verdict = dm
-    ? `老師看${W}的八字：${dm.gan}${dm.wx}、${st.short}，最需要「${p}」——${N.what}。`
-    : `老師看${W}的八字：最需要「${p}」${ys.secondary !== p ? `，其次是「${ys.secondary}」` : ''}；缺的不用怕，補得到，走順的方向事半功倍。`;
+    ? `${W}是${ys.strength}的${dm.gan}${dm.wx}，最需要「${p}」——${N.what}。`
+    : `${W}的八字最需要「${p}」${sec}：缺的補得到，往順的方向走，事半功倍。`;
   return {
     badge: `喜${p}`,
     verdict,
@@ -525,16 +590,16 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
 
 // ── 紫微：化忌落在哪一宮，就是這一生最要用心的地方（流年化忌是今年要用心的地方）
 export const JI_FIX = {
-  命宮: '對自己別太苛求：把標準寫下來，做到八成就給自己鼓勵；多運動、多和人聊，別悶著。',
+  命宮: '對自己別太苛求：把標準寫下來，做到八成就給自己鼓勵；多運動、多和人聊，不要悶著。',
   兄弟: '兄弟姊妹、合作夥伴之間，錢和責任分清楚，口頭的約定寫下來。',
   夫妻: '感情上容易牽掛、計較：把期待說出口，不要讓對方猜；吵架不過夜。',
   子女: '對孩子（或下屬、學生）別操心太多：給方向、放手讓他試。',
-  財帛: '錢容易進來也容易出去：自動扣款存錢、記帳，不借錢、不作保。',
+  財帛: '錢來得快也去得快：自動扣款存錢、記帳，不借錢、不作保。',
   疾厄: '身體是最該照顧的地方：定期健檢、規律作息，小毛病早點看。',
   遷移: '出外、搬家、出差多準備：行程確認兩次，交通注意安全。',
-  僕役: '朋友、同事的事別一肩扛：慎選合作對象，不做擔保。',
-  交友: '朋友、同事的事別一肩扛：慎選合作對象，不做擔保。',
-  官祿: '工作上容易卡關、壓力大：按部就班、留紀錄；換工作前先找好下一步。',
+  僕役: '朋友、同事的事不要一肩扛：慎選合作對象，不做擔保。',
+  交友: '朋友、同事的事不要一肩扛：慎選合作對象，不做擔保。',
+  官祿: '工作上易卡關、壓力大：按部就班、留紀錄；換工作前先找好下一步。',
   田宅: '房子、家裡的事多謹慎：買房、裝修多比較、多看合約。',
   福德: '想太多、睡不好：給自己固定的放鬆時間，培養一個讓你專心的興趣。',
   父母: '和長輩、主管的溝通多一點耐心：先聽完再回應，重要的事當面談。',
@@ -546,7 +611,8 @@ const bare = (p) => (p && p !== '命宮' ? p.replace(/宮$/, '') : p);
 const pal = (p) => (bare(p) === '命宮' ? '命宮' : `${bare(p)}宮`);
 /** 化忌那一宮的做法（冒號後面那段；命宮、子女這類沒有冒號的照原句） */
 const jiDo = (p) => (JI_FIX[bare(p)] ? afterColon(JI_FIX[bare(p)]) : '這方面多花心思、多留緩衝。');
-const TONE_PLAIN = { good: '吉星多', bad: '煞星（帶來壓力的星）比較多', mid: '吉星、煞星差不多' };
+const TONE_PLAIN = { good: '吉星多', bad: '煞星（帶來壓力的星）偏多', mid: '吉星、煞星差不多' };
+const JI_PLAIN = '化忌不是壞，主「執著」：在那件事上多花心思，成就也往往在那裡。';
 /** 結論要短（40 字內）：太長就在 36 字前最後一個頓號切開 */
 function shortClause(t) {
   if (t.length <= 36) return t;
@@ -556,14 +622,17 @@ function shortClause(t) {
 
 /**
  * @param {{name?:string, natalJi?:{star:string, palace:string}|null, yearJi?:{star:string, palace:string}|null, year?:number,
- *   summary?:object|null, mingTone?:'good'|'mid'|'bad'|null, pattern?:{name:string, tone:string}|null}} o
- *   summary：ziweiSummary 的結果；有給就逐點讀盤（命宮主星、三方四正和格局、生年祿忌、強弱宮、現在的大限、今年的化忌）
+ *   summary?:object|null, mingTone?:'good'|'mid'|'bad'|null, pattern?:{name:string, tone:string}|null, birthYear?:number|null}} o
+ *   summary：ziweiSummary 的結果；有給就逐點讀盤（命宮主星、三方四正和格局、生年祿忌、強弱宮、現在的大限、今年的化忌）；
+ *   year：國曆年（流年化忌那一年）；birthYear：國曆出生年（bazi.birthYear），有給才在年份後面括號實歲。
+ *   大限的歲數照紫微的排法是虛歲，結論裡標「虛歲」，和年份後面的實歲分開
  */
-export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year = null, summary = null, mingTone = null, pattern = null }) {
+export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year = null, summary = null, mingTone = null, pattern = null, birthYear = null }) {
   const W = who(name);
   const points = [];
   const why = [];
-  const yearLabel = year ? `${year} 年` : '今年';
+  // 流年只寫國曆年和歲數、不寫干支：year 是國曆年，一月還沒過立春時紫微的流年還是上一年的干支，寫了會對不上
+  const yearLabel = year ? yearIn(year, birthYear) : '今年';
   let verdict;
   let badge = null;
   if (summary) {
@@ -574,17 +643,17 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
     // 1. 命宮：個性（結論）← 命宮坐什麼主星（證據）
     points.push({
       tone: 'info', claim: firstClause,
-      because: `命宮（紫微 12 宮裡代表「${W}這個人」的宮）坐的是${stars}${S.ming.borrowed ? '（命宮沒有主星，借對面那一宮的來看）' : ''}。${rest.length ? `同一組星也代表：${rest.join('')}` : ''}`,
+      because: `命宮（紫微 12 宮裡代表「${W}這個人」的宮）坐的是${stars}${S.ming.borrowed ? '（命宮沒有主星，借對宮的星來看）' : ''}。${rest.length ? `這組星也主：${rest.join('')}` : ''}`,
     });
     // 2. 先天條件：三方四正和格局一起講（吉格配上煞星多，是「底子好、過程要磨」，不是單純的好或壞）
     const pg = pattern && pattern.tone === 'good';
     const pb = pattern && pattern.tone === 'bad';
     const sanfang = `命宮的三方四正（命宮連同對宮和兩個三合宮一起看）${TONE_PLAIN[mingTone] || '吉星、煞星差不多'}`;
     const pat = pattern ? `；命宮格局是${pattern.name}${pg ? '（吉格）' : pb ? '（要小心的格局）' : ''}${pattern.text ? `：${pattern.text}` : '。'}` : '。';
-    if (mingTone === 'bad' && pg) points.push({ tone: 'info', claim: '底子好，但過程要多磨練', because: `${sanfang}${pat}`, so: '遇到挫折當作磨練，別急著換方向；把一兩件擅長的事做深。' });
-    else if (mingTone === 'good' && pb) points.push({ tone: 'info', claim: `條件好，但要小心${pattern.name}`, because: `${sanfang}${pat}`, so: '條件好更要選對方向，別在老地方跌倒。' });
-    else if (mingTone === 'good') points.push({ tone: 'good', claim: '先天條件不錯', because: `${sanfang}${pat}`, so: '順著命宮主星的個性去發揮，事半功倍。' });
-    else if (mingTone === 'bad') points.push({ tone: 'bad', claim: '先天比較辛苦，靠後天會越來越好', because: `${sanfang}${pat}`, so: '先把基本功和身體顧好，穩穩累積，比到處試更有效。' });
+    if (mingTone === 'bad' && pg) points.push({ tone: 'info', claim: '底子好，過程多磨練', because: `${sanfang}${pat}`, so: '遇到挫折當磨練，不急著換方向；把一兩件擅長的事做深。' });
+    else if (mingTone === 'good' && pb) points.push({ tone: 'info', claim: `條件好，但防${pattern.name}`, because: `${sanfang}${pat}`, so: '條件好更要選對方向，不在老地方跌倒。' });
+    else if (mingTone === 'good') points.push({ tone: 'good', claim: '先天條件好', because: `${sanfang}${pat}`, so: '順著命宮主星的個性去發揮，事半功倍。' });
+    else if (mingTone === 'bad') points.push({ tone: 'bad', claim: '先天較辛苦，靠後天越走越好', because: `${sanfang}${pat}`, so: '先把基本功和身體顧好，穩穩累積，比到處試有效。' });
     else if (pattern) points.push({ tone: pg ? 'good' : pb ? 'bad' : 'info', claim: `命宮格局：${pattern.name}`, because: `${sanfang}${pattern.text ? `；${pattern.text}` : '。'}` });
     // 3. 生年化祿、化忌：福氣和功課
     const lu = S.mutagens.find((m) => m.mutagen === '化祿');
@@ -594,34 +663,34 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
       const same = bare(lu.palace) === bare(ji.palace);
       luji = same ? `${dom(lu.palace)}是最大的福氣，也是最放不下的地方` : `${dom(lu.palace)}是福氣，${dom(ji.palace)}是功課`;
       const cross = [
-        S.weak.includes(lu.palace) ? `不過${pal(lu.palace)}的三方四正偏弱：機會會來，要把握、別揮霍` : '',
-        S.strong.includes(ji.palace) ? `${pal(ji.palace)}的三方四正還算強：壓力大，也做得出成績` : '',
+        S.weak.includes(lu.palace) ? `不過${pal(lu.palace)}的三方四正偏弱：機會會來，要把握、不揮霍` : '',
+        S.strong.includes(ji.palace) ? `${pal(ji.palace)}的三方四正夠強：壓力大，也做得出成績` : '',
       ].filter(Boolean);
       points.push({
         tone: 'info', claim: luji,
-        because: `出生年的天干在四顆星加上「四化」：化祿（好運、順利的記號）落在${pal(lu.palace)}，化忌（卡關、放不下的記號）落在${pal(ji.palace)}${cross.length ? `；${cross.join('；')}` : ''}。化忌不是壞，是「執著」：在那件事上多花心思，往往也最有成就。`,
+        because: `生年四化（出生年的天干讓四顆星起變化）：化祿（好運、順利的記號）落在${pal(lu.palace)}，化忌（卡關、放不下的記號）落在${pal(ji.palace)}${cross.length ? `；${cross.join('；')}` : ''}。${JI_PLAIN}`,
         so: same ? `多投入在${dom(lu.palace)}，同時${jiDo(ji.palace)}` : `多投入在${dom(lu.palace)}；${dom(ji.palace)}方面，${jiDo(ji.palace)}`,
       });
     } else if (ji || natalJi) {
       const j = ji || natalJi;
-      points.push({ tone: 'bad', claim: `${dom(j.palace)}是最要用心的功課`, because: `出生年的化忌（卡關、放不下的記號）落在${pal(j.palace)}。化忌不是壞，是「執著」：在那件事上多花心思，往往也最有成就。`, so: jiDo(j.palace) });
+      points.push({ tone: 'bad', claim: `${dom(j.palace)}是最要用心的功課`, because: `出生年的化忌（卡關、放不下的記號）落在${pal(j.palace)}。${JI_PLAIN}`, so: jiDo(j.palace) });
     } else if (lu) {
       points.push({ tone: 'good', claim: `${dom(lu.palace)}是福氣`, because: `出生年的化祿（好運、順利的記號）落在${pal(lu.palace)}。`, so: `多投入在${dom(lu.palace)}。` });
     }
-    // 4. 強弱宮
+    // 4. 強弱宮：每一宮的三方四正吉星多（強）或煞星多（弱）
     if (S.strong.length) {
       points.push({
         tone: 'info', claim: `強項：${S.strong.slice(0, 3).map(dom).join('、')}`,
-        because: `把 12 宮各自的三方四正吉星、煞星加總，這幾宮的吉星最多${S.weak.length ? `；要多花心力的是${S.weak.slice(0, 3).map(dom).join('、')}` : ''}。`,
-        so: `重要的事多借助強項${S.weak.length ? `；${dom(S.weak[0])}方面多準備、別硬撐` : ''}。`,
+        because: `${S.strong.slice(0, 3).map(pal).join('、')}的三方四正吉星多${S.weak.length ? `；${S.weak.slice(0, 3).map(pal).join('、')}煞星偏多，要多花心力` : ''}。`,
+        so: `重要的事多借助強項${S.weak.length ? `；${dom(S.weak[0])}方面多準備、不硬撐` : ''}。`,
       });
     }
-    // 5. 現在的大限
+    // 5. 現在的大限（歲數是虛歲）
     const now = S.decades.find((d) => d.current);
     if (now) {
       points.push({
         tone: now.tone === 'good' ? 'good' : now.tone === 'bad' ? 'bad' : 'info',
-        claim: `現在這十年（${now.from}–${now.to} 歲）${{ good: '是順的十年', bad: '是辛苦的十年', mid: '是平穩的十年' }[now.tone] || '是平穩的十年'}`,
+        claim: `現在這十年（虛歲 ${now.from}–${now.to} 歲）${{ good: '是順的十年', bad: '是辛苦的十年', mid: '是平穩的十年' }[now.tone] || '是平穩的十年'}`,
         because: `大限（紫微每 10 年走一宮）現在走到${pal(now.palace)}，這一宮的三方四正${TONE_PLAIN[now.tone] || '吉星、煞星差不多'}。`,
         so: `重心放在${now.focus.replace(/。$/, '')}。`,
       });
@@ -629,20 +698,23 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
     // 細節：身宮、化權、化科（重點沒講到的）
     if (S.body) why.push({ tone: 'info', text: S.body.text });
     for (const m of S.mutagens.filter((x) => x.mutagen === '化權' || x.mutagen === '化科')) if (m.text) why.push({ tone: 'info', text: m.text });
-    verdict = `老師看${W}的紫微盤：${firstClause}${luji ? `；${luji}` : ''}。`;
+    const head = stars ? `${W}的命宮${S.ming.borrowed ? '沒有主星，借對宮的' : '坐'}${stars}：` : '';
+    verdict = `${head}${firstClause}${luji ? `；${luji}` : ''}。`;
     badge = S.ming.stars.length ? `命宮${S.ming.stars.join('')}` : null;
   } else {
     if (natalJi && natalJi.palace) {
-      points.push({ tone: 'bad', claim: `${dom(natalJi.palace)}是這一生最要用心的功課`, because: `出生年的天干讓${natalJi.star}化忌（卡關、放不下的記號），落在${pal(natalJi.palace)}。化忌不是壞，是「執著」：在那件事上多花心思，往往也最有成就。`, so: jiDo(natalJi.palace) });
+      points.push({ tone: 'bad', claim: `${dom(natalJi.palace)}是這一生最要用心的功課`, because: `出生年的天干讓${natalJi.star}化忌（卡關、放不下的記號），落在${pal(natalJi.palace)}。${JI_PLAIN}`, so: jiDo(natalJi.palace) });
     }
-    verdict = `老師看${W}的紫微盤：${natalJi && natalJi.palace ? `化忌在${pal(natalJi.palace)}，${dom(natalJi.palace)}是${W}的功課，也是修練場。` : '四化分布平均，沒有特別卡的地方；照命宮主星的個性去發揮就好。'}`;
+    verdict = natalJi && natalJi.palace
+      ? `${W}的生年化忌在${pal(natalJi.palace)}：${dom(natalJi.palace)}是${W}一生的功課，也是修練場。`
+      : `${W}的四化分布平均，沒有特別卡的地方：照命宮主星的個性去發揮。`;
   }
   // 6. 今年的化忌
   if (yearJi && yearJi.palace) {
     const same = natalJi && bare(natalJi.palace) === bare(yearJi.palace);
     points.push({
       tone: 'bad', claim: `${yearLabel}${dom(yearJi.palace)}要多花心力`,
-      because: `${yearLabel}的天干讓${yearJi.star}化忌（卡關的記號），落在${W}的${pal(yearJi.palace)}${same ? '，和出生的化忌同一宮，今年更明顯' : ''}。`,
+      because: `${yearLabel}的流年化忌（卡關的記號）是${yearJi.star}，落在${W}的${pal(yearJi.palace)}${same ? '，和出生的化忌同一宮，今年更明顯' : ''}。`,
       so: jiDo(yearJi.palace),
     });
   }
@@ -667,24 +739,24 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
 const LINE_USE = {
   藝術線: '把創意做成作品：設計、寫作、拍照，讓別人看得到。',
   組織線: '主動接需要規劃的任務（活動、專案、行政），最容易被看見。',
-  權力線: '爭取帶人、帶專案的機會；記得先聽團隊的意見。',
+  權力線: '爭取帶人、帶專案的機會；先聽團隊的意見再拍板。',
   物質線: '訂好存錢和資產的目標，這條線的人最做得到。',
-  感情線: '善用同理心幫人，但別把別人的情緒全扛在自己身上。',
+  感情線: '用同理心幫人，但不要把別人的情緒全扛在自己身上。',
   智慧線: '把分析和規劃的能力用在學習、研究或幫人做決定。',
   事業線: '給自己一個長期目標，分階段完成，這條線的人最撐得住。',
   人緣線: '多參加社團、聚會，貴人常從人脈來。',
 };
 /** 天賦數在九宮格空缺時，每週可以練的小事 */
 const TALENT_PRACTICE = { 1: '主動帶一件小事', 2: '當一次協調的角色', 3: '寫一篇文章或上台分享', 4: '把一件事從頭規劃到完成', 5: '嘗試一個新環境', 6: '照顧身邊的一個人', 7: '安靜讀完一本書', 8: '管一次預算', 9: '當一次志工' };
-/** 流年數：今年具體可以做的事 */
+/** 流年數：今年具體要做的事 */
 const PY_DO = {
-  1: '立一個新目標、主動出擊，換跑道也適合今年。',
+  1: '立一個新目標、主動出擊，換跑道也宜在今年。',
   2: '多和人合作、耐心等時機，感情和夥伴關係多經營。',
   3: '多曝光、多創作，把作品和想法分享出去。',
   4: '踏實工作、整理財務和健康，打好下一階段的基礎。',
-  5: '保持彈性，搬家、轉職、旅行的機會來了可以接。',
+  5: '保持彈性：搬家、轉職、旅行的機會來了就接。',
   6: '多留時間給家人和伴侶，該兌現的承諾今年兌現。',
-  7: '進修、研究、獨處思考，重大決定別衝動。',
+  7: '進修、研究、獨處思考，重大決定不衝動。',
   8: '爭取升遷、加薪，把努力換成實際成果。',
   9: '結束不適合的人事物，為下一個循環騰出空間。',
 };
@@ -706,17 +778,17 @@ export function numerologyMaster({ name = '你', lp, grid, py, meanings, missing
   // 1. 主命數
   points.push({
     tone: 'info', claim: `主命數 ${n}「${meanings[n].title}」：${head[0]}`,
-    because: lp.total === n ? `生日的每個數字加起來是 ${n}（主命數，代表這輩子的主要課題）。` : `生日的每個數字加起來是 ${lp.total}，再加到一位數得到 ${n}（主命數，代表這輩子的主要課題）。`,
+    because: lp.total === n ? `生日的每個數字加起來是 ${n}，就是主命數（代表這輩子的主要課題）。` : `生日的每個數字加起來是 ${lp.total}，再化成個位數得 ${n}，就是主命數（代表這輩子的主要課題）。`,
     // 主命數在九宮格空缺時，功課是「從零練起」（下一點）；一般主命數的功課（例如 6「別把責任都扛在身上」）講的是特質太強，兩個說法相反，不能一起給
     so: !lpMissing && head[1] ? `${head[1].replace(/。$/, '')}。` : undefined,
   });
   // 2. 主命數在九宮格空缺，或出現太多次
   if (lpMissing) {
     const [desc, practice] = missingText[n].split('；');
-    points.push({ tone: 'bad', claim: `主命數 ${n} 的課題要從零練起`, because: `把生日的數字填進 1～9 的九宮格，${n} 一次都沒有出現（空缺數）：${desc.replace(/。$/, '')}，常要花比別人多的力氣，練成了就是${W}的招牌。`, so: `${(practice || '').replace(/。$/, '')}；每天做一件和「${meanings[n].title}」有關的小事，累積一個月再回頭看。` });
+    points.push({ tone: 'bad', claim: `主命數 ${n} 的課題要從零練起`, because: `生日的數字填進 1～9 的九宮格，${n} 一個都沒有，是空缺數（九宮格裡沒出現的數字）：${desc.replace(/。$/, '')}，要花比別人多的力氣，練成了就是${W}的招牌。`, so: `${(practice || '').replace(/。$/, '')}；每天做一件和「${meanings[n].title}」有關的小事，一個月後回頭看。` });
   } else if (lpMany) {
     const [desc, fix] = manyText[n].split('平衡：');
-    points.push({ tone: 'bad', claim: `${n} 的特質太鮮明，要小心過頭`, because: `${n} 在生日數字裡出現 ${grid.counts[n]} 次（3 次以上算太多）：${desc.trim()}`, so: fix || '提醒自己留一點彈性。' });
+    points.push({ tone: 'bad', claim: `${n} 的特質太強，防過頭`, because: `${n} 在生日數字裡出現 ${grid.counts[n]} 次（三次以上就是過旺）：${desc.trim()}`, so: fix || '提醒自己留一點彈性。' });
   }
   // 3. 天賦數：在九宮格也空缺的要刻意練
   const talent = [...new Set(lp.talent)].filter((t) => t >= 1 && meanings[t]);
@@ -725,7 +797,7 @@ export function numerologyMaster({ name = '你', lp, grid, py, meanings, missing
     const titles = talent.map((t) => `「${meanings[t].title}」`).join('和');
     points.push({
       tone: 'good', claim: `天賦是${titles}的能力`,
-      because: `加到一位數之前的兩位數是 ${lp.total}（天賦數），裡面的 ${talent.join('、')} 代表天生比較不費力的能力${gaps.length ? `；不過 ${gaps.join('、')} 沒有出現在${W}的生日數字裡，要刻意練才會出來` : ''}。`,
+      because: `化成個位數之前的兩位數是 ${lp.total}（天賦數），其中的 ${talent.join('、')} 是天生不費力的能力${gaps.length ? `；但 ${gaps.join('、')} 沒有出現在${W}的生日數字裡，要刻意練才出得來` : ''}。`,
       so: gaps.length ? `每週固定練一次（例如${TALENT_PRACTICE[gaps[0]]}），讓天賦從潛力變成本事。` : `多接需要${titles}的事，最容易被看見。`,
     });
   }
@@ -735,15 +807,15 @@ export function numerologyMaster({ name = '你', lp, grid, py, meanings, missing
     const firstClause = L[0].text.split('，')[0];
     points.push({
       tone: 'good', claim: `${L.map((l) => l.name).join('、')}：${firstClause}`,
-      because: `生日的數字在九宮格裡連成一條線（${L.map((l) => `${l.name} ${l.nums.join('-')}`).join('、')}）：三個數字都有，代表那種能力是完整的${L[0].text.slice(firstClause.length).replace(/^，/, '：') || '。'}`,
+      because: `生日的數字在九宮格裡連成一條線（${L.map((l) => `${l.name} ${l.nums.join('-')}`).join('、')}）：三個數字都有，這種能力是完整的${L[0].text.slice(firstClause.length).replace(/^，/, '：') || '。'}`,
       so: LINE_USE[L[0].name] || '把這股能力用在長期的目標上。',
     });
     for (const l of L.slice(1)) boosts.push(`${l.name}（${l.nums.join('-')}）：${l.text}`);
   } else {
-    points.push({ tone: 'info', claim: '特質分散，彈性大', because: '生日的數字在九宮格裡沒有三個連成一條線，不偏向某一種能力。', so: '多嘗試，再挑一個方向深耕。' });
+    points.push({ tone: 'info', claim: '特質分散，彈性大', because: '生日的數字在九宮格裡沒有三個連成一條線，不偏向哪一種能力。', so: '多嘗試，再挑一個方向深耕。' });
   }
   // 5. 今年的流年數
-  if (pyText[py]) points.push({ tone: 'info', claim: `今年是「${beforeColon(pyText[py])}」`, because: `流年數用生日的月、日加上今年的年份，一直加到一位數：今年是 ${py}。`, so: PY_DO[py] });
+  if (pyText[py]) points.push({ tone: 'info', claim: `今年是「${beforeColon(pyText[py])}」`, because: `流年數（生日的月、日加上今年的年份，一路加到個位數）今年是 ${py}。`, so: PY_DO[py] });
   // 細節：事業和感情的傾向、其他空缺和太多的數字
   why.push({ tone: 'info', text: `事業：${detail[n].career}感情：${detail[n].love}` });
   for (const m of grid.missing.filter((x) => x !== n && !gaps.includes(x)).slice(0, 3)) why.push({ tone: 'info', text: `缺 ${m}：${missingText[m]}` });
@@ -751,7 +823,7 @@ export function numerologyMaster({ name = '你', lp, grid, py, meanings, missing
     why.push({ tone: 'bad', text: `${m} 出現 ${grid.counts[m]} 次：${manyText[m].split('平衡：')[0]}` });
     remedies.push({ title: `${m} 太多：怎麼平衡`, steps: [manyText[m].split('平衡：')[1] || manyText[m]] });
   }
-  const verdict = `老師看${W}的生命靈數：主命數 ${n}「${meanings[n].title}」${lpMissing ? '，但它在生日數字裡空缺，課題要從零練起' : lpMany ? `，而且出現 ${grid.counts[n]} 次，要小心過頭` : `——${head[0]}`}。`;
+  const verdict = `${W}是主命數 ${n}「${meanings[n].title}」${lpMissing ? '，但它在生日數字裡空缺，課題要從零練起' : lpMany ? `，${n} 又出現 ${grid.counts[n]} 次，特質太強，防過頭` : `：${head[0]}`}。`;
   return {
     badge: `主命數 ${n}`,
     verdict,
@@ -770,9 +842,9 @@ export function numerologyMaster({ name = '你', lp, grid, py, meanings, missing
 export const FIXED_DATE_FIX = {
   title: '日子改不了怎麼辦？',
   steps: [
-    '挑當天的吉時辦最關鍵的那一步（簽名、出發、開幕、遞件）：到「今日」的吉時表看，避開沖你生肖的時段。',
-    '能拆就拆：先做準備的部分，正式的那一步放到吉時。',
-    '把能控制的事先做好：文件再看一次、行程多留時間、身體睡飽。',
+    '最關鍵的那一步（簽名、出發、開幕、遞件）挑當天的吉時辦：到「今日」的吉時表看，避開沖你生肖的時段。',
+    '能拆就拆：準備的部分先做，正式的那一步放到吉時。',
+    '能控制的事先做好：文件再看一次、行程多留時間、身體睡飽。',
     '民俗做法：出門前拜拜、穿喜用色，給自己一個「我準備好了」的儀式。',
   ],
 };

@@ -10,13 +10,15 @@
 //    （使用者回饋「有把各項指標結合比對嗎？沒有推薦工作、沒有各個工作收入」：上一版推薦只看命理，收入只有高中低）
 // 6. 你的本事能去哪裡：軍警專長在民間對應的工作、轉換管道、用現有技能證照就搆得到的工作
 // 7. 興趣與性格測驗（quiz-card.js）：結果是綜合推薦裡的「興趣相符」「性格相符」兩項，不混進命理投票
-// 8. 工作運：未來 10 年（把「未來三年」「十年大方向」「換跑道時機」合成一條：衝、穩、守）
+// 8. 工作運：未來 30 年（把「未來三年」「十年大方向」「換跑道時機」合成一條：衝、穩、守），標出升官年、要等到哪一年；
+//    前 10 年攤開、後 20 年收起。沒填出生時間：每一年標「幾成的出生時間」是衝、是升官年（birth-variants.js）
 // 上一版的問題（使用者回饋「沒有很完美」）：推薦分三份互相打架、時機講三次、只看命盤不看現實、分數看不懂、只有換或不換。
 
 import { h, fill, scoreBar } from '../ui/dom.js';
 import { cardHead } from '../ui/icons.js';
 import { partsList } from '../ui/widgets.js';
 import { masterCard } from '../ui/master.js';
+import { yearAge, spanAge } from '../core/age.js';
 import { loadProfile } from './profile.js';
 import { jobPicker } from './job-picker.js';
 import { multiPicker } from './multi-picker.js';
@@ -46,13 +48,32 @@ const partsText = (o) => o.parts.map((x) => `${x.label} ${x.value}`).join('・')
 const MARK_TEXT = { stay: '建議衝刺', move: '建議換環境', start: '正式投入', side: '建議轉換', prep: '建議轉換', switch: '建議轉換', try: '建議轉換', pension: '建議轉換' };
 
 export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus = () => {} }) {
-  const [prof, C, { buildLifeline }, { yongShen }] = await Promise.all([
-    loadProfile(ctx, p, input, opts, { mayaTime, withName: false }), import('../core/career.js'), import('../core/lifeline.js'), import('../core/bazi.js')]);
+  // 沒填出生時間（或時辰是推測的）：每個時辰都排一次盤，才講得出「幾成的出生時間」那一年是衝、是升官年
+  const noTime = !input.time || !!input.timeGuess;
+  const [prof, C, { buildLifeline }, { yongShen }, BV] = await Promise.all([
+    loadProfile(ctx, p, input, opts, { mayaTime, withName: false }), import('../core/career.js'), import('../core/lifeline.js'), import('../core/bazi.js'),
+    noTime ? import('../core/birth-variants.js') : null]);
   const r = C.buildCareer({ natal: prof.natal, bazi: prof.bazi, ziwei: prof.ziwei, birth: input.date, bloodType: p.bloodType || '', today: opts.today, lifePathNumber: prof.lifePathNumber });
   const ys = prof.bazi && prof.bazi.ok ? yongShen(prof.bazi) : null;
-  const L = prof.bazi && prof.bazi.ok ? buildLifeline({ bazi: prof.bazi, natal: prof.natal, birth: input.date, today: opts.today, gender: p.gender, mayaCount: opts.mayaCount }) : null;
-  const years = L ? L.years : [];
-  const timeline = C.careerTimeline(years, r.future);
+  // 工作時間軸排 30 年：下一個升官年常常在 10 年外（使用者問「沒有就要等到哪一年」）。
+  // 建議路線、老師總評照舊只看前 10 年（前 10 年和只排 10 年的結果一樣，tests/career-promo.test.js）
+  const L = prof.bazi && prof.bazi.ok ? buildLifeline({ bazi: prof.bazi, natal: prof.natal, birth: input.date, today: opts.today, gender: p.gender, years: 30, mayaCount: opts.mayaCount }) : null;
+  const years = L ? L.years.slice(0, 10) : [];
+  const timeline = C.careerTimeline(L ? L.years : [], r.future);
+  let shares = null;
+  let shareFailed = false;
+  if (BV && timeline.length) {
+    try {
+      const raw = { ...input, time: null };
+      delete raw.timeGuess;
+      const vs = BV.birthVariants(raw, { gender: p.gender || null, sect: opts.sect, today: opts.today, window: p.hourWindow || '' });
+      shares = { ...BV.careerShares(vs, { natal: prof.natal, birth: input.date, today: opts.today, gender: p.gender, years: timeline.length, mayaCount: opts.mayaCount }), window: vs.window };
+    } catch (e) {
+      // 比例算不出來不擋時間軸；卡片上講清楚少了什麼（不默默不見）
+      shareFailed = true;
+    }
+  }
+  const ya = (y) => yearAge(y, input.date.y);
   const age = opts.today.y - input.date.y - (opts.today.m < input.date.m || (opts.today.m === input.date.m && opts.today.d < input.date.d) ? 1 : 0);
   const who = p.self ? '你' : p.name;
 
@@ -60,7 +81,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
   const saved0 = savedOf();
   const state = { ...EMPTY, ...saved0, targets: [...saved0.targets], skills: [...(saved0.skills || [])], certs: [...(saved0.certs || [])] };
   const clean = () => sanitizeCareer(state) || EMPTY;
-  const planNow = () => careerPlan({ ...clean(), ranked: r.ranked, ys, years, name: who, age, quiz: p.quiz || null });
+  const planNow = () => careerPlan({ ...clean(), ranked: r.ranked, ys, years, name: who, age, quiz: p.quiz || null, birthYear: input.date.y });
 
   // ── 1. 你的狀況（選了馬上重算，按鈕才存進名單：名單存檔會讓整頁重畫）
   const select = (label, list, value, onChange) => {
@@ -166,6 +187,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
   const optionsBox = h('div', { class: 'job-options', id: 'job-options' });
   const recBox = h('div', { class: 'job-recs', id: 'job-recs' });
   const timelineList = h('ol', { class: 'career-years' });
+  const laterList = h('ol', { class: 'career-years', start: '11' });
 
   const readyLine = (rd) => {
     const have = [...rd.haveSkills, ...rd.haveCerts];
@@ -330,18 +352,37 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
         : !res.ready.length && !res.civil.some((x) => x.readiness && x.readiness.pct >= 60)
           ? h('p', { class: 'muted', text: '目前選的技能、證照還沒有準備度到 60 的工作：再補幾項你會的（軍中、興趣學的都算），或看想做的工作「可以考的證照」。' }) : null) : null);
 
-    // 時間軸：標出建議路線的年份
-    const mark = res.path && res.path.year;
-    fill(timelineList, timeline.map((y, i) => h('li', { class: `cy cy-${y.mode}` },
+    // 時間軸：標出建議路線的年份（前 10 年攤開、後面收起）
+    fill(timelineList, timeline.slice(0, 10).map((y, i) => yearRow(y, i, res)));
+    fill(laterList, timeline.slice(10).map((y, i) => yearRow(y, i + 10, res)));
+  }
+
+  // 沒填出生時間：這一年有幾成的出生時間是衝、是升官年。主盤是衝或升官年一定寫（就算只有一點點時辰是，也要讓人知道不穩），
+  // 其他年份有一成以上的時辰是才寫
+  const sharePhrase = (x) => (x >= 0.995 ? '每個時辰都' : BV.shareWord(x));
+  const shareText = (y) => {
+    if (!shares) return '';
+    const g = shares.go.get(y.year) || 0;
+    const pr = shares.promo.get(y.year) || 0;
+    const bits = [];
+    if (y.mode === 'go' || g >= 0.05) bits.push(`${sharePhrase(g)}是衝`);
+    if (y.promo || pr >= 0.05) bits.push(`${sharePhrase(pr)}是升官年`);
+    return bits.length ? `出生時間：${bits.join('、')}` : '';
+  };
+  function yearRow(y, i, res) {
+    const st = shareText(y);
+    return h('li', { class: `cy cy-${y.mode}` },
       h('div', { class: 'cy-head' },
-        h('b', { text: String(y.year) }), h('small', { class: 'muted', text: `${y.age} 歲` }),
+        h('b', { text: String(y.year) }), h('small', { class: 'muted', text: `（${y.age} 歲）` }),
         h('span', { class: `badge ${MODE_CLASS[y.mode]}`, text: C.TIMELINE_MODE[y.mode].label }),
-        mark === y.year ? h('span', { class: 'badge good', text: MARK_TEXT[res.path.id] || '建議轉換' }) : null,
+        y.promo ? h('span', { class: 'badge alt cy-promo', text: C.PROMO_KIND[y.promo].label }) : null,
+        res.path && res.path.year === y.year ? h('span', { class: 'badge good', text: MARK_TEXT[res.path.id] || '建議轉換' }) : null,
         h('span', { class: 'cy-focus small', text: y.focus ? `${y.focus}` : y.level })),
+      st ? h('p', { class: 'muted small cy-share', text: st }) : null,
       y.detail && i < 3 ? h('details', { class: 'more' },
         h('summary', { text: '這一年做什麼、小心什麼' }),
         h('ul', { class: 'reasons' }, y.detail.doList.map((t) => h('li', { class: 'tone-good', text: t })), y.detail.watchList.map((t) => h('li', { class: 'tone-bad', text: t }))),
-        h('details', { class: 'more' }, h('summary', { text: '依據' }), partsList(y.detail.points))) : null)));
+        h('details', { class: 'more' }, h('summary', { text: '依據' }), partsList(y.detail.points))) : null);
   }
 
   // ── 3. 適合什麼工作（深入說明）：老師解盤格式，畫在總評下面（refresh 裡 fill(fitBox)，選了現在的工作、最在意的會跟著變）。
@@ -379,24 +420,60 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     });
   }
 
-  // ── 8. 工作運：未來 10 年
+  // ── 8. 工作運：未來 30 年
   const f = r.future;
   const decadeLines = [];
+  // 大運的歲數照八字排法寫虛歲（和八字命盤的大運表一樣）
+  const yunAge = (d) => {
+    const y = prof.bazi && prof.bazi.yun ? prof.bazi.yun.list.find((x) => x.startYear === d.startYear) : null;
+    return y ? `虛歲 ${y.startAge}–${y.endAge} 歲` : '';
+  };
   if (f.dayun && f.dayun.current) {
     const c = f.dayun.current;
-    decadeLines.push(h('li', { class: c.good ? 'tone-good' : 'tone-info' }, h('span', { class: 'sys sys-八字', text: '八字' }), h('span', { text: `現在（${c.startYear}–${c.endYear}）走「${c.shishen}」大運 ${c.ganzhi}：重點是${c.focus}。適合${c.do}；${c.watch}。${c.good ? '天干是你的喜用，這十年整體順。' : ''}` })));
+    const ag = yunAge(c);
+    decadeLines.push(h('li', { class: c.good ? 'tone-good' : 'tone-info' }, h('span', { class: 'sys sys-八字', text: '八字' }), h('span', { text: `現在（${c.startYear}–${c.endYear}${ag ? `，${ag}` : ''}）走「${c.shishen}」大運 ${c.ganzhi}：重點是${c.focus}。適合${c.do}；${c.watch}。${c.good ? '天干是你的喜用，這十年整體順。' : ''}` })));
   }
   if (f.dayun && f.dayun.next) {
     const n = f.dayun.next;
-    decadeLines.push(h('li', { class: n.good ? 'tone-good' : 'tone-info' }, h('span', { class: 'sys sys-八字', text: '八字' }), h('span', { text: `${n.startYear} 年起換「${n.shishen}」大運 ${n.ganzhi}：重點轉為${n.focus}，可以提早準備：${n.do}。` })));
+    const ag = yunAge(n);
+    decadeLines.push(h('li', { class: n.good ? 'tone-good' : 'tone-info' }, h('span', { class: 'sys sys-八字', text: '八字' }), h('span', { text: `${n.startYear} 年${ag ? `（${ag.replace(/–\d+ 歲$/, ' 歲')}）` : ''}起換「${n.shishen}」大運 ${n.ganzhi}：重點轉為${n.focus}，可以提早準備：${n.do}。` })));
   }
   if (f.decade && f.decade.current) decadeLines.push(h('li', { class: 'tone-info' }, h('span', { class: 'sys sys-紫微', text: '紫微' }), h('span', { text: `現在大限（${f.decade.current.ages}）走到「${f.decade.current.palace}」：${f.decade.current.focus}` })));
-  const summary = `${r.natures.map((n) => n.label).join('、')}；${timeline.slice(0, 3).map((y) => `${y.year} ${C.TIMELINE_MODE[y.mode].label}`).join('、')}`;
+
+  // 升官年：近 5 年有就列出來；沒有就講要等到哪一年（使用者的原話：「沒有就要等到哪一年」）
+  const promo = C.promotionOutlook(timeline);
+  const kindYear = (y) => `${ya(y.year)}${y.shishen}年`;
+  const promoHead = !timeline.length ? ''
+    : promo.soon.length ? `近 ${promo.soonYears} 年就有升官年：${promo.soon.map(kindYear).join('、')}。`
+      : promo.waitUntil ? `近 ${promo.soonYears} 年沒有升官年，要等到 ${kindYear(promo.waitUntil)}。`
+        : promo.fallback ? `未來 ${promo.span} 年沒有升官年；要動就挑衝的年份，最近的是 ${ya(promo.fallback.year)}。`
+          : `未來 ${promo.span} 年沒有升官年，也沒有衝的年份：以累積實力、守住位子為主。`;
+  const promoRest = promo.all.filter((y) => !promo.soon.includes(y) && y !== promo.waitUntil);
+  const promoMore = promoRest.length ? `之後的升官年：${promoRest.map(kindYear).join('、')}。` : '';
+  // 沒填出生時間：第一個升官年是哪一年，各占幾成的出生時間
+  const firstLine = (() => {
+    if (!shares || !shares.first.size) return '';
+    const where = shares.window ? '記得的時段裡，' : '';
+    const rows = [...shares.first].sort((a, b) => (a[0] || 1e4) - (b[0] || 1e4));
+    const nameOf = (yr) => (yr ? ya(yr) : `${timeline.length} 年內都沒有的`);
+    if (rows.length === 1 && rows[0][1] >= 0.995) return rows[0][0] ? `${where}每個時辰的第一個升官年都是 ${ya(rows[0][0])}。` : `${where}每個時辰排出來都一樣：${timeline.length} 年內沒有升官年。`;
+    return `${input.timeGuess ? '時辰是推測的' : '沒填出生時間'}，第一個升官年看時辰：${where}${rows.map(([yr, x]) => `${nameOf(yr)}占${BV.shareWord(x)}`).join('、')}。`;
+  })();
+  const summary = `${r.natures.map((n) => n.label).join('、')}；${promoHead || timeline.slice(0, 3).map((y) => `${ya(y.year)}${C.TIMELINE_MODE[y.mode].label}`).join('、')}`;
+  const later = timeline.length > 10 ? timeline.slice(10) : [];
   const timelineCard = h('section', { class: 'card', id: 'job-timeline' },
-    cardHead(h, 'calendar', '工作運：未來 10 年', '衝、穩、守：哪一年做什麼'),
+    cardHead(h, 'calendar', `工作運：未來 ${timeline.length || 30} 年`, '衝、穩、守、升官年：哪一年做什麼'),
+    promoHead ? h('div', { class: 'promo-box', id: 'job-promo' },
+      h('p', { class: 'gold', text: promoHead }),
+      promoMore ? h('p', { class: 'small', text: promoMore }) : null,
+      firstLine ? h('p', { class: 'small', text: firstLine }) : null) : null,
     decadeLines.length ? h('ul', { class: 'reasons' }, decadeLines) : null,
     timeline.length ? timelineList : h('p', { class: 'muted', text: '時間軸需要八字：到「我的」確認生日資料。' }),
-    h('p', { class: 'muted small', text: Object.values(C.TIMELINE_MODE).map((x) => `${x.label}＝${x.text}`).join('；') }),
+    later.length ? h('details', { class: 'more', id: 'job-years-later' },
+      h('summary', { text: `再看後面 ${later.length} 年：${spanAge(later[0].year, later[later.length - 1].year, input.date.y)}` }), laterList) : null,
+    h('p', { class: 'muted small', text: `${Object.values(C.TIMELINE_MODE).map((x) => `${x.label}＝${x.text}`).join('；')}。${Object.values(C.PROMO_KIND).map((x) => `${x.label}＝${x.text}`).join('；')}（只算衝的年份）。` }),
+    shares ? h('p', { class: 'muted small', text: `${input.timeGuess ? '時辰是推測的' : '沒填出生時間'}：${shares.window ? '記得的時段裡' : '一天'}每個時辰各排一次盤（交節氣那天，節氣前後分開排）。「出生時間：九成是衝」＝九成的出生時間排出來，那一年都是衝。` }) : null,
+    shareFailed ? h('p', { class: 'warn', text: '各時辰的比例這次沒算出來；時間軸照常看，重新整理再試一次。' }) : null,
     h('p', { class: 'hint', text: '和「人生時間軸」同一套：流年十神決定那一年工作的重點；順、小順又有升遷或變動的訊號是「衝」，注意、小心是「守」。命理是參考，真正決定方向的，是你願意花時間累積的能力。' }),
     actions(p, 'career', '工作與方向', summary));
 

@@ -4,7 +4,7 @@
 // 分數只是把各系統的提醒加總（見 LIFELINE_NOTE），不是預言。純函式，可在 Node 測試。
 
 import { liunian, shiShen, ganzhiTone, liChunYear, yearGanZhi } from './bazi.js';
-import { yearWarnings, monthWarnings, markCaution } from './warnings.js';
+import { yearWarnings, monthWarnings, markCaution, toneSumOf } from './warnings.js';
 import { focusAreas, taisuiOf } from './warning-focus.js';
 import { bodyLongitude } from './astro.js';
 import { monthChangesBetween, retrogradePeriods, eclipsesBetween } from './timing.js';
@@ -14,7 +14,6 @@ import { yearKin } from './maya-kin.js';
 import { SEAL_TEXT } from './maya-texts.js';
 import { SHISHEN_YEAR, SPOUSE_NOTE, TAISUI_TEXT, RETURN_TEXT } from './lifeline-texts.js';
 
-const TONE_SCORE = { 喜: 1, 平: 0, 忌: -1 };
 // 太歲、伏吟、天剋地沖、沖柱、合日支的分數與去重在 warnings.js（同一個沖只扣一次）
 const DAY_MS = 86400000;
 /** 標籤分兩類：說「為什麼要注意」只挑壓力類，說「為什麼順」只挑助力類（不然會出現「比較順：天王星對分」） */
@@ -45,6 +44,20 @@ function natalSlow(natal) {
   if (!natal) return null;
   const ms = natal.mode === 'timed' ? natal.utcMs : natal.dayStartUtc + DAY_MS / 2;
   return Object.fromEntries(SLOW.map((k) => [k, bodyLongitude(k, ms)]));
+}
+
+// 同一份本命盤重排時間軸時，行星回歸每一年只算一次：沒填出生時間要把一天裡各種可能的盤都排一次（birth-variants.js），
+// 每張盤的行星位置都一樣（慢行星用當天中午）；不快取的話 14 張盤 × 30 年 × 每年 37 次取樣，iPhone 上要好幾秒。
+// WeakMap 綁在 natal 物件上：換人、重新排盤就是新的物件，不會拿到別人的結果，也不會越積越多。
+const RETURNS_CACHE = new WeakMap();
+function returnsCached(natal, slow, year) {
+  let m = RETURNS_CACHE.get(natal);
+  if (!m) {
+    m = new Map();
+    RETURNS_CACHE.set(natal, m);
+  }
+  if (!m.has(year)) m.set(year, returnsIn(year, slow));
+  return m.get(year);
 }
 
 /**
@@ -81,7 +94,7 @@ export function buildLifeline({ bazi = null, natal = null, birth, today, gender 
     const add = (system, tone, text) => events.push({ system, tone, text });
     if (ln) {
       const sy = SHISHEN_YEAR[ln.shishen];
-      const toneSum = ln.tone ? TONE_SCORE[ln.tone.gan] + TONE_SCORE[ln.tone.zhi] : 0;
+      const toneSum = toneSumOf(ln);
       score += toneSum;
       tags.push(`${ln.shishen}年`);
       if (toneSum >= 2) tags.push('干支都喜');
@@ -129,7 +142,7 @@ export function buildLifeline({ bazi = null, natal = null, birth, today, gender 
       add('八字', 'bad', `要注意：${sy.watch}`);
     }
     if (slow) {
-      const r = returnsIn(year, slow);
+      const r = returnsCached(natal, slow, year);
       if (r.saturn) {
         score -= 1;
         tags.push('土星回歸');
@@ -190,7 +203,7 @@ export function monthsAhead({ bazi = null, today, months = 12 }) {
       notes.push({ tone: 'info', text: `${shishen}月：${SHISHEN_YEAR[shishen].core}` });
       const tone = ganzhiTone(bazi, gz);
       if (tone) {
-        const t = TONE_SCORE[tone.gan] + TONE_SCORE[tone.zhi];
+        const t = toneSumOf({ tone });
         score += t;
         if (t !== 0) notes.push({ tone: t > 0 ? 'good' : 'bad', text: t > 0 ? `干支對你是助力（干${tone.gan}・支${tone.zhi}）。` : `干支對你是壓力（干${tone.gan}・支${tone.zhi}）。` });
       }

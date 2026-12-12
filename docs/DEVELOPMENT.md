@@ -80,6 +80,16 @@
 - 命理預警（流年、流月、流日、神煞）：判斷在 `js/core/warnings.js`／`warnings-base.js`，文字在 `warning-texts.js`，
   神煞查表在 `shensha-rules.js`。加新的預警類型：在 warnings 產生一筆（給 id、type、pillar、score），文字加在 warning-texts，
   分數預設 0（只提醒）；要扣分得先問使用者（平衡提醒）。`tests/warnings.test.js` 會掃描禁用字（一定、必有、血光…）。
+- 年份帶實歲：畫面上「哪一年會發生什麼」一律寫 `2030（42 歲）`，用 `js/core/age.js` 的 `yearAge()`／`spanAge()`。
+  歲數用 `bazi.birthYear`（或 `input.date.y`），不要用 `pillarYear`：立春前出生的人會差一歲。大運、紫微大限是虛歲，寫「虛歲 31–40 歲」。
+  只列年份、沒有個人事件的地方（風水的年、奇門）不加；家人只在「要留意的家人」那一行加。
+- 老師卡（`masterCard`）的字照 `docs/specs/teacher-voice.md`：專業（寫依據）、明確（直接斷）、簡單（一句一件事）。
+  禁用語在 `scripts/copy-rules.mjs` 的 `VOICE_RULES`（猜測語、App 腔、解說算法、「老師看你的…：」開場），
+  `tests/helpers/copy-lint.js` 的 `lintMaster()` 與 `npm run qa:copy`（E 類）都會擋。只改講法，不改計算出來的判斷。
+- 沒填出生時間（或時辰是推測的）：`js/core/birth-variants.js` 把出生那天切成八字不同的幾段（13 個時辰含早子、晚子，
+  交節氣那天在節氣交接那一分鐘再切一刀），每段排一張盤、用分鐘數當權重，結果寫成「幾成的出生時間」（`shareWord()`：
+  差不到半個百分點才講「六成」，否則講「近六成」「六成多」，一整組列出來加起來才不會超過十成）。
+  不要只用預設時辰那張盤下結論；它要排十幾張盤，只在工作、人生專題用到時才載入，算不出來要顯示原因、主結果照常給。
 - 「今年要注意」（`warning-focus.js`）：把一年的預警歸納成 7 個生活領域、附做法和依據；預警 → 主題的對照和交叉分析共用這一份。
   文字 `FOCUS` 放在這個檔（用到才載入），不放第一次就下載的 warning-texts.js。刑、害、破、合不列；
   `tests/warning-focus.test.js` 會掃描禁用字。

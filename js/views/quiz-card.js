@@ -100,7 +100,7 @@ export function quizCard({ p, who, ctx, today, pendingCareer = () => null, focus
     const top = RIASEC_ORDER.map((t) => ({ t, n: r.riasec[t] })).sort((a, b) => b.n - a.n);
     fill(body,
       h('p', { class: 'master-verdict' },
-        code ? `興趣代碼 ${code}：${code.split('').map((t) => RIASEC[t].name).join('、')}。` : '六種興趣都不算特別高：可能還在摸索，或對「工作」本身的興趣普通，那就更要看收入、穩定、生活平衡哪個對你重要。',
+        code ? `興趣代碼 ${code}：${code.split('').map((t) => RIASEC[t].name).join('、')}。` : '六種興趣都不算特別高：代表還在摸索，或對「工作」本身的興趣普通，那就更要看收入、穩定、生活平衡哪個對你重要。',
         r.at ? h('small', { class: 'muted', text: `（${r.at} 測）` }) : null),
       h('h3', { text: '職業興趣（何倫六型）' }),
       h('div', { class: 'quiz-bars' }, top.map(({ t, n }) => bar(`${RIASEC[t].name} ${t}`, n))),

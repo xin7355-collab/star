@@ -34,6 +34,10 @@ function shenshaWarnings(period, label, zhi, bazi) {
   }));
 }
 
+const TONE_SCORE = { 喜: 1, 平: 0, 忌: -1 };
+/** 流年干支喜忌加總（喜 +1、平 0、忌 −1，天干地支各算）：人生時間軸和人生專題都用它算預警，兩邊才會一樣 */
+export const toneSumOf = (ln) => (ln && ln.tone ? TONE_SCORE[ln.tone.gan] + TONE_SCORE[ln.tone.zhi] : 0);
+
 /**
  * 流年的預警。
  * @param bazi buildBazi 的結果

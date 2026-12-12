@@ -39,7 +39,8 @@ test('星盤和八字都好 → 斷語是好組合；星盤好、八字容易摩
   assert.equal(good.pair.tone, 'good');
   const great = coupleReading({ astro: astro(88, bands(80, 82, 75, 78)), bazi: good, status: 'couple', names: ['小明', '小華'] });
   assert.ok(['great', 'good'].includes(great.level));
-  assert.match(great.verdict, /^老師看小明和小華這一對：/);
+  assert.match(great.verdict, /^小明和小華(是少見的好組合|合得來)：/);
+  assert.ok(!/^老師看/.test(great.verdict), '斷語直接講兩個人，不用「老師看…：」開場');
 
   const care = baziOf(ME, MOM); // 容易摩擦
   assert.equal(care.pair.tone, 'care');
@@ -64,7 +65,8 @@ test('星盤逐點講：強項（60 分以上的前兩項）附怎麼用、弱�
   assert.equal(r.points[2].so, r.remedies[0].steps[0]); // 做法的第一步；完整三步在化解
   assert.deepEqual(r.remedies.map((x) => x.title), ['化解：長期壓力大', '化解：情緒不同步']);
   for (const x of r.remedies) assert.ok(x.steps.length >= 3);
-  assert.match(r.why[0].text, /^星盤四項分數（滿分 100，60 分以上算強）：情感默契 52、吸引力 78、溝通理解 61、長久穩定 48/);
+  assert.match(r.why[0].text, /^星盤四項（滿分 100，60 分以上算強）：情感默契 52、吸引力 78、溝通理解 61、長久穩定 48/);
+  assert.ok(!/undefined/.test(r.why[0].text), '沒有 basis 的資料不留「依據：undefined」');
 });
 
 test('八字合婚的化解：通關五行（家裡擺什麼、一起做什麼）、生肖六沖的民俗化解（雙方的六合生肖）', () => {

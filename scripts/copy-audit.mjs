@@ -8,6 +8,8 @@
 //   B 結論和依據重複：老師解盤的結論一行，和「依據」裡某一行講的幾乎一樣——結論沒講原因，或依據沒有多講。
 //   C 術語沒白話：結論或依據裡出現命理術語，整張卡都沒有用白話解釋它是什麼（卡片的「看不懂的名詞」算有解釋）。
 //   D 壞掉的字：undefined、null、NaN、[object Object] 出現在畫面上。
+//   E 老師口吻：老師解盤的斷語、重點用了猜測語（可能、或許…）、App 腔（各系統、分數…）、解說算法（看每一年…）
+//     或「老師看你的…：」開場（2026-12-12 使用者：「要像真的算命老師…專業、明確、簡單」；規則在 copy-rules.mjs）。
 //
 // 用法：node scripts/copy-audit.mjs              印出摘要；全部的卡片文字和問題寫到 test-results/copy-audit.json
 //       node scripts/copy-audit.mjs --fail       有任何問題就以失敗結束（給 CI 用）
@@ -16,7 +18,7 @@ import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { hasGloss } from './copy-rules.mjs';
+import { hasGloss, voiceProblems } from './copy-rules.mjs';
 import { termsIn } from '../js/core/glossary.js';
 import { QUESTIONS, scoreQuiz, itemsOf } from '../js/core/quiz.js';
 
@@ -294,6 +296,10 @@ export function analyze(cards) {
     // 和名詞白話用同一套比對（長的先比：「流年命宮」不會再被算成「命宮」沒解釋）
     const terms = termsIn(top).map((t) => t.term).filter((t) => !(c.glossary || []).includes(t) && !hasGloss(c.text, t));
     if (terms.length) push({ kind: 'C', card, text: terms.join('、') });
+    // E：老師口吻（只看老師解盤的斷語和重點；一般說明、按鈕不管）
+    for (const t of [...c.verdict, ...(c.points || []).flatMap((p) => [p.claim, ...p.lines])]) {
+      for (const v of voiceProblems(t)) push({ kind: 'E', card, text: `${v.label}「${v.hit}」：${t.slice(0, 60)}` });
+    }
     // D：壞掉的字
     const broken = c.text.match(/.{0,12}(undefined|NaN|\[object Object\]|(?<![a-zA-Z])null(?![a-zA-Z])).{0,12}/);
     if (broken) push({ kind: 'D', card, text: broken[0] });
@@ -307,8 +313,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   mkdirSync(OUT, { recursive: true });
   writeFileSync(`${OUT}/copy-audit.json`, JSON.stringify({ cards: shots, issues, errors }, null, 1));
   const by = (k) => issues.filter((x) => x.kind === k);
-  console.log(`文案稽核：${shots.length} 張卡；唸標題 ${by('A').length}、結論和依據重複 ${by('B').length}、術語沒白話 ${by('C').length} 張卡、壞掉的字 ${by('D').length}`);
+  console.log(`文案稽核：${shots.length} 張卡；唸標題 ${by('A').length}、結論和依據重複 ${by('B').length}、術語沒白話 ${by('C').length} 張卡、壞掉的字 ${by('D').length}、老師口吻 ${by('E').length}`);
   if (errors.length) console.log(`頁面錯誤 ${errors.length} 個：${errors.slice(0, 3).join('；')}`);
-  for (const k of ['D', 'A', 'B', 'C']) for (const x of by(k).slice(0, 400)) console.log(`${k}　${x.card}\n　　${x.text}`);
+  for (const k of ['D', 'A', 'B', 'C', 'E']) for (const x of by(k).slice(0, 400)) console.log(`${k}　${x.card}\n　　${x.text}`);
   if (process.argv.includes('--fail') && (issues.length || errors.length)) process.exit(1);
 }

@@ -12,6 +12,8 @@
 // - 換跑道的時機看人生時間軸（lifeline.js）：變動的訊號（傷官、七殺、偏印、食神、偏財年，沖月支，交大運，
 //   生命靈數 1 的新循環）落在順的年份最好；注意、小心的年份不建議裸辭。
 // 文字不寫宿命、恐嚇、打包票的字（tests/wording.test.js）。
+// 老師卡（careerMaster）和會進到老師卡的句子（careerPlan 的提醒、路線步驟）照 docs/specs/teacher-voice.md：
+// 直接下斷語、不用猜測語和 App 腔；年份帶實歲「2027（37 歲）」，歲數只用 birthYear（國曆出生年），不知道就只寫年份。
 
 import { SOC_NAMES, SOC_TREE, SOC_EDITION, MINOR, UNIT, SOC_OF, ALIASES, COMMON_ALIASES } from './occupations.js';
 import { WAGE_ROWS, WAGE_FOR, NO_WAGE, WAGE_SOURCE, STALL_STATS, STALL_SOURCE } from './wages.js';
@@ -19,6 +21,7 @@ import { interestFit, personalityFit, eiOf, hollandCode, RIASEC } from './quiz.j
 import {
   norm, readinessOf, aiEaseOf, MIL_CIVIL, pensionOf, SERVICE_OF, asksService, RANKS,
 } from './work-profile.js';
+import { ageAt, yearAge } from './age.js';
 
 export { SOC_TREE, SOC_EDITION, WAGE_SOURCE, STALL_SOURCE };
 
@@ -662,7 +665,7 @@ function planOf(dist, { from, to, bridge, tenure }) {
     return [
       '門檻低，可以直接應徵，或先用兼職、打工試做一兩個月。',
       '先確認體力、工時和收入能不能接受；簽約前看清楚有沒有保勞保、健保。',
-      dist !== 'start' && long ? `你在「${from.name}」累積很久，換過去經驗用不太上、收入可能變少；如果只是想喘口氣，也可以考慮同行換一個比較輕鬆的位子。` : '做順了再學一門技術或考證照，收入和穩定度會往上走。',
+      dist !== 'start' && long ? `你在「${from.name}」累積很久，換過去經驗用不太上、收入要有變少的準備；只是想喘口氣的話，同行換一個輕鬆的位子也行。` : '做順了再學一門技術或考證照，收入和穩定度會往上走。',
     ];
   }
   if (dist === 'start') {
@@ -695,6 +698,9 @@ function planOf(dist, { from, to, bridge, tenure }) {
 // 換跑道的時機：變動的訊號落在順的年份最好
 const CHANGE_TAGS = ['傷官年', '七殺年', '偏印年', '食神年', '偏財年', '沖月支', '交大運', '新循環', '木星回歸'];
 const LEVEL_RANK = { 順: 4, 小順: 3, 平: 2, 注意: 1, 小心: 0 };
+// 年份帶實歲（docs/specs/teacher-voice.md）：知道出生年寫「2027（37 歲）」，不知道照舊寫「2027 年」，不猜歲數
+const yearOf = (y, by) => (ageAt(y, by) === null ? `${y} 年` : yearAge(y, by));
+const yearsOf = (list, by) => list.map((y) => yearOf(y, by)).join('、');
 
 /**
  * 未來 10 年哪幾年適合換跑道、哪幾年最要小心。
@@ -718,13 +724,16 @@ export function changeTiming(years = []) {
 
 /**
  * 目前的工作 vs 想做的工作：適合程度、差多遠、橋接工作、步驟、AI 影響、時機，以及想法裡可以修正的地方。
- * @param {{current?:string, tenure?:string, targets?:string[], ranked:object[], ys?:object|null, years?:object[], name?:string}} o
- *   current、targets 是工作代碼；years 是人生時間軸的 10 年（buildLifeline）
+ * @param {{current?:string, tenure?:string, targets?:string[], ranked:object[], ys?:object|null, years?:object[], name?:string, age?:number|null, birthYear?:number|null}} o
+ *   current、targets 是工作代碼；years 是人生時間軸的 10 年（buildLifeline）；
+ *   birthYear：國曆出生年（畫面傳 bazi.birthYear），提醒和路線步驟裡的年份照它帶實歲「2027（37 歲）」，沒給就只寫「2027 年」。
+ *   age（今天的實歲）只拿來判斷招募年齡、養成期，不拿來回推出生年：今年生日還沒過的人用「今年 − age」會差一歲。
  */
 export function careerPlan({
-  current = '', tenure = '', priority = '', runway = '', targets = [], ranked = [], ys = null, years = [], name = '你', age = null,
+  current = '', tenure = '', priority = '', runway = '', targets = [], ranked = [], ys = null, years = [], name = '你', age = null, birthYear = null,
   mode = '', service = '', rank = '', svcYears = '', edu = '', major = '', skills = [], certs = [], study = '', when = '', quiz = null,
 }) {
+  const by = Number.isInteger(birthYear) ? birthYear : null;
   const W = name && name !== '你' ? name : '你';
   const base = jobOf(current);
   // 軍職看階級：軍官本來就在主管、專業人員那一層，士兵轉專業人員才是跳兩級
@@ -738,7 +747,7 @@ export function careerPlan({
   const filled = skills.length > 0 || certs.length > 0 || !!edu || !!major;
   const svc = service || SERVICE_OF(from);
   // 只有軍警公職才算月退（換成一般工作後殘留的年資不能拿來算）
-  const pension = from && asksService(from) ? pensionOf({ service: svc, years: svcYears, thisYear: thisYear ? thisYear.year : null }) : null;
+  const pension = from && asksService(from) ? pensionOf({ service: svc, years: svcYears, thisYear: thisYear ? thisYear.year : null, birthYear: by }) : null;
   const pr = PRIORITIES.find((x) => x.value === priority) || null;
   const curOverall = from && !from.status ? overallOf(from, { fit: curFit, quiz, priority: pr }) : null;
   const items = targets.map(jobOf).filter((x) => x && !x.status).map((to) => {
@@ -783,7 +792,7 @@ export function careerPlan({
     if (k === 0 && it.delta !== null && it.delta >= 1.5 && it.fit.level !== '要多花力氣' && !late) {
       notes.push({ tone: 'good', text: `「${it.job.name}」比現在的「${from.name}」更適合你，方向是對的；重點是照步驟轉，不要一次賭上全部。` });
     } else if (it.delta !== null && it.delta <= -1.5) {
-      notes.push({ tone: 'bad', text: `「${it.job.name}」沒有比你現在的「${from.name}」更適合你。如果想換是因為累、薪水或主管，先考慮換公司、換部門，不一定要換行。` });
+      notes.push({ tone: 'bad', text: `「${it.job.name}」沒有比你現在的「${from.name}」更適合你：想換若是因為累、薪水或主管，先換公司、換部門，不必換行。` });
     } else if (it.fit.level === '要多花力氣') {
       notes.push({ tone: 'info', text: `「${it.job.name}」對你要多花力氣：不是不能做，是要比別人花更多時間補能力。真的很想做，就從小規模試起。` });
     }
@@ -800,7 +809,7 @@ export function careerPlan({
   if (items.length >= 2) {
     const groups = new Set(items.map((x) => x.job.group));
     const shared = items.every((x) => x.job.natures.some((k) => items[0].job.natures.includes(k)));
-    if (groups.size === items.length && !shared) notes.push({ tone: 'info', text: '你選的幾個方向差很多：先挑最適合的那一個（排在最上面）試 3 個月，不要同時準備好幾條路。' });
+    if (groups.size === items.length && !shared) notes.push({ tone: 'info', text: '你選的幾個方向差很多：先挑最適合的那一個試 3 個月，不要同時準備好幾條路。' });
   }
   if (curFit && curFit.level === '很適合' && items.some((x) => x.fit.level === '很適合')) {
     const elsewhere = from.group === 'military' || from.group === 'public' ? '換單位或申請調職' : '換公司';
@@ -813,13 +822,14 @@ export function careerPlan({
   const waitPension = pension && pension.id === 'wait' && pension.toGo <= 8;
   if (thisYear && !waitPension && LEVEL_RANK[thisYear.level] <= 1 && items.some((x) => x.distance === 'far' || x.distance === 'mid')) {
     const next = timing.soon && timing.soon.year !== thisYear.year ? timing.soon : null;
-    notes.push({ tone: 'info', text: `今年（${thisYear.year}）是「${thisYear.level}」的年份，不建議裸辭；今年先準備（上課、做作品、存錢）${next ? `，${next.year} 年再轉比較順` : ''}。` });
+    const now = by === null ? `今年（${thisYear.year}）` : `今年 ${yearAge(thisYear.year, by)}`;
+    notes.push({ tone: 'info', text: `${now}流年「${thisYear.level}」，不建議裸辭：今年先上課、做作品、存錢${next ? `，${yearOf(next.year, by)}再轉` : ''}。` });
   }
 
   // 準備度、AI 降低的門檻、作息、學習時間、想換的時間（有填才講）
   const best0 = items[0] || null;
   if (best0 && best0.readiness && best0.readiness.pct >= 70) {
-    notes.push({ tone: 'good', text: `「${best0.job.name}」你已經準備了不少（準備度 ${best0.readiness.pct}）：不一定要等準備完美，可以先投履歷試試市場反應。` });
+    notes.push({ tone: 'good', text: `「${best0.job.name}」你已經準備了不少（準備度 ${best0.readiness.pct}）：不必等準備完美，先投履歷試市場反應。` });
   }
   const officialSide = from && (from.group === 'military' || from.group === 'public' || svc === 'mil' || svc === 'police' || svc === 'civil');
   for (const it of items) {
@@ -834,17 +844,17 @@ export function careerPlan({
     notes.push({ tone: 'bad', text: '公務、軍事資料不要放進外部 AI 工具：練習時用自己的題目或公開資料，單位內要用 AI 先問清楚資安規定。' });
   }
   if (study === 'lt3' && items.some((x) => x.distance === 'far')) {
-    notes.push({ tone: 'info', text: '你每週能學新東西的時間不到 3 小時：跨很大的轉換可能要 2～3 年，先挑相近或準備度高的方向。' });
+    notes.push({ tone: 'info', text: '你每週能學新東西的時間不到 3 小時：跨很大的轉換要抓 2～3 年，先挑相近或準備度高的方向。' });
   }
   if (when === 'soon' && best0 && best0.readiness && best0.readiness.pct < 40) {
-    notes.push({ tone: 'bad', text: `你想半年內換，但「${best0.job.name}」的準備度還低（${best0.readiness.pct}）：先看下面「用你現在的本事就搆得到的工作」，或把時間拉長到一年以上。` });
+    notes.push({ tone: 'bad', text: `你想半年內換，但「${best0.job.name}」的準備度還低（${best0.readiness.pct}）：先挑「用你現在的本事就搆得到的工作」，或把時間拉長到一年以上。` });
   }
 
   // 測驗：興趣對不上、E／I 和工作型態差很多，直接講（做了測驗才有）
   const ei = eiOf(quiz);
   for (const it of items) {
     const interest = it.overall.parts.find((x) => x.key === 'interest');
-    if (interest && interest.value <= 35) notes.push({ tone: 'info', text: `興趣測驗：「${it.job.name}」偏「${interest.detail}」，你這幾型的分數不高（${interest.value}）：做得來，但可能不容易有成就感，先用副業或短期課程試試看。` });
+    if (interest && interest.value <= 35) notes.push({ tone: 'info', text: `興趣測驗：「${it.job.name}」偏「${interest.detail}」，你對這幾型的興趣偏低（${interest.value}）：做得來，但成就感來得慢，先用副業或短期課程試。` });
     else if (interest && interest.value >= 75) notes.push({ tone: 'good', text: `興趣測驗：「${it.job.name}」偏「${interest.detail}」，正是你喜歡的類型（${interest.value}）。` });
     const people = it.job.natures.some((k) => ['public', 'sales', 'care'].includes(k));
     const focus = !people && it.job.natures.some((k) => ['research', 'expert'].includes(k));
@@ -862,8 +872,12 @@ export function careerPlan({
     }
   }
 
-  // 年資和月退最影響換不換（軍職差幾年滿 20 年），放第一條
-  if (pension) notes.unshift({ tone: pension.tone, text: pension.text });
+  // 年資和月退最影響換不換（軍職差幾年滿 20 年），放第一條。
+  // 差幾年的那一句在這裡重寫：work-profile 的原句年份沒帶歲數、用了「可能」，這一句會進老師卡的「補充或修正你的想法」
+  if (pension) {
+    const waitText = () => `${pension.year ? `${yearOf(pension.year, by)}服滿 20 年（還要 ${pension.toGo} 年）` : `再 ${pension.toGo} 年服滿 20 年`}才能請領月退俸；現在離開只能依規定領一次退伍金，兩者差多少依官階、年資而定，先請人事單位試算再決定。`;
+    notes.unshift({ tone: pension.tone, text: pension.id === 'wait' ? waitText() : pension.text });
+  }
 
   // 綜合推薦：全部工作依綜合分數排（不含現在的、已選的），每一個附上轉過去差多遠、為什麼推薦
   const recommend = recommendJobs({ ranked, ys, quiz, prof, priority: pr, exclude: [current, ...targets], age, service: svc, n: 10 })
@@ -871,7 +885,7 @@ export function careerPlan({
   // 「適合什麼工作（深入說明）」照天賦分組挑具體工作用：同一把尺、多拿一些，不排除現在的工作（你現在的工作適合也要講）
   // 深入說明照天賦分組挑具體工作用：多拿一些（反正每個工作都已經算過分數），每一型才挑得到 3 個
   const pool = recommendJobs({ ranked, ys, quiz, prof, priority: pr, exclude: [], age, service: svc, n: 120 });
-  const path = choosePath({ from, curFit, curOverall, items, priority: pr, runway, timing, years, pension, when });
+  const path = choosePath({ from, curFit, curOverall, items, priority: pr, runway, timing, years, pension, when, birthYear: by });
   // 軍警專長在民間對應的工作；用你現在的本事（技能、證照、科系）就搆得到的工作
   const score = (x) => ({ job: x, fit: jobFit(x, { ranked, ys }), readiness: readinessOf(x, prof) });
   const byReady = (a, b) => (b.readiness ? b.readiness.pct : 0) - (a.readiness ? a.readiness.pct : 0) || b.fit.score - a.fit.score;
@@ -884,7 +898,9 @@ export function careerPlan({
     : [];
   const code = hollandCode(quiz);
   const quizInfo = quiz ? { code, names: code.split('').map((t) => RIASEC[t].name), ei } : null;
-  return { from, curFit, curOverall, tenure, priority: pr && pr.value ? pr : null, runway, items, notes, timing, recommend, pool, path, name: W, pension, civil, ready, filled, service: svc, quiz: quizInfo };
+  // years 只留年份、運勢、標記：老師總評講時機時要知道路線那一年的流年（不一定在 timing.best 裡）
+  return { from, curFit, curOverall, tenure, priority: pr && pr.value ? pr : null, runway, items, notes, timing, recommend, pool, path, name: W, pension, civil, ready, filled, service: svc, quiz: quizInfo,
+    birthYear: by, years: years.map((y) => ({ year: y.year, level: y.level, tags: y.tags })) };
 }
 
 const LOW_TRAIT = {
@@ -906,13 +922,14 @@ const goYearOf = (years) => {
  * 留下往上走／先換環境不換行／副業先行／準備好再換／全力轉換／先試做（基層工作門檻低）／撐到月退再轉（軍職快滿 20 年）／從頭開始。
  * 依適合度（加上你最在意的那一項）決定要不要換；依收入能撐多久決定怎麼換；依人生時間軸決定哪一年做。
  */
-function choosePath({ from, curFit, curOverall = null, items, priority, runway, timing, years, pension = null, when: pref = '' }) {
+function choosePath({ from, curFit, curOverall = null, items, priority, runway, timing, years, pension = null, when: pref = '', birthYear = null }) {
   const thisYear = years[0] ? years[0].year : null;
   const soon = timing.soon && timing.soon.year !== thisYear ? timing.soon.year : null;
   // 想半年內換、今年又不是「小心」的年份：就排今年
   const now = pref === 'soon' && years[0] && LEVEL_RANK[years[0].level] >= 1 ? thisYear : null;
   const when = now || soon || (thisYear !== null ? thisYear + 1 : null);
-  const at = (y, text) => (y !== null && y !== undefined ? `${y} 年：${text}` : text);
+  // 步驟的年份帶實歲：「2027（37 歲）：…」；不知道出生年是「2027 年：…」
+  const at = (y, text) => (y !== null && y !== undefined ? `${yearOf(y, birthYear)}：${text}` : text);
   const attr = priority && priority.attr;
   // 選哪一個目標用綜合分數（含準備度：準備度 80 和 10 的現實上差很多）；
   // 值不值得換用不含準備度的分數和現在的工作比（兩邊同一把尺）
@@ -922,7 +939,7 @@ function choosePath({ from, curFit, curOverall = null, items, priority, runway, 
   }
   if (!from || from.status) {
     const best = items.length ? [...items].sort(byOverall)[0] : null;
-    if (!best) return { id: 'explore', label: '先找方向', title: '先從推薦的職位挑一個試', target: null, year: null, steps: ['看下面「綜合推薦」，挑一兩個加到想做的工作。', '每個方向用 3 個月的課程、實習或兼職試看看，再決定要不要投入。'] };
+    if (!best) return { id: 'explore', label: '先找方向', title: '先從推薦的職位挑一個試', target: null, year: null, steps: ['從「綜合推薦」挑一兩個，加到想做的工作。', '每個方向用 3 個月的課程、實習或兼職試做，再決定要不要投入。'] };
     return { id: 'start', label: '從頭開始', title: `從「${best.job.name}」開始`, target: best.job, year: when,
       steps: [at(thisYear, `用實習、兼職或短期課程試「${best.job.name}」，確定喜歡再投入。`), ...best.plan.slice(1), at(when, '正式投入，給自己一年站穩。')] };
   }
@@ -930,8 +947,8 @@ function choosePath({ from, curFit, curOverall = null, items, priority, runway, 
   const goYear = goYearOf(years);
   if (!sorted.length) {
     const steps = [`把你最強的工作性質用進現在的工作：多接你擅長的那一類任務，讓主管看到。`];
-    if (curFit && curFit.level === '要多花力氣') steps.push('現在的工作對你比較吃力：先在公司內找更適合的部門或專案；也可以看下面「綜合推薦」。');
-    steps.push(goYear ? at(goYear, '衝的年份，爭取升遷、加薪或更好的位子。') : '每年檢查一次：能力、收入、成就感有沒有在進步。');
+    if (curFit && curFit.level === '要多花力氣') steps.push('現在的工作對你比較吃力：先在公司內找更適合的部門或專案，也可以從「綜合推薦」找方向。');
+    steps.push(goYear ? at(goYear, '衝的年份，爭取升遷、加薪或更好的位子。') : '每年檢查一次：能力、收入、成就感是不是在進步。');
     if (from.ai === 2) steps.push('你的工作例行的部分容易被 AI 自動化：今年開始學會用 AI 做事，往需要判斷、溝通的內容靠。');
     return { id: 'stay', label: '留下往上走', title: `留在「${from.name}」，往上走`, target: null, year: goYear, steps };
   }
@@ -951,7 +968,9 @@ function choosePath({ from, curFit, curOverall = null, items, priority, runway, 
   const best = worth[0];
   // 軍職再 8 年內滿 20 年：先準備、滿 20 年再轉（月退和一次退伍金差距大；careerPlan 的 waitPension 同一個條件）
   if (pension && pension.id === 'wait' && pension.toGo <= 8) {
-    return { id: 'pension', label: '撐到月退再轉', title: `留在現職到 ${pension.year} 年，先把「${best.job.name}」準備好`, target: best.job, year: pension.year,
+    // 標題會變成老師卡的結論「建議路線：…」（40 字內）：年份帶歲數後變長，用短的講法
+    const until = pension.year ? `撐到 ${yearOf(pension.year, birthYear)}領月退` : '撐到服滿 20 年領月退';
+    return { id: 'pension', label: '撐到月退再轉', title: `${until}，先備好「${best.job.name}」`, target: best.job, year: pension.year,
       steps: [at(thisYear, `下班時間準備「${best.job.name}」：${best.job.skills}；能考的證照先考。`), '退輔會有職業訓練補助、報考國家考試的補習補助（以當年規定為準），能用就用。', at(pension.year, '服滿 20 年後轉換：有月退墊底，新工作從基層做起也不怕。')] };
   }
   if (best.distance === 'easy') {
@@ -963,7 +982,7 @@ function choosePath({ from, curFit, curOverall = null, items, priority, runway, 
   const risky = attr && best.job[attr] === 1;
   if (runway === 'none' || (risky && runway !== 'year')) {
     return { id: 'side', label: '副業先行', title: `留著現職，「${best.job.name}」先當副業`, target: best.job, year: when,
-      steps: [at(thisYear, `下班時間上課、做「${best.job.name}」的小專案，3 個月內做出能拿給人看的作品。`), bridge, at(when, '副業每個月有穩定收入（大約現在收入的三成）再談轉換。')].filter(Boolean) };
+      steps: [at(thisYear, `下班時間上課、做「${best.job.name}」的小專案，3 個月內做出能拿給人看的作品。`), bridge, at(when, '副業每個月有穩定收入（約現在收入的三成）再談轉換。')].filter(Boolean) };
   }
   if (runway === 'year') {
     return { id: 'switch', label: '全力轉換', title: `全力轉到「${best.job.name}」`, target: best.job, year: when,
@@ -980,36 +999,52 @@ function pathReason(plan) {
   const it = t ? plan.items.find((x) => x.job.id === t.id) : null;
   const from = plan.from;
   const pen = plan.pension;
+  const by = plan.birthYear ?? null;
   switch (p.id) {
     case 'stay': return `你沒有選想做的工作${from && plan.curOverall ? `，現在的「${from.name}」綜合 ${plan.curOverall.score}` : ''}：與其換跑道，不如在現在的位置把強項用出來、往上走。`;
-    case 'move': return `你選的工作綜合分數都沒有比現在的「${from.name}」高出 5 分以上：想換的原因可能是主管、薪水或工時，不一定是這一行${pen && pen.id === 'wait' ? `；而且再 ${pen.toGo} 年就能領月退` : ''}。`;
-    case 'pension': return `再 ${pen.toGo} 年（${pen.year} 年）服滿 20 年就能領月退，月退和一次退伍金差很多：先準備、滿 20 年再轉最划算。`;
+    case 'move': return `你選的工作，綜合都沒有比現在的「${from.name}」高出 5 分以上：想換若是為了主管、薪水或工時，換環境就能解決，不必換行${pen && pen.id === 'wait' ? `；而且再 ${pen.toGo} 年就能領月退` : ''}。`;
+    case 'pension': return `${pen.year ? `${yearOf(pen.year, by)}服滿 20 年（還要 ${pen.toGo} 年）` : `再 ${pen.toGo} 年服滿 20 年`}就能領月退，月退和一次退伍金差很多：先準備、滿 20 年再轉最划算。`;
     case 'side': return plan.runway === 'none' ? '你填了收入不能變少：直接轉換的空窗期風險太大，先用副業累積經驗和收入。'
       : `你最在意「${plan.priority ? plan.priority.label : '穩定'}」，但「${t.name}」在這一項偏低：除非存款撐得了一年，先當副業最保險。`;
     case 'switch': return `存款撐得了一年，而且「${t.name}」比現在的工作更適合你：可以全心投入學習、一次轉過去。`;
     case 'try': return `「${t.name}」入門門檻比較低：先兼職試做，確認體力、工時和收入都能接受，再正式轉換。`;
     // 沒填技能、證照時算不出準備度（readiness 是 null）：只講方向
     case 'prep': return `「${t.name}」比現在的工作更適合你${it && it.readiness ? `，但準備度只有 ${it.readiness.pct}` : '，但還沒準備好'}：先補能力、做作品、存生活費，準備好再換。`;
-    case 'start': return `你還沒有正式的工作可以比：「${t.name}」是你選的方向裡綜合分數最高的，先用實習、兼職或短期課程試。`;
+    case 'start': return `你還沒有正式的工作可以比：「${t.name}」是你選的方向裡綜合最高的，先用實習、兼職或短期課程試。`;
     case 'explore': return '還沒選想做的工作，也沒有現在的工作可以比：先從「綜合推薦」挑一兩個方向試。';
     default: return '依你填的現況、最在意的事、能撐多久和人生時間軸排出來的。';
   }
 }
 
-/**
- * 老師總評（工作）：斷語一句話（建議路線和時機）；重點逐點講天賦、測驗、現況、路線、時機，每一點附原因和做法；
- * 細節（每個選項的比較、怎麼入行、十年工作運）在畫面上其他卡片，這裡不重複。
- * 使用者回饋（2026-11-29）：以前斷語是「命理看天賦偏…測驗看…現在的…建議…」一長串標籤，原因要到下面才看得到。
- * @param plan careerPlan 的結果；natures：buildCareer 的 natures（最強的工作性質，含優勢與地雷、哪幾個系統投的票）
- */
+// 推薦工作的行業五行有沒有對上喜用（jobFit 的「五行：」那一句）
 const ys0 = (s) => {
   const line = s.fit.why.find((t) => t.startsWith('五行：') && t.includes('是你的喜用'));
   const m = line && line.match(/「([^」]+)」是你的喜用/);
   return m ? m[1] : '';
 };
 
-export function careerMaster(plan, natures = []) {
+// 時機那一點講流年的訊號：術語第一次出現就接白話（docs/specs/teacher-voice.md）。斷語太擠，只寫名稱
+const SIGNAL_TEXT = {
+  傷官年: '傷官年（主改變、表現）', 七殺年: '七殺年（主挑戰、突破）', 偏印年: '偏印年（主轉型、專精）', 食神年: '食神年（主才華被看見）',
+  偏財年: '偏財年（主機會、副業）', 正官年: '正官年（主升遷、名分）', 正財年: '正財年（主加薪、穩定收入）', 沖月支: '沖月支（工作、環境變動）',
+  交大運: '交大運（換下一個十年運）', 新循環: '生命靈數新循環（九年一輪的第一年）', 木星回歸: '木星回歸（12 年一次的擴張期）',
+};
+const SIGNAL_NAME = { 新循環: '生命靈數新循環' };
+// 路線那一年做什麼：留下是衝刺、還沒工作是起步，其他都是轉換
+const ACT = { stay: '衝', start: '起步', explore: '起步' };
+
+/**
+ * 老師總評（工作）：斷語一句話（天賦、建議路線、哪一年動）；重點逐點講天賦、測驗、現況、路線、時機，每一點附原因和做法；
+ * 細節（每個選項的比較、怎麼入行、十年工作運）在畫面上其他卡片，這裡不重複。
+ * 使用者回饋（2026-11-29）：以前斷語是「命理看天賦偏…測驗看…現在的…建議…」一長串標籤，原因要到下面才看得到。
+ * 2026-12-12 改成命理老師的口吻：不用「老師看…：」開場、不講分數怎麼算；年份帶實歲。
+ * @param plan careerPlan 的結果；natures：buildCareer 的 natures（最強的工作性質，含優勢與地雷、哪幾個依據指向這一型）
+ * @param birthYear 國曆出生年；預設用 plan.birthYear。路線步驟、提醒的年份在 careerPlan 就寫好了，所以畫面要把出生年傳給 careerPlan
+ */
+export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? null) {
   const W = plan.name;
+  const by = Number.isInteger(birthYear) ? birthYear : null;
+  const yr = (y) => yearOf(y, by);
   const top = natures[0] || null;
   const q = plan.quiz;
   const rec = plan.recommend && plan.recommend[0];
@@ -1018,17 +1053,35 @@ export function careerMaster(plan, natures = []) {
   const why = plan.notes.slice(0, 5);
   const remedies = [];
   const boosts = [];
-  const time = path && path.year ? (path.id === 'stay' ? `${path.year} 年是衝的年份。` : `${path.year} 年是比較好的時機。`) : '';
+  // 時機：路線排的那一年（沒有路線就用十年裡最好的一年）。那一年的流年從 plan.years 找（路線的年份不一定在 timing.best 裡）
+  const tYear = path && path.year ? path.year : plan.timing.best[0] ? plan.timing.best[0].year : null;
+  const stay = !!path && path.id === 'stay';
+  const lineOf = tYear ? (plan.years || []).find((x) => x.year === tYear) : null;
+  const bestOf = tYear ? plan.timing.best.find((x) => x.year === tYear) : null;
+  // 留下往上走看升遷的訊號（正官、正財也算），換跑道只看變動的訊號（和 changeTiming 同一組）
+  const signals = lineOf ? (lineOf.tags || []).filter((t) => (stay ? GO_TAGS : CHANGE_TAGS).includes(t)) : bestOf ? bestOf.signals : [];
+  const level = lineOf ? lineOf.level : bestOf ? bestOf.level : null;
+  const act = path ? ACT[path.id] || '轉換' : '轉換';
+  // 想半年內換、今年又是「注意」時，路線會排在流年不好的年份：只說是動的時機，不說「好時機」（原因那一句寫先找好下一份）
+  const timeWord = stay ? '是衝的年份' : `是${act}的${level && LEVEL_RANK[level] < 2 ? '' : '好'}時機`;
   // 推薦不只一個（使用者回饋：「轉行工作不要只有一個」）：綜合推薦的前 3 個（已經是不同類別）
   const recs = (plan.recommend || []).slice(0, 3);
   const others = recs.slice(1).map((s) => `「${s.job.name}」`).join('');
+  // 斷語一句話（90 字內）：天賦＋建議路線＋哪一年動；太長先拿掉天賦、再拿掉流年的訊號
+  const fit90 = (list) => list.find((v) => v.length <= 90) || list[list.length - 1];
   let verdict;
-  if (!plan.from && !plan.items.length) verdict = `老師看${W}的工作：${rec ? `綜合各項指標最推薦「${rec.job.name}」；` : ''}先在上面填你的狀況（現在的工作、最在意的事、想做的工作），老師再幫你比、幫你排時間。`;
-  else if (path) verdict = `老師看${W}的工作——建議：${path.title}。${time}`;
-  else if (rec) {
-    const long = `老師看${W}的工作：綜合各項指標，最推薦「${rec.job.name}」，另外${others}也可以比。`;
-    verdict = others && long.length <= 90 ? long : `老師看${W}的工作：綜合各項指標，最推薦「${rec.job.name}」。`;
-  } else verdict = `老師看${W}的工作：先在上面選想做的工作，老師再幫你比。`;
+  if (!plan.from && !plan.items.length) {
+    const lead = [top ? `${W}天賦屬${top.label}` : '', rec ? `${top ? '' : W}最合「${rec.job.name}」` : ''].filter(Boolean).join('，');
+    verdict = `${lead ? `${lead}；` : ''}先填「${W}的狀況」（現在的工作、最在意的事、想做的工作），老師再幫你比、排時間。`;
+  } else if (path) {
+    const sig = signals.length ? `逢${SIGNAL_NAME[signals[0]] || signals[0]}，` : '';
+    // 撐到月退的年份已經寫在路線裡；沒有年份（先找方向）不講時機
+    const when = (withSig) => (path.year && path.id !== 'pension' ? `；${yr(path.year)}${withSig ? sig : ''}${timeWord}` : '');
+    const make = (talent, withSig) => `${talent && top ? `${W}天賦屬${top.label}，宜` : `${W}宜`}${path.title}${when(withSig)}。`;
+    verdict = fit90([make(true, true), make(false, true), make(false, false)]);
+  } else if (rec) {
+    verdict = fit90([`${W}最合「${rec.job.name}」${others ? `，${others}也可以比` : ''}。`, `${W}最合「${rec.job.name}」。`]);
+  } else verdict = `${W}先選想做的工作，老師再幫你比。`;
 
   const points = [];
   if (top) {
@@ -1043,23 +1096,23 @@ export function careerMaster(plan, natures = []) {
     points.push({
       tone: 'info',
       claim: q.code ? `測驗：興趣偏「${q.names.join('、')}」` : '測驗：興趣沒有特別偏哪一型',
-      because: q.code ? `興趣代碼 ${q.code} 是你分數最高的類型；${q.ei.label}。興趣對的工作做得久，也比較有成就感。` : `六種興趣的分數都差不多；${q.ei.label}。`,
-      so: '下面「你的選項比一比」看每個工作的「興趣相符」。',
+      because: q.code ? `興趣代碼 ${q.code} 是你最強的類型；${q.ei.label}。興趣對的工作做得久，成就感也高。` : `六種興趣都差不多強；${q.ei.label}。`,
+      so: '到「你的選項比一比」看每個工作的「興趣相符」。',
     });
   }
   if (plan.from && !plan.from.status && plan.curOverall) {
     points.push({
       tone: plan.curFit && plan.curFit.level === '要多花力氣' ? 'bad' : 'info',
       claim: `現在的「${plan.from.name}」：綜合 ${plan.curOverall.score}`,
-      because: `綜合分數由這幾項算出來：${plan.curOverall.parts.map((x) => `${x.label} ${x.value}`).join('、')}${plan.curFit ? `；命理看是「${plan.curFit.level}」` : ''}。`,
-      so: plan.items.length ? '和想做的工作並排比，看下面「你的選項比一比」。' : '想換的話，先在上面選想做的工作，老師幫你並排比。',
+      because: `綜合看${plan.curOverall.parts.map((x) => `${x.label} ${x.value}`).join('、')}${plan.curFit ? `；命理上屬「${plan.curFit.level}」` : ''}。`,
+      so: plan.items.length ? '到「你的選項比一比」和想做的工作並排比。' : '想換的話，先選想做的工作，老師幫你並排比。',
     });
   }
   if (path) {
     points.push({ tone: path.id === 'stay' || path.id === 'switch' ? 'good' : 'info', claim: `建議路線：${path.title}`, because: pathReason(plan), so: path.steps[0] });
     remedies.push({ title: `建議路線：${path.title}`, steps: path.steps });
   }
-  // 轉行可以考慮的方向：前 3 個各一句原因（工作性質對上哪一型、行業五行是不是喜用、綜合分數）
+  // 轉行可以考慮的方向：前 3 個各一句原因（工作性質對上哪一型、行業五行是不是喜用、綜合）
   if (recs.length) {
     const why1 = (s) => {
       const bits = [];
@@ -1071,22 +1124,30 @@ export function careerMaster(plan, natures = []) {
     points.push({
       tone: 'good',
       claim: recs.length > 1 ? `轉行可以考慮的 ${recs.length} 個方向` : '轉行可以考慮的方向',
-      because: `${recs.map(why1).join('；')}。命理${q ? '、測驗' : ''}和收入、穩定、AI 影響一起算，而且是不同類別的工作，不會全是同一種。`,
-      so: '下面「綜合推薦」每一個都寫了為什麼和收入；有興趣的按「加到想做的工作」，老師幫你並排比、排時間。',
+      because: `${recs.map(why1).join('；')}。除了命理${q ? '和測驗' : ''}，收入、穩定、AI 影響也一起比過，而且分屬不同類別。`,
+      so: '到「綜合推薦」看每一個的原因和收入；有興趣就按「加到想做的工作」，老師幫你並排比、排時間。',
     });
   }
-  // 時機：路線排的那一年（沒有路線就用十年裡最好的一年）；這幾年先別裸辭的提醒放在做法裡
-  const tYear = path && path.year ? path.year : plan.timing.best[0] ? plan.timing.best[0].year : null;
   if (tYear) {
-    const y = plan.timing.best.find((x) => x.year === tYear);
-    const noQuit = plan.timing.avoid.length && path && ['prep', 'switch', 'side'].includes(path.id);
-    points.push({
-      tone: 'good',
-      claim: path && path.id === 'stay' ? `${tYear} 年是衝的年份` : `${tYear} 年是比較好的時機`,
-      because: y ? `人生時間軸上，${tYear} 年是「${y.level}」，有${y.signals.join('、')}的訊號：適合轉換、升遷、開新局。` : `人生時間軸上，${tYear} 年是最近比較順、適合動的年份。`,
-      // 要小心的年份可能在推薦的年份之後：先講該排在哪一年，再講哪幾年別裸辭，順序才不會倒過來
-      so: noQuit ? `正式離職排在 ${tYear} 年；${plan.timing.avoid.join('、')} 年是要小心的年份，那幾年先別裸辭，可以準備、上課、做副業。` : '面試、簽約、遞辭呈的日子，用「時運 → 擇日」挑順的。',
-    });
+    const lv = level ? LEVEL_RANK[level] : null;
+    const said = signals.map((t) => SIGNAL_TEXT[t] || t).join('、');
+    let because;
+    if (path && path.id === 'pension') {
+      because = `${yr(tYear)}服滿 20 年，有月退墊底再轉最划算${level ? `；那一年流年「${level}」` : ''}。`;
+    } else if (level) {
+      // 流年好（小順以上，或平但有變動的訊號）才說宜動；平而沒有訊號照計畫；注意、小心的年份要先找好下一份
+      const advice = lv >= 3 || (lv === 2 && signals.length) ? (stay ? '宜爭取升遷、加薪' : `宜${act}、開新局`)
+        : lv === 2 ? '運勢平穩，宜照計畫動' : '動之前先找好下一份，不要裸辭';
+      because = `${yr(tYear)}流年「${level}」${said ? `，逢${said}` : ''}：${advice}。`;
+    } else because = `${yr(tYear)}是近年最順、最適合動的一年。`;
+    // 「小心」的年份可能在推薦的年份之後：先講排在哪一年，再講哪幾年別裸辭，順序才不會倒過來
+    const avoid = plan.timing.avoid;
+    const noQuit = avoid.length && path && ['prep', 'switch', 'side'].includes(path.id);
+    const rest = avoid.filter((y) => y !== tYear);
+    let so = '面試、簽約、遞辭呈的日子，用「時運 → 擇日」挑順的。';
+    if (noQuit && avoid.includes(tYear)) so = `${yr(tYear)}流年「小心」：先找好下一份再遞辭呈${rest.length ? `，${yearsOf(rest, by)}也一樣` : ''}，不要裸辭。`;
+    else if (noQuit) so = `正式離職排在 ${yr(tYear)}；${yearsOf(avoid, by)}流年「小心」，${avoid.length > 1 ? '那幾年' : '那一年'}先別裸辭，只做準備、上課、副業。`;
+    points.push({ tone: 'good', claim: `${yr(tYear)}${timeWord}`, because, so });
   }
   return {
     badge: path ? path.label : null,

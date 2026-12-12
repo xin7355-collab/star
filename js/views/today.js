@@ -123,7 +123,7 @@ export function mountToday(root, ctx) {
   }
 
   function masterOfDay(data, MS) {
-    const m = MS.dailyMaster(data.daily, { name: data.person.self ? '你' : data.person.name, lucky: data.lucky, hours: data.hours });
+    const m = MS.dailyMaster(data.daily, { name: data.person.self ? '你' : data.person.name, lucky: data.lucky, hours: data.hours, dayGz: data.alm.ganzhi.day });
     return masterCard({
       title: '老師怎麼看今天',
       sub: '今天哪裡順、哪裡卡，卡的地方怎麼化解',

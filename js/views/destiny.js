@@ -16,6 +16,7 @@ import { masterCard } from '../ui/master.js';
 import { jumpNav } from '../ui/jump-nav.js';
 import { scrollToSection } from '../ui/scroll-to.js';
 import { GUESS_BY } from '../core/hour-windows.js';
+import { yearAge, spanAge } from '../core/age.js';
 import { baziMaster, ziweiMaster, yearMaster, numerologyMaster } from '../core/master-texts.js';
 import { MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS } from '../core/schools.js';
 import { failureText, STALE_TEXT } from '../ui/stale-module.js';
@@ -454,6 +455,7 @@ export function mountDestiny(root, ctx) {
       dayun: curYun ? { ganzhi: curYun.ganzhi, tone: ganzhiTone(b, curYun.ganzhi) } : null,
       dm: b.dayMaster, image: DAYMASTER[b.dayMaster.gan].text.split('：')[0].replace(`${b.dayMaster.gan}${b.dayMaster.wx}`, ''),
       dom, geju: g, nextYun: nextYun ? { ganzhi: nextYun.ganzhi, startYear: nextYun.startYear, tone: ganzhiTone(b, nextYun.ganzhi) } : null, year: opts.today.y,
+      birthYear: b.birthYear,
     }) : null;
     const cols = b.pillars;
     const cell = (fn) => cols.map((c) => h('td', {}, c ? fn(c) : '—'));
@@ -654,15 +656,17 @@ export function mountDestiny(root, ctx) {
     // 注意的年份只講壓力的原因、順的年份只講助力的原因（依重要程度排）；都沒有就講那一年的十神
     const why = (y, keys) => keys.filter((t) => y.tags.includes(t)).slice(0, 2).join('、') || y.tags[0] || y.level;
     const M = monthsAhead({ bazi: b, today: opts.today });
+    // 年份都帶實歲（使用者：「年份會發生的事情，都括弧幾歲」）；歲數用國曆出生年（1 月出生的人八字年柱是前一年）
+    const ya = (y) => yearAge(y, input.date.y);
     const timeline = h('section', { class: 'card feature' },
-      cardHead(h, 'calendar', `${p.name}的人生時間軸`, `未來 10 年（${L.years[0].year}～${L.years[L.years.length - 1].year}）每年的重點`),
+      cardHead(h, 'calendar', `${p.name}的人生時間軸`, `未來 10 年（${spanAge(L.years[0].year, L.years[L.years.length - 1].year, input.date.y)}）每年的重點`),
       // 要注意的年份順便講最要注意哪一方面（最多兩項），不用點開就知道要防什麼
-      h('p', {}, h('b', { text: '最需要注意：' }), h('span', { text: L.watch.length ? L.watch.map((y) => `${y.year}（${why(y, WARN_TAGS)}${y.focus.length ? `；${y.focus.slice(0, 2).map((a) => a.label).join('、')}` : ''}）`).join('、') : '未來 10 年沒有特別需要小心的年份。' })),
-      L.good.length ? h('p', {}, h('b', { text: '比較順：' }), h('span', { text: L.good.map((y) => `${y.year}（${why(y, GOOD_TAGS)}）`).join('、') })) : null,
+      h('p', {}, h('b', { text: '最需要注意：' }), h('span', { text: L.watch.length ? `${L.watch.map((y) => `${ya(y.year)}${why(y, WARN_TAGS)}${y.focus.length ? `，留意${y.focus.slice(0, 2).map((a) => a.label).join('、')}` : ''}`).join('；')}。` : '未來 10 年沒有特別需要小心的年份。' })),
+      L.good.length ? h('p', {}, h('b', { text: '比較順：' }), h('span', { text: `${L.good.map((y) => `${ya(y.year)}${why(y, GOOD_TAGS)}`).join('；')}。` })) : null,
       h('p', { class: 'muted small', text: '點年份看那一年可能遇到的事（工作、財務、感情）和建議。' }),
       h('div', { class: 'lifeline' }, L.years.map((y) => h('details', { class: 'ly' },
         h('summary', {},
-          h('span', { class: 'ly-year' }, h('b', { text: String(y.year) }), h('small', { class: 'muted', text: `${y.age} 歲` })),
+          h('span', { class: 'ly-year' }, h('b', { text: String(y.year) }), h('small', { class: 'muted', text: `（${y.age} 歲）` })),
           h('span', { class: `ly-bar ${LV[y.level]}`, style: { '--w': `${barPct(y.score)}%` }, 'aria-hidden': 'true' }),
           h('span', { class: `ly-level ${LV[y.level]}`, text: y.level }),
           h('span', { class: 'ly-tags muted small', text: y.tags.slice(0, 4).join('・') })),
@@ -692,7 +696,7 @@ export function mountDestiny(root, ctx) {
       'section',
       { class: 'card', id: 'life-liunian' },
       h('h2', { text: `${p.name}的八字流年細節（近 5 年）` }),
-      current ? h('p', {}, h('b', { text: `目前大運：${current.ganzhi}（${current.shishen}）` }), h('span', { class: 'muted', text: ` ${current.startYear}–${current.endYear}` })) : h('p', { class: 'hint', text: b.yun ? '' : '在「我的」幫這個人選性別，就能顯示大運。' }),
+      current ? h('p', {}, h('b', { text: `目前大運：${current.ganzhi}（${current.shishen}）` }), h('span', { class: 'muted', text: ` ${current.startYear}–${current.endYear}（虛歲 ${current.startAge}–${current.endAge} 歲）` })) : h('p', { class: 'hint', text: b.yun ? '' : '在「我的」幫這個人選性別，就能顯示大運。' }),
       h(
         'ol',
         { class: 'liunian' },
@@ -700,7 +704,7 @@ export function mountDestiny(root, ctx) {
           'li',
           {},
           h('details', { open: i === 0 },
-            h('summary', { class: 'ln-head' }, h('b', { text: `${ln.year} ${ln.ganzhi}（${ln.animal}）年` }), h('span', { class: 'badge', text: ln.shishen }), ln.tone ? h('span', { class: 'badge alt', text: `干${ln.tone.gan}・支${ln.tone.zhi}` }) : null, ln.taisui.map((t) => h('span', { class: 'badge danger', text: t })), ln.triggers.map((t) => h('span', { class: 'badge danger', text: t.type }))),
+            h('summary', { class: 'ln-head' }, h('b', { text: `${ya(ln.year)}${ln.ganzhi}（${ln.animal}）年` }), h('span', { class: 'badge', text: ln.shishen }), ln.tone ? h('span', { class: 'badge alt', text: `干${ln.tone.gan}・支${ln.tone.zhi}` }) : null, ln.taisui.map((t) => h('span', { class: 'badge danger', text: t })), ln.triggers.map((t) => h('span', { class: 'badge danger', text: t.type }))),
             ln.tone ? h('p', { class: toneCls(ln.tone), text: `天干${ln.tone.ganWx}、地支${ln.tone.zhiWx}，對你：${ln.tone.text}` }) : null,
             h('p', { text: ln.shishenText }),
             ln.triggers.length ? h('ul', { class: 'reasons' }, ln.triggers.map((t) => h('li', { class: 'tone-bad', text: t.text }))) : null,
@@ -745,8 +749,9 @@ export function mountDestiny(root, ctx) {
       level: L.years[0].level,
       goodYears: L.good.map((y) => y.year),
       hardMonths: M.filter((m) => m.level === '小心').map((m) => `${m.start.m}/${m.start.d}～${m.end.m}/${m.end.d}`),
+      birthYear: b.birthYear,
     });
-    return [timeline, masterOf(ym, { title: `老師怎麼看 ${L.years[0].year} 年`, sub: '今年哪裡要小心、怎麼化解、哪幾年可以衝' }), monthsCard, yearCard, taiSuiCard];
+    return [timeline, masterOf(ym, { title: `老師怎麼看 ${yearAge(L.years[0].year, input.date.y, ' 年')}`, sub: '今年哪裡要小心、怎麼化解、哪幾年可以衝' }), monthsCard, yearCard, taiSuiCard];
   }
 
   // ── 紫微命盤
@@ -923,6 +928,7 @@ export function mountDestiny(root, ctx) {
     const zm = ziweiMaster({
       name: p.self ? '你' : p.name, natalJi: jiOf(S.mutagens), yearJi: S.year ? jiOf(S.year.mutagens) : null, year: opts.today.y,
       summary: S, mingTone: sanFang(z, z.palaces.find((q) => q.name === '命宮')).tone, pattern: pats[0] || null,
+      birthYear: input.date.y,
     });
     // 命宮格局放在命盤後面自己一張（12/8 介面盤點：在命盤卡最底下，命盤卡 3.2 屏、「跳到」找不到）
     const patternCard = h('section', { class: 'card', id: 'ziwei-pattern' },
@@ -1349,7 +1355,7 @@ export function mountDestiny(root, ctx) {
         h('li', { class: 'tone-info', text: `事業：${LIFEPATH_DETAIL[lp.number].career}` }),
         h('li', { class: 'tone-info', text: `感情：${LIFEPATH_DETAIL[lp.number].love}` }),
         lp.talent.length ? h('li', { class: 'tone-good', text: `天賦數 ${lp.total}（${lp.talent.map((n) => `${n} ${MEANINGS[n].title}`).join('、')}）：生日加總的兩位數，代表天生帶來、比較不費力的能力。` }) : null,
-        h('li', { class: 'tone-info', text: `${year} 年的流年數是 ${py}：${PERSONAL_YEAR[py]}` })),
+        h('li', { class: 'tone-info', text: `${yearAge(year, input.date.y, ' 年')}的流年數是 ${py}：${PERSONAL_YEAR[py]}` })),
       h('h3', { text: '九宮格' }),
       playWhenVisible(h('div', { class: 'nine-wrap' }, lines,
         h('div', { class: 'nine-grid', role: 'img', 'aria-label': `九宮格：有 ${LAYOUT.filter((n) => g.counts[n]).join('、')}；空缺 ${g.missing.join('、') || '沒有'}` },
@@ -1478,7 +1484,7 @@ export function mountDestiny(root, ctx) {
     // 時辰是用測驗推出來的：上升、紫微命宮照測驗挑的，不能再拿來和測驗互相證明
     const circular = !!(input.timeGuess && input.timeGuess.by.includes('quiz'));
     // 老師解盤：只採用兩個以上系統一致的說法；有測驗就用測驗當裁判（使用者回饋「綜合解讀只是各別加起來」）
-    const syn = SY.synthesize(r, { quiz: p.quiz || null, name: who, year: opts.today.y, circular });
+    const syn = SY.synthesize(r, { quiz: p.quiz || null, name: who, year: opts.today.y, circular, birthYear: input.date.y });
     const areas = r.areas.map((a) => h(
       'details',
       { class: 'area' },
@@ -1492,13 +1498,13 @@ export function mountDestiny(root, ctx) {
     ));
     const master = masterCard({
       title: `${p.name}的老師解盤`,
-      sub: `${syn.systems.length} 個系統合起來看，只採用說法一致的`,
+      sub: `${syn.systems.length} 家合參，只取兩家以上同斷的`,
       badge: syn.badge,
       lead: edgeNote ? [h('p', { class: 'warn', text: edgeNote })] : [],
       verdict: syn.verdict,
       points: syn.points,
       why: syn.why,
-      whyTitle: '今年只有一個系統提到的事',
+      whyTitle: '今年只有一家提到的事',
       remedies: syn.remedies,
       remedyTitle: '要注意的地方',
       boosts: syn.boosts,
@@ -1513,13 +1519,13 @@ export function mountDestiny(root, ctx) {
         syn.notes.map((t) => h('p', { class: 'hint', text: t })),
         syn.conflicts.length ? [h('h3', { text: '說法不一致的地方' }), h('ul', { class: 'reasons syn-conflicts' }, syn.conflicts.map((t) => h('li', { class: 'tone-info', text: t }))),
           p.quiz ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small ghost', text: '看測驗哪幾題不一樣', onclick: () => document.getElementById('tc-diff')?.scrollIntoView({ block: 'start' }) })) : null] : null,
-        syn.singles.length ? h('details', { class: 'more', id: 'syn-singles' }, h('summary', { text: `只有一個系統提到的（${syn.singles.length} 項，沒寫進結論）` }),
+        syn.singles.length ? h('details', { class: 'more', id: 'syn-singles' }, h('summary', { text: `只有一家提到的（${syn.singles.length} 項，沒寫進結論）` }),
           h('ul', { class: 'plain small' }, syn.singles.map((x) => h('li', {}, h('b', { text: `${x.label}：` }), h('span', { text: x.text }))))) : null,
         !p.quiz ? h('div', { class: 'actions' }, h('span', { class: 'muted small', text: '做了興趣與性格測驗，這裡會用測驗當裁判：命盤說你有、測驗說不像的，不寫成你的特質。' }), h('button', { type: 'button', class: 'btn small ghost', text: '去做測驗', onclick: () => switchTool('career', 'quiz-card') })) : null,
         h('details', { class: 'more', id: 'syn-how' }, h('summary', { text: '老師解盤怎麼整合的' }),
           h('ul', { class: 'plain small' },
             h('li', { text: `參與的系統：${syn.systems.join('、')}。每個系統依你的盤面說你有哪些特質、今年哪些事順、哪些要小心。` }),
-            h('li', { text: '兩個以上系統一致的才寫進結論；只有一個系統說的放在「只有一個系統提到」。血型性格是流行文化，算半個系統。' }),
+            h('li', { text: '兩家以上同斷的才寫進結論；只有一家說的放在「只有一家提到的」。血型性格是流行文化，算半家。' }),
             h('li', { text: '做了測驗的話，測驗當裁判：命盤說你有、測驗說不像的特質不寫成你的特質，列在「說法不一致」。' }),
             h('li', { text: '方向相反的說法（求穩和求變、理性和感性）照實講，不硬湊成一句。各系統的對照方式是本 App 整理的，命理僅供參考。' }))),
       ],

@@ -289,7 +289,7 @@ test('喜用神：可能是化氣、從格、專旺時並列另一派的喜用�
   assert.deepEqual([cong.special.kind, cong.special.name, cong.special.alt.primary], ['從格', '從財格', '金']);
   const zhuan = yongShen(fakeBazi(['甲辰', '丙寅', '乙卯', '癸未'])); // 乙木寅月、寅卯辰成方、無金
   assert.deepEqual([zhuan.special.kind, zhuan.special.alt.primary, zhuan.special.alt.secondary], ['專旺', '木', '火']);
-  assert.match(zhuan.reasons.join(''), /專旺格.*兩種看法都列出來/);
+  assert.match(zhuan.reasons.join(''), /專旺格.*兩派說法並列/);
   // 一般盤不標特殊格局
   assert.equal(yongShen(fakeBazi(['甲寅', '丙寅', '甲寅', '丙寅'])).special, null); // 比劫多但沒成方局：寅寅寅寅不成寅卯辰
 });

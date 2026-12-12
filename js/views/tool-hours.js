@@ -7,6 +7,7 @@
 
 import { h, fill } from '../ui/dom.js';
 import { cardHead } from '../ui/icons.js';
+import { yearAge } from '../core/age.js';
 
 const isoDate = (t) => `${t.y}-${String(t.m).padStart(2, '0')}-${String(t.d).padStart(2, '0')}`;
 const METER_TONE = { strong: 'tone-good', weak: 'tone-info', none: 'tone-bad' };
@@ -128,7 +129,7 @@ export async function drawHours(p, guessedInput, opts, { ctx, focus = () => {}, 
       h('details', { class: 'more', id: `guess-why-${r.id}` }, h('summary', { text: '看依據' }),
         h('ul', { class: 'plain small' },
           r.quiz ? r.quiz.lines.map((l) => h('li', { text: `${l.source}說你「${l.label}」：${TC.VERDICT[l.verdict].label}（${l.detail}）` })) : null,
-          r.events ? r.events.lines.map((l) => h('li', { text: `${l.year} ${l.label}：${l.hits.length ? l.hits.join('、') : '沒有對上'}` })) : null)),
+          r.events ? r.events.lines.map((l) => h('li', { text: `${yearAge(l.year, birthY)}${l.label}：${l.hits.length ? l.hits.join('、') : '沒有對上'}` })) : null)),
       !known && !adopted ? h('button', { type: 'button', class: 'btn small', text: `用${r.name}時當推測時辰`, onclick: () => adopt(r) }) : null);
   };
 
@@ -165,7 +166,7 @@ export async function drawHours(p, guessedInput, opts, { ctx, focus = () => {}, 
     h('p', { class: 'small', text: `填確定的年份就好（西元 ${birthY}～${todayY}）：結婚、生小孩、換工作、搬家、重病開刀、家中長輩離世…越多越準，至少 3 件。只存在這支手機。` }),
     !table ? h('p', { class: 'warn', text: '人生大事要用紫微的流年比對：先到「我的」選性別。' }) : null,
     events.length ? h('ul', { class: 'plain event-list' }, events.map((e, i) => h('li', {},
-      h('span', { text: `${e.year}　${eventLabel(e.type)}` }),
+      h('span', { text: `${yearAge(e.year, birthY)}　${eventLabel(e.type)}` }),
       h('button', { type: 'button', class: 'btn small ghost', text: '刪除', 'aria-label': `刪除 ${e.year} ${eventLabel(e.type)}`, onclick: () => saveP({ lifeEvents: events.filter((_, k) => k !== i) }, '已刪除') })))) : null,
     h('div', { class: 'event-add' }, typeSel, yearIn, h('button', { type: 'button', class: 'btn small', text: '加入', onclick: addEvent })),
     results,

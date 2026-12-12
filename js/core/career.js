@@ -142,8 +142,9 @@ export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bl
   const natures = consensus.length ? consensus : ranked.slice(0, 2);
 
   const ys = yongShen(bazi);
+  // reason 是「適合什麼工作（深入說明）」老師卡的原因：照老師口吻先講命理依據（日主強弱、喜用、忌神），術語接白話
   const industries = ys
-    ? { primary: ys.primary, secondary: ys.secondary, list: [...INDUSTRY[ys.primary], ...INDUSTRY[ys.secondary].slice(0, 3)], reason: `喜用五行是「${ys.primary}」，其次「${ys.secondary}」（${ys.strength}）：這兩類行業比較順，「${ys.avoid.join('、')}」類行業不是不能做，是要花比較多力氣。` }
+    ? { primary: ys.primary, secondary: ys.secondary, list: [...INDUSTRY[ys.primary], ...INDUSTRY[ys.secondary].slice(0, 3)], reason: `你日主${ys.strength}，喜用神（對你有利的五行）取${ys.primary}、次取${ys.secondary}：屬${ys.primary}、${ys.secondary}的行業做來順手；${ys.avoid.join('、')}是忌神，那類行業做得來，但要多花力氣。` }
     : null;
 
   // 新興產業（AI、半導體、資安、綠能、長照……）：工作性質票數＋喜用五行；AI 時代的建議看票數最多的工作性質
@@ -230,7 +231,8 @@ export function careerTimeline(lifeYears = [], future = null) {
   const detail = new Map(((future && future.years) || []).map((y) => [y.year, y]));
   return lifeYears.map((y) => {
     const ssTag = y.tags.find((t) => t.endsWith('年') && SHISHEN_CAREER[t.slice(0, -1)]);
-    const sc = ssTag ? SHISHEN_CAREER[ssTag.slice(0, -1)] : null;
+    const shishen = ssTag ? ssTag.slice(0, -1) : '';
+    const sc = shishen ? SHISHEN_CAREER[shishen] : null;
     const go = (y.level === '順' || y.level === '小順') && y.tags.some((t) => GO_TAGS.includes(t));
     const hold = y.level === '注意' || y.level === '小心';
     return {
@@ -238,6 +240,10 @@ export function careerTimeline(lifeYears = [], future = null) {
       age: y.age,
       level: y.level,
       mode: go ? 'go' : hold ? 'hold' : 'steady',
+      shishen,
+      // 升官年：衝的年份裡，流年是正官（官星：升遷、名分）或七殺（扛下更重的責任才升）。
+      // 不是衝的正官年不算：官星來了但干支是忌神或壓力疊在一起，傳統說「官來壓身」，升了也辛苦
+      promo: go ? PROMO_OF[shishen] || null : null,
       focus: sc ? sc.focus : '',
       do: sc ? sc.do : '',
       watch: sc ? sc.watch : '',
@@ -250,3 +256,33 @@ export const TIMELINE_MODE = {
   steady: { label: '穩', text: '照計畫走，累積實力' },
   hold: { label: '守', text: '先準備、進修、存錢，不要裸辭' },
 };
+const PROMO_OF = { 正官: 'rank', 七殺: 'duty' };
+/** 升官年的兩種：正官＝升遷、名分到位；七殺＝職位跟著更重的責任來 */
+export const PROMO_KIND = {
+  rank: { label: '升官', text: '正官年：官星到位，主升遷、名分' },
+  duty: { label: '扛責升', text: '七殺年：權責加重，扛得住就升' },
+};
+
+/**
+ * 升官年要等到哪一年（使用者問「升官運在哪一年，沒有就要等到哪一年」）。
+ * 近 soon 年（含今年）有升官年就列出來；沒有就給第一個升官年；整條時間軸都沒有，回報沒有，
+ * 並給第一個「衝」的年份當退而求其次（衝也包含加薪、轉換）。
+ * @param timeline careerTimeline 的結果（建議 30 年）
+ * @returns {{all:object[], soon:object[], first:object|null, waitUntil:object|null, fallback:object|null, span:number, soonYears:number}}
+ */
+export function promotionOutlook(timeline = [], { soon = 5 } = {}) {
+  const all = timeline.filter((y) => y.promo);
+  const head = timeline.slice(0, soon);
+  const near = all.filter((y) => head.includes(y));
+  const first = all[0] || null;
+  return {
+    all,
+    soon: near,
+    first,
+    // 近幾年沒有，才需要「等到哪一年」
+    waitUntil: near.length ? null : first,
+    fallback: first ? null : timeline.find((y) => y.mode === 'go') || null,
+    span: timeline.length,
+    soonYears: Math.min(soon, timeline.length),
+  };
+}
