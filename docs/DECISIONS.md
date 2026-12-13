@@ -3910,6 +3910,7 @@ npm 上的現成套件（iching-kit、yarrow-divination、各種梅花易數 MCP
 - `npm run check`：單元測試 841 個全過（底線 812）；覆蓋率 行 99.39%、分支 93.99%、函式 98.67%；首次載入 359.3KB（預算 360KB），沒放寬任何底線。
 - 文案稽核：498 張卡（多了掌紋 16 張），五類都是 0。
 - E2E（模擬 iPhone）：Chromium 106 個全過；WebKit 105 個過、1 個略過（「真的模型」那一個：Linux 版 WebKit 沒有 WebGL，本來就只在 Chromium 跑）。
+- 版面稽核（design-qa）：183 張快照全部 CLEAN；掌紋整頁快照（320、390、1440 寬）都含老師卡。
 
 **沒做／沒驗到**
 - 真的 iPhone 上還沒看（只用 Playwright 模擬 iPhone 的 Chromium、WebKit）。
