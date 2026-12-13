@@ -117,8 +117,8 @@ test('流年：整體等級的原因、每一種犯太歲講是哪兩個生肖�
   assert.deepEqual(m.points.map((p) => p.claim), ['今年多重壓力疊加，宜守成', '今年沖太歲，主環境變動（搬家、換工作、人事調動）', '接下來 12 個月有 1 個月要小心', '運勢最旺：2028（38 歲）、2030（40 歲）', '每 12 年一輪：逢馬年、鼠年要多準備']);
   // 好記的規律（口吻範本）：沖太歲、本命年各 12 年一次，附下一次是哪一年和幾歲
   assert.match(m.points.at(-1).because, /下一次沖太歲是 2038 年（48 歲），下一次本命年是 2032 年（42 歲）。$/);
-  // 老師叮嚀：壞年照講，叮嚀講哪一年轉順
-  assert.equal(m.closing, '今年穩住就是贏，2028 年（38 歲）就轉順。');
+  // 老師叮嚀：壞年照講，叮嚀講哪一年起再放手做；2028 已經列在三行結論（運勢最旺），不再判一次「就轉順」（12/13）
+  assert.equal(m.closing, '今年穩住就是贏，2028 年（38 歲）起再放手做。');
   assert.match(m.points[0].because, /^2026（36 歲）丙午年的干支對照你的八字，論喜忌、沖合、太歲，再加土星、木星回歸：好幾個壓力疊在一起/);
   assert.equal(m.points[1].because, '今年丙午，太歲在午（屬馬）；你屬鼠，子午正面相沖（沖：兩個地支站在正對面互相衝撞），叫沖太歲。');
   assert.equal(m.points[1].so, TAISUI_FIX.沖太歲.steps.join(''));
@@ -140,11 +140,11 @@ test('流年：整體等級的原因、每一種犯太歲講是哪兩個生肖�
 test('流年老師叮嚀：依等級和下一個好年組，不是每張同一句；最順的月份講具體日期和適合排什麼', () => {
   const base = { year: 2026, animal: '鼠', zodiacZhi: '子', taisui: [], birthYear: 1990 };
   const flat = yearMaster({ ...base, level: '平', goodYears: [2030, 2028] });
-  assert.equal(flat.closing, '2028 年（38 歲）就是你的好年：今年穩穩走，不用急。', '平穩年講最近的好年（照先後排）');
+  assert.equal(flat.closing, '2028 年（38 歲）起放手做：今年穩穩走，不用急。', '平穩年講最近的好年（照先後排），講那一年起怎麼做，不再判一次「就是你的好年」');
   assert.equal(yearMaster({ ...base, level: '平' }).closing, '今年穩穩走，把本事練好，機會來了接得住。');
   assert.equal(yearMaster({ ...base, level: '注意' }).closing, '今年穩住就是贏：大事多準備、多問人，不一個人扛。');
-  assert.equal(yearMaster({ ...base, level: '平', goodYears: [2028], name: '王小美' }).closing, '2028 年（38 歲）就是王小美的好年：今年穩穩走，不用急。', '看家人時用名字');
-  assert.equal(yearMaster({ ...base, level: '平', goodYears: [2026] }).closing, '今年穩穩走，把本事練好，機會來了接得住。', '好年是今年時不講「就是你的好年」');
+  assert.equal(yearMaster({ ...base, level: '平', goodYears: [2028], name: '王小美' }).closing, '2028 年（38 歲）起放手做：今年穩穩走，不用急。', '看家人時也不會出現「你」');
+  assert.equal(yearMaster({ ...base, level: '平', goodYears: [2026] }).closing, '今年穩穩走，把本事練好，機會來了接得住。', '好年是今年時不講「起放手做」');
   const months = yearMaster({ ...base, level: '順', goodMonths: ['3/5～4/4', '6/6～7/6'] });
   const best = months.points.find((p) => p.claim.startsWith('最順'));
   assert.equal(best.claim, '最順：國曆 3/5～4/4、6/6～7/6');
@@ -324,6 +324,9 @@ test('生命靈數的老師解盤：主命數在九宮格空缺 → 從零練起
   assert.ok(a.points.some((p) => p.claim === '今年是「家庭與責任的一年」'));
   // 細節不重複重點：天賦數空缺的 3 已經講過，不再列「缺 3」
   assert.ok(!a.why.some((w) => /^缺 3：/.test(w.text)));
+  // 叮嚀只講做法：斷語已經說「課題要從零練起」，叮嚀不再換句話講一次（12/13 收尾）
+  assert.equal(a.closing, '不用怕，每天做一點：練成了就是你的招牌。');
+  assert.doesNotMatch(a.closing, /從零練起/);
   // 1940/4/4：22／4，4 出現 3 次 → 主命數太多
   const b = run({ y: 1940, m: 4, d: 4 });
   assert.match(b.verdict, /主命數 4「建構者」，4 又出現 3 次，特質太強，防過頭/);
@@ -351,7 +354,7 @@ test('三個不同的盤（有時間的男生、有時間的女生、沒有時�
     const image = DAYMASTER[b.dayMaster.gan].text.split('：')[0].replace(`${b.dayMaster.gan}${b.dayMaster.wx}`, '');
     const birthYear = b.birthYear;
     const bm = baziMaster({ ys, gejuStatus: g.status, dayun: { ganzhi: cur.ganzhi, tone: ganzhiTone(b, cur.ganzhi) }, dm: b.dayMaster, image, dom: dominantShishen(b), geju: g, nextYun: { ganzhi: next.ganzhi, startYear: next.startYear, tone: ganzhiTone(b, next.ganzhi) }, year: T.y, birthYear });
-    assert.deepEqual(lintMaster(bm, { birthYear }), [], `${label} 八字`);
+    assert.deepEqual(lintMaster(bm, { birthYear, year: T.y }), [], `${label} 八字`);
     assert.ok(bm.points.length >= 3, `${label} 八字至少三點`);
     for (let d = 24; d <= 30; d += 1) {
       const date = { y: 2026, m: 11, d };
@@ -362,17 +365,17 @@ test('三個不同的盤（有時間的男生、有時間的女生、沒有時�
     const L = buildLifeline({ bazi: b, natal: null, birth: inp.date, today: T, gender });
     const M = monthsAhead({ bazi: b, today: T });
     const ym = yearMaster({ year: L.years[0].year, animal: b.zodiac.name, zodiacZhi: '子丑寅卯辰巳午未申酉戌亥'[b.zodiac.index], taisui: liunian(b, [T.y])[0].taisui, level: L.years[0].level, goodYears: L.good.map((y) => y.year), hardMonths: M.filter((x) => x.level === '小心').map((x) => `${x.start.m}/${x.start.d}～${x.end.m}/${x.end.d}`), birthYear });
-    assert.deepEqual(lintMaster(ym, { birthYear }), [], `${label} 流年`);
+    assert.deepEqual(lintMaster(ym, { birthYear, year: T.y }), [], `${label} 流年`);
     if (inp.time) {
       const z = buildZiwei(inp, { gender, at: T });
       const S = ziweiSummary(z);
       const jiOf = (list) => { const x = (list || []).find((m) => m.mutagen === '化忌'); return x ? { star: x.star, palace: x.palace } : null; };
       const zm = ziweiMaster({ natalJi: jiOf(S.mutagens), yearJi: S.year ? jiOf(S.year.mutagens) : null, year: T.y, summary: S, mingTone: sanFang(z, z.palaces.find((q) => q.name === '命宮')).tone, pattern: mingPatterns(z)[0] || null, birthYear });
-      assert.deepEqual(lintMaster(zm, { birthYear }), [], `${label} 紫微`);
+      assert.deepEqual(lintMaster(zm, { birthYear, year: T.y }), [], `${label} 紫微`);
       assert.ok(zm.points.length >= 4, `${label} 紫微至少四點`);
     }
     const nm = numerologyMaster({ lp: lifePath(inp.date), grid: grid(inp.date), py: personalYearNumber(inp.date, T.y), meanings: MEANINGS, missingText: MISSING_TEXT, manyText: MANY_TEXT, pyText: PERSONAL_YEAR, detail: LIFEPATH_DETAIL });
-    assert.deepEqual(lintMaster(nm), [], `${label} 生命靈數`);
+    assert.deepEqual(lintMaster(nm, { year: T.y }), [], `${label} 生命靈數`);
   }
 });
 

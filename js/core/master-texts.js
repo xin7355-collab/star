@@ -401,13 +401,14 @@ export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [],
       so: '那一年換工作、買房、結婚照樣能做：先準備、多問人，不衝動拍板。',
     });
   }
-  // 老師叮嚀：今年怎麼過、下一個好年在哪（口吻範本的收尾：壞的照講，叮嚀講什麼時候轉）
+  // 老師叮嚀：今年怎麼過、下一個好年在哪（口吻範本的收尾：壞的照講，叮嚀講什麼時候轉）。
+  // 下一個好年常常也列在三行結論（「運勢最旺：2028（38 歲）…」）：叮嚀不再判一次「就是好年」「就轉順」，講那一年起怎麼做
   const nextGood = [...goodYears].filter((y) => y > year).sort((a, b) => a - b)[0];
   const closing = level === '順' || level === '小順'
     ? '今年拼一下就有成果：想做的事別再拖。'
     : level === '平'
-      ? (nextGood ? `${yearIn(nextGood, birthYear)}就是${W}的好年：今年穩穩走，不用急。` : '今年穩穩走，把本事練好，機會來了接得住。')
-      : (nextGood ? `今年穩住就是贏，${yearIn(nextGood, birthYear)}就轉順。` : '今年穩住就是贏：大事多準備、多問人，不一個人扛。');
+      ? (nextGood ? `${yearIn(nextGood, birthYear)}起放手做：今年穩穩走，不用急。` : '今年穩穩走，把本事練好，機會來了接得住。')
+      : (nextGood ? `今年穩住就是贏，${yearIn(nextGood, birthYear)}起再放手做。` : '今年穩住就是贏：大事多準備、多問人，不一個人扛。');
   const verdict = level === '順' || level === '小順'
     ? `${yg}是${W}的順風年：主動爭取，努力會有回報。`
     : level === '平'
@@ -975,7 +976,8 @@ export function numerologyMaster({ name = '你', lp, grid, py, meanings, missing
   }
   const verdict = `${W}是主命數 ${n}「${meanings[n].title}」${lpMissing ? '，但它在生日數字裡空缺，課題要從零練起' : lpMany ? `，${n} 又出現 ${grid.counts[n]} 次，特質太強，防過頭` : `：${head[0]}`}。`;
   // 老師叮嚀（口吻範本）：空缺講「練成了就是招牌」，太多講兩面（天賦和包袱是同一件事），其他講順著走
-  const closing = lpMissing ? `課題從零練起不用怕：每天做一點，練成了就是${W}的招牌。`
+  // 空缺：斷語和三行結論都說了「課題要從零練起」，叮嚀不再從這句講起（12/13 截圖：同一句看三遍），直接安撫＋做法
+  const closing = lpMissing ? `不用怕，每天做一點：練成了就是${W}的招牌。`
     : lpMany ? '特質太強就收一點：用在對的地方是天賦，用過頭就是包袱。'
       : `順著「${meanings[n].title}」的特質走，就是${W}最省力的路。`;
   return {

@@ -106,3 +106,27 @@ export function restated(a, b) {
   }
   return best.length >= RESTATE_MIN ? best : '';
 }
+
+/**
+ * 叮嚀換句話重報看得到的年份好壞（逐字比對抓不到的那種）：叮嚀的同一個子句裡，有斷語或三行結論已經寫出的年份
+ * （「今年」算今年），又下了一次好壞的判斷。回傳那個子句；空字串＝沒有。
+ * 12/13 截圖：財運斷語「2026（36 歲）財運最旺」、三行結論「財運旺：2026（36 歲）…」，叮嚀又說「今年財運就旺」——
+ * 同一年的好壞連看三遍，只是換了講法；綜合解讀的三行結論「2026 年（41 歲）好壞參半」，叮嚀又從「今年好壞參半」講起。
+ * 叮嚀可以拿看得到的年份當做法的時間點（「今年健康檢查先排好」「2032 年前把健康檢查排好」），不能再判一次那一年。
+ * 看不到的年份照樣可以講（「2028 年（38 歲）起要開始守」是新的話）。
+ * @param year 畫面上的「今年」是哪一年；不給時，叮嚀的「今年」只和看得到的「今年」比
+ */
+export const YEAR_JUDGE = /旺|順|平穩|參半|適合|好年|緣分[就才]到/;
+export function restatedYear(close, visible, year = null) {
+  const now = year ? String(year) : '今年';
+  const yearsIn = (s) => {
+    const out = new Set(String(s || '').match(/(?<!\d)(?:19|20)\d{2}(?!\d)/g) || []);
+    if (/今年/.test(s)) out.add(now);
+    return out;
+  };
+  const seen = yearsIn(visible);
+  for (const clause of String(close || '').split(/[，。：；！？]/)) {
+    if (YEAR_JUDGE.test(clause) && [...yearsIn(clause)].some((y) => seen.has(y))) return clause.trim();
+  }
+  return '';
+}

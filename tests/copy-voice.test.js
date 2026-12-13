@@ -2,7 +2,7 @@
 // 規則在 scripts/copy-rules.mjs：單元測試的 lintMaster 和文案稽核 E 類共用同一份。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { voiceProblems, VOICE_RULES, VOICE_BANNED, jargonIn, restated, RESTATE_MIN } from '../scripts/copy-rules.mjs';
+import { voiceProblems, VOICE_RULES, VOICE_BANNED, jargonIn, restated, RESTATE_MIN, restatedYear } from '../scripts/copy-rules.mjs';
 import { analyze } from '../scripts/copy-audit.mjs';
 
 const ids = (t) => voiceProblems(t).map((v) => v.id);
@@ -103,6 +103,34 @@ test('文案稽核 G 類：老師叮嚀重講總結或三行結論的標題才�
   ]).filter((x) => x.kind === 'G');
   assert.deepEqual(issues.map((x) => x.card).sort(), ['測試｜重講結論', '測試｜重講總結'].sort(), JSON.stringify(issues));
   assert.ok(issues.some((x) => x.text.includes('重講「往上走2027年」')), JSON.stringify(issues));
+});
+
+// 2026-12-13 收尾截圖：逐字比對抓不到換句話說的重講——斷語「2026（36 歲）財運最旺」、三行結論「財運旺：2026（36 歲）…」，
+// 叮嚀又說「今年財運就旺」；三行結論「2026 年（41 歲）好壞參半」，叮嚀又從「今年好壞參半：」講起
+test('叮嚀不再判一次看得到的年份：restatedYear 抓同一子句裡「看得到的年份（今年算今年）＋好壞的字」；當做法的時間點、看不到的年份不算', () => {
+  const seen = '你是正財命，錢要靠方法守；2026（36 歲）財運最旺。｜財運旺：2026（36 歲）、2027（37 歲）';
+  assert.equal(restatedYear('今年財運就旺：拼一下就有，賺到的先存起來。', seen, 2026), '今年財運就旺', '「今年」算今年');
+  assert.equal(restatedYear('2027 年（37 歲）考運轉旺：現在開始準備。', seen, 2026), '2027 年（37 歲）考運轉旺', '寫出年份的也算');
+  assert.equal(restatedYear('今年好壞參半：順的事趁勢做。', '2026 年（41 歲）好壞參半', 2026), '今年好壞參半', '逐字只重了 4 個字，restated 抓不到的那種');
+  assert.equal(restatedYear('今年拼一下就有：賺到的先存起來。', seen, 2026), '', '今年當做法的時間點，沒有再判一次');
+  assert.equal(restatedYear('五行總會偏一邊，顧好「火」就好：2032 年（42 歲）前把健康檢查排好。', '身體要多照顧：2026（36 歲）、2032（42 歲）', 2026), '', '看得到的年份當期限也可以');
+  assert.equal(restatedYear('想做的事趁今年做：2028 年（38 歲）起要開始守。', '2026 年（36 歲）整體偏順', 2026), '', '換運那一年三行結論沒寫，是新的話');
+  assert.equal(restatedYear('2028 年（38 歲）就是你的好年：今年穩穩走。', '平穩年｜運勢最旺：2028（38 歲）', 2026), '2028 年（38 歲）就是你的好年');
+  assert.equal(restatedYear('今年順：想做的事趁今年做。', '今年運勢順，宜主動爭取'), '今年順', '沒給今年是哪一年：「今年」和看得到的「今年」比');
+  assert.equal(restatedYear('今年財運就旺：拼一下就有。', '2026（36 歲）財運最旺'), '', '沒給今年是哪一年，對不上寫出來的年份（lintMaster 要傳 year 才抓得到）');
+  assert.equal(restatedYear('', '任何字', 2026), '');
+});
+
+test('文案稽核 H 類：叮嚀換句話再判一次看得到的年份才算；做法帶年份、看不到的年份不算', () => {
+  const card = (o) => ({ where: '測試', title: '卡', sections: [], why: [], glossary: [], text: '', verdict: [], points: [], story: [], sum: [], close: '', year: 2026, ...o });
+  const issues = analyze([
+    card({ title: '財運再判一次', verdict: ['你是正財命；2026（36 歲）財運最旺。'], sum: ['財運旺：2026（36 歲）、2027（37 歲）'], close: '今年財運就旺：拼一下就有，賺到的先存起來。' }),
+    card({ title: '今年再判一次', verdict: ['你命中最明顯的是「愛思考、會分析」。'], sum: ['2026 年（41 歲）好壞參半'], close: '今年好壞參半：順的事趁勢做，卡住的事先放慢。' }),
+    card({ title: '只講做法', verdict: ['你是正財命；2026（36 歲）財運最旺。'], sum: ['財運旺：2026（36 歲）、2027（37 歲）'], close: '今年拼一下就有：賺到的先存起來。' }),
+    card({ title: '新的年份', verdict: ['你命中最明顯的是「愛思考、會分析」。'], sum: ['2026 年（36 歲）整體偏順'], close: '想做的事趁今年做：2028 年（38 歲）起要開始守。' }),
+  ]).filter((x) => x.kind === 'H');
+  assert.deepEqual(issues.map((x) => x.card).sort(), ['測試｜今年再判一次', '測試｜財運再判一次'].sort(), JSON.stringify(issues));
+  assert.ok(issues.some((x) => x.text.includes('再判一次「今年財運就旺」')), JSON.stringify(issues));
 });
 
 test('文案稽核 F 類：斷語、結論、怎麼做、老師說段落有術語才算；「為什麼」可以寫術語', () => {

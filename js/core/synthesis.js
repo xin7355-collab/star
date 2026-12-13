@@ -118,15 +118,17 @@ export function synthClosing({ overall, hotBad = [], nextYun = null, birthYear =
   // 換運時已經 50 歲以上：不叫人「先把本事練好」（和八字、紫微的叮嚀同一個分法）
   const young = !nextYun || !Number.isInteger(birthYear) || nextYun.next.startYear - birthYear < 50;
   const guard = hotBad.length ? GUARD[hotBad[0].theme] || '' : '';
+  // 今年的好壞已經寫在三行結論（「2026 年（36 歲）整體偏順，最該花心思的是「錢」」）：叮嚀不再從「今年順：」「今年最要緊的是…」
+  // 判一次（12/13 截圖：同一年的好壞連看兩遍，只是換了講法），只講做法；換運那一年也只講到時候怎麼做，不再說「轉順」
   if (overall === 'bad') {
-    if (turn === 'good') return `${guard ? `今年最要緊的是${guard}` : '今年穩著走'}：守住就是贏，${Y}起轉順。`;
-    return guard ? `今年最要緊的是${guard}：其他照步調走，守住就是贏。` : '今年穩著走：大決定多想一步，守住就是贏。';
+    if (turn === 'good') return `${guard || '今年穩著走'}：守住就是贏，${Y}起再放手做。`;
+    return guard ? `${guard}：其他照步調走，守住就是贏。` : '今年穩著走：大決定多想一步，守住就是贏。';
   }
-  if (overall === 'good') return turn === 'bad' ? `今年順：想做的事趁今年做，${Y}起要開始守。` : '今年順：想做的事趁今年做，拼一下就有成果。';
-  if (overall === 'mixed') return guard ? `今年好壞參半：${guard}，順的事趁勢做。` : '今年好壞參半：順的事趁勢做，卡住的事先放慢。';
-  if (turn === 'good') return young ? `今年平穩：先把本事練好，${Y}起轉順就用得上。` : `今年平穩：照步調穩穩走，${Y}起就轉順。`;
-  if (turn === 'bad') return `今年平穩：趁現在多存糧，${Y}起要開始守。`;
-  return '今年平穩：照自己的步調走，把強項做深，不用急。';
+  if (overall === 'good') return turn === 'bad' ? `想做的事趁今年做：${Y}起要開始守。` : '想做的事趁今年做：拼一下就有成果。';
+  if (overall === 'mixed') return guard ? `${guard}：順的事趁勢做。` : '順的事趁勢做，卡住的事先放慢。';
+  if (turn === 'good') return young ? `先把本事練好：${Y}起就用得上。` : `照步調穩穩走：${Y}起再放手做。`;
+  if (turn === 'bad') return `趁現在多存糧：${Y}起要開始守。`;
+  return '把強項做深就好：不用急，穩穩累積。';
 }
 
 /**

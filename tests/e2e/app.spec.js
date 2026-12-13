@@ -707,9 +707,11 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   // 斷語不接今年：今年那一點在三行結論裡，叮嚀也講今年，斷語再接就是同一句看三遍（2026-12-13）
   await expect(syn.locator('.master-verdict')).not.toContainText(/年（\d+ 歲）整體|今年整體/);
   await expect(syn.locator('.sum-claim', { hasText: /^\d{4} 年（\d+ 歲）整體/ })).toHaveCount(1);
-  // 老師叮嚀（2026-12-13 老師口吻）：三行結論下面一句，依今年幾家看好壞組；「看完整解讀」收著也看得到
+  // 老師叮嚀（2026-12-13 老師口吻）：三行結論下面一句，依今年幾家看好壞組；「看完整解讀」收著也看得到。
+  // 今年的好壞三行結論已經講了（12/13 收尾 2）：叮嚀只講做法，不再用「今年順：」「今年好壞參半：」開頭、不說「轉順」
   await expect(syn.locator('.master-close')).toBeVisible();
-  await expect(syn.locator('.master-close')).toContainText(/^老師叮嚀今年(順|穩著走|最要緊的是|好壞參半|平穩)/);
+  await expect(syn.locator('.master-close')).toContainText(/^老師叮嚀(想做的事趁今年做|順的事趁勢做|今年穩著走|先把本事練好|照步調穩穩走|趁現在多存糧|把強項做深就好|[^：，。]{2,8}：(守住就是贏|其他照步調走|順的事趁勢做))/);
+  await expect(syn.locator('.master-close')).not.toContainText(/今年(順|平穩|好壞參半|最要緊)|轉順/);
   await expect(syn.locator('details.master-full .master-close')).toHaveCount(0);
   // 逐點的原因收在「看完整解讀」裡（#231 三行結論）
   await syn.locator('details.master-full > summary').click();

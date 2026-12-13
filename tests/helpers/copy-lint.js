@@ -5,7 +5,8 @@
 // 給了出生年（birthYear）就檢查每個年份後面有括號歲數。規則和文案稽核共用 scripts/copy-rules.mjs。
 // 2026-12-13 加「看得到的結論不用術語」：斷語、結論、怎麼做不打開摺疊就看得到，術語只能放在為什麼和細節（jargonIn）。
 // 2026-12-13 加「老師叮嚀不重講看得到的話」：叮嚀緊接在總結、三行結論下面，逐字重講就是同一件事連看兩遍（restated）。
-import { voiceProblems, yearsWithoutAge, jargonIn, restated } from '../../scripts/copy-rules.mjs';
+// 同日再加「叮嚀不再判一次看得到的年份」：換句話說的重講（「今年財運就旺」接在「2026（36 歲）財運最旺」後面）逐字比對抓不到（restatedYear）。
+import { voiceProblems, yearsWithoutAge, jargonIn, restated, restatedYear } from '../../scripts/copy-rules.mjs';
 import { pickTop } from '../../js/ui/master.js';
 
 /** 雙字組重疊比例（中文沒有空白分詞，雙字組最穩）：1 表示短的那句的字組全部出現在另一句 */
@@ -30,10 +31,11 @@ export function cover(a, b) {
 
 /**
  * @param m 老師解盤的結果 { verdict, points, why, remedies, boosts }
- * @param {{minPoints?:number, birthYear?:number|null}} o birthYear：這張卡講的人的國曆出生年，給了才檢查年份歲數
+ * @param {{minPoints?:number, birthYear?:number|null, year?:number|null}} o birthYear：這張卡講的人的國曆出生年，給了才檢查年份歲數；
+ *   year：卡片的「今年」是哪一年，給了叮嚀的「今年」才和斷語、結論裡寫出的年份對得上（restatedYear）
  * @returns {string[]} 問題清單（空的才合格）
  */
-export function lintMaster(m, { minPoints = 2, birthYear = null } = {}) {
+export function lintMaster(m, { minPoints = 2, birthYear = null, year = null } = {}) {
   const problems = [];
   const pts = m.points || [];
   // closing：老師叮嚀（2026-12-13 口吻範本的收尾），和斷語一樣看得到，口吻、術語、年份歲數都要過
@@ -54,10 +56,14 @@ export function lintMaster(m, { minPoints = 2, birthYear = null } = {}) {
   if (m.closing && m.closing.length > 60) problems.push(`老師叮嚀要一句話（60 字內，現在 ${m.closing.length} 字）：${m.closing}`);
   // 三行結論照畫面的挑法（pickTop）：叮嚀和完整解讀裡的點重複沒關係（要打開才看得到），和看得到的總結、三行結論不行
   if (m.closing) {
-    for (const t of [m.verdict, ...pickTop(pts).map((p) => p.claim)]) {
+    const seen = [m.verdict, ...pickTop(pts).map((p) => p.claim)];
+    for (const t of seen) {
       const s = restated(m.closing, t);
       if (s) problems.push(`老師叮嚀重講看得到的話「${s}」：${m.closing}／${t}`);
     }
+    // 換句話說的重講：同一年的好壞已經看得到，叮嚀只講做法（2026-12-13 截圖：「今年財運就旺」接在「2026（36 歲）財運最旺」後面）
+    const y = restatedYear(m.closing, seen.join('｜'), year);
+    if (y) problems.push(`老師叮嚀再判一次看得到的年份「${y}」（叮嚀只講做法）：${m.closing}`);
   }
   if (pts.length < minPoints) problems.push(`重點只有 ${pts.length} 點`);
   for (const p of pts) {

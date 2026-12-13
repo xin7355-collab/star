@@ -14,6 +14,8 @@
 //     （2026-12-13 使用者：「算的過程術語太專業了…平時我要的是老師說的結果」；術語只能在「為什麼」和推算過程裡）。
 //   G 老師叮嚀重講看得到的話：叮嚀緊接在總結、三行結論下面，逐字重講 6 個字以上（「」裡的名稱不算）就是同一件事連看兩遍
 //     （2026-12-13 截圖：紫微叮嚀「虛歲 34–43 歲這 10 年走順運」緊接在「現在這十年（虛歲 34–43 歲）是順的十年」下面）。
+//   H 叮嚀再判一次看得到的年份：換句話說的重講。叮嚀的同一個子句裡有斷語、三行結論寫過的年份（「今年」算今年），
+//     又下了好壞的判斷（旺、順、平穩…）。叮嚀只講做法（2026-12-13 截圖：「今年財運就旺」接在「2026（36 歲）財運最旺」後面）。
 //
 // 用法：node scripts/copy-audit.mjs              印出摘要；全部的卡片文字和問題寫到 test-results/copy-audit.json
 //       node scripts/copy-audit.mjs --fail       有任何問題就以失敗結束（給 CI 用）
@@ -22,7 +24,7 @@ import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { hasGloss, jargonIn, voiceProblems, restated } from './copy-rules.mjs';
+import { hasGloss, jargonIn, voiceProblems, restated, restatedYear } from './copy-rules.mjs';
 import { termsIn } from '../js/core/glossary.js';
 import { QUESTIONS, scoreQuiz, itemsOf } from '../js/core/quiz.js';
 
@@ -78,16 +80,17 @@ function grab(viewId) {
     // 「老師說」的白話段落（今日的分數卡、時運、解惑）：總結一句＋每一段
     // 老師叮嚀（老師卡最後一句）也是看得到的老師字，和「老師說」段落一起檢查口吻和術語
     const story = [...card.querySelectorAll('.story-lead, .story-p, .master-close')].filter((p) => p.closest('section.card, .master-inline') === card).map((p) => clean(p.textContent));
-    // 「搭配看」每一項的說明（按鈕旁那行字）：在「看完整解讀」外面，也是看得到的老師字
-    // 三行結論的標題和老師叮嚀（G 類用：叮嚀緊接在三行結論下面，不能重講看得到的話）
+    // 三行結論的標題和老師叮嚀（G、H 類用：叮嚀緊接在三行結論下面，不能重講看得到的話）
     const sum = [...card.querySelectorAll('ol.master-sum .sum-claim')].filter((x) => x.closest('section.card, .master-inline') === card).map((x) => clean(x.textContent));
     const closeEl = [...card.querySelectorAll('.master-close')].find((x) => x.closest('section.card, .master-inline') === card);
     const close = closeEl ? clean(closeEl.textContent).replace(/^老師叮嚀\s*/, '') : '';
+    // 「搭配看」每一項的說明（按鈕旁那行字）：在「看完整解讀」外面，也是看得到的老師字
     const combos = [...card.querySelectorAll('ul.combos > li')].filter((li) => li.closest('section.card, .master-inline') === card)
       .map((li) => clean([...li.children].filter((c) => c.tagName !== 'BUTTON').map((c) => c.textContent).join(' ')));
     const gl = card.querySelector(':scope > .gloss-panel, .gloss-foot > .gloss-panel');
     const glossary = gl ? [...gl.querySelectorAll('dt')].map((dt) => clean(dt.textContent)) : [];
-    cards.push({ title, verdict, why, points, sum, close, story, combos, glossary, sections, text: clean(card.innerText).slice(0, 12000) });
+    // year：畫面上的「今年」（稽核把時鐘固定住，用頁面的時鐘才對得上卡片寫的年份）
+    cards.push({ title, verdict, why, points, sum, close, story, combos, glossary, sections, year: new Date().getFullYear(), text: clean(card.innerText).slice(0, 12000) });
   }
   return cards;
 }
@@ -327,6 +330,9 @@ export function analyze(cards) {
         const s = restated(c.close, t);
         if (s) push({ kind: 'G', card, text: `重講「${s}」：${c.close}／${t.slice(0, 50)}` });
       }
+      // H：換句話再判一次看得到的年份（「今年財運就旺」接在「2026（36 歲）財運最旺」後面），叮嚀只講做法
+      const y = restatedYear(c.close, [c.verdict.join(''), ...(c.sum || [])].join('｜'), c.year || null);
+      if (y) push({ kind: 'H', card, text: `再判一次「${y}」：${c.close}` });
     }
     // D：壞掉的字
     const broken = c.text.match(/.{0,12}(undefined|NaN|\[object Object\]|(?<![a-zA-Z])null(?![a-zA-Z])).{0,12}/);
@@ -341,8 +347,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   mkdirSync(OUT, { recursive: true });
   writeFileSync(`${OUT}/copy-audit.json`, JSON.stringify({ cards: shots, issues, errors }, null, 1));
   const by = (k) => issues.filter((x) => x.kind === k);
-  console.log(`文案稽核：${shots.length} 張卡；唸標題 ${by('A').length}、結論和依據重複 ${by('B').length}、術語沒白話 ${by('C').length} 張卡、壞掉的字 ${by('D').length}、老師口吻 ${by('E').length}、看得到的老師字有術語 ${by('F').length}、叮嚀重講看得到的話 ${by('G').length}`);
+  console.log(`文案稽核：${shots.length} 張卡；唸標題 ${by('A').length}、結論和依據重複 ${by('B').length}、術語沒白話 ${by('C').length} 張卡、壞掉的字 ${by('D').length}、老師口吻 ${by('E').length}、看得到的老師字有術語 ${by('F').length}、叮嚀重講看得到的話 ${by('G').length}、叮嚀再判一次看得到的年份 ${by('H').length}`);
   if (errors.length) console.log(`頁面錯誤 ${errors.length} 個：${errors.slice(0, 3).join('；')}`);
-  for (const k of ['D', 'A', 'B', 'C', 'E', 'F']) for (const x of by(k).slice(0, 400)) console.log(`${k}　${x.card}\n　　${x.text}`);
+  // G、H 以前沒列出明細（只有數字），CI 紅燈時要去翻 JSON 才知道是哪張卡
+  for (const k of ['D', 'A', 'B', 'C', 'E', 'F', 'G', 'H']) for (const x of by(k).slice(0, 400)) console.log(`${k}　${x.card}\n　　${x.text}`);
   if (process.argv.includes('--fail') && (issues.length || errors.length)) process.exit(1);
 }
