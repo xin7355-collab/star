@@ -2,17 +2,45 @@
 // 規則在 scripts/copy-rules.mjs：單元測試的 lintMaster 和文案稽核 E 類共用同一份。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { voiceProblems, VOICE_RULES, jargonIn } from '../scripts/copy-rules.mjs';
+import { voiceProblems, VOICE_RULES, VOICE_BANNED, jargonIn } from '../scripts/copy-rules.mjs';
 import { analyze } from '../scripts/copy-audit.mjs';
 
 const ids = (t) => voiceProblems(t).map((v) => v.id);
 
-test('擋得到四種不像老師的寫法：猜測語、App 腔、解說算法、套版開場', () => {
+test('擋得到五種不像老師的寫法：猜測語、App 腔、解說算法、套版開場、不能學的話題', () => {
   assert.deepEqual(ids('老師看你的財運：可能會破財，各系統都這樣說'), ['hedge', 'app', 'opener']);
   for (const t of ['或許可以換工作', '似乎不太順', '這幾年比較容易存到錢', '說不定會遇到貴人']) assert.deepEqual(ids(t), ['hedge'], t);
   for (const t of ['兩個系統都說', '分數 72', '算出來是正財', '依命盤來看', '加減分之後', '看下面的建議']) assert.deepEqual(ids(t), ['app'], t);
   for (const t of ['看每一年的干支', '有沒有碰到太歲']) assert.deepEqual(ids(t), ['explain'], t);
-  assert.equal(VOICE_RULES.length, 4);
+  assert.equal(VOICE_RULES.length, 5);
+  assert.ok(VOICE_RULES.includes(VOICE_BANNED), '不能學的話題要在共用規則裡：lintMaster 和文案稽核才都擋得到');
+});
+
+// 2026-12-13 口吻範本是真實的算命錄音：老師當面會講、App 不能學的話題（規範 teacher-voice.md「不能學的」）
+test('不能學的話題：醫療飲食主張、投資擇時、生男生女、絕對斷言、貶低人、婚姻標籤、暗示花錢化解都擋', () => {
+  for (const t of [
+    '多吃豬油比較好',
+    '這一年股市會崩盤，先賣掉',
+    '明年生男的機會大',
+    '後年一定結婚',
+    '這段感情一定會成',
+    '命中注定要離鄉',
+    '做一場法事就能化解',
+    '他就是媽寶，嫁了會辛苦',
+    '這種命剋夫',
+    '有問題再來找我',
+  ]) assert.deepEqual(ids(t), ['banned'], t);
+});
+
+test('不能學的話題不誤擋：「不一定」、老師的命令句「一定要…」、講看醫生、講存錢和保險', () => {
+  for (const t of [
+    '感情不一定要急，緣分到了自然成',
+    '理由正當可以出手，但一定要交給對的人負責',
+    '重大決定一定先溝通',
+    '不舒服就早點看醫生，定期健檢',
+    '錢先存起來，保險買足再談投資',
+    '準備要充足，拼一下就有',
+  ]) assert.deepEqual(voiceProblems(t), [], t);
 });
 
 test('不誤擋：「不可能」、職業名稱裡的「系統」、老師常用的「容易」、具體的依據', () => {

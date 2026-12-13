@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { topicContext, buildTopic, rankChannels, TOPIC_LIST } from '../js/core/topics.js';
+import { topicContext, buildTopic, rankChannels, TOPIC_LIST, whenClosing } from '../js/core/topics.js';
 import { CHANNELS } from '../js/core/topics-texts.js';
 import { lintMaster } from './helpers/copy-lint.js';
 import { pickTop } from '../js/ui/master.js';
@@ -67,6 +67,39 @@ test('六個專題都排得出來：沒有 undefined／null 之類的字、每�
   assert.deepEqual(buildTopic('health', C).years.good, []);
   // 稱呼：看別人的盤用名字
   assert.match(buildTopic('helpers', C, { name: '小明' }).verdict, /^小明的貴人屬/);
+});
+
+// 2026-12-13 口吻範本（當面算命的老師）：最後一句「老師叮嚀」講什麼時候轉、現在做什麼，依算出來的結果組，不能每張同一句
+test('人生專題的老師叮嚀：最早的好年份是今年、以後、沒有各一句；貴人依從哪裡來；健康把「缺一樣」講成正常、看醫生那句一定留', () => {
+  const close = (input, id, o) => buildTopic(id, ctxOf(input), o).closing;
+  // 1990/8/15 男：今年財運、置產就旺，考運 2027 起轉旺，感情 2029 緣分到，長輩貴人，健康今年要顧
+  assert.equal(close(INPUT, 'money'), '今年財運就旺：拼一下就有，賺到的先存起來。');
+  assert.equal(close(INPUT, 'love'), '感情不用急：2029 年（39 歲）緣分就到，到時主動一點。');
+  assert.equal(close(INPUT, 'helpers'), '有事先開口問長輩、上司：你一開口，他們就願意幫。');
+  assert.equal(close(INPUT, 'helpers', { name: '小明' }), '有事先開口問長輩、上司：小明一開口，他們就願意幫。', '看家人時用名字');
+  assert.equal(close(INPUT, 'home'), '今年就適合置產：頭期款和緩衝金備好就可以看房。');
+  assert.equal(close(INPUT, 'study'), '2027 年（37 歲）考運轉旺：現在開始準備，到時拼一下就有。');
+  assert.equal(close(INPUT, 'health'), '五行總會偏一邊，顧好「火」就好：今年健康檢查先排好，不舒服就早點看醫生。');
+  // 其他分支：十年內沒有財運旺、置產旺的年份；朋友貴人、自己找貴人、朋友的事要防；身體要顧的年份在以後
+  assert.equal(close(at(1965, 5, 20), 'money'), '錢是慢慢存出來的：守住存錢的規則，到老都穩。');
+  assert.equal(close(at(1965, 5, 20), 'home'), '房子慢慢看：頭期款和緩衝金備好再出手，不跟風。');
+  assert.equal(close(at(1965, 5, 20), 'health'), '五行總會偏一邊，顧好「水」就好：2029 年（64 歲）前把健康檢查排好，不舒服就早點看醫生。');
+  assert.equal(close(at(1950, 3, 2), 'helpers'), '聚會要去，朋友就是你的資源；人家幫了你，記得回報。');
+  assert.equal(close(at(1950, 5, 20), 'helpers'), '貴人要自己找：聚會要去，該道謝就道謝，人脈就是這樣來的。');
+  assert.equal(close(at(1953, 10, 30), 'helpers'), '朋友可以交心，錢和責任要分清楚：幫忙量力，借錢、作保先不要。', '朋友的事要防時，不叫人把朋友當資源');
+  // 七十幾歲不講「把本事練好」「頭期款從現在開始存」
+  assert.equal(close(at(1950, 3, 2), 'money'), '2030 年（80 歲）起財運轉旺：現在先守住存款，不用急。');
+  assert.equal(close(at(1950, 3, 2), 'home'), '2027 年（77 歲）起適合置產：資金先備好，到時再出手，不用急。');
+  // 共用的年份分支：沒有出生年時年份不黏字
+  const C = { years: Array.from({ length: 10 }, (_, i) => 2026 + i), bazi: null };
+  const o = { now: '今年', later: (y) => `${y}起`, none: '沒有' };
+  assert.equal(whenClosing(C, [{ year: 2030 }, { year: 2028 }], o), '2028 年起', '挑最早的一年');
+  assert.equal(whenClosing(C, [{ year: 2026 }], o), '今年');
+  assert.equal(whenClosing(C, [], o), '沒有');
+  // 每一張都過文案檢查（叮嚀也看口吻、術語、年份歲數）；「身強撐得起財」這種看得到的術語以前漏在財運第二點
+  for (const [input, by] of [[INPUT, 1990], [at(1965, 5, 20), 1965], [at(1950, 3, 2), 1950], [at(1953, 10, 30), 1953]]) {
+    for (const { id } of TOPIC_LIST) assert.deepEqual(lintMaster(buildTopic(id, ctxOf(input)), { birthYear: by }), [], `${by} ${id}`);
+  }
 });
 
 test('財運是哪一型：八字財星和紫微財帛宮一起看——一致就說一致、相反就說兩種都有、只有一邊照實標是誰的看法', () => {

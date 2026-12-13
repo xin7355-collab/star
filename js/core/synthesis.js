@@ -101,6 +101,34 @@ function agreeText(e) {
 
 const byStrength = (score) => (a, b) => score(b) - score(a) || TAG_ORDER.indexOf(a.tag) - TAG_ORDER.indexOf(b.tag);
 
+// 今年兩家以上點名要小心的事：老師叮嚀裡一句話講怎麼守（做法的細節在重點和「要注意的地方」）
+const GUARD = {
+  工作: '工作多確認一次', 錢: '錢守緊一點', 感情: '感情多溝通', 家庭: '多陪家人', 身體: '身體先顧好', 人際: '說話留三分',
+  學習: '書照計畫讀', 變動: '大變動多準備', 表達: '話想過再說', 子女: '多聽孩子說', 自我: '別對自己太苛', 心情: '心情先顧好',
+};
+
+/**
+ * 老師叮嚀（docs/specs/teacher-voice.md 的「收尾安撫」）：今年怎麼過、什麼時候換運。
+ * 依今年幾家看好壞（overall）、兩家以上點名要小心的事（hotBad）、三年內換大運（nextYun）組：
+ * 壞的照講，叮嚀講怎麼守、哪一年轉；不是每個人都說「不用急」。
+ */
+export function synthClosing({ overall, hotBad = [], nextYun = null, birthYear = null }) {
+  const turn = nextYun ? nextYun.next.tone : null;
+  const Y = nextYun ? yearAge(nextYun.next.startYear, birthYear, ' 年') : '';
+  // 換運時已經 50 歲以上：不叫人「先把本事練好」（和八字、紫微的叮嚀同一個分法）
+  const young = !nextYun || !Number.isInteger(birthYear) || nextYun.next.startYear - birthYear < 50;
+  const guard = hotBad.length ? GUARD[hotBad[0].theme] || '' : '';
+  if (overall === 'bad') {
+    if (turn === 'good') return `${guard ? `今年最要緊的是${guard}` : '今年穩著走'}：守住就是贏，${Y}起轉順。`;
+    return guard ? `今年最要緊的是${guard}：其他照步調走，守住就是贏。` : '今年穩著走：大決定多想一步，守住就是贏。';
+  }
+  if (overall === 'good') return turn === 'bad' ? `今年順：想做的事趁今年做，${Y}起要開始守。` : '今年順：想做的事趁今年做，拼一下就有成果。';
+  if (overall === 'mixed') return guard ? `今年好壞參半：${guard}，順的事趁勢做。` : '今年好壞參半：順的事趁勢做，卡住的事先放慢。';
+  if (turn === 'good') return young ? `今年平穩：先把本事練好，${Y}起轉順就用得上。` : `今年平穩：照步調穩穩走，${Y}起就轉順。`;
+  if (turn === 'bad') return `今年平穩：趁現在多存糧，${Y}起要開始守。`;
+  return '今年平穩：照自己的步調走，把強項做深，不用急。';
+}
+
 /**
  * @param reading buildReading 的結果（要有 said、signals）
  * @param {{quiz?:object|null, name?:string, year?:number, circular?:boolean, birthYear?:number|null}} o quiz：興趣與性格測驗（sanitizeQuiz 過的）；
@@ -309,6 +337,8 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     };
     points.push(yearPoint);
   }
+  // 老師叮嚀先組好：今年那一點併進換大運的做法時，要知道叮嚀是不是已經講了換運那一年
+  const closing = synthClosing({ overall, hotBad, nextYun, birthYear });
   if (decade || nextYun) {
     const parts = [];
     const todo = [];
@@ -318,9 +348,11 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     }
     // 換大運的年份：年份後面寫那一年的實歲（和人生時間軸同一個算法），大運本身照傳統的虛歲另外標，這裡不混寫
     const Y = nextYun ? yearAge(nextYun.next.startYear, birthYear, ' 年') : '';
+    const turnTodo = !nextYun ? null : nextYun.next.tone === 'bad' ? `${Y}前先存糧、打底：存好緊急預備金、把專業做穩`
+      : nextYun.next.tone === 'good' ? `${Y}起運勢轉好：現在先準備，機會來了接得住` : `${Y}前把手上的事收好尾，換運時從容一點`;
     if (nextYun) {
       parts.push(`八字的大運是每 10 年換一次的運勢階段：現在這步大運${TONE_WORD[nextYun.tone]}，${Y}起換${yunName(nextYun.next.source)}，轉為${TONE_WORD[nextYun.next.tone]}`);
-      todo.push(nextYun.next.tone === 'bad' ? `${Y}前先存糧、打底：存好緊急預備金、把專業做穩` : nextYun.next.tone === 'good' ? `${Y}起運勢轉好：現在先準備，機會來了接得住` : `${Y}前把手上的事收好尾，換運時從容一點`);
+      todo.push(turnTodo);
     }
     const dp = {
       tone: decade ? (decade.tone === 'good' ? 'good' : 'bad') : nextYun.next.tone === 'bad' ? 'bad' : nextYun.next.tone === 'good' ? 'good' : 'info',
@@ -330,7 +362,15 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     };
     // 最多 6 點：放不下時併進今年那一點（同樣是「時機」）
     if (points.length < 6 || !yearPoint) points.push(dp);
-    else { yearPoint.because += `另外，${dp.because}`; yearPoint.so += `${/[。！？]$/.test(yearPoint.so) ? '' : '。'}${dp.so}`; }
+    else {
+      const sep = /[。！？]$/.test(yearPoint.so) ? '' : '。';
+      // 老師叮嚀已經講了換運那一年（「2028 年（38 歲）起要開始守」）：三行結論的「怎麼做」不再講一次，完整解讀照樣列。
+      // 以前同一張卡看得到的地方講兩次，卡片也因此超過 1.6 屏（12/13 E2E 量到 1.67）。叮嚀沒講到那一年時照舊全列，寧可重複不漏講
+      const rest = nextYun && closing.includes(Y) ? todo.filter((t) => t !== turnTodo) : todo;
+      if (rest.length < todo.length) yearPoint.sumSo = rest.length ? `${yearPoint.so}${sep}${rest.join('；')}。` : yearPoint.so;
+      yearPoint.because += `另外，${dp.because}`;
+      yearPoint.so += `${sep}${dp.so}`;
+    }
   }
 
   // ── 細節（收起來）：今年只有一個系統提到的事和原因；被兩個以上系統點名的已經寫在重點裡
@@ -371,6 +411,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     notes,
     badge: core.length ? { text: `核心：${core[0].label.split('、')[0]}`, cls: 'good' } : { text: '說法分散', cls: 'alt' },
     verdict,
+    closing,
     points,
     why,
     remedies: remedies.slice(0, 3),

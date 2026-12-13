@@ -2,7 +2,7 @@
 // 今年和這十年要好幾個系統點名同一件事才算重點。離線可跑。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { synthesize } from '../js/core/synthesis.js';
+import { synthesize, synthClosing } from '../js/core/synthesis.js';
 import { buildReading } from '../js/core/reading.js';
 import { buildBazi } from '../js/core/bazi.js';
 import { buildZiwei } from '../js/core/ziwei.js';
@@ -275,4 +275,55 @@ test('年份帶實歲（使用者 2026-12-12：「年份會發生的事情，都
   // 說法相反、列在「說法不一致」的也一樣帶歲數
   const clash = synthesize(fake([], { decade: [{ system: '八字', tone: 'good', source: '大運甲子（2020–2029）' }, { system: '紫微', tone: 'bad', source: '官祿大限（35–44 歲）' }] }), { year: 2026, birthYear: 1990 });
   assert.equal(clash.conflicts[0], '這十年：八字甲子大運 2020–2029（30–39 歲）看順、紫微官祿大限（虛歲 35–44 歲）看辛苦，兩家說法相反；逐年的細節看「人生時間軸」。');
+});
+
+test('老師叮嚀（口吻範本的收尾安撫）：依今年幾家看好壞、兩家點名要小心的事、三年內換運組；壞的照講，叮嚀講怎麼守、哪一年轉', () => {
+  const yun = (tone, startYear) => ({ next: { tone, startYear } });
+  const by = 1990;
+  assert.equal(synthClosing({ overall: 'bad', hotBad: [{ theme: '錢' }], birthYear: by }), '今年最要緊的是錢守緊一點：其他照步調走，守住就是贏。');
+  assert.equal(synthClosing({ overall: 'bad', birthYear: by }), '今年穩著走：大決定多想一步，守住就是贏。');
+  assert.equal(synthClosing({ overall: 'bad', hotBad: [{ theme: '身體' }], nextYun: yun('good', 2028), birthYear: by }), '今年最要緊的是身體先顧好：守住就是贏，2028 年（38 歲）起轉順。');
+  assert.equal(synthClosing({ overall: 'good', birthYear: by }), '今年順：想做的事趁今年做，拼一下就有成果。');
+  assert.equal(synthClosing({ overall: 'good', nextYun: yun('bad', 2029), birthYear: by }), '今年順：想做的事趁今年做，2029 年（39 歲）起要開始守。');
+  assert.equal(synthClosing({ overall: 'mixed', hotBad: [{ theme: '人際' }], birthYear: by }), '今年好壞參半：說話留三分，順的事趁勢做。');
+  assert.equal(synthClosing({ overall: 'mixed', birthYear: by }), '今年好壞參半：順的事趁勢做，卡住的事先放慢。');
+  assert.equal(synthClosing({ overall: 'calm', nextYun: yun('good', 2028), birthYear: by }), '今年平穩：先把本事練好，2028 年（38 歲）起轉順就用得上。');
+  // 換運時已經 50 歲以上：不叫人「先把本事練好」
+  assert.equal(synthClosing({ overall: 'calm', nextYun: yun('good', 2027), birthYear: 1965 }), '今年平穩：照步調穩穩走，2027 年（62 歲）起就轉順。');
+  assert.equal(synthClosing({ overall: 'calm', nextYun: yun('bad', 2028), birthYear: by }), '今年平穩：趁現在多存糧，2028 年（38 歲）起要開始守。');
+  assert.equal(synthClosing({ overall: 'calm', birthYear: by }), '今年平穩：照自己的步調走，把強項做深，不用急。');
+  // 沒給出生年：年份照寫、不補歲數（和斷語同一個規則）
+  assert.equal(synthClosing({ overall: 'calm', nextYun: yun('bad', 2028) }), '今年平穩：趁現在多存糧，2028 年起要開始守。');
+  // 每一種要小心的主題都有一句守法（12 個主題）
+  for (const theme of Object.keys(THEME_FIX)) {
+    const c = synthClosing({ overall: 'bad', hotBad: [{ theme }], birthYear: by });
+    assert.match(c, /^今年最要緊的是.+：其他照步調走，守住就是贏。$/, theme);
+  }
+  // 真的盤：叮嚀跟著算出來的結果走，也過文案檢查（長度、術語、猜測語）
+  const m = synthesize(full(), { name: '你', year: 2026, birthYear: 1990 });
+  const OPEN = { good: /^今年順：/, bad: /^今年(穩著走|最要緊的是)/, mixed: /^今年好壞參半：/, calm: /^今年平穩：/ };
+  assert.match(m.closing, OPEN[m.year.overall], `今年${m.year.overall}`);
+  assert.deepEqual(lintMaster(m, { birthYear: 1990 }), []);
+});
+
+test('老師叮嚀講了換運那一年，三行結論的「怎麼做」就不再講一次（12/13 E2E：綜合解讀卡看得到的地方講兩次、卡片 1.67 屏）；完整解讀照樣列，叮嚀沒講到那一年就照舊全列', () => {
+  const m = synthesize(full(), { year: 2026, birthYear: 1990 });
+  assert.equal(m.closing, '今年順：想做的事趁今年做，2028 年（38 歲）起要開始守。');
+  const yp = m.points.find((p) => /^2026 年/.test(p.claim));
+  assert.ok(pickTop(m.points).includes(yp), '今年那一點在三行結論裡');
+  assert.equal(yp.sumSo, THEME_USE.錢);
+  assert.match(yp.so, /^財運順：.+2028 年（38 歲）前先存糧、打底：存好緊急預備金、把專業做穩。$/);
+  // 只有併了換運做法的今年那一點有短版
+  assert.deepEqual(m.points.filter((p) => p.sumSo).map((p) => p.claim), [yp.claim]);
+  assert.deepEqual(lintMaster(m, { birthYear: 1990 }), []);
+  // 今年好壞參半：叮嚀不講換運那一年，三行結論照舊把換運的做法列出來（寧可重複，不漏講）
+  const r = full();
+  r.signals.year.find((s) => s.system === '紫微').tone = 'bad';
+  const mixed = synthesize(r, { year: 2026, birthYear: 1990 });
+  assert.match(mixed.closing, /^今年好壞參半：/);
+  assert.doesNotMatch(mixed.closing, /2028/);
+  const yp2 = mixed.points.find((p) => /^2026 年/.test(p.claim));
+  assert.equal(yp2.sumSo, undefined);
+  assert.match(yp2.so, /2028 年（38 歲）前先存糧、打底/);
+  assert.deepEqual(lintMaster(mixed, { birthYear: 1990 }), []);
 });

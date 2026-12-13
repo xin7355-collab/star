@@ -106,6 +106,7 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
       // 斷語一句話；原因和做法逐點寫在重點裡（使用者回饋：原因不要藏在依據裡）
       verdict: m.verdict,
       points: m.points,
+      closing: m.closing,
       why: m.why,
       remedies: m.remedies,
       remedyTitle: '推薦做法',

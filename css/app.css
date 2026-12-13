@@ -1410,6 +1410,7 @@ details.ics .checks { display: grid; }
 .master ol.master-sum > li.tone-bad { border-left-color: var(--poor); }
 .master .sum-claim { display: block; font-size: 16px; line-height: 1.55; }
 .master .sum-do { margin: 4px 0 0; font-size: 15px; line-height: 1.7; }
+.master .master-close { margin: 10px 0 4px; padding: 8px 12px; border-radius: var(--radius-s); border: 1px dashed var(--gold); font-size: 15px; line-height: 1.7; }
 .master details.master-full { margin-top: 12px; }
 .master details.master-full > summary { font-weight: 700; }
 /* 匯入牌圖：檔名對不到牌時，看縮圖指定是哪張牌（縮圖固定 60×100，下拉選單占剩下的寬度） */

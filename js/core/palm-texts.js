@@ -131,6 +131,8 @@ export function palmMaster({ hand = 'right', picks = {}, school = 'gender', gend
     badge: { text: HAND_NAME[hand] || HAND_NAME.right },
     sub: masterSub(hand, school, handRole(hand, { school, gender, dominant })),
     verdict: `${lead.map((it) => `${it.name}，主${it.trait}`).join('；')}。`,
+    // 老師叮嚀：手相講的是個性和習慣，不下定論；叫人改掉最明顯那一項要防的習慣（依選的掌紋換句子）
+    closing: `手相看的是習慣，不是命定：把「${lead[0].guard}」改掉，好處就出得來。`,
     points: items.map((it, i) => ({
       field: it.field,
       tone: 'info',

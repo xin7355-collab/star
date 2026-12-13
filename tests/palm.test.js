@@ -335,3 +335,12 @@ test('自動定位：手部關鍵點 → 三個校正點（指根取掌指關節
   assert.equal(calibFromLandmarks(lm.slice(0, 20), 1000, 800), null);
   assert.equal(calibFromLandmarks(null, 1000, 800), null);
 });
+
+test('掌紋老師叮嚀：不下定論，叫人改掉最明顯那一項要防的習慣（依選的掌紋換句子）', () => {
+  const full = palmMaster({ hand: 'left', picks: { simian: 'full', life: 'short' }, school: 'gender', gender: '男' });
+  assert.equal(full.closing, '手相看的是習慣，不是命定：把「固執、累了不說」改掉，好處就出得來。');
+  const life = palmMaster({ hand: 'right', picks: { life: 'long-wide', head: 'slope' }, school: 'gender', gender: '女' });
+  assert.equal(life.closing, '手相看的是習慣，不是命定：把「行程排太滿」改掉，好處就出得來。');
+  assert.notEqual(full.closing, life.closing);
+  assert.deepEqual(lintMaster(full, { minPoints: 2 }), []);
+});

@@ -34,19 +34,22 @@ export function cover(a, b) {
 export function lintMaster(m, { minPoints = 2, birthYear = null } = {}) {
   const problems = [];
   const pts = m.points || [];
-  const all = [m.verdict, ...pts.flatMap((p) => [p.claim, p.because, p.so]), ...(m.why || []).map((w) => w.text),
+  // closing：老師叮嚀（2026-12-13 口吻範本的收尾），和斷語一樣看得到，口吻、術語、年份歲數都要過
+  // sumSo：三行結論用的短版「怎麼做」（老師叮嚀講過的換運不再講），一樣看得到
+  const all = [m.verdict, m.closing, ...pts.flatMap((p) => [p.claim, p.because, p.so, p.sumSo]), ...(m.why || []).map((w) => w.text),
     ...(m.remedies || []).flatMap((r) => [r.title, ...(r.steps || [])]), ...(m.boosts || [])].filter((t) => t !== null && t !== undefined && t !== '');
   for (const t of all) if (/undefined|null|NaN|\[object/.test(String(t))) problems.push(`壞掉的字：${t}`);
   for (const t of all) for (const v of voiceProblems(t)) problems.push(`${v.label}「${v.hit}」：${t}`);
   for (const t of all) for (const y of yearsWithoutAge(t, birthYear)) problems.push(`年份要括號歲數「${y}」：${t}`);
   // 「搭配看」的說明也在卡片外面看得到（不在「看完整解讀」裡）：12/13 量畫面時抓到八字卡的「用喜用五行挑行業」
-  for (const t of [m.verdict, ...pts.flatMap((p) => [p.claim, p.so]), ...(m.combos || []).map((c) => c.why)]) {
+  for (const t of [m.verdict, m.closing, ...pts.flatMap((p) => [p.claim, p.so, p.sumSo]), ...(m.combos || []).map((c) => c.why)]) {
     const j = jargonIn(t);
     if (j.length) problems.push(`看得到的結論有術語「${j.join('、')}」（術語放進為什麼）：${t}`);
   }
   // 原因是空的會留下「2034：。」「（）」這種斷掉的句子（2026-12-05 財運年份踩過，約四成的盤會遇到）
   for (const t of all) if (/：[。；，、]|（）/.test(String(t))) problems.push(`原因是空的：${t}`);
   if (!m.verdict || m.verdict.length > 90) problems.push(`斷語要一句話（現在 ${m.verdict ? m.verdict.length : 0} 字）：${m.verdict}`);
+  if (m.closing && m.closing.length > 60) problems.push(`老師叮嚀要一句話（60 字內，現在 ${m.closing.length} 字）：${m.closing}`);
   if (pts.length < minPoints) problems.push(`重點只有 ${pts.length} 點`);
   for (const p of pts) {
     if (!p.claim || p.claim.length > 40) problems.push(`結論要短（40 字內）：${p.claim}`);

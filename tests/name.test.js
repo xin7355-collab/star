@@ -1,5 +1,6 @@
 // 姓名學：康熙筆畫、五格四種姓名結構、三才、81 數理、注音、錯誤處理。
 import { test } from 'node:test';
+import { voiceProblems } from '../scripts/copy-rules.mjs';
 import assert from 'node:assert/strict';
 import { buildBazi } from '../js/core/bazi.js';
 import { loadNameData, analyzeName, wuge, sancai, reduce81, elementOfNumber, splitName, charInfo, relationTo } from '../js/core/name.js';
@@ -133,17 +134,32 @@ test('與八字搭配：用喜用神判斷名字有沒有補到', () => {
   assert.ok(r.summary.length >= 3);
 });
 
-test('看得到的三行講每一格管什麼，不講格名；吉凶換成順、有起有落、要多留意', () => {
+test('看得到的白話：第一句評分直講及不及格，接著講每一格管什麼，不講格名；吉凶換成順、有起有落、要多留意', () => {
   // 2026-12-13 使用者：「術語太專業了…平時我要的是老師說的結果」：人格、地格、總格、三才收進「看推算過程」
   const grids = /人格|地格|總格|天格|外格|三才/;
   const ming = analyzeName('王小明', data);
-  assert.equal(ming.plain[0], `最要緊的「代表你自己」那一格順：${ming.grids.人格.text}`);
-  assert.equal(ming.plain[1], '年輕時的根基順（旱苗逢雨），中年以後順（福壽）。');
-  assert.equal(ming.plain[2], '名字上下的五行順：上有助力、下有根基，做事比較不卡。');
+  // 口吻範本（老師評房子「超過 60 分，屬好房」）：分數旁第一句直接講好不好、要不要改
+  assert.equal(ming.plain[0], `${ming.score} 分，好名字，不用改。`);
+  assert.equal(ming.plain[1], `最要緊的「代表你自己」那一格順：${ming.grids.人格.text}`);
+  assert.equal(ming.plain[2], '年輕時的根基順（旱苗逢雨），中年以後順（福壽）。');
+  assert.equal(ming.plain[3], '名字上下的五行順：上有助力、下有根基，做事比較不卡。');
   assert.ok(ming.plain.includes('名字裡有姓名學常說的「財源數」，對理財與累積有加分。'));
   // 地格 12 凶、總格 19 凶：不寫「凶」，寫要多留意
-  assert.equal(analyzeName('王小美', data).plain[1], '年輕時的根基要多留意（掘井無泉），中年以後順（厚重）。');
-  assert.equal(analyzeName('林小雨', data).plain[1], '年輕時的根基順（旱苗逢雨），中年以後要多留意（多難）。');
+  assert.equal(analyzeName('王小美', data).plain[2], '年輕時的根基要多留意（掘井無泉），中年以後順（厚重）。');
+  assert.equal(analyzeName('林小雨', data).plain[2], '年輕時的根基順（旱苗逢雨），中年以後要多留意（多難）。');
+  // 四個級距各一句（門檻和分數圈一樣：80、65；60 是及格線）；不及格不嚇人，講本名不用急著改
+  const lines = new Map();
+  for (const n of ['王小明', '王小美', '王大同', '林小雨', '司馬光', '歐陽娜娜', '李白', '陳美玲', '張三', '黃一一', '劉凶凶']) {
+    const r = analyzeName(n, data);
+    if (r.ok) lines.set(r.score >= 80 ? 'A' : r.score >= 65 ? 'B' : r.score >= 60 ? 'C' : 'D', r.plain[0].replace(/^\d+ 分/, 'N 分'));
+  }
+  // 王小明 94、林小雨 77、黃一一 64、李白 48：四個級距都有
+  assert.deepEqual([...lines.keys()].sort(), ['A', 'B', 'C', 'D']);
+  assert.equal(lines.get('A'), 'N 分，好名字，不用改。');
+  assert.equal(lines.get('B'), 'N 分，及格以上，可以安心用。');
+  assert.equal(lines.get('C'), 'N 分，剛好及格：可以用，常用的暱稱、筆名可以挑高分的。');
+  assert.equal(lines.get('D'), 'N 分，還不到及格：本名不用急著改，常用的暱稱、筆名可以挑高分的。');
+  for (const t of lines.values()) assert.deepEqual(voiceProblems(t), [], t);
   for (const n of ['王小明', '王小美', '王大同', '林小雨', '司馬光', '歐陽娜娜', '李白']) {
     const r = analyzeName(n, data);
     assert.ok(r.plain.length >= 3, n);

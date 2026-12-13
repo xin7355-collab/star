@@ -205,7 +205,14 @@ export function analyzeName(fullName, data, { surnameLength = 0, bazi = null, ov
   // 看得到的結論（使用者 12/13：「平時我要的是老師說的結果」）：講每一格管什麼，不講人格、地格、總格、三才這些格名；
   // 格名、筆畫、五行收在畫面下面的「看推算過程」（五格白話、三才）。summary 照舊給綜合解讀和匯出用
   const word = { good: '順', mixed: '有起有落', bad: '要多留意' };
+  // 第一句評分直講（2026-12-13 口吻範本：老師評房子「超過 60 分，屬好房」）：先講及不及格，再講每一格。
+  // 門檻和分數圈一樣（80 以上高、65 以上中）；60 分以下不說「凶名」嚇人，講本名不用急著改、常用的名字挑高分的
+  const grade = score >= 80 ? `${score} 分，好名字，不用改。`
+    : score >= 65 ? `${score} 分，及格以上，可以安心用。`
+      : score >= 60 ? `${score} 分，剛好及格：可以用，常用的暱稱、筆名可以挑高分的。`
+        : `${score} 分，還不到及格：本名不用急著改，常用的暱稱、筆名可以挑高分的。`;
   const plain = [
+    grade,
     `最要緊的「代表你自己」那一格${word[grids.人格.grade]}：${grids.人格.text}`,
     `年輕時的根基${word[grids.地格.grade]}（${grids.地格.title}），中年以後${word[grids.總格.grade]}（${grids.總格.title}）。`,
     sc.summary.replace(/^三才/, '名字上下的五行'),

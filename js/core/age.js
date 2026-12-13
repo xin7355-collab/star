@@ -17,6 +17,8 @@ export const yearsAge = (years, birthYear, unit = '') => years.map((y) => yearAg
 
 /** 一段期間：2030–2039（42–51 歲） */
 export function spanAge(from, to, birthYear) {
+  // 頭尾同一年（例如這步大運今年就結束）：寫「2026（36 歲）」，不寫「2026–2026（36–36 歲）」
+  if (from === to) { const a0 = ageAt(from, birthYear); return `${from}${a0 === null ? '' : `（${a0} 歲）`}`; }
   const a = ageAt(from, birthYear);
   const b = ageAt(to, birthYear);
   return `${from}–${to}${a === null || b === null ? '' : `（${a}–${b} 歲）`}`;

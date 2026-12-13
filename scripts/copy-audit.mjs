@@ -74,7 +74,8 @@ function grab(viewId) {
     const points = [...card.querySelectorAll('ol.points > li')].filter((li) => li.closest('section.card, .master-inline') === card)
       .map((li) => ({ claim: clean((li.querySelector('.pt-claim') || {}).textContent), lines: [...li.querySelectorAll('.pt-line')].map((x) => clean(x.textContent)) }));
     // 「老師說」的白話段落（今日的分數卡、時運、解惑）：總結一句＋每一段
-    const story = [...card.querySelectorAll('.story-lead, .story-p')].filter((p) => p.closest('section.card, .master-inline') === card).map((p) => clean(p.textContent));
+    // 老師叮嚀（老師卡最後一句）也是看得到的老師字，和「老師說」段落一起檢查口吻和術語
+    const story = [...card.querySelectorAll('.story-lead, .story-p, .master-close')].filter((p) => p.closest('section.card, .master-inline') === card).map((p) => clean(p.textContent));
     // 「搭配看」每一項的說明（按鈕旁那行字）：在「看完整解讀」外面，也是看得到的老師字
     const combos = [...card.querySelectorAll('ul.combos > li')].filter((li) => li.closest('section.card, .master-inline') === card)
       .map((li) => clean([...li.children].filter((c) => c.tagName !== 'BUTTON').map((c) => c.textContent).join(' ')));

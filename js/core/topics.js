@@ -202,6 +202,18 @@ function yearsClaim(C, label, list) {
 }
 /** 最旺的那一年（分數最高，同分取早的）：斷語只點一年 */
 const bestOf = (list) => [...list].sort((a, b) => b.score - a.score || a.year - b.year)[0] || null;
+// 老師叮嚀（2026-12-13 口吻範本：最後一句講什麼時候轉、讓人安心）用的是「最早」的好年份：斷語已經講了最旺的一年，
+// 叮嚀講從哪一年起、現在該做什麼。年份寫「2028 年（38 歲）」，沒有出生年時寫「2028 年」（不會黏成「2028起」）
+const firstOf = (list) => [...list].sort((a, b) => a.year - b.year)[0] || null;
+const yin = (C, y) => yearAge(y.year, birthYearOf(C), ' 年');
+// 六十歲以上不講「把本事練好、頭期款從現在開始存」：叮嚀要對得上那個人的年紀
+const isOld = (C) => { const by = birthYearOf(C); return Number.isInteger(by) && C.years[0] - by >= 60; };
+/** 老師叮嚀的年份分支：最早的好年份是今年、在以後、沒有，各給一句 */
+export function whenClosing(C, list, { now, later, none }) {
+  const f = firstOf(list);
+  if (!f) return none;
+  return f.year === C.years[0] ? now : later(yin(C, f));
+}
 /**
  * 年份的重點：好的年份（列進三行結論）、要守的年份（沒有好年份時才列進結論）、都沒有時的一點。
  * 老師直接報年份和依據，不解說怎麼挑的（2026-12-12 老師口吻）。
@@ -307,7 +319,7 @@ function moneyTopic(C) {
       ? { tone: 'bad', claim: '錢多事也多：量力而為', because: `財星是你的忌神（對你不利的五行），${dmWhy}${f.weak && g.財 >= 2 ? `，財星又有 ${g.財}（財多身弱：機會多、扛不住）` : ''}：錢一多，壓力和雜事跟著來。`, so: '一次只接一件、不貪多；先備好體力、專業和靠得住的夥伴，錢才留得住。' }
       : f.weak
         ? { tone: 'info', claim: '先顧好自己，財才接得住', because: `${dmWhy}，財星不喜不忌：財路不缺，要有體力和支援才接得穩。`, so: '求財前先顧好身體和專業，不扛大投資、不開高槓桿。' }
-        : { tone: 'good', claim: '身強撐得起財：機會來了接得住', because: `${dmWhy}（精力足、扛得起壓力），財星不喜不忌，錢多的時候撐得住。`, so: '財運旺的年份大膽接機會，其他年份穩穩累積。' };
+        : { tone: 'good', claim: '精力足、撐得起財：機會來了接得住', because: `${dmWhy}（精力足、扛得起壓力），財星不喜不忌，錢多的時候撐得住。`, so: '財運旺的年份大膽接機會，其他年份穩穩累積。' };
   points.push(carry);
   // 3. 守不守得住：財庫、比劫、紫微財帛宮和田宅宮
   const keepWhy = [
@@ -353,6 +365,11 @@ function moneyTopic(C) {
   return {
     id: 'money', badge: type.label,
     verdict: `${W}${MONEY_VERDICT[kind]}；${carryShort}，${keepShort}${best ? `；${ya(C, best.year)}財運最旺` : ''}。`,
+    closing: whenClosing(C, yp.good, {
+      now: '今年財運就旺：拼一下就有，賺到的先存起來。',
+      later: (y) => `${y}起財運轉旺：${isOld(C) ? '現在先守住存款' : '現在把本事練好、存款存好'}，不用急。`,
+      none: '錢是慢慢存出來的：守住存錢的規則，到老都穩。',
+    }),
     points,
     why: [],
     remedies: [{ title: '守財做法，一步一步來', steps: keep }],
@@ -534,6 +551,11 @@ function loveTopic(C) {
   return {
     id: 'love', badge: label,
     verdict: style ? `${W}是「${label}」${fateShort}${when}。` : `${W}愛的方式沒有一致的斷法${fateShort}${when}。`,
+    closing: whenClosing(C, yp.good.length ? yp.good : [next].filter(Boolean), {
+      now: '今年感情運就旺：想認識人就主動，有伴的把重要的事談定。',
+      later: (y) => (yp.good.length ? `感情不用急：${y}緣分就到，到時主動一點。` : `感情不用急：${y}緣分才到，這之前先把自己照顧好。`),
+      none: '感情靠經營不靠運氣：重要的事多溝通，吵架不過夜。',
+    }),
     points,
     why: [],
     remedies: [],
@@ -619,6 +641,9 @@ function helpersTopic(C) {
   return {
     id: 'helpers', badge: { yin: '長輩貴人', bi: '朋友貴人', self: '主動經營' }[main],
     verdict: `${W}的貴人屬${animals.join('、')}，${{ yin: '長輩、上司是最大的助力', bi: '朋友、同儕是主要的助力', self: '貴人要靠自己主動經營' }[main]}${friendsBad ? '，但朋友的事別一肩扛' : ''}${bestH ? `；${ya(C, bestH.year)}貴人最旺` : ''}。`,
+    // 老師叮嚀（口吻範本的命令句：「聚餐要去，這叫人際關係」）：依貴人從哪裡來給一句；朋友的事要防時不叫人把朋友當資源
+    closing: friendsBad ? '朋友可以交心，錢和責任要分清楚：幫忙量力，借錢、作保先不要。'
+      : { yin: `有事先開口問長輩、上司：${W}一開口，他們就願意幫。`, bi: `聚會要去，朋友就是${W}的資源；人家幫了${W}，記得回報。`, self: '貴人要自己找：聚會要去，該道謝就道謝，人脈就是這樣來的。' }[main],
     points,
     why: [],
     remedies: [{ title: '怎麼找到、留住貴人', steps: [
@@ -687,6 +712,11 @@ function homeTopic(C) {
   return {
     id: 'home', badge: bws.have.length ? '有財庫' : '靠制度存',
     verdict: `${W}${bws.have.length ? (opened ? '財庫已沖開，置產能幫你守住錢' : '命帶財庫，適合把錢慢慢換成資產') : '命無財庫，買房就是最好的強迫儲蓄'}${zws && zws.tone < 0 ? '，但買房要多看合約' : ''}${bestE ? `；${ya(C, bestE.year)}最宜置產` : ''}。`,
+    closing: whenClosing(C, yp.good, {
+      now: '今年就適合置產：頭期款和緩衝金備好就可以看房。',
+      later: (y) => `${y}起適合置產：${isOld(C) ? '資金先備好，到時再出手' : '頭期款從現在開始存'}，不用急。`,
+      none: '房子慢慢看：頭期款和緩衝金備好再出手，不跟風。',
+    }),
     points,
     why: [],
     remedies: [{ title: '買房前先做的事', steps: [
@@ -786,6 +816,11 @@ function studyTopic(C) {
   return {
     id: 'study', badge: wc ? '命帶文昌' : '靠方法',
     verdict: `${W}${wc ? '命帶文昌，讀書考試順' : '命無文昌，靠方法和紀律一樣考得好'}${g.印 >= 1.5 ? '，有老師帶學得最快' : g.食傷 >= 1.5 ? '，邊做邊學最有效' : ''}${bestS ? `；${ya(C, bestS.year)}考運最旺` : ''}。`,
+    closing: whenClosing(C, yp.good, {
+      now: '今年考運就旺：想考的證照今年就報，拼一下就有。',
+      later: (y) => `${y}考運轉旺：現在開始準備，到時拼一下就有。`,
+      none: '考試靠準備不靠運氣：照計畫讀，想考就報。',
+    }),
     points,
     why: [],
     remedies: [{ title: '準備考試的步驟', steps: [style ? STUDY_STYLE[style] : '找出自己最有效率的時段（早上或晚上），固定在那個時段讀。', '大考前三個月開始做考古題、模擬考，抓弱點補強。', '學到的東西教給別人或寫成筆記：說得出來才是真的會。'] }],
@@ -850,6 +885,12 @@ function healthTopic(C) {
   return {
     id: 'health', badge: `保養「${weak}」`,
     verdict: `${W}的保養重點是「${weak}」（${ELEMENT_CARE[weak].body}）${yp.care.length ? `；${yas(C, yp.care)}身體要多照顧` : ''}。`,
+    // 口吻範本：「八字只有四柱，每個人都會欠一個」——缺一樣講成正常，再講怎麼顧；看醫生那句一定留（健康不取代醫療）
+    closing: `五行總會偏一邊，顧好「${weak}」就好：${whenClosing(C, yp.care, {
+      now: '今年健康檢查先排好',
+      later: (y) => `${y}前把健康檢查排好`,
+      none: '作息正常、每年健檢',
+    })}，不舒服就早點看醫生。`,
     points,
     why: [],
     remedies: [{ title: '日常保養', steps: [ys && WX_BOOST[ys.primary] ? `喜用「${ys.primary}」（對你有幫助的五行）：${WX_BOOST[ys.primary].habit}。` : '規律作息、適度運動。', '身體不舒服一律先看醫生：命理的提醒只是叫你多注意，不能取代醫療。'] }],

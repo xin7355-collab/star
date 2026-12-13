@@ -177,6 +177,30 @@ function codePoint(code) {
   return { tone: 'info', claim: `有 ${same.length} 個面向很像，其他各有功課`, because: `瑪雅密碼（另一套算法）${code.total} 個位置裡，${same.join('、')}一樣；${diff.join('、')}不一樣。`, so: '像的地方互相理解，不一樣的地方各自負責。' };
 }
 
+// 合盤的老師叮嚀：兩個人怎麼說話（docs/specs/teacher-voice.md 口吻範本的「配對講怎麼說話」），依主要關係換句子。
+// 重點的第一點已經用了這種關係的第一條相處原則（crossPoint 的 so），這裡不再講同一句
+const PAIR_CLOSING = {
+  return: '兩個人最懂彼此，話更要說出口：別以為對方都知道。',
+  seal: '做法不同不是誰對誰錯：先說「這樣也行」，再講自己的。',
+  analog: '最合拍的搭檔：有好機會就找對方一起做，拼一下就有。',
+  antipode: '覺得對方難懂是正常的：先聽完再回，吵完把話說開。',
+  occult: '平常各忙各的沒關係：對方低潮時陪他說說話，他會記得。',
+  guide: '迷惘時先問對方一句：聽完再自己決定。',
+  color: '想法常常一樣：意見一致時，多問一句「有沒有漏掉什麼」。',
+  analogColor: '互補的搭檔：對方補上自己做不到的，記得當面說謝謝。',
+  antipodeColor: '觀點不同不是不合：講話放軟，先聽完對方的理由再說自己的。',
+  occultColor: '一前一後剛好接力：對方卡住時推一把就好，不用替他做完。',
+};
+
+function pairClosing(sum, a, b) {
+  // 單向的引導：誰該聽誰的，指名道姓講（和斷語同一個方向）
+  if (sum.main === 'guide' && !(sum.otherInMine === 'guide' && sum.mineInOther === 'guide')) {
+    const [g, f] = sum.otherInMine === 'guide' ? [b, a] : [a, b];
+    return `${f.name}迷惘時先問${g.name}一句：聽完再自己決定。`;
+  }
+  return PAIR_CLOSING[sum.main] || PAIR_CLOSING.occultColor;
+}
+
 /**
  * @param {{a:object, b:object, sum:object, code?:object|null, days?:object[]|null}} o
  *   a、b：kinInfo 再加上 name（看的人自己用「你」）；sum：pairSummary(a.kin, b.kin)；code：瑪雅密碼的 explainCompare；days：sharedMayaDays
@@ -211,6 +235,7 @@ export function mayaPairMaster({ a, b, sum, code = null, days = null }) {
     badge: { text: M.label, cls: ['antipode', 'antipodeColor'].includes(sum.main) ? 'alt' : 'good' },
     head: M.head,
     verdict: verdictOf(sum, a, b),
+    closing: pairClosing(sum, a, b),
     points,
     why,
     remedies,
@@ -265,6 +290,19 @@ const YEAR_POINT = {
   color: { claim: '今年照自己的步調走', where: '和你同一個顏色', so: '照自己的節奏走，不必跟別人比快慢。' },
   none: { claim: '今年認識另一種能量', where: '和你的五大神諭沒有直接關係', so: '試試平常不做的事，當成認識另一種能量的一年。' },
 };
+
+// 流年印記落在這些位置的一年算順（和 YEAR_POINT 的 tone 同一個分法）
+const GOOD_YEAR = ['return', 'seal', 'analog', 'occult', 'guide'];
+
+/**
+ * 個人盤的老師叮嚀：今年順就叫人把本錢用出來；落在挑戰位講怎麼撐過；沒有流年印記（或今年平平）講本錢和功課。
+ * 用的是最拿手的事（主印記）、最大的功課（挑戰位）、最好的幫手（支持位），和重點裡的「怎麼做」不重複。
+ */
+function selfClosing(yearRel, { W, skill, lesson, helper }) {
+  if (yearRel === 'antipode') return `今年阻力多，是在練「${lesson}」：卡住時找擅長「${helper}」的人幫，撐過就更完整。`;
+  if (GOOD_YEAR.includes(yearRel)) return `今年順：多用「${skill}」這個本錢，想做的事拼一下就有。`;
+  return `「${skill}」是${W}的本錢，多用；「${lesson}」是功課，慢慢練就好，不用急。`;
+}
 
 /**
  * 個人盤的老師解盤：一句話講你是誰；重點逐點講——最拿手的事和做事方式、誰幫你（支持位）、你缺什麼（挑戰位）、
@@ -352,6 +390,7 @@ export function mayaSelfMaster(mine, { name = '你', yearKin = null } = {}) {
     badge: { text: `${mine.title}`, cls: 'good' },
     // 直接下斷語，帶出主印記的核心關鍵字（13 月亮曆每個圖騰的第一個關鍵字是它的「作用」）
     verdict: `${W}是「${mine.title}」，${S.role}；${seal.name}的核心是「${ST.keys[0]}」。`,
+    closing: selfClosing(yearRel, { W, skill: S.skill, lesson: ap.skill, helper: an.skill }),
     points,
     why,
     remedies,

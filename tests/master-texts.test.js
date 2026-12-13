@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dailyMaster, periodMaster, yearMaster, baziMaster, ziweiMaster, numerologyMaster, roleOf, ROLE_NEED, ROLE_TOO_MUCH, TAISUI_FIX, JI_FIX, WX_BOOST, LIUHE, liuheAnimal, FIXED_DATE_FIX } from '../js/core/master-texts.js';
+import { dailyMaster, periodMaster, yearMaster, baziMaster, ziweiMaster, numerologyMaster, yunClosing, decadeClosing, roleOf, ROLE_NEED, ROLE_TOO_MUCH, TAISUI_FIX, JI_FIX, WX_BOOST, LIUHE, liuheAnimal, FIXED_DATE_FIX } from '../js/core/master-texts.js';
 import { ganzhiTone } from '../js/core/bazi.js';
 import { geju, GEJU_INFO } from '../js/core/geju.js';
 import { buildZiwei } from '../js/core/ziwei.js';
@@ -114,7 +114,11 @@ test('時運：弱的領域（< 45）、強的領域（≥ 70）各一點，原�
 test('流年：整體等級的原因、每一種犯太歲講是哪兩個生肖的關係和做法；有犯太歲就附安太歲（民俗、六合生肖）；「小心」的年份給守成做法', () => {
   for (const t of ['值太歲', '沖太歲', '刑太歲', '害太歲', '破太歲']) assert.ok(TAISUI_FIX[t] && TAISUI_FIX[t].steps.length >= 2, t);
   const m = yearMaster({ year: 2026, animal: '鼠', zodiacZhi: '子', taisui: ['沖太歲'], level: '小心', goodYears: [2028, 2030], hardMonths: ['3/5～4/3'], birthYear: 1990 });
-  assert.deepEqual(m.points.map((p) => p.claim), ['今年多重壓力疊加，宜守成', '今年沖太歲，主環境變動（搬家、換工作、人事調動）', '接下來 12 個月有 1 個月要小心', '運勢最旺：2028（38 歲）、2030（40 歲）']);
+  assert.deepEqual(m.points.map((p) => p.claim), ['今年多重壓力疊加，宜守成', '今年沖太歲，主環境變動（搬家、換工作、人事調動）', '接下來 12 個月有 1 個月要小心', '運勢最旺：2028（38 歲）、2030（40 歲）', '每 12 年一輪：逢馬年、鼠年要多準備']);
+  // 好記的規律（口吻範本）：沖太歲、本命年各 12 年一次，附下一次是哪一年和幾歲
+  assert.match(m.points.at(-1).because, /下一次沖太歲是 2038 年（48 歲），下一次本命年是 2032 年（42 歲）。$/);
+  // 老師叮嚀：壞年照講，叮嚀講哪一年轉順
+  assert.equal(m.closing, '今年穩住就是贏，2028 年（38 歲）就轉順。');
   assert.match(m.points[0].because, /^2026（36 歲）丙午年的干支對照你的八字，論喜忌、沖合、太歲，再加土星、木星回歸：好幾個壓力疊在一起/);
   assert.equal(m.points[1].because, '今年丙午，太歲在午（屬馬）；你屬鼠，子午正面相沖（沖：兩個地支站在正對面互相衝撞），叫沖太歲。');
   assert.equal(m.points[1].so, TAISUI_FIX.沖太歲.steps.join(''));
@@ -127,9 +131,27 @@ test('流年：整體等級的原因、每一種犯太歲講是哪兩個生肖�
   const good = yearMaster({ year: 2027, animal: '鼠', zodiacZhi: '子', taisui: [], level: '順', birthYear: 1990 });
   assert.equal(good.remedies.length, 0);
   assert.match(good.verdict, /順風年/);
-  assert.deepEqual(good.points.map((p) => p.claim), ['今年運勢順，宜主動爭取', '今年不犯太歲']);
+  assert.deepEqual(good.points.map((p) => p.claim), ['今年運勢順，宜主動爭取', '今年不犯太歲', '每 12 年一輪：逢馬年、鼠年要多準備']);
   assert.match(good.verdict, /^2027（37 歲）丁未年是你的順風年：/);
+  assert.equal(good.closing, '今年拼一下就有成果：想做的事別再拖。');
   assert.deepEqual(lintMaster(good, { birthYear: 1990 }), []);
+});
+
+test('流年老師叮嚀：依等級和下一個好年組，不是每張同一句；最順的月份講具體日期和適合排什麼', () => {
+  const base = { year: 2026, animal: '鼠', zodiacZhi: '子', taisui: [], birthYear: 1990 };
+  const flat = yearMaster({ ...base, level: '平', goodYears: [2030, 2028] });
+  assert.equal(flat.closing, '2028 年（38 歲）就是你的好年：今年穩穩走，不用急。', '平穩年講最近的好年（照先後排）');
+  assert.equal(yearMaster({ ...base, level: '平' }).closing, '今年穩穩走，把本事練好，機會來了接得住。');
+  assert.equal(yearMaster({ ...base, level: '注意' }).closing, '今年穩住就是贏：大事多準備、多問人，不一個人扛。');
+  assert.equal(yearMaster({ ...base, level: '平', goodYears: [2028], name: '王小美' }).closing, '2028 年（38 歲）就是王小美的好年：今年穩穩走，不用急。', '看家人時用名字');
+  assert.equal(yearMaster({ ...base, level: '平', goodYears: [2026] }).closing, '今年穩穩走，把本事練好，機會來了接得住。', '好年是今年時不講「就是你的好年」');
+  const months = yearMaster({ ...base, level: '順', goodMonths: ['3/5～4/4', '6/6～7/6'] });
+  const best = months.points.find((p) => p.claim.startsWith('最順'));
+  assert.equal(best.claim, '最順：國曆 3/5～4/4、6/6～7/6');
+  assert.match(best.because, /^3\/5～4\/4、6\/6～7\/6：這 2 個流月/);
+  assert.equal(best.so, '面試、簽約、提案、看房，排在這段。');
+  for (const m of [flat, months]) assert.deepEqual(lintMaster(m, { birthYear: 1990 }), []);
+  assert.ok(!yearMaster({ ...base, level: '順' }).points.some((p) => p.claim.startsWith('最順')), '沒有好月份就不寫');
 });
 
 test('八字：照喜用神補運（顏色、方位、擺設、生活），破格、逆風大運給化解，順風大運在重點裡講怎麼用', () => {
@@ -194,11 +216,13 @@ test('八字讀盤版：喜用五行換成十神講白話（需要貴人、夥�
   const m = baziMaster({
     ys, gejuStatus: g.status, dayun: { ganzhi: cur.ganzhi, tone: ganzhiTone(b, cur.ganzhi) },
     dm: b.dayMaster, image: '像大江大海', dom: dominantShishen(b), geju: g, nextYun: { ganzhi: next.ganzhi, startYear: next.startYear, tone: ganzhiTone(b, next.ganzhi) }, year: 2026, birthYear: b.birthYear,
+    yunList: b.yun.list.map((d) => ({ startYear: d.startYear, endYear: d.endYear, tone: ganzhiTone(b, d.ganzhi) })),
   });
-  assert.equal(m.verdict, '你是壬水、能量足，最需要「火」——資源、金錢和實際成果。');
+  // 先總評（口吻範本）：成格才說「底子不錯」，有計算依據
+  assert.equal(m.verdict, '你的命底子不錯：壬水像大江大海、能量足，最需要「火」——資源、金錢和實際成果。');
   // 逐點：日主強弱 → 喜用換成十神講白話 → 十神最多的是負擔 → 格局 → 大運和換運
   assert.deepEqual(m.points.map((p) => p.claim), [
-    '壬水（像大江大海）：能量足、扛得住',
+    '壬水像大江大海：大江要流動，適合變化多、格局大的舞台',
     '最需要「火」：資源、金錢和實際成果',
     '身邊競爭多，防錢被分走',
     '主軸是專精、偏門學問與獨到見解，先天條件好',
@@ -212,14 +236,51 @@ test('八字讀盤版：喜用五行換成十神講白話（需要貴人、夥�
   assert.match(m.points[4].because, /^大運（每 10 年換一次的運勢）現在走丁亥運，.+2028 年（38 歲）交戊子運，/);
   assert.match(m.points[4].so, /2028 年（38 歲）前先存糧、打底。$/);
   assert.match(m.remedies[0].title, /^補運：多接觸「火」/, '傳統的顏色方位補法還在');
+  // 老師叮嚀：丁亥運好壞參半、2028 起戊子運地支是忌神（壓力段）、後面沒有順的大運 → 講壓力段是哪幾歲、現在先存糧
+  assert.equal(m.closing, '2028–2037（38–47 歲）這 10 年壓力多一點：趁現在多存糧，到時守住就是贏。');
   assert.deepEqual(lintMaster(m, { birthYear: b.birthYear }), []);
+  // 總評跟著格局：破格不說底子不錯
+  const broken = baziMaster({ ys, gejuStatus: '破格', dm: b.dayMaster, image: '像大江大海', dom: dominantShishen(b), year: 2026, birthYear: b.birthYear });
+  assert.match(broken.verdict, /^你的命要靠後天補：壬水像大江大海/);
+  assert.equal(broken.closing, '', '沒有大運資料時不硬寫叮嚀');
+  assert.match(baziMaster({ ys, dm: b.dayMaster, image: '像大江大海', year: 2026 }).verdict, /^你是壬水像大江大海/, '沒有格局資料時不下總評');
+});
+
+test('大運叮嚀：現在順就叫人趁現在、現在有壓力講哪一年起鬆、後面才順講不用急；太老的段不講；沒出生年不寫歲數', () => {
+  const L = (...a) => a.map(([startYear, endYear, w]) => ({ startYear, endYear, w }));
+  assert.equal(yunClosing(L([2020, 2029, 'good'], [2030, 2039, 'good'], [2040, 2049, 'bad']), 2026, 1990), '2026–2039（36–49 歲）這 14 年走順運：想做的大事趁現在做，拼一下就有成果。', '連續順的接成一段，從今年算起');
+  assert.equal(yunClosing(L([2020, 2029, 'bad'], [2030, 2039, 'good']), 2026, 1990), '2026–2029（36–39 歲）這 4 年壓力多一點：守住就是贏，2030 年（40 歲）起轉順。');
+  assert.equal(yunClosing(L([2020, 2029, 'bad'], [2030, 2039, 'neutral']), 2026, 1990), '2026–2029（36–39 歲）這 4 年壓力多一點：守住就是贏，2030 年（40 歲）起就鬆一口氣。');
+  assert.equal(yunClosing(L([2020, 2029, 'bad']), 2026, 1990), '2026–2029（36–39 歲）這 4 年壓力多一點：顧好身體和存款，守住就是贏。');
+  // 這步大運今年就結束：講「今年」，不寫「2026–2026（36–36 歲）這 1 年」
+  assert.equal(yunClosing(L([2017, 2026, 'bad'], [2027, 2036, 'good']), 2026, 1990), '今年壓力多一點：守住就是贏，2027 年（37 歲）起轉順。');
+  assert.equal(yunClosing(L([2017, 2026, 'good'], [2027, 2036, 'bad']), 2026, 1990), '今年走順運：想做的大事趁現在做，拼一下就有成果。');
+  assert.equal(yunClosing(L([2020, 2029, 'mixed'], [2030, 2039, 'bad'], [2040, 2049, 'good']), 2026, 1990), '2040–2049（50–59 歲）這 10 年走順運：現在先打底，不用急。', '現在不差時講後面最近的順段');
+  assert.equal(yunClosing(L([2020, 2029, 'mixed'], [2030, 2039, 'good']), 2026, 1960), '2030–2039（70–79 歲）這 10 年走順運：現在穩穩走，不用急。', '六十幾歲不講「先打底」');
+  assert.equal(yunClosing(L([2020, 2029, 'mixed'], [2030, 2039, 'neutral'], [2040, 2049, 'good']), 2026, 1960), '大運起伏不大：不靠衝刺靠累積，把一兩個強項做深，到老都穩。', '80 歲才開始的順運不講');
+  assert.equal(yunClosing(L([2020, 2029, 'neutral'], [2030, 2039, 'bad']), 2026, 1990), '2030–2039（40–49 歲）這 10 年壓力多一點：趁現在多存糧，到時守住就是贏。');
+  assert.equal(yunClosing(L([2020, 2029, 'bad'], [2030, 2039, 'good']), 2026, null), '2026–2029 這 4 年壓力多一點：守住就是贏，2030 年起轉順。', '沒出生年只寫年份');
+  assert.equal(yunClosing([], 2026, 1990), '');
+});
+
+test('紫微叮嚀：大限照虛歲講、寫「大運」不寫「大限」；講法和八字同一套', () => {
+  const D = (cur, ...a) => a.map(([from, to, tone], i) => ({ from, to, tone, current: i === cur }));
+  assert.equal(decadeClosing(D(1, [24, 33, 'bad'], [34, 43, 'good'], [44, 53, 'good'], [54, 63, 'mid'])), '虛歲 34–53 歲這 20 年走順運：想做的大事趁現在做，拼一下就有成果。');
+  assert.equal(decadeClosing(D(0, [62, 71, 'bad'], [72, 81, 'good'])), '虛歲 62–71 歲這 10 年壓力多一點：守住就是贏，虛歲 72 歲起轉順。');
+  assert.equal(decadeClosing(D(0, [23, 32, 'mid'], [33, 42, 'good'])), '虛歲 33–42 歲這 10 年走順運：現在先打底，不用急。');
+  assert.equal(decadeClosing(D(0, [55, 64, 'mid'], [65, 74, 'good'])), '虛歲 65–74 歲這 10 年走順運：現在穩穩走，不用急。');
+  assert.equal(decadeClosing(D(0, [66, 75, 'mid'], [76, 85, 'good'])), '大運起伏不大：不靠衝刺靠累積，把一兩個強項做深，到老都穩。', '虛歲 76 才開始的不講');
+  assert.equal(decadeClosing(D(-1, [24, 33, 'good'])), '', '找不到現在這一步就不寫');
+  for (const t of [decadeClosing(D(0, [62, 71, 'bad'], [72, 81, 'good'])), yunClosing([{ startYear: 2020, endYear: 2029, w: 'bad' }], 2026, 1990)]) assert.ok(!/大限/.test(t), t);
 });
 
 test('紫微讀盤版：命宮主星、格局和三方四正一起講、生年祿忌（宮名寫全）、強弱宮、現在的大限', () => {
   const z = buildZiwei({ date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 } }, { gender: '男', at: { y: 2026, m: 11, d: 28 } });
   const S = ziweiSummary(z);
   const m = ziweiMaster({ natalJi: { star: '天同', palace: '財帛' }, summary: S, mingTone: sanFang(z, z.palaces.find((q) => q.name === '命宮')).tone, pattern: mingPatterns(z)[0], birthYear: 1990 });
-  assert.equal(m.verdict, '你的命宮坐天機、天梁：聰明反應快、善於規劃與出點子；感情是福氣，錢是功課。');
+  // 先總評：三方四正煞星偏多、格局是吉格 → 「底子好、過程多磨」
+  assert.equal(m.verdict, '你的命底子好、過程多磨：命宮坐天機、天梁，聰明反應快、善於規劃與出點子；感情是福氣，錢是功課。');
+  assert.equal(m.closing, '虛歲 34–43 歲這 10 年走順運：想做的大事趁現在做，拼一下就有成果。');
   assert.equal(m.badge, '命宮天機天梁');
   // 逐點：命宮個性（原因是坐什麼星）→ 三方四正和格局一起講 → 生年祿忌 → 強弱宮 → 現在的大限
   assert.deepEqual(m.points.map((p) => p.claim).slice(0, 3), ['聰明反應快、善於規劃與出點子', '底子好，過程多磨練', '感情是福氣，錢是功課']);
@@ -313,8 +374,9 @@ test('年份後面括號實歲：給 birthYear（國曆出生年）才帶，沒�
   assert.match(withAge.verdict, /^2026（36 歲）丙午年沖太歲，/);
   assert.match(noAge.verdict, /^2026 丙午年沖太歲，/);
   assert.match(noAge.points[0].because, /^2026 丙午年的干支對照你的八字/);
-  assert.equal(withAge.points.at(-1).claim, '運勢最旺：2028（38 歲）、2030（40 歲）');
-  assert.equal(noAge.points.at(-1).claim, '運勢最旺：2028、2030 年');
+  const best = (m) => m.points.find((p) => p.claim.startsWith('運勢最旺')).claim;
+  assert.equal(best(withAge), '運勢最旺：2028（38 歲）、2030（40 歲）');
+  assert.equal(best(noAge), '運勢最旺：2028、2030 年');
   assert.deepEqual(lintMaster(withAge, { birthYear: 1990 }), []);
   assert.deepEqual(lintMaster(noAge), []);
   // 檢查本身抓得到：沒帶歲數的版本拿出生年去檢查會被擋（兩邊都過的話，上面那條等於沒測）

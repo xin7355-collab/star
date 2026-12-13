@@ -300,6 +300,7 @@ export function mountMatch(root, ctx) {
         badge: { text: m.levelLabel, cls: m.level === 'great' || m.level === 'good' ? 'good' : m.level === 'hard' ? 'danger' : 'alt' },
         verdict: m.verdict,
         points: m.points,
+        closing: m.closing,
         why: m.why,
         remedies: m.remedies,
         boosts: m.boosts,

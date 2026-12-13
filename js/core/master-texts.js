@@ -19,7 +19,7 @@
 import { SHENGXIAO, ZHI } from './calendar.js';
 import { WEIGHTS } from './fortune-weights.js';
 import { RELATION } from './warning-texts.js';
-import { yearAge, yearsAge } from './age.js';
+import { yearAge, yearsAge, spanAge, ageAt } from './age.js';
 
 /** 地支六合：民俗化解「沖」常用和自己六合的生肖 */
 export const LIUHE = { 子: '丑', 丑: '子', 寅: '亥', 亥: '寅', 卯: '戌', 戌: '卯', 辰: '酉', 酉: '辰', 巳: '申', 申: '巳', 午: '未', 未: '午' };
@@ -334,7 +334,7 @@ const YEAR_LEVEL = {
  *   hardMonths?:string[], birthYear?:number|null}} o year：立春年（人生時間軸的第一年）；hardMonths：接下來 12 個流月裡「小心」的那幾段；
  *   birthYear：國曆出生年（bazi.birthYear），有給才在年份後面括號實歲
  */
-export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [], level, watchYears = [], goodYears = [], hardMonths = [], birthYear = null }) {
+export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [], level, watchYears = [], goodYears = [], hardMonths = [], goodMonths = [], birthYear = null }) {
   const W = who(name);
   const ya = animalOfYear(year);
   const gz = yearGz(year);
@@ -373,6 +373,15 @@ export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [],
       so: `重要的決定、簽約避開${one ? '這段' : '這幾段'}；避不開就提早準備。`,
     });
   }
+  // 最順的月份（口吻範本：講國曆幾月幾日到幾月幾日，比「下半年」具體）。和要小心的月份同一份流月等級
+  if (goodMonths.length) {
+    const one = goodMonths.length === 1;
+    points.push({
+      tone: 'good', claim: `最順：國曆 ${goodMonths.join('、')}`,
+      because: `${goodMonths.join('、')}：${one ? '這個' : `這 ${goodMonths.length} 個`}流月（以節氣換月的每個月干支）對${W}的八字助力最多。`,
+      so: '面試、簽約、提案、看房，排在這段。',
+    });
+  }
   if (goodYears.length) {
     const ys = [...goodYears].sort((a, b) => a - b);
     points.push({
@@ -381,6 +390,24 @@ export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [],
       so: `換跑道、買房、創業這類大事，排在${ys.length === 1 ? '這一年' : '這幾年'}。`,
     });
   }
+  // 好記的規律（口吻範本）：沖太歲、值太歲每 12 年各輪到一次，講成「逢鼠年、馬年要多準備」，附下一次是哪一年
+  const zi = ZHI.indexOf(zodiacZhi);
+  if (zi >= 0 && animal) {
+    const chong = ZHI[(zi + 6) % 12];
+    const nextOf = (z) => { let y = year + 1; while (yearGz(y)[1] !== z) y += 1; return y; };
+    points.push({
+      tone: 'info', claim: `每 12 年一輪：逢${SHENGXIAO[(zi + 6) % 12]}年、${animal}年要多準備`,
+      because: `${W}屬${animal}（${zodiacZhi}）：逢${SHENGXIAO[(zi + 6) % 12]}年${pairOf(zodiacZhi, chong)}相沖，叫沖太歲；逢${animal}年是本命年，叫值太歲。下一次沖太歲是 ${yearIn(nextOf(chong), birthYear)}，下一次本命年是 ${yearIn(nextOf(zodiacZhi), birthYear)}。`,
+      so: '那一年換工作、買房、結婚照樣能做：先準備、多問人，不衝動拍板。',
+    });
+  }
+  // 老師叮嚀：今年怎麼過、下一個好年在哪（口吻範本的收尾：壞的照講，叮嚀講什麼時候轉）
+  const nextGood = [...goodYears].filter((y) => y > year).sort((a, b) => a - b)[0];
+  const closing = level === '順' || level === '小順'
+    ? '今年拼一下就有成果：想做的事別再拖。'
+    : level === '平'
+      ? (nextGood ? `${yearIn(nextGood, birthYear)}就是${W}的好年：今年穩穩走，不用急。` : '今年穩穩走，把本事練好，機會來了接得住。')
+      : (nextGood ? `今年穩住就是贏，${yearIn(nextGood, birthYear)}就轉順。` : '今年穩住就是贏：大事多準備、多問人，不一個人扛。');
   const verdict = level === '順' || level === '小順'
     ? `${yg}是${W}的順風年：主動爭取，努力會有回報。`
     : level === '平'
@@ -389,7 +416,8 @@ export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [],
   return {
     badge: level,
     verdict,
-    points: points.slice(0, 6),
+    closing,
+    points: points.slice(0, 7),
     why: [],
     remedies: remedies.slice(0, 4),
     boosts: [],
@@ -454,11 +482,32 @@ const DOM_PLAIN = {
   財: { good: '賺錢的眼光好，正好是助力', bad: '錢的事太多，反而守不住' },
   官殺: { good: '責任心強，正好是助力', bad: '壓力太重，防累垮' },
 };
+// 2026-12-13 口吻範本（teacher-voice.md「口吻範本」）：同一個特質講好聽、講難聽兩面，缺點就不刺耳。
+// 身強主有主見、身弱主隨和要人幫，是強弱本來的斷法（以前寫「防固執」「要有人支援」），只是換成兩面講；中和沒有偏，不硬湊缺點
 const STRENGTH = {
-  身強: { claim: '能量足、扛得住', so: '大機會、重責任都接得住；防固執，重要的決定多聽一個人的意見。' },
-  身弱: { claim: '能量偏弱，要有人支援', so: '先顧好體力和專業、找可靠的夥伴，再接大機會；不要一個人硬撐。' },
+  身強: { claim: '能量足、扛得住', so: '講好聽是有主見，講難聽是固執：大事接得住，重要的決定多聽一個人的意見。' },
+  身弱: { claim: '能量偏弱，要有人支援', so: '講好聽是隨和、會配合，講難聽是容易被人牽著走：先顧好體力和專業、找可靠的夥伴，不要一個人硬撐。' },
   中和: { claim: '能量不強不弱', so: '彈性大：順著最需要的五行走，事半功倍。' },
 };
+/**
+ * 十天干的象，接著講「所以適合站哪個位置」（口吻範本：比喻之後講位置，比只講個性好記）。
+ * 和 reading-texts.js 的 DAYMASTER 同一組比喻（甲大樹、乙藤蔓…），喜用、強弱、格局照原本的計算；
+ * 乙木「要攀著東西長」不寫成「不能當主管」：那是絕對斷言（teacher-voice.md「不能學的」）
+ */
+export const DM_ROLE = {
+  甲: '大樹要往上長，適合站在前面扛事、帶人',
+  乙: '藤蔓要攀著東西長，跟對人、進對團隊最能發揮',
+  丙: '太陽要照到人，適合站在台前、帶動大家',
+  丁: '燭光照近不照遠，把一門專業做深就會發光',
+  戊: '高山穩得住，是團體裡讓人安心的那一個',
+  己: '田園要用心耕，適合經營、照顧，把事情慢慢養大',
+  庚: '原鐵要磨才成器，越磨練越有用',
+  辛: '珠寶要有人懂，放在看得到你價值的地方',
+  壬: '大江要流動，適合變化多、格局大的舞台',
+  癸: '雨露滋養萬物，適合在背後支援、出主意',
+};
+/** 斷語開頭的總評：只用格局成不成（geju.js 算好的）下評語，平常格不評，不是每個人都說好命 */
+const OPENING = { 成格: '底子不錯', 敗中有救: '底子不錯', 成中帶忌: '大方向不錯', 破格: '要靠後天補' };
 /** 斷語裡的強弱（身強、身弱是術語，講成能量足不足；完整的講法在第 1 點的為什麼） */
 const STRENGTH_WORD = { 身強: '、能量足', 身弱: '、能量偏弱', 中和: '、能量平均' };
 /** 喜用怎麼來：身強取來平衡、身弱取來補、中和取最能發揮的 */
@@ -484,6 +533,55 @@ function gzWord(t) {
   return g && b ? 'mixed' : g ? 'good' : b ? 'bad' : 'neutral';
 }
 
+// 連續好壞一樣的大運接成一段：[{w, from, to}]
+const mergeSpans = (list) => list.reduce((out, d) => {
+  const last = out[out.length - 1];
+  if (last && last.w === d.w) last.to = d.to;
+  else out.push({ ...d });
+  return out;
+}, []);
+
+/**
+ * 老師叮嚀的共用講法（口吻範本：人生分大段配歲數、壞的照講但講什麼時候轉、最後讓人安心）。
+ * spans 第一段是現在這段；label(sp)＝「2028–2037（38–47 歲）這 10 年」／「虛歲 44–53 歲這 10 年」，startOf(sp)＝那段開始的年歲；
+ * young：還年輕才講「先打底」（六十幾歲的人聽到「先打底」不對）。
+ * 現在就在壓力段時講「哪一年起鬆」，不講遠在後面的好段：人在低潮時最想知道的是什麼時候過去
+ */
+function luckClosing(spans, label, startOf, young) {
+  if (!spans.length) return '';
+  const [cur, after] = spans;
+  if (cur.w === 'good') return `${label(cur)}走順運：想做的大事趁現在做，拼一下就有成果。`;
+  if (cur.w === 'bad') {
+    return after
+      ? `${label(cur)}壓力多一點：守住就是贏，${startOf(after)}起${after.w === 'good' ? '轉順' : '就鬆一口氣'}。`
+      : `${label(cur)}壓力多一點：顧好身體和存款，守住就是贏。`;
+  }
+  const good = spans.find((sp) => sp.w === 'good');
+  if (good) return `${label(good)}走順運：現在${young ? '先打底' : '穩穩走'}，不用急。`;
+  const bad = spans.find((sp) => sp.w === 'bad');
+  if (bad) return `${label(bad)}壓力多一點：趁現在多存糧，到時守住就是贏。`;
+  return '大運起伏不大：不靠衝刺靠累積，把一兩個強項做深，到老都穩。';
+}
+
+/**
+ * 老師叮嚀（八字）：現在起的大運接成段，年份帶實歲（spanAge），和斷語、時間軸同一種歲數。
+ * list：[{startYear, endYear, w}]（w＝gzWord），照時間排。
+ * 現在這段一定講；後面的只看 75 歲以前開始的（沒有出生年就只看 40 年內）：「88–97 歲走順運，現在先打底」對人沒有用
+ */
+export function yunClosing(list, year, birthYear) {
+  const spans = mergeSpans((list || []).filter((d) => d.endYear >= year).map((d) => ({ w: d.w, from: Math.max(d.startYear, year), to: d.endYear })))
+    .filter((sp, k) => { if (k === 0) return true; const a = ageAt(sp.from, birthYear); return a === null ? sp.from - year <= 40 : a <= 75; });
+  const now = ageAt(year, birthYear);
+  // 沒有出生年時 spanAge 只有年份：補一個空白，「2026–2029 這 4 年」不黏在一起
+  // 這步大運今年就結束（只剩一年）：講「今年」，不講「2026（36 歲）這 1 年」
+  const label = (sp) => {
+    if (sp.from === sp.to) return sp.from === year ? '今年' : yearIn(sp.from, birthYear);
+    const t = spanAge(sp.from, sp.to, birthYear);
+    return `${t}${t.endsWith('）') ? '' : ' '}這 ${sp.to - sp.from + 1} 年`;
+  };
+  return luckClosing(spans, label, (sp) => yearIn(sp.from, birthYear), now === null || now < 50);
+}
+
 /** 日主強弱的證據（從 yongShen 的理由取出生月和幫身比例，講成得令、失令；取不到就照原句） */
 function strengthWhy(W, dm, ys) {
   const r0 = (ys.reasons || [])[0] || '';
@@ -504,7 +602,7 @@ function strengthWhy(W, dm, ys) {
  *   dm、image、dom、geju、nextYun：有給就逐點讀盤（日主強弱、喜用是哪一種十神、十神最多的是幫手還是負擔、格局主軸、換運）；
  *   birthYear：國曆出生年（bazi.birthYear），有給才在換運的年份後面括號實歲
  */
-export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, dm = null, image = '', dom = null, geju = null, nextYun = null, year = null, birthYear = null }) {
+export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, dm = null, image = '', dom = null, geju = null, nextYun = null, year = null, birthYear = null, yunList = null }) {
   const W = who(name);
   const p = ys.primary;
   const b = WX_BOOST[p];
@@ -526,8 +624,9 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
   const st = STRENGTH[ys.strength] || STRENGTH.中和;
   const need = dm ? roleOf(dm.wx, p) : null;
   const N = need ? ROLE_NEED[need] : null;
-  // 1. 日主和強弱
-  if (dm) points.push({ tone: 'info', claim: `${dm.gan}${dm.wx}${image ? `（${image}）` : ''}：${st.claim}`, because: strengthWhy(W, dm, ys), so: st.so });
+  // 1. 日主像什麼、適合站哪個位置（結論），強弱的證據（為什麼），強弱兩面講（怎麼做）。
+  // 「能量足、扛得住」這種強弱的結論已經在斷語裡，這一點的結論改講比喻代表的位置
+  if (dm) points.push({ tone: 'info', claim: `${dm.gan}${dm.wx}${image || ''}：${DM_ROLE[dm.gan] || st.claim}`, because: strengthWhy(W, dm, ys), so: st.so });
   // 2. 喜用：換成十神講白話（需要的是什麼），做法是兩件做得到的事
   if (N) {
     points.push({
@@ -583,12 +682,17 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
   }
   // 細節：取用的理由（重點已經講了強弱和喜用，這裡放「為什麼取這個五行」的原句和派別差異）
   const why = (ys.reasons || []).slice(2).map((text) => ({ tone: 'info', text }));
+  // 斷語：先總評（格局成不成）→ 比喻 → 最需要什麼（口吻範本：先給整體評價，再講重點）
+  const open = OPENING[status];
   const verdict = dm
-    ? `${W}是${dm.gan}${dm.wx}${STRENGTH_WORD[ys.strength] || ''}，最需要「${p}」——${N.what}。`
+    ? `${open ? `${W}的命${open}：` : `${W}是`}${dm.gan}${dm.wx}${image || ''}${STRENGTH_WORD[ys.strength] || ''}，最需要「${p}」——${N.what}。`
     : `${W}的八字最需要「${p}」${sec}：缺的補得到，往順的方向走，事半功倍。`;
+  // 老師叮嚀：大運接成一段一段（沒給整串大運時不講，不硬湊）
+  const closing = yunList && year ? yunClosing(yunList.map((d) => ({ startYear: d.startYear, endYear: d.endYear, w: gzWord(d.tone) })), year, birthYear) : '';
   return {
     badge: `喜${p}`,
     verdict,
+    closing,
     points: points.slice(0, 6),
     why,
     remedies: remedies.slice(0, 5),
@@ -626,6 +730,16 @@ const pal = (p) => (bare(p) === '命宮' ? '命宮' : `${bare(p)}宮`);
 const jiDo = (p) => (JI_FIX[bare(p)] ? afterColon(JI_FIX[bare(p)]) : '這方面多花心思、多留緩衝。');
 const TONE_PLAIN = { good: '吉星多', bad: '煞星（帶來壓力的星）偏多', mid: '吉星、煞星差不多' };
 const JI_PLAIN = '化忌不是壞，主「執著」：在那件事上多花心思，成就也往往在那裡。';
+/**
+ * 老師叮嚀（紫微）：現在起的大限接成段（講法和八字共用 luckClosing）。大限照紫微的排法是虛歲，標「虛歲」；看得到的字寫「大運」不寫「大限」（術語）。
+ * decades：ziweiSummary 的 decades（from、to、tone、current），照起始歲數排；後面的段只看虛歲 75 歲以前開始的
+ */
+export function decadeClosing(decades) {
+  const i = (decades || []).findIndex((d) => d.current);
+  if (i < 0) return '';
+  const spans = mergeSpans(decades.slice(i).map((d) => ({ w: d.tone, from: d.from, to: d.to }))).filter((sp, k) => k === 0 || sp.from <= 75);
+  return luckClosing(spans, (sp) => `虛歲 ${sp.from}–${sp.to} 歲這 ${sp.to - sp.from + 1} 年`, (sp) => `虛歲 ${sp.from} 歲`, spans[0].to <= 50);
+}
 /** 結論要短（40 字內）：太長就在 36 字前最後一個頓號切開 */
 function shortClause(t) {
   if (t.length <= 36) return t;
@@ -648,6 +762,7 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
   const yearLabel = year ? yearIn(year, birthYear) : '今年';
   let verdict;
   let badge = null;
+  let closing = '';
   if (summary) {
     const S = summary;
     const [first, ...rest] = S.ming.text.split(/(?<=[，。])/);
@@ -711,8 +826,13 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
     // 細節：身宮、化權、化科（重點沒講到的）
     if (S.body) why.push({ tone: 'info', text: S.body.text });
     for (const m of S.mutagens.filter((x) => x.mutagen === '化權' || x.mutagen === '化科')) if (m.text) why.push({ tone: 'info', text: m.text });
-    const head = stars ? `${W}的命宮${S.ming.borrowed ? '沒有主星，借對宮的' : '坐'}${stars}：` : '';
-    verdict = `${head}${firstClause}${luji ? `；${luji}` : ''}。`;
+    // 斷語先總評（口吻範本）：命宮三方四正的吉煞和格局是算好的，平平的不評，不是每個人都說好命
+    const open = mingTone === 'good' ? (pb ? '條件好' : '底子好') : mingTone === 'bad' ? (pg ? '底子好、過程多磨' : '先苦後甘') : '';
+    const seat = stars ? `命宮${S.ming.borrowed ? '沒有主星，借對宮的' : '坐'}${stars}` : '';
+    verdict = open
+      ? `${W}的命${open}：${seat ? `${seat}，` : ''}${firstClause}${luji ? `；${luji}` : ''}。`
+      : `${seat ? `${W}的${seat}：` : ''}${firstClause}${luji ? `；${luji}` : ''}。`;
+    closing = decadeClosing(S.decades);
     badge = S.ming.stars.length ? `命宮${S.ming.stars.join('')}` : null;
   } else {
     if (natalJi && natalJi.palace) {
@@ -734,6 +854,7 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
   return {
     badge,
     verdict,
+    closing,
     points: points.slice(0, 6),
     why,
     remedies: [],
@@ -837,7 +958,12 @@ export function numerologyMaster({ name = '你', lp, grid, py, meanings, missing
     remedies.push({ title: `${m} 太多：怎麼平衡`, steps: [manyText[m].split('平衡：')[1] || manyText[m]] });
   }
   const verdict = `${W}是主命數 ${n}「${meanings[n].title}」${lpMissing ? '，但它在生日數字裡空缺，課題要從零練起' : lpMany ? `，${n} 又出現 ${grid.counts[n]} 次，特質太強，防過頭` : `：${head[0]}`}。`;
+  // 老師叮嚀（口吻範本）：空缺講「練成了就是招牌」，太多講兩面（天賦和包袱是同一件事），其他講順著走
+  const closing = lpMissing ? `課題從零練起不用怕：每天做一點，練成了就是${W}的招牌。`
+    : lpMany ? '特質太強就收一點：用在對的地方是天賦，用過頭就是包袱。'
+      : `順著「${meanings[n].title}」的特質走，就是${W}最省力的路。`;
   return {
+    closing,
     badge: `主命數 ${n}`,
     verdict,
     points: points.slice(0, 6),

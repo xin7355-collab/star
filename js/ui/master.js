@@ -33,20 +33,24 @@ export function pickTop(points, max = 3) {
  * lead：斷語上面要先放的東西（例如配對的「你們現在的關係」切換：斷語和建議都跟著它變，要先選）
  * whyTitle、remedyTitle：小標題（工作的總評講的是「修正你的想法」「怎麼做」，不是化解）
  * points：逐點講的重點 { tone, claim（結論）, because（為什麼，白話的證據）, so（怎麼做） }；
- *   有 points 時，why 是「怎麼算出來的」細節，收在摺疊裡（不和重點重複）
+ *   有 points 時，why 是「怎麼算出來的」細節，收在摺疊裡（不和重點重複）。
+ *   sumSo：三行結論用的短版「怎麼做」（老師叮嚀已經講過的不再講一次）；完整解讀照樣用 so
  * @param {{title?:string, sub?:string, badge?:{text:string, cls?:string}|null, verdict:string, lead?:Node[], why?:{tone:string,text:string}[],
- *   points?:{tone?:string, claim:string, because?:string, so?:string}[],
+ *   points?:{tone?:string, claim:string, because?:string, so?:string, sumSo?:string}[],
  *   remedies?:{title:string, steps:string[], note?:string}[], boosts?:string[], extra?:Node[], combos?:{label:string, why:string, go:any[]}[],
  *   tail?:Node|Node[], onGo?:(view:string, opts:object)=>void, notice?:Node[], fullOpen?:boolean}} o
  * tail：卡底的動作（存到紀錄、存成圖卡、加到行事曆），永遠看得到
+ * closing：老師叮嚀（最後一句，口吻範本的「收尾安撫」：什麼時候轉、現在做什麼），放在三行結論下面、不收起來
  * 三行結論（#231）：一張以前 2–5 屏、滑不到化解。斷語下面先列 3 點，其餘（含 extra）收進「看完整解讀」；
  *   lead、notice（缺資料這類影響結論的提醒）、搭配看留在外面。fullOpen：重畫時保持打開（配對換關係）
  */
 /* inline：放在別的卡片裡面（例如瑪雅密碼的摺疊區塊），不再包一層卡片；id 給 design-qa 和捲動定位用 */
-export function masterCard({ title = '老師怎麼看', sub = '斷語、原因、化解，一次講清楚', badge = null, verdict, lead = [], points = [], pointsTitle = '重點：為什麼、怎麼做', why = [], remedies = [], boosts = [], extra = [], combos = [], tail = [], onGo = null, whyTitle = WHY_DEFAULT, remedyTitle = '怎麼化解', boostTitle = '好的地方怎麼用', inline = false, id = null, notice = [], fullOpen = false }) {
+export function masterCard({ title = '老師怎麼看', sub = '斷語、原因、化解，一次講清楚', badge = null, verdict, lead = [], points = [], pointsTitle = '重點：為什麼、怎麼做', why = [], remedies = [], boosts = [], extra = [], combos = [], tail = [], closing = '', onGo = null, whyTitle = WHY_DEFAULT, remedyTitle = '怎麼化解', boostTitle = '好的地方怎麼用', inline = false, id = null, notice = [], fullOpen = false }) {
   const pts = (points || []).filter((p) => p && p.claim);
   const top = pickTop(pts);
   const hasExtra = [extra].flat(Infinity).some(Boolean);
+  // 老師叮嚀不收進「看完整解讀」：老師講完重點的最後一句，是看完三行結論就該知道的下一步
+  const close = closing ? h('p', { class: 'master-close' }, h('span', { class: 'pt-k so', text: '老師叮嚀' }), h('span', { text: closing })) : null;
   // 沒東西可收就不收：摺起來只是多按一下
   const fold = top.length > 0 && (pts.length > top.length || pts.some((p) => p.because) || why.length > 0 || remedies.length > 0 || boosts.length > 0 || hasExtra);
   const full = [
@@ -80,13 +84,14 @@ export function masterCard({ title = '老師怎麼看', sub = '斷語、原因�
     fold ? [
       h('ol', { class: 'master-sum' }, top.map((p) => h('li', { class: TONE[p.tone] || 'tone-info' },
         h('b', { class: 'sum-claim', text: p.claim }),
-        p.so ? h('p', { class: 'sum-do' }, h('span', { class: 'pt-k so', text: '怎麼做' }), h('span', { text: p.so })) : null))),
+        (p.sumSo || p.so) ? h('p', { class: 'sum-do' }, h('span', { class: 'pt-k so', text: '怎麼做' }), h('span', { text: p.sumSo || p.so })) : null))),
+      close,
       notice,
       h('details', { class: 'more master-full', open: fullOpen },
         h('summary', { text: `看完整解讀（${pts.length} 個重點${remedies.length ? `、${remedyTitle}` : ''}）` }),
         full,
         extra),
-    ] : [full, notice, extra],
+    ] : [full, close, notice, extra],
     combos.length && onGo ? [
       h('h3', { text: '搭配看，看得更準' }),
       h('ul', { class: 'combos' }, combos.map((c) => h('li', {},

@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { JOB_GROUPS, NATURES, jobOf, jobFit, sanitizeCareer, careerPlan, careerMaster, changeTiming, recommendJobs, overallOf, MAX_TARGETS, TENURES, PRIORITIES, RUNWAYS, TRAIT_KEYS, fitPct, aiNoteOf, familyOf, wageText } from '../js/core/jobs.js';
+import { JOB_GROUPS, NATURES, jobOf, jobFit, sanitizeCareer, careerPlan, careerMaster, careerClosing, changeTiming, recommendJobs, overallOf, MAX_TARGETS, TENURES, PRIORITIES, RUNWAYS, TRAIT_KEYS, fitPct, aiNoteOf, familyOf, wageText } from '../js/core/jobs.js';
 import { QUESTIONS, scoreQuiz } from '../js/core/quiz.js';
 import { lintMaster } from './helpers/copy-lint.js';
 import { readinessOf } from '../js/core/work-profile.js';
@@ -137,6 +137,8 @@ test('會計想轉 AI 工程師（跨很大）：先經過跳板工作（資料�
   const m = careerMaster(r, [{ label: '專業技術型', desc: '把一門技術做深。', edge: '專精、可靠', trap: '只顧技術', sources: ['八字：正印格', '生命靈數 7'] }]);
   // 斷語一句話；天賦、現況、路線、時機逐點講，原因寫在每一點底下
   assert.equal(m.verdict, '你天賦屬專業技術型，宜準備好再換到「AI 工程師」；2027 年主改變，是轉換的好時機。');
+  // 老師叮嚀（口吻範本：先拚一個、時間到再動、不用急）
+  assert.equal(m.closing, '2027 年再轉「AI 工程師」：這之前補能力、存生活費；沒成，「硬體研發工程師」也走得通。', '備案：綜合推薦裡不是目標、也不是現在工作的第一個');
   assert.equal(m.badge, '準備好再換');
   assert.equal(m.points[0].claim, '天賦：專業技術型');
   assert.match(m.points[0].because, /^八字：正印格、生命靈數 7都指向這一型。把一門技術做深。$/);
@@ -155,6 +157,36 @@ test('會計想轉 AI 工程師（跨很大）：先經過跳板工作（資料�
   assert.deepEqual(lintMaster(m), []);
   assert.ok(m.remedies[0].steps.some((t) => /先到「.+」累積經驗/.test(t)), '跨很大要有跳板');
   assert.ok(m.combos.every((c) => Array.isArray(c.go) && c.go.length === 2));
+});
+
+// 2026-12-13 口吻範本（當面算命的老師）：「考不上才去學才藝」——先拚一個、沒成有備案；最後講什麼時候動、不用急
+test('工作的老師叮嚀：依建議路線組，先拚一個、沒成有備案；今年就排得上說「今年就轉」；60 字內，工作名稱太長就不帶備案', () => {
+  const base = { current: 'accountant', targets: ['ai_eng'], ranked: RANKED, ys: YS, years: YEARS, age: 36 };
+  const close = (o) => careerMaster(careerPlan({ ...base, ...o }), []).closing;
+  assert.equal(close({ runway: 'none' }), '「AI 工程師」先當副業：每個月有穩定收入再轉，現在不用急著辭。');
+  assert.equal(close({ runway: 'year' }), '全力拚「AI 工程師」，沒成「硬體研發工程師」也走得通：給自己一年，拼一下就有。');
+  // 直接組路線：每一種都有自己的一句；年份帶實歲
+  const job = (name, id = name) => ({ id, name });
+  const plan = (path, o = {}) => ({ path, items: [], from: null, years: [{ year: 2026 }], ...o });
+  const recs = [{ job: job('資料分析師') }];
+  assert.equal(careerClosing(plan({ id: 'prep', target: job('AI 工程師'), year: 2026 }), recs, 1990), '今年就轉「AI 工程師」：這之前補能力、存生活費；沒成，「資料分析師」也走得通。');
+  assert.equal(careerClosing(plan({ id: 'prep', target: job('AI 工程師'), year: 2028 }), [], 1990), '2028 年（38 歲）再轉「AI 工程師」：這之前補能力、存生活費，不用急。');
+  assert.equal(careerClosing(plan({ id: 'pension', target: job('保全'), year: 2031 }), [], 1990), '撐到 2031 年（41 歲）領月退再轉：這之前把「保全」準備好，不用急。');
+  assert.equal(careerClosing(plan({ id: 'try', target: job('咖啡師') }), recs, 1990), '先兼職試「咖啡師」：做得來再轉，不合就換「資料分析師」試。');
+  assert.equal(careerClosing(plan({ id: 'explore', target: null }), recs, 1990), '方向不用急著定：每個方向試三個月，做了才知道合不合。');
+  assert.equal(careerClosing(plan({ id: 'start', target: job('護理師') }), recs, 1990), '先拚「護理師」，沒成「資料分析師」也走得通：做一兩年，方向自然清楚。');
+  // 備案不會是目標本身，也不會是現在的工作
+  assert.equal(careerClosing(plan({ id: 'switch', target: job('AI 工程師') }, { from: job('資料分析師') }), recs, 1990), '全力拚「AI 工程師」：給自己一年，拼一下就有。');
+  // 太長（工作名稱很長）：先拿掉備案，還太長就用不帶名稱的講法；每一句都在 60 字內
+  const long = job('電腦系統設計及分析師兼資訊安全與網路架構規劃顧問');
+  const longs = [
+    careerClosing(plan({ id: 'switch', target: long }), [{ job: long }, { job: job('另一個很長的工作名稱另一個很長的工作名稱') }], 1990),
+    careerClosing(plan({ id: 'prep', target: long, year: 2028 }), [{ job: job('另一個很長的工作名稱另一個很長的工作名稱') }], 1990),
+    careerClosing(plan({ id: 'try', target: long }), recs, 1990),
+  ];
+  for (const t of longs) assert.ok(t && t.length <= 60, t);
+  assert.equal(longs[0], '全力拚「電腦系統設計及分析師兼資訊安全與網路架構規劃顧問」：給自己一年，拼一下就有。');
+  assert.equal(careerClosing({ path: null, items: [], from: null, years: [] }, [], 1990), '', '什麼都沒有就不硬寫');
 });
 
 test('建議路線看你最在意的事和能撐多久：收入不能變少→副業先行；能撐一年→全力轉換；最在意穩定卻想去自媒體→副業先行', () => {
@@ -181,12 +213,14 @@ test('沒有想做的工作：留下往上走（衝的年份爭取升遷加薪�
   assert.ok(stay.path.steps.some((t) => /2027 年：衝的年份，爭取升遷、加薪/.test(t)));
   const sm = careerMaster(stay, []);
   assert.match(sm.verdict, /；2027 年主改變，是衝的年份。$/);
+  assert.equal(sm.closing, '留下來往上走，2027 年開口爭取升遷；真的待不下去，「硬體研發工程師」也走得通。');
   assert.ok(sm.points.some((p) => p.claim === '2027 年是衝的年份'));
   assert.deepEqual(lintMaster(sm), []);
   const none = careerPlan({ ranked: RANKED, ys: YS, years: YEARS });
   assert.equal(none.path, null);
   const nm = careerMaster(none, [{ label: '專業技術型', desc: '把一門技術做深。', edge: '專精', trap: '' }]);
   assert.match(nm.verdict, /^你天賦屬專業技術型，最合「.+」；先填「你的狀況」/);
+  assert.equal(nm.closing, '先拚「AI 工程師」，沒成「硬體研發工程師」也走得通：方向定了就專心準備。', '還沒填狀況：先拚綜合推薦第一個，第二個是備案');
   assert.deepEqual(lintMaster(nm), []);
 });
 
@@ -196,6 +230,7 @@ test('想換的沒有比現在適合：直說，路線是「先換環境，不�
   assert.equal(worse.path.id, 'move');
   const wm = careerMaster(worse, []);
   assert.match(wm.verdict, /^你宜先換環境，不急著換行；/);
+  assert.equal(wm.closing, '先換環境、不急著換行：「行政／助理」先當興趣，真的更喜歡再說。');
   assert.match(wm.points.find((p) => /^建議路線/.test(p.claim)).because, /綜合都沒有比現在的「軟體工程師」高出 5 分以上/);
   const both = careerPlan({ current: 'accountant', targets: ['admin'], ranked: RANKED, ys: YS, age: 36 });
   assert.ok(!both.notes.some((n) => /方向是對的/.test(n.text)), '兩個都不適合時，比現在稍好不等於方向對');

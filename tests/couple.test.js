@@ -83,6 +83,25 @@ test('八字合婚的化解：通關五行（家裡擺什麼、一起做什麼�
   assert.match(clash.steps[1], /先私下商量/);
 });
 
+// 2026-12-13 口吻範本：配對講「怎麼說話」（講話要修飾，婉轉一點）；依兩人八字的生剋組，不能每對同一句
+test('配對的老師叮嚀：八字一方剋另一方叫強的那方說話放軟、一方生另一方叫被照顧的多說謝謝、同五行吵架先停；沒有八字照合不合給一句', () => {
+  // 小明壬水剋小華丁火：小明說話要放軟（名字照畫面傳的順序，對調也跟著對）
+  assert.equal(coupleReading({ astro: astro(66, bands(60, 62, 64, 61)), bazi: baziOf(ME, DAD), status: 'married', names: ['小明', '小華'] }).closing, '小明講話容易壓過小華：說話放軟一點，先講好聽的，再講重點。');
+  assert.equal(coupleReading({ astro: astro(66, bands(60, 62, 64, 61)), bazi: baziOf(DAD, ME), status: 'married', names: ['小華', '小明'] }).closing, '小明講話容易壓過小華：說話放軟一點，先講好聽的，再講重點。');
+  const fake = (dmA, dmB) => ({ pair: { tone: 'mid', notes: [], label: '要磨合', score: { plus: 0 } }, a: { ...ME, dm: dmA }, b: { ...DAD, dm: dmB } });
+  const close = (dmA, dmB, names = ['A', 'B']) => coupleReading({ astro: astro(66, bands(60, 62, 64, 61)), bazi: fake(dmA, dmB), status: 'couple', names }).closing;
+  assert.equal(close('木', '火'), 'A天生會照顧B：B要多說謝謝，有事兩個人一起扛。');
+  assert.equal(close('火', '木'), 'B天生會照顧A：A要多說謝謝，有事兩個人一起扛。');
+  assert.equal(close('金', '金'), '兩個人個性像，吵架容易硬碰硬：先停十分鐘，再好好講。');
+  // 沒有八字（只有星盤）：照合不合的程度
+  const lv = (total, b) => coupleReading({ astro: astro(total, b), status: 'couple', names: ['A', 'B'] });
+  assert.equal(lv(88, bands(80, 82, 75, 78)).closing, '底子好也要經營：想到對方的好，就當面說出來。');
+  assert.equal(lv(45, bands(40, 50, 45, 42)).closing, '你們要比別人多用一點心：講話放軟，先聽完再回，不急著爭對錯。');
+  const all = new Set([close('木', '火'), close('金', '金'), lv(88, bands(80, 82, 75, 78)).closing, lv(62, bands(52, 78, 61, 48)).closing, lv(45, bands(40, 50, 45, 42)).closing]);
+  assert.equal(all.size, 5, '不同的兩個人給不同的叮嚀');
+  for (const t of all) assert.deepEqual(lintMaster({ verdict: '測試。', closing: t, points: [{ tone: 'info', claim: '測試', because: '這是測試用的原因說明。', so: '測試' }, { tone: 'info', claim: '測試二', because: '這是第二個測試原因。', so: '測試' }] }), [], t);
+});
+
 test('只有太陽星座（快速配對）：照星座相位給化解，四分相給「情緒不同步」', () => {
   const r = coupleReading({ astro: { total: 60, label: '', bands: [], story: { aspect: '四分相', summary: '四分相：步調不同。', flavor: '' } }, status: 'dating', names: ['A', 'B'] });
   assert.equal(r.remedies[0].title, '化解：情緒不同步');

@@ -291,6 +291,11 @@ export function coupleReading({ astro, bazi = null, status = 'couple', names, wa
     else baziPoint.so = '一起出門、一起規劃的事多做，默契會越來越好。';
   }
 
+  // 老師叮嚀（2026-12-13 口吻範本：配對講「怎麼說話」——「講話要修飾，婉轉一點」）：
+  // 八字一方剋另一方 → 強的那方說話放軟；一方生另一方 → 被照顧的多說謝謝；同五行 → 吵架先停；其他照合不合的程度給一句。
+  // 名字用畫面傳進來的稱呼（分享匿名時是 A、B），bazi.a、bazi.b 和 names 同一個順序
+  const closing = closingOf({ bazi, level, names: [A, B] });
+
   // 今年要多體諒誰（交往中、已婚才講：還在認識不用背對方的流年）
   const thisYear = st === 'dating' ? [] : watch.filter((w) => w.items.length).map((w) => `${w.name}：${w.items[0]}`);
 
@@ -300,6 +305,7 @@ export function coupleReading({ astro, bazi = null, status = 'couple', names, wa
     levelLabel: LEVELS.find((x) => x.id === level).label,
     pattern,
     verdict,
+    closing,
     points: points.slice(0, 6),
     why: why.slice(0, 6),
     remedies: remedies.slice(0, 4),
@@ -309,6 +315,25 @@ export function coupleReading({ astro, bazi = null, status = 'couple', names, wa
     redFlags: RED_FLAGS,
     combos: combosFor(st, !!bazi),
   };
+}
+
+const LEVEL_CLOSING = {
+  great: '底子好也要經營：想到對方的好，就當面說出來。',
+  good: '小摩擦當下講開：說話婉轉一點，感情會越來越穩。',
+  work: '話先修飾一下再出口：多一點耐心，磨合期過了就順。',
+  hard: '你們要比別人多用一點心：講話放軟，先聽完再回，不急著爭對錯。',
+};
+function closingOf({ bazi, level, names: [A, B] }) {
+  if (bazi && bazi.a && bazi.b) {
+    const x = bazi.a.dm;
+    const y = bazi.b.dm;
+    if (KE[x] === y) return `${A}講話容易壓過${B}：說話放軟一點，先講好聽的，再講重點。`;
+    if (KE[y] === x) return `${B}講話容易壓過${A}：說話放軟一點，先講好聽的，再講重點。`;
+    if (SHENG[x] === y) return `${A}天生會照顧${B}：${B}要多說謝謝，有事兩個人一起扛。`;
+    if (SHENG[y] === x) return `${B}天生會照顧${A}：${A}要多說謝謝，有事兩個人一起扛。`;
+    if (x === y) return '兩個人個性像，吵架容易硬碰硬：先停十分鐘，再好好講。';
+  }
+  return LEVEL_CLOSING[level] || '';
 }
 
 /** 搭配看哪些工具（go：畫面要切去哪裡） */

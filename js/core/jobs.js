@@ -1049,6 +1049,41 @@ const SIGNAL_PLAIN = {
 const ACT = { stay: '衝', start: '起步', explore: '起步' };
 
 /**
+ * 老師叮嚀（工作）：2026-12-13 口吻範本是當面算命的老師——「考不上才去學才藝」：先拚一個、沒成有備案；
+ * 最後一句講什麼時候動、現在做什麼、不用急。依建議路線組（不能每個人同一句）；60 字內，工作名稱太長就退回不帶備案的講法。
+ * 備案：想做的工作裡綜合第二高的，沒有就用綜合推薦（都排除路線的目標和現在的工作）
+ */
+export function careerClosing(plan, recs, by) {
+  const path = plan.path;
+  const rec = recs[0] || null;
+  const A = path && path.target ? path.target.name : rec ? rec.job.name : '';
+  const backup = [...(plan.items || [])].sort((a, b) => b.overall.score - a.overall.score).map((x) => x.job)
+    .concat(recs.map((x) => x.job))
+    .find((j) => j && j.name !== A && !(plan.from && j.id === plan.from.id));
+  const B = backup ? backup.name : '';
+  const thisYear = plan.years && plan.years[0] ? plan.years[0].year : null;
+  const at = path && path.year ? (path.year === thisYear ? '今年' : yearAge(path.year, by, ' 年')) : '';
+  const fit60 = (list) => list.filter(Boolean).find((v) => v.length <= 60) || '';
+  if (!path) return A ? fit60([B && `先拚「${A}」，沒成「${B}」也走得通：方向定了就專心準備。`, `先拚「${A}」：方向定了就專心準備。`]) : '';
+  const up = at ? `，${at}開口爭取升遷` : '';
+  switch (path.id) {
+    case 'explore': return '方向不用急著定：每個方向試三個月，做了才知道合不合。';
+    case 'start': return fit60([B && `先拚「${A}」，沒成「${B}」也走得通：做一兩年，方向自然清楚。`, `先拚「${A}」：做一兩年，方向自然清楚，不用急。`]);
+    case 'stay': return fit60([B && `留下來往上走${up}；真的待不下去，「${B}」也走得通。`, `留下來往上走${up}，拼一下就有。`, '留下來往上走，拼一下就有。']);
+    case 'move': return fit60([`先換環境、不急著換行：「${A}」先當興趣，真的更喜歡再說。`, '先換環境、不急著換行：想清楚要離開的是什麼，再動。']);
+    case 'pension': return fit60([`撐到${path.year ? ` ${yearAge(path.year, by, ' 年')}` : '服滿 20 年'}領月退再轉：這之前把「${A}」準備好，不用急。`, '撐到領月退再轉：這之前把第二專長準備好，不用急。']);
+    case 'try': return fit60([B && `先兼職試「${A}」：做得來再轉，不合就換「${B}」試。`, `先兼職試「${A}」：做得來再轉，不用急著辭。`, '先兼職試做：做得來再轉，不用急著辭。']);
+    case 'side': return fit60([`「${A}」先當副業：每個月有穩定收入再轉，現在不用急著辭。`, '副業先做起來：每個月有穩定收入再轉，現在不用急著辭。']);
+    case 'switch': return fit60([B && `全力拚「${A}」，沒成「${B}」也走得通：給自己一年，拼一下就有。`, `全力拚「${A}」：給自己一年，拼一下就有。`, '全力拚新工作：給自己一年，拼一下就有。']);
+    default: {
+      // prep：準備好再換；今年就排得上時說「今年就轉」，不說「今年再轉」
+      const go = at === '今年' ? '今年就轉' : at ? `${at}再轉` : '準備好再轉';
+      return fit60([B && `${go}「${A}」：這之前補能力、存生活費；沒成，「${B}」也走得通。`, `${go}「${A}」：這之前補能力、存生活費，不用急。`, '準備好再轉：這之前補能力、存生活費，不用急。']);
+    }
+  }
+}
+
+/**
  * 老師總評（工作）：斷語一句話（天賦、建議路線、哪一年動）；重點逐點講天賦、測驗、現況、路線、時機，每一點附原因和做法；
  * 細節（每個選項的比較、怎麼入行、十年工作運）在畫面上其他卡片，這裡不重複。
  * 使用者回饋（2026-11-29）：以前斷語是「命理看天賦偏…測驗看…現在的…建議…」一長串標籤，原因要到下面才看得到。
@@ -1167,6 +1202,7 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
   return {
     badge: path ? path.label : null,
     verdict,
+    closing: careerClosing(plan, recs, by),
     points,
     why,
     remedies,

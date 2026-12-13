@@ -704,6 +704,10 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   const syn = dv.locator('section.master').first();
   // 斷語一句話；重點逐點講，每一點的原因（哪幾個系統、哪一項）寫在那一點底下（使用者回饋：不要像在唸標題）
   await expect(syn.locator('.master-verdict')).toContainText('你命中最明顯的是「愛思考、會分析」和「會照顧人、重家庭」，宜做');
+  // 老師叮嚀（2026-12-13 老師口吻）：三行結論下面一句，依今年幾家看好壞組；「看完整解讀」收著也看得到
+  await expect(syn.locator('.master-close')).toBeVisible();
+  await expect(syn.locator('.master-close')).toContainText(/^老師叮嚀今年(順|穩著走|最要緊的是|好壞參半|平穩)/);
+  await expect(syn.locator('details.master-full .master-close')).toHaveCount(0);
   // 逐點的原因收在「看完整解讀」裡（#231 三行結論）
   await syn.locator('details.master-full > summary').click();
   await expect(syn.locator('ol.points > li', { hasText: '最明顯的特質：「愛思考、會分析」' })).toContainText('紫微（命宮天機）');
@@ -728,8 +732,12 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(dv.locator('table.pillars tr.big').first()).toContainText('庚甲壬癸');
   // 八字的老師怎麼看是讀盤：日主像什麼、喜用是哪一種十神（白話）、十神最多的是幫手還是負擔、格局
   const bzm = dv.locator('section.master');
-  // 身強、身弱是術語：看得到的斷語講成「能量足」，為什麼是身強寫在第 1 點的原因裡
-  await expect(bzm.locator('.master-verdict')).toContainText('你是壬水、能量足，最需要「火」——資源、金錢和實際成果');
+  // 身強、身弱是術語：看得到的斷語講成「能量足」，為什麼是身強寫在第 1 點的原因裡；
+  // 老師口吻（2026-12-13）：先下總評（偏印格成格「底子不錯」），日主用比喻（壬水像大江大海）
+  await expect(bzm.locator('.master-verdict')).toContainText('你的命底子不錯：壬水像大江大海、能量足，最需要「火」——資源、金錢和實際成果');
+  // 八字的叮嚀講大運：從今年起哪一段順、哪一段壓力多（年份帶實歲），收著也看得到
+  await expect(bzm.locator('.master-close')).toBeVisible();
+  await expect(bzm.locator('.master-close')).toContainText(/^老師叮嚀(\d{4}–\d{4}（\d+–\d+ 歲）這 \d+ 年(走順運|壓力多一點)|大運起伏不大)/);
   // 原因逐點寫在結論底下：為什麼是身強、為什麼最需要火、格局怎麼來的
   await bzm.locator('details.master-full > summary').click();
   await expect(bzm.locator('ol.points > li', { hasText: '最需要「火」' })).toContainText('火對日主水來說是「財」');
@@ -5074,6 +5082,9 @@ test('老師解盤先給三行結論（12/8 介面盤點）：斷語下面三點
   await tool.selectOption('reading');
   const syn = dv.locator('section.card.master', { has: page.getByRole('heading', { name: '我的老師解盤' }) });
   await expect(syn.locator('.sum-claim')).toHaveText(['最明顯的特質：「愛思考、會分析」', '財運：正財型', /^2026 年（36 歲）整體偏順/]);
+  // 老師叮嚀講了換運那一年，三行結論的「怎麼做」就不再講一次（12/13 加叮嚀時看得到的地方講兩次、卡片變 1.67 屏）
+  await expect(syn.locator('.master-close')).toContainText('2028 年（38 歲）起要開始守');
+  await expect(syn.locator('ol.master-sum')).not.toContainText('2028 年');
   expect(await tallMasters()).toEqual([]);
   // 八字：有要注意的點時，三行裡一定有一行是提醒（不會只列好話）
   await tool.selectOption('bazi');

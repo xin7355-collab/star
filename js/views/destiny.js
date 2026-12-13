@@ -464,6 +464,8 @@ export function mountDestiny(root, ctx) {
       dm: b.dayMaster, image: DAYMASTER[b.dayMaster.gan].text.split('：')[0].replace(`${b.dayMaster.gan}${b.dayMaster.wx}`, ''),
       dom, geju: g, nextYun: nextYun ? { ganzhi: nextYun.ganzhi, startYear: nextYun.startYear, tone: ganzhiTone(b, nextYun.ganzhi) } : null, year: opts.today.y,
       birthYear: b.birthYear,
+      // 整串大運給老師叮嚀用：連續順的幾步接成「幾歲到幾歲這幾年走順運」
+      yunList: b.yun ? b.yun.list.map((d) => ({ startYear: d.startYear, endYear: d.endYear, tone: ganzhiTone(b, d.ganzhi) })) : null,
     }) : null;
     const cols = b.pillars;
     const cell = (fn) => cols.map((c) => h('td', {}, c ? fn(c) : '—'));
@@ -561,6 +563,7 @@ export function mountDestiny(root, ctx) {
       tail,
       badge: m.badge ? { text: m.badge, cls: /順|成格/.test(m.badge) ? 'good' : /小心|注意/.test(m.badge) ? 'danger' : 'alt' } : null,
       verdict: m.verdict,
+      closing: m.closing,
       points: m.points,
       why: m.why,
       remedies: m.remedies,
@@ -760,6 +763,8 @@ export function mountDestiny(root, ctx) {
       level: L.years[0].level,
       goodYears: L.good.map((y) => y.year),
       hardMonths: M.filter((m) => m.level === '小心').map((m) => `${m.start.m}/${m.start.d}～${m.end.m}/${m.end.d}`),
+      // 最順的月份：有「順」的月就講「順」的，沒有才退一級講「小順」；最多兩段，結論才放得下
+      goodMonths: (M.some((m) => m.level === '順') ? M.filter((m) => m.level === '順') : M.filter((m) => m.level === '小順')).slice(0, 2).map((m) => `${m.start.m}/${m.start.d}～${m.end.m}/${m.end.d}`),
       birthYear: b.birthYear,
     });
     // 老師怎麼看放最上面、講哪幾年衝哪幾年守；逐年的時間軸、接下來 12 個月、今年細節、太歲收進「看每一年、每個月的細節」
@@ -1156,6 +1161,7 @@ export function mountDestiny(root, ctx) {
       badge: sm.badge,
       lead: count === 'traditional' ? [h('p', { class: 'hint', text: '目前用傳統馬雅曆算圖騰；神諭位置是 13 月亮曆的規則（混合做法）。' })] : [],
       verdict: sm.verdict,
+      closing: sm.closing,
       points: sm.points,
       why: sm.why,
       remedies: sm.remedies,
@@ -1232,6 +1238,7 @@ export function mountDestiny(root, ctx) {
           sub: '銀河印記＋瑪雅密碼一起看',
           badge: m.badge,
           verdict: m.verdict,
+          closing: m.closing,
           points: m.points,
           why: m.why,
           remedies: m.remedies,
@@ -1525,6 +1532,7 @@ export function mountDestiny(root, ctx) {
       badge: syn.badge,
       lead: edgeNote ? [h('p', { class: 'warn', text: edgeNote })] : [],
       verdict: syn.verdict,
+      closing: syn.closing,
       points: syn.points,
       why: syn.why,
       whyTitle: '今年只有一家提到的事',
@@ -1533,7 +1541,8 @@ export function mountDestiny(root, ctx) {
       boosts: syn.boosts,
       // 缺資料會讓結論少幾個系統：放在三行結論下面、「看完整解讀」外面，不能跟著收起來
       notice: missing.length ? [
-        h('p', { class: 'warn', text: `補上這些資料，參與的系統會更多：${missing.join('、')}。` }),
+        // 只缺一項時一行講得完（以前「補上這些資料，…：血型（選填）。」折成兩行，卡片多半屏）
+        h('p', { class: 'warn', text: `補上${missing.join('、')}，參與的系統會更多。` }),
         h('div', { class: 'actions' },
           h('button', { type: 'button', class: 'btn small', text: '到「我的」補資料', onclick: () => ctx.go('me') }),
           !input.time ? hoursBtn() : null),
@@ -1554,7 +1563,8 @@ export function mountDestiny(root, ctx) {
             h('li', { text: '方向相反的說法（求穩和求變、理性和感性）照實講，不硬湊成一句。各系統的對照方式是本 App 整理的，命理僅供參考。' }))),
       ],
       combos: [
-        { label: '人生專題', why: '財運（正財、偏財、適合的賺錢方式）、感情、貴人、置產、考試、健康', go: ['destiny', { tool: 'topics' }] },
+        // 說明只列專題名：財運的細項三行結論已經說了「細節看人生專題」，括號那串在手機上多折一行
+        { label: '人生專題', why: '財運、感情、貴人、置產、考試、健康', go: ['destiny', { tool: 'topics' }] },
         { label: '工作與未來方向', why: '具體的職業、薪水和準備度', go: ['destiny', { tool: 'career' }] },
         { label: '人生時間軸', why: '未來 10 年哪幾年順、哪幾年要守', go: ['destiny', { tool: 'liunian' }] },
       ],
@@ -1748,7 +1758,7 @@ export function mountDestiny(root, ctx) {
     return [
       h('div', { class: 'name-score' },
         h('div', { class: 'name-chars' }, chars),
-        h('div', { class: 'score-hero' }, ring, h('ul', { class: 'reasons' }, r.plain.slice(0, 3).map((t) => h('li', { class: 'tone-info', text: t })))),
+        h('div', { class: 'score-hero' }, ring, h('ul', { class: 'reasons' }, r.plain.slice(0, 4).map((t) => h('li', { class: 'tone-info', text: t })))),
         // 存檔、圖卡留在外面的分數區：五格、三才、唸法收進摺疊後，以前要打開才存得了
         actions(p, 'name', `姓名分析（${r.fullName}）`, `人格${r.grids.人格.value}${r.grids.人格.gradeText}、總格${r.grids.總格.value}${r.grids.總格.gradeText}、三才${r.sancai.elements}${r.sancai.gradeText}`, { title: `${r.fullName}・姓名分析`, big: String(r.score), bigScore: r.score, bigLabel: '綜合分', lines: r.plain.slice(0, 4) })),
       h('section', { class: 'card' }, cardHead(h, 'book', '五格白話', '人格最重要，天格由姓氏決定、不計分'), gridCards, gridDetails),

@@ -195,3 +195,35 @@ test('瑪雅密碼的老師解盤：重複的關鍵字是主題；外表和內�
   assert.match(ex.why[0].text, /前世 A 不適用、今生 B 不適用/);
   assert.match(ex.why[1].text, /^前世 A、今生 B 不適用：1910–1921、2010–2021 年出生的人/);
 });
+
+test('老師叮嚀：合盤講兩個人怎麼說話（依主要關係換句子、不重複重點第一條的相處原則），單向引導指名誰問誰；個人盤依流年印記和本錢、功課組', () => {
+  const seen = new Map();
+  for (let x = 1; x <= 260; x += 7) {
+    for (let y = 1; y <= 260; y += 11) {
+      const sum = pairSummary(x, y);
+      const m = mayaPairMaster({ a: person(x, '甲'), b: person(y, '乙'), sum, days: [] });
+      assert.ok(m.closing, `${x}/${y}`);
+      assert.notEqual(m.closing, m.points[0].so, `${x}/${y}：叮嚀不重複第一點的做法`);
+      if (!seen.has(sum.main)) seen.set(sum.main, new Set());
+      seen.get(sum.main).add(m.closing);
+    }
+  }
+  // 不同的關係給不同的句子（不是每一對都同一句）
+  const firsts = [...seen.values()].map((v) => [...v][0]);
+  assert.equal(new Set(firsts).size, firsts.length, firsts.join('｜'));
+  assert.equal(mayaPairMaster({ a: person(1, '甲'), b: person(1, '乙'), sum: pairSummary(1, 1) }).closing, '兩個人最懂彼此，話更要說出口：別以為對方都知道。');
+  // KIN 57 紅地球是 KIN 109 紅月的引導（單向）：迷惘的是你，要問的是小華
+  assert.equal(mayaPairMaster({ a: person(109, '你'), b: person(57, '小華'), sum: pairSummary(109, 57) }).closing, '你迷惘時先問小華一句：聽完再自己決定。');
+  assert.equal(mayaPairMaster({ a: person(57, '小華'), b: person(109, '你'), sum: pairSummary(57, 109) }).closing, '你迷惘時先問小華一句：聽完再自己決定。');
+
+  // 個人盤：KIN 1 紅龍（照顧人、從無到有）；挑戰位是圖騰差 10 的藍猴（幽默與玩心），支持位是相加 19 的白鏡（誠實與秩序）
+  const mine = kinInfo(1);
+  assert.equal(mayaSelfMaster(mine, {}).closing, '「照顧人、從無到有」是你的本錢，多用；「幽默與玩心」是功課，慢慢練就好，不用急。');
+  const at = (rel) => {
+    for (let k = 1; k <= 260; k += 1) if (dayRelation(k, mine.kin) === rel) return mayaSelfMaster(mine, { name: '媽媽', yearKin: { kin: k, title: kinInfo(k).title, from: { y: 2026, m: 8, d: 15 } } });
+    return null;
+  };
+  assert.equal(at('analog').closing, '今年順：多用「照顧人、從無到有」這個本錢，想做的事拼一下就有。');
+  assert.equal(at('antipode').closing, '今年阻力多，是在練「幽默與玩心」：卡住時找擅長「誠實與秩序」的人幫，撐過就更完整。');
+  assert.equal(at('none').closing, '「照顧人、從無到有」是媽媽的本錢，多用；「幽默與玩心」是功課，慢慢練就好，不用急。');
+});
