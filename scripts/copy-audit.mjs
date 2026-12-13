@@ -32,7 +32,9 @@ for (const i of itemsOf('b5', 'C')) answers[i] = QUESTIONS[i].r ? 2 : 5;
 // 三種常見的人：有時間的男生（範例盤）、有時間的女生、不知道出生時間的長輩
 const PEOPLE = [
   { id: `p-${hex(1)}`, name: '我', fullName: '王小明', gender: '男', bloodType: 'O', self: true, createdAt: '2026-11-24T00:00:00.000Z', raw: raw(1990, 8, 15, '06:20'), quiz: scoreQuiz(answers, '2026-11-20') },
-  { id: `p-${hex(2)}`, name: '姊姊', fullName: '王小美', gender: '女', bloodType: 'A', relation: 'sibling', createdAt: '2026-11-24T00:00:00.000Z', raw: raw(1985, 1, 1, '10:00') },
+  // 姊姊有存掌紋（和 design-qa 同一組）：掌紋的老師卡才有字可以稽核
+  { id: `p-${hex(2)}`, name: '姊姊', fullName: '王小美', gender: '女', bloodType: 'A', relation: 'sibling', createdAt: '2026-11-24T00:00:00.000Z', raw: raw(1985, 1, 1, '10:00'),
+    palm: { school: 'gender', dominant: '', right: { simian: 'half', life: 'double', head: 'fork', start: 'apart', heart: 'long-curve', fate: 'broken', shape: 'long-long', thick: 'thin' }, left: { simian: 'full', life: 'short', fate: 'none', shape: 'square-short', thick: 'thick' } } },
   { id: `p-${hex(3)}`, name: '爸爸', fullName: '王大同', gender: '男', bloodType: 'B', relation: 'parent', createdAt: '2026-11-24T00:00:00.000Z', raw: raw(1958, 3, 9, '') },
 ];
 
@@ -124,7 +126,6 @@ async function crawl() {
     const sel = page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' });
     const tools = await sel.locator('option').evaluateAll((os) => os.map((o) => [o.value, o.textContent]));
     for (const [id, label] of tools) {
-      if (id === 'palm') continue; // 掌紋要先拍照或選線形，沒有固定的結論可以比
       await sel.selectOption(id);
       await page.waitForFunction(() => !document.querySelector('#view-destiny .destiny-out .loader'), null, { timeout: 30000 });
       await settle(page);

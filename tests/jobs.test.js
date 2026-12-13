@@ -2,7 +2,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { JOB_GROUPS, NATURES, jobOf, jobFit, sanitizeCareer, careerPlan, careerMaster, changeTiming, recommendJobs, overallOf, MAX_TARGETS, TENURES, PRIORITIES, RUNWAYS, TRAIT_KEYS, fitPct, aiNoteOf } from '../js/core/jobs.js';
+import { JOB_GROUPS, NATURES, jobOf, jobFit, sanitizeCareer, careerPlan, careerMaster, changeTiming, recommendJobs, overallOf, MAX_TARGETS, TENURES, PRIORITIES, RUNWAYS, TRAIT_KEYS, fitPct, aiNoteOf, familyOf, wageText } from '../js/core/jobs.js';
+import { QUESTIONS, scoreQuiz } from '../js/core/quiz.js';
 import { lintMaster } from './helpers/copy-lint.js';
 import { readinessOf } from '../js/core/work-profile.js';
 import { NATURES as CAREER_NATURES, buildCareer, careerTimeline, TIMELINE_MODE } from '../js/core/career.js';
@@ -316,14 +317,14 @@ test('用實際的命盤跑一次：每一行都是真的文字', () => {
   for (const t of lines) assert.ok(typeof t === 'string' && t.length > 4 && !/undefined|null|NaN/.test(t), t);
 });
 
-test('綜合推薦看得到不同方向（使用者回饋：轉行工作不要只有一個、要告訴我原因）：同一類最多 2 個、同一大類最多 3 個，被擠掉的寫在「同一類還有」；每個都附原因和轉換難度；總評列 3 個方向', () => {
+test('綜合推薦看得到不同方向（使用者回饋：轉行工作不要只有一個、要告訴我原因）：同一類只推 1 個、同一大類最多 3 個，被擠掉的寫在「同一類還有」；每個都附原因和轉換難度；總評列 3 個方向', () => {
   const ranked = ['sales', 'free', 'create', 'public'].map((key, i) => ({ key, label: NATURES[key].label, count: 4 - i }));
   const ys = { primary: '火', secondary: '木', avoid: ['金', '水'] };
   const rec = recommendJobs({ ranked, ys, n: 10 });
   assert.equal(rec.length, 10);
   const fam = (x) => (x.soc ? x.soc.slice(0, 3) : x.group);
   const count = (key) => rec.reduce((m, s) => m.set(key(s.job), (m.get(key(s.job)) || 0) + 1), new Map());
-  assert.ok([...count(fam).values()].every((n) => n <= 2), '同一類最多 2 個');
+  assert.ok([...count(fam).values()].every((n) => n <= 1), '同一類只推 1 個');
   assert.ok([...count((x) => x.group).values()].every((n) => n <= 3), '同一大類最多 3 個');
   // 原本這個命盤前 10 名有 5 個是擺攤；官方太粗的攤販三類由細分的代表，不另外推
   assert.ok(rec.filter((s) => s.job.group === 'vendor').length <= 2);
@@ -344,6 +345,56 @@ test('綜合推薦看得到不同方向（使用者回饋：轉行工作不要�
   assert.deepEqual(lintMaster(m), []);
 });
 const DISTANCE_KEYS = ['near', 'mid', 'far', 'easy'];
+
+// 一張推薦卡在畫面上看得到的東西：工作性質、綜合分數、每一項分數、收入。這些都一樣，兩張卡就只差名字
+const cardOf = (s) => [[...s.job.natures].sort().join(), s.overall.score, s.overall.parts.map((x) => `${x.key}${x.value}`).join(), wageText(s.job)].join('|');
+
+test('綜合推薦不重複（使用者回饋：兩張卡分數、原因、收入一模一樣）：同一個官方小類只推 1 個；工作性質、分數、收入都一樣的只佔一個位置，其餘寫在「同一類還有」', () => {
+  // 虛構命盤：專業技術、變動移動排前面，喜用水。以前前 10 名同時有 3151 輪機長和 3152 艙面監管（同一小類 315、
+  // 薪資調查是同一筆、分數一樣），AI 工程師和資安工程師（工作性質一樣、分數一樣、同一筆薪資）也各佔一個位置
+  const ranked = ['expert', 'mobile', 'research', 'stable'].map((key, i) => ({ key, label: NATURES[key].label, count: 4 - i }));
+  const ys = { primary: '水', secondary: '金', avoid: ['火', '土'] };
+  const rec = recommendJobs({ ranked, ys, age: 36, n: 10 });
+  const ids = rec.map((s) => s.job.id);
+  assert.equal(rec.length, 10);
+  assert.ok(!(ids.includes('3151') && ids.includes('3152')), ids.join(' '));
+  const ship = rec.find((s) => s.job.id === '3151');
+  assert.ok(ship && ship.similar.some((x) => x.id === '3152'), '艙面監管沒有不見：寫在輪機長的「同一類還有」');
+  assert.ok(!(ids.includes('ai_eng') && ids.includes('security')), ids.join(' '));
+  assert.ok(rec.find((s) => s.job.id === 'ai_eng').similar.some((x) => x.id === 'security'));
+  assert.equal(new Set(rec.map((s) => familyOf(s.job))).size, rec.length);
+  assert.equal(new Set(rec.map(cardOf)).size, rec.length);
+});
+
+test('綜合推薦：隨便哪一種命盤（有沒有做測驗、在意什麼、幾歲），前 10 名都不會有兩張只差名字的卡，被併掉的寫在留下來的那一張底下', () => {
+  const KEYS = Object.keys(NATURES);
+  let seed = 20261213;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const shuffle = (a) => a.map((x) => [rnd(), x]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
+  const quizzes = [null, scoreQuiz(QUESTIONS.map((q, i) => 1 + ((i * 7) % 5))), scoreQuiz(QUESTIONS.map((q) => (q.part === 'interest' ? 3 : 4)))];
+  let folded = 0;
+  for (let i = 0; i < 240; i += 1) {
+    const ranked = shuffle(KEYS).slice(0, 2 + (i % 3)).map((key, j) => ({ key, label: NATURES[key].label, count: 4 - j }));
+    const w = shuffle(WX);
+    const ys = i % 5 ? { primary: w[0], secondary: w[1], avoid: [w[3], w[4]] } : null;
+    const priority = PRIORITIES[i % PRIORITIES.length].attr ? PRIORITIES[i % PRIORITIES.length] : null;
+    const rec = recommendJobs({ ranked, ys, quiz: quizzes[i % quizzes.length], priority, age: 22 + (i % 40), n: 10 });
+    const tag = `#${i} ${rec.map((s) => s.job.id).join(' ')}`;
+    assert.equal(rec.length, 10, tag);
+    assert.equal(new Set(rec.map((s) => familyOf(s.job))).size, rec.length, `同一個官方小類只推 1 個：${tag}`);
+    assert.equal(new Set(rec.map(cardOf)).size, rec.length, `只差名字的卡只推 1 張：${tag}`);
+    for (const s of rec) {
+      assert.ok(s.similar.length <= 3, tag);
+      // 掛在底下的是同一類（同一個小類、同一大類，或工作性質一樣），不是隨便塞
+      for (const x of s.similar) {
+        assert.ok(!rec.some((r) => r.job.id === x.id), `${x.id} 已經在推薦裡，不用再列一次：${tag}`);
+        assert.ok(familyOf(x) === familyOf(s.job) || x.group === s.job.group || [...x.natures].sort().join() === [...s.job.natures].sort().join(), `${s.job.id} 底下的 ${x.id}：${tag}`);
+      }
+      folded += s.similar.length;
+    }
+  }
+  assert.ok(folded > 0);
+});
 
 test('年份帶實歲（使用者：「年份會發生的事情，都括弧幾歲」）：給了出生年，斷語、時機、路線步驟、提醒都寫「2027（37 歲）」；沒給只寫「2027 年」，不猜歲數', () => {
   const base = { current: 'accountant', tenure: '5-10', targets: ['ai_eng'], ranked: RANKED, ys: YS, years: YEARS, age: 36 };

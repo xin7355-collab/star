@@ -2671,6 +2671,13 @@ test('擺攤與小販照賣什麼分：官方「街頭非餐飲小販」是沿�
   await expect(recs.first().locator('.rec-why li').first()).toBeVisible();
   await expect(recs.first()).toContainText('轉換：');
   await expect(page.locator('#job-recommend')).not.toContainText('攤販及市場銷售人員');
+  // 不重複（使用者回饋「重複」：輪機長和艙面監管兩張卡的綜合分數、各項分數、收入一模一樣，只差名字）：
+  // 攤開的 5 個加收起來的 5 個，沒有兩張只差名字；被併掉的寫在留下來那張的「同一類還有」
+  const looks = await page.locator('#job-recommend ul.reasons > li.tone-good').evaluateAll((lis) => lis.map((li) => [
+    li.querySelector(':scope > span.badge').textContent, ...[...li.querySelectorAll(':scope > div')].slice(0, 2).map((d) => d.textContent)].join('｜')));
+  expect(looks.length).toBe(10);
+  expect(new Set(looks).size, looks.join('\n')).toBe(10);
+  await expect(page.locator('#job-recommend')).toContainText('同一類還有：');
   const pick = card.getByRole('combobox', { name: '街頭非餐飲小販：改選更細的一種' });
   await expect(pick.locator('option')).toHaveCount(11); // （選一種）＋ 10 種（不含流動叫賣，就是這一類本身）
   const scoreOf = (loc) => loc.locator('.bar-head b').first().textContent().then(Number);
@@ -5193,14 +5200,26 @@ test('掌紋：看圖選線形（含斷掌）、拍照描線自動判斷、左�
   await expect(dv.getByRole('heading', { name: /生命線（繞著拇指根部的弧線）/ })).toBeVisible();
   await opts.getByRole('button', { name: '短（到掌中）', exact: true }).click();
   await expect(dv.locator('.palm-item')).toHaveCount(2);
+  // 老師怎麼看（使用者回饋「掌紋沒有老師說明」）：斷語直接斷，結論講防什麼（斷語講過的特質不再唸一次），旁邊就是怎麼做
+  const master = dv.locator('#palm-master');
+  await expect(master.locator('.master-verdict')).toHaveText('左手 半斷掌，主在乎的事想得深、認定就堅持；生命線停在掌中，主獨立、習慣靠自己。');
+  await expect(master).toContainText('主要看的手（男左女右）');
+  await expect(master.locator('.sum-claim')).toHaveText(['半斷掌：防情緒帶著判斷走', '生命線停在掌中：防一個人硬扛']);
+  await expect(master.locator('.sum-do')).toHaveCount(2);
+  await expect(master.getByRole('button', { name: '八字命盤' })).toBeVisible();
+  // 好處、要注意的、怎麼做只在老師卡講一次，逐項說明不再列一遍
+  await expect(dv.locator('.palm-item ul.reasons')).toHaveCount(0);
+  await master.locator('summary', { hasText: '看完整解讀' }).click();
+  await expect(master.locator('.master-full')).toContainText('生命線停在手掌中段（和壽命長短無關）');
   // 還沒儲存就整頁重載（iPhone 切到別的 App 再回來常這樣）：選擇要接回來
   await page.reload();
   await tab(page, 'destiny');
   await expect(dv.locator('.palm-step', { hasText: '斷掌' }).first()).toContainText('半斷掌');
   await expect(dv.getByText('上次還沒儲存的選擇已經接回來了，記得按儲存')).toBeVisible();
   await expect(dv.locator('.palm-item')).toHaveCount(2);
-  await expect(dv.getByText(/和壽命長短無關/)).toBeVisible();
+  await expect(dv.locator('.palm-item').getByText(/和壽命長短無關/)).toBeVisible();
   await expect(dv.getByText(/這些說法沒有根據/)).toBeVisible();
+  await expect(dv.locator('#palm-master .master-verdict')).toContainText('半斷掌，主在乎的事想得深');
   await expect(dv.locator('.trait-scale')).toHaveCount(2);
 
   // 壞掉的照片：說清楚怎麼辦，不會卡住

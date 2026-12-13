@@ -324,7 +324,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       res.recommend.length > 5 ? h('details', { class: 'more', id: 'job-rec-more' }, h('summary', { text: `再看 ${res.recommend.length - 5} 個` }), h('ul', { class: 'reasons' }, res.recommend.slice(5).map(recItem))) : null,
       h('details', { class: 'more' }, h('summary', { text: '分數怎麼算' }),
         h('ul', { class: 'reasons' }, Object.values(OVERALL_PARTS).map((x) => h('li', { class: 'tone-info' }, h('b', { text: `${x.label}（${Math.round(x.w * 100)}%）：` }), h('span', { text: x.desc })))),
-        h('p', { class: 'small', text: '沒有的項目不算 0 分，權重按比例分給有的項目。30 歲以上不推要從頭讀科系、考國考的工作。同一類工作最多推 2 個、同一大類最多 3 個，其他同類的寫在「同一類還有」。' }),
+        h('p', { class: 'small', text: '沒有的項目不算 0 分，權重按比例分給有的項目。30 歲以上不推要從頭讀科系、考國考的工作。同一類工作只推 1 個、同一大類最多 3 個；同類的，還有工作性質、分數、收入都一樣的，寫在留下來那一個的「同一類還有」，不另外佔位置。' }),
         h('p', { class: 'hint', text: `收入：${WAGE_SOURCE}。擺攤用${STALL_SOURCE}（利潤是扣掉進貨、攤租等成本後的，還沒扣自己的工錢）。軍職、公職、公立學校老師、自己接案的不在調查裡，照實寫，不拿別的職類硬套。` }))) : null);
 
     // 你的本事能去哪裡：軍警專長對應的民間工作、轉換管道；用現有技能證照就搆得到的工作

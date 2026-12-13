@@ -5,7 +5,7 @@
 
 適用範圍：所有「老師怎麼看」「老師解盤」卡（`js/ui/master.js` 的 `masterCard`）裡的字——斷語、重點（結論、為什麼、怎麼做）、
 細節、化解、加分。產生這些字的模組：`topics.js`、`master-texts.js`、`synthesis.js`／`synthesis-texts.js`、`maya-master.js`、
-`couple.js`、`jobs.js`（careerMaster、careerPlan）、`work-fit.js`，和它們引用的文字表。
+`couple.js`、`jobs.js`（careerMaster、careerPlan）、`work-fit.js`、`palm-texts.js`（palmMaster，2026-12-13 加），和它們引用的文字表。
 
 自動檢查：`scripts/copy-rules.mjs` 的 `VOICE_RULES`、`yearsWithoutAge`。單元測試的 `lintMaster`（`tests/helpers/copy-lint.js`）
 和文案稽核 `npm run qa:copy` 的 E 類共用。

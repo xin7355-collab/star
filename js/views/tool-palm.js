@@ -18,7 +18,8 @@ import {
 } from '../core/palm.js';
 import { createUndo } from '../core/undo.js';
 import { locateHand, TOTAL_MB as MP_MB } from '../ui/hand-detect.js';
-import { PALM_TEXT, PALM_HOW, SIMIAN_NOTE, PALM_DISCLAIMER, palmReading, handDiffText, roleText } from '../core/palm-texts.js';
+import { PALM_TEXT, PALM_HOW, SIMIAN_NOTE, PALM_DISCLAIMER, palmReading, handDiffText, roleText, palmMaster } from '../core/palm-texts.js';
+import { masterCard } from '../ui/master.js';
 
 const HAND_NAME = { left: '左手', right: '右手' };
 const QUESTION = {
@@ -158,6 +159,10 @@ export function drawPalm(p, { ctx, actions }) {
   const pickerBox = h('div', {});
   const photoBox = h('div', {});
   const resultBox = h('div', { 'aria-live': 'polite' });
+  // 老師怎麼看（2026-12-13 使用者回饋「掌紋沒有老師說明」）：選了線形才出現，沒選時整個收起來（空的外框也會多佔一段間距）
+  const masterBox = h('div', { hidden: true });
+  // 「看結果」先帶到老師的斷語，往下才是逐項說明和示意圖
+  const toResult = () => scrollToEl(masterBox.hidden ? resultBox : masterBox);
   const roleLine = h('p', { class: 'muted small' });
   const genderHint = h('div', {});
   let advanceTimer = null;
@@ -236,7 +241,7 @@ export function drawPalm(p, { ctx, actions }) {
         h('button', { type: 'button', class: 'btn small', text: '上一題', disabled: i === 0, onclick: () => { session.step[hand] = i - 1; paintPicker(); } }),
         i < list.length - 1
           ? h('button', { type: 'button', class: 'btn small', text: cur ? '下一題' : '先跳過', onclick: () => { session.step[hand] = i + 1; paintPicker(); } })
-          : h('button', { type: 'button', class: 'btn small primary', text: '看結果', onclick: () => scrollToEl(resultBox) })),
+          : h('button', { type: 'button', class: 'btn small primary', text: '看結果', onclick: toResult })),
     );
   }
 
@@ -650,7 +655,7 @@ export function drawPalm(p, { ctx, actions }) {
     let flow = null;
     if (!next && count(target)) {
       if (nextLine) flow = h('button', { type: 'button', class: 'btn small primary', text: `下一條：${LINE_NAME[nextLine]}`, onclick: () => { session.target = nextLine; paintPhoto(); } });
-      else if (!ph.demo) flow = h('button', { type: 'button', class: 'btn small primary', text: count('simian') ? '主要的線都描好了，看解讀' : '四條線都描好了，看解讀', onclick: () => scrollToEl(resultBox) });
+      else if (!ph.demo) flow = h('button', { type: 'button', class: 'btn small primary', text: count('simian') ? '主要的線都描好了，看解讀' : '四條線都描好了，看解讀', onclick: toResult });
     }
     // 照片看起來是另一隻手：男左女右之下描錯手，解讀就整個看錯手。前鏡頭拍的照片可能左右相反，所以只提醒、讓他決定
     const side = frame && !ph.demo && !ph.sideOk && frame.side !== hand ? frame.side : null;
@@ -750,6 +755,9 @@ export function drawPalm(p, { ctx, actions }) {
           paintAll();
         },
       }) : null);
+    const m = palmMaster({ hand, picks: cur, ...view() });
+    masterBox.hidden = !m;
+    fill(masterBox, m ? masterCard({ ...m, id: 'palm-master', onGo: (v, o) => ctx.go(v, o) }) : null);
     if (!items.length) {
       fill(resultBox, h('p', { class: 'muted', text: '選了線形之後，這裡會畫出你的掌紋並逐項解讀。' }), session.dirty ? saveRow : null);
       return;
@@ -768,11 +776,8 @@ export function drawPalm(p, { ctx, actions }) {
       items.map((it) => h('div', { class: 'palm-item' },
         h('h3', {}, h('span', { class: 'badge', text: it.label }), ' ', h('span', { text: it.title })),
         traitScale(it.scale, it.pos),
-        h('p', { text: it.text }),
-        h('ul', { class: 'reasons' },
-          h('li', { class: 'tone-good' }, h('b', { text: '值得發揮：' }), h('span', { text: it.good })),
-          h('li', { class: 'tone-info' }, h('b', { text: '溫和提醒：' }), h('span', { text: it.care })),
-          h('li', { class: 'tone-info' }, h('b', { text: '小行動：' }), h('span', { text: it.act }))))),
+        // 好處、要注意的、怎麼做在上面的老師卡逐點講，這裡只留線長怎樣和代表什麼，同一句話不在一頁出現兩次
+        h('p', { text: it.text }))),
       cur.simian && cur.simian !== 'none' ? h('p', { class: 'hint', text: SIMIAN_NOTE }) : null,
       bothFilled
         ? [h('h3', { text: '左右手比較' }), diffs.length ? h('ul', { class: 'reasons' }, diffs.map((d) => h('li', { class: 'tone-info', text: handDiffText(d, view()) }))) : h('p', { text: session.school === 'gender' ? '兩隻手選的都一樣：主要看的手和參考的手說法一致。' : '兩隻手選的都一樣：天生和後天的傾向一致。' })]
@@ -840,6 +845,7 @@ export function drawPalm(p, { ctx, actions }) {
     ),
     h('section', { class: 'card' }, h('h2', { text: '看圖選線形' }), pickerBox),
     h('section', { class: 'card' }, cardHead(h, 'sparkle', '拍照描線（選用）', '照片不儲存、不上傳'), photoBox),
+    masterBox,
     h('section', { class: 'card' }, h('h2', { text: '掌紋解讀' }), resultBox),
   ];
 }

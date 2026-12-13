@@ -557,11 +557,17 @@ export function overallOf(job, { fit, readiness = null, quiz = null, priority = 
  * 30 歲以上不推要從頭讀科系、考國考的工作；同分時常見工作（名稱口語）、AI 影響低的排前面
  */
 // 推薦要看得到不同的方向（使用者回饋：「轉行工作不要只有一個」——加了 11 種擺攤後，愛自由、會推銷的命盤前 10 名有 5 個是擺攤，
-// 等於只推了一種）：同一個官方小類（或同一類常見工作）最多 2 個、同一大類最多 3 個；被擠掉的同類工作掛在留下來的那一個底下
-// （「同一類還有」），不會不見。官方分得太粗、已經細分的（攤販三類）由細分的代表，不另外推
-const FAMILY_CAP = 2;
+// 等於只推了一種）：同一個官方小類（或同一類常見工作）只推 1 個、同一大類最多 3 個；被擠掉的同類工作掛在留下來的那一個底下
+// （「同一類還有」），不會不見。官方分得太粗、已經細分的（攤販三類）由細分的代表，不另外推。
+// 同一個小類以前可以推 2 個，結果兩張卡常常只差名字（使用者回饋「重複」：3151 輪機長和 3152 艙面監管同一個小類，
+// 官方細類的工作性質、五行照所屬小類寫，薪資調查又把兩個算成同一筆，分數、原因、收入全都一樣）：同一個小類裡分不出高下，推 1 個就好。
+// 不同小類也會撞：工作性質一樣、分數和收入也一樣（經營者和創業、AI 工程師和資安工程師），卡片一樣只差名字，併成一張
+const FAMILY_CAP = 1;
 const GROUP_CAP = 3;
+const SIMILAR_MAX = 3;
 export const familyOf = (x) => (x.soc ? x.soc.slice(0, 3) : x.group);
+/** 一張推薦卡看得到的東西：工作性質、綜合分數、每一項分數、收入。這幾樣都一樣，兩張卡就只差名字 */
+const lookOf = (s) => [[...s.job.natures].sort().join(), s.overall.score, s.overall.parts.map((x) => `${x.key}${x.value}`).join(), wageText(s.job)].join('|');
 export function recommendJobs({ ranked = [], ys = null, quiz = null, prof = {}, priority = null, exclude = [], age = null, service = '', n = 10 }) {
   const all = [...CURATED, ...OFFICIAL]
     .filter((x) => !x.status && !x.like && !REFINE[x.id] && !exclude.includes(x.id) && !tooLate(x, age, service))
@@ -574,23 +580,28 @@ export function recommendJobs({ ranked = [], ys = null, quiz = null, prof = {}, 
   const picked = [];
   const fam = new Map();
   const grp = new Map();
+  const looks = new Map();
   const skipped = [];
   for (const s of all) {
     if (picked.length >= n) break;
     const f = familyOf(s.job);
-    if ((fam.get(f) || 0) >= FAMILY_CAP || (grp.get(s.job.group) || 0) >= GROUP_CAP) {
+    const twin = looks.get(lookOf(s));
+    if (twin || (fam.get(f) || 0) >= FAMILY_CAP || (grp.get(s.job.group) || 0) >= GROUP_CAP) {
       skipped.push(s);
-      const host = picked.find((p) => familyOf(p.job) === f) || picked.find((p) => p.job.group === s.job.group);
-      if (host && host.similar.length < 3) host.similar.push(s.job);
+      const host = twin || picked.find((p) => familyOf(p.job) === f) || picked.find((p) => p.job.group === s.job.group);
+      if (host && host.similar.length < SIMILAR_MAX) host.similar.push(s.job);
       continue;
     }
     picked.push(s);
+    looks.set(lookOf(s), s);
     fam.set(f, (fam.get(f) || 0) + 1);
     grp.set(s.job.group, (grp.get(s.job.group) || 0) + 1);
   }
-  // 類別太少、湊不滿 n 個時才放寬（只剩少數幾類適合的人，不硬塞不適合的）
+  // 類別太少、湊不滿 n 個時才放寬（只剩少數幾類適合的人，不硬塞不適合的）；
+  // 放回來的就不再掛在別人的「同一類還有」，不然同一個工作在畫面上出現兩次
   for (const s of skipped) {
     if (picked.length >= n) break;
+    for (const p of picked) if (p.similar.includes(s.job)) p.similar = p.similar.filter((x) => x !== s.job);
     picked.push(s);
   }
   return picked;
