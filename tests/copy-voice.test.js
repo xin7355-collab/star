@@ -93,16 +93,37 @@ test('看得到的地方同一句不講兩遍：restated 抓逐字重講 6 字�
   assert.equal(restated('', '任何字'), '');
 });
 
-test('文案稽核 G 類：老師叮嚀重講總結或三行結論的標題才算；和收起來的完整解讀重複不算', () => {
-  const card = (o) => ({ where: '測試', title: '卡', sections: [], why: [], glossary: [], text: '', verdict: [], points: [], story: [], sum: [], close: '', ...o });
+test('文案稽核 G 類：老師叮嚀重講總結或三行結論（標題和「怎麼做」）才算；和收起來的完整解讀重複不算', () => {
+  const card = (o) => ({ where: '測試', title: '卡', sections: [], why: [], glossary: [], text: '', verdict: [], points: [], story: [], sum: [], sumDo: [], close: '', ...o });
   const issues = analyze([
     card({ title: '重講總結', verdict: ['你宜留在「軟體工程師」，往上走；2027 年主改變，是衝的年份。'], sum: ['天賦：專業技術型'], close: '留下來往上走，2027 年開口爭取升遷。' }),
     card({ title: '重講結論', verdict: ['你的命底子好。'], sum: ['現在這十年（虛歲 34–43 歲）是順的十年'], close: '虛歲 34–43 歲這 10 年走順運：想做的大事趁現在做。' }),
-    card({ title: '沒重講', verdict: ['你宜留在「軟體工程師」，往上走；2027 年主改變，是衝的年份。'], sum: ['天賦：專業技術型'], close: '2027 年開口爭取升遷；真的待不下去，「硬體研發工程師」也走得通。',
+    // 12/13 收尾 3：置產的「怎麼做」和叮嚀都是「頭期款和緩衝金備好…」，只比標題抓不到
+    card({ title: '重講怎麼做', verdict: ['你命無財庫，買房就是最好的強迫儲蓄。'], sum: ['未來 10 年沒有特別突出的置產年'], sumDo: ['以財務狀況為準：頭期款和緩衝金備好就可以看房。'], close: '房子慢慢看：頭期款和緩衝金備好再出手，不跟風。' }),
+    card({ title: '沒重講', verdict: ['你宜留在「軟體工程師」，往上走；2027 年主改變，是衝的年份。'], sum: ['天賦：專業技術型'], sumDo: ['先把手上的專案做出成績。'], close: '2027 年開口爭取升遷；真的待不下去，「硬體研發工程師」也走得通。',
       points: [{ claim: '建議路線', lines: ['怎麼做2027 年開口爭取升遷，真的待不下去再說'] }] }),
   ]).filter((x) => x.kind === 'G');
-  assert.deepEqual(issues.map((x) => x.card).sort(), ['測試｜重講結論', '測試｜重講總結'].sort(), JSON.stringify(issues));
+  assert.deepEqual(issues.map((x) => x.card).sort(), ['測試｜重講怎麼做', '測試｜重講結論', '測試｜重講總結'].sort(), JSON.stringify(issues));
   assert.ok(issues.some((x) => x.text.includes('重講「往上走2027年」')), JSON.stringify(issues));
+  assert.ok(issues.some((x) => x.text.includes('重講「頭期款和緩衝金備好」')), JSON.stringify(issues));
+});
+
+test('lintMaster：叮嚀不重講三行結論看得到的「怎麼做」（有 sumSo 看 sumSo）；沒進三行結論的點不算', async () => {
+  const { lintMaster } = await import('./helpers/copy-lint.js');
+  const pt = (claim, so, o) => ({ tone: 'info', claim, because: '這是測試用的原因說明。', so, ...o });
+  const m = (closing, first) => ({ verdict: '你命無財庫，買房就是最好的強迫儲蓄。', closing, points: [
+    first, pt('第二點', '第二點的做法。'), pt('第三點', '第三點的做法。'), pt('第四點', '先存六個月的生活費當緩衝。'),
+  ] });
+  const dup = (r) => r.filter((t) => t.startsWith('老師叮嚀重講看得到的話'));
+  const home = pt('未來 10 年沒有特別突出的置產年', '以財務狀況為準：頭期款和緩衝金備好就可以看房。');
+  assert.equal(dup(lintMaster(m('房子慢慢看：頭期款和緩衝金備好再出手，不跟風。', home))).length, 1, '重講看得到的「怎麼做」要擋');
+  assert.deepEqual(dup(lintMaster(m('房子不用急：不跟風、不硬撐，量力就好。', home))), []);
+  // 三行結論用 sumSo（短版）：叮嚀講的只在完整解讀的 so 裡，看不到就不算重講
+  const health = pt('身體要多照顧', '這幾年健康檢查、保險先安排好，作息正常、不過勞。', { sumSo: '保險先安排好，作息正常、不過勞。' });
+  assert.deepEqual(dup(lintMaster(m('五行總會偏一邊：這幾年健康檢查排好，不舒服就早點看醫生。', health))), []);
+  assert.equal(dup(lintMaster(m('五行總會偏一邊：保險先安排好，作息正常。', health))).length, 1, 'sumSo 也是看得到的字');
+  // 第四點沒進三行結論（收在完整解讀裡）：重複不算
+  assert.deepEqual(dup(lintMaster(m('先存六個月的生活費當緩衝：房子不用急。', home))), []);
 });
 
 // 2026-12-13 收尾截圖：逐字比對抓不到換句話說的重講——斷語「2026（36 歲）財運最旺」、三行結論「財運旺：2026（36 歲）…」，

@@ -12,7 +12,7 @@
 //     或「老師看你的…：」開場（2026-12-12 使用者：「要像真的算命老師…專業、明確、簡單」；規則在 copy-rules.mjs）。
 //   F 看得到的老師字有術語：斷語、每一點的結論和「怎麼做」、「老師說」白話段落用了忌神、身強、相位、化忌這類術語
 //     （2026-12-13 使用者：「算的過程術語太專業了…平時我要的是老師說的結果」；術語只能在「為什麼」和推算過程裡）。
-//   G 老師叮嚀重講看得到的話：叮嚀緊接在總結、三行結論下面，逐字重講 6 個字以上（「」裡的名稱不算）就是同一件事連看兩遍
+//   G 老師叮嚀重講看得到的話：叮嚀緊接在總結、三行結論（標題和「怎麼做」）下面，逐字重講 6 個字以上（「」裡的名稱不算）就是同一件事連看兩遍
 //     （2026-12-13 截圖：紫微叮嚀「虛歲 34–43 歲這 10 年走順運」緊接在「現在這十年（虛歲 34–43 歲）是順的十年」下面）。
 //   H 叮嚀再判一次看得到的年份：換句話說的重講。叮嚀的同一個子句裡有斷語、三行結論寫過的年份（「今年」算今年），
 //     又下了好壞的判斷（旺、順、平穩…）。叮嚀只講做法（2026-12-13 截圖：「今年財運就旺」接在「2026（36 歲）財運最旺」後面）。
@@ -80,8 +80,10 @@ function grab(viewId) {
     // 「老師說」的白話段落（今日的分數卡、時運、解惑）：總結一句＋每一段
     // 老師叮嚀（老師卡最後一句）也是看得到的老師字，和「老師說」段落一起檢查口吻和術語
     const story = [...card.querySelectorAll('.story-lead, .story-p, .master-close')].filter((p) => p.closest('section.card, .master-inline') === card).map((p) => clean(p.textContent));
-    // 三行結論的標題和老師叮嚀（G、H 類用：叮嚀緊接在三行結論下面，不能重講看得到的話）
+    // 三行結論的標題、「怎麼做」和老師叮嚀（G、H 類用：叮嚀緊接在三行結論下面，不能重講看得到的話；
+    // 「怎麼做」也看得到——12/13 收尾 3：置產（沒有置產年）的「怎麼做」和叮嚀都有「頭期款和緩衝金備好」，只比標題抓不到）
     const sum = [...card.querySelectorAll('ol.master-sum .sum-claim')].filter((x) => x.closest('section.card, .master-inline') === card).map((x) => clean(x.textContent));
+    const sumDo = [...card.querySelectorAll('ol.master-sum .sum-do')].filter((x) => x.closest('section.card, .master-inline') === card).map((x) => clean(x.textContent).replace(/^怎麼做\s*/, ''));
     const closeEl = [...card.querySelectorAll('.master-close')].find((x) => x.closest('section.card, .master-inline') === card);
     const close = closeEl ? clean(closeEl.textContent).replace(/^老師叮嚀\s*/, '') : '';
     // 「搭配看」每一項的說明（按鈕旁那行字）：在「看完整解讀」外面，也是看得到的老師字
@@ -90,7 +92,7 @@ function grab(viewId) {
     const gl = card.querySelector(':scope > .gloss-panel, .gloss-foot > .gloss-panel');
     const glossary = gl ? [...gl.querySelectorAll('dt')].map((dt) => clean(dt.textContent)) : [];
     // year：畫面上的「今年」（稽核把時鐘固定住，用頁面的時鐘才對得上卡片寫的年份）
-    cards.push({ title, verdict, why, points, sum, close, story, combos, glossary, sections, year: new Date().getFullYear(), text: clean(card.innerText).slice(0, 12000) });
+    cards.push({ title, verdict, why, points, sum, sumDo, close, story, combos, glossary, sections, year: new Date().getFullYear(), text: clean(card.innerText).slice(0, 12000) });
   }
   return cards;
 }
@@ -324,14 +326,14 @@ export function analyze(cards) {
     for (const t of [...c.verdict, ...(c.points || []).flatMap((p) => [p.claim, ...p.lines.filter((l) => l.startsWith('怎麼做'))]), ...(c.story || []), ...(c.combos || [])]) {
       for (const j of jargonIn(t)) push({ kind: 'F', card, text: `術語「${j}」：${t.slice(0, 60)}` });
     }
-    // G：老師叮嚀重講看得到的話（總結、三行結論的標題）。「」裡的名稱不算（叮嚀點名「先拚「AI 工程師」」是有意的）
+    // G：老師叮嚀重講看得到的話（總結、三行結論的標題和「怎麼做」）。「」裡的名稱不算（叮嚀點名「先拚「AI 工程師」」是有意的）
     if (c.close) {
-      for (const t of [c.verdict.join(''), ...(c.sum || [])]) {
+      for (const t of [c.verdict.join(''), ...(c.sum || []), ...(c.sumDo || [])]) {
         const s = restated(c.close, t);
         if (s) push({ kind: 'G', card, text: `重講「${s}」：${c.close}／${t.slice(0, 50)}` });
       }
       // H：換句話再判一次看得到的年份（「今年財運就旺」接在「2026（36 歲）財運最旺」後面），叮嚀只講做法
-      const y = restatedYear(c.close, [c.verdict.join(''), ...(c.sum || [])].join('｜'), c.year || null);
+      const y = restatedYear(c.close, [c.verdict.join(''), ...(c.sum || []), ...(c.sumDo || [])].join('｜'), c.year || null);
       if (y) push({ kind: 'H', card, text: `再判一次「${y}」：${c.close}` });
     }
     // D：壞掉的字

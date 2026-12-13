@@ -325,12 +325,16 @@ test('生命靈數的老師解盤：主命數在九宮格空缺 → 從零練起
   // 細節不重複重點：天賦數空缺的 3 已經講過，不再列「缺 3」
   assert.ok(!a.why.some((w) => /^缺 3：/.test(w.text)));
   // 叮嚀只講做法：斷語已經說「課題要從零練起」，叮嚀不再換句話講一次（12/13 收尾）
-  assert.equal(a.closing, '不用怕，每天做一點：練成了就是你的招牌。');
-  assert.doesNotMatch(a.closing, /從零練起/);
+  // 「每天做一件…小事」是三行結論的「怎麼做」，叮嚀也不再講一次（12/13 收尾 3）
+  assert.equal(a.closing, '不用怕，慢慢練：練成了就是你的招牌。');
+  assert.doesNotMatch(a.closing, /從零練起|每天做/);
   // 1940/4/4：22／4，4 出現 3 次 → 主命數太多
   const b = run({ y: 1940, m: 4, d: 4 });
   assert.match(b.verdict, /主命數 4「建構者」，4 又出現 3 次，特質太強，防過頭/);
   assert.ok(b.points.some((p) => p.claim === '4 的特質太強，防過頭' && /^4 在生日數字裡出現 3 次/.test(p.because)));
+  // 斷語和三行結論已經說「特質太強，防過頭」，叮嚀直接講兩面，不再從這句講起（12/13 收尾 3）
+  assert.equal(b.closing, '不用壓掉它：用在對的地方是天賦，用過頭才是包袱。');
+  assert.doesNotMatch(b.closing, /特質太強/);
   // 1982/3/14：28／10／1，1 出現 2 次 → 主命數正常，給一般的功課
   const c = run({ y: 1982, m: 3, d: 14 });
   assert.match(c.points[0].so, /學習聽別人的意見會更順/);

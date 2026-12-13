@@ -75,19 +75,32 @@ test('人生專題的老師叮嚀：最早的好年份是今年、以後、沒�
   // 1990/8/15 男：今年財運、置產就旺，考運 2027 起轉旺，感情 2029 緣分到，長輩貴人，健康今年要顧。
   // 哪一年旺已經寫在斷語和三行結論：叮嚀不再判一次（12/13 截圖「今年財運就旺」接在「2026（36 歲）財運最旺」後面），只講做法
   assert.equal(close(INPUT, 'money'), '今年拼一下就有：賺到的先存起來。');
-  assert.equal(close(INPUT, 'love'), '感情不用急：先把自己照顧好，緣分到了主動一點。');
+  // 三行結論的「怎麼做」已經講的（想認識人、到那一年主動一點、頭期款和緩衝金備好就可以看房）叮嚀不再講一次（12/13 收尾 3）
+  assert.equal(close(INPUT, 'love'), '感情不用急：先把自己照顧好，生活圈多走動。');
   assert.equal(close(INPUT, 'helpers'), '有事先開口問長輩、上司：你一開口，他們就願意幫。');
   assert.equal(close(INPUT, 'helpers', { name: '小明' }), '有事先開口問長輩、上司：小明一開口，他們就願意幫。', '看家人時用名字');
-  assert.equal(close(INPUT, 'home'), '頭期款和緩衝金備好：今年就可以看房。');
+  assert.equal(close(INPUT, 'home'), '頭期款和緩衝金先備好：看到對的就出手。');
   assert.equal(close(INPUT, 'study'), '現在開始準備：考運一到，拼一下就有。');
   assert.equal(close(INPUT, 'health'), '五行總會偏一邊，顧好「火」就好：今年健康檢查先排好，不舒服就早點看醫生。');
+  // 健康檢查交給叮嚀講：三行結論的「怎麼做」用短版（sumSo），不先講一次；完整解讀照樣寫全
+  const hp = buildTopic('health', ctxOf(INPUT)).points.find((p) => p.top);
+  assert.doesNotMatch(hp.sumSo, /健康檢查/);
+  assert.match(hp.so, /健康檢查/, '完整解讀照樣寫全');
+  // 紫微疾厄宮化忌那點也一樣（1945/11/3 巳時男：這點在三行結論裡）：看醫生、健康檢查是叮嚀那句，三行結論的「怎麼做」不先講一次
+  const h45 = buildTopic('health', ctxOf(at(1945, 11, 3)));
+  const zj = h45.points.find((p) => p.claim === '身體是最該照顧的地方');
+  assert.ok(pickTop(h45.points).includes(zj), '這點要在三行結論裡才測得到');
+  assert.match(h45.closing, /健康檢查.+醫生/);
+  assert.doesNotMatch(zj.sumSo, /醫生|健康檢查/);
+  assert.match(zj.so, /醫生/, '完整解讀照樣寫全');
   // 其他分支：十年內沒有財運旺、置產旺的年份；朋友貴人、自己找貴人、朋友的事要防；身體要顧的年份在以後
   assert.equal(close(at(1965, 5, 20), 'money'), '錢是慢慢存出來的：守住存錢的規則，到老都穩。');
-  assert.equal(close(at(1965, 5, 20), 'home'), '房子慢慢看：頭期款和緩衝金備好再出手，不跟風。');
+  assert.equal(close(at(1965, 5, 20), 'home'), '房子不用急：不跟風、不硬撐，量力就好。');
   assert.equal(close(at(1965, 5, 20), 'health'), '五行總會偏一邊，顧好「水」就好：2029 年（64 歲）前把健康檢查排好，不舒服就早點看醫生。');
   assert.equal(close(at(1950, 3, 2), 'helpers'), '聚會要去、有空就約：人家幫了你，記得回報。');
   assert.equal(close(at(1950, 5, 20), 'helpers'), '貴人要自己找：聚會要去，該道謝就道謝，人脈就是這樣來的。');
-  assert.equal(close(at(1953, 10, 30), 'helpers'), '朋友可以交心，錢和責任要分清楚：幫忙量力，借錢、作保先不要。', '朋友的事要防時，不叫人把朋友當資源');
+  // 「借錢、作保：錢和責任一開始就寫清楚」是三行結論的「怎麼做」，叮嚀只給態度（12/13 收尾 3）
+  assert.equal(close(at(1953, 10, 30), 'helpers'), '朋友照交，心不用太軟：該說不就說不。', '朋友的事要防時，不叫人把朋友當資源');
   // 七十幾歲不講「把本事練好」「頭期款從現在開始存」
   assert.equal(close(at(1950, 3, 2), 'money'), '現在先守住存款：財運到了自然接得住，不用急。');
   assert.equal(close(at(1950, 3, 2), 'home'), '資金先備好：時機到了再出手，不用急。');

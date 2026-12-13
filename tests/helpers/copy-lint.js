@@ -56,7 +56,10 @@ export function lintMaster(m, { minPoints = 2, birthYear = null, year = null } =
   if (m.closing && m.closing.length > 60) problems.push(`老師叮嚀要一句話（60 字內，現在 ${m.closing.length} 字）：${m.closing}`);
   // 三行結論照畫面的挑法（pickTop）：叮嚀和完整解讀裡的點重複沒關係（要打開才看得到），和看得到的總結、三行結論不行
   if (m.closing) {
-    const seen = [m.verdict, ...pickTop(pts).map((p) => p.claim)];
+    // 三行結論看得到的是標題和「怎麼做」（sumSo 短版優先，和畫面同一個取法）。只比標題抓不到的（12/13 收尾 3）：
+    // 生命靈數「怎麼做」是「每天做一件…小事」、叮嚀「每天做一點」；置產（沒有置產年）兩邊都是「頭期款和緩衝金備好」
+    const top = pickTop(pts);
+    const seen = [m.verdict, ...top.map((p) => p.claim), ...top.map((p) => p.sumSo || p.so).filter(Boolean)];
     for (const t of seen) {
       const s = restated(m.closing, t);
       if (s) problems.push(`老師叮嚀重講看得到的話「${s}」：${m.closing}／${t}`);

@@ -553,11 +553,12 @@ function loveTopic(C) {
   return {
     id: 'love', badge: label,
     verdict: style ? `${W}是「${label}」${fateShort}${when}。` : `${W}愛的方式沒有一致的斷法${fateShort}${when}。`,
-    // 感情運旺的年份（10 年內沒有就是下一個）已經寫在斷語和三行結論，叮嚀只講現在怎麼做
+    // 感情運旺的年份（10 年內沒有就是下一個）已經寫在斷語和三行結論，叮嚀只講現在怎麼做；
+    // 也不重講三行結論的「怎麼做」（想認識人、主動一點、重要的事多溝通、吵架不過夜都已經在上面）
     closing: whenClosing(C, yp.good.length ? yp.good : [next].filter(Boolean), {
-      now: '想認識人今年就主動：有伴的把重要的事談定。',
-      later: () => '感情不用急：先把自己照顧好，緣分到了主動一點。',
-      none: '感情靠經營不靠運氣：重要的事多溝通，吵架不過夜。',
+      now: '別等人來找：單身的多出去走走，有伴的把下一步談定。',
+      later: () => '感情不用急：先把自己照顧好，生活圈多走動。',
+      none: '感情靠經營不靠運氣：有伴的多花時間相處，單身的多認識新朋友。',
     }),
     points,
     why: [],
@@ -645,8 +646,9 @@ function helpersTopic(C) {
     id: 'helpers', badge: { yin: '長輩貴人', bi: '朋友貴人', self: '主動經營' }[main],
     verdict: `${W}的貴人屬${animals.join('、')}，${{ yin: '長輩、上司是最大的助力', bi: '朋友、同儕是主要的助力', self: '貴人要靠自己主動經營' }[main]}${friendsBad ? '，但朋友的事別一肩扛' : ''}${bestH ? `；${ya(C, bestH.year)}貴人最旺` : ''}。`,
     // 老師叮嚀（口吻範本的命令句：「聚餐要去，這叫人際關係」）：依貴人從哪裡來給一句；朋友的事要防時不叫人把朋友當資源。
-    // 斷語已經說「朋友、同儕是主要的助力」，叮嚀不再換句話說一次「朋友就是你的資源」（12/13 截圖），只講怎麼做
-    closing: friendsBad ? '朋友可以交心，錢和責任要分清楚：幫忙量力，借錢、作保先不要。'
+    // 斷語已經說「朋友、同儕是主要的助力」，叮嚀不再換句話說一次「朋友就是你的資源」（12/13 截圖），只講怎麼做。
+    // 朋友的事要防時，三行結論的「怎麼做」已經講了「借錢、作保：錢和責任一開始就寫清楚」，叮嚀只給態度
+    closing: friendsBad ? '朋友照交，心不用太軟：該說不就說不。'
       : { yin: `有事先開口問長輩、上司：${W}一開口，他們就願意幫。`, bi: `聚會要去、有空就約：人家幫了${W}，記得回報。`, self: '貴人要自己找：聚會要去，該道謝就道謝，人脈就是這樣來的。' }[main],
     points,
     why: [],
@@ -716,11 +718,12 @@ function homeTopic(C) {
   return {
     id: 'home', badge: bws.have.length ? '有財庫' : '靠制度存',
     verdict: `${W}${bws.have.length ? (opened ? '財庫已沖開，置產能幫你守住錢' : '命帶財庫，適合把錢慢慢換成資產') : '命無財庫，買房就是最好的強迫儲蓄'}${zws && zws.tone < 0 ? '，但買房要多看合約' : ''}${bestE ? `；${ya(C, bestE.year)}最宜置產` : ''}。`,
-    // 宜置產的年份已經寫在斷語和三行結論，叮嚀只講錢怎麼準備
+    // 宜置產的年份已經寫在斷語和三行結論，叮嚀只講錢怎麼準備；沒有置產年時三行結論的「怎麼做」已經講了
+    // 「頭期款和緩衝金備好就可以看房」，叮嚀改講心態（12/13 收尾：同一句在結論和叮嚀各看一次）
     closing: whenClosing(C, yp.good, {
-      now: '頭期款和緩衝金備好：今年就可以看房。',
+      now: '頭期款和緩衝金先備好：看到對的就出手。',
       later: () => `${isOld(C) ? '資金先備好' : '頭期款從現在開始存'}：時機到了再出手，不用急。`,
-      none: '房子慢慢看：頭期款和緩衝金備好再出手，不跟風。',
+      none: '房子不用急：不跟風、不硬撐，量力就好。',
     }),
     points,
     why: [],
@@ -856,7 +859,8 @@ function healthTopic(C) {
     const ji = C.palace('疾厄');
     const sf = sanFang(C.ziwei, ji);
     const jiStar = [...ji.major, ...ji.minor].some((s) => s.mutagen === '化忌');
-    if (jiStar) points.push({ tone: 'bad', claim: '身體是最該照顧的地方', because: '紫微疾厄宮（管身體的宮）有化忌（卡關、放不下的記號），身體的小毛病容易拖。', so: '小毛病早點看醫生，每年固定做健康檢查。' });
+    // sumSo：看醫生、健康檢查是叮嚀那句（一定留），三行結論的「怎麼做」換講休息，不先講一次
+    if (jiStar) points.push({ tone: 'bad', claim: '身體是最該照顧的地方', because: '紫微疾厄宮（管身體的宮）有化忌（卡關、放不下的記號），身體的小毛病容易拖。', so: '小毛病早點看醫生，每年固定做健康檢查。', sumSo: '身體一有狀況就先休息，別硬撐。' });
     else if (sf.tone === 'bad') points.push({ tone: 'info', claim: '壓力容易反映在身體上', because: '紫微疾厄宮（管身體的宮）連同三方四正（相關的三個宮）一起看，煞星多。', so: '忙的時候也要排休息，睡眠第一個顧。' });
     else if (sf.tone === 'good') points.push({ tone: 'good', claim: '身體的底子不錯', because: '紫微疾厄宮（管身體的宮）連同三方四正（相關的三個宮）一起看，吉星多。', so: '維持現在的好習慣。' });
   }
@@ -884,7 +888,8 @@ function healthTopic(C) {
   const yp = pickYears(yrs, { goodAt: 99, careAt: -0.5 });
   const others = yrs.filter((y) => y.score < 0 && !yp.care.includes(y));
   if (yp.care.length) {
-    points.push({ top: true, tone: 'bad', claim: yearsClaim(C, '身體要多照顧', yp.care), because: end(yearsWhy(C, yp.care)), so: '這幾年健康檢查、保險先安排好，作息正常、不過勞。' });
+    // sumSo：健康檢查交給叮嚀講（「今年健康檢查先排好」），三行結論的「怎麼做」不再先講一次；完整解讀照樣寫全
+    points.push({ top: true, tone: 'bad', claim: yearsClaim(C, '身體要多照顧', yp.care), because: end(yearsWhy(C, yp.care)), so: '這幾年健康檢查、保險先安排好，作息正常、不過勞。', sumSo: '保險先安排好，作息正常、不過勞。' });
     if (others.length) points.push({ tone: 'info', claim: yearsClaim(C, '也要留意', others), because: end(yearsWhy(C, others)), so: '這幾年運動、爬高多留意，身體不舒服早點看醫生。' });
   } else points.push({ tone: 'good', claim: '未來 10 年身體平穩', because: '這十年的流年沒有伏吟、天剋地沖、沖日支、犯太歲，也沒有逢災煞、白虎、羊刃這類主傷病的神煞。', so: '維持好習慣，每年固定健康檢查。' });
   const ys = C.ys;
