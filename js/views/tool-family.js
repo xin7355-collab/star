@@ -102,9 +102,10 @@ export async function drawFamily(p, input, opts, { ctx, actions }) {
   const overview = FM.familyOverview(members.map((m) => ({ ...m, name: m.call })), year);
 
   const summary = [];
-  summary.push(`日主五行：${Object.entries(overview.byWx).filter(([, list]) => list.length).map(([wx, list]) => `${wx}（${list.join('、')}）`).join('、')}${overview.missing.length ? `；家裡沒有人屬${overview.missing.join('、')}` : ''}。`);
+  // 看得到的字不用日主、喜用這些術語（使用者 12/13）：講「天生的五行」「需要的五行」，怎麼看的收在下面的小摺疊
+  summary.push(`每個人天生的五行：${Object.entries(overview.byWx).filter(([, list]) => list.length).map(([wx, list]) => `${wx}（${list.join('、')}）`).join('、')}${overview.missing.length ? `；家裡沒有人屬${overview.missing.join('、')}` : ''}。`);
   for (const x of overview.helpers.slice(0, 2)) summary.push(`${x.name}是家裡的貴人：${x.name}的「${x.wx}」正好是${x.helps.join('、')}需要的五行。`);
-  if (overview.topNeed) summary.push(`全家最需要的五行是「${overview.topNeed.wx}」（${overview.topNeed.count} 個人的喜用）：客廳、餐桌這些大家共用的地方，可以多放${overview.topNeed.items}；全家一起的活動：${overview.topNeed.together}。`);
+  if (overview.topNeed) summary.push(`全家最需要的五行是「${overview.topNeed.wx}」（${overview.topNeed.count} 個人都需要）：客廳、餐桌這些大家共用的地方，可以多放${overview.topNeed.items}；全家一起的活動：${overview.topNeed.together}。`);
 
   const mapCard = h(
     'section',
@@ -115,7 +116,9 @@ export async function drawFamily(p, input, opts, { ctx, actions }) {
       h('span', { class: 'good', text: '互相加分、助力' }), h('span', { class: 'mid', text: '平穩或要磨合' }), h('span', { class: 'care', text: '容易摩擦' })),
     h('ul', { class: 'reasons' }, summary.map((t) => h('li', { class: 'tone-info', text: t }))),
     skipped.length ? h('p', { class: 'muted small', text: `沒有列入：${skipped.join('、')}（圖上最多 ${MAX} 人，或生日資料不完整）。` }) : null,
-    h('p', { class: 'hint', text: '看法：日主五行誰生誰、誰剋誰（相處的主從），對方是不是你的喜用（相處順不順、累不累），生肖與日柱的合沖，還有八宅東西四命。關係是人經營出來的，命盤只是提醒你哪裡容易卡住。' }),
+    h('details', { class: 'more' }, h('summary', { text: '關係圖怎麼看出來的' }),
+      h('p', { class: 'small', text: '看法：日主五行誰生誰、誰剋誰（相處的主從），對方是不是你的喜用（相處順不順、累不累），生肖與日柱的合沖，還有八宅東西四命。' })),
+    h('p', { class: 'hint', text: '關係是人經營出來的，命盤只是提醒你哪裡容易卡住。' }),
   );
 
   const pairEl = (o) => h(

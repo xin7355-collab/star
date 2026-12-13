@@ -12,8 +12,9 @@ const isCard = (el) => el.matches('section.card');
  * 這一頁現在有哪些有標題的卡。卡也可以包在外框裡（外框的下一層），例如工作的老師總評、深入說明、綜合推薦，
  * 時辰不確定的兩張對照：外框跟著選擇重畫，裡面的卡會整張換掉，也可能多一張、少一張。
  * 以前只收直接放在頁面上的卡，12/8 盤點量到工作頁 6 張卡只有 3 張進「跳到」，漏掉的正好是最長的三張。
+ * 「看推算過程」摺疊上列的標題也用這個（ui/fold.js），兩邊寫的才會一致。
  */
-const cardsIn = (list) => list.flatMap((el) => (isCard(el) ? [el] : [...el.querySelectorAll(':scope > section.card')]))
+export const cardsIn = (list) => list.flatMap((el) => (isCard(el) ? [el] : [...el.querySelectorAll(':scope > section.card')]))
   .map((card) => ({ card, title: titleOf(card) }))
   .filter((x) => x.title);
 

@@ -6,6 +6,8 @@ export function speakable(text) {
   return String(text)
     .replace(/(\d{1,2})\/(\d{1,2})（([日一二三四五六])）/g, '$1月$2日星期$3')
     .replace(/(\d{1,2})\/(\d{1,2})/g, '$1月$2日')
+    // 07:00 唸成「零七點」不自然：時間的十位數 0 先拿掉
+    .replace(/(^|[^\d])0(\d):(\d{2})/g, '$1$2:$3')
     .replace(/(\d{1,2}):00/g, '$1點')
     .replace(/(\d{1,2}):(\d{2})/g, '$1點$2分')
     .replace(/[～~–]/g, '到')
@@ -34,20 +36,12 @@ export function chunks(text, maxLen = 100) {
 }
 
 /**
- * 今天的重點朗讀稿。
- * @param {{title:string, dateLine:string, score:number, level:string, advice:string, attention?:string[], hours?:string[],
- *          lucky?:{color?:string, numbers?:string, cai?:string}, maya?:{title:string, q:string}}} d
+ * 今天的重點朗讀稿：唸今日指數和「老師說今天」那一段（2026-12-13 起今日畫面只攤開這兩樣，
+ * 吉時表、幸運小物、瑪雅印記收進推算過程；看到什麼就唸什麼，不另外拼一份不一樣的稿）。
+ * @param {{title:string, dateLine:string, score:number, level:string, story:string}} d story：today-story.js 的 storyText
  * @returns {string[]} 一句一句
  */
 export function todayScript(d) {
-  const parts = [`${d.title}。今天是${d.dateLine}。`, `今日指數 ${d.score} 分，${d.level}。${d.advice}`];
-  if (d.attention && d.attention.length) parts.push(`今天要注意的：${d.attention.join('')}`);
-  if (d.hours && d.hours.length) parts.push(`時辰的部分：${d.hours.join('')}`);
-  if (d.lucky) {
-    const l = d.lucky;
-    parts.push(`今天的幸運色是${l.color || '不限'}${l.numbers ? `，幸運尾數是${l.numbers}` : ''}${l.cai ? `，財神方位在${l.cai}` : ''}。`);
-  }
-  if (d.maya) parts.push(`今天的瑪雅印記是${d.maya.title}，今天問自己：${d.maya.q}`);
-  parts.push('祝你有美好的一天。');
+  const parts = [`${d.title}。今天是${d.dateLine}。`, `今日指數 ${d.score} 分，${d.level}。`, d.story || '', '祝你有美好的一天。'];
   return chunks(speakable(parts.join('')));
 }

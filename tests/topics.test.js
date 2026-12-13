@@ -117,7 +117,7 @@ test('財運的內容：哪一型、接不接得住、守不守得住、最適�
   // 術語第一次出現就有白話；守財的原因寫在那一點底下
   assert.match(m.points[1].because, /^財星是你的喜用（對你有幫助的五行）.+日主（八字裡代表你自己的字）身強/);
   assert.match(m.points[2].because, /八字沒有財庫（收藏財星的那個地支不在你的命盤裡）.+比劫（代表朋友、同儕的字）有 2.+財帛宮有化忌（卡關、放不下的記號）/);
-  assert.match(m.points[3].so, /^不建議或只能小額：短線操作（短線的勝率對誰都低）；創業（比劫多：合夥容易起糾紛）；彩券（/);
+  assert.match(m.points[3].so, /^不建議或只能小額：短線操作（短線的勝率對誰都低）；創業（錢易被朋友分走：合夥易起糾紛）；彩券（/);
   // 年份的依據直接寫那一年的干支（老師口吻），年份帶歲數
   assert.match(m.points[5].because, /2033（43 歲）癸丑年：劫財年（劫財奪財，防破財、被借錢）/);
   assert.deepEqual(m.remedies.map((r) => r.title), ['守財做法，一步一步來']);
@@ -180,11 +180,11 @@ test('賺錢方式的排法：每一分都有原因、最適合的最多 3 個�
   assert.equal(row(plain, 'spec').reasons[0].text, '短線的勝率對誰都低');
   assert.deepEqual(plain.top, []);
   const weak = rankChannels({ quiz: null, consensus: new Set() }, { ...base, weak: true, strong: false, pian: true });
-  assert.ok(row(weak, 'biz').reasons.some((x) => x.v === -2 && x.text.startsWith('身弱')));
-  assert.ok(row(weak, 'spec').reasons.some((x) => x.v === -2 && x.text.startsWith('身弱')));
+  assert.ok(row(weak, 'biz').reasons.some((x) => x.v === -2 && x.text.startsWith('能量偏弱')));
+  assert.ok(row(weak, 'spec').reasons.some((x) => x.v === -2 && x.text.startsWith('能量偏弱')));
   assert.ok(!weak.top.some((c) => c.id === 'lottery'), '偏財型的彩券 +1 也不能進最適合');
   const bijie = rankChannels({ quiz: null, consensus: new Set() }, { ...base, bijie: true });
-  assert.ok(row(bijie, 'spec').reasons.some((x) => x.text === '比劫多：容易被朋友帶著投資、破財'));
+  assert.ok(row(bijie, 'spec').reasons.some((x) => x.text === '錢易被朋友分走：防被朋友帶著投資、破財'));
   const moody = rankChannels({ quiz: QUIZ[1], consensus: new Set(['steady']) }, base);
   assert.ok(row(moody, 'spec').reasons.some((x) => x.v === -2 && x.text.startsWith('測驗：情緒容易起伏')));
   assert.ok(row(moody, 'salary').reasons.some((x) => x.text === '個性穩重自律（兩家以上命理同斷）'));

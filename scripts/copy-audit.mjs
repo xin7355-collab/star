@@ -10,6 +10,8 @@
 //   D 壞掉的字：undefined、null、NaN、[object Object] 出現在畫面上。
 //   E 老師口吻：老師解盤的斷語、重點用了猜測語（可能、或許…）、App 腔（各系統、分數…）、解說算法（看每一年…）
 //     或「老師看你的…：」開場（2026-12-12 使用者：「要像真的算命老師…專業、明確、簡單」；規則在 copy-rules.mjs）。
+//   F 看得到的老師字有術語：斷語、每一點的結論和「怎麼做」、「老師說」白話段落用了忌神、身強、相位、化忌這類術語
+//     （2026-12-13 使用者：「算的過程術語太專業了…平時我要的是老師說的結果」；術語只能在「為什麼」和推算過程裡）。
 //
 // 用法：node scripts/copy-audit.mjs              印出摘要；全部的卡片文字和問題寫到 test-results/copy-audit.json
 //       node scripts/copy-audit.mjs --fail       有任何問題就以失敗結束（給 CI 用）
@@ -18,7 +20,7 @@ import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { hasGloss, voiceProblems } from './copy-rules.mjs';
+import { hasGloss, jargonIn, voiceProblems } from './copy-rules.mjs';
 import { termsIn } from '../js/core/glossary.js';
 import { QUESTIONS, scoreQuiz, itemsOf } from '../js/core/quiz.js';
 
@@ -71,9 +73,14 @@ function grab(viewId) {
     // 老師解盤的重點（結論＋為什麼＋怎麼做）和每張卡自動列的名詞白話
     const points = [...card.querySelectorAll('ol.points > li')].filter((li) => li.closest('section.card, .master-inline') === card)
       .map((li) => ({ claim: clean((li.querySelector('.pt-claim') || {}).textContent), lines: [...li.querySelectorAll('.pt-line')].map((x) => clean(x.textContent)) }));
+    // 「老師說」的白話段落（今日的分數卡、時運、解惑）：總結一句＋每一段
+    const story = [...card.querySelectorAll('.story-lead, .story-p')].filter((p) => p.closest('section.card, .master-inline') === card).map((p) => clean(p.textContent));
+    // 「搭配看」每一項的說明（按鈕旁那行字）：在「看完整解讀」外面，也是看得到的老師字
+    const combos = [...card.querySelectorAll('ul.combos > li')].filter((li) => li.closest('section.card, .master-inline') === card)
+      .map((li) => clean([...li.children].filter((c) => c.tagName !== 'BUTTON').map((c) => c.textContent).join(' ')));
     const gl = card.querySelector(':scope > .gloss-panel, .gloss-foot > .gloss-panel');
     const glossary = gl ? [...gl.querySelectorAll('dt')].map((dt) => clean(dt.textContent)) : [];
-    cards.push({ title, verdict, why, points, glossary, sections, text: clean(card.innerText).slice(0, 12000) });
+    cards.push({ title, verdict, why, points, story, combos, glossary, sections, text: clean(card.innerText).slice(0, 12000) });
   }
   return cards;
 }
@@ -108,7 +115,8 @@ async function crawl() {
     await page.waitForSelector('#view-today section.card');
     await take(`${p.name}｜今日`, 'today');
     await tab('fortune');
-    await page.waitForSelector('#view-fortune .chip-row');
+    // 農民曆收在「擇日、農民曆與近期提醒」摺疊裡（2026-12-13）：等它畫進畫面就好，take 會打開所有摺疊再抓字
+    await page.waitForSelector('#view-fortune .chip-row', { state: 'attached' });
     // 「我的行運」另外載入：等結果出來再抓字（不然抓到的是空的骨架）
     await page.waitForFunction(() => !document.querySelector('#my-transits .skeleton'));
     await take(`${p.name}｜時運`, 'fortune');
@@ -116,7 +124,7 @@ async function crawl() {
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForSelector('.period-bar:not(.tucked)');
     await page.locator('.period-bar label', { hasText: '今年' }).click();
-    await page.waitForSelector('#solar-return .sr-moment, #solar-return .warn');
+    await page.waitForSelector('#solar-return .sr-moment, #solar-return .warn', { state: 'attached' });
     await openAll(page);
     for (const c of await page.evaluate(grab, 'fortune')) if (c.title.endsWith('的太陽回歸盤')) shots.push({ where: `${p.name}｜時運｜今年`, ...c });
     await page.evaluate(() => window.scrollTo(0, 0));
@@ -201,7 +209,8 @@ async function crawl() {
     for (const [i, n] of backs.entries()) await page.locator('#oracle-jiehuo .coin-list select').nth(i).selectOption(String(n));
     await firstAsk();
     await castBtn.click();
-    await page.locator('#oracle-jiehuo .card-head', { hasText: title }).waitFor();
+    // 卦名同時出現在老師解卦和收在「看起卦和排盤的過程」裡的卡：等任一張畫出來就好（收著的看不到，不能等 visible）
+    await page.locator('#oracle-jiehuo .card-head', { hasText: title }).first().waitFor({ state: 'attached' });
     await take(`占卜｜解惑｜擲銅錢・${label}`, 'oracle');
   }
   // 看到聽到（外應）：後天起卦（人＋方位）有「成卦之數」的應期，先天起卦（聲音）只有卦氣，兩種都抓
@@ -212,14 +221,14 @@ async function crawl() {
   await jh.getByRole('combobox', { name: '起卦時你在做什麼' }).selectOption('walk');
   await firstAsk();
   await castBtn.click();
-  await jh.locator('.card-head', { hasText: '看到聽到・老先生在東南方' }).waitFor();
+  await jh.locator('.card-head', { hasText: '看到聽到・老先生在東南方' }).first().waitFor({ state: 'attached' });
   await take('占卜｜解惑｜看到聽到・人＋方位', 'oracle');
   await jh.getByRole('combobox', { name: '你注意到的是' }).selectOption('sound');
   await jh.getByRole('spinbutton', { name: '聽到幾聲' }).fill('1');
   await jh.getByRole('spinbutton', { name: '停一下又響了幾聲（沒有就留空）' }).fill('5');
   await firstAsk();
   await castBtn.click();
-  await jh.locator('.card-head', { hasText: '看到聽到・聽到 1 聲、5 聲' }).waitFor();
+  await jh.locator('.card-head', { hasText: '看到聽到・聽到 1 聲、5 聲' }).first().waitFor({ state: 'attached' });
   await take('占卜｜解惑｜看到聽到・聲音', 'oracle');
   // 起卦紀錄：存一筆再從清單重開（take 打開過所有摺疊，紀錄這時是打開的，存了就會重畫清單）
   await jh.getByRole('button', { name: '存到紀錄' }).click();
@@ -297,9 +306,13 @@ export function analyze(cards) {
     // 和名詞白話用同一套比對（長的先比：「流年命宮」不會再被算成「命宮」沒解釋）
     const terms = termsIn(top).map((t) => t.term).filter((t) => !(c.glossary || []).includes(t) && !hasGloss(c.text, t));
     if (terms.length) push({ kind: 'C', card, text: terms.join('、') });
-    // E：老師口吻（只看老師解盤的斷語和重點；一般說明、按鈕不管）
-    for (const t of [...c.verdict, ...(c.points || []).flatMap((p) => [p.claim, ...p.lines])]) {
+    // E：老師口吻（只看老師解盤的斷語、重點和「老師說」段落；一般說明、按鈕不管）
+    for (const t of [...c.verdict, ...(c.points || []).flatMap((p) => [p.claim, ...p.lines]), ...(c.story || [])]) {
       for (const v of voiceProblems(t)) push({ kind: 'E', card, text: `${v.label}「${v.hit}」：${t.slice(0, 60)}` });
+    }
+    // F：看得到的老師字有術語。「為什麼」那行可以有（那是依據），斷語、結論、怎麼做、白話段落不行
+    for (const t of [...c.verdict, ...(c.points || []).flatMap((p) => [p.claim, ...p.lines.filter((l) => l.startsWith('怎麼做'))]), ...(c.story || []), ...(c.combos || [])]) {
+      for (const j of jargonIn(t)) push({ kind: 'F', card, text: `術語「${j}」：${t.slice(0, 60)}` });
     }
     // D：壞掉的字
     const broken = c.text.match(/.{0,12}(undefined|NaN|\[object Object\]|(?<![a-zA-Z])null(?![a-zA-Z])).{0,12}/);
@@ -314,8 +327,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   mkdirSync(OUT, { recursive: true });
   writeFileSync(`${OUT}/copy-audit.json`, JSON.stringify({ cards: shots, issues, errors }, null, 1));
   const by = (k) => issues.filter((x) => x.kind === k);
-  console.log(`文案稽核：${shots.length} 張卡；唸標題 ${by('A').length}、結論和依據重複 ${by('B').length}、術語沒白話 ${by('C').length} 張卡、壞掉的字 ${by('D').length}、老師口吻 ${by('E').length}`);
+  console.log(`文案稽核：${shots.length} 張卡；唸標題 ${by('A').length}、結論和依據重複 ${by('B').length}、術語沒白話 ${by('C').length} 張卡、壞掉的字 ${by('D').length}、老師口吻 ${by('E').length}、看得到的老師字有術語 ${by('F').length}`);
   if (errors.length) console.log(`頁面錯誤 ${errors.length} 個：${errors.slice(0, 3).join('；')}`);
-  for (const k of ['D', 'A', 'B', 'C', 'E']) for (const x of by(k).slice(0, 400)) console.log(`${k}　${x.card}\n　　${x.text}`);
+  for (const k of ['D', 'A', 'B', 'C', 'E', 'F']) for (const x of by(k).slice(0, 400)) console.log(`${k}　${x.card}\n　　${x.text}`);
   if (process.argv.includes('--fail') && (issues.length || errors.length)) process.exit(1);
 }

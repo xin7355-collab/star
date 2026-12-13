@@ -4,6 +4,7 @@
 import { h, s as svg, fill, segmented } from '../ui/dom.js';
 import { load, save, remove } from '../ui/storage.js';
 import { cardHead } from '../ui/icons.js';
+import { asProcess } from '../ui/fold.js';
 import { order, playWhenVisible, scrollToEl } from '../ui/motion.js';
 import { AREAS, ISSUES, PRINCIPLE, tailor, pickIssues, STAR_CURE_WHY } from '../core/fengshui-fix.js';
 import { loadProfile } from './profile.js';
@@ -256,18 +257,23 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
     h(
       'section',
       { class: 'card feature' },
-      cardHead(h, 'gem', '怎麼改善：開運佈置重點', ys ? `喜用五行「${ys.primary}」・${r.year} 年` : `${r.year} 年`),
+      cardHead(h, 'gem', '怎麼改善：開運佈置重點', ys ? `對你有幫助的五行「${ys.primary}」・${r.year} 年` : `${r.year} 年`),
       planBox,
+      // 手機羅盤是動手找方位的工具，不是推算過程：留在外面（羅盤圖、八宅吉凶、飛星收進「看推算過程」後，以前要先打開才找得到）
+      h('div', { class: 'actions' }, compassBtn),
+      h('p', { class: 'muted small', text: '站在家裡中心點打開，手機指南針會直接指出今年財星、你的生氣方和要避開的五黃、太歲在哪個方向。' }),
       h('p', { class: 'hint', text: '家裡或座位的格局改不了（樑壓床、門對門、財位是窗戶…）也有解：往下看「格局改不了？這樣化解」，勾選你家的狀況。' }),
-      ys ? h('p', { class: 'hint', text: `喜用五行怎麼來的：${ys.reasons.join('')}${th ? ` ${th.brief}` : ''}` }) : h('p', { class: 'warn', text: '生日資料不完整，擺設建議只能給一般原則。' }),
+      // 怎麼算出「對你有幫助的五行」是推算過程（日主強弱、扶抑、調候），收在小摺疊裡；結論的擺設照樣攤開
+      ys ? h('details', { class: 'more' }, h('summary', { text: `「${ys.primary}」怎麼算出來的` }), h('p', { class: 'small', text: `${ys.reasons.join('')}${th ? ` ${th.brief}` : ''}` })) : h('p', { class: 'warn', text: '生日資料不完整，擺設建議只能給一般原則。' }),
     ),
     h(
       'section',
       { class: 'card' },
       cardHead(h, 'coin', '財庫在哪裡', '命裡的財庫，和家裡的財位'),
-      h('h3', { text: '命裡的財庫' }),
-      store.bazi ? h('ul', { class: 'reasons' }, store.bazi.lines.map((t) => h('li', { class: 'tone-info' }, h('span', { class: 'sys sys-八字', text: '八字' }), h('span', { text: t })))) : null,
-      store.ziwei ? h('ul', { class: 'reasons' }, store.ziwei.lines.map((t) => h('li', { class: store.ziwei.tone > 0 ? 'tone-good' : store.ziwei.tone < 0 ? 'tone-bad' : 'tone-info' }, h('span', { class: 'sys sys-紫微', text: '紫微' }), h('span', { text: t })))) : h('p', { class: 'muted small', text: '紫微的田宅宮（財庫）需要出生時間與性別。' }),
+      // 命裡的財庫是八字、紫微的推算（庫、宮位、四化），收在小摺疊；家裡的財位要自己選大門位置、照著擺，攤開
+      h('details', { class: 'more', id: 'fs-store' }, h('summary', { text: '命裡的財庫（八字、紫微怎麼看）' }),
+        store.bazi ? h('ul', { class: 'reasons' }, store.bazi.lines.map((t) => h('li', { class: 'tone-info' }, h('span', { class: 'sys sys-八字', text: '八字' }), h('span', { text: t })))) : null,
+        store.ziwei ? h('ul', { class: 'reasons' }, store.ziwei.lines.map((t) => h('li', { class: store.ziwei.tone > 0 ? 'tone-good' : store.ziwei.tone < 0 ? 'tone-bad' : 'tone-info' }, h('span', { class: 'sys sys-紫微', text: '紫微' }), h('span', { text: t })))) : h('p', { class: 'muted small', text: '紫微的田宅宮（財庫）需要出生時間與性別。' })),
       h('h3', { text: '家裡的財位（明財位）' }),
       h('p', { class: 'field-label', text: '站在大門往屋裡看，大門在牆的哪一邊？' }),
       doorSeg,
@@ -279,22 +285,21 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
       h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: '財位是窗戶、走道或廁所？看化解', onclick: () => gotoFix('wealth') })),
     ),
     // 羅盤八宅和今年九宮飛星分成兩張（12/8 介面盤點：合在一起 4.2 屏，「跳到」只看得到「方位」，找不到今年的財位）
-    h(
+    // 羅盤（八宅吉凶方）、今年九宮飛星、宅盤是推算過程：收進命盤頁的「看推算過程」，結論已經寫在上面的佈置重點
+    asProcess(h(
       'section',
       { class: 'card', id: 'fs-direction' },
       cardHead(h, 'compass', '方位', r.personal ? `你是${r.personal.name}（${r.personal.group}）・羅盤與吉凶方` : '羅盤與手機指南針'),
       playWhenVisible(luopan(r.personal)),
       r.personal ? h('div', { class: 'lp-legend', 'aria-hidden': 'true' }, h('span', { class: 'good', text: '你的吉方' }), h('span', { class: 'bad', text: '你的凶方' })) : null,
-      h('p', { class: 'muted small center', text: '羅盤北在上：外圈是二十四山，中圈是八個方位（有填性別會標出你的八宅吉凶），內圈是後天八卦。' }),
-      h('div', { class: 'actions center' }, compassBtn),
-      h('p', { class: 'muted small center', text: '站在家裡中心點打開，手機指南針會直接指出今年財星、你的生氣方和要避開的五黃、太歲在哪個方向。' }),
+      h('p', { class: 'muted small center', text: '羅盤北在上：外圈是二十四山，中圈是八個方位（有填性別會標出你的八宅吉凶），內圈是後天八卦。手機指南針在上面「開運佈置重點」那張。' }),
       r.personal ? h('h3', { text: '你的吉方與凶方（八宅）' }) : null,
       r.personal ? h('p', { class: 'muted small', text: '每個方位有一顆「遊年星」。吉方放同五行的東西加強；床、座位剛好在凶方又搬不動時，用「洩」的五行化解（比硬剋溫和，是八宅派常見作法）。' }) : null,
       r.personal
         ? h('ul', { class: 'reasons' }, r.personal.stars.map((s) => h('li', { class: s.good ? 'tone-good' : 'tone-bad' }, h('b', { text: `${s.dir}・${s.key}（${s.star}${s.wx}）：` }), h('span', { text: `${s.use}。${s.tip}。${s.good ? `加強：${s.boost}。` : `改不了的話，化解：${s.cure}。`}` }))))
         : h('p', { class: 'muted', text: '個人吉方（八宅命卦）要看性別，到「我的」補上就會出現。' }),
-    ),
-    h(
+    )),
+    asProcess(h(
       'section',
       { class: 'card', id: 'fs-flying' },
       cardHead(h, 'grid', `${r.year} 年的財位與煞位`, '九宮飛星：今年財星、五黃、太歲各在哪個方向'),
@@ -303,8 +308,8 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
       h('p', { class: 'muted small', text: fs.period.note }),
       h('ul', { class: 'reasons' }, r.goodStars.map((s) => h('li', { class: 'tone-good', text: `${F.place(s.dir)}・${s.name}：${s.theme}。${s.tip}。` })), r.badStars.map((s) => h('li', { class: 'tone-bad', text: `${F.place(s.dir)}・${s.name}：${s.theme}。${s.tip}。${STAR_CURE_WHY[s.star] || ''}` }))),
       h('p', { class: 'warn', text: `太歲在${fs.taisui.dir}（${fs.taisui.zhi}）、歲破在${fs.taisui.breaker}：這兩個方位今年避免動土、裝修，座位不要背對太歲。` }),
-    ),
-    houseCard({ X, F, r, sheet: ctx.sheet, today: opts.today }),
+    )),
+    asProcess(houseCard({ X, F, r, sheet: ctx.sheet, today: opts.today })),
     fixCard,
   ];
 

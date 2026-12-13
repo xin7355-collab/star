@@ -288,6 +288,18 @@ async function openApp(browser, width, { people = null, history = [], activeIdx 
   // 量的是動畫結束後的樣子：開「減少動態效果」讓畫面直接到最終狀態（動畫中半透明的字會量錯對比）。
   // 例外是 motion：全畫面儀式（樂透星落）在減少動態時根本不會打開，只能讓動畫照常播，measure 會等有限長度的動畫播完再量
   const ctx = await browser.newContext({ viewport: { width, height: 760 }, locale: 'zh-TW', timezoneId: 'Asia/Taipei', serviceWorkers: mockAi ? 'block' : 'allow', reducedMotion: motion ? 'no-preference' : 'reduce' });
+  // 「看推算過程」摺疊（js/ui/fold.js）一出現就打開：平常收著的命盤、分數依據、擇日表，使用者打開時也要沒有版面問題，
+  // 收著量的話這些卡一張都量不到（12/13 改版後今日、時運、命盤的大部分卡都收在摺疊裡）
+  await ctx.addInitScript(() => {
+    new MutationObserver((records) => {
+      for (const r of records) {
+        for (const n of r.addedNodes) {
+          if (n.nodeType !== 1) continue;
+          (n.matches('details.process-fold') ? [n] : n.querySelectorAll('details.process-fold')).forEach((d) => { d.open = true; });
+        }
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
   if (people) {
     await ctx.addInitScript(({ people, history, active }) => {
       if (!localStorage.getItem('star.v1.people')) {

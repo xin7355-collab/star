@@ -246,6 +246,9 @@ test('解惑：九類困擾都有四個具體步驟；結論把卦象和今年�
   assert.match(overall(bad.verdict, 'good').text, /^卦象凶，好在今年的運勢撐得住/);
   assert.match(overall(castHexagram(2, 3, 1).verdict, 'good').text, /前段會卡一下/);
   assert.match(overall(good.verdict, 'hard').text, /^卦象吉，但今年整體運勢偏弱/);
+  // 今年運勢平平或不知道（沒填生日時傳 'mid'）：吉卦不能說「今年的運勢也幫你」，只講卦象
+  assert.equal(overall(good.verdict, 'mid').text, '卦象吉：放心往前，把握接下來幾週。');
+  assert.equal(overall(good.verdict, 'good').text, '卦象吉、今年的運勢也幫你：放心往前，把握接下來幾週。');
 });
 
 test('金錢卦的結論看六爻用神：有力無傷吉、一助一傷中平、無力又受傷凶，再和今年運勢一起看', () => {

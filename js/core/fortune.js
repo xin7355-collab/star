@@ -112,17 +112,21 @@ export function computeFortune(signIndex, period, today, tz = DEFAULT_TZ) {
   let best = null;
   let worst = null;
   let months = null;
+  // 最順、宜守的日子（月份）只從今天（這個月）起挑：本週、本月、今年都含已經過去的日子，
+  // 以前 12/13（週日）看本週會說「最佳日 12/8」、12 月看今年會說「大事排在 8 月」，是叫人排在過去的日子。
+  // 剩不到兩個可以比（週日看本週、12 月看今年）就不講。
+  const pick = (list) => (list.length >= 2
+    ? [list.reduce((a, b) => (b.scores.overall > a.scores.overall ? b : a)), list.reduce((a, b) => (b.scores.overall < a.scores.overall ? b : a))]
+    : [null, null]);
   if (period === 'year') {
     months = Array.from({ length: 12 }, (_, i) => {
       const inMonth = days.filter((d) => d.date.m === i + 1);
       const avg = (area) => Math.round(inMonth.reduce((acc, d) => acc + d.scores[area], 0) / inMonth.length);
       return { m: i + 1, scores: Object.fromEntries(['overall', ...AREAS.map((a) => a.id)].map((a) => [a, avg(a)])) };
     });
-    best = months.reduce((a, b) => (b.scores.overall > a.scores.overall ? b : a));
-    worst = months.reduce((a, b) => (b.scores.overall < a.scores.overall ? b : a));
+    [best, worst] = pick(months.filter((mo) => mo.m >= today.m));
   } else if (days.length > 1) {
-    best = days.reduce((a, b) => (b.scores.overall > a.scores.overall ? b : a));
-    worst = days.reduce((a, b) => (b.scores.overall < a.scores.overall ? b : a));
+    [best, worst] = pick(days.filter((d) => isoDate(d.date) >= isoDate(today)));
   }
 
   return {

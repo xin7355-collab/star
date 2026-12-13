@@ -136,7 +136,7 @@ test('會計想轉 AI 工程師（跨很大）：先經過跳板工作（資料�
   assert.equal(r.path.year, 2027);
   const m = careerMaster(r, [{ label: '專業技術型', desc: '把一門技術做深。', edge: '專精、可靠', trap: '只顧技術', sources: ['八字：正印格', '生命靈數 7'] }]);
   // 斷語一句話；天賦、現況、路線、時機逐點講，原因寫在每一點底下
-  assert.equal(m.verdict, '你天賦屬專業技術型，宜準備好再換到「AI 工程師」；2027 年逢傷官年，是轉換的好時機。');
+  assert.equal(m.verdict, '你天賦屬專業技術型，宜準備好再換到「AI 工程師」；2027 年主改變，是轉換的好時機。');
   assert.equal(m.badge, '準備好再換');
   assert.equal(m.points[0].claim, '天賦：專業技術型');
   assert.match(m.points[0].because, /^八字：正印格、生命靈數 7都指向這一型。把一門技術做深。$/);
@@ -180,7 +180,7 @@ test('沒有想做的工作：留下往上走（衝的年份爭取升遷加薪�
   assert.equal(stay.path.year, 2027); // 2027 小順以上又有傷官（轉換）的訊號
   assert.ok(stay.path.steps.some((t) => /2027 年：衝的年份，爭取升遷、加薪/.test(t)));
   const sm = careerMaster(stay, []);
-  assert.match(sm.verdict, /；2027 年逢傷官年，是衝的年份。$/);
+  assert.match(sm.verdict, /；2027 年主改變，是衝的年份。$/);
   assert.ok(sm.points.some((p) => p.claim === '2027 年是衝的年份'));
   assert.deepEqual(lintMaster(sm), []);
   const none = careerPlan({ ranked: RANKED, ys: YS, years: YEARS });
@@ -402,7 +402,7 @@ test('年份帶實歲（使用者：「年份會發生的事情，都括弧幾�
   const aged = careerPlan({ ...base, birthYear: 1990 });
   assert.equal(aged.birthYear, 1990);
   const m = careerMaster(aged, talent); // 出生年跟著計畫走，畫面只要傳給 careerPlan
-  assert.equal(m.verdict, '你天賦屬專業技術型，宜準備好再換到「AI 工程師」；2027（37 歲）逢傷官年，是轉換的好時機。');
+  assert.equal(m.verdict, '你天賦屬專業技術型，宜準備好再換到「AI 工程師」；2027（37 歲）主改變，是轉換的好時機。');
   const when = m.points.find((p) => p.claim === '2027（37 歲）是轉換的好時機');
   assert.ok(when, m.points.map((p) => p.claim).join('｜'));
   assert.match(when.so, /^正式離職排在 2027（37 歲）；2029（39 歲）流年「小心」，那一年先別裸辭/);

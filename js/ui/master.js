@@ -37,12 +37,13 @@ export function pickTop(points, max = 3) {
  * @param {{title?:string, sub?:string, badge?:{text:string, cls?:string}|null, verdict:string, lead?:Node[], why?:{tone:string,text:string}[],
  *   points?:{tone?:string, claim:string, because?:string, so?:string}[],
  *   remedies?:{title:string, steps:string[], note?:string}[], boosts?:string[], extra?:Node[], combos?:{label:string, why:string, go:any[]}[],
- *   onGo?:(view:string, opts:object)=>void, notice?:Node[], fullOpen?:boolean}} o
+ *   tail?:Node|Node[], onGo?:(view:string, opts:object)=>void, notice?:Node[], fullOpen?:boolean}} o
+ * tail：卡底的動作（存到紀錄、存成圖卡、加到行事曆），永遠看得到
  * 三行結論（#231）：一張以前 2–5 屏、滑不到化解。斷語下面先列 3 點，其餘（含 extra）收進「看完整解讀」；
  *   lead、notice（缺資料這類影響結論的提醒）、搭配看留在外面。fullOpen：重畫時保持打開（配對換關係）
  */
 /* inline：放在別的卡片裡面（例如瑪雅密碼的摺疊區塊），不再包一層卡片；id 給 design-qa 和捲動定位用 */
-export function masterCard({ title = '老師怎麼看', sub = '斷語、原因、化解，一次講清楚', badge = null, verdict, lead = [], points = [], pointsTitle = '重點：為什麼、怎麼做', why = [], remedies = [], boosts = [], extra = [], combos = [], onGo = null, whyTitle = WHY_DEFAULT, remedyTitle = '怎麼化解', boostTitle = '好的地方怎麼用', inline = false, id = null, notice = [], fullOpen = false }) {
+export function masterCard({ title = '老師怎麼看', sub = '斷語、原因、化解，一次講清楚', badge = null, verdict, lead = [], points = [], pointsTitle = '重點：為什麼、怎麼做', why = [], remedies = [], boosts = [], extra = [], combos = [], tail = [], onGo = null, whyTitle = WHY_DEFAULT, remedyTitle = '怎麼化解', boostTitle = '好的地方怎麼用', inline = false, id = null, notice = [], fullOpen = false }) {
   const pts = (points || []).filter((p) => p && p.claim);
   const top = pickTop(pts);
   const hasExtra = [extra].flat(Infinity).some(Boolean);
@@ -92,5 +93,8 @@ export function masterCard({ title = '老師怎麼看', sub = '斷語、原因�
         h('button', { type: 'button', class: 'btn small', text: c.label, onclick: () => onGo(...c.go) }),
         h('span', { class: 'muted small', text: c.why })))),
     ] : null,
+    // 存到紀錄、存成圖卡、加到行事曆：對這份結論的動作，放在卡底、不收進「看完整解讀」。
+    // 以前跟著命盤卡一起收進「看推算過程」，要先打開推算過程才存得了（12/13 E2E 抓到）
+    tail,
   );
 }

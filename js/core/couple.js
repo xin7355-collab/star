@@ -64,6 +64,8 @@ const THEME = {
 };
 
 // 只有太陽星座（快速配對）時：照星座相位給化解（synastry.js 的 relationStory 只有兩句提醒）
+// 快速配對的結論：相位名稱（三分相、四分相…）是術語，結論講兩個太陽星座的關係，相位名稱留在為什麼
+const SUN_PLAIN = ['太陽星座相同，個性很像', '太陽星座相鄰，個性互補要磨合', '太陽星座相生，相處輕鬆', '太陽星座互相拉扯，要多磨合', '太陽星座同元素，默契天生', '太陽星座重心不同，要多調整', '太陽星座互相吸引又拉扯'];
 const QUICK_FIX = {
   0: { title: '化解：太像了，缺點一起放大', steps: ['同樣的脾氣不要一起發：一個人上火時，另一個人先退一步。', '各自保留自己的朋友和興趣，不要把對方當成全世界。', '吵架時先說一件對方做得好的事，再說要改的地方。'] },
   1: THEME.talk.fix,
@@ -228,7 +230,7 @@ export function coupleReading({ astro, bazi = null, status = 'couple', names, wa
     const fix = QUICK_FIX[steps];
     points.push({
       tone: steps === 2 || steps === 4 ? 'good' : steps === 0 ? 'info' : 'bad',
-      claim: `太陽星座是${astro.story.aspect}（${astro.story.elements}）`,
+      claim: `${SUN_PLAIN[steps] || '太陽星座的關係'}（${astro.story.elements}）`,
       because: `${astro.story.summary}${astro.story.flavor}`,
       so: fix ? fix.steps[0] : '相處起來輕鬆：把這份輕鬆拿來一起做新的事，感情才不會停在原地。',
     });

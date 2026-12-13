@@ -44,7 +44,7 @@ test('今日：沖生肖給化解（今天的吉時、六合生肖的民俗做�
   });
   assert.match(m.verdict, /^今天宜守不宜攻：/);
   // 重點：沖生肖、忌神、七殺、黑道，每一點都有原因和做法（原因就寫在結論底下，不用再到依據裡找）
-  assert.deepEqual(m.points.map((p) => p.claim), ['沖生肖，大事宜緩不宜急', '逢忌神日，做事費力、易累', '壓力大，別人的要求變多', '黑道日，大事宜低調']);
+  assert.deepEqual(m.points.map((p) => p.claim), ['沖生肖，大事宜緩不宜急', '今天做事費力、易累', '壓力大，別人的要求變多', '農民曆凶日，大事宜低調']);
   assert.match(m.points[0].because, /^今天的地支沖你的生肖（屬馬）：沖是兩個地支站在正對面互相衝撞/);
   assert.match(m.points[0].so, /09:00–10:59、13:00–14:59/); // 清晨 5 點不算（不是醒著辦事的時間）
   assert.match(m.points[1].because, /日干屬水，是你的忌神（對你不利的五行）；你需要的是「火」/);
@@ -114,7 +114,7 @@ test('時運：弱的領域（< 45）、強的領域（≥ 70）各一點，原�
 test('流年：整體等級的原因、每一種犯太歲講是哪兩個生肖的關係和做法；有犯太歲就附安太歲（民俗、六合生肖）；「小心」的年份給守成做法', () => {
   for (const t of ['值太歲', '沖太歲', '刑太歲', '害太歲', '破太歲']) assert.ok(TAISUI_FIX[t] && TAISUI_FIX[t].steps.length >= 2, t);
   const m = yearMaster({ year: 2026, animal: '鼠', zodiacZhi: '子', taisui: ['沖太歲'], level: '小心', goodYears: [2028, 2030], hardMonths: ['3/5～4/3'], birthYear: 1990 });
-  assert.deepEqual(m.points.map((p) => p.claim), ['今年多重壓力疊加，宜守成', '今年沖太歲，主環境變動（搬家、換工作、人事調動）', '接下來 12 個月有 1 個流月要小心', '運勢最旺：2028（38 歲）、2030（40 歲）']);
+  assert.deepEqual(m.points.map((p) => p.claim), ['今年多重壓力疊加，宜守成', '今年沖太歲，主環境變動（搬家、換工作、人事調動）', '接下來 12 個月有 1 個月要小心', '運勢最旺：2028（38 歲）、2030（40 歲）']);
   assert.match(m.points[0].because, /^2026（36 歲）丙午年的干支對照你的八字，論喜忌、沖合、太歲，再加土星、木星回歸：好幾個壓力疊在一起/);
   assert.equal(m.points[1].because, '今年丙午，太歲在午（屬馬）；你屬鼠，子午正面相沖（沖：兩個地支站在正對面互相衝撞），叫沖太歲。');
   assert.equal(m.points[1].so, TAISUI_FIX.沖太歲.steps.join(''));
@@ -159,7 +159,9 @@ test('紫微：化忌在哪一宮就給那一宮的做法（十二宮都有）�
   assert.match(m.points[0].because, /太陰化忌（卡關、放不下的記號），落在財帛宮/);
   assert.match(m.points[0].so, /自動扣款存錢/);
   assert.match(m.points[1].so, /把期待說出口/);
-  assert.match(m.verdict, /化忌在財帛宮/);
+  // 斷語是看得到的結論，不寫「化忌」（2026-12-13）：講那一宮管的事；化忌落在哪一宮寫在第一點的為什麼
+  assert.match(m.verdict, /^錢是你一生的功課/);
+  assert.match(m.points[0].because, /化忌（卡關、放不下的記號），落在財帛宮/);
   assert.deepEqual(m.remedies, []);
   assert.deepEqual(lintMaster(m, { birthYear: 1990 }), []);
   const same = ziweiMaster({ natalJi: { star: '太陰', palace: '財帛' }, yearJi: { star: '武曲', palace: '財帛' } });
@@ -193,12 +195,12 @@ test('八字讀盤版：喜用五行換成十神講白話（需要貴人、夥�
     ys, gejuStatus: g.status, dayun: { ganzhi: cur.ganzhi, tone: ganzhiTone(b, cur.ganzhi) },
     dm: b.dayMaster, image: '像大江大海', dom: dominantShishen(b), geju: g, nextYun: { ganzhi: next.ganzhi, startYear: next.startYear, tone: ganzhiTone(b, next.ganzhi) }, year: 2026, birthYear: b.birthYear,
   });
-  assert.equal(m.verdict, '你是身強的壬水，最需要「火」——資源、金錢和實際成果。');
+  assert.equal(m.verdict, '你是壬水、能量足，最需要「火」——資源、金錢和實際成果。');
   // 逐點：日主強弱 → 喜用換成十神講白話 → 十神最多的是負擔 → 格局 → 大運和換運
   assert.deepEqual(m.points.map((p) => p.claim), [
-    '壬水（像大江大海）身強，能量足、扛得住',
+    '壬水（像大江大海）：能量足、扛得住',
     '最需要「火」：資源、金錢和實際成果',
-    '命盤比劫太多，反成負擔',
+    '身邊競爭多，防錢被分走',
     '主軸是專精、偏門學問與獨到見解，先天條件好',
     '現在這十年是好壞參半的運，2028 年（38 歲）轉為逆風運',
   ]);
@@ -350,20 +352,22 @@ test('八字格局：「敗中有救」講成有破壞的字、也有化解的�
   for (const s of ['成格', '成中帶忌', '破格', '敗中有救', '平常']) assert.deepEqual(lintMaster(run(s)), [], s);
 });
 
-test('今日：知道日干支就寫進斷語和原因（「今天壬子日沖…」）；畫面沒傳時從當天的沖合刑害取，再沒有就不寫', () => {
+// 2026-12-13 起斷語不寫干支（看得到的結論不用術語，使用者要術語收起來），干支只寫在原因裡
+test('今日：知道日干支就寫進原因（「今天壬子日沖…」），斷語不寫；畫面沒傳時從當天的沖合刑害取，再沒有就不寫', () => {
   const f = { clash: ['生肖'], harmony: [], avoid: '水', primary: '火', shishen: '七殺', black: true, tianShen: '天刑', animal: '馬', zodiacIndex: 6 };
   const m = dailyMaster(day('宜守', f), { dayGz: '壬子', hours: HOURS });
-  assert.match(m.verdict, /^今天壬子日，宜守不宜攻：/);
+  assert.equal(m.verdict, '今天宜守不宜攻：力氣容易用錯地方，少衝、少吵、多休息。');
   assert.match(m.points[0].because, /^今天壬子日沖你的生肖（屬馬）/);
   assert.match(m.points[1].because, /^今天日干壬屬水，是你的忌神/);
   assert.match(m.points[2].because, /^今天日干壬對你的日主（八字裡代表你自己的字）是七殺/);
   assert.deepEqual(lintMaster(m), []);
-  // 看家人：名字接在干支後面
+  // 看家人：斷語開頭是名字
   const mom = dailyMaster(day('大吉', { clash: [], harmony: ['日支'], favor: '木', primary: '木', shishen: '正印', black: false, tianShen: '青龍', animal: '虎', zodiacIndex: 2 }), { name: '媽媽', dayGz: '甲辰' });
-  assert.match(mom.verdict, /^今天甲辰日，媽媽諸事大吉：/);
+  assert.match(mom.verdict, /^媽媽今天諸事大吉：/);
   assert.match(mom.points[2].because, /^今天甲辰日和媽媽的日支（自己和另一半的位置）相合/);
-  // 沒傳 dayGz：取 factors.warnings 的期間干支；都沒有就不寫干支（不猜）
-  assert.match(dailyMaster(day('平', { ...f, warnings: [{ period: { kind: 'day', ganzhi: '壬子' } }] })).verdict, /^今天壬子日，平平/);
+  // 沒傳 dayGz：取 factors.warnings 的期間干支（寫在原因）；都沒有就不寫干支（不猜）
+  assert.match(dailyMaster(day('平', { ...f, warnings: [{ period: { kind: 'day', ganzhi: '壬子' } }] })).points[0].because, /^今天壬子日沖你的生肖/);
+  assert.match(dailyMaster(day('平', f)).points[0].because, /^今天的地支沖你的生肖/);
   assert.match(dailyMaster(day('平', f)).verdict, /^今天平平/);
   // 真實的盤：warnings 的干支就是農民曆的日干支，傳不傳 dayGz 結果一樣
   const bazi = buildBazi({ date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, lat: 25.04, lon: 121.5, tz: 'Asia/Taipei' }, { gender: '男', today: { y: 2026, m: 11, d: 26 } });
@@ -371,8 +375,8 @@ test('今日：知道日干支就寫進斷語和原因（「今天壬子日沖�
     const date = { y: 2026, m: 11, d };
     const gz = almanac(date).ganzhi.day;
     const daily = dailyIndex({ date, bazi, signIndex: 4, birth: { y: 1990, m: 8, d: 15 } });
-    assert.ok(dailyMaster(daily).verdict.startsWith(`今天${gz}日，`), `11/${d}`);
-    assert.equal(dailyMaster(daily, { dayGz: gz }).verdict, dailyMaster(daily).verdict);
+    assert.ok(dailyMaster(daily).points.some((p) => p.because.startsWith(`今天${gz}日`)), `11/${d}`);
+    assert.deepEqual(dailyMaster(daily, { dayGz: gz }).points, dailyMaster(daily).points);
   }
 });
 

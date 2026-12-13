@@ -23,6 +23,23 @@ test('吉時表：13 個時段（含早子、晚子），白虎時諸事不宜�
   assert.ok(hours.every((h) => h.advice.length > 5));
 });
 
+test('黃道吉時但「諸事不宜」的時段不算吉時：不推薦、不說「談事情更順」（以前老師卡叫人挑這個時段辦事）', () => {
+  // 2026-01-02 11:00 司命（黃道）諸事不宜；2026-01-06 07:00 青龍（黃道）諸事不宜、又和日支相合
+  const a = hourGuide({ y: 2026, m: 1, d: 2 }, BAZI).find((h) => h.start === '11:00');
+  assert.equal(a.luck, '吉');
+  assert.ok(a.ji.includes('諸事不宜'));
+  assert.equal(a.good, false);
+  const b = hourGuide({ y: 2026, m: 1, d: 6 }, BAZI).find((h) => h.start === '07:00');
+  assert.equal(b.harmonyMe, true);
+  assert.equal(b.good, false);
+  assert.ok(!b.advice.includes('談事情更順'), b.advice);
+  for (const d of [{ y: 2026, m: 1, d: 2 }, { y: 2026, m: 1, d: 6 }]) {
+    const lines = hourSummary(hourGuide(d, BAZI));
+    const best = lines.find((l) => l.startsWith('好時段：')) || '';
+    assert.ok(!best.includes(d.d === 2 ? '11:00–12:59' : '07:00–08:59'), best);
+  }
+});
+
 test('吉時摘要只推薦醒著的時段，並列出要避開的', () => {
   const lines = hourSummary(hourGuide(DAY, BAZI));
   assert.ok(lines[0].startsWith('好時段：'));

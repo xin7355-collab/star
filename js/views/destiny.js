@@ -14,6 +14,7 @@ import { wuxingWheel, loader } from '../ui/charts.js';
 import { shareFile } from '../ui/poster.js';
 import { masterCard } from '../ui/master.js';
 import { jumpNav } from '../ui/jump-nav.js';
+import { processFold, splitProcess, asProcess } from '../ui/fold.js';
 import { scrollToSection } from '../ui/scroll-to.js';
 import { GUESS_BY } from '../core/hour-windows.js';
 import { yearAge, spanAge } from '../core/age.js';
@@ -50,6 +51,9 @@ const TOOLS = [
   { id: 'hours', label: '時辰不確定（13 個時辰對照）' },
   { id: 'palm', label: '掌紋（含斷掌）' },
 ];
+// 摺疊上的字：預設「看推算過程」；收起來的是逐年、各系統原文這類「細節」而不是算法的，照內容講
+// 宅盤要自己填坐向、入住年：摺疊上直接寫出來，不然不會想到要打開「推算過程」找
+const FOLD_LABEL = { liunian: '看每一年、每個月的細節', reading: '看各系統的原文和說中與不像', cross: '看各主題每個系統怎麼說', maya: '看印記、神諭和瑪雅密碼', fengshui: '看羅盤方位、今年飛星和宅盤' };
 // 紫微某一宮要看星曜的哪一段白話
 const PALACE_FIELD = { 命宮: 'ming', 官祿: 'career', 夫妻: 'love', 財帛: 'wealth' };
 // 12 宮各管什麼的地圖用的短說法（格子裡放得下、手機上 13px 以上讀得到）
@@ -366,10 +370,14 @@ export function mountDestiny(root, ctx) {
     draw()
       .then((nodes) => {
         if (my !== token) return;
-        const cards = [guessNote, ...[].concat(nodes)].filter(Boolean);
-        // 長頁面最上面列「跳到」：這一頁有哪幾張卡，點了直接捲過去（第二次介面健檢 P5-1）
-        const jump = jumpNav(cards.flat(Infinity), { name: p.name });
-        fill(out, ...reveal([jump, ...cards].filter(Boolean)));
+        // 老師的結論、要操作的卡留在外面；工具標成推算過程的（命盤、五行表、各系統原文）收進一個摺疊（ui/fold.js）。
+        // 推測時辰的提醒不算進「外面有沒有東西」：只剩它的話整頁等於只有一個摺疊，要多按一下才看得到結果
+        const { shown, folded } = splitProcess([].concat(nodes));
+        const cards = [guessNote, ...shown].filter(Boolean);
+        const fold = processFold(folded, { key: tool, label: FOLD_LABEL[tool], name: p.name });
+        // 長頁面最上面列「跳到」：這一頁有哪幾張卡，點了直接捲過去（第二次介面健檢 P5-1）；收起來的卡在摺疊裡另有一列
+        const jump = jumpNav(cards, { name: p.name });
+        fill(out, ...reveal([jump, ...cards, fold].filter(Boolean)));
         if (focusAfter) {
           const { id, miss } = focusAfter;
           focusAfter = null;
@@ -516,7 +524,10 @@ export function mountDestiny(root, ctx) {
       cardHead(h, 'star', '十神關係圖', '八字裡每一類字對你代表什麼'),
       playWhenVisible(ssc),
       h('p', { class: 'muted small', text: '綠框是喜用（這一類多一點對你有幫助），紅框是忌神（太多反而是負擔）；「有幾份」是八字裡這一類字的數量，天干算 1、藏干算 0.5。' })) : null;
-    return [bm ? masterOf(bm) : null, sscCard, h(
+    // 外面只留老師怎麼看；十神圖、命盤、五行、格局、神煞、大運是推算過程（使用者 12/13：術語收起來，要看再打開）
+    const act = actions(p, 'bazi', '八字命盤', `${gz}；日主${b.dayMaster.gan}${b.dayMaster.wx}`, { title: `${p.name}的八字`, subtitle: b.clockText || '未填時間', private: ['subtitle'], lines: [gz, `日主 ${b.dayMaster.gan}${b.dayMaster.wx}`, b.wuxing.missing.length ? `缺 ${b.wuxing.missing.join('、')}` : '五行俱全'] });
+    // 存檔和圖卡跟著老師卡留在外面；排不出喜用、沒有老師卡時整頁不收（splitProcess），留在命盤卡
+    return [bm ? masterOf(bm, { tail: act }) : null, ...[sscCard, h(
       'section',
       { class: 'card', id: 'bazi-chart' },
       h('h2', { text: `${p.name}的八字命盤` }),
@@ -537,15 +548,17 @@ export function mountDestiny(root, ctx) {
         h('li', { text: `胎元：${b.extra.taiYuan}（受孕的月份，傳統用來看先天體質與根基）` }),
         b.extra.mingGong ? h('li', { text: `命宮：${b.extra.mingGong}（先天的格局與一生的主軸）・身宮：${b.extra.shenGong}（後天努力的方向）` }) : h('li', { class: 'muted', text: '命宮、身宮需要出生時間。' }),
         h('li', { text: `十二長生：日主在四柱地支的狀態，長生、臨官、帝旺代表有力，衰、病、死、墓、絕代表較弱。` })),
-      actions(p, 'bazi', '八字命盤', `${gz}；日主${b.dayMaster.gan}${b.dayMaster.wx}`, { title: `${p.name}的八字`, subtitle: b.clockText || '未填時間', private: ['subtitle'], lines: [gz, `日主 ${b.dayMaster.gan}${b.dayMaster.wx}`, b.wuxing.missing.length ? `缺 ${b.wuxing.missing.join('、')}` : '五行俱全'] }),
-    ), ysCard, gejuCard, shaCard, yunCard];
+      bm ? null : act,
+    ), ysCard, gejuCard, shaCard, yunCard].map(asProcess)];
   }
 
   /** master-texts 的結果 → 「老師怎麼看」卡片（搭配工具的按鈕切到命盤的其他工具或其他分頁） */
-  function masterOf(m, { title = '老師怎麼看', sub } = {}) {
+  // tail：存到紀錄、存成圖卡這類對結論的動作。命盤卡收進「看推算過程」後，動作要跟著老師卡留在外面
+  function masterOf(m, { title = '老師怎麼看', sub, tail = [] } = {}) {
     return masterCard({
       title,
       sub,
+      tail,
       badge: m.badge ? { text: m.badge, cls: /順|成格/.test(m.badge) ? 'good' : /小心|注意/.test(m.badge) ? 'danger' : 'alt' } : null,
       verdict: m.verdict,
       points: m.points,
@@ -674,8 +687,7 @@ export function mountDestiny(root, ctx) {
         focusBlock(y.focus, y.level, y.taisui),
         h('ul', { class: 'reasons' }, y.events.map((e) => h('li', { class: `tone-${e.tone}` }, h('span', { class: `sys sys-${e.system}`, text: e.system }), h('span', { text: e.text })))),
         extraWarnings(y.warnings)))),
-      h('p', { class: 'hint', text: `${LIFELINE_NOTE}八字流年從立春（約 2/4）起算，流年印記從生日起算，年齡是當年生日過後的實歲。` }),
-      calendarBlock({ p, input, b, L, M, today: opts.today, mayaCount: opts.mayaCount }));
+      h('p', { class: 'hint', text: `${LIFELINE_NOTE}八字流年從立春（約 2/4）起算，流年印記從生日起算，年齡是當年生日過後的實歲。` }));
     // ── 接下來 12 個月（以節氣換月）
     // 12 個月全部攤開要 4.5 屏（12/8 介面盤點）：只攤開這個月，其他收成一行（日期、干支月、等級看得到），點了才展開
     const monthsCard = h('section', { class: 'card', id: 'life-months' },
@@ -714,7 +726,6 @@ export function mountDestiny(root, ctx) {
         )),
       ),
       h('p', { class: 'hint', text: '流年以立春為界（每年約 2/4 起算）。「干喜・支忌」是流年的天干、地支各自對照你的喜用神（扶抑法）：喜是助力、忌是壓力、平是不偏不倚，這比只看十神名稱更準。十神看日主與流年天干的關係，地支看與四柱的沖合刑害破；伏吟是流年和某一柱完全相同，天剋地沖（反吟）是天干相沖（甲庚、乙辛、丙壬、丁癸）、地支又相沖，歲運並臨是流年和大運相同。皆為傳統說法，僅供參考。' }),
-      actions(p, 'liunian', `${y0} 流年`, `${years[0].ganzhi}年：${years[0].shishen}${years[0].taisui.length ? `、${years[0].taisui.join('、')}` : ''}`),
     );
     const mine = b.zodiac.name;
     const taiSuiCard = h(
@@ -751,7 +762,16 @@ export function mountDestiny(root, ctx) {
       hardMonths: M.filter((m) => m.level === '小心').map((m) => `${m.start.m}/${m.start.d}～${m.end.m}/${m.end.d}`),
       birthYear: b.birthYear,
     });
-    return [timeline, masterOf(ym, { title: `老師怎麼看 ${yearAge(L.years[0].year, input.date.y, ' 年')}`, sub: '今年哪裡要小心、怎麼化解、哪幾年可以衝' }), monthsCard, yearCard, taiSuiCard];
+    // 老師怎麼看放最上面、講哪幾年衝哪幾年守；逐年的時間軸、接下來 12 個月、今年細節、太歲收進「看每一年、每個月的細節」
+    // 加到行事曆、存到紀錄是對老師結論的動作：放老師卡底下，不用打開細節就按得到
+    return [masterOf(ym, {
+      title: `老師怎麼看 ${yearAge(L.years[0].year, input.date.y, ' 年')}`,
+      sub: '今年哪裡要小心、怎麼化解、哪幾年可以衝',
+      tail: [
+        calendarBlock({ p, input, b, L, M, today: opts.today, mayaCount: opts.mayaCount }),
+        actions(p, 'liunian', `${y0} 流年`, `${years[0].ganzhi}年：${years[0].shishen}${years[0].taisui.length ? `、${years[0].taisui.join('、')}` : ''}`),
+      ],
+    }), ...[timeline, monthsCard, yearCard, taiSuiCard].map(asProcess)];
   }
 
   // ── 紫微命盤
@@ -937,7 +957,8 @@ export function mountDestiny(root, ctx) {
         ? h('ul', { class: 'reasons' }, pats.map((x) => h('li', { class: PATTERN_TONE[x.tone] }, h('b', { text: `${x.name}：` }), h('span', { text: x.text }))))
         : h('p', { text: '命宮沒有符合常見的特殊格局：照主星與三方四正的吉凶看即可，一般格局反而少大起大落。' }),
       h('p', { class: 'hint', text: '格局取各派共通、條件明確的說法；同一張盤常同時有吉格和凶格，兩邊都要看。' }));
-    return [masterOf(zm), summaryCard, decadesCard, ziweiFlowCard(p, z, { today: opts.today, yearChart, F }), h(
+    // 外面只留老師怎麼看；命盤摘要、大限、流月流日、12 宮命盤、格局收進「看推算過程」
+    return [masterOf(zm, { tail: actions(p, 'ziwei', '紫微命盤', `命宮${z.soulBranch}・${z.fiveElementsClass}・命主${z.soul}`) }), ...[summaryCard, decadesCard, ziweiFlowCard(p, z, { today: opts.today, yearChart, F }), h(
       'section',
       { class: 'card' },
       h('h2', { text: `${p.name}的紫微命盤` }),
@@ -965,8 +986,7 @@ export function mountDestiny(root, ctx) {
       h('p', { class: 'hint', text: '點任一宮：下方放大顯示星曜解說，命盤上畫出它的三方四正。' }),
       detail,
       h('p', { class: 'hint', text: '排盤由 iztro 計算；星曜簡介為本 App 撰寫的一般性描述，僅供參考。' }),
-      actions(p, 'ziwei', '紫微命盤', `命宮${z.soulBranch}・${z.fiveElementsClass}・命主${z.soul}`),
-    ), patternCard];
+    ), patternCard].map(asProcess)];
   }
 
   // ── 紫微流月流日：今天／這個流月／今年三段，切換只重畫這張卡，不重排整張命盤
@@ -1093,7 +1113,7 @@ export function mountDestiny(root, ctx) {
     const codeBox = h('details', { class: 'maya-code', open });
     const summary = h('summary', { onclick: () => { mayaCodeOpen = !codeBox.open; save('mayaCodeOpen', mayaCodeOpen); } },
       h('h2', { text: `${p.name}的瑪雅密碼 A～E` }), h('span', { class: 'muted small', text: '另一套算法（V1 規則）' }));
-    return [...kinCards, h(
+    return [...kinCards, asProcess(h(
       'section',
       { class: 'card' },
       fill(codeBox, summary,
@@ -1109,7 +1129,7 @@ export function mountDestiny(root, ctx) {
         compareBlock,
         h('p', { class: 'hint', text: '計算規則依你提供的 V1 計算器重寫（規則原始出處沒驗到）；數字的關鍵字依個位數對照，文字為本 App 撰寫，可能與其他老師的版本不同。' }),
         actions(p, 'maya', '瑪雅密碼', r.items.map((it) => `${it.key}=${it.value ?? '—'}`).join(' '), { title: `${p.name}的瑪雅密碼`, lines: r.items.map((it) => `${it.label}：${it.value ?? '—'}${it.keyword ? `（${it.keyword}）` : ''}`) })),
-    )];
+    ))];
   }
 
   // ── 瑪雅曆（13 月亮曆）銀河印記：圖騰＋調性、五大神諭、波符與 260 格卓爾金曆、20 圖騰總覽
@@ -1118,6 +1138,18 @@ export function mountDestiny(root, ctx) {
     if (!mine) return [warnCard('生日不在 1800～2200 年之間，算不出瑪雅曆。')];
     // 老師怎麼看：主印記、調性、顏色、四個神諭位置、波符、流年印記合成一段（使用者回饋「沒有大師的說明、沒有整併」）
     const sm = MM.mayaSelfMaster(mine, { name: p.self ? '你' : p.name, yearKin: MK.yearKin(input.date, zoneToday(DEFAULT_TZ), count) });
+    const { kin, seal, tone, oracle } = mine;
+    const ST = MT.SEAL_TEXT[seal.n];
+    const TT = MT.TONE_TEXT[tone.n];
+    const CT = MT.COLOR_TEXT[seal.color];
+    const name = (k) => MK.kinInfo(k).title;
+    // 存到紀錄、存成圖卡跟著老師卡留在外面（印記卡收進「看印記、神諭和瑪雅密碼」）
+    const act = actions(p, 'maya', `瑪雅曆 KIN ${kin}`, `KIN ${kin} ${mine.title}`, {
+      title: `${p.name}的瑪雅銀河印記`,
+      big: `KIN ${kin}`,
+      bigLabel: mine.title,
+      lines: [`${seal.name}：${ST.keys.join('、')}`, `調性 ${tone.n} ${tone.name}：${TT.key}`, `引導 ${name(oracle.guide.kin)}・支持 ${name(oracle.analog.kin)}`, `挑戰 ${name(oracle.antipode.kin)}・隱藏推動 ${name(oracle.occult.kin)}`],
+    });
     const selfMaster = masterCard({
       title: '老師怎麼看（銀河印記）',
       sub: '主印記、調性、五大神諭合起來看',
@@ -1130,14 +1162,10 @@ export function mountDestiny(root, ctx) {
       remedyTitle: '卡住時怎麼辦',
       boosts: sm.boosts,
       combos: sm.combos,
+      tail: act,
       onGo: (view, o) => (view === 'destiny' && o && o.tool ? switchTool(o.tool) : ctx.go(view, o)),
       id: 'maya-self-master',
     });
-    const { kin, seal, tone, oracle } = mine;
-    const ST = MT.SEAL_TEXT[seal.n];
-    const TT = MT.TONE_TEXT[tone.n];
-    const CT = MT.COLOR_TEXT[seal.color];
-    const name = (k) => MK.kinInfo(k).title;
     const hero = h('section', { class: 'card feature maya-kin' },
       cardHead(h, 'sparkle', `${p.name}的瑪雅銀河印記`, count === 'traditional' ? '傳統馬雅曆・20 圖騰 × 13 數字' : '13 月亮曆・20 圖騰 × 13 調性'),
       // 傳統曆的圖騰照傳統算，下面的神諭、波符是 13 月亮曆的規則：照實說是混合做法
@@ -1157,13 +1185,7 @@ export function mountDestiny(root, ctx) {
         h('li', { class: 'tone-info' }, h('b', { text: '小行動：' }), h('span', { text: ST.tip }))),
       h('div', { class: 'kin-tone' }, MG.toneGlyph(tone.n),
         h('div', {}, h('b', { text: `調性 ${tone.n}・${tone.name}：${TT.key}` }), h('div', { class: 'muted small', text: `問自己：${TT.q}` }), h('p', { text: TT.text }))),
-      h('p', {}, h('b', { text: `${CT.name}家族（${CT.key}）：` }), h('span', { text: CT.text })),
-      actions(p, 'maya', `瑪雅曆 KIN ${kin}`, `KIN ${kin} ${mine.title}`, {
-        title: `${p.name}的瑪雅銀河印記`,
-        big: `KIN ${kin}`,
-        bigLabel: mine.title,
-        lines: [`${seal.name}：${ST.keys.join('、')}`, `調性 ${tone.n} ${tone.name}：${TT.key}`, `引導 ${name(oracle.guide.kin)}・支持 ${name(oracle.analog.kin)}`, `挑戰 ${name(oracle.antipode.kin)}・隱藏推動 ${name(oracle.occult.kin)}`],
-      }));
+      h('p', {}, h('b', { text: `${CT.name}家族（${CT.key}）：` }), h('span', { text: CT.text })));
 
     // 五大神諭：十字排開（上引導、右支持、左挑戰、下隱藏推動），每張從中間飛到自己的位置
     const POS = [['guide', 'top'], ['antipode', 'left'], ['destiny', 'center'], ['analog', 'right'], ['occult', 'bottom']];
@@ -1298,7 +1320,8 @@ export function mountDestiny(root, ctx) {
       h('details', { class: 'more' }, h('summary', { text: '四種顏色' }),
         h('ul', { class: 'plain' }, Object.values(MT.COLOR_TEXT).map((c) => h('li', {}, h('b', { text: `${c.name}（${c.key}）：` }), h('span', { text: c.text }))))),
       h('p', { class: 'hint', text: MT.MAYA_NOTE }));
-    return [selfMaster, hero, oracleCard, pairCard, pairMaster, methodCard, gridCard, allCard].filter(Boolean);
+    // 外面留老師怎麼看、合盤（要選人）和合盤的老師解盤；印記、神諭、算法對照、卓爾金曆、圖騰總覽收起來
+    return [selfMaster, asProcess(hero), asProcess(oracleCard), pairCard, pairMaster, asProcess(methodCard), asProcess(gridCard), asProcess(allCard)].filter(Boolean);
   }
 
   // ── 合盤的算法對照：同一對人用不同算法各算一次（使用者回饋：別人用瑪雅算說我們不合，這裡沒有）。
@@ -1344,7 +1367,8 @@ export function mountDestiny(root, ctx) {
     const extraLines = alt.lines.filter((l) => !g.lines.includes(l));
     // 老師怎麼看：主命數、天賦數、連線、空缺、太多的數字、流年數合起來講（以前只有各項分開列）
     const nm = numerologyMaster({ name: p.self ? '你' : p.name, lp, grid: g, py, meanings: MEANINGS, missingText: MISSING_TEXT, manyText: MANY_TEXT, pyText: PERSONAL_YEAR, detail: LIFEPATH_DETAIL });
-    return [masterOf(nm), h(
+    const act = actions(p, 'numerology', '生命靈數', `${lp.label} ${lp.title}`, { title: `${p.name}的生命靈數`, big: lp.label, bigLabel: lp.title, lines: [lp.text, g.lines.length ? `連線：${g.lines.map((l) => l.name).join('、')}` : '', g.missing.length ? `空缺數：${g.missing.join('、')}` : ''].filter(Boolean) });
+    return [masterOf(nm, { tail: act }), asProcess(h(
       'section',
       { class: 'card' },
       h('h2', { text: `${p.name}的生命靈數` }),
@@ -1373,8 +1397,7 @@ export function mountDestiny(root, ctx) {
           h('p', { class: 'hint', text: '兩種圈法各有老師採用，沒有定論；App 以只圈生日數字為主，這裡列出來給你對照。' }))
         : null,
       h('p', { class: 'hint', text: '以西元生日計算；連線名稱為台灣常見說法，各派略有不同。解說為本 App 撰寫，僅供參考。' }),
-      actions(p, 'numerology', '生命靈數', `${lp.label} ${lp.title}`, { title: `${p.name}的生命靈數`, big: lp.label, bigLabel: lp.title, lines: [lp.text, g.lines.length ? `連線：${g.lines.map((l) => l.name).join('、')}` : '', g.missing.length ? `空缺數：${g.missing.join('、')}` : ''].filter(Boolean) }),
-    )];
+    ))];
   }
 
   // ── 袁天罡稱骨
@@ -1518,7 +1541,8 @@ export function mountDestiny(root, ctx) {
       extra: [
         syn.notes.map((t) => h('p', { class: 'hint', text: t })),
         syn.conflicts.length ? [h('h3', { text: '說法不一致的地方' }), h('ul', { class: 'reasons syn-conflicts' }, syn.conflicts.map((t) => h('li', { class: 'tone-info', text: t }))),
-          p.quiz ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small ghost', text: '看測驗哪幾題不一樣', onclick: () => document.getElementById('tc-diff')?.scrollIntoView({ block: 'start' }) })) : null] : null,
+          // 測驗那一段收在「看推算過程」裡：scrollToSection 會先打開外層的摺疊再捲（直接 scrollIntoView 在收起來時點了沒反應）
+          p.quiz ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small ghost', text: '看測驗哪幾題不一樣', onclick: () => scrollToSection('tc-diff') })) : null] : null,
         syn.singles.length ? h('details', { class: 'more', id: 'syn-singles' }, h('summary', { text: `只有一家提到的（${syn.singles.length} 項，沒寫進結論）` }),
           h('ul', { class: 'plain small' }, syn.singles.map((x) => h('li', {}, h('b', { text: `${x.label}：` }), h('span', { text: x.text }))))) : null,
         !p.quiz ? h('div', { class: 'actions' }, h('span', { class: 'muted small', text: '做了興趣與性格測驗，這裡會用測驗當裁判：命盤說你有、測驗說不像的，不寫成你的特質。' }), h('button', { type: 'button', class: 'btn small ghost', text: '去做測驗', onclick: () => switchTool('career', 'quiz-card') })) : null,
@@ -1534,17 +1558,19 @@ export function mountDestiny(root, ctx) {
         { label: '工作與未來方向', why: '具體的職業、薪水和準備度', go: ['destiny', { tool: 'career' }] },
         { label: '人生時間軸', why: '未來 10 年哪幾年順、哪幾年要守', go: ['destiny', { tool: 'liunian' }] },
       ],
+      // 圖卡就是這份老師解盤：存檔、圖卡放這張卡底下（以前在收起來的「各系統怎麼說」裡）
+      tail: actions(p, 'reading', '綜合解讀', syn.verdict, { title: `${p.name}的老師解盤`, subtitle: `${syn.systems.length} 個系統合起來看`, lines: syn.posterLines }),
       onGo: (view, o) => (view === 'destiny' && o && o.tool ? switchTool(o.tool) : ctx.go(view, o)),
     });
+    // 外面只留老師解盤；說中與不像、各系統原文、多胞胎怎麼看是依據，收起來
     const cards = [
       master,
-      traitCheckCard(p, r, TC, QA, QE, { circular }),
-      h('section', { class: 'card', id: 'reading-systems' }, cardHead(h, 'star', '各系統怎麼說（原始資料）', '老師解盤的依據：點開看每個系統的原文'), areas,
-        h('p', { class: 'hint', text: '解讀文字由本 App 撰寫，命理與星座僅供參考；健康相關請以醫師意見為準。' }),
-        actions(p, 'reading', '綜合解讀', syn.verdict, { title: `${p.name}的老師解盤`, subtitle: `${syn.systems.length} 個系統合起來看`, lines: syn.posterLines })),
+      asProcess(traitCheckCard(p, r, TC, QA, QE, { circular })),
+      asProcess(h('section', { class: 'card', id: 'reading-systems' }, cardHead(h, 'star', '各系統怎麼說（原始資料）', '老師解盤的依據：點開看每個系統的原文'), areas,
+        h('p', { class: 'hint', text: '解讀文字由本 App 撰寫，命理與星座僅供參考；健康相關請以醫師意見為準。' }))),
     ];
     if (r.twins) {
-      cards.push(h('section', { class: 'card' }, cardHead(h, 'twins', '多胞胎怎麼看', `第 ${p.birthOrder} 個出生`), h('ul', { class: 'reasons' }, r.twins.lines.map((t) => h('li', { class: 'tone-info', text: t })))));
+      cards.push(asProcess(h('section', { class: 'card' }, cardHead(h, 'twins', '多胞胎怎麼看', `第 ${p.birthOrder} 個出生`), h('ul', { class: 'reasons' }, r.twins.lines.map((t) => h('li', { class: 'tone-info', text: t }))))));
     }
     return cards;
   }
@@ -1581,7 +1607,8 @@ export function mountDestiny(root, ctx) {
       }
       const [score, ...rest] = nameResult(p, r);
       fill(out, ...reveal([score]));
-      fill(results, ...reveal(rest));
+      // 五格白話、三才、唸法是推算過程：每次分析重做一個摺疊（標題清單跟著這次的名字），開關照這次打開 App 記住的
+      fill(results, ...reveal([processFold(rest, { key: 'name', name: p.name })]));
     };
     const card = h(
       'section',
@@ -1717,12 +1744,14 @@ export function mountDestiny(root, ctx) {
       const g = r.grids[k];
       return h('li', {}, h('b', { text: `${k} ${g.value}${g.n81 !== g.value ? `（${g.n81}）` : ''}・${g.title}・${g.gradeText}` }), h('div', { class: 'muted small', text: `${g.scope}。${g.note}` }), h('div', { text: g.text }), g.disputed ? h('div', { class: 'muted small', text: '這個數各家書籍的吉凶說法不一，參考就好。' }) : null);
     }));
+    // 外面只留分數和白話的三行；五格的數字格子和格名移到「五格白話」（收在看推算過程裡）
     return [
       h('div', { class: 'name-score' },
         h('div', { class: 'name-chars' }, chars),
-        h('div', { class: 'score-hero' }, ring, h('ul', { class: 'reasons' }, r.summary.slice(0, 3).map((t) => h('li', { class: 'tone-info', text: t })))),
-        gridCards),
-      h('section', { class: 'card' }, cardHead(h, 'book', '五格白話', '人格最重要，天格由姓氏決定、不計分'), gridDetails),
+        h('div', { class: 'score-hero' }, ring, h('ul', { class: 'reasons' }, r.plain.slice(0, 3).map((t) => h('li', { class: 'tone-info', text: t })))),
+        // 存檔、圖卡留在外面的分數區：五格、三才、唸法收進摺疊後，以前要打開才存得了
+        actions(p, 'name', `姓名分析（${r.fullName}）`, `人格${r.grids.人格.value}${r.grids.人格.gradeText}、總格${r.grids.總格.value}${r.grids.總格.gradeText}、三才${r.sancai.elements}${r.sancai.gradeText}`, { title: `${r.fullName}・姓名分析`, big: String(r.score), bigScore: r.score, bigLabel: '綜合分', lines: r.plain.slice(0, 4) })),
+      h('section', { class: 'card' }, cardHead(h, 'book', '五格白話', '人格最重要，天格由姓氏決定、不計分'), gridCards, gridDetails),
       h('section', { class: 'card' },
         cardHead(h, 'compass', `三才「${r.sancai.elements}」・${r.sancai.gradeText}`, '天格、人格、地格的五行生剋'),
         h('p', { text: r.sancai.summary }),
@@ -1739,8 +1768,7 @@ export function mountDestiny(root, ctx) {
           h('li', { text: '國字數字一～十以數值計（「四」算 4 畫）。罕用字查不到時可以手動輸入筆畫。' }),
           h('li', { text: '天格＝單姓＋1（複姓兩字相加）；人格＝姓末字＋名首字；地格＝單名＋1（複名相加）；總格＝全部相加；外格＝天格＋地格－人格。' }),
           h('li', { text: '超過 81 減 80；五行看個位數：1、2 木，3、4 火，5、6 土，7、8 金，9、0 水。' }),
-          h('li', { text: '筆畫資料由 Unicode Unihan 換算；約 1% 的字各家筆畫不同（多為異體字）。' }))),
-        actions(p, 'name', `姓名分析（${r.fullName}）`, `人格${r.grids.人格.value}${r.grids.人格.gradeText}、總格${r.grids.總格.value}${r.grids.總格.gradeText}、三才${r.sancai.elements}${r.sancai.gradeText}`, { title: `${r.fullName}・姓名分析`, big: String(r.score), bigScore: r.score, bigLabel: '綜合分', lines: r.summary.slice(0, 4) })),
+          h('li', { text: '筆畫資料由 Unicode Unihan 換算；約 1% 的字各家筆畫不同（多為異體字）。' })))),
     ];
   }
 

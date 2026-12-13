@@ -3,7 +3,8 @@
 // 定下來的寫法：斷語一句話；重點逐點寫「結論＋為什麼（白話的證據）＋怎麼做」；細節（why）只放怎麼算出來的，不重複重點。
 // 2026-12-12 加老師口吻（docs/specs/teacher-voice.md）：不用猜測語、不講 App 怎麼算、不用「老師看你的…：」套版開場；
 // 給了出生年（birthYear）就檢查每個年份後面有括號歲數。規則和文案稽核共用 scripts/copy-rules.mjs。
-import { voiceProblems, yearsWithoutAge } from '../../scripts/copy-rules.mjs';
+// 2026-12-13 加「看得到的結論不用術語」：斷語、結論、怎麼做不打開摺疊就看得到，術語只能放在為什麼和細節（jargonIn）。
+import { voiceProblems, yearsWithoutAge, jargonIn } from '../../scripts/copy-rules.mjs';
 
 /** 雙字組重疊比例（中文沒有空白分詞，雙字組最穩）：1 表示短的那句的字組全部出現在另一句 */
 export function sim(a, b) {
@@ -38,6 +39,11 @@ export function lintMaster(m, { minPoints = 2, birthYear = null } = {}) {
   for (const t of all) if (/undefined|null|NaN|\[object/.test(String(t))) problems.push(`壞掉的字：${t}`);
   for (const t of all) for (const v of voiceProblems(t)) problems.push(`${v.label}「${v.hit}」：${t}`);
   for (const t of all) for (const y of yearsWithoutAge(t, birthYear)) problems.push(`年份要括號歲數「${y}」：${t}`);
+  // 「搭配看」的說明也在卡片外面看得到（不在「看完整解讀」裡）：12/13 量畫面時抓到八字卡的「用喜用五行挑行業」
+  for (const t of [m.verdict, ...pts.flatMap((p) => [p.claim, p.so]), ...(m.combos || []).map((c) => c.why)]) {
+    const j = jargonIn(t);
+    if (j.length) problems.push(`看得到的結論有術語「${j.join('、')}」（術語放進為什麼）：${t}`);
+  }
   // 原因是空的會留下「2034：。」「（）」這種斷掉的句子（2026-12-05 財運年份踩過，約四成的盤會遇到）
   for (const t of all) if (/：[。；，、]|（）/.test(String(t))) problems.push(`原因是空的：${t}`);
   if (!m.verdict || m.verdict.length > 90) problems.push(`斷語要一句話（現在 ${m.verdict ? m.verdict.length : 0} 字）：${m.verdict}`);

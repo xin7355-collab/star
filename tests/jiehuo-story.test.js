@@ -1,0 +1,153 @@
+// 解惑「老師解卦」（js/core/jiehuo-story.js）：把一卦的結論合成一段白話。離線可跑。
+// 2026-12-13 使用者：「所有算的過程術語太專業了，我要隱藏起來需要的時候我再打開看，平時我要的是老師說的結果」，
+// 並貼了老師解卦的範例（結論 → 本卦 → 變卦 → 每個動爻對你的意思 → 時間分段 → 行動）。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { jiehuoStory } from '../js/core/jiehuo-story.js';
+import { castByTime, castByNumbers, castByOmen, timingOf, OMEN_PEOPLE, OMEN_DIRECTIONS } from '../js/core/iching.js';
+import { castByCoins } from '../js/core/iching-coins.js';
+import { analyzeLiuyao } from '../js/core/liuyao.js';
+import { interpret } from '../js/core/iching-interpret.js';
+import { TOPICS, overall, liuyaoVerdict } from '../js/core/jiehuo.js';
+import { ELEMENT_ITEMS } from '../js/core/fengshui.js';
+import { jargonIn, voiceProblems } from '../scripts/copy-rules.mjs';
+
+const WHEN = { y: 2026, m: 12, d: 13, h: 10, mi: 0 };
+
+/** 和解惑畫面一樣組資料（js/views/jiehuo.js 的 analyze）：梅花吉凶看體用、金錢卦看六爻 */
+function storyOf(cast, topicId, { g = '男', extra = null, ly: lyOver = null } = {}) {
+  assert.ok(cast.ok, cast.error);
+  const topic = TOPICS.find((t) => t.id === topicId);
+  const ly = lyOver || analyzeLiuyao(cast, { when: WHEN, topic: topicId, gender: g });
+  const coins = cast.method === 'coins';
+  const v = coins ? liuyaoVerdict(ly) : cast.verdict;
+  const timing = coins ? null : timingOf(cast, WHEN);
+  const R = interpret(cast.lines, coins ? cast.movingLines : [cast.moving]);
+  const verdict = overall(v, extra ? extra.yearTone : 'mid');
+  return jiehuoStory({ topic, cast, v, verdict, ly, timing, params: { when: WHEN }, extra }, R);
+}
+const by = (s) => Object.fromEntries(s.paras.map((p) => [p.k, p]));
+/** 每一爻 7 少陽、8 少陰；動的那幾爻換成 9 老陽、6 老陰 */
+const coinsOf = (lines, moving = []) => lines.map((yang, i) => (moving.includes(i + 1) ? (yang ? 9 : 6) : (yang ? 7 : 8)));
+
+test('梅花（現在時間起卦）：一句結論 → 現在 → 往哪裡走 → 卦裡最要緊的一句 → 細看 → 時間怎麼走 → 哪幾天', () => {
+  const cast = castByTime(WHEN); // 2026-12-13 10:00：山風蠱，五爻動，變巽為風
+  assert.deepEqual([cast.base.name, cast.bian.name, cast.moving], ['山風蠱', '巽為風', 5]);
+  const s = storyOf(cast, 'decide');
+  assert.equal(s.lead, '卦象吉：放心往前，把握接下來幾週。');
+  assert.deepEqual(s.paras.map((p) => p.k), ['現在', '往哪裡走', '卦裡最要緊的一句', '細看這件事', '時間怎麼走', '哪幾天']);
+  const p = by(s);
+  assert.equal(p.現在.text, '你問的事正處在「山風蠱」的局面：舊問題累積成弊病。先處理老問題，整頓好了才有新開始。');
+  assert.equal(p.往哪裡走.text, '接下來會走向「巽為風」：像風一樣，順勢深入。柔和溝通、反覆說明，小事有利。');
+  assert.equal(p.往哪裡走.tone, 'good');
+  // 爻辭原文＋放在你問的事上的意思（白話冒號後那一段），不是字面翻譯
+  assert.equal(p.卦裡最要緊的一句.text, '「幹父之蠱，用譽。」放在你問的事上：用溫和的方式接手、改善。');
+  // 六爻（事情本身）的結論只取冒號後的白話；梅花和六爻一致時講可信度
+  assert.equal(p.細看這件事.text, '這件事有底氣，照計畫推進。大方向和細節的看法一致，可信度比較高。');
+  // 體用四階段換成一開始、過程、到最後；過程裡有壓你的卦（兌）要講出來
+  assert.equal(p.時間怎麼走.text, '一開始：你壓得住局面，但要多花力氣；過程：會被壓一下，有人或有事扯後腿，撐住就過；到最後：結果平順，照計畫走就好。');
+  // 六爻推的有消息的日子＋梅花推的要小心的日子（金日），起卦那天寫「今天」
+  assert.equal(p.哪幾天.text, '接下來 30 天：12/17（四）、12/19（六）會有消息；今天、12/24（四）、12/25（五）先別做重大決定。');
+  assert.equal(s.steps.length, 4);
+});
+
+test('金錢卦沒有動爻：講局面短期不會大變，讀卦辭；沒有梅花的「時間怎麼走」', () => {
+  const s = storyOf(castByCoins(coinsOf([1, 0, 1, 0, 1, 0])), 'work'); // 水火既濟，六爻不動
+  assert.deepEqual(s.paras.map((p) => p.k), ['現在', '往哪裡走', '卦裡最要緊的一句', '細看這件事', '哪幾天']);
+  const p = by(s);
+  assert.equal(p.往哪裡走.text, '這一卦沒有會變的爻：短期內局面不會大變，照現在的樣子穩穩走。');
+  assert.equal(p.卦裡最要緊的一句.text, '「既濟：亨小。利貞。初吉終亂。」放在你問的事上：事情完成了，反而要防範後面出亂子。');
+  // 金錢卦的吉凶本來就看六爻，不加「大方向和細節」的對照
+  assert.equal(p.細看這件事.text, '做得成，要先處理卡住的地方。');
+  // 兩個應期條件都有 12/23：同一天只講一次、照日期排
+  assert.equal(p.哪幾天.text, '接下來 30 天：12/17（四）、12/22（二）、12/23（三）會有消息；今天、12/24（四）是轉機，想推進可以選這幾天。');
+});
+
+test('金錢卦兩個動爻：兩句都講，以上面那一爻為主；六爻全動讀變卦卦辭，沒有消息日時照實講', () => {
+  const two = by(storyOf(castByCoins(coinsOf([1, 0, 0, 0, 1, 0], [1, 3])), 'love', { g: '女' })); // 水雷屯 → 水山蹇
+  assert.equal(two.卦裡最要緊的一句.text, '「即鹿無虞，惟入于林中，君子幾不如舍，往吝。」放在你問的事上：看出苗頭不對就該放手，硬追會後悔。');
+  assert.equal(two.另一句.text, '「磐桓，利居貞，利建侯。」提醒你：先穩住陣腳、找人幫忙，建立自己的據點。');
+  const all = storyOf(castByCoins(coinsOf([1, 0, 1, 0, 1, 0], [1, 2, 3, 4, 5, 6])), 'money', { g: null }); // 既濟全動 → 未濟
+  const p = by(all);
+  assert.equal(all.lead, '卦象凶：現在阻力比較大，先守住、照顧好自己，等時機或換一個方法。');
+  assert.equal(p.往哪裡走.text, '接下來會走向「火水未濟」：還沒完成，但有希望。最後一哩路要小心，堅持下去就會成。');
+  assert.equal(p.卦裡最要緊的一句.text, '「未濟：亨。小狐汔濟，濡其尾，無攸利。」放在你問的事上：事情還沒完成，最後一步最容易出錯，要有耐心。');
+  // 六爻原句「等應期再動」換成白話
+  assert.equal(p.細看這件事.text, '短期不容易如願，先保守，等時機到了再動。');
+  assert.equal(p.哪幾天.text, '接下來 30 天：還看不出哪天會有消息，要看更長的時間；12/23（三）、1/4（一）是轉機，想推進可以選這幾天；12/20（日）、1/1（五）先別做重大決定。');
+});
+
+test('同一天又是轉機又要小心：當成要小心，不在同一段話裡要你那天去推、又要你那天別動', () => {
+  const cast = castByCoins(coinsOf([1, 0, 1, 0, 1, 0]));
+  const ly = {
+    verdict: '用神有力：做得成。',
+    tone: 'mid',
+    yong: { qin: '官鬼', level: '有力' },
+    timing: [
+      { kind: 'good', dates: [{ y: 2026, m: 12, d: 20 }, { y: 2026, m: 12, d: 21 }] },
+      { kind: 'bad', dates: [{ y: 2026, m: 12, d: 20 }] },
+    ],
+  };
+  assert.equal(by(storyOf(cast, 'work', { ly })).哪幾天.text, '接下來 30 天：12/21（一）是轉機，想推進可以選這幾天；12/20（日）先別做重大決定。');
+  // 命盤挑的好日子碰上要小心的日子也一樣（畫面實測 12/20 兩邊都出現）
+  const extra = { days: [{ date: { y: 2026, m: 12, d: 20 } }, { date: { y: 2026, m: 12, d: 29 } }] };
+  assert.match(by(storyOf(cast, 'work', { ly, extra })).哪幾天.text, /；12\/20（日）先別做重大決定；照你的命盤，最適合處理這件事的是12\/29（二）。$/);
+  // 一個日子都沒有：不留空的「哪幾天」，照實講
+  assert.equal(by(storyOf(cast, 'work', { ly: { ...ly, timing: [] } })).哪幾天.text, '接下來 30 天看不出特別的日子，照這一卦的走勢一步步來。');
+});
+
+test('看到聽到起卦：照數推的天數放在日子的最前面', () => {
+  const cast = castByOmen({ kind: 'person', who: OMEN_PEOPLE[0].id, dir: OMEN_DIRECTIONS[0].id, posture: 'stand' }, WHEN);
+  assert.match(by(storyOf(cast, 'work')).哪幾天.text, /^接下來 30 天：照你看到聽到的數推，大約 13 天內見分曉；/);
+});
+
+test('有填生日：加上命盤怎麼看這件事、今年是什麼樣的一年、命盤挑的好日子、對你有幫助的五行（不講「喜用」）', () => {
+  const extra = {
+    yearTone: 'good',
+    area: { id: 'career', summary: '適合的方向：需要專業判斷的工作' },
+    thisYear: { headline: '升遷、責任與名聲的一年', tone: 'good', doList: ['爭取升遷、考公職或證照、進制度完整的公司'], watchList: ['責任變重，別一口氣答應太多'] },
+    days: [{ date: { y: 2026, m: 12, d: 16 } }, { date: { y: 2026, m: 12, d: 15 } }],
+    ys: { primary: '水' },
+    items: ELEMENT_ITEMS.水,
+  };
+  const s = storyOf(castByTime(WHEN), 'work', { extra });
+  const p = by(s);
+  assert.equal(s.lead, '卦象吉、今年的運勢也幫你：放心往前，把握接下來幾週。');
+  assert.deepEqual(s.paras.slice(-3).map((x) => x.k), ['哪幾天', '你的命盤', '開運']);
+  assert.match(p.哪幾天.text, /；照你的命盤，最適合處理這件事的是12\/15（二）、12\/16（三）。$/);
+  assert.equal(p.你的命盤.text, '適合的方向：需要專業判斷的工作。今年是「升遷、責任與名聲的一年」：爭取升遷、考公職或證照、進制度完整的公司；責任變重，別一口氣答應太多。');
+  assert.equal(p.你的命盤.tone, 'good');
+  const it = ELEMENT_ITEMS.水;
+  assert.equal(p.開運.text, `對你有幫助的五行是「水」：這段時間多用${it.colors}，往${it.direction}方走走；桌上可以放${it.desk.split('、')[0]}。`);
+  // 「今年重點」那一區的摘要是怎麼看的說明（「把下面幾個系統的提醒合起來看…」），不放進老師的話
+  const yearArea = by(storyOf(castByTime(WHEN), 'decide', { extra: { ...extra, area: { id: 'year', summary: '把下面幾個系統的提醒合起來看。' } } }));
+  assert.match(yearArea.你的命盤.text, /^今年是「升遷、責任與名聲的一年」/);
+});
+
+test('先做這幾件事：困擾類型的做法全部列出，求助專線（113、1925、法律扶助、1966）不會被截掉', () => {
+  const cast = castByTime(WHEN);
+  for (const t of TOPICS) assert.deepEqual(storyOf(cast, t.id).steps, t.steps, t.id);
+  assert.ok(storyOf(cast, 'love').steps.some((x) => x.includes('113')));
+  assert.ok(storyOf(cast, 'health').steps.some((x) => x.includes('1925')));
+});
+
+test('每一卦（梅花 384 種、金錢卦 64 卦 × 14 種動法）看得到的字都沒有術語、沒有猜測語和 App 腔、沒有 undefined', () => {
+  const problems = [];
+  const check = (cast, topicId) => {
+    const s = storyOf(cast, topicId);
+    for (const t of [s.lead, ...s.paras.map((p) => p.text), ...s.steps]) {
+      const bad = [...jargonIn(t), ...voiceProblems(t).map((v) => v.hit), ...(/undefined|null|NaN/.test(t) ? ['undefined'] : [])];
+      if (bad.length) problems.push(`${cast.base.name}：${bad.join('、')}｜${t}`);
+    }
+  };
+  const topics = TOPICS.map((t) => t.id);
+  let n = 0;
+  for (let u = 1; u <= 8; u += 1) for (let l = 1; l <= 8; l += 1) for (let m = 1; m <= 6; m += 1) check(castByNumbers(u, l, m, WHEN), topics[(n += 1) % topics.length]);
+  const sets = [[], [1], [2], [3], [4], [5], [6], [1, 3], [2, 5], [4, 6], [1, 2, 3], [1, 2, 3, 4], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5, 6]];
+  for (let k = 0; k < 64; k += 1) {
+    const lines = [0, 1, 2, 3, 4, 5].map((i) => (k >> i) & 1);
+    for (const mv of sets) check(castByCoins(coinsOf(lines, mv)), topics[(n += 1) % topics.length]);
+  }
+  assert.equal(n, 384 + 64 * sets.length);
+  assert.deepEqual(problems.slice(0, 5), []);
+});

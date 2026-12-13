@@ -3,7 +3,7 @@
 // 手機上存的資料和匯入的備份檔都視為不受信任的輸入：只收白名單欄位、檢查型別與長度、限制筆數，其餘一律丟棄。
 // 備份檔的產生、讀檔、合併在 js/core/backup.js（用到才載入，不算進第一次開啟的下載量）。
 
-import { sanitizePalm } from './palm.js';
+import { sanitizePalm } from './palm-fields.js';
 import { sanitizeQuiz } from './quiz.js';
 import { sanitizeCareer } from './career-sanitize.js';
 import { sanitizeHourWindow, sanitizeHourGuess, sanitizeLifeEvents } from './hour-windows.js';

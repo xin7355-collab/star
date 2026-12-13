@@ -5,6 +5,7 @@
 import { h, fill, segmented } from '../ui/dom.js';
 import { load, save, remove } from '../ui/storage.js';
 import { cardHead, icon } from '../ui/icons.js';
+import { asProcess } from '../ui/fold.js';
 import { traitScale } from '../ui/widgets.js';
 import { playWhenVisible, scrollToEl } from '../ui/motion.js';
 import { palmDiagram, palmThumb, diagramFields, traceGuide, photoExamples, practicePalm, PRACTICE_ANSWER } from '../ui/palm-chart.js';
@@ -159,6 +160,7 @@ export function drawPalm(p, { ctx, actions }) {
   const pickerBox = h('div', {});
   const photoBox = h('div', {});
   const resultBox = h('div', { 'aria-live': 'polite' });
+  const saveBox = h('div', { class: 'palm-save' });
   // 老師怎麼看（2026-12-13 使用者回饋「掌紋沒有老師說明」）：選了線形才出現，沒選時整個收起來（空的外框也會多佔一段間距）
   const masterBox = h('div', { hidden: true });
   // 「看結果」先帶到老師的斷語，往下才是逐項說明和示意圖
@@ -756,17 +758,20 @@ export function drawPalm(p, { ctx, actions }) {
         },
       }) : null);
     const m = palmMaster({ hand, picks: cur, ...view() });
+    const summary = items.map((it) => `${it.label}：${it.title}`).join('；');
+    const share = items.length ? actions(p, 'palm', `掌紋（${HAND_NAME[hand]}）`, summary, { title: `${p.name}的掌紋（${HAND_NAME[hand]}）`, subtitle: role ? roleText(hand, session.school, view(), role) : '', lines: items.map((it) => `${it.label}｜${it.title}`) }) : null;
     masterBox.hidden = !m;
-    fill(masterBox, m ? masterCard({ ...m, id: 'palm-master', onGo: (v, o) => ctx.go(v, o) }) : null);
+    fill(masterBox, m ? masterCard({ ...m, id: 'palm-master', tail: share, onGo: (v, o) => ctx.go(v, o) }) : null);
+    // 存進名單放在選線形的卡底（不跟逐項解讀收進「看推算過程」）：選完就在手邊按，重載後接回來的提醒也看得到
+    fill(saveBox, items.length || session.dirty ? saveRow : null, m ? null : share);
     if (!items.length) {
-      fill(resultBox, h('p', { class: 'muted', text: '選了線形之後，這裡會畫出你的掌紋並逐項解讀。' }), session.dirty ? saveRow : null);
+      fill(resultBox, h('p', { class: 'muted', text: '選了線形之後，這裡會畫出你的掌紋並逐項解讀。' }));
       return;
     }
     const traces = ph ? uvTraces(ph) : {};
     const present = diagramFields(cur, traces);
     const diffs = compareHands(session.picks.left, session.picks.right);
     const bothFilled = Object.keys(session.picks.left).length && Object.keys(session.picks.right).length;
-    const summary = items.map((it) => `${it.label}：${it.title}`).join('；');
     fill(
       resultBox,
       h('div', { class: 'palm-figure' },
@@ -783,8 +788,6 @@ export function drawPalm(p, { ctx, actions }) {
         ? [h('h3', { text: '左右手比較' }), diffs.length ? h('ul', { class: 'reasons' }, diffs.map((d) => h('li', { class: 'tone-info', text: handDiffText(d, view()) }))) : h('p', { text: session.school === 'gender' ? '兩隻手選的都一樣：主要看的手和參考的手說法一致。' : '兩隻手選的都一樣：天生和後天的傾向一致。' })]
         : h('p', { class: 'hint', text: `也可以切到${HAND_NAME[hand === 'left' ? 'right' : 'left']}選一次，比較兩隻手的差異。` }),
       h('p', { class: 'hint', text: PALM_DISCLAIMER }),
-      saveRow,
-      actions(p, 'palm', `掌紋（${HAND_NAME[hand]}）`, summary, { title: `${p.name}的掌紋（${HAND_NAME[hand]}）`, subtitle: role ? roleText(hand, session.school, view(), role) : '', lines: items.map((it) => `${it.label}｜${it.title}`) }),
     );
   }
 
@@ -843,9 +846,10 @@ export function drawPalm(p, { ctx, actions }) {
       genderHint,
       h('details', { class: 'more' }, h('summary', { text: '看哪隻手？怎麼看？' }), h('p', { class: 'small', text: PALM_HOW.school }), h('p', { class: 'small', text: PALM_HOW.pick })),
     ),
-    h('section', { class: 'card' }, h('h2', { text: '看圖選線形' }), pickerBox),
+    h('section', { class: 'card' }, h('h2', { text: '看圖選線形' }), pickerBox, saveBox),
     h('section', { class: 'card' }, cardHead(h, 'sparkle', '拍照描線（選用）', '照片不儲存、不上傳'), photoBox),
     masterBox,
-    h('section', { class: 'card' }, h('h2', { text: '掌紋解讀' }), resultBox),
+    // 逐條線的解讀是老師結論的依據：收進命盤頁的「看推算過程」，外面看老師怎麼看就好
+    asProcess(h('section', { class: 'card' }, h('h2', { text: '掌紋解讀' }), resultBox)),
   ];
 }

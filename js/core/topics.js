@@ -135,24 +135,24 @@ export function rankChannels(C, f) {
   const add = (id, v, text) => { const r = rows.find((x) => x.id === id); r.score += v; r.reasons.push({ v, text }); };
   const has = (...tags) => tags.some((t) => C.consensus.has(t));
   if (f.zheng) add('salary', 2, '正財型：穩定收入最對味');
-  if (f.guansha) add('salary', 1, '官殺多：在有制度的組織裡最能發揮');
-  if (f.weak) add('salary', 1, '身弱：穩定的收入比衝刺更適合你');
+  if (f.guansha) add('salary', 1, '責任心重、守規矩：在有制度的組織裡最能發揮');
+  if (f.weak) add('salary', 1, '能量偏弱：穩定的收入比衝刺更適合你');
   if ((b5('C') ?? 0) >= 60 || (ri('C') ?? 0) >= 60) add('salary', 1, '測驗：有條理、守紀律');
   if (has('steady', 'disciplined')) add('salary', 1, '個性穩重自律（兩家以上命理同斷）');
-  if (f.talent) add('skill', 2, '才華生財：八字食傷和財星都有');
-  else if (f.shishang) add('skill', 1, '食傷多：有才華可以變現');
+  if (f.talent) add('skill', 2, '才華生財：命裡才華和財都有');
+  else if (f.shishang) add('skill', 1, '才華多：本事可以變現');
   if ((b5('O') ?? 0) >= 60 || (ri('A') ?? 0) >= 60 || (ri('I') ?? 0) >= 60) add('skill', 1, '測驗：開放、喜歡創作或研究');
   if (has('creative', 'analytic', 'learning')) add('skill', 1, '有創意、愛思考（兩家以上命理同斷）');
   if (f.pian) add('side', 2, '偏財型：本業以外的機會多');
   if (f.talent) add('side', 1, '才華可以拿來兼差');
   if (f.yima) add('side', 1, '命帶驛馬：跑動、出差、外地的機會多');
-  if (f.weak) add('side', -1, '身弱：兼太多會累，挑一個就好');
+  if (f.weak) add('side', -1, '能量偏弱：兼太多會累，挑一個就好');
   if (f.pian && f.strong) add('biz', 2, '偏財型又撐得起財：敢衝也接得住');
   if (has('lead', 'independent')) add('biz', 1, '有主見、獨立（兩家以上命理同斷）');
   if ((ri('E') ?? 0) >= 60) add('biz', 1, '測驗：企業型，喜歡說服和帶領');
-  if (f.weak) add('biz', -2, '身弱：創業的壓力和風險扛起來比較吃力');
-  if (f.bijie) add('biz', -1, '比劫多：合夥容易起糾紛');
-  if (f.zw && (f.zw.ji || f.zw.void)) add('biz', -1, '財帛宮有化忌或空劫：資金容易卡住');
+  if (f.weak) add('biz', -2, '能量偏弱：創業的壓力和風險扛起來吃力');
+  if (f.bijie) add('biz', -1, '錢易被朋友分走：合夥易起糾紛');
+  if (f.zw && (f.zw.ji || f.zw.void)) add('biz', -1, '財帛宮有卡關的星：資金易卡住');
   if (q && ri('E') <= 40) add('biz', -1, '測驗：不愛談判、說服人');
   if (f.vault) add('invest', 2, '命帶財庫：守得住，適合長期累積');
   if (f.noVault) add('invest', 1, '命裡沒財庫：用定期定額當「制度財庫」');
@@ -162,15 +162,15 @@ export function rankChannels(C, f) {
   add('spec', -1, '短線的勝率對誰都低');
   if (f.pian && f.strong) add('spec', 2, '偏財型又撐得起財：機會財接得住');
   if (f.zw && (f.zw.kind === 'pian' || f.zw.fireGreed)) add('spec', 1, f.zw.fireGreed ? '紫微有火貪或鈴貪：偏財有突發的機會' : '紫微財帛宮是偏財型');
-  if (f.weak) add('spec', -2, '身弱：一賠就影響生活和心情');
-  if (f.bijie) add('spec', -2, '比劫多：容易被朋友帶著投資、破財');
-  if (f.zw && (f.zw.ji || f.zw.void)) add('spec', -1, '財帛宮有化忌或空劫：錢來得快去得快');
+  if (f.weak) add('spec', -2, '能量偏弱：一賠就影響生活和心情');
+  if (f.bijie) add('spec', -2, '錢易被朋友分走：防被朋友帶著投資、破財');
+  if (f.zw && (f.zw.ji || f.zw.void)) add('spec', -1, '財帛宮有卡關的星：錢來得快去得快');
   if (q && b5('S') <= 40) add('spec', -2, '測驗：情緒容易起伏，盯盤會很累');
   if (q && b5('S') >= 70) add('spec', 1, '測驗：抗壓、情緒穩');
   if (f.home > 0) add('estate', 2, '田宅宮有祿：房地產、家族資源有緣');
   if (f.vault) add('estate', 1, '命帶財庫：適合把錢放進看得到的資產');
   if (f.zheng) add('estate', 1, '正財型：適合穩健的資產');
-  if (f.home < 0) add('estate', -1, '田宅宮有化忌或空劫：買房要多比較、多看合約');
+  if (f.home < 0) add('estate', -1, '田宅宮有卡關的星：買房要多比較、多看合約');
   if (f.pian) add('lottery', 1, '偏財型：偶爾有小確幸');
   else add('lottery', -1, '偏財不顯：中獎機率和大家一樣低');
   const sorted = [...rows].sort((a, b) => b.score - a.score || CHANNELS.findIndex((x) => x.id === a.id) - CHANNELS.findIndex((x) => x.id === b.id));
@@ -231,7 +231,7 @@ const MONEY_SO = {
   build: '挑一個專業長期做，定期存錢、定期定額，讓時間幫你累積。',
 };
 // 斷語用的一句話：直接斷是什麼命、接不接得住、守不守得住
-const MONEY_VERDICT = { zheng: '是正財命，錢靠本業穩穩累積', pian: '偏財旺，本業以外的財路多', both: '正財、偏財都有，本業為主、偏財加分', build: '財星不顯，錢靠經營慢慢累積' };
+const MONEY_VERDICT = { zheng: '是正財命，錢靠本業穩穩累積', pian: '偏財旺，本業以外的財路多', both: '正財、偏財都有，本業為主、偏財加分', build: '的錢靠經營慢慢累積，不靠運氣' };
 
 function moneyTopic(C) {
   const W = who(C.name);

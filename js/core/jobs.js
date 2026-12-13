@@ -1040,7 +1040,11 @@ const SIGNAL_TEXT = {
   偏財年: '偏財年（主機會、副業）', 正官年: '正官年（主升遷、名分）', 正財年: '正財年（主加薪、穩定收入）', 沖月支: '沖月支（工作、環境變動）',
   交大運: '交大運（換下一個十年運）', 新循環: '生命靈數新循環（九年一輪的第一年）', 木星回歸: '木星回歸（12 年一次的擴張期）',
 };
-const SIGNAL_NAME = { 新循環: '生命靈數新循環' };
+// 斷語看得到，不寫十神名稱（傷官年、七殺年是術語，2026-12-13 使用者要術語收起來）：講這一年主什麼；名稱和白話在時機那一點的為什麼
+const SIGNAL_PLAIN = {
+  傷官年: '主改變', 七殺年: '主挑戰、突破', 偏印年: '主轉型', 食神年: '主才華被看見', 偏財年: '主機會', 正官年: '主升遷',
+  正財年: '主加薪', 沖月支: '主工作變動', 交大運: '換下一個十年運', 新循環: '九年循環的第一年', 木星回歸: '主擴張',
+};
 // 路線那一年做什麼：留下是衝刺、還沒工作是起步，其他都是轉換
 const ACT = { stay: '衝', start: '起步', explore: '起步' };
 
@@ -1085,7 +1089,7 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
     const lead = [top ? `${W}天賦屬${top.label}` : '', rec ? `${top ? '' : W}最合「${rec.job.name}」` : ''].filter(Boolean).join('，');
     verdict = `${lead ? `${lead}；` : ''}先填「${W}的狀況」（現在的工作、最在意的事、想做的工作），老師再幫你比、排時間。`;
   } else if (path) {
-    const sig = signals.length ? `逢${SIGNAL_NAME[signals[0]] || signals[0]}，` : '';
+    const sig = signals.length ? `${SIGNAL_PLAIN[signals[0]] || ''}${SIGNAL_PLAIN[signals[0]] ? '，' : ''}` : '';
     // 撐到月退的年份已經寫在路線裡；沒有年份（先找方向）不講時機
     const when = (withSig) => (path.year && path.id !== 'pension' ? `；${yr(path.year)}${withSig ? sig : ''}${timeWord}` : '');
     const make = (talent, withSig) => `${talent && top ? `${W}天賦屬${top.label}，宜` : `${W}宜`}${path.title}${when(withSig)}。`;
@@ -1170,7 +1174,7 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
     combos: [
       { label: '人生時間軸', why: '每一年的運勢和要注意的月份', go: ['destiny', { tool: 'liunian' }] },
       { label: '擇日', why: '面試、簽約、遞辭呈挑順的日子', go: ['fortune', {}] },
-      { label: '開運佈置', why: '書桌、辦公桌照喜用方位擺', go: ['destiny', { tool: 'fengshui' }] },
+      { label: '開運佈置', why: '書桌、辦公桌照對你有利的方位擺', go: ['destiny', { tool: 'fengshui' }] },
       { label: '解惑', why: '卡在「要不要換」時起一卦，看趨勢和做法', go: ['oracle', { panel: 'jiehuo' }] },
     ],
   };

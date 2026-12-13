@@ -202,6 +202,16 @@ export function analyzeName(fullName, data, { surnameLength = 0, bazi = null, ov
   ];
   if (wealthGrids.length) summary.push(`${wealthGrids.join('、')}是姓名學常說的「財源數」，對理財與累積有加分。`);
   if (sound.ok) summary.push(sound.notes[0]);
+  // 看得到的結論（使用者 12/13：「平時我要的是老師說的結果」）：講每一格管什麼，不講人格、地格、總格、三才這些格名；
+  // 格名、筆畫、五行收在畫面下面的「看推算過程」（五格白話、三才）。summary 照舊給綜合解讀和匯出用
+  const word = { good: '順', mixed: '有起有落', bad: '要多留意' };
+  const plain = [
+    `最要緊的「代表你自己」那一格${word[grids.人格.grade]}：${grids.人格.text}`,
+    `年輕時的根基${word[grids.地格.grade]}（${grids.地格.title}），中年以後${word[grids.總格.grade]}（${grids.總格.title}）。`,
+    sc.summary.replace(/^三才/, '名字上下的五行'),
+  ];
+  if (wealthGrids.length) plain.push('名字裡有姓名學常說的「財源數」，對理財與累積有加分。');
+  if (sound.ok) plain.push(sound.notes[0]);
   return {
     ok: true,
     fullName: all.map((c) => c.char).join(''),
@@ -214,5 +224,6 @@ export function analyzeName(fullName, data, { surnameLength = 0, bazi = null, ov
     score,
     wealthGrids,
     summary,
+    plain,
   };
 }

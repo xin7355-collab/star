@@ -326,27 +326,6 @@ ol.months { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-dir
 .mo > details[open] > summary::after, ol.liunian > li > details[open] > summary::after { transform: rotate(45deg); }
 ol.liunian > li > details > summary::after { margin-left: auto; }
 
-/* ── 運勢 */
-.sign-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.sign-btn {
-  position: relative;
-  min-height: 66px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  background: var(--card); color: var(--text);
-  border: 1px solid var(--line); border-radius: 16px;
-  font-size: 14px; font-family: inherit; cursor: pointer;
-  transition: transform 0.2s var(--ease-out), border-color 0.2s, background-color 0.2s;
-}
-.sign-btn:active { transform: scale(0.95); }
-.sign-btn .sign-glyph { font-size: 22px; line-height: 1; }
-.sign-btn.selected { border-color: var(--gold); background: var(--selected-bg); box-shadow: 0 0 0 2px var(--accent-ring), 0 8px 20px rgba(233, 196, 106, 0.15); }
-.me-badge {
-  position: absolute; top: 4px; right: 4px;
-  font-size: 12px; line-height: 1; padding: 3px 5px;
-  border-radius: 8px; background: var(--accent2); color: var(--on-accent); font-weight: 800;
-}
-.fortune-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-
 .bar { margin: 10px 0; }
 .bar-head { display: flex; justify-content: space-between; color: var(--text); font-size: 15px; }
 .bar-head b { color: inherit; font-variant-numeric: tabular-nums; }
@@ -1443,8 +1422,28 @@ ol.assign-list img { width: 60px; height: 100px; object-fit: cover; border-radiu
 .assign-pick select { width: 100%; }
 /* 按下去馬上有回饋（介面健檢 P2：原本只有 .btn 等四種有），只改透明度、不動版面；
    touch-action: manipulation 讓快速連點不會把畫面放大（iPhone 的雙擊縮放） */
-summary, .seg label, .tabbar button, .heat button, .job-hit, .chip-x, .sign-btn, .palm-opt, .btn { touch-action: manipulation; }
+summary, .seg label, .tabbar button, .heat button, .job-hit, .chip-x, .palm-opt, .btn { touch-action: manipulation; }
 summary:active, .seg label:active, .tabbar button:active, .heat button:active, .job-hit:active, .chip-x:active { opacity: 0.7; }
+/* 「看推算過程」（2026-12-13 使用者：「術語太專業了，我要隱藏起來需要的時候我再打開看，平時我要的是老師說的結果」）：
+   老師的結論留在外面，排盤、分數依據、術語多的卡收在這一條。收起來是一條虛線框（看得出裡面還有東西、是次要的），
+   打開後裡面的卡和平常一樣一張一張排（不再包一層框，卡片才不會被擠窄）。＋ 轉成 × 表示可以再收起來。 */
+details.process-fold > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; min-height: 56px; padding: 10px 16px; border: 1px dashed var(--line); border-radius: var(--radius); background: var(--bg2); }
+details.process-fold > summary::-webkit-details-marker { display: none; }
+details.process-fold > summary::after { content: '＋'; grid-column: 2; grid-row: 1 / span 2; color: var(--gold); font-size: 20px; transition: transform 0.3s var(--ease-out); }
+details.process-fold[open] > summary { margin-bottom: 14px; border-style: solid; }
+details.process-fold[open] > summary::after { transform: rotate(45deg); }
+.pf-label { color: var(--gold); font-weight: 700; font-size: 16px; }
+.pf-list { grid-column: 1; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.pf-body { display: flex; flex-direction: column; gap: 14px; }
+/* 「老師說」：一句總結＋幾段白話。每段開頭是金色粗體小標（什麼時候做、要小心…），段落之間留白、不畫框（框多了又像一張張卡）；
+   要小心的那段小標用提醒色，掃過去就知道哪段是提醒 */
+.story-body { display: grid; gap: 10px; margin-top: 8px; }
+.story-label { margin: 4px 0 -4px; }
+.story-lead { margin: 0; font-size: 17px; line-height: 1.65; font-weight: 700; }
+.story-p { margin: 0; font-size: 16px; line-height: 1.75; }
+.story-k { margin-right: 6px; color: var(--gold); font-weight: 800; }
+.story-p.tone-bad .story-k { color: var(--poor); }
+.story-p.tone-good .story-k { color: var(--good); }
 /* 長頁面最上面的「跳到」：一排可以左右滑的標籤（手機一行放不下時橫向捲動，不換很多行占空間） */
 nav.jump { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; }
 .jump-label { flex: none; color: var(--muted); font-size: 13px; }

@@ -86,7 +86,8 @@ export function personalDay(date, bazi) {
     if (rel.includes('六合') || rel.includes('半合') || rel.includes('拱合')) out.harmony.push(label);
     if (rel.some((r) => r === '相刑' || r === '自刑' || r === '相害' || r === '相破')) out.minor.push(label);
   }
-  if (out.clash.includes('生肖')) out.notes.push(`這天的${zhi}日沖你的生肖（屬${keys.animal}），重要決定與簽約能緩就緩。`);
+  // 看得到的字不寫「子日」這種干支（今日的老師說、近期重點都直接拿來用）；哪個地支沖，寫在近期重點的 basis
+  if (out.clash.includes('生肖')) out.notes.push(`這天沖你的生肖（屬${keys.animal}），重要決定與簽約能緩就緩。`);
   if (out.clash.includes('日支')) out.notes.push(`這天的${zhi}日沖你的日支（自己與伴侶的位置），情緒與感情容易起波動。`);
   if (out.harmony.length) out.notes.push(`這天的${zhi}日和你的${out.harmony.join('、')}相合，談事情、找人幫忙比較順。`);
   return out;
@@ -106,7 +107,9 @@ export function hourGuide(date, bazi = null) {
     const clashMe = keys ? branchRelations(keys.yearZhi, zhi).includes('六沖') : false;
     const harmonyMe = keys ? branchRelations(keys.dayZhi, zhi).some((r) => r === '六合' || r === '半合' || r === '拱合') : false;
     const friendly = [...new Set(friendlyOf(yi))].slice(0, 3);
-    const good = luck === '吉' && !clashMe;
+    // 黃道吉時但時辰宜忌寫「諸事不宜」的不算吉時（一年約 150 個時段）：以前標成吉，這個時段自己的建議卻寫「重要的事避開」，
+    // 老師卡還會叫人「挑今天的吉時 11:00–12:59 辦」，和吉時表的「避開：11:00–12:59（諸事不宜）」打架
+    const good = luck === '吉' && !clashMe && !ji.includes('諸事不宜');
     let advice;
     if (ji.includes('諸事不宜')) advice = '傳統上諸事不宜，重要的事避開這個時段，適合休息、處理例行事務。';
     else if (clashMe) advice = `沖你的生肖（屬${keys.animal}），重要的事避開，日常活動照常就好。`;
@@ -233,7 +236,7 @@ export function chooseDays(activityId, { from, days = 30, bazi = null, signIndex
 
 const RETRO_TEXT = {
   Mercury: { name: '水星逆行', text: '溝通、合約、交通、3C 容易出狀況：重要文件多看一次、資料記得備份、說話多一分耐心。不是不能做事，而是要多檢查。' },
-  Venus: { name: '金星逆行', text: '感情與花錢容易反覆，舊人舊物可能回頭。大筆消費、醫美、閃婚先緩一緩。' },
+  Venus: { name: '金星逆行', text: '感情與花錢容易反覆，防舊人舊物回頭擾亂。大筆消費、醫美、閃婚先緩一緩。' },
   Mars: { name: '火星逆行', text: '行動力下降、容易急躁起衝突。新計畫先規劃、少衝動，運動注意受傷。' },
 };
 

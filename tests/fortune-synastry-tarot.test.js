@@ -32,6 +32,27 @@ test('運勢：本週從星期一開始 7 天，本月涵蓋整月', () => {
   assert.ok(f.best && f.worst);
 });
 
+// 以前 12/13（週日）看本週說「最佳日 12/8」、12 月看今年說「大事排在 8 月」：叫人排在已經過去的日子
+test('運勢：最順、宜守的日子只從今天起挑；剩不到兩天（月）可比就不講', () => {
+  const iso = (d) => `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`;
+  for (const s of [0, 4, 9]) {
+    const wed = { y: 2026, m: 12, d: 9 };
+    const w = computeFortune(s, 'week', wed);
+    assert.ok(w.best && w.worst);
+    assert.ok(iso(w.best.date) >= iso(wed) && iso(w.worst.date) >= iso(wed), `${s} ${iso(w.best.date)} ${iso(w.worst.date)}`);
+    const m = computeFortune(s, 'month', { y: 2026, m: 12, d: 20 });
+    assert.ok(m.best.date.d >= 20 && m.worst.date.d >= 20);
+    const sun = computeFortune(s, 'week', { y: 2026, m: 12, d: 13 });
+    assert.equal(sun.best, null);
+    assert.ok(!/最佳日/.test(sun.summary), sun.summary);
+    const mar = computeFortune(s, 'year', { y: 2026, m: 3, d: 1 });
+    assert.ok(mar.best.m >= 3 && mar.worst.m >= 3);
+    const dec = computeFortune(s, 'year', { y: 2026, m: 12, d: 13 });
+    assert.equal(dec.best, null);
+    assert.equal(dec.months.length, 12, '每月走勢照樣列 12 個月');
+  }
+});
+
 test('配對：對稱、同星座與三分相滿分', () => {
   const p = (s) => ({ name: s, sunSign: SIGN_INDEX[s] });
   assert.equal(scorePair(p('aries'), p('leo')).total, scorePair(p('leo'), p('aries')).total);

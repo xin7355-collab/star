@@ -4,6 +4,7 @@
 
 import { h, fill, segmented } from '../ui/dom.js';
 import { cardHead } from '../ui/icons.js';
+import { asProcess } from '../ui/fold.js';
 import { load, save } from '../ui/storage.js';
 import { DEFAULT_TZ } from '../core/tz.js';
 import { addDays, isoDate, daysInMonth, MAX_YEAR } from '../core/date.js';
@@ -171,6 +172,7 @@ export async function drawCross(p, input, opts, { ctx }) {
       X.RULES_TEXT.map((t) => h('p', { class: 'small', text: t })),
       h('p', { class: 'muted small', text: `${LIMITS[0]}；命理只是參考，重大決定還是看實際情況。` })) : null));
   paint();
-  // 三張包在一個 #cross-topics 裡：「跳到」會把裡面的三張各列一顆
-  return [head, warnCard, h('div', { id: 'cross-topics' }, topicCards)];
+  // 三張包在一個 #cross-topics 裡：「跳到」會把裡面的三張各列一顆。
+  // 外面留期間選擇和「要注意的主題」（結論）；各主題逐系統的對照是推算過程，收進命盤頁的摺疊
+  return [head, warnCard, asProcess(h('div', { id: 'cross-topics' }, topicCards))];
 }

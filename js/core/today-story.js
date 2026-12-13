@@ -1,0 +1,131 @@
+// 今日「老師說」：把今天的運勢合成一段白話，像老師當面講——先一句總結，再講今天順在哪、要小心什麼、幾點做什麼、
+// 今年的提醒、財運、開運，最後提一下接下來要留意的日子。純函式，可在 Node 測試（tests/today-story.test.js）。
+//
+// 為什麼要合（2026-12-13 使用者：「今日為何資料那麼多不能把各個合併起來後直接敘述嗎？」）：
+// 以前今日有 8 張卡（老師怎麼看、今天要注意、吉時表、偏財、幸運小物、瑪雅、近期重點），同一件事散在三張卡——
+// 「11 點到 1 點談錢最順」在吉時表、「今天做事費力」在老師卡、「財神在正東」在幸運小物，要自己拼。
+// 這裡只挑結論、用一般人聽得懂的話講；干支、十神、黃道黑道的神名這些推算過程留在「看推算過程」裡（ui/fold.js），
+// 看得到的字不用術語（scripts/copy-rules.mjs 的 JARGON，單元測試會擋）。
+//
+// 只改講法、不改判斷：好壞、時段、方位全部照原本各模組算出來的結果（dailyMaster、hourGuide、windfallDay、
+// luckyItems、focusAreas、upcoming），這裡不另外打分數。
+
+const AWAKE = (x) => x.start >= '07:00' && x.start <= '21:00';
+// 老師卡 tone 是 info 的重點，講的是提醒（凶日宜低調）還是建議（宜研究、宜找朋友）：看結論的字
+const CAUTION = /低調|防|緩|別|少/;
+
+const join = (list) => list.filter(Boolean).join('；');
+const minutes = (hm) => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5));
+const end = (t) => (t && !/[。！？]$/.test(t) ? `${t}。` : t);
+const iso = (d) => `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`;
+const addDays = (d, n) => {
+  const t = new Date(Date.UTC(d.y, d.m - 1, d.d + n));
+  return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() };
+};
+
+/** 今天順在哪、要小心什麼：老師卡的重點分兩堆，各取兩個結論和第一個做法 */
+function fromMaster(master) {
+  if (!master || !master.points) return [];
+  const pts = master.points.filter((p) => p && p.claim);
+  const bad = pts.filter((p) => p.tone === 'bad' || (p.tone === 'info' && CAUTION.test(p.claim)));
+  const good = pts.filter((p) => !bad.includes(p));
+  const para = (list, k, tone) => (list.length
+    ? { k, tone, text: `${end(join(list.slice(0, 2).map((p) => p.claim)))}${list[0].so ? end(list[0].so) : ''}` }
+    : null);
+  return [para(good, '順的地方', 'good'), para(bad, '要小心', 'bad')];
+}
+
+/** 幾點做什麼：醒著的時段裡，黃道吉時又不沖生肖的最多三段（每段配它最適合的一件事），再講要避開的時段 */
+function fromHours(hours, W) {
+  if (!hours || !hours.length) return null;
+  const best = hours.filter((x) => AWAKE(x) && x.good && x.friendly && x.friendly.length).slice(0, 3);
+  const span = (list) => list.map((x) => `${x.start}–${x.end}`).join('、');
+  const clash = hours.filter((x) => AWAKE(x) && x.clashMe);
+  const none = hours.filter((x) => AWAKE(x) && !x.clashMe && (x.ji || []).includes('諸事不宜'));
+  const parts = [];
+  // 相連又宜同一件事的時段併成一段（「15:00–18:59 宜談錢、求財」，不寫兩次）
+  const runs = [];
+  for (const x of best) {
+    const last = runs[runs.length - 1];
+    if (last && last.act === x.friendly[0] && minutes(last.end) + 1 === minutes(x.start)) last.end = x.end;
+    else runs.push({ start: x.start, end: x.end, act: x.friendly[0] });
+  }
+  if (runs.length) parts.push(runs.map((x) => `${x.start}–${x.end} 宜${x.act}`).join('；'));
+  const avoid = [clash.length ? `${span(clash)} 沖${W}的生肖` : '', none.length ? `${span(none)} 諸事不宜` : ''].filter(Boolean);
+  if (avoid.length) parts.push(`${avoid.join('；')}，重要的事避開`);
+  if (!parts.length) return null;
+  return { k: '幾點做什麼', tone: 'info', text: end(parts.join('。')) };
+}
+
+/** 今年的提醒：碰到太歲先講太歲，再講最要注意的兩個生活領域和第一個的做法（依據的神煞名稱留在推算過程） */
+function fromYear(year) {
+  if (!year || !year.areas || !year.areas.length) return null;
+  const [top, next] = year.areas;
+  const ts = year.taisui && year.taisui.length ? `犯太歲（${year.taisui.join('、')}），` : '';
+  return { k: '今年提醒', tone: 'bad', text: end(`今年${ts}最要注意${top.label}${next ? `，其次是${next.label}` : ''}：${top.advice}`) };
+}
+
+/** 財運：偏財等級的一句話，加上財神方位 */
+function fromWindfall(windfall) {
+  if (!windfall) return null;
+  const tone = /旺|小有/.test(windfall.level) ? 'good' : windfall.level === '保守為宜' ? 'bad' : 'info';
+  return { k: '財運', tone, text: `${end(windfall.advice)}${windfall.caiPosition ? `財神在${windfall.caiPosition}。` : ''}` };
+}
+
+/** 開運：幸運色、幸運數字（有生日才有，依最需要的五行）、喜神方位 */
+function fromLucky(lucky) {
+  if (!lucky) return null;
+  const bits = [
+    lucky.color ? `幸運色${lucky.color.name}` : '',
+    lucky.numbers && lucky.numbers.length ? `幸運數字 ${lucky.numbers.join('、')}` : '',
+    lucky.xi ? `談事情、見客戶往${lucky.xi}（喜神方）去` : '',
+  ].filter(Boolean);
+  return bits.length ? { k: '開運', tone: 'good', text: end(bits.join('，')) } : null;
+}
+
+/**
+ * 接下來要留意的日子：兩週內最近的一個「要注意」（沖生肖、日月食、逆行…），沒有再找兩週內的好日子（新月、生日）。
+ * 流月換月那筆的字有干支和十神（「進入辛丑月。對你是正印月」），沖生肖時另外用白話講，其他的換月不提。
+ */
+function fromUpcoming(items, today, W) {
+  if (!items || !items.length || !today) return null;
+  const from = iso(today);
+  const soon = iso(addDays(today, 14));
+  const later = items.filter((x) => {
+    const d = iso(x.date);
+    return d <= soon && (d > from || (x.kind === 'retro' && x.end && iso(x.end) >= from));
+  });
+  const pick = later.find((x) => x.level === 'warn') || later.find((x) => x.level === 'good' && x.kind !== 'month');
+  if (!pick) return null;
+  const [title, when] = String(pick.title).split('・');
+  const month = pick.kind === 'month';
+  const name = month ? title.replace('換流月', '換月') : title;
+  const text = month ? `這個月沖${W}的生肖，變動多，凡事多留彈性。` : pick.text;
+  // 「12/16（三）沖生肖日」：日期後面是括號就直接接，「12/1–12/20 水星逆行中」這種才空一格
+  const head = when ? `${when}${/）$/.test(when) ? '' : ' '}` : '';
+  return { k: '接下來', tone: pick.level === 'warn' ? 'bad' : 'good', text: end(`${head}${name}：${text}`) };
+}
+
+/**
+ * @param {{daily:{level:string, advice:string}, master?:object|null, hours?:object[], windfall?:object|null, lucky?:object|null,
+ *   year?:{areas:object[], taisui?:string[]}|null, items?:object[], today?:{y:number,m:number,d:number}|null, name?:string}} o
+ *   master：dailyMaster（有生日才有）；hours：hourGuide；year：今年的 focusAreas 和 taisuiOf；items：upcoming
+ * @returns {{lead:string, paras:{k:string, tone:string, text:string}[]}}
+ */
+export function todayStory({ daily, master = null, hours = [], windfall = null, lucky = null, year = null, items = [], today = null, name = '你' }) {
+  const W = name && name !== '你' ? name : '你';
+  const paras = [
+    ...fromMaster(master),
+    fromHours(hours, W),
+    fromYear(year),
+    fromWindfall(windfall),
+    fromLucky(lucky),
+    fromUpcoming(items, today, W),
+  ].filter((p) => p && p.text);
+  return { lead: master && master.verdict ? master.verdict : daily.advice, paras };
+}
+
+/** 朗讀稿用：「順的地方：…。要小心：…。」（小標也唸出來，聽的人才知道現在講到哪一段） */
+export function storyText(story) {
+  return [story.lead, ...story.paras.map((p) => `${p.k}：${p.text}`)].filter(Boolean).join('');
+}

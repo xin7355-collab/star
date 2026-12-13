@@ -1,9 +1,12 @@
-// 「今日」：打開 App 第一眼看到的個人儀表板：今日綜合指數、今天要注意什麼、幾點適合做什麼（吉時表）、
-// 偏財指數與今日幸運號碼、幸運色與方位、今天的瑪雅印記、近期重點。全部在手機上計算，不送出任何資料。
-// 用到農曆與八字的模組比較大，畫面先顯示骨架，模組載入完再補上內容。
+// 「今日」：打開 App 第一眼看到的個人運勢。2026-12-13 起一張卡講完：今日指數＋「老師說今天」一段白話
+// （順的地方、要小心、幾點做什麼、今年提醒、財運、開運、接下來，由 core/today-story.js 合成）；
+// 老師卡、今天要注意、吉時表、偏財與幸運號碼、幸運小物、瑪雅印記、近期重點收進「看推算過程」（ui/fold.js），要看再打開。
+// 使用者：「今日為何資料那麼多不能把各個合併起來後直接敘述嗎？」「平時我要的是老師說的結果」。
+// 全部在手機上計算，不送出任何資料。用到農曆與八字的模組比較大，畫面先顯示骨架，模組載入完再補上內容。
 
 import { h, clear, fill } from '../ui/dom.js';
-import { jumpNav } from '../ui/jump-nav.js';
+import { processFold } from '../ui/fold.js';
+import { storyBody } from '../ui/story.js';
 import { load, save } from '../ui/storage.js';
 import { cardHead } from '../ui/icons.js';
 import { reveal, ringTo, countUp, playWhenVisible } from '../ui/motion.js';
@@ -31,6 +34,7 @@ function loadModules() {
     import('../core/master-texts.js'),
     import('../core/warnings.js'),
     import('../core/warning-focus.js'),
+    import('../core/today-story.js'),
   ]);
 }
 
@@ -57,7 +61,7 @@ export function mountToday(root, ctx) {
       return;
     }
     if (my !== token) return;
-    const [{ buildBazi, liunian, liChunYear }, T, W, D, CAL, NUM, MK, MT, MG, MS, WR, WF] = mods;
+    const [{ buildBazi, liunian, liChunYear }, T, W, D, CAL, NUM, MK, MT, MG, MS, WR, WF, TS] = mods;
     const person = ctx.getActive();
     const natal = ctx.getNatal();
     const input = person ? ctx.inputOf(person) : null;
@@ -86,44 +90,45 @@ export function mountToday(root, ctx) {
     };
     // 今年最要注意哪方面（2026-12-08 使用者要「說詞確定一點」）：以立春換年、和人生時間軸同一份預警
     // （yearWarnings → focusAreas），兩邊不會一個說要注意意外、另一個沒提；碰到太歲先講太歲（focusLine 說明）
+    let year = null;
     if (bazi) {
       const [ln] = liunian(bazi, [liChunYear(today)]);
       const ws = ln ? WR.yearWarnings(bazi, ln) : null;
-      data.yearLine = ws ? WF.focusLine(WF.focusAreas(ws), ln.ganzhi, { taisui: WF.taisuiOf(ws) }) : null;
+      if (ws) {
+        year = { areas: WF.focusAreas(ws), taisui: WF.taisuiOf(ws) };
+        data.yearLine = WF.focusLine(year.areas, ln.ganzhi, { taisui: year.taisui });
+      }
     }
     data.hourLines = T.hourSummary(data.hours);
     data.attention = T.attentionSummary(data.items, today);
-    // 朗讀稿要的資料（按下朗讀時才組，畫面上看到什麼就唸什麼）
-    const dayKin = MK.kinOf(today, ctx.getSettings().mayaCount);
+    // 老師卡和「老師說今天」用同一份 dailyMaster：白話段落裡的結論就是老師卡的結論，打開推算過程不會看到兩種說法
+    const name = person && !person.self ? person.name : '你';
+    data.master = person && bazi ? MS.dailyMaster(data.daily, { name, lucky: data.lucky, hours: data.hours, dayGz: alm.ganzhi.day }) : null;
+    data.story = TS.todayStory({ daily: data.daily, master: data.master, hours: data.hours, windfall: data.windfall, lucky: data.lucky, year, items: data.items, today, name });
+    // 朗讀稿：畫面上攤開的就是分數和「老師說今天」，唸的也是這些（按下朗讀時才組）
     data.speechInput = () => ({
       title: person ? heroTitle(person) : '今天',
       dateLine: dateLine(data),
       score: data.daily.score,
       level: data.daily.level,
-      advice: data.daily.advice,
-      attention: attentionLines(data),
-      hours: data.hourLines.filter((l) => l.startsWith('好')),
-      lucky: { color: data.lucky.color ? data.lucky.color.name : '', numbers: data.lucky.numbers ? data.lucky.numbers.join('、') : '', cai: data.lucky.cai },
-      maya: dayKin ? { title: MK.kinInfo(dayKin).title, q: MT.TONE_TEXT[MK.toneOf(dayKin)].q } : null,
+      story: TS.storyText(data.story),
     });
-    const cards = [
-      person ? heroCard(data) : welcomeCard(data),
+    const detail = [
       // 老師怎麼看今天：有生日才有（八字流日、沖、忌神）；只有星座時分數的原因太少，講不出化解
-      person && bazi ? masterOfDay(data, MS) : null,
-      attentionCard(data, T),
+      data.master ? masterOfDay(data) : null,
+      attentionCard(data),
       hoursCard(data),
       luckCard(data, W),
       luckyCard(data),
       mayaCard(data, MK, MT, MG),
       upcomingCard(data),
-    ].filter(Boolean);
-    // 今日要滑 8 屏：分數卡下面列「跳到」（分數卡本身不列）
-    const jump = jumpNav(cards.slice(1));
-    fill(root, ...reveal([cards[0], jump, ...cards.slice(1)].filter(Boolean)));
+    ];
+    const fold = processFold(detail, { key: 'today', label: person ? '看推算過程' : '看今天的吉時與提醒' });
+    fill(root, ...reveal([person ? heroCard(data) : welcomeCard(data), fold].filter(Boolean)));
   }
 
-  function masterOfDay(data, MS) {
-    const m = MS.dailyMaster(data.daily, { name: data.person.self ? '你' : data.person.name, lucky: data.lucky, hours: data.hours, dayGz: data.alm.ganzhi.day });
+  function masterOfDay(data) {
+    const m = data.master;
     return masterCard({
       title: '老師怎麼看今天',
       sub: '今天哪裡順、哪裡卡，卡的地方怎麼化解',
@@ -140,7 +145,8 @@ export function mountToday(root, ctx) {
 
   function dateLine({ today, alm }) {
     const wd = WEEKDAYS[new Date(Date.UTC(today.y, today.m - 1, today.d)).getUTCDay()];
-    return `${today.m}/${today.d}（${wd}）・${alm.lunarText}・${alm.ganzhi.day}日`;
+    // 日柱干支（甲子日）是推算用的，放在老師卡的「為什麼」裡，日期這行只寫一般人看得懂的國曆、農曆
+    return `${today.m}/${today.d}（${wd}）・${alm.lunarText}`;
   }
 
   function heroCard(data) {
@@ -154,7 +160,8 @@ export function mountToday(root, ctx) {
       { class: 'card feature', id: 'today-hero' },
       h('div', { class: 'kicker', text: 'TODAY ・ 今日運勢' }),
       h('p', { class: 'muted small', text: dateLine(data) }),
-      h('div', { class: 'score-hero' }, ring, h('div', {}, h('h2', { text: heroTitle(person) }), sign ? h('p', { class: 'muted small', text: `${sign.glyph} ${sign.name}` }) : null, h('p', { class: 'summary', text: daily.advice }))),
+      h('div', { class: 'score-hero' }, ring, h('div', {}, h('h2', { text: heroTitle(person) }), sign ? h('p', { class: 'muted small', text: `${sign.glyph} ${sign.name}` }) : null)),
+      storyBody({ label: '老師說今天', ...data.story }),
       speakButton(data),
       h(
         'details',
@@ -195,7 +202,7 @@ export function mountToday(root, ctx) {
     return '晚安';
   }
 
-  // 朗讀：用手機內建語音唸今天的重點（指數、要注意的、好時辰、幸運色、今天的瑪雅印記）
+  // 朗讀：用手機內建語音唸今天的重點（指數和「老師說今天」那一段）
   function speakButton(data) {
     if (!canSpeak()) return null;
     const btn = h('button', { type: 'button', class: 'btn small ghost', 'aria-pressed': 'false', text: '朗讀今天的重點' });

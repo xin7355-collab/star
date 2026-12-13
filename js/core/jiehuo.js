@@ -97,11 +97,16 @@ export function liuyaoVerdict(ly) {
   return { tone: ly.tone, level: LIUYAO_LEVEL[ly.tone], title: `六爻用神${ly.yong.qin}${ly.yong.level}` };
 }
 
-/** 把卦象結論（梅花總斷或六爻用神）和今年的整體運勢合成一句白話結論；卦凶運好、卦好運弱時講清楚是哪一邊在撐 */
+/**
+ * 把卦象結論（梅花總斷或六爻用神）和今年的整體運勢合成一句白話結論；卦凶運好、卦好運弱時講清楚是哪一邊在撐。
+ * 「今年的運勢也幫你」只在今年真的是好運時講：沒填生日（不知道今年運勢，畫面傳 'mid'）或今年平平時，
+ * 以前吉卦也會說「今年的運勢也幫你」，等於替不知道的事下斷語（2026-12-13 做老師解卦時發現，這句現在是解卦的第一句）。
+ */
 export function overall(v, yearTone = 'mid') {
   const both = TONE_RANK[v.tone] + (yearTone === 'good' ? 2 : yearTone === 'hard' ? 0 : 1);
   if (both >= 3) {
-    return { tone: 'good', text: v.tone === 'good' ? `卦象${v.level}、今年的運勢也幫你：放心往前，把握接下來幾週。` : `卦象${v.level}、今年的運勢也幫你：前段會卡一下，撐過去就順。` };
+    const lead = yearTone === 'good' ? `卦象${v.level}、今年的運勢也幫你` : `卦象${v.level}`;
+    return { tone: 'good', text: `${lead}：${v.tone === 'good' ? '放心往前，把握接下來幾週。' : '前段會卡一下，撐過去就順。'}` };
   }
   if (both === 2) {
     const lead = { care: `卦象${v.level}，好在今年的運勢撐得住`, good: `卦象${v.level}，但今年整體運勢偏弱`, mid: `卦象${v.level}` }[v.tone];

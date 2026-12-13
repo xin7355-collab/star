@@ -20,8 +20,8 @@ export function hourTimeline(hours, { markNow = false } = {}) {
   const detail = h('div', { class: 'hour-detail', 'aria-live': 'polite' });
   const buttons = hours.map((x, i) => h('button', {
     type: 'button',
-    class: `hour ${x.clashMe ? 'clash' : x.luck === '吉' ? 'good' : 'bad'}${i === nowIdx ? ' now' : ''}`,
-    'aria-label': `${x.start} 到 ${x.end}，${x.tianShen}，${x.clashMe ? '沖你的生肖' : x.luck}`,
+    class: `hour ${x.clashMe ? 'clash' : x.good ? 'good' : 'bad'}${i === nowIdx ? ' now' : ''}`,
+    'aria-label': `${x.start} 到 ${x.end}，${x.tianShen}，${x.clashMe ? '沖你的生肖' : x.good ? '吉' : x.luck === '吉' ? '諸事不宜' : x.luck}`,
     'aria-pressed': 'false',
     onclick: () => show(i),
   }, h('span', { text: x.start.slice(0, 2) })));
@@ -30,7 +30,7 @@ export function hourTimeline(hours, { markNow = false } = {}) {
     const x = hours[i];
     buttons.forEach((b, j) => b.setAttribute('aria-pressed', j === i ? 'true' : 'false'));
     fill(detail, 
-      h('h3', {}, h('span', { text: `${x.start}–${x.end}・${x.ganzhi}時・${x.tianShen}` }), ' ', h('span', { class: `badge ${x.good ? 'good' : 'danger'}`, text: x.clashMe ? '沖你' : x.luck === '吉' ? '吉' : '凶' })),
+      h('h3', {}, h('span', { text: `${x.start}–${x.end}・${x.ganzhi}時・${x.tianShen}` }), ' ', h('span', { class: `badge ${x.good ? 'good' : 'danger'}`, text: x.clashMe ? '沖你' : x.good ? '吉' : x.luck === '吉' ? '諸事不宜' : '凶' })),
       h('p', { text: x.advice }),
       x.yi.length ? h('p', { class: 'muted small', text: `傳統宜：${x.yi.join('、')}${x.ji.length ? `；忌：${x.ji.join('、')}` : ''}` }) : null,
     );

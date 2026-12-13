@@ -9,6 +9,7 @@ import { test, expect, devices } from '@playwright/test';
 import { crc32 } from '../../js/core/zip.js';
 import { QUESTIONS, scoreQuiz, itemsOf } from '../../js/core/quiz.js';
 import { FEATURES } from '../../js/core/find-index.js';
+import { speakable } from '../../js/core/speech.js';
 
 const SERVE = fileURLToPath(new URL('../../scripts/serve.mjs', import.meta.url));
 
@@ -39,6 +40,17 @@ const palmCard = (page, title) => page.locator('#view-destiny section.card').fil
 async function oracle(page, label) {
   await tab(page, 'oracle');
   await page.locator('#view-oracle .seg label', { hasText: label }).click();
+}
+/**
+ * 打開某一頁的「看推算過程」摺疊（id「fold-key」）。平常只給老師說的結果，排盤、分數依據、吉時表這些收在裡面，
+ * 要測裡面的卡先打開。這次打開 App 期間會記住開關（整頁重畫後還是開的），所以已經開了就不再按（再按會收起來）。
+ */
+async function openFold(page, key) {
+  const fold = page.locator(`#fold-${key}`);
+  await expect(fold).toHaveCount(1);
+  if (!(await fold.evaluate((d) => d.open))) await fold.locator(':scope > summary').click();
+  await expect(fold).toHaveAttribute('open', '');
+  return fold;
 }
 /**
  * 等分頁畫完：看得到的地方沒有載入圈、骨架、「載入中／排盤中／起卦中…」這類進行中的字，至少有一張卡，畫面連續 300ms 沒有變動。
@@ -125,25 +137,37 @@ test('第一次使用：輸入生日 → 星盤、農曆生日、今日運勢、
 
   await tab(page, 'fortune');
   const fv = page.locator('#view-fortune');
-  await expect(fv.locator('.sign-btn.selected')).toContainText('獅子');
-  await expect(fv.locator('.chip-row.yi .chip').first()).toBeVisible();
+  // 星座是一個下拉（以前 12 顆按鈕佔掉第一屏三分之一），預設選查看的人的星座
+  await expect(fv.locator('#fortune-sign option:checked')).toContainText('獅子');
+  // 一打開先看到老師說這段期間，分數明細收在推算過程
+  await expect(fv.locator('#fortune-hero .story-lead')).not.toBeEmpty();
+  await expect(fv.locator('#fold-fortune')).not.toHaveAttribute('open', '');
   await page.locator('.period-bar label', { hasText: '今年' }).click();
-  await expect(fv.locator('ol.days li').first()).toBeVisible();
-  await expect(fv.locator('.card').first().locator('ol.days li')).toHaveCount(12);
+  const proc = await openFold(page, 'fortune');
+  await expect(proc.locator('#fortune-scores ol.days li').first()).toBeVisible();
+  await expect(proc.locator('#fortune-scores ol.days li')).toHaveCount(12);
+  const tools = await openFold(page, 'fortune-tools');
+  await expect(tools.locator('.chip-row.yi .chip').first()).toBeVisible();
 });
 
 test('時運：期間列貼在分頁列正上方（不會浮在內容中間）；往下捲收起、往上捲再出現', async ({ page }) => {
   await seed(page);
   await page.goto('/');
   await tab(page, 'fortune');
-  await expect(page.locator('#view-fortune .chip-row.yi .chip').first()).toBeVisible();
-  const bar = page.locator('.period-bar');
-  await expect(bar).toBeVisible();
+  await expect(page.locator('#fortune-hero .story-lead')).toBeVisible();
   // 捲動後等兩格畫面，讓捲動事件處理完（連續捲兩次在同一格裡只看得到最後的位置）
   const scrollTo = async (y) => {
     await page.evaluate((top) => window.scrollTo(0, top === 'end' ? document.documentElement.scrollHeight : top), y);
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   };
+  // 推算過程和工具都打開，頁面才夠長、捲得動（平常收起來只剩老師說）
+  await openFold(page, 'fortune');
+  await openFold(page, 'fortune-tools');
+  // 按摺疊前 Playwright 會先把它捲進畫面，捲到哪裡 Chromium 和 WebKit 不一樣（12/13 WebKit 停在中間、期間列照設計收起），
+  // 先回到頂端再開始量，兩邊都從「期間列出現」這個狀態起算
+  await scrollTo(0);
+  const bar = page.locator('.period-bar');
+  await expect(bar).toBeVisible();
   // 捲到底：期間列下緣接在分頁列上緣。iPhone Safari 曾把它定位在「時運」內容的底部，浮在畫面中間擋住字
   await scrollTo('end');
   await expect(bar).toBeVisible();
@@ -275,6 +299,8 @@ test('瑪雅合盤：每一對都有主要關係；老師解盤指名道姓（�
   await master.getByRole('button', { name: '配對', exact: true }).click();
   await expect(page.locator('#view-oracle')).toBeVisible();
   await tab(page, 'destiny');
+  // 瑪雅密碼（另一套算法）收在「看印記、神諭和瑪雅密碼」裡
+  await openFold(page, 'maya');
   await dv.locator('details.maya-code > summary').click();
   await expect(dv.getByRole('combobox', { name: '和誰合盤', exact: true })).toHaveValue(MOM.id);
   await expect(dv.getByText(/合盤是把兩個人的 A～E 並排/)).toBeVisible();
@@ -310,6 +336,7 @@ test('派別切換：合盤有算法對照（哪一種會被講成不合）；�
   const settings = await page.evaluate(() => JSON.parse(localStorage.getItem('star.v1.settings')));
   expect(settings).toMatchObject({ mayaCount: 'traditional', ziweiSchool: 'zhongzhou', ziweiYear: 'exact' });
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('ziwei');
+  await openFold(page, 'ziwei');
   await expect(dv.locator('.ziwei-grid')).toBeVisible();
   // 今日的瑪雅印記也用傳統曆：2026-11-27 是 KIN 49 行星紅月（13 月亮曆是 KIN 93）
   await tab(page, 'today');
@@ -377,6 +404,8 @@ test('今日：綜合指數有依據、吉時表可點、偏財與幸運號碼�
   await today.locator('summary', { hasText: '這個分數怎麼來的' }).click();
   await expect(today.locator('#today-hero .sys', { hasText: '八字' })).toBeVisible();
   await expect(today.locator('#today-hero .sys', { hasText: '農民曆' })).toBeVisible();
+  // 吉時表、偏財收在「看推算過程」：老師說今天已經講了幾點做什麼，要看每個時辰再打開
+  await openFold(page, 'today');
   // 吉時表：點 11 點那格（2026-11-24 是白虎、諸事不宜，但測試日期不固定，只檢查有說明）
   await today.locator('.hour').nth(6).click();
   await expect(today.locator('.hour').nth(6)).toHaveAttribute('aria-pressed', 'true');
@@ -396,6 +425,8 @@ test('時運：近期提醒與擇日（換活動、點日期看理由）', async
   await page.goto('/');
   await tab(page, 'fortune');
   const fv = page.locator('#view-fortune');
+  // 近期提醒、擇日、農民曆收成一個工具摺疊（不跟著期間變），要用再打開
+  await openFold(page, 'fortune-tools');
   await expect(fv.locator('#reminders ol.timeline li').first()).toBeVisible();
   await expect(fv.locator('#reminders .tl-basis').first()).toContainText('依據');
   const choose = fv.locator('#choose-day');
@@ -414,6 +445,8 @@ test('時運：我的行運（天上的行星對本命盤的角度）影響大�
   await page.goto('/');
   await tab(page, 'fortune');
   const tr = page.locator('#my-transits');
+  // 行運清單是推算過程（老師說已經把影響大的講進去了），打開摺疊再看
+  await openFold(page, 'fortune');
   await expect(tr.locator('h2')).toHaveText('你的行運');
   await expect(tr).toContainText('今日有 11 個相位：順的 7 個、要小心的 4 個，影響大的排前面。');
   const items = tr.locator('ul.transit-list > li');
@@ -452,6 +485,8 @@ test('時運：今年加太陽回歸盤（回歸時刻、這一年的起訖、�
   await page.evaluate(() => window.scrollTo(0, 0));
   await frames(page);
   await page.locator('.period-bar label', { hasText: '今年' }).click();
+  // 回歸盤在推算過程裡
+  await openFold(page, 'fortune');
   const sr = page.locator('#solar-return');
   await expect(sr.locator('h2')).toHaveText('你的太陽回歸盤');
   await expect(sr.getByRole('radio', { name: '這一次' })).toBeChecked();
@@ -490,6 +525,8 @@ test('時運：今年加太陽回歸盤（回歸時刻、這一年的起訖、�
   // 重開還記得紐約；改回出生地就從手機拿掉
   await page.reload();
   await tab(page, 'fortune');
+  // 重開 App 摺疊回到收起（只記這次打開期間的開關）
+  await openFold(page, 'fortune');
   await expect(page.locator('#sr-place')).toHaveValue('newyork');
   await page.locator('#sr-place').selectOption('');
   await expect(page.locator('#solar-return .sr-moment')).toHaveText('回歸時刻：2026/8/14 23:13（臺北市當地時間）');
@@ -506,6 +543,8 @@ test('紫微流月流日：預設看這個流月（四化、逐日要小心和�
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('ziwei');
+  // 流月流日是推算過程：收在「看推算過程」裡，先打開
+  await openFold(page, 'ziwei');
   const card = dv.locator('#ziwei-flow');
   const seg = card.getByRole('radiogroup', { name: '看哪一段' });
   await expect(seg.getByRole('radio', { name: '這個流月' })).toBeChecked();
@@ -545,6 +584,9 @@ test('紫微流月流日：預設看這個流月（四化、逐日要小心和�
   await page.reload();
   await tab(page, 'destiny');
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('ziwei');
+  // 摺疊開關只記在這次打開 App 期間：重載後又是收起來的（先看老師的結論），選的期間則記住
+  await expect(page.locator('#fold-ziwei')).not.toHaveAttribute('open', '');
+  await openFold(page, 'ziwei');
   await expect(card.getByRole('radiogroup', { name: '看哪一段' }).getByRole('radio', { name: '今年' })).toBeChecked();
   await expect(rows).toHaveCount(12);
 });
@@ -595,6 +637,8 @@ test('交叉分析：同一段時間各系統並列（一天、一個月、一�
   await expect(overall.locator('.badge')).toHaveText('觀點不同');
   await expect(overall.locator('.cross-conclusion')).toHaveText('看法不同：八字說這段時間的狀態比較順，占星提醒這段時間要保守一點。兩邊的依據都列在下面，不合成一個結論。');
   await expect(overall.locator('.cross-advice li')).toHaveText([/^順的那一邊：/, /^要小心的那一邊：/]);
+  // 各主題每個系統怎麼說收在摺疊裡（外面是期間、提醒）
+  await openFold(page, 'cross');
   await overall.locator('.cross-detail > summary').click();
   await expect(overall.locator('.cross-detail > .cross-view .hour-head b')).toHaveText(['八字', '紫微', '占星', '生命靈數', '瑪雅曆']);
   await expect(overall.locator('.cross-detail > .cross-view').first().locator('.ly-level')).toHaveText('順');
@@ -674,6 +718,9 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   // 七個面向固定順序：第一個是個性、最後一個是今年（「個性」兩字也會出現在健康的內文裡，不用文字找）
   await expect(dv.locator('details.area').first()).toContainText('銀河印記 KIN 109「超頻紅月」');
   await expect(dv.locator('details.area').last()).toContainText(/流年印記是 KIN \d+「/);
+  // 七個面向的原文是老師解盤的依據：收在「看各系統的原文和說中與不像」
+  await expect(page.locator('#fold-reading > summary .pf-label')).toHaveText('看各系統的原文和說中與不像');
+  await openFold(page, 'reading');
   await dv.locator('details.area summary', { hasText: '財運' }).click();
   await expect(dv.locator('details.area[open] .sys', { hasText: '紫微' }).first()).toBeVisible();
   const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
@@ -681,7 +728,8 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(dv.locator('table.pillars tr.big').first()).toContainText('庚甲壬癸');
   // 八字的老師怎麼看是讀盤：日主像什麼、喜用是哪一種十神（白話）、十神最多的是幫手還是負擔、格局
   const bzm = dv.locator('section.master');
-  await expect(bzm.locator('.master-verdict')).toContainText('你是身強的壬水，最需要「火」——資源、金錢和實際成果');
+  // 身強、身弱是術語：看得到的斷語講成「能量足」，為什麼是身強寫在第 1 點的原因裡
+  await expect(bzm.locator('.master-verdict')).toContainText('你是壬水、能量足，最需要「火」——資源、金錢和實際成果');
   // 原因逐點寫在結論底下：為什麼是身強、為什麼最需要火、格局怎麼來的
   await bzm.locator('details.master-full > summary').click();
   await expect(bzm.locator('ol.points > li', { hasText: '最需要「火」' })).toContainText('火對日主水來說是「財」');
@@ -691,6 +739,7 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(dv.locator('.geju-head h3')).toContainText('格局：偏印格');
   await expect(dv.locator('.seal')).toHaveText('偏印格');
   await tool.selectOption('liunian');
+  await openFold(page, 'liunian');
   await expect(dv.getByText(/犯太歲/).first()).toBeVisible();
   // 人生時間軸：10 年、先講哪幾年要注意，點開一年看可能遇到的事；接下來 12 個月（節氣換月）
   const life = dv.locator('section.card.feature', { hasText: '的人生時間軸' });
@@ -706,6 +755,7 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(life.locator('details.ly').first().locator('.sys', { hasText: '生命靈數' })).toBeVisible();
   await expect(dv.locator('ol.months > li')).toHaveCount(12);
   await tool.selectOption('ziwei');
+  await openFold(page, 'ziwei');
   await expect(dv.locator('.ziwei-grid .palace')).toHaveCount(12);
   // 紫微重點：命宮、身宮、生年四化（庚年：太陽祿、武曲權、太陰科、天同忌）；大限另外一張，只有一步是「現在」
   const zs = dv.locator('section.card.feature', { hasText: '的紫微重點' });
@@ -744,7 +794,8 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   // 重點逐點講：誰幫你、你缺什麼，原因（哪個位置的哪個印記）就寫在那一點底下
   await expect(sm.locator('ol.points > li', { hasText: '最好的幫手是擅長「忠誠與陪伴」的人' })).toContainText('支持位「超頻白狗」');
   await expect(sm.locator('ol.points > li', { hasText: '最大的功課是「推動改變」' })).toContainText('挑戰位「超頻藍風暴」');
-  // 瑪雅密碼的老師解盤在摺疊裡（另一套算法，不和 KIN 混在一起看）
+  // 瑪雅密碼的老師解盤在摺疊裡（另一套算法，不和 KIN 混在一起看）；印記、神諭、卓爾金曆收在「看印記、神諭和瑪雅密碼」
+  await openFold(page, 'maya');
   await dv.locator('details.maya-code > summary').click();
   const cm = page.locator('#maya-code-master');
   await expect(cm.locator('ol.points > li', { hasText: '外表和內心一致' })).toContainText('都是「承擔」');
@@ -771,6 +822,7 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(nm.locator('details.remedy summary', { hasText: '主命數 6 的功課' })).toHaveCount(0);
   // 圓環只放主命數（整串放進去在 iPhone 會超出圓環），加總過程寫在旁邊
   await expect(dv.locator('.score-ring b')).toHaveText('6');
+  await openFold(page, 'numerology');
   await expect(dv.getByText('生日數字加總：33／6')).toBeVisible();
   // 1990-08-15：只有事業線（1-5-9），空缺 2、3、4、6、7；另一派圈進天賦數 3、3 與生命數 6 會多出智慧線
   await expect(dv.locator('.nine-lines line')).toHaveCount(1);
@@ -798,6 +850,8 @@ test('擇日排除歲破月破、農民曆吉神與胎神、八字記號、流�
   await tab(page, 'fortune');
   const fv = page.locator('#view-fortune');
   const choose = fv.locator('#choose-day');
+  // 擇日、農民曆收在「擇日、農民曆與近期提醒」
+  await openFold(page, 'fortune-tools');
   await choose.getByRole('combobox', { name: '想做的事' }).selectOption('move');
   await expect(choose.getByText(/30 天裡有 \d+ 天是歲破、月破或四離四絕日/)).toBeVisible();
   await fv.locator('summary', { hasText: '吉神凶煞、胎神' }).click();
@@ -808,14 +862,17 @@ test('擇日排除歲破月破、農民曆吉神與胎神、八字記號、流�
   const dv = page.locator('#view-destiny');
   const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
   await tool.selectOption('bazi');
+  await openFold(page, 'bazi');
   await expect(dv.locator('table.pillars th', { hasText: '十二長生' })).toBeVisible();
   await expect(dv.getByRole('heading', { name: /^喜用神：/ })).toBeVisible();
   // 壬子日柱的旬空是寅卯，時柱癸卯落空
   await expect(dv.getByText(/空亡（日柱旬空）：寅卯，落在時柱/)).toBeVisible();
   await tool.selectOption('liunian');
+  await openFold(page, 'liunian');
   await expect(dv.locator('.ln-head').first()).toContainText('2026（36 歲）丙午');
   await expect(dv.locator('.ln-head').first().locator('.badge.danger', { hasText: '天剋地沖' })).toBeVisible();
   await tool.selectOption('fengshui');
+  await openFold(page, 'fengshui');
   await expect(dv.locator('.luoshu .ls-month')).toHaveCount(9);
   await expect(dv.getByText(/小字是這個月（11\/7–12\/6）的星/)).toBeVisible();
   // 羅盤標出八宅吉凶（坎卦：生氣東南、絕命西南），九宮格疊上飛星路線
@@ -835,6 +892,7 @@ test('擇日排除歲破月破、農民曆吉神與胎神、八字記號、流�
   await expect(page.locator('#view-destiny #bazi-shensha .card-head .sub')).toHaveText('你的盤上有：天乙貴人、羊刃、飛刃、桃花、驛馬、災煞');
   await expect(page.locator('#view-destiny svg.wx-wheel')).toHaveAttribute('aria-label', /日主水.*喜用火、木/);
   await page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' }).selectOption('liunian');
+  await openFold(page, 'liunian'); // 重載過：摺疊又收起來了
   await expect(page.locator('#view-destiny .ln-head').first().locator('.badge', { hasText: '干喜・支喜' })).toBeVisible();
   // 近期提醒：滿月寫出落在哪一座
   await tab(page, 'fortune');
@@ -848,6 +906,8 @@ test('八字補強：調候（《窮通寶鑑》）和扶抑法的喜用並列�
   const dv = page.locator('#view-destiny');
   const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
   await tool.selectOption('bazi');
+  // 喜用神、調候、神煞是推算過程，收在「看推算過程」裡
+  await openFold(page, 'bazi');
   // 我（庚午 甲申 壬子 癸卯）：七月壬水先戊後丁，都藏在地支；戊土在扶抑法不算喜也不算忌
   await expect(dv.getByRole('heading', { name: '調候用神：戊土、丁火（《窮通寶鑑》）' })).toBeVisible();
   await expect(dv.getByText('七月（申月）生的壬水：先用戊土，其次丁火。')).toBeVisible();
@@ -864,6 +924,8 @@ test('八字補強：調候（《窮通寶鑑》）和扶抑法的喜用並列�
   await expect(dv.getByText(/調候先用的戊土，也是扶抑法取的喜用神：兩種方法看法一致/)).toBeVisible();
   // 開運佈置照扶抑法，只附一句調候對照
   await tool.selectOption('fengshui');
+  // 喜用五行怎麼算出來的收在佈置重點卡的小摺疊裡（結論的擺設照樣攤開）
+  await dv.locator('details.more > summary', { hasText: /^「.」怎麼算出來的$/ }).click();
   await expect(dv.getByText(/調候法（看出生季節的寒暖，《窮通寶鑑》）先用戊土，和這裡的喜用一致。/)).toBeVisible();
 });
 
@@ -904,12 +966,15 @@ test('多胞胎：第 2 個出生時紫微借兄弟宮，解讀說明哪裡一�
   await page.goto('/');
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
+  // 多胞胎怎麼看是綜合解讀的依據，收在摺疊裡
+  await openFold(page, 'reading');
   await expect(dv.getByRole('heading', { name: '多胞胎怎麼看' })).toBeVisible();
   await expect(dv.getByText(/上升星座平均每 2 小時換一個/)).toBeVisible();
   // 填了出生順序就要自動把出生時分加進瑪雅曆（否則兩個雙胞胎的瑪雅結果一模一樣）；各系統原文收在「各系統怎麼說」
   await dv.locator('details.area > summary', { hasText: '個性' }).click();
   await expect(dv.getByText(/已把出生時分加進計算/)).toBeVisible();
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('ziwei');
+  await openFold(page, 'ziwei');
   await expect(dv.getByText(/多胞胎第 2 個出生/)).toBeVisible();
   await dv.locator('.palace', { hasText: '命宮' }).click();
   await expect(dv.locator('.palace-detail h3')).toContainText('原本的兄弟');
@@ -1839,7 +1904,7 @@ test.describe('動畫開啟時', () => {
     expect(await page.evaluate(() => window.__motion.asks.length)).toBe(asked);
   });
 
-  test('解惑梅花（三個數字）：算式寫出怎麼除；數字依下卦、上卦、動爻飛進本卦；本卦等數字到了才畫、箭頭出來才畫變卦、動爻翻完卦象卡才亮一圈；念一次結論；六爻表捲到才由初爻往上亮', async ({ page }) => {
+  test('解惑梅花（三個數字）：老師解卦的卦象一起卦就畫（本卦由初爻往上、箭頭出來才畫變卦、動爻翻完才亮一圈）；念一次結論；算式收在推算過程，打開才寫出怎麼除、數字依下卦、上卦、動爻飛進本卦；六爻表捲到才由初爻往上亮', async ({ page }) => {
     await seed(page);
     await recordAnimate(page);
     await recordSpoken(page);
@@ -1851,11 +1916,11 @@ test.describe('動畫開啟時', () => {
     // 16 除 8 整除取 8＝坤（上卦）、27 除 8 餘 3＝離（下卦）、12 除 6 整除取 6＝上爻動：地火明夷變山火賁
     for (const [i, n] of ['16', '27', '12'].entries()) await jv.getByRole('spinbutton', { name: `第 ${i + 1} 個數字` }).fill(n);
     await jv.getByRole('button', { name: '起卦' }).click();
-    const card = jv.locator('section.card').filter({ has: page.locator('.hexa-row') });
+    const card = jv.locator('#jh-story');
     await expect(card.locator('.card-head h2')).toContainText('地火明夷 → 山火賁');
     expect(await page.locator('link[rel="stylesheet"][href*="jiehuo.css"]').count()).toBe(1);
-    // 順序寫在 css/jiehuo.css：本卦 1 秒開始由初爻往上畫、1.9 秒箭頭、2.1 秒變卦、2.65 秒上爻開始翻
-    const delays = await card.evaluate((el) => {
+    // 順序寫在 css/jiehuo.css。老師解卦沒有算式要等：本卦一出來就由初爻往上畫、0.9 秒箭頭、1.1 秒變卦、1.65 秒上爻開始翻
+    const delaysOf = (el) => {
       const d = (node, name) => Math.round(node.getAnimations().find((a) => a.animationName === name)?.effect.getTiming().delay ?? -1);
       const rows = (box) => [...el.querySelectorAll(`${box} .hexa > .yao`)].reverse(); // 畫面上上爻在最上面：倒過來變成初爻在前
       return {
@@ -1864,25 +1929,36 @@ test.describe('動畫開啟時', () => {
         bian: rows('.hexa-box.bian').map((y) => d(y, 'yao-in')),
         flip: [d(el.querySelector('.yao-from'), 'yao-out'), d(el.querySelector('.yao-to'), 'yao-in-flip')],
       };
-    });
-    expect(delays).toEqual({ base: [1000, 1090, 1180, 1270, 1360, 1450], arrow: 1900, bian: Array(6).fill(2100), flip: [2650, 3100] });
-    // 算式：怎麼除、餘幾、對到哪個卦
-    const calc = card.getByRole('list', { name: '怎麼算出這一卦' });
-    await expect(calc.locator('li > span:first-child')).toHaveText(['上卦', '下卦', '動爻']);
-    await expect(calc.locator('li > span:nth-child(2)')).toHaveText(['16 除 8 整除取 8', '27 除 8 餘 3', '12 除 6 整除取 6']);
-    // 數字照畫卦由下往上的順序飛：先下卦、再上卦、最後動爻；飛完就拿掉（圓圈裡不會留兩個數字）
-    const flights = await page.evaluate(() => window.__animate.filter((a) => a.cls === 'mh-token'));
-    expect(flights.map((f) => [f.text, f.timing.delay, f.timing.duration])).toEqual([['3', 450, 650], ['8', 600, 650], ['6', 750, 650]]);
-    await expect(card.locator('.mh-token')).toHaveCount(0);
-    await expect(calc.locator('.mh-r')).toHaveText(['8坤', '3離', '6上爻']);
-    // 亮一圈：等動爻翻完（3.1 秒開始翻、翻 0.45 秒）才亮，亮在卦象那張卡上；亮完就拿掉
+    };
+    expect(await card.evaluate(delaysOf)).toEqual({ base: [0, 90, 180, 270, 360, 450], arrow: 900, bian: Array(6).fill(1100), flip: [1650, 2100] });
+    // 亮一圈：等動爻翻完（2.1 秒開始翻、翻 0.45 秒）才亮，亮在老師解卦那張卡上；亮完就拿掉
     const rings = await page.evaluate(() => window.__animate.filter((a) => a.cls === 'glow-ring'));
     expect(rings.map((r) => [/\bcard\b/.test(r.parent), r.timing.duration])).toEqual([[true, 900]]);
-    expect(Math.round(rings[0].timing.delay)).toBeGreaterThan(3400);
-    expect(Math.round(rings[0].timing.delay)).toBeLessThanOrEqual(3550);
+    expect(Math.round(rings[0].timing.delay)).toBeGreaterThan(2400);
+    expect(Math.round(rings[0].timing.delay)).toBeLessThanOrEqual(2550);
     await expect(card.locator('.glow-ring')).toHaveCount(0);
+    // 讀螢幕軟體念一次：問的類型、本卦→變卦、吉凶（和老師解卦第一句「卦象○」同一個字）
+    const topic = await jv.getByRole('combobox', { name: '困擾的類型' }).evaluate((s) => s.selectedOptions[0].textContent);
+    const level = (await card.locator('.story-lead').textContent()).match(/^卦象(大吉|吉|小吉|小凶|凶)/)[1];
+    await expect.poll(() => said(page), { message: '念一次結論' }).toEqual([`${topic}：地火明夷→山火賁，${level}。解讀在下面。`]);
+    // 算式是推算過程：沒打開就不飛數字（收著時算式沒有排版位置，量不到要飛去哪）
+    expect(await page.evaluate(() => window.__animate.filter((a) => a.cls === 'mh-token'))).toEqual([]);
+    await openFold(page, 'jiehuo');
+    const mh = jv.locator('#fold-jiehuo section.card').first();
+    await expect(mh.locator('.card-head h2')).toHaveText('梅花：地火明夷 → 山火賁');
+    // 推算過程裡的卦等數字飛到才畫（--h0 一秒）：本卦 1 秒開始由初爻往上畫、1.9 秒箭頭、2.1 秒變卦、2.65 秒上爻開始翻
+    expect(await mh.evaluate(delaysOf)).toEqual({ base: [1000, 1090, 1180, 1270, 1360, 1450], arrow: 1900, bian: Array(6).fill(2100), flip: [2650, 3100] });
+    // 算式：怎麼除、餘幾、對到哪個卦
+    const calc = mh.getByRole('list', { name: '怎麼算出這一卦' });
+    await expect(calc.locator('li > span:first-child')).toHaveText(['上卦', '下卦', '動爻']);
+    await expect(calc.locator('li > span:nth-child(2)')).toHaveText(['16 除 8 整除取 8', '27 除 8 餘 3', '12 除 6 整除取 6']);
+    // 數字照畫卦由下往上的順序飛：先下卦、再上卦、最後動爻；飛完就拿掉（圓圈裡不會留兩個數字）；只在第一次打開時飛
+    const flights = await page.evaluate(() => window.__animate.filter((a) => a.cls === 'mh-token'));
+    expect(flights.map((f) => [f.text, f.timing.delay, f.timing.duration])).toEqual([['3', 450, 650], ['8', 600, 650], ['6', 750, 650]]);
+    await expect(mh.locator('.mh-token')).toHaveCount(0);
+    await expect(calc.locator('.mh-r')).toHaveText(['8坤', '3離', '6上爻']);
     // 每個數字飛到的地方：下卦那三爻、上卦那三爻、上爻那一條的中心（全部畫完之後量）
-    const want = await card.evaluate((el) => {
+    const want = await mh.evaluate((el) => {
       const chips = [...el.querySelectorAll('.mh-calc .mh-n')];
       const rows = [...el.querySelectorAll('.hexa-box:not(.bian) .hexa > .yao')];
       const mid = (els) => {
@@ -1900,10 +1976,10 @@ test.describe('動畫開啟時', () => {
       const got = f.keyframes[2].transform.match(/translate\((-?\d+)px, (-?\d+)px\)/).slice(1).map(Number);
       expect(Math.abs(got[0] - want[i][0]) + Math.abs(got[1] - want[i][1]), `飛的數字 ${f.text} 落點偏了幾 px（要 ${want[i].map(Math.round)}，飛到 ${got}）`).toBeLessThanOrEqual(4);
     });
-    // 讀螢幕軟體念一次：問的類型、本卦→變卦、吉凶（和畫面上的圓章同一個字）
-    const topic = await jv.getByRole('combobox', { name: '困擾的類型' }).evaluate((s) => s.selectedOptions[0].textContent);
-    const level = await card.locator('.verdict b').textContent();
-    await expect.poll(() => said(page), { message: '念一次結論' }).toEqual([`${topic}：地火明夷→山火賁，${level}。解讀在下面。`]);
+    await jv.locator('#fold-jiehuo > summary').click();
+    await expect(jv.locator('#fold-jiehuo')).not.toHaveAttribute('open', '');
+    await openFold(page, 'jiehuo');
+    expect(await page.evaluate(() => window.__animate.filter((a) => a.cls === 'mh-token').length), '收起來再打開不重播').toBe(3);
     // 六爻表：捲到才開始，由初爻（最下面一行）往上一行行亮
     const wrap = jv.locator('.table-wrap').filter({ has: page.locator('table.liuyao') });
     expect(await wrap.locator('tbody tr').evaluateAll((rows) => rows.map((r) => r.style.getPropertyValue('--i')))).toEqual(['5', '4', '3', '2', '1', '0']);
@@ -1923,7 +1999,7 @@ test.describe('動畫開啟時', () => {
     // 幾個背面 0、1、3、2、0、1（＝6、7、9、8、6、7）：初爻、三爻、五爻動
     for (const [i, n] of [0, 1, 3, 2, 0, 1].entries()) await jv.getByRole('combobox', { name: `第 ${i + 1} 次（${'初二三四五上'[i]}爻）有幾個背面` }).selectOption(String(n));
     await jv.getByRole('button', { name: '起卦' }).click();
-    const card = jv.locator('section.card').filter({ has: page.locator('.hexa-row') }).first();
+    const card = jv.locator('#jh-story');
     await expect(card.locator('.hexa-box.bian .yao.flip')).toHaveCount(3);
     // 每個動爻：[開始收起舊爻, 開始畫出新爻]（毫秒）。一個翻完再翻下一個（隔 0.55 秒），初爻最先
     const flips = await card.evaluate((el) => {
@@ -1950,8 +2026,9 @@ test.describe('動畫開啟時', () => {
     await jv.locator('.seg label', { hasText: '三個數字' }).click();
     for (const [i, n] of ['16', '27', '12'].entries()) await jv.getByRole('spinbutton', { name: `第 ${i + 1} 個數字` }).fill(n);
     await jv.getByRole('button', { name: '起卦' }).click();
-    const card = jv.locator('section.card').filter({ has: page.locator('.hexa-row') });
-    await expect(card.locator('.mh-calc li')).toHaveCount(3);
+    // 算式在推算過程裡（收著也已經排好）
+    await expect(jv.locator('#jh-story .hexa-row')).toBeVisible();
+    await expect(jv.locator('#fold-jiehuo .mh-calc li')).toHaveCount(3);
     const seen = await page.evaluate(() => window.__animate.map((a) => ({
       cls: a.cls,
       props: [...new Set(a.keyframes.flatMap((k) => Object.keys(k)))].filter((k) => !['offset', 'easing', 'composite'].includes(k)).sort(),
@@ -1970,7 +2047,9 @@ test.describe('動畫開啟時', () => {
     await seed(page);
     await page.goto('/');
     await settled(page, 'today');
-    const loops = () => page.evaluate(() => [...new Set(document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().endTime === Infinity).map((a) => a.playState))]);
+    // 只數畫得出來的：收起來的摺疊（推算過程）裡的元素不畫、不重算樣式（Chromium 的 content-visibility），
+    // 進背景時樣式表的暫停套不到它們，getAnimations 照樣報 running；打開摺疊才會重算、跟著暫停
+    const loops = () => page.evaluate(() => [...new Set(document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().endTime === Infinity && a.effect.target && a.effect.target.checkVisibility()).map((a) => a.playState))]);
     const background = (hidden) => page.evaluate((v) => {
       Object.defineProperty(document, 'hidden', { configurable: true, get: () => v });
       Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (v ? 'hidden' : 'visible') });
@@ -1989,7 +2068,8 @@ test.describe('動畫開啟時', () => {
     await seed(page);
     await page.goto('/');
     await settled(page, 'today');
-    expect(await page.locator('#view-today .rv').count(), '今日第一次打開：卡片一張張浮上來').toBeGreaterThan(3);
+    // 今日外面只剩「老師說今天」和推算過程的摺疊兩塊（12/13 使用者要合併成一段）：兩塊依序浮上來
+    expect(await page.locator('#view-today .rv').count(), '今日第一次打開：卡片一張張浮上來').toBe(2);
     await tab(page, 'fortune');
     await settled(page, 'fortune');
     expect(await page.locator('#view-fortune .rv').count(), '時運第一次打開：卡片一張張浮上來').toBeGreaterThan(3);
@@ -2125,11 +2205,11 @@ test.describe('動畫開啟時', () => {
     await page.goto('/');
     await tab(page, 'fortune');
     const fv = page.locator('#view-fortune');
-    await expect(fv.locator('.chip-row.yi .chip').first()).toBeVisible();
+    await expect(fv.locator('#fortune-hero .story-lead')).toBeVisible();
     expect(await fv.locator(':scope > .rv').count(), '第一次打開：卡片一張張浮上來').toBeGreaterThan(3);
     await page.locator('.period-bar label', { hasText: '本週' }).click();
     await expect(fv.locator(':scope > .rv')).toHaveCount(0);
-    await expect(fv.locator('.chip-row.yi .chip').first()).toBeVisible();
+    await expect(fv.locator('#fortune-hero .story-lead')).toBeVisible();
     expect(await page.evaluate(() => window.__animate.filter((a) => a.id === 'view-fortune').map((a) => [a.keyframes, a.timing.duration]))).toEqual([[[{ opacity: 0.35 }, { opacity: 1 }], 180]]);
   });
 
@@ -2220,7 +2300,9 @@ test.describe('動畫開啟時、沒有離線快取', () => {
     await expect(fv.locator('.skeleton').first()).toBeVisible();
     await expect(fv.locator('p.visually-hidden')).toHaveText('載入中…');
     release();
-    await expect(fv.locator('.sign-btn.selected')).toBeVisible();
+    // 星座 12 顆按鈕改成下拉（12/13 使用者：「時運真的太複雜了」）
+    await expect(fv.locator('#fortune-sign')).toBeVisible();
+    await expect(fv.locator('#fortune-hero .story-lead')).toBeVisible();
     await expect(fv.locator('.skeleton')).toHaveCount(0);
     expect(await fv.evaluate((el) => el.hasAttribute('aria-busy'))).toBe(false);
   });
@@ -2381,6 +2463,7 @@ test('對照表：名字很長也整個看得到——表頭的名字換行、�
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('maya');
+  await openFold(page, 'maya');
   await dv.locator('details.maya-code > summary').click();
   await dv.getByRole('combobox', { name: '和誰合盤', exact: true }).selectOption(B.id);
   await expect(dv.locator('details.maya-code table.compare tbody tr')).toHaveCount(5);
@@ -2850,6 +2933,7 @@ test('說中與不像：各系統說的個性和測驗逐句對照，固定順�
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('reading');
+  await openFold(page, 'reading');
   const card = page.locator('#trait-check');
   await expect(card.getByRole('heading', { name: '說中與不像' })).toBeVisible();
   // 太陽獅子座說有主見、能帶頭；測驗企業型 25、外向性 30 → 不像
@@ -3056,6 +3140,8 @@ test('測驗和命盤不一樣：逐題看答案（和命盤相反、反向題�
   await seed(page, [{ ...ME, quiz }, MOM]);
   await page.goto('/');
   await tab(page, 'destiny');
+  // 說中與不像在「看推算過程」裡
+  await openFold(page, 'reading');
   const diff = page.locator('#tc-diff-lead');
   // 太陽獅子座說有主見、能帶頭；測驗企業型 0、外向性 50 → 不像
   await expect(diff.locator('summary')).toContainText('「有主見、能帶頭」');
@@ -3081,6 +3167,26 @@ test('測驗和命盤不一樣：逐題看答案（和命盤相反、反向題�
   const mom = await page.evaluate(() => JSON.parse(localStorage.getItem('star.v1.people')).find((x) => x.name === '媽媽').quiz);
   expect(mom.answers.filter((a) => a !== null)).toEqual([2]);
   expect(mom.riasec.E).toBe(10); // 這一項還沒答完：分數維持原本的
+});
+
+// 老師解盤「說法不一致」底下的「看測驗哪幾題不一樣」：要去的那一段（說中與不像）收在「看推算過程」裡。
+// 修之前按鈕直接 scrollIntoView：摺疊收著時目標沒有版面，點了沒反應（12/13 把推算過程收起來後出現）
+test('老師解盤的「看測驗哪幾題不一樣」：推算過程收著也帶得過去（先打開摺疊再捲）', async ({ page }) => {
+  const answers = QUESTIONS.map(() => 4);
+  // 親和性正向題都選很不像、反向題都選非常像，社會型都很不喜歡：命盤三家同斷的「會照顧人」被測驗否定，列進「說法不一致」
+  for (const i of itemsOf('b5', 'A')) answers[i] = QUESTIONS[i].r ? 5 : 1;
+  for (const i of itemsOf('ri', 'S')) answers[i] = 1;
+  await seed(page, [{ ...ME, quiz: scoreQuiz(answers, '2026-11-29') }]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const fold = page.locator('#fold-reading');
+  await expect(fold).not.toHaveAttribute('open', '');
+  const syn = page.locator('#view-destiny section.master').first();
+  await syn.locator('details.master-full > summary').click();
+  await expect(syn.locator('.syn-conflicts')).toContainText('會照顧人');
+  await syn.getByRole('button', { name: '看測驗哪幾題不一樣' }).click();
+  await expect(fold).toHaveAttribute('open', '');
+  await expect(page.locator('#tc-diff')).toBeInViewport();
 });
 
 test('占卜：樂透選號（今日固定、隨機一組、機率表、存紀錄）', async ({ page }) => {
@@ -3156,6 +3262,10 @@ test.describe('我的行運出錯時說得出原因（攔截行運程式）', ()
     await tab(page, 'fortune');
     const tr = page.locator('#my-transits');
     await expect(tr.locator('p.warn')).toHaveText('行運元件載入失敗，請確認網路後重新開啟 App。');
+    // 老師說照樣出來，並說一聲少了「對你個人」那段、去哪裡看原因（不默默少一段）；近期提醒在「擇日、農民曆與近期提醒」裡照常
+    await expect(page.locator('#fortune-hero .story-lead')).toBeVisible();
+    await expect(page.locator('#fortune-hero')).toContainText('這次沒算到「對你個人」那一段，原因寫在下面「看推算過程」裡。');
+    await openFold(page, 'fortune-tools');
     await expect(page.locator('#reminders ol.timeline li').first()).toBeVisible();
     // 程式載得到、但算到一半丟出錯誤（模擬程式有 bug）：以前也顯示「請確認網路」，使用者會白忙
     await page.unroute('**/js/core/natal-transits.js');
@@ -3167,6 +3277,9 @@ test.describe('我的行運出錯時說得出原因（攔截行運程式）', ()
     await tab(page, 'fortune');
     await expect(tr.locator('p.warn')).toHaveText('行運這次算不出來（測試用的錯誤）。換個期間或重新開啟 App 試試；一直出現請截圖回報。');
     await expect(tr).not.toContainText('網路');
+    await expect(page.locator('#fortune-hero .story-lead')).toBeVisible();
+    await expect(page.locator('#fortune-hero')).toContainText('這次沒算到「對你個人」那一段');
+    await openFold(page, 'fortune-tools');
     await expect(page.locator('#reminders ol.timeline li').first()).toBeVisible();
     // 下載失敗是這個測試故意造成的
     errors = errors.filter((e) => !/Failed to load resource|natal-transits\.js|dynamically imported module/i.test(e));
@@ -3482,8 +3595,10 @@ test('隱私：所有請求都在同網域、沒有送出任何資料，網址�
   await tab(page, 'destiny');
   const tool = page.getByRole('combobox', { name: '選擇命理工具' });
   await tool.selectOption('ziwei');
+  await openFold(page, 'ziwei');
   await expect(page.locator('.ziwei-grid')).toBeVisible();
   await tool.selectOption('name');
+  await openFold(page, 'name');
   await expect(page.locator('.grids')).toBeVisible();
   const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
   expect(foreign, '不可連到其他網站').toEqual([]);
@@ -3508,6 +3623,8 @@ test('離線：載入過一次後，連不上網站也能開啟並計算', async
   await expect(page.locator('#today-hero .score-ring')).toBeVisible();
   await expect(page.locator('#view-today .hours .hour')).toHaveCount(13);
   await tab(page, 'fortune');
+  await expect(page.locator('#fortune-hero .story-lead')).toBeVisible();
+  await openFold(page, 'fortune-tools'); // 農民曆（農曆函式庫）也要能離線算
   await expect(page.locator('#view-fortune .chip-row.yi .chip').first()).toBeVisible();
   await tab(page, 'destiny');
   const tool = page.getByRole('combobox', { name: '選擇命理工具' });
@@ -3717,12 +3834,15 @@ test('今年要注意：今日卡和人生時間軸講同一件事——屬鼠�
   await page.goto('/');
   // 開頭講過沖太歲，依據就不再重複列
   const line = '今年（丙午年）沖太歲，最要注意意外與出門安全，其次是身體健康、家人與住所（依據：流年逢災煞、天剋地沖（年支））。';
+  // 今天要注意收在今日的「看推算過程」裡
+  await openFold(page, 'today');
   const card = page.locator('#view-today section.card', { has: page.getByRole('heading', { name: '今天要注意' }) });
   await expect(card.locator('ul.reasons > li', { hasText: line })).toHaveClass(/tone-bad/);
   await expect(card).not.toContainText('開車與出門安全');
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('liunian');
+  await openFold(page, 'liunian');
   const life = dv.locator('section.card.feature', { hasText: '的人生時間軸' });
   // 標題那行：要注意的年份直接帶出原因（沖太歲在內）和最要注意的兩項，不用點開
   await expect(life.locator('p', { hasText: '最需要注意：' })).toContainText('2026（54 歲）天剋地沖、沖太歲，留意意外與出門安全、身體健康');
@@ -3780,6 +3900,9 @@ test('命盤：工作與方向、開運佈置（財庫、財位、九宮飛星�
   await expect(dv.locator('.luoshu .ls-cell')).toHaveCount(9);
   // 大字是年星（小字「本月五黃」是月星，不算）
   await expect(dv.locator('.ls-cell', { has: page.locator('b', { hasText: '五黃' }) })).toContainText('南');
+  // 羅盤方位、今年飛星收在「看羅盤方位、今年飛星和宅盤」（摺疊上直接寫出宅盤，要填坐向的人找得到）
+  await expect(page.locator('#fold-fengshui > summary .pf-label')).toHaveText('看羅盤方位、今年飛星和宅盤');
+  await openFold(page, 'fengshui');
   await expect(dv.getByText(/你是坎卦（東四命）/)).toBeVisible();
   await expect(dv.getByText(/「南」今年剛好是五黃、太歲所在/)).toBeVisible();
   await expect(dv.getByText('養魚：不建議養魚')).toBeVisible();
@@ -3789,7 +3912,8 @@ test('命盤：工作與方向、開運佈置（財庫、財位、九宮飛星�
   await expect(dv.getByRole('combobox', { name: '血型' })).toHaveValue('O');
   await expect(dv.getByText(/個性：目標明確/)).toBeVisible();
   await tool.selectOption('reading');
-  // 血型列在「各系統怎麼說」（預設收起，點開個性才看得到）
+  // 血型列在「各系統怎麼說」（收在推算過程裡，點開個性才看得到）
+  await openFold(page, 'reading');
   await dv.locator('details.area > summary', { hasText: '個性' }).click();
   await expect(dv.locator('.sys.sys-血型').first()).toBeVisible();
 });
@@ -3805,15 +3929,30 @@ test('占卜：解惑（選困擾、起卦、命盤、好日子、具體做法�
   const q = '最近壓力很大睡不好怎麼辦';
   await jv.getByRole('textbox', { name: '想問的事（可不填）' }).fill(q);
   await jv.getByRole('button', { name: '起卦' }).click();
+  // 一打開只看到老師解卦（12/13 使用者：「平時我要的是老師說的結果」）：卦象現在 → 之後、一句結論、
+  // 分段的白話（現況、往哪裡走、卦裡最要緊的一句、時間怎麼走、哪幾天、命盤、開運）、先做這幾件事
+  const story = jv.locator('#jh-story');
+  await expect(story.locator('.card-head h2')).toHaveText(/^健康、壓力、睡不好：\S+ → \S+$/);
+  await expect(story.getByText(`你問：${q}`)).toBeVisible();
+  await expect(story.locator('.story-lead')).toHaveText(/^卦象(大吉|吉|小吉|小凶|凶)[：、，]/);
+  await expect(story.locator('.hexa').first().locator('.yao')).toHaveCount(6);
+  await expect(story.locator('.yao.moving')).toHaveCount(1);
+  await expect(story.locator('.hexa').nth(1).locator('.yao.flip')).toHaveCount(1); // 變卦裡變過來的那一爻會翻轉
+  await expect(story.locator('.story-k')).toHaveText(['現在', '往哪裡走', '卦裡最要緊的一句', '細看這件事', '時間怎麼走', '哪幾天', '你的命盤', '開運']);
+  await expect(story.locator('ol.plan li')).toHaveCount(4);
+  await expect(story.getByText(/1925 安心專線/)).toBeVisible();
+  // 看得到的這張卡沒有術語，也沒有「名詞白話」按鈕（術語都在推算過程裡）
+  await expect(story).not.toContainText(/用神|忌神|體卦|用卦|互卦|旬空|月破|應期|本卦|變卦/);
+  await expect(story.locator('.gloss-btn')).toHaveCount(0);
+  // 起卦和排盤的過程收著，打開才看
+  await expect(jv.locator('#fold-jiehuo')).not.toHaveAttribute('open', '');
+  await expect(jv.locator('#fold-jiehuo .pf-list')).toHaveText(/^梅花：.+、六爻細看：事情本身和應期、你的命盤怎麼看這件事、什麼時候比較順$/);
+  await openFold(page, 'jiehuo');
   await expect(jv.getByText('本卦（現況）')).toBeVisible();
-  await expect(jv.locator('.verdict b')).toHaveText(/^(大吉|吉|小吉|小凶|凶)$/);
-  await expect(jv.locator('.hexa').first().locator('.yao')).toHaveCount(6);
-  await expect(jv.locator('.yao.moving')).toHaveCount(1);
-  await expect(jv.locator('.hexa').nth(1).locator('.yao.flip')).toHaveCount(1); // 變卦裡變過來的那一爻會翻轉
   // 梅花總斷：用卦、互卦、變卦一起看
-  await expect(jv.locator('.verdict small')).toHaveText(/^(互變俱生|互變俱剋|剋多無生|先吉後凶|先凶後吉|始終皆順|始終不利)$/);
+  await expect(jv.locator('#fold-jiehuo li', { hasText: /^(互變俱生|互變俱剋|剋多無生|先吉後凶|先凶後吉|始終皆順|始終不利)：/ })).toHaveCount(1);
   // 梅花一個動爻：《周易》原文收在展開裡，讀本卦動的那一爻（原文、白話、小象）
-  const zhouyi = jv.locator('details', { has: page.locator('summary', { hasText: /^《周易》原文：/ }) });
+  const zhouyi = jv.locator('details.more', { has: page.locator('summary', { hasText: /^《周易》原文：/ }) });
   await zhouyi.locator('summary').first().click();
   await expect(zhouyi.locator('blockquote.poem')).toHaveCount(1);
   await expect(zhouyi.locator('blockquote.poem')).toHaveText(/[。！？]$/);
@@ -3825,7 +3964,7 @@ test('占卜：解惑（選困擾、起卦、命盤、好日子、具體做法�
   await expect(jv.locator('table.liuyao tr.yong .ly-sy')).toHaveText('世');
   await expect(jv.locator('table.liuyao .ly-line.moving')).toHaveCount(1);
   await expect(jv.getByText('應期：接下來 30 天比較可能有消息的日子')).toBeVisible();
-  // 找標題：結果頁最上面的「跳到」也有一顆同名的標籤
+  // 找標題：推算過程最上面的「跳到」也有一顆同名的標籤
   await expect(jv.getByRole('heading', { name: '你的命盤怎麼看這件事' })).toBeVisible();
   await expect(jv.getByText('接下來 30 天適合處理這件事的日子')).toBeVisible();
   await expect(jv.getByText(/1925 安心專線/)).toBeVisible();
@@ -3839,7 +3978,7 @@ test('占卜：解惑（選困擾、起卦、命盤、好日子、具體做法�
   await expect(jv.getByRole('heading', { name: '這件事 24 小時內問過了', exact: true })).toBeVisible();
   await expect(jv.locator('.hexa')).toHaveCount(0);
   await jv.getByRole('button', { name: '還是要重新起卦' }).click();
-  await expect(jv.locator('.card-head h2').nth(1)).toContainText('坤為地');
+  await expect(jv.locator('#jh-story .card-head h2')).toHaveText('健康、壓力、睡不好：坤為地 → 山地剝');
   await jv.getByRole('button', { name: '存到紀錄' }).click();
   await tab(page, 'me');
   await page.locator('#view-me summary', { hasText: '查詢紀錄（1）' }).click();
@@ -3873,12 +4012,18 @@ test('占卜：解惑擲銅錢（手機代擲、自己選幾個背面；沒擲�
   await expect(jv.locator('.coin-stage .coin')).toHaveCount(0);
   await expect(jv.getByRole('button', { name: '六次都擲好了' })).toBeDisabled();
   await jv.getByRole('button', { name: '起卦' }).click();
-  await expect(jv.locator('.card-head h2').nth(1)).toContainText('水火既濟 → 風雷益');
-  await expect(jv.locator('.hexa').first().locator('.yao.moving')).toHaveCount(2);
-  await expect(jv.locator('.hexa').nth(1).locator('.yao.flip')).toHaveCount(2);
-  // 金錢卦用不了梅花體用：結論看六爻用神；照考變占讀既濟九三、上六，上六為主
-  await expect(jv.locator('.verdict small').first()).toHaveText('六爻用神');
-  await expect(jv.locator('.verdict b').first()).toHaveText(/^(吉|中平|凶)$/);
+  const story = jv.locator('#jh-story');
+  await expect(story.locator('.card-head h2')).toContainText('水火既濟 → 風雷益');
+  await expect(story.locator('.hexa').first().locator('.yao.moving')).toHaveCount(2);
+  await expect(story.locator('.hexa').nth(1).locator('.yao.flip')).toHaveCount(2);
+  // 金錢卦用不了梅花體用：結論看六爻（沒有梅花的「時間怎麼走」）。老師解卦講兩個動爻各對你的意思：
+  // 照考變占以上面那一爻（上六）為主，九三是「另一句」
+  await expect(story.locator('.story-lead')).toHaveText(/^卦象(吉|中平|凶)(、今年的運勢也幫你)?[：，]/);
+  await expect(story.locator('.story-k')).toHaveText(['現在', '往哪裡走', '卦裡最要緊的一句', '另一句', '細看這件事', '哪幾天', '你的命盤', '開運']);
+  await expect(story.locator('.story-p', { hasText: '卦裡最要緊的一句' }).locator('span')).toHaveText('「濡其首，厲。」放在你問的事上：過頭了，要趕快收手。');
+  await expect(story.locator('.story-p', { hasText: '另一句' }).locator('span')).toHaveText(/^「高宗伐鬼方，三年克之，小人勿用。」提醒你：/);
+  // 原文、白話、小象、六爻表是推算過程
+  await openFold(page, 'jiehuo');
   await expect(jv.getByText('兩個動爻：看本卦這兩爻的爻辭，以上面那一爻為主。')).toBeVisible();
   await expect(jv.getByText('本卦・既濟九三', { exact: true })).toBeVisible();
   await expect(jv.getByText('本卦・既濟上六（為主）', { exact: true })).toBeVisible();
@@ -3918,6 +4063,8 @@ test('占卜：解惑六爻細看三合局、原神忌神仇神、八宮資訊�
   // 幾個背面 1、2、2、1、2、0（＝7、8、8、7、8、6）
   for (const [i, n] of [1, 2, 2, 1, 2, 0].entries()) await jv.getByRole('combobox', { name: `第 ${i + 1} 次（${'初二三四五上'[i]}爻）有幾個背面` }).selectOption(String(n));
   await jv.getByRole('button', { name: '起卦' }).click();
+  // 六爻表在「看起卦和排盤的過程」裡
+  await openFold(page, 'jiehuo');
   const card = jv.locator('section.card').filter({ has: page.getByRole('heading', { name: '六爻細看：事情本身和應期' }) });
   await expect(card.locator('.card-head')).toContainText('震宮本宮卦');
   const ju = card.locator('ul.reasons li', { hasText: '寅午戌火局（兩個字在動、一個字安靜）' });
@@ -3976,9 +4123,11 @@ test('占卜：解惑看到聽到（外應）：老人往東南、卯時邊走�
   await jv.getByRole('combobox', { name: '在你的哪個方向' }).selectOption({ label: '東南（巽）' });
   await jv.getByRole('combobox', { name: '起卦時你在做什麼' }).selectOption({ label: '走路中' });
   await jv.getByRole('button', { name: '起卦' }).click();
-  // 第一張是起卦的輸入卡，結果從第二張開始（梅花卡）
-  const card = jv.locator('section.card').nth(1);
-  await expect(card.locator('.card-head h2')).toContainText('天風姤 → 巽為風');
+  // 老師解卦在最上面；怎麼起的卦、梅花的應期在「看起卦和排盤的過程」的第一張（梅花卡）
+  await expect(jv.locator('#jh-story .card-head h2')).toContainText('天風姤 → 巽為風');
+  await openFold(page, 'jiehuo');
+  const card = jv.locator('#fold-jiehuo section.card').first();
+  await expect(card.locator('.card-head h2')).toHaveText('梅花：天風姤 → 巽為風');
   await expect(card.locator('.card-head')).toContainText('看到聽到・老先生在東南方');
   await expect(card.locator('ul.reasons li').first()).toHaveText('怎麼起的卦：老先生（老人）屬乾作上卦、東南方屬巽作下卦，乾（1）＋巽（5）＋卯時（4）＝10 取動爻。');
   const timing = card.locator('details', { has: page.locator('summary', { hasText: '梅花的應期（傳統推法參考）' }) });
@@ -4001,7 +4150,7 @@ test('占卜：解惑看到聽到（外應）：老人往東南、卯時邊走�
   await jv.getByRole('button', { name: '起卦' }).click();
   await expect(card.locator('.card-head h2')).toContainText('天風姤 → 巽為風');
   await expect(card.locator('.card-head')).toContainText('看到聽到・聽到 1 聲、5 聲');
-  await expect(card).toContainText('你問：晚上有人來敲門，是為了什麼事？');
+  await expect(jv.locator('#jh-story')).toContainText('你問：晚上有人來敲門，是為了什麼事？');
   await expect(card.locator('ul.reasons li').first()).toContainText('先聽到 1 聲作上卦、再 5 聲作下卦，1＋5＋酉時（10）＝16 取動爻');
   // 聲音是先天起卦：應期只有卦氣的日子，不套成卦之數
   await expect(card.locator('summary', { hasText: '梅花的應期' })).not.toContainText('天內');
@@ -4040,7 +4189,7 @@ test('占卜：解惑起卦紀錄（存參數、篩選、重開照現在的規�
   for (const [i, n] of ['3', '8', '5'].entries()) await jv.getByRole('spinbutton', { name: `第 ${i + 1} 個數字` }).fill(n);
   await ask.fill('要不要接下新的主管職？');
   await cast.click();
-  await expect(jv.locator('.card-head h2').nth(1)).toHaveText('工作、事業：火地晉 → 天地否');
+  await expect(jv.locator('#jh-story .card-head h2')).toHaveText('工作、事業：火地晉 → 天地否');
   await jv.getByRole('button', { name: '存到紀錄' }).click();
   await expect(jv.getByRole('button', { name: '已存到紀錄' })).toBeDisabled();
   await expect(logSummary).toHaveText('起卦紀錄（2 筆）');
@@ -4055,6 +4204,8 @@ test('占卜：解惑起卦紀錄（存參數、篩選、重開照現在的規�
   await expect(rep).toContainText('出自《周易》蒙卦');
   await expect(rep.locator('ul.reasons li')).toHaveText('第一次的結果　工作、事業・火地晉→天地否，小凶（三個數字）');
   await expect(rep).not.toContainText('都沒寫要問什麼');
+  // 第一次有存到紀錄：不用說明「起卦紀錄裡為什麼沒有它」
+  await expect(rep.locator('.jh-unsaved')).toHaveCount(0);
   await expect(jv.locator('.hexa')).toHaveCount(0);
   // 看第一次的完整結果：照存的參數重算同一卦；已經存過，不再給「存到紀錄」
   await rep.getByRole('button', { name: '看第一次的完整結果' }).click();
@@ -4105,8 +4256,9 @@ test('占卜：解惑起卦紀錄（存參數、篩選、重開照現在的規�
   await expect(jv.locator('.card-head h2', { hasText: '工作、事業：' })).toHaveText('工作、事業：火地晉 → 天地否');
   await expect(jv.getByText('你問：要不要接下新的主管職？')).toBeVisible();
   await expect(jv.getByRole('button', { name: /存到紀錄/ })).toHaveCount(0);
-  // 梅花卡也列互卦、錯卦、綜卦（換個角度看，不進吉凶）
-  const angles = jv.locator('details', { has: page.locator('summary', { hasText: '換個角度看：互卦、錯卦、綜卦' }) });
+  // 梅花卡（推算過程）也列互卦、錯卦、綜卦（換個角度看，不進吉凶）
+  await openFold(page, 'jiehuo');
+  const angles = jv.locator('details.more', { has: page.locator('summary', { hasText: '換個角度看：互卦、錯卦、綜卦' }) });
   await angles.locator('summary').click();
   await expect(angles.locator('li b')).toHaveText([/^水山蹇/, /^水天需/, /^地火明夷/]);
   // 兩次都沒寫問題：只能照類型當成同一件事，提醒裡講清楚怎麼認的；照提醒寫下另一件事再按起卦，就不會被擋
@@ -4116,7 +4268,17 @@ test('占卜：解惑起卦紀錄（存參數、篩選、重開照現在的規�
   await expect(jv.locator('.card-head h2', { hasText: '健康、壓力、睡不好：' })).toBeVisible();
   await cast.click();
   await expect(rep.locator('.card-head .sub')).toHaveText('剛剛第一次問');
-  await expect(rep.locator('p.hint')).toHaveText('這次和第一次都沒寫要問什麼，所以照困擾類型（健康、壓力、睡不好）當成同一件事。問的是另一件事的話，在上面「想問的事」寫下來再按起卦。');
+  await expect(rep.locator('p.hint:not(.jh-unsaved)')).toHaveText('這次和第一次都沒寫要問什麼，所以照困擾類型（健康、壓力、睡不好）當成同一件事。問的是另一件事的話，在上面「想問的事」寫下來再按起卦。');
+  // 12/13 使用者截圖：提醒寫「2 小時前第一次問」，下面卻是「起卦紀錄（0 筆）」。第一次沒按存到紀錄時講清楚為什麼、怎麼補存；
+  // 補存以後再問，這段說明就不見了
+  await expect(rep.locator('.jh-unsaved')).toContainText('第一次那一卦沒有按「存到紀錄」，所以下面的起卦紀錄沒有它');
+  await expect(rep.locator('.jh-unsaved')).toContainText('不記問題的字');
+  await rep.getByRole('button', { name: '看第一次的完整結果' }).click();
+  await jv.getByRole('button', { name: '存到紀錄', exact: true }).click();
+  await expect(logSummary).toHaveText('起卦紀錄（3 筆）');
+  await cast.click();
+  await expect(rep.locator('.card-head .sub')).toHaveText('剛剛第一次問');
+  await expect(rep.locator('.jh-unsaved')).toHaveCount(0);
   await ask.fill('最近睡不好，要不要去看醫生？');
   await cast.click();
   await expect(jv.locator('.card-head h2', { hasText: '健康、壓力、睡不好：' })).toBeVisible();
@@ -4153,7 +4315,13 @@ test('今日：朗讀今天的重點（只用內建語音、可以停止），�
   const score = await page.locator('#today-hero .score-ring b').textContent();
   expect(spoken).toContain(`今日指數 ${score} 分`);
   expect(spoken).toContain('11月25日星期三');
-  expect(spoken).toContain('今天的瑪雅印記是宇宙藍猴');
+  // 唸的就是畫面上「老師說今天」那一段，每一段都唸到（吉時表、幸運小物、瑪雅印記收在推算過程，不另外拼一份稿）
+  const heard = spoken.replace(/\s/g, '');
+  const flat = (t) => speakable(t).replace(/\s/g, '');
+  expect(heard).toContain(flat(await page.locator('#today-hero .story-lead').textContent()));
+  const paras = page.locator('#today-hero .story-p');
+  expect(await paras.count()).toBeGreaterThan(2);
+  for (const p of await paras.all()) expect(heard).toContain(flat(`${await p.locator('.story-k').textContent()}：${await p.locator('span').textContent()}`));
   // 唸完（最後一句的 onend）按鈕恢復；唸到一半按停止也會恢復
   await page.evaluate(() => window.__last.onend());
   await expect(btn).toHaveAttribute('aria-pressed', 'false');
@@ -4167,6 +4335,8 @@ test('今日：遇到困難直接到解惑，幸運小物直接到財位與開�
   await seed(page);
   await page.goto('/');
   const tv = page.locator('#view-today');
+  // 這兩個捷徑在推算過程的「今天要注意」和「幸運小物」卡裡
+  await openFold(page, 'today');
   await tv.getByRole('button', { name: '遇到困難？問一卦' }).click();
   await expect(page.locator('#oracle-jiehuo')).toBeVisible();
   await tab(page, 'today');
@@ -4179,6 +4349,8 @@ test('今日：今天的瑪雅印記、和主印記的關係、下次銀河生�
   await page.clock.setFixedTime(new Date('2026-11-25T10:00:00+08:00'));
   await seed(page);
   await page.goto('/');
+  // 今天的瑪雅印記在「看推算過程」裡
+  await openFold(page, 'today');
   const card = page.locator('#today-maya');
   // 2026/11/25＝KIN 91 宇宙藍猴；1990/8/15 的主印記是 KIN 109 超頻紅月，18 天後（12/13）回到 KIN 109
   await expect(card.getByRole('heading', { name: '今天的瑪雅印記' })).toBeVisible();
@@ -4193,6 +4365,7 @@ test('今日：今天的瑪雅印記、和主印記的關係、下次銀河生�
   // 瑪雅密碼是另一套算法：預設收起；打開後勾雙胞胎分流會重畫，打開的狀態要留著
   const code = dv.locator('details.maya-code');
   await expect(code).toHaveJSProperty('open', false);
+  await openFold(page, 'maya');
   await code.locator(':scope > summary').click(); // 裡面還有「白話解說」的小收合
   await expect(dv.locator('.maya-cell').first()).toBeVisible();
   await dv.locator('#maya-twin').check();
@@ -4216,7 +4389,11 @@ test('人生時間軸：把要注意的日子加到手機行事曆（service wor
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('liunian');
-  const box = dv.locator('section.card.feature', { hasText: '的人生時間軸' }).locator('details.ics');
+  // 加到行事曆是對老師結論的動作：放在老師卡底下，不用打開「看每一年、每個月的細節」就按得到
+  // （12/13 收摺疊時一度跟著時間軸收進去，E2E 抓到）
+  const box = dv.locator('section.master #liunian-ics');
+  await expect(page.locator('#fold-liunian')).not.toHaveAttribute('open', '');
+  await expect(page.locator('#fold-liunian details.ics')).toHaveCount(0);
   await box.locator('summary').click();
   const count = box.locator('.ics-count');
   await expect(count).toHaveText(/共 \d+ 個提醒/);
@@ -4278,7 +4455,9 @@ test('開運佈置：手機羅盤（iPhone 要權限、跟著轉、往哪轉、�
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('fengshui');
-  const btn = dv.getByRole('button', { name: '用手機羅盤找方位' });
+  // 手機羅盤是動手找方位的工具：在外面的「開運佈置重點」卡，不跟羅盤圖收進推算過程（12/13 E2E 抓到收進去就找不到）
+  const btn = dv.locator('section.card.feature').getByRole('button', { name: '用手機羅盤找方位' });
+  await expect(page.locator('#fold-fengshui button', { hasText: '用手機羅盤找方位' })).toHaveCount(0);
   const sheet = page.locator('#sheet');
   await btn.click();
   await expect(sheet).toHaveAttribute('aria-label', '手機羅盤');
@@ -4337,6 +4516,8 @@ test('開運佈置：宅盤（選坐向和入住年排出山星向星、疊上�
   const open = async () => {
     await tab(page, 'destiny');
     await page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' }).selectOption('fengshui');
+    // 宅盤要自己填坐向、入住年，收在「看羅盤方位、今年飛星和宅盤」裡
+    await openFold(page, 'fengshui');
   };
   await open();
   const card = page.locator('#fs-house');
@@ -4597,8 +4778,11 @@ test('找東西更快：每頁的「跳到」標籤、往上滑才出現的回�
   await seed(page);
   await page.goto('/');
   const tv = page.locator('#view-today');
-  // 今日：最上面一排「跳到」，點了捲到那張卡、焦點移到那張卡的標題（讀螢幕軟體也跟著到）
-  const jump = tv.locator('nav.jump');
+  // 今日：外面只有「老師說今天」和推算過程的摺疊，不放「跳到」；打開摺疊，裡面一排「跳到」，
+  // 點了捲到那張卡、焦點移到那張卡的標題（讀螢幕軟體也跟著到）
+  await expect(tv.locator(':scope > nav.jump')).toHaveCount(0);
+  await openFold(page, 'today');
+  const jump = tv.locator('#fold-today nav.jump');
   await expect(jump.locator('.jump-chip').first()).toHaveText('老師怎麼看今天');
   await jump.locator('.jump-chip', { hasText: '吉時表' }).click();
   await expect(page.locator(':focus')).toHaveText('吉時表：什麼時間做什麼');
@@ -4640,11 +4824,14 @@ test('找東西更快：每頁的「跳到」標籤、往上滑才出現的回�
   await expect(dv.locator('#tool-grid')).not.toHaveAttribute('open', '');
   // 十神關係圖：中間是日主，五類字各有幾份、喜用還是忌神；圖的內容寫在 aria-label（讀螢幕軟體念得出來）
   await expect(dv.locator('#bazi-shishen svg.ssc')).toHaveAttribute('aria-label', /^十神關係圖：你的日主是壬水（身強）。生你的金是「印」（貴人、學習）1\.5 份，是忌神；.*你剋的火是「財」（錢、資源）0\.5 份，是喜用。$/);
-  await expect(dv.locator('nav.jump .jump-chip')).toHaveText(['老師怎麼看', '十神關係圖', '八字命盤', '五行與喜用神', '格局', '神煞', '大運']);
+  // 外面只剩老師怎麼看（一張不用「跳到」）；推算過程的摺疊裡列它自己的
+  await expect(dv.locator('.destiny-out > nav.jump')).toHaveCount(0);
+  await expect(dv.locator('#fold-bazi nav.jump .jump-chip')).toHaveText(['十神關係圖', '八字命盤', '五行與喜用神', '格局', '神煞', '大運']);
   // 紫微：12 宮大字地圖（宮名＋管什麼），點「財帛」捲到下面的放大說明
   await dv.locator('#tool-grid > summary').click();
   await dv.locator('#tool-grid .tool-chip', { hasText: '紫微' }).click();
   const map = dv.locator('#palace-map');
+  await openFold(page, 'ziwei');
   await map.locator('summary').click();
   await expect(map.locator('.pal-map-cell')).toHaveCount(12);
   await expect(map.getByRole('button', { name: /^財帛：管/ })).toContainText('賺錢花錢');
@@ -4660,13 +4847,18 @@ test('「跳到」補齊（12/8 介面盤點）：時運有跳到、不分期間
   await tab(page, 'fortune');
   await settled(page, 'fortune');
   const fv = page.locator('#view-fortune');
-  const fj = fv.locator('nav.jump');
-  await expect(fj.locator('.jump-chip')).toHaveText(['老師怎麼看', '你的行運', '近期提醒', '擇日：想做的事挑哪天', '農民曆與時辰吉凶']);
+  // 12/13 簡化後外面只剩老師說和兩個摺疊：「跳到」放在摺疊裡，各列各的卡
+  await expect(fv.locator(':scope > nav.jump')).toHaveCount(0);
+  const fj = fv.locator('#fold-fortune nav.jump');
+  const tj = fv.locator('#fold-fortune-tools nav.jump');
+  await expect(fj.locator('.jump-chip')).toHaveText(['分數明細', '老師怎麼看', '你的行運']);
+  await expect(tj.locator('.jump-chip')).toHaveText(['近期提醒', '擇日：想做的事挑哪天', '農民曆與時辰吉凶']);
   // 近期提醒、擇日、農民曆不管選哪個期間內容都一樣：上面標一行，切換期間時不會以為變了
   const note = fv.locator('.period-note');
   await expect(note).toHaveText('以下不分期間，都從今天算起');
   expect(await note.evaluate((n) => n.nextElementSibling.id)).toBe('reminders');
-  await fj.locator('.jump-chip', { hasText: '擇日' }).click();
+  await openFold(page, 'fortune-tools');
+  await tj.locator('.jump-chip', { hasText: '擇日' }).click();
   await expect(page.locator('h2:focus')).toHaveText('擇日：想做的事挑哪天');
   await expect(fv.locator('#choose-day h2')).toBeInViewport();
   // 今年多一張太陽回歸盤，「跳到」跟著期間重畫
@@ -4674,7 +4866,8 @@ test('「跳到」補齊（12/8 介面盤點）：時運有跳到、不分期間
   await frames(page);
   await page.locator('.period-bar label', { hasText: '今年' }).click();
   await settled(page, 'fortune');
-  await expect(fj.locator('.jump-chip')).toHaveText(['老師怎麼看', '你的行運', '你的太陽回歸盤', '近期提醒', '擇日：想做的事挑哪天', '農民曆與時辰吉凶']);
+  await expect(fj.locator('.jump-chip')).toHaveText(['分數明細', '老師怎麼看', '你的行運', '你的太陽回歸盤']);
+  await expect(tj.locator('.jump-chip')).toHaveText(['近期提醒', '擇日：想做的事挑哪天', '農民曆與時辰吉凶']);
 
   // 工作與未來方向：老師總評、深入說明、綜合推薦包在跟著選擇重畫的外框裡，原本「跳到」漏掉這三張（正好是最長的）
   await tab(page, 'destiny');
@@ -4708,16 +4901,18 @@ test('「跳到」補齊（12/8 介面盤點）：時運有跳到、不分期間
   await expect(page.locator('h2:focus')).toHaveText('會跟著時辰變的');
   await expect(dv.locator('#hours-vary h2')).toBeInViewport();
 
-  // 解惑：起卦後 7 屏、5 張結果卡，原本沒有「跳到」
+  // 解惑：外面是老師解卦一張（具體做法併進「先做這幾件事」）；起卦和排盤的四張收在摺疊裡，摺疊裡有自己的「跳到」
   await oracle(page, '解惑');
   const jv = page.locator('#oracle-jiehuo');
   await jv.getByRole('button', { name: '起卦' }).click();
   await settled(page, 'oracle');
-  const jj = jv.locator('nav.jump');
-  await expect(jj.locator('.jump-chip')).toHaveText([/^.+：.+→.+$/, '六爻細看：事情本身和應期', '你的命盤怎麼看這件事', '什麼時候比較順', '具體怎麼做']);
-  await jj.locator('.jump-chip', { hasText: '具體怎麼做' }).click();
-  await expect(page.locator('h2:focus')).toHaveText('具體怎麼做');
-  await expect(jv.locator('h2', { hasText: '具體怎麼做' })).toBeInViewport();
+  await expect(jv.locator('#jh-story')).toBeVisible();
+  const jfold = await openFold(page, 'jiehuo');
+  const jj = jfold.locator('nav.jump');
+  await expect(jj.locator('.jump-chip')).toHaveText([/^梅花：.+→.+$/, '六爻細看：事情本身和應期', '你的命盤怎麼看這件事', '什麼時候比較順']);
+  await jj.locator('.jump-chip', { hasText: '什麼時候比較順' }).click();
+  await expect(page.locator('h2:focus')).toHaveText('什麼時候比較順');
+  await expect(jv.locator('h2', { hasText: '什麼時候比較順' })).toBeInViewport();
 });
 
 test('拆大卡（12/8 介面盤點）：八字命盤以前一張 7 屏，拆成命盤、五行與喜用神、格局、神煞、大運，一個主題一張、都在「跳到」裡、都不超過 3 屏；大運不用點開', async ({ page }) => {
@@ -4726,14 +4921,19 @@ test('拆大卡（12/8 介面盤點）：八字命盤以前一張 7 屏，拆成
   await page.goto('/');
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
+  // 命盤、五行、格局、神煞、大運收在「看推算過程」裡（12/13）：打開才量得到高度
+  await openFold(page, 'bazi');
   await expect(dv.locator('table.pillars')).toBeVisible();
   // 量每張卡的高度（老師怎麼看另外處理：先給三行結論）；以前「我的八字命盤」一張 7.1 屏
-  const tall = await dv.locator('.destiny-out > section.card:not(.master)').evaluateAll((cs) => cs.map((c) => [(c.querySelector('h2') || {}).textContent, Math.round((c.getBoundingClientRect().height / innerHeight) * 10) / 10]));
+  const tall = await dv.locator('.destiny-out section.card:not(.master)').evaluateAll((cs) => cs.map((c) => [(c.querySelector('h2') || {}).textContent, Math.round((c.getBoundingClientRect().height / innerHeight) * 10) / 10]));
   expect(tall.filter(([, n]) => n > 3)).toEqual([]);
   // 每張的內容放對地方：盤面和其他記號；「字面上缺土」和「缺的不一定要補」在同一張（不會只看到缺什麼就嚇到）、
   // 喜用神和調候並列；格局的印章；神煞列在標題下；大運直接攤開
   await expect(dv.locator('#bazi-chart')).toContainText(/空亡（日柱旬空）：寅卯/);
-  await expect(dv.locator('#bazi-chart').getByRole('button', { name: '存到紀錄' })).toBeVisible();
+  // 存到紀錄、存成圖卡跟著老師卡留在外面（命盤卡收進摺疊後，以前要打開推算過程才存得了）
+  await expect(dv.locator('#bazi-chart button', { hasText: '存到紀錄' })).toHaveCount(0);
+  await expect(dv.locator('.destiny-out > section.master').getByRole('button', { name: '存到紀錄' })).toBeVisible();
+  await expect(dv.locator('.destiny-out > section.master').getByRole('button', { name: '存成圖卡' })).toBeVisible();
   await expect(dv.locator('#bazi-yongshen')).toContainText('字面上缺：土');
   await expect(dv.locator('#bazi-yongshen')).toContainText('字面上缺的五行不一定要補');
   await expect(dv.locator('#bazi-yongshen').getByRole('heading', { name: /^調候用神：/ })).toBeVisible();
@@ -4754,10 +4954,12 @@ test('拆大卡（12/8 介面盤點）：人生時間軸的接下來 12 個月�
   await page.goto('/');
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
+  // 時間軸、12 個月、流年細節收在「看每一年、每個月的細節」裡：打開才量得到高度、才分得出收起來的月份
+  await openFold(page, 'liunian');
   const months = dv.locator('#life-months');
   await expect(months.locator('ol.months > li')).toHaveCount(12);
   // 以前 12 個月全部攤開（4.5 屏）、近 5 年全部攤開（3.6 屏）
-  const tall = await dv.locator('.destiny-out > section.card:not(.master)').evaluateAll((cs) => cs.map((c) => [(c.querySelector('h2') || {}).textContent, Math.round((c.getBoundingClientRect().height / innerHeight) * 10) / 10]));
+  const tall = await dv.locator('.destiny-out section.card:not(.master)').evaluateAll((cs) => cs.map((c) => [(c.querySelector('h2') || {}).textContent, Math.round((c.getBoundingClientRect().height / innerHeight) * 10) / 10]));
   expect(tall.filter(([, n]) => n > 3)).toEqual([]);
   // 這個月攤開，其他 11 個月收起來，但一行裡看得到日期、干支月和等級
   await expect(months.locator('ol.months > li > details[open]')).toHaveCount(1);
@@ -4787,7 +4989,6 @@ test('拆大卡（12/8 介面盤點）：姓名、開運佈置的方位、紫微
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
   const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
-  const chips = dv.locator('nav.jump .jump-chip');
   // 以前（iPhone 13 大小）：姓名分析 4.3 屏（結果卡包在輸入卡裡）、方位 4.2、紫微重點 3.1、紫微命盤 3.2、9 個主題 3.3
   const tall = () => dv.locator('.destiny-out section.card:not(.master)').evaluateAll((cs) => cs
     .map((c) => [(c.querySelector('h2') || {}).textContent, Math.round((c.getBoundingClientRect().height / innerHeight) * 10) / 10])
@@ -4795,9 +4996,14 @@ test('拆大卡（12/8 介面盤點）：姓名、開運佈置的方位、紫微
   // 姓名：分數留在輸入卡，五格、三才、唸法各自一張（以前包在輸入卡裡面，「跳到」看不到）
   await tool.selectOption('name');
   await expect(dv.locator('.name-chars .hz')).toHaveText(['王', '小', '明']);
+  // 五格、三才、唸法是推算過程：收在摺疊裡，摺疊裡有自己的「跳到」；外面的「跳到」只列外面的卡
+  await openFold(page, 'name');
   expect(await tall()).toEqual([]);
   await expect(dv.locator('section.card section.card')).toHaveCount(0);
-  await expect(chips).toContainText(['姓名分析', '五格白話', /^三才「/, '唸法與音律', '藝名、筆名', '匿名試算']);
+  await expect(dv.locator('.destiny-out > nav.jump .jump-chip')).toHaveText(['姓名分析', '藝名、筆名', '匿名試算']);
+  await expect(dv.locator('#fold-name nav.jump .jump-chip')).toHaveText(['五格白話', /^三才「/, '唸法與音律']);
+  // 存檔、圖卡在外面的分數區
+  await expect(dv.locator('.name-score').getByRole('button', { name: '存成圖卡' })).toBeVisible();
   // 改名字重新分析：結果卡整組換掉，不會多出一份
   const nameBox = dv.getByRole('textbox', { name: '姓名（含姓氏）' });
   await nameBox.fill('王大明');
@@ -4806,22 +5012,25 @@ test('拆大卡（12/8 介面盤點）：姓名、開運佈置的方位、紫微
   await expect(dv.locator('section.card', { has: page.getByRole('heading', { name: '五格白話' }) })).toHaveCount(1);
   // 開運佈置：方位拆成「方位」（羅盤、八宅）和「今年的財位與煞位」（九宮飛星）
   await tool.selectOption('fengshui');
+  await openFold(page, 'fengshui');
   await expect(dv.locator('#fs-flying .luoshu .ls-cell')).toHaveCount(9);
   await expect(dv.locator('#fs-direction')).toContainText('你的吉方與凶方（八宅）');
   expect(await tall()).toEqual([]);
-  await expect(chips).toContainText(['方位', '2026 年的財位與煞位', '宅盤（玄空飛星）']);
+  await expect(dv.locator('#fold-fengshui nav.jump .jump-chip')).toHaveText(['方位', '2026 年的財位與煞位', '宅盤（玄空飛星）']);
   // 紫微：大限和今年流年、命宮格局各自一張
   await tool.selectOption('ziwei');
+  await openFold(page, 'ziwei');
   await expect(dv.locator('#ziwei-decades ol.decades > li.now')).toHaveCount(1);
   await expect(dv.locator('#ziwei-decades')).toContainText('2026 年的紫微流年');
   await expect(dv.locator('#ziwei-pattern ul.reasons li', { hasText: '機月同梁' })).toBeVisible();
   expect(await tall()).toEqual([]);
-  await expect(chips).toContainText(['紫微重點', '大限與流年', '紫微流月流日', '紫微命盤', '命宮格局']);
+  await expect(dv.locator('#fold-ziwei nav.jump .jump-chip')).toHaveText(['紫微重點', '大限與流年', '紫微流月流日', '紫微命盤', '命宮格局']);
   // 交叉分析：9 個主題分三張；換「一個月」三張一起重畫，9 列都還在
   await tool.selectOption('cross');
+  await openFold(page, 'cross');
   await expect(dv.locator('#cross-topics li.cross-row')).toHaveCount(9);
   expect(await tall()).toEqual([]);
-  await expect(chips).toContainText(['整體・事業・財運', '感情・家庭・健康', '交通・學業・人生變動']);
+  await expect(dv.locator('#fold-cross nav.jump .jump-chip')).toHaveText(['整體・事業・財運', '感情・家庭・健康', '交通・學業・人生變動']);
   await expect(dv.locator('#cross-topics-2 li.cross-row')).toHaveCount(3);
   await dv.locator('#cross-intro').getByRole('radiogroup', { name: '看多長的一段' }).locator('label', { hasText: '一個月' }).click();
   await expect(dv.locator('#cross-topics li.cross-row')).toHaveCount(9);
@@ -5093,6 +5302,8 @@ test('找功能跳到工具本身之後，改測驗答案、那一項改完消�
   await box.fill('綜合解讀');
   await hits.first().click();
   await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toHaveValue('reading');
+  // 跳到工具本身不會替你打開推算過程；測驗對照收在裡面
+  await openFold(page, 'reading');
   await page.locator('#tc-half > summary').click();
   const diff = page.locator('#tc-diff-lead');
   await diff.locator('summary').click();
@@ -5215,7 +5426,11 @@ test('掌紋：看圖選線形（含斷掌）、拍照描線自動判斷、左�
   await page.reload();
   await tab(page, 'destiny');
   await expect(dv.locator('.palm-step', { hasText: '斷掌' }).first()).toContainText('半斷掌');
-  await expect(dv.getByText('上次還沒儲存的選擇已經接回來了，記得按儲存')).toBeVisible();
+  // 存檔的按鈕和提醒在選線形的卡底（12/13 收摺疊時一度跟著逐項解讀收進「看推算過程」，選完找不到存檔，E2E 抓到）
+  await expect(picker.getByText('上次還沒儲存的選擇已經接回來了，記得按儲存')).toBeVisible();
+  await expect(page.locator('#fold-palm button', { hasText: '存到我的資料' })).toHaveCount(0);
+  // 逐項解讀、示意圖、左右手比較是老師結論的依據：收在推算過程裡
+  await openFold(page, 'palm');
   await expect(dv.locator('.palm-item')).toHaveCount(2);
   await expect(dv.locator('.palm-item').getByText(/和壽命長短無關/)).toBeVisible();
   await expect(dv.getByText(/這些說法沒有根據/)).toBeVisible();
@@ -5326,7 +5541,7 @@ test('掌紋：看圖選線形（含斷掌）、拍照描線自動判斷、左�
   await expect(photo.locator('.palm-note')).toHaveText(/你點的地方看不到明顯的.{3}：點在紋路正上方再試一次/);
 
   // 存進名單：重開 App 還在；名單裡只有選項代碼，沒有照片
-  await dv.getByRole('button', { name: '存到我的資料' }).click();
+  await picker.getByRole('button', { name: '存到我的資料' }).click();
   await expect(page.locator('#toast')).toContainText('照片沒有儲存');
   const saved = await page.evaluate(() => localStorage.getItem('star.v1.people'));
   expect(saved).not.toContain('data:image');
@@ -5341,6 +5556,7 @@ test('掌紋：看圖選線形（含斷掌）、拍照描線自動判斷、左�
   await expect(dv.getByText('這隻手當參考：傳統「男左女右」以左手為主。').first()).toBeVisible();
   await opts.getByRole('button', { name: '真斷掌', exact: true }).click();
   await expect(picker.locator('.palm-step')).toHaveCount(5);
+  await openFold(page, 'palm'); // 重載過：摺疊又收起來了
   await expect(dv.getByRole('heading', { name: '左右手比較' })).toBeVisible();
   await expect(dv.getByText(/斷掌：主要看的左手是「半斷掌：兩線有一段接在一起」，右手是「真斷掌：一條橫線貫穿手掌」。照男左女右以左手為準，右手當參考/)).toBeVisible();
   // 換成「看慣用手」：才出現慣用手的選單；選了右手就講天生（左手）和後天（右手）

@@ -2,6 +2,8 @@
 // 起卦有四種：現在時間、三個數字、看到聽到（外應；這三種是梅花，剛好一個動爻），
 // 擲銅錢（金錢卦，零到六個動爻；梅花的體用用不上，吉凶看六爻）。
 // 起卦紀錄只存參數（iching-log.js），重開時用現在的規則重算；24 小時內又問同一件事，先提醒並拿出第一次的結果。
+// 結果頁最上面是「老師解卦」（core/jiehuo-story.js 合好的白話＋卦象＋先做這幾件事）；算式、體用、六爻排盤、命盤和時機的細節
+// 收進「看起卦和排盤的過程」（2026-12-13 使用者：「所有算的過程術語太專業了，我要隱藏起來需要的時候我再打開看」）。
 // 問題的文字只在這支手機上（按「存到紀錄」才存進本機紀錄；重複提醒只記問題的雜湊），任何計算都不送出資料；
 // 手機代擲用本機的亂數。
 
@@ -19,8 +21,9 @@ import { TOPICS, overall, liuyaoVerdict } from '../core/jiehuo.js';
 import { loadProfile } from './profile.js';
 import { failureText, STALE_TEXT } from '../ui/stale-module.js';
 import { jumpNav } from '../ui/jump-nav.js';
+import { storyBody } from '../ui/story.js';
+import { processFold } from '../ui/fold.js';
 
-const TONE_CLASS = { good: 'lv-high', mid: 'lv-mid', care: 'lv-poor' };
 const LINE_NAME = ['初', '二', '三', '四', '五', '上'];
 const CHANGE_TONE = { 回頭生: 'tone-good', 化進: 'tone-good', 回頭剋: 'tone-bad', 化退: 'tone-bad', 化墓: 'tone-bad', 化絕: 'tone-bad', 伏吟: 'tone-bad', 反吟: 'tone-bad' };
 const TIMING = { key: { cls: 'tone-info', tag: '應期' }, good: { cls: 'tone-good', tag: '轉機' }, bad: { cls: 'tone-bad', tag: '小心' } };
@@ -36,8 +39,8 @@ const hexName = (cast) => (cast.method === 'coins' && !cast.movingLines.length ?
  * 起卦和解讀要用到的模組。周易原文與白話約 30KB gzip，起卦時才載入，不算進首次開啟。
  * 卦象、六爻表的樣式（css/jiehuo.css）一起載：樣式還沒到就畫結果，爻會是看不見的空白條。
  */
-const loadMods = () => Promise.all([import('../core/iching.js'), import('../core/liuyao.js'), import('../core/iching-texts.js'), import('../core/iching-interpret.js'), import('../core/iching-log.js'), loadStyle(new URL('../../css/jiehuo.css', import.meta.url))])
-  .then(([I, L, T, Z, Log]) => ({ I, L, T, Z, Log }));
+const loadMods = () => Promise.all([import('../core/iching.js'), import('../core/liuyao.js'), import('../core/iching-texts.js'), import('../core/iching-interpret.js'), import('../core/iching-log.js'), import('../core/jiehuo-story.js'), loadStyle(new URL('../../css/jiehuo.css', import.meta.url))])
+  .then(([I, L, T, Z, Log, S]) => ({ I, L, T, Z, Log, S }));
 
 const bars = (yang) => (yang ? [h('i')] : [h('i'), h('i')]);
 
@@ -448,21 +451,37 @@ export function mountJiehuo(root, ctx) {
     h('section', { class: 'card' }, logDetails),
   );
 
-  /** 把結果卡換上去並捲到結果；結果有 7 屏、5 張卡，最上面列「跳到」（12/8 盤點） */
-  function show(cards) {
-    fill(out, ...reveal([jumpNav(cards), ...cards].filter(Boolean)));
+  /**
+   * 把結果卡換上去並捲到結果：最上面是老師解卦，推算過程收在最後（ui/fold.js）。
+   * 「跳到」照舊放最上面：看得到的卡 3 張以上才出現（紀錄重開又帶著重複提醒時），推算過程裡另有自己的「跳到」。
+   */
+  function show(cards, fold = null) {
+    fill(out, ...reveal([jumpNav(cards), ...cards, fold].filter(Boolean)));
     scrollToEl(out);
   }
 
   /**
-   * 起好的卦（新起的、紀錄重開、第一次的結果）：換上結果卡，梅花的數字飛進卦裡，
-   * 爻都畫完、翻完以後卦象那張卡亮一圈，讀螢幕軟體念一次結論。
+   * 起好的卦（新起的、紀錄重開、第一次的結果）：換上結果卡，爻都畫完、翻完以後老師解卦那張卡亮一圈，讀螢幕軟體念一次結論。
+   * 梅花的數字飛進卦裡是「這一卦怎麼算出來」的動畫：算式收在推算過程裡，第一次打開時才播
+   * （收著時算式沒有排版位置，量不到要從哪裡飛到哪裡）。
    */
   function present(a, more) {
-    show(render({ ...a, ...more }));
-    flyCalc(out, a.cast);
+    const { cards, process } = render({ ...a, ...more });
+    const fold = processFold(process, { key: 'jiehuo', label: '看起卦和排盤的過程' });
+    show(cards, fold);
+    if (fold && a.cast.calc) {
+      let flown = false;
+      fold.addEventListener('toggle', () => {
+        if (!fold.open || flown) return;
+        flown = true;
+        flyCalc(fold, a.cast);
+      });
+    }
     const main = out.querySelector('.hexa-row');
-    revealResult(main && main.closest('.card'), { delay: Math.max(remaining(out, 'yao-in-flip'), remaining(out, 'yao-in')) });
+    const story = main && main.closest('.card');
+    // 只等看得到的老師解卦那張卡畫完、翻完：收起來的推算過程裡也有卦（梅花卡）。Safari（WebKit）連收著的摺疊裡的動畫也照跑，
+    // 以前從整個結果區（out）算，會把摺疊裡梅花卡的動畫算進去，iPhone 上晚 1 秒才亮（12/13 WebKit E2E 量到 3550ms，應該 2550ms）
+    revealResult(story, { delay: Math.max(remaining(story, 'yao-in-flip'), remaining(story, 'yao-in')) });
     announce(`${a.topic.label}：${hexName(a.cast)}，${a.v.level}。解讀在下面。`);
   }
 
@@ -577,6 +596,10 @@ export function mountJiehuo(root, ctx) {
       h('p', { text: Log.REPEAT.plain }),
       h('ul', { class: 'reasons' }, h('li', { class: TONE_LI[f.v.tone] }, h('b', { text: '第一次的結果　' }), h('span', { text: `${f.topic.label}・${hexName(f.cast)}，${f.v.level}（${how}）` }))),
       q ? null : h('p', { class: 'hint', text: `這次和第一次都沒寫要問什麼，所以照困擾類型（${f.topic.label}）當成同一件事。問的是另一件事的話，在上面「想問的事」寫下來再按起卦。` }),
+      // 12/13 使用者截圖：這張卡寫「2 小時前第一次問」，下面卻是「起卦紀錄（0 筆）」。
+      // 重複提醒看的是手機記得的最近 24 小時起過的卦（每次起卦都記、只記參數和問題的代碼），起卦紀錄只收按過「存到紀錄」的，兩邊本來就不同：
+      // 第一次沒存時講清楚，並告訴他怎麼補存（第一次的完整結果那頁有「存到紀錄」）
+      Log.isSaved(ctx.getHistory(), rep.first.params) ? null : h('p', { class: 'hint jh-unsaved', text: '第一次那一卦沒有按「存到紀錄」，所以下面的起卦紀錄沒有它。這個提醒是手機記得你最近 24 小時起過哪些卦（只記怎麼起的卦，問題只記一個辨認用的代碼、不記問題的字）。想留下第一次的結果，按「看第一次的完整結果」，再按「存到紀錄」。' }),
       // 兩個選擇上下排、整列寬：並排時 320 寬的主要按鈕只剩三個字寬，「看第一次的完整結果」會斷成三行
       h('div', { class: 'actions stack' },
         h('button', { type: 'button', class: 'btn primary', text: '看第一次的完整結果', onclick: () => showFirst(rep, now, mods) }),
@@ -611,18 +634,19 @@ export function mountJiehuo(root, ctx) {
         [['hu', cast.hu], ['cuo', cast.cuo], ['zong', cast.zong]].map(([k, hx]) => h('li', { class: 'tone-info' }, h('b', { text: `${hx.name}　` }), h('span', { text: `${T.ANGLE_NOTE[k]}${hx.now}` })))));
   }
 
-  function meihuaCard({ topic, cast, verdict, timing, mods: { Z, T } }, q) {
-    // 梅花只有一個動爻：考變占「一爻變，則以本卦變爻辭占」，讀本卦這一爻；吉凶仍看體用，原文收在展開裡當參考
-    const R = Z.interpret(cast.lines, [cast.moving]);
+  /**
+   * 梅花怎麼看（推算過程）：怎麼算出這一卦、體用四階段、應期、原文。問題、卦象和結論在上面的老師解卦。
+   * 梅花只有一個動爻：考變占「一爻變，則以本卦變爻辭占」，讀本卦這一爻（R 是 interpret 的結果）；吉凶仍看體用，原文當參考。
+   * 有算式時卦圖留在這裡：打開推算過程時，算式的數字飛進這個卦（flyCalc）。
+   */
+  function meihuaCard({ cast, timing, mods: { Z, T } }, R) {
     return h(
       'section',
-      { class: 'card feature' },
+      { class: 'card' },
       // 看到聽到的算式很長（320 寬會擠成五行），標題下只放看到什麼，算式放進下面第一條
-      cardHead(h, 'sparkle', `${topic.label}：${cast.base.name} → ${cast.bian.name}`, cast.omen ? `看到聽到・${cast.omen.label}` : cast.basis),
-      q ? h('p', { class: 'muted', text: `你問：${q}` }) : null,
+      cardHead(h, 'sparkle', `梅花：${cast.base.name} → ${cast.bian.name}`, cast.omen ? `看到聽到・${cast.omen.label}` : cast.basis),
       cast.calc ? calcStrip(cast) : null,
-      h('div', { class: cast.calc ? 'hexa-row mh' : 'hexa-row' }, hexaEl(cast.base, [cast.moving], '本卦（現況）'), h('span', { class: 'hexa-arrow', 'aria-hidden': 'true', text: '→' }), hexaEl(cast.bian, [], '變卦（結果）', [cast.moving])),
-      h('div', { class: 'score-hero' }, h('div', { class: `verdict ${TONE_CLASS[cast.verdict.tone]}` }, h('b', { text: cast.verdict.level }), h('small', { text: cast.verdict.title })), h('p', { class: 'summary', text: verdict.text })),
+      cast.calc ? h('div', { class: 'hexa-row mh' }, hexaEl(cast.base, [cast.moving], '本卦（現況）'), h('span', { class: 'hexa-arrow', 'aria-hidden': 'true', text: '→' }), hexaEl(cast.bian, [], '變卦（結果）', [cast.moving])) : null,
       h('ul', { class: 'reasons' },
         cast.omen ? h('li', { class: 'tone-info', text: `怎麼起的卦：${cast.basis}。` }) : null,
         h('li', { class: 'tone-info', text: `現況（${cast.base.name}）：${cast.base.now}${cast.base.advice}` }),
@@ -658,20 +682,16 @@ export function mountJiehuo(root, ctx) {
         s.notes.map((n) => h('p', { class: 'small' }, h('b', { text: `${n.label}（${n.why}）　` }), n.text))))));
   }
 
-  /** 金錢卦：本卦、變卦，照《易學啟蒙・考變占》該讀哪幾句、哪一句為主，吉凶看六爻用神 */
-  function coinCard({ topic, cast, v, verdict, M, mods: { T, Z } }, q) {
+  /**
+   * 金錢卦（推算過程）：照《易學啟蒙・考變占》該讀哪幾句、哪一句為主（R 是 interpret 的結果），六次擲出的結果；吉凶看六爻用神。
+   * 卦圖、結論和問題在上面的老師解卦。
+   */
+  function coinCard({ cast, M, mods: { T, Z } }, R) {
     const mv = cast.movingLines;
-    const R = Z.interpret(cast.lines, mv);
     return h(
       'section',
-      { class: 'card feature' },
-      cardHead(h, 'sparkle', `${topic.label}：${cast.base.name}${mv.length ? ` → ${cast.bian.name}` : ''}`, mv.length ? `擲銅錢・${mv.map((p) => LINE_NAME[p - 1]).join('、')}爻動` : '擲銅錢・六爻都沒動'),
-      q ? h('p', { class: 'muted', text: `你問：${q}` }) : null,
-      h('div', { class: 'hexa-row' },
-        hexaEl(cast.base, mv, '本卦（現況）'),
-        mv.length ? h('span', { class: 'hexa-arrow', 'aria-hidden': 'true', text: '→' }) : null,
-        mv.length ? hexaEl(cast.bian, [], '變卦（結果）', mv) : null),
-      h('div', { class: 'score-hero' }, h('div', { class: `verdict ${TONE_CLASS[v.tone]}` }, h('b', { text: v.level }), h('small', { text: '六爻用神' })), h('p', { class: 'summary', text: verdict.text })),
+      { class: 'card' },
+      cardHead(h, 'book', `《周易》原文：${cast.base.name}${mv.length ? ` → ${cast.bian.name}` : ''}`, mv.length ? `擲銅錢・${mv.map((p) => LINE_NAME[p - 1]).join('、')}爻動` : '擲銅錢・六爻都沒動'),
       h('h3', { text: '這一卦讀哪幾句' }),
       h('p', { class: 'gold', text: R.plan.text }),
       readList(R),
@@ -738,46 +758,15 @@ export function mountJiehuo(root, ctx) {
   }
 
   /**
-   * 結果卡。mode：new 剛起的卦（含命盤、今年運勢）；record 從紀錄打開；first 重複起卦時看第一次的結果。
+   * 老師解卦：卦象（本卦 → 變卦）、白話解卦（core/jiehuo-story.js）、先做這幾件事、存到紀錄。
+   * 一打開就看得到的只有這張（紀錄重開、重複起卦時上面多一張說明），算式、排盤、命盤細節在推算過程裡。
    * 紀錄打開的已經存過，不再放「存到紀錄」。
    */
-  function render(r) {
-    const { topic, cast, v, verdict, ly, extra, q, mode } = r;
+  function storyCard(r, R) {
+    const { topic, cast, v, verdict, extra, q, mode } = r;
     const coins = cast.method === 'coins';
-    const cards = [];
-    if (mode !== 'new') cards.push(headCard(r));
-    // 看過提醒還是重新起卦：把第一次的結果放在最上面對照
-    if (r.rep) {
-      const f = firstOf(r.rep, r.mods);
-      cards.push(h(
-        'section',
-        { class: 'card' },
-        h('p', { class: 'warn', text: `這是 24 小時內第 ${r.rep.count + 1} 次問這件事。古書說「${r.mods.Log.REPEAT.quote.replace(/。$/, '')}」，參考價值以第一次為準：第一次（${r.mods.Log.agoText(r.rep.first.at, r.rep.now)}）是${hexName(f.cast)}，${f.v.level}。` }),
-        h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: '看第一次的完整結果', onclick: () => showFirst(r.rep, r.rep.now, r.mods) })),
-      ));
-    }
-    cards.push(coins ? coinCard(r, q) : meihuaCard(r, q), liuyaoCard(cast, ly));
-    if (extra) {
-      cards.push(h(
-        'section',
-        { class: 'card' },
-        cardHead(h, 'book', '你的命盤怎麼看這件事', `${extra.p.name}・${extra.area ? extra.area.title : ''}`),
-        extra.area && extra.area.summary ? h('p', { class: 'gold', text: extra.area.summary }) : null,
-        extra.area ? partsList(extra.area.points.slice(0, 4)) : null,
-        extra.blood ? h('p', { text: `血型 ${extra.p.bloodType} 型在困境時：${extra.blood.stress}${extra.blood.cope}` }) : null,
-      ));
-      cards.push(h(
-        'section',
-        { class: 'card' },
-        cardHead(h, 'calendar', '什麼時候比較順', `${yearAge(extra.thisYear.year, extra.birthYear, ' 年')}：${extra.thisYear.headline}`),
-        h('ul', { class: 'reasons' }, extra.thisYear.doList.map((t) => h('li', { class: 'tone-good', text: t })), extra.thisYear.watchList.map((t) => h('li', { class: 'tone-bad', text: t }))),
-        extra.days.length ? h('h3', { text: '接下來 30 天適合處理這件事的日子' }) : null,
-        extra.days.length ? h('ul', { class: 'reasons' }, extra.days.map((d) => h('li', { class: 'tone-good', text: `${d.label} ${d.score} 分：${d.reasons.filter((x) => x.tone === 'good').slice(0, 2).map((x) => x.text).join('；') || '沒有特別的沖煞'}` }))) : null,
-      ));
-    }
-    const lucky = extra && extra.items && extra.ys
-      ? `開運小幫手：你的喜用是「${extra.ys.primary}」，這段時間多用${extra.items.colors}，往${extra.items.direction}方走走；桌上可以放${extra.items.desk.split('、')[0]}。`
-      : null;
+    const mv = coins ? cast.movingLines : [cast.moving];
+    const s = r.mods.S.jiehuoStory(r, R);
     // 存紀錄只存參數（重開時重算）；按過就鎖住，免得連按存成兩筆一樣的。
     // 看第一次的結果時，第一次如果已經存過，直接標「已存到紀錄」
     const saved = mode === 'first' && r.mods.Log.isSaved(ctx.getHistory(), r.params);
@@ -791,7 +780,8 @@ export function mountJiehuo(root, ctx) {
           type: 'jiehuo',
           personId: extra ? extra.p.id : null,
           title: `${topic.label}・${hexName(cast)}`,
-          summary: `${coins ? '擲銅錢・' : cast.method === 'omen' ? '看到聽到・' : ''}${v.level}（${v.title}）${q ? `。問：${q.slice(0, 80)}` : ''}。${verdict.text}${coins ? '' : `六爻用神${ly.yong.qin}${ly.yong.level}。`}`,
+          // 紀錄清單看得到這一行：只放吉凶、問題和白話結論，不放「六爻用神官鬼有力」這種推算依據
+          summary: `${coins ? '擲銅錢・' : cast.method === 'omen' ? '看到聽到・' : ''}${v.level}${coins ? '' : `（${v.title}）`}${q ? `。問：${q.slice(0, 80)}` : ''}。${verdict.text}`,
           detail: r.mods.Log.recordDetail(r.params, q),
         });
         saveBtn.disabled = true;
@@ -799,19 +789,75 @@ export function mountJiehuo(root, ctx) {
         ctx.toast('已存到「我的」的查詢紀錄（只在這支手機）');
       },
     });
-    cards.push(h(
+    return h(
       'section',
-      { class: 'card' },
-      cardHead(h, 'shield', '具體怎麼做', '先做得到的事，再談開運'),
-      h('ol', { class: 'plan' }, order(topic.steps.map((t) => h('li', { text: t })))),
-      lucky ? h('p', { class: 'gold', text: lucky }) : null,
+      { class: 'card feature story', id: 'jh-story' },
+      cardHead(h, 'sparkle', `${topic.label}：${cast.base.name}${mv.length ? ` → ${cast.bian.name}` : ''}`, '老師解卦'),
+      q ? h('p', { class: 'muted', text: `你問：${q}` }) : null,
+      // 卦名下面寫「現在／之後」：寫「本卦／變卦」的話這張卡會多一顆「名詞白話」（這兩個詞在推算過程的卦圖裡）
+      h('div', { class: 'hexa-row' },
+        hexaEl(cast.base, mv, '現在'),
+        mv.length ? h('span', { class: 'hexa-arrow', 'aria-hidden': 'true', text: '→' }) : null,
+        mv.length ? hexaEl(cast.bian, [], '之後', mv) : null),
+      storyBody({ lead: s.lead, paras: s.paras }),
+      h('h3', { text: '先做這幾件事' }),
+      h('ol', { class: 'plan' }, order(s.steps.map((t) => h('li', { text: t })))),
       h('div', { class: 'actions' },
         h('button', { type: 'button', class: 'btn', text: '財位與開運擺設', onclick: () => ctx.go('destiny', { tool: 'fengshui' }) }),
         h('button', { type: 'button', class: 'btn', text: '工作與未來方向', onclick: () => ctx.go('destiny', { tool: 'career' }) })),
       saveBtn ? h('div', { class: 'actions' }, saveBtn) : null,
       extra || mode !== 'new' ? null : h('p', { class: 'hint', text: '到「我的」填生日，解惑會加上你的命盤、今年運勢和適合的日子。' }),
-    ));
-    return cards;
+    );
+  }
+
+  /** 你的命盤怎麼看這件事（推算過程）：老師解卦只講摘要，這裡列命盤的幾個重點和血型 */
+  function chartCard(extra) {
+    return h(
+      'section',
+      { class: 'card' },
+      cardHead(h, 'book', '你的命盤怎麼看這件事', `${extra.p.name}・${extra.area ? extra.area.title : ''}`),
+      extra.area && extra.area.summary ? h('p', { class: 'gold', text: extra.area.summary }) : null,
+      extra.area ? partsList(extra.area.points.slice(0, 4)) : null,
+      extra.blood ? h('p', { text: `血型 ${extra.p.bloodType} 型在困境時：${extra.blood.stress}${extra.blood.cope}` }) : null,
+    );
+  }
+
+  /** 什麼時候比較順（推算過程）：今年要做、要留意的事，接下來 30 天每個好日子的理由 */
+  function timeCard(extra) {
+    return h(
+      'section',
+      { class: 'card' },
+      cardHead(h, 'calendar', '什麼時候比較順', `${yearAge(extra.thisYear.year, extra.birthYear, ' 年')}：${extra.thisYear.headline}`),
+      h('ul', { class: 'reasons' }, extra.thisYear.doList.map((t) => h('li', { class: 'tone-good', text: t })), extra.thisYear.watchList.map((t) => h('li', { class: 'tone-bad', text: t }))),
+      extra.days.length ? h('h3', { text: '接下來 30 天適合處理這件事的日子' }) : null,
+      extra.days.length ? h('ul', { class: 'reasons' }, extra.days.map((d) => h('li', { class: 'tone-good', text: `${d.label} ${d.score} 分：${d.reasons.filter((x) => x.tone === 'good').slice(0, 2).map((x) => x.text).join('；') || '沒有特別的沖煞'}` }))) : null,
+    );
+  }
+
+  /**
+   * 結果。mode：new 剛起的卦（含命盤、今年運勢）；record 從紀錄打開；first 重複起卦時看第一次的結果。
+   * cards 是看得到的卡（老師解卦）；process 是推算過程：梅花或《周易》原文、六爻、命盤、時機，收進「看起卦和排盤的過程」。
+   */
+  function render(r) {
+    const { cast, ly, extra, mode } = r;
+    const coins = cast.method === 'coins';
+    const R = r.mods.Z.interpret(cast.lines, coins ? cast.movingLines : [cast.moving]);
+    const cards = [];
+    if (mode !== 'new') cards.push(headCard(r));
+    // 看過提醒還是重新起卦：把第一次的結果放在最上面對照
+    if (r.rep) {
+      const f = firstOf(r.rep, r.mods);
+      cards.push(h(
+        'section',
+        { class: 'card' },
+        h('p', { class: 'warn', text: `這是 24 小時內第 ${r.rep.count + 1} 次問這件事。古書說「${r.mods.Log.REPEAT.quote.replace(/。$/, '')}」，參考價值以第一次為準：第一次（${r.mods.Log.agoText(r.rep.first.at, r.rep.now)}）是${hexName(f.cast)}，${f.v.level}。` }),
+        h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: '看第一次的完整結果', onclick: () => showFirst(r.rep, r.rep.now, r.mods) })),
+      ));
+    }
+    cards.push(storyCard(r, R));
+    const process = [coins ? coinCard(r, R) : meihuaCard(r, R), liuyaoCard(cast, ly)];
+    if (extra) process.push(chartCard(extra), timeCard(extra));
+    return { cards, process };
   }
 
   return {};

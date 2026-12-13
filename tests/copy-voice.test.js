@@ -2,7 +2,7 @@
 // 規則在 scripts/copy-rules.mjs：單元測試的 lintMaster 和文案稽核 E 類共用同一份。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { voiceProblems, VOICE_RULES } from '../scripts/copy-rules.mjs';
+import { voiceProblems, VOICE_RULES, jargonIn } from '../scripts/copy-rules.mjs';
 import { analyze } from '../scripts/copy-audit.mjs';
 
 const ids = (t) => voiceProblems(t).map((v) => v.id);
@@ -34,4 +34,53 @@ test('文案稽核 E 類：只看老師解盤的斷語和重點，一般說明�
   assert.ok(issues.length >= 3, JSON.stringify(issues));
   assert.ok(issues.every((x) => x.card === '測試｜老師卡'), '說明卡的「分數」「各系統」不算老師口吻');
   assert.ok(issues.some((x) => x.text.includes('老師看你的感情')));
+});
+
+// 2026-12-13 使用者：「所有算的過程術語太專業了，我要隱藏起來需要的時候我再打開看，平時我要的是老師說的結果」
+test('術語檢查：擋得到八字、紫微、占星、擇日、卦象的術語和日時月的干支', () => {
+  assert.deepEqual(jargonIn('你是身強的甲木，忌神是金'), ['身強', '忌神']);
+  assert.deepEqual(jargonIn('財帛宮化忌，三方四正有擎羊'), ['化忌', '三方四正', '擎羊']);
+  assert.deepEqual(jargonIn('行運土星和本命金星成四分相'), ['行運', '本命', '四分相']);
+  assert.deepEqual(jargonIn('今天辛酉日，黃道青龍值日'), ['辛酉日', '黃道']);
+  assert.deepEqual(jargonIn('世爻臨官鬼，用神旬空'), ['世爻', '用神', '旬空']);
+});
+
+test('術語檢查不誤擋一般人聽得懂的字：八字、五行、太歲、流年、大運、黃道吉日、本命年、年的干支、卦名、動爻', () => {
+  for (const t of [
+    '八字五行缺水，今年犯太歲（值太歲），流年、大運都要留意',
+    '黃道吉日宜辦事，11:00 是黃道吉時',
+    '本命年多保守；丙午年（馬年）變動大',
+    '本卦地天泰、變卦地澤臨，第三爻是動爻',
+    '正財穩、偏財普通，財神在正東',
+  ]) assert.deepEqual(jargonIn(t), [], t);
+});
+
+test('文案稽核 F 類：斷語、結論、怎麼做、老師說段落有術語才算；「為什麼」可以寫術語', () => {
+  const card = (o) => ({ where: '測試', title: '卡', sections: [], why: [], glossary: [], text: '', verdict: [], points: [], story: [], ...o });
+  const issues = analyze([
+    card({ title: '有術語', verdict: ['你身弱，要補印星'], points: [{ claim: '忌神年要小心', lines: ['為什麼這一年是七殺年', '怎麼做走喜用方位'] }], story: ['順的地方：今天流日合日支'] }),
+    card({ title: '術語只在為什麼', verdict: ['今年工作有變動'], points: [{ claim: '換工作的機會多', lines: ['為什麼今年是傷官年、七殺透出', '怎麼做先存半年生活費'] }] }),
+  ]).filter((x) => x.kind === 'F');
+  const hits = issues.map((x) => x.text.match(/術語「(.+?)」/)[1]);
+  assert.deepEqual(hits.sort(), ['印星', '喜用', '忌神', '日支', '流日', '身弱'].sort(), JSON.stringify(issues));
+  assert.ok(issues.every((x) => x.card === '測試｜有術語'), '術語只寫在「為什麼」的卡不算');
+});
+
+// 「搭配看」的說明在「看完整解讀」外面，也是看得到的字（12/13 量畫面時，八字卡露出「用喜用五行挑行業和工作環境」）
+test('文案稽核 F 類和 lintMaster 都看「搭配看」的說明', async () => {
+  const card = (o) => ({ where: '測試', title: '卡', sections: [], why: [], glossary: [], text: '', verdict: [], points: [], story: [], ...o });
+  const issues = analyze([card({ title: '八字', combos: ['用喜用五行挑行業和工作環境', '家裡、辦公桌照對你有幫助的五行擺'] })]).filter((x) => x.kind === 'F');
+  assert.deepEqual(issues.map((x) => x.text.match(/術語「(.+?)」/)[1]), ['喜用']);
+  const { lintMaster } = await import('./helpers/copy-lint.js');
+  const m = {
+    verdict: '你是正財命，錢靠本業穩穩累積。',
+    points: [
+      { claim: '守財要靠方法', tone: 'info', because: '八字財星不透干，錢不會自己留下來，要有固定的存法。', so: '薪水一進來先轉存兩成。' },
+      { claim: '本業最穩', tone: 'good', because: '正財坐月令旁，薪水型收入最可靠，兼差容易分心。', so: '先把專業做深。' },
+    ],
+    combos: [{ label: '人生時間軸', why: '大限、流年哪幾年要注意', go: [] }],
+  };
+  assert.ok(lintMaster(m).some((p) => p.includes('大限')), '搭配看的「大限」要擋');
+  m.combos[0].why = '每十年的運勢，和哪幾年要注意';
+  assert.deepEqual(lintMaster(m), []);
 });

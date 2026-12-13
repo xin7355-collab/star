@@ -1,6 +1,8 @@
-// 「時運」：4×3 星座方格（預設選目前查看的人）＋ 今日／明日／本週／本月／今年 切換（固定在拇指位置）
-// ＋ 近期提醒（天象、換流月、沖日）＋ 擇日（想做的事挑哪天）＋ 農民曆與時辰吉凶。
-// 農曆與八字模組在背景載入，不擋住星座運勢。
+// 「時運」：2026-12-13 起先講結論——選星座（下拉，預設查看的人的星座）＋一張「老師說」卡
+// （分數環＋這段期間的白話：順的地方、要小心、哪天最順、對你個人的行運，由 core/period-story.js 合成）。
+// 分數明細、老師卡、行運相位、太陽回歸盤、AI 短評收進「看推算過程」；近期提醒、擇日、農民曆收進另一個摺疊（ui/fold.js）。
+// 使用者：「時運真的太複雜了」——以前一打開是 12 顆星座按鈕＋10 張卡，要滑 9～11 屏。
+// 今日／明日／本週／本月／今年切換固定在拇指位置。農曆與八字模組在背景載入，不擋住星座運勢。
 
 import { h, clear, segmented, scoreBar, scoreClass, fill } from '../ui/dom.js';
 import { computeFortune, PERIODS, AREAS, periodLabel } from '../core/fortune.js';
@@ -14,8 +16,10 @@ import { ringTo, reveal, swapIn } from '../ui/motion.js';
 import { hourTimeline, timelineList, heatGrid } from '../ui/widgets.js';
 import { masterCard } from '../ui/master.js';
 import { periodMaster, FIXED_DATE_FIX } from '../core/master-texts.js';
+import { periodStory } from '../core/period-story.js';
 import { failureText } from '../ui/stale-module.js';
-import { jumpNav } from '../ui/jump-nav.js';
+import { processFold } from '../ui/fold.js';
+import { storyBody } from '../ui/story.js';
 
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 const TRANSIT_TONE = { good: 'tone-good', care: 'tone-bad', mid: 'tone-info' };
@@ -93,87 +97,86 @@ export function mountFortune(root, ctx) {
       );
     }
 
-    root.append(
-      h(
-        'div',
-        { class: 'sign-grid', role: 'group', 'aria-label': '選擇星座' },
-        SIGNS.map((s, i) =>
-          h(
-            'button',
-            {
-              type: 'button',
-              class: `sign-btn${i === selected ? ' selected' : ''}`,
-              'aria-pressed': i === selected ? 'true' : 'false',
-              onclick: () => {
-                selected = i;
-                render();
-              },
-            },
-            h('span', { class: 'sign-glyph', 'aria-hidden': 'true', text: s.glyph }),
-            h('span', { text: s.short }),
-            mine.includes(i) ? h('span', { class: 'me-badge', text: active?.self ? '我' : '看' }) : null,
-          ),
-        ),
-      ),
-    );
+    root.append(signPicker(mine, active));
 
     if (selected === null) {
-      root.append(h('p', { class: 'hint center', text: '點上方任一星座查看運勢' }), renderAlmanac(token));
+      root.append(h('p', { class: 'hint center', text: '選一個星座看運勢' }), toolsFold(token));
       fill(periodSlot, periodBar());
       return;
     }
 
     const f = getFortune(selected);
     const sign = SIGNS[selected];
-    root.append(
+    const own = mine.includes(selected);
+    // 看自己的星座：老師稱「你」或家人的名字；看別的星座：稱星座名（行運是查看的人自己的，不放進別的星座）
+    const name = own ? (active?.self ? '你' : active?.name || '你') : sign.name;
+    const label = PERIODS.find((x) => x.id === period).label;
+    const pm = periodMaster(f, { label, name });
+    const storyBox = h('div', {}, storyBody({ label: '老師說', ...periodStory({ fortune: f, master: pm, name }) }));
+    // 個人行運另外載入：算好再把「對你個人」那段補進老師說（同一份結果，推算過程的行運卡不重算）
+    if (own && active && ctx.getNatal()) {
+      import('../core/natal-transits.js')
+        .then((T) => {
+          if (token !== renderToken) return;
+          const r = transitsOf(T);
+          fill(storyBox, storyBody({ label: '老師說', ...periodStory({ fortune: f, master: pm, aspects: r.aspects, name }) }));
+        })
+        // 載不到或算不出來：老師說照樣顯示，但要說一聲少了「對你個人」那段、去哪裡看原因（推算過程的行運卡會寫是網路還是程式出錯），
+        // 不然看起來像這段期間對他個人沒什麼事
+        .catch(() => {
+          if (token !== renderToken) return;
+          storyBox.append(h('p', { class: 'muted small', text: '這次沒算到「對你個人」那一段，原因寫在下面「看推算過程」裡。' }));
+        });
+    }
+    const ring = ringTo(h('div', { class: `score-ring ${scoreClass(f.scores.overall)}`, role: 'img', 'aria-label': `整體 ${f.scores.overall} 分` }, h('b', { text: String(f.scores.overall) }), h('small', { text: '整體' })), f.scores.overall);
+    const hero = h(
+      'section',
+      { class: 'card feature', id: 'fortune-hero' },
+      h('div', { class: 'score-hero' }, ring, h('div', {}, h('h2', { text: `${sign.glyph} ${sign.name}` }), h('p', { class: 'muted small', text: periodLabel(period, f.dates) }))),
+      storyBox,
       h(
-        'section',
-        { class: 'card' },
-        h('div', { class: 'fortune-head' }, h('h2', { text: `${sign.glyph} ${sign.name}` }), h('span', { class: 'muted', text: periodLabel(period, f.dates) })),
-        h(
-          'div',
-          { class: 'score-hero' },
-          ringTo(h('div', { class: `score-ring ${scoreClass(f.scores.overall)}` }, h('b', { text: String(f.scores.overall) }), h('small', { text: '整體' })), f.scores.overall),
-          h('p', { class: 'summary', text: f.summary }),
-        ),
-        AREAS.map((a) => scoreBar(a.label, f.scores[a.id])),
-        f.notes.map((n) => h('p', { class: 'warn', text: n })),
-        f.months ? renderMonths(f) : f.days.length > 1 ? renderDays(f) : null,
-        h(
-          'details',
-          { class: 'more' },
-          h('summary', { text: '為什麼是這個分數？' }),
-          h('ul', { class: 'reasons' }, f.highlights.map((x) => h('li', { class: `tone-${x.tone}`, text: x.text }))),
-          h('p', {
-            class: 'hint',
-            text: period === 'year'
-              ? '今年每月取 1、8、15、22 日的正午行星位置估算，看與這個太陽星座的相對角度（相位）。僅供娛樂參考。'
-              : '依期間內每天正午的行星位置，與這個太陽星座的相對角度（相位）推算：三分相、六分相加分；四分相、對分相扣分。僅供娛樂參考。',
-          }),
-        ),
-        h(
-          'div',
-          { class: 'actions' },
-          h('button', {
-            type: 'button',
-            class: 'btn',
-            text: '存成圖卡',
-            onclick: () => ctx.share({
-              title: `${sign.name}・${periodLabel(period, f.dates)}`,
-              subtitle: '依實際行星位置推算',
-              big: String(f.scores.overall),
-              bigScore: f.scores.overall,
-              bigLabel: '整體運勢',
-              bars: AREAS.map((a) => ({ label: a.label, value: f.scores[a.id] })),
-              lines: [f.summary],
-            }, `fortune-${sign.id}.png`),
-          }),
-        ),
+        'div',
+        { class: 'actions' },
+        h('button', {
+          type: 'button',
+          class: 'btn',
+          text: '存成圖卡',
+          onclick: () => ctx.share({
+            title: `${sign.name}・${periodLabel(period, f.dates)}`,
+            subtitle: '依實際行星位置推算',
+            big: String(f.scores.overall),
+            bigScore: f.scores.overall,
+            bigLabel: '整體運勢',
+            bars: AREAS.map((a) => ({ label: a.label, value: f.scores[a.id] })),
+            lines: [f.summary],
+          }, `fortune-${sign.id}.png`),
+        }),
       ),
     );
 
+    // 分數明細：四運分數、每日（每月）走勢、行星角度——推算用的，收進推算過程
+    const scoreCard = h(
+      'section',
+      { class: 'card', id: 'fortune-scores' },
+      cardHead(h, 'star', '分數明細', `${sign.name}・${periodLabel(period, f.dates)}：四運分數與走勢`),
+      h('p', { class: 'summary', text: f.summary }),
+      AREAS.map((a) => scoreBar(a.label, f.scores[a.id])),
+      f.notes.map((n) => h('p', { class: 'warn', text: n })),
+      f.months ? renderMonths(f) : f.days.length > 1 ? renderDays(f) : null,
+      h(
+        'details',
+        { class: 'more' },
+        h('summary', { text: '為什麼是這個分數？' }),
+        h('ul', { class: 'reasons' }, f.highlights.map((x) => h('li', { class: `tone-${x.tone}`, text: x.text }))),
+        h('p', {
+          class: 'hint',
+          text: period === 'year'
+            ? '今年每月取 1、8、15、22 日的正午行星位置估算，看與這個太陽星座的相對角度（相位）。僅供娛樂參考。'
+            : '依期間內每天正午的行星位置，與這個太陽星座的相對角度（相位）推算：三分相、六分相加分；四分相、對分相扣分。僅供娛樂參考。',
+        }),
+      ),
+    );
     // 老師怎麼看這段時間：弱的領域逐項化解、不順的行星角度怎麼應對、強的地方怎麼用
-    const pm = periodMaster(f, { label: PERIODS.find((x) => x.id === period).label, name: mine.includes(selected) ? (active?.self ? '你' : active?.name || '你') : sign.name });
     const master = masterCard({
       title: '老師怎麼看',
       sub: `${sign.name}・${periodLabel(period, f.dates)}：弱的地方怎麼補、強的地方怎麼用`,
@@ -186,23 +189,58 @@ export function mountFortune(root, ctx) {
       combos: pm.combos,
       onGo: (view, opts) => ctx.go(view, opts),
     });
-    const rest = [
+    const process = processFold([
+      scoreCard,
       master,
       renderTransits(token),
       period === 'year' ? renderSolarReturn(token) : null,
       aiEnabled() ? renderAi(sign, token) : null,
+    ], { key: 'fortune' });
+    root.append(...[hero, process, toolsFold(token)].filter(Boolean));
+    fill(periodSlot, periodBar());
+    // 第一次打開：卡片一張張浮上來。之後換期間、換星座：整頁淡淡換過去，不然每切一次又從頭排隊浮一次
+    if (painted) swapIn(root);
+    else reveal([...root.children]);
+    painted = true;
+  }
+
+  // ── 選星座：12 顆按鈕佔掉第一屏的三分之一（使用者：「時運真的太複雜了」），改成一個下拉，
+  // 查看的人的星座標「（我）」或名字，預設選它
+  function signPicker(mine, active) {
+    const who = active?.self ? '我' : active?.name || '';
+    const sel = h('select', {
+      id: 'fortune-sign',
+      'aria-label': '選擇星座',
+      onchange: (e) => {
+        selected = e.target.value === '' ? null : Number(e.target.value);
+        render();
+      },
+    },
+    selected === null ? h('option', { value: '', text: '選擇星座' }) : null,
+    SIGNS.map((s, i) => h('option', { value: String(i), text: `${s.glyph} ${s.name}${mine.includes(i) && who ? `（${who}）` : ''}` })));
+    sel.value = selected === null ? '' : String(selected);
+    return h('div', { class: 'field' }, h('span', { class: 'field-label', text: '星座' }), sel);
+  }
+
+  // ── 擇日、農民曆、近期提醒：要用的時候再打開（不跟著期間列變，都從今天算）
+  function toolsFold(token) {
+    return processFold([
       // 近期提醒、擇日、農民曆不跟著下面的期間列變：切到「今年」還是從今天算，標一行，免得以為切換沒反應
       h('p', { class: 'period-note', text: '以下不分期間，都從今天算起' }),
       ...renderTiming(token),
       renderAlmanac(token),
-    ].filter(Boolean);
-    // 時運要滑 9～11 屏：分數卡下面列「跳到」（分數卡本身不列，和今日一樣）
-    root.append(...[jumpNav(rest), ...rest].filter(Boolean));
-    fill(periodSlot, periodBar());
-    // 第一次打開：卡片一張張浮上來。之後換期間、換星座：整頁淡淡換過去，不然每切一次 10 張卡又從頭排隊浮一次
-    if (painted) swapIn(root);
-    else reveal([...root.children]);
-    painted = true;
+    ], { key: 'fortune-tools', label: '擇日、農民曆與近期提醒' });
+  }
+
+  /** 目前查看的人的行運（期間跟著期間列）：同一張本命盤、同一個期間只算一次 */
+  function transitsOf(T) {
+    const natal = ctx.getNatal();
+    const today = zoneToday(tz());
+    if (!transitCache.has(natal)) transitCache.set(natal, new Map());
+    const memo = transitCache.get(natal);
+    const key = `${period}|${isoDate(today)}|${tz()}`;
+    if (!memo.has(key)) memo.set(key, T.natalTransits(natal, T.transitPlan(period, today), { tz: tz() }));
+    return memo.get(key);
   }
 
   // ── 個人行運：行星對目前查看的人本命盤的角度，期間跟著下面的期間列
@@ -215,12 +253,7 @@ export function mountFortune(root, ctx) {
     import('../core/natal-transits.js')
       .then((T) => {
         if (token !== renderToken) return;
-        const today = zoneToday(tz());
-        if (!transitCache.has(natal)) transitCache.set(natal, new Map());
-        const memo = transitCache.get(natal);
-        const key = `${period}|${isoDate(today)}|${tz()}`;
-        if (!memo.has(key)) memo.set(key, T.natalTransits(natal, T.transitPlan(period, today), { tz: tz() }));
-        const r = memo.get(key);
+        const r = transitsOf(T);
         const label = PERIODS.find((x) => x.id === period).label;
         const shown = showAllTransits ? r.aspects : r.aspects.slice(0, 6);
         fill(body,

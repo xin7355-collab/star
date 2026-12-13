@@ -132,3 +132,21 @@ test('與八字搭配：用喜用神判斷名字有沒有補到', () => {
   assert.ok(r.score >= 0 && r.score <= 100);
   assert.ok(r.summary.length >= 3);
 });
+
+test('看得到的三行講每一格管什麼，不講格名；吉凶換成順、有起有落、要多留意', () => {
+  // 2026-12-13 使用者：「術語太專業了…平時我要的是老師說的結果」：人格、地格、總格、三才收進「看推算過程」
+  const grids = /人格|地格|總格|天格|外格|三才/;
+  const ming = analyzeName('王小明', data);
+  assert.equal(ming.plain[0], `最要緊的「代表你自己」那一格順：${ming.grids.人格.text}`);
+  assert.equal(ming.plain[1], '年輕時的根基順（旱苗逢雨），中年以後順（福壽）。');
+  assert.equal(ming.plain[2], '名字上下的五行順：上有助力、下有根基，做事比較不卡。');
+  assert.ok(ming.plain.includes('名字裡有姓名學常說的「財源數」，對理財與累積有加分。'));
+  // 地格 12 凶、總格 19 凶：不寫「凶」，寫要多留意
+  assert.equal(analyzeName('王小美', data).plain[1], '年輕時的根基要多留意（掘井無泉），中年以後順（厚重）。');
+  assert.equal(analyzeName('林小雨', data).plain[1], '年輕時的根基順（旱苗逢雨），中年以後要多留意（多難）。');
+  for (const n of ['王小明', '王小美', '王大同', '林小雨', '司馬光', '歐陽娜娜', '李白']) {
+    const r = analyzeName(n, data);
+    assert.ok(r.plain.length >= 3, n);
+    for (const line of r.plain) assert.doesNotMatch(line, grids, `${n}：${line}`);
+  }
+});

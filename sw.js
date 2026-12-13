@@ -8,7 +8,7 @@
 // 發佈新版時 VERSION 要跟 js/version.js 的 APP_VER、version.json 一致（tests/pwa.test.js 會檢查），
 // 舊快取會在新版啟用時清除。
 
-const VERSION = '2026.12.13-01';
+const VERSION = '2026.12.13-02';
 
 const ASSETS = [
   './',
@@ -90,6 +90,8 @@ const ASSETS = [
   './js/ui/illos/records.js',
   './vendor/hairline/kernel.js',
   './js/ui/jump-nav.js',
+  './js/ui/fold.js',
+  './js/ui/story.js',
   './js/ui/scroll-to.js',
   './js/core/find-index.js',
   './js/ui/orientation.js',
@@ -125,6 +127,9 @@ const ASSETS = [
   './js/core/ziwei-pattern.js',
   './js/core/tarot-reading.js',
   './js/core/palm.js',
+  './js/core/palm-fields.js',
+  './js/core/today-story.js',
+  './js/core/period-story.js',
   './js/core/undo.js',
   './js/core/palm-texts.js',
   './js/core/tarot-deck.js',
@@ -142,6 +147,7 @@ const ASSETS = [
   './js/core/liuyao.js',
   './js/core/iching-texts.js',
   './js/core/jiehuo.js',
+  './js/core/jiehuo-story.js',
   './js/core/date.js',
   './js/core/fortune.js',
   './js/core/natal.js',
