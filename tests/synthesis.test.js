@@ -69,7 +69,11 @@ test('綜合解讀的訊號：「幾個系統」算的是系統不是句子；�
 test('完整的盤：斷語一句話（特質、適合的工作、今年）；重點逐點寫結論、為什麼（哪幾個系統、哪一項）、怎麼做；沒有任何空值', () => {
   const m = synthesize(full(), { year: 2026 });
   // 老師口吻（2026-12-12）：直接下斷語，不用「老師看你的整體命盤：」開場
-  assert.equal(m.verdict, '你命中最明顯的是「愛思考、會分析」和「會照顧人、重家庭」，宜做動腦分析、規劃，或照顧、幫助人的工作；2026 年整體偏順。');
+  // 斷語不接今年（2026-12-13）：今年那一點在三行結論一定列，標題就是「2026 年整體偏順」，斷語再接一次是同一句看兩遍
+  assert.equal(m.verdict, '你命中最明顯的是「愛思考、會分析」和「會照顧人、重家庭」，宜做動腦分析、規劃，或照顧、幫助人的工作。');
+  assert.ok(pickTop(m.points).some((p) => p.claim.startsWith('2026 年整體偏順')), '今年那一點在三行結論裡');
+  // 存到紀錄的摘要沒有三行結論可以對照：照舊接今年
+  assert.equal(m.summary, '你命中最明顯的是「愛思考、會分析」和「會照顧人、重家庭」，宜做動腦分析、規劃，或照顧、幫助人的工作；2026 年整體偏順。');
   assert.deepEqual(m.core, ['analytic', 'caring']);
   // 原因寫在每一點底下：不用再到依據裡找（使用者回饋：「感覺在唸標題，還要看依據裡面才會講」）
   assert.equal(m.points[0].claim, '最明顯的特質：「愛思考、會分析」');
@@ -101,6 +105,13 @@ test('完整的盤：斷語一句話（特質、適合的工作、今年）；�
 test('三行結論（#231）：斷語已經講了特質和工作方向，三行補第一個特質怎麼用、財運、今年怎麼做', () => {
   const m = synthesize(full(), { year: 2026 });
   assert.deepEqual(pickTop(m.points).map((p) => p.claim), ['最明顯的特質：「愛思考、會分析」', '財運：正財型', '2026 年整體偏順，最有機會的是「錢」']);
+});
+
+test('斷語接不接今年，看有沒有「今年」那一點：有就不接（三行結論已經列），沒有就照舊接；存紀錄的摘要一律接（2026-12-13）', () => {
+  const none = synthesize(fake([]), { year: 2026, birthYear: 1990 });
+  assert.ok(!none.points.some((p) => /^2026 年/.test(p.claim)), '沒有今年的訊號就沒有今年那一點');
+  assert.equal(none.verdict, none.summary);
+  assert.match(none.verdict, /；2026 年（36 歲）整體平穩，沒有明顯的起伏。$/, '今年只剩斷語會講，不能拿掉');
 });
 
 test('只有一個系統說的不寫進結論；血型性格算半個系統，和一個系統一起說還不夠', () => {
@@ -175,7 +186,8 @@ test('今年：兩個以上系統點名同一件事才是重點；同一個系�
   }), { year: 2027 });
   assert.equal(m.year.overall, 'bad');
   assert.deepEqual(m.year.hotBad, ['工作']);
-  assert.match(m.verdict, /2027 年整體要穩著走。$/);
+  assert.match(m.summary, /2027 年整體要穩著走。$/);
+  assert.doesNotMatch(m.verdict, /2027/, '斷語不接今年（今年那一點已經講）');
   const yp = m.points.find((p) => /^2027 年/.test(p.claim));
   assert.equal(yp.tone, 'bad');
   assert.equal(yp.claim, '2027 年整體要穩著走，最該花心思的是「工作」');
@@ -222,7 +234,8 @@ test('不知道出生時間：今年各系統的訊號都不明顯時寫「整�
   const r = buildReading({ natal: buildNatal(D), bazi: buildBazi(D, { gender: '男', today: TODAY }), birth: D.date, maya: computeMaya(D.date), today: TODAY, gender: '男', bloodType: 'B' });
   const m = synthesize(r, { year: 2026, name: '爸爸' });
   assert.equal(m.year.overall, 'calm');
-  assert.match(m.verdict, /2026 年整體平穩，沒有明顯的起伏。$/);
+  assert.match(m.summary, /2026 年整體平穩，沒有明顯的起伏。$/);
+  assert.doesNotMatch(m.verdict, /整體平穩/, '斷語和今年那一點不逐字重複（12/13 截圖：爸爸的盤看了兩遍）');
   assert.ok(m.points.some((p) => p.claim === '2026 年整體平穩，沒有明顯的起伏'));
   for (const t of texts(m)) assert.doesNotMatch(t, /undefined|null|NaN/, t);
   // 看別人的盤：好處的句子用名字，不是「你」
@@ -252,7 +265,7 @@ test('文案檢查：三種常見的盤（有時間的男生、有時間的女�
 test('年份帶實歲（使用者 2026-12-12：「年份會發生的事情，都括弧幾歲」）：今年、換大運的年份、大運期間都括號歲數，紫微大限標虛歲；沒給出生年就只寫年份', () => {
   const r = full();
   const m = synthesize(r, { year: 2026, birthYear: 1990 });
-  assert.match(m.verdict, /；2026 年（36 歲）整體偏順。$/);
+  assert.match(m.summary, /；2026 年（36 歲）整體偏順。$/);
   const yp = m.points.find((p) => /^2026 年/.test(p.claim));
   assert.equal(yp.claim, '2026 年（36 歲）整體偏順，最有機會的是「錢」');
   // 換大運的年份寫那一年的實歲（和人生時間軸同一個算法）：1990 年生，2028 年 38 歲
@@ -263,7 +276,7 @@ test('年份帶實歲（使用者 2026-12-12：「年份會發生的事情，都
   assert.deepEqual(lintMaster(m, { birthYear: 1990 }), []);
   // 沒給出生年：只寫年份、不猜歲數；同一份字拿出生年去檢查會被抓到（證明檢查真的有在看年份）
   const plain = synthesize(r, { year: 2026 });
-  assert.match(plain.verdict, /；2026 年整體偏順。$/);
+  assert.match(plain.summary, /；2026 年整體偏順。$/);
   assert.doesNotMatch([plain.verdict, ...plain.points.map((p) => `${p.claim}${p.because}${p.so}`)].join(''), /\d 歲）/);
   assert.deepEqual(lintMaster(plain), []);
   assert.ok(lintMaster(plain, { birthYear: 1990 }).some((p) => p.startsWith('年份要括號歲數「2026」')));

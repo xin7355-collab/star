@@ -222,7 +222,8 @@ test('八字讀盤版：喜用五行換成十神講白話（需要貴人、夥�
   assert.equal(m.verdict, '你的命底子不錯：壬水像大江大海、能量足，最需要「火」——資源、金錢和實際成果。');
   // 逐點：日主強弱 → 喜用換成十神講白話 → 十神最多的是負擔 → 格局 → 大運和換運
   assert.deepEqual(m.points.map((p) => p.claim), [
-    '壬水像大江大海：大江要流動，適合變化多、格局大的舞台',
+    // 總評已經講「壬水像大江大海」：第一點只講這個比喻代表什麼（2026-12-13：同一個比喻在總評和三行結論看兩遍）
+    '大江要流動，適合變化多、格局大的舞台',
     '最需要「火」：資源、金錢和實際成果',
     '身邊競爭多，防錢被分走',
     '主軸是專精、偏門學問與獨到見解，先天條件好',
@@ -244,6 +245,8 @@ test('八字讀盤版：喜用五行換成十神講白話（需要貴人、夥�
   assert.match(broken.verdict, /^你的命要靠後天補：壬水像大江大海/);
   assert.equal(broken.closing, '', '沒有大運資料時不硬寫叮嚀');
   assert.match(baziMaster({ ys, dm: b.dayMaster, image: '像大江大海', year: 2026 }).verdict, /^你是壬水像大江大海/, '沒有格局資料時不下總評');
+  // 沒有比喻（總評沒講日主是什麼）：第一點要自己點名日主，不然讀的人不知道「大江」從哪來
+  assert.equal(baziMaster({ ys, dm: b.dayMaster, year: 2026 }).points[0].claim, '壬水：大江要流動，適合變化多、格局大的舞台');
 });
 
 test('大運叮嚀：現在順就叫人趁現在、現在有壓力講哪一年起鬆、後面才順講不用急；太老的段不講；沒出生年不寫歲數', () => {
@@ -263,10 +266,17 @@ test('大運叮嚀：現在順就叫人趁現在、現在有壓力講哪一年�
   assert.equal(yunClosing([], 2026, 1990), '');
 });
 
-test('紫微叮嚀：大限照虛歲講、寫「大運」不寫「大限」；講法和八字同一套', () => {
+test('紫微叮嚀：大限照虛歲講、寫「大運」不寫「大限」；現在順或有壓力時講轉折（現在這十年的好壞已經是重點，不再講一次）', () => {
   const D = (cur, ...a) => a.map(([from, to, tone], i) => ({ from, to, tone, current: i === cur }));
-  assert.equal(decadeClosing(D(1, [24, 33, 'bad'], [34, 43, 'good'], [44, 53, 'good'], [54, 63, 'mid'])), '虛歲 34–53 歲這 20 年走順運：想做的大事趁現在做，拼一下就有成果。');
-  assert.equal(decadeClosing(D(0, [62, 71, 'bad'], [72, 81, 'good'])), '虛歲 62–71 歲這 10 年壓力多一點：守住就是贏，虛歲 72 歲起轉順。');
+  // 2026-12-13：以前叮嚀是「虛歲 34–43 歲這 10 年走順運」，和現在大限那一點（現在這十年（虛歲 34–43 歲）是順的十年）同一句。
+  // 現在順：講好運走到幾歲、下一段是什麼；現在有壓力：講幾歲起鬆
+  assert.equal(decadeClosing(D(1, [24, 33, 'bad'], [34, 43, 'good'], [44, 53, 'good'], [54, 63, 'mid'])), '大事趁虛歲 53 歲前做完：54 歲起運勢轉平。', '連續順的接成一段');
+  assert.equal(decadeClosing(D(0, [34, 43, 'good'], [44, 53, 'bad'])), '大事趁虛歲 43 歲前做完：44 歲起壓力多一點，到時守住就是贏。');
+  assert.equal(decadeClosing(D(0, [34, 43, 'good'], [44, 53, 'good'], [54, 63, 'good'])), '好運一路走到虛歲 63 歲：想做的大事趁現在做，拼一下就有成果。');
+  assert.equal(decadeClosing(D(0, [66, 75, 'good'], [76, 85, 'good'])), '這步好運走得長：想做的大事趁現在做，拼一下就有成果。', '走到 80 歲以後不寫歲數');
+  assert.equal(decadeClosing(D(0, [62, 71, 'bad'], [72, 81, 'good'])), '現在守住就是贏：虛歲 72 歲起轉順，到時放手做。');
+  assert.equal(decadeClosing(D(0, [34, 43, 'bad'], [44, 53, 'mid'])), '現在顧好身體和存款：虛歲 44 歲起就鬆一口氣。');
+  assert.equal(decadeClosing(D(0, [34, 43, 'bad'])), '這段運要穩著走：顧好身體和存款，守住就是贏。');
   assert.equal(decadeClosing(D(0, [23, 32, 'mid'], [33, 42, 'good'])), '虛歲 33–42 歲這 10 年走順運：現在先打底，不用急。');
   assert.equal(decadeClosing(D(0, [55, 64, 'mid'], [65, 74, 'good'])), '虛歲 65–74 歲這 10 年走順運：現在穩穩走，不用急。');
   assert.equal(decadeClosing(D(0, [66, 75, 'mid'], [76, 85, 'good'])), '大運起伏不大：不靠衝刺靠累積，把一兩個強項做深，到老都穩。', '虛歲 76 才開始的不講');
@@ -280,7 +290,7 @@ test('紫微讀盤版：命宮主星、格局和三方四正一起講、生年�
   const m = ziweiMaster({ natalJi: { star: '天同', palace: '財帛' }, summary: S, mingTone: sanFang(z, z.palaces.find((q) => q.name === '命宮')).tone, pattern: mingPatterns(z)[0], birthYear: 1990 });
   // 先總評：三方四正煞星偏多、格局是吉格 → 「底子好、過程多磨」
   assert.equal(m.verdict, '你的命底子好、過程多磨：命宮坐天機、天梁，聰明反應快、善於規劃與出點子；感情是福氣，錢是功課。');
-  assert.equal(m.closing, '虛歲 34–43 歲這 10 年走順運：想做的大事趁現在做，拼一下就有成果。');
+  assert.equal(m.closing, '大事趁虛歲 43 歲前做完：44 歲起運勢轉平。');
   assert.equal(m.badge, '命宮天機天梁');
   // 逐點：命宮個性（原因是坐什麼星）→ 三方四正和格局一起講 → 生年祿忌 → 強弱宮 → 現在的大限
   assert.deepEqual(m.points.map((p) => p.claim).slice(0, 3), ['聰明反應快、善於規劃與出點子', '底子好，過程多磨練', '感情是福氣，錢是功課']);

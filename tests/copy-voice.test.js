@@ -2,7 +2,7 @@
 // 規則在 scripts/copy-rules.mjs：單元測試的 lintMaster 和文案稽核 E 類共用同一份。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { voiceProblems, VOICE_RULES, VOICE_BANNED, jargonIn } from '../scripts/copy-rules.mjs';
+import { voiceProblems, VOICE_RULES, VOICE_BANNED, jargonIn, restated, RESTATE_MIN } from '../scripts/copy-rules.mjs';
 import { analyze } from '../scripts/copy-audit.mjs';
 
 const ids = (t) => voiceProblems(t).map((v) => v.id);
@@ -81,6 +81,28 @@ test('術語檢查不誤擋一般人聽得懂的字：八字、五行、太歲�
     '本卦地天泰、變卦地澤臨，第三爻是動爻',
     '正財穩、偏財普通，財神在正東',
   ]) assert.deepEqual(jargonIn(t), [], t);
+});
+
+// 2026-12-13：老師叮嚀緊接在三行結論下面，把總結、結論再講一次（「虛歲 34–43 歲這 10 年走順運」「往上走；2027 年」）
+test('看得到的地方同一句不講兩遍：restated 抓逐字重講 6 字以上；「」裡的名稱不算，數字算', () => {
+  assert.equal(RESTATE_MIN, 6);
+  assert.equal(restated('虛歲 34–43 歲這 10 年走順運：想做的大事趁現在做。', '現在這十年（虛歲 34–43 歲）是順的十年'), '虛歲3443歲', '同一段運連講兩次');
+  assert.equal(restated('留下來往上走，2027 年開口爭取升遷。', '你宜留在「軟體工程師」，往上走；2027 年主改變。'), '往上走2027年', '標點不同也算同一句');
+  assert.equal(restated('先拚「軟體開發及程式設計師」：方向定了就專心準備。', '你最合「軟體開發及程式設計師」。'), '', '點名「」裡的工作名是有意的');
+  assert.equal(restated('今年好壞參半：大事多準備。', '2026 年（41 歲）好壞參半'), '', '短的共同字不算');
+  assert.equal(restated('', '任何字'), '');
+});
+
+test('文案稽核 G 類：老師叮嚀重講總結或三行結論的標題才算；和收起來的完整解讀重複不算', () => {
+  const card = (o) => ({ where: '測試', title: '卡', sections: [], why: [], glossary: [], text: '', verdict: [], points: [], story: [], sum: [], close: '', ...o });
+  const issues = analyze([
+    card({ title: '重講總結', verdict: ['你宜留在「軟體工程師」，往上走；2027 年主改變，是衝的年份。'], sum: ['天賦：專業技術型'], close: '留下來往上走，2027 年開口爭取升遷。' }),
+    card({ title: '重講結論', verdict: ['你的命底子好。'], sum: ['現在這十年（虛歲 34–43 歲）是順的十年'], close: '虛歲 34–43 歲這 10 年走順運：想做的大事趁現在做。' }),
+    card({ title: '沒重講', verdict: ['你宜留在「軟體工程師」，往上走；2027 年主改變，是衝的年份。'], sum: ['天賦：專業技術型'], close: '2027 年開口爭取升遷；真的待不下去，「硬體研發工程師」也走得通。',
+      points: [{ claim: '建議路線', lines: ['怎麼做2027 年開口爭取升遷，真的待不下去再說'] }] }),
+  ]).filter((x) => x.kind === 'G');
+  assert.deepEqual(issues.map((x) => x.card).sort(), ['測試｜重講結論', '測試｜重講總結'].sort(), JSON.stringify(issues));
+  assert.ok(issues.some((x) => x.text.includes('重講「往上走2027年」')), JSON.stringify(issues));
 });
 
 test('文案稽核 F 類：斷語、結論、怎麼做、老師說段落有術語才算；「為什麼」可以寫術語', () => {

@@ -178,25 +178,27 @@ function codePoint(code) {
 }
 
 // 合盤的老師叮嚀：兩個人怎麼說話（docs/specs/teacher-voice.md 口吻範本的「配對講怎麼說話」），依主要關係換句子。
-// 重點的第一點已經用了這種關係的第一條相處原則（crossPoint 的 so），這裡不再講同一句
+// 重點的第一點已經用了這種關係的第一條相處原則（crossPoint 的 so），這裡不再講同一句；
+// 斷語和第一點的結論（「最合拍的搭檔」「常覺得對方難懂」「一前一後…接力」「迷惘時聽對方的」）也不重講，
+// 不然三行結論上面、下面同一句看兩三遍（2026-12-13 量到）
 const PAIR_CLOSING = {
   return: '兩個人最懂彼此，話更要說出口：別以為對方都知道。',
   seal: '做法不同不是誰對誰錯：先說「這樣也行」，再講自己的。',
-  analog: '最合拍的搭檔：有好機會就找對方一起做，拼一下就有。',
-  antipode: '覺得對方難懂是正常的：先聽完再回，吵完把話說開。',
+  analog: '有好機會先開口找對方：兩個人一起做，拼一下就有。',
+  antipode: '想法相反是正常的：先聽完再回，吵完把話說開。',
   occult: '平常各忙各的沒關係：對方低潮時陪他說說話，他會記得。',
-  guide: '迷惘時先問對方一句：聽完再自己決定。',
+  guide: '有事先找對方商量：聽完意見，最後自己拍板。',
   color: '想法常常一樣：意見一致時，多問一句「有沒有漏掉什麼」。',
-  analogColor: '互補的搭檔：對方補上自己做不到的，記得當面說謝謝。',
-  antipodeColor: '觀點不同不是不合：講話放軟，先聽完對方的理由再說自己的。',
-  occultColor: '一前一後剛好接力：對方卡住時推一把就好，不用替他做完。',
+  analogColor: '對方補上你做不到的，當面說聲謝謝：默契是講出來的。',
+  antipodeColor: '觀點不同不是不合：講話放軟一點，對事不對人。',
+  occultColor: '交棒前把話講清楚：做到哪、卡在哪，當面說一聲。',
 };
 
 function pairClosing(sum, a, b) {
-  // 單向的引導：誰該聽誰的，指名道姓講（和斷語同一個方向）
+  // 單向的引導：誰該聽誰的，指名道姓講（和斷語同一個方向）；斷語已經講「誰迷惘時聽誰的」，這裡講怎麼做
   if (sum.main === 'guide' && !(sum.otherInMine === 'guide' && sum.mineInOther === 'guide')) {
     const [g, f] = sum.otherInMine === 'guide' ? [b, a] : [a, b];
-    return `${f.name}迷惘時先問${g.name}一句：聽完再自己決定。`;
+    return `${f.name}有事先找${g.name}商量：聽完意見，最後自己拍板。`;
   }
   return PAIR_CLOSING[sum.main] || PAIR_CLOSING.occultColor;
 }

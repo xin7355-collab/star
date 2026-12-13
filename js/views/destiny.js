@@ -1569,7 +1569,8 @@ export function mountDestiny(root, ctx) {
         { label: '人生時間軸', why: '未來 10 年哪幾年順、哪幾年要守', go: ['destiny', { tool: 'liunian' }] },
       ],
       // 圖卡就是這份老師解盤：存檔、圖卡放這張卡底下（以前在收起來的「各系統怎麼說」裡）
-      tail: actions(p, 'reading', '綜合解讀', syn.verdict, { title: `${p.name}的老師解盤`, subtitle: `${syn.systems.length} 個系統合起來看`, lines: syn.posterLines }),
+      // 存紀錄用 summary：斷語不接今年（三行結論已經列了），紀錄裡沒有三行結論，要把今年留著
+      tail: actions(p, 'reading', '綜合解讀', syn.summary, { title: `${p.name}的老師解盤`, subtitle: `${syn.systems.length} 個系統合起來看`, lines: syn.posterLines }),
       onGo: (view, o) => (view === 'destiny' && o && o.tool ? switchTool(o.tool) : ctx.go(view, o)),
     });
     // 外面只留老師解盤；說中與不像、各系統原文、多胞胎怎麼看是依據，收起來

@@ -243,11 +243,15 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   const yearLabel = year ? yearAge(year, birthYear, ' 年') : '今年';
   const yearWord = YEAR_VERDICT[overall];
   const jobs = (careerTop.length ? careerTop : lead).map((e) => TRAIT_TEXT[e.tag].job);
-  let verdict;
-  if (core.length) verdict = `${W}命中最明顯的是「${core[0].label}」${core[1] ? `和「${core[1].label}」` : ''}，宜做${jobs.join('，或')}的工作；`;
-  else if (quizOnly.length) verdict = `${W}的命盤沒有兩家同斷的特質，先以測驗最明顯的「${quizOnly.map((x) => x.label).join('」「')}」為準；`;
-  else verdict = `${W}的個性多面，命盤沒有兩家同斷的特質，不宜用一句話定型；`;
-  verdict += `${yearLabel}${yearWord}。`;
+  let head;
+  if (core.length) head = `${W}命中最明顯的是「${core[0].label}」${core[1] ? `和「${core[1].label}」` : ''}，宜做${jobs.join('，或')}的工作`;
+  else if (quizOnly.length) head = `${W}的命盤沒有兩家同斷的特質，先以測驗最明顯的「${quizOnly.map((x) => x.label).join('」「')}」為準`;
+  else head = `${W}的個性多面，命盤沒有兩家同斷的特質，不宜用一句話定型`;
+  // 有今年的訊號就有「今年」那一點（top，三行結論一定列），它的標題就是「2026 年（36 歲）整體偏順…」：
+  // 斷語再接一次，加上老師叮嚀的「今年順：…」，畫面上同一件事連講三次（12/13 截圖：好壞參半、整體平穩的人是逐字一樣）。
+  // 存到紀錄的摘要（summary）沒有三行結論可以對照，照舊接今年
+  const summary = `${head}；${yearLabel}${yearWord}。`;
+  const verdict = sig.year.length ? `${head}。` : summary;
   // 存成圖卡用的短句（圖卡每行最多四行字，整段放不下）
   const oneLine = lead.length ? `${W}宜做${jobs.join('，或')}的工作；最大的功課是${TRAIT_TEXT[lead[0].tag].riskShort}。` : '';
   let yearLine = `${yearLabel}${yearWord}`;
@@ -411,6 +415,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     notes,
     badge: core.length ? { text: `核心：${core[0].label.split('、')[0]}`, cls: 'good' } : { text: '說法分散', cls: 'alt' },
     verdict,
+    summary,
     closing,
     points,
     why,

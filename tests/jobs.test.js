@@ -171,7 +171,9 @@ test('工作的老師叮嚀：依建議路線組，先拚一個、沒成有備�
   const recs = [{ job: job('資料分析師') }];
   assert.equal(careerClosing(plan({ id: 'prep', target: job('AI 工程師'), year: 2026 }), recs, 1990), '今年就轉「AI 工程師」：這之前補能力、存生活費；沒成，「資料分析師」也走得通。');
   assert.equal(careerClosing(plan({ id: 'prep', target: job('AI 工程師'), year: 2028 }), [], 1990), '2028 年（38 歲）再轉「AI 工程師」：這之前補能力、存生活費，不用急。');
-  assert.equal(careerClosing(plan({ id: 'pension', target: job('保全'), year: 2031 }), [], 1990), '撐到 2031 年（41 歲）領月退再轉：這之前把「保全」準備好，不用急。');
+  // 撐到月退：總結已經講「撐到哪一年領月退，先備好…」，叮嚀講現在做什麼和備案（2026-12-13：以前逐字重講總結）
+  assert.equal(careerClosing(plan({ id: 'pension', target: job('保全'), year: 2031 }), recs, 1990), '下班時間先把能考的證照考起來；「保全」沒成，「資料分析師」也走得通。');
+  assert.equal(careerClosing(plan({ id: 'pension', target: job('保全'), year: 2031 }), [], 1990), '下班時間先把能考的證照考起來：有月退墊底，轉行從基層做起也不怕。');
   assert.equal(careerClosing(plan({ id: 'try', target: job('咖啡師') }), recs, 1990), '先兼職試「咖啡師」：做得來再轉，不合就換「資料分析師」試。');
   assert.equal(careerClosing(plan({ id: 'explore', target: null }), recs, 1990), '方向不用急著定：每個方向試三個月，做了才知道合不合。');
   assert.equal(careerClosing(plan({ id: 'start', target: job('護理師') }), recs, 1990), '先拚「護理師」，沒成「資料分析師」也走得通：做一兩年，方向自然清楚。');
@@ -213,7 +215,8 @@ test('沒有想做的工作：留下往上走（衝的年份爭取升遷加薪�
   assert.ok(stay.path.steps.some((t) => /2027 年：衝的年份，爭取升遷、加薪/.test(t)));
   const sm = careerMaster(stay, []);
   assert.match(sm.verdict, /；2027 年主改變，是衝的年份。$/);
-  assert.equal(sm.closing, '留下來往上走，2027 年開口爭取升遷；真的待不下去，「硬體研發工程師」也走得通。');
+  // 總結已經講「留在…往上走；2027 年…是衝的年份」：叮嚀不再講往上走，只講那一年開口要什麼和備案（2026-12-13）
+  assert.equal(sm.closing, '2027 年開口爭取升遷；真的待不下去，「硬體研發工程師」也走得通。');
   assert.ok(sm.points.some((p) => p.claim === '2027 年是衝的年份'));
   assert.deepEqual(lintMaster(sm), []);
   const none = careerPlan({ ranked: RANKED, ys: YS, years: YEARS });

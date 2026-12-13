@@ -81,3 +81,28 @@ export function yearsWithoutAge(text, birthYear) {
   }
   return out;
 }
+
+/**
+ * 兩句看得到的字逐字重講了哪一段（最長的共同片段；空字串＝沒有重講）。
+ * 12/13 截圖：老師叮嚀「虛歲 34–43 歲這 10 年走順運」緊接在三行結論「現在這十年（虛歲 34–43 歲）是順的十年」下面，同一段運連講兩次。
+ * 只比字：空白、標點不算；「」裡的是名稱（工作名、特質、本錢），叮嚀點名「先拚「AI 工程師」」是有意的，不算重講。
+ * 數字照算：同一個年份和歲數連著出現，就是在講同一段時間。
+ */
+export const RESTATE_MIN = 6;
+export function restated(a, b) {
+  const norm = (s) => String(s || '').replace(/「[^」]*」/g, '').replace(/[\s，。、；：！？「」『』（）()—–…·｜,.;:!?'"“”]/g, '');
+  const A = norm(a);
+  const B = norm(b);
+  let best = '';
+  const run = new Array(B.length + 1).fill(0);
+  for (let i = 1; i <= A.length; i += 1) {
+    let prev = 0;
+    for (let j = 1; j <= B.length; j += 1) {
+      const keep = run[j];
+      run[j] = A[i - 1] === B[j - 1] ? prev + 1 : 0;
+      if (run[j] > best.length) best = A.slice(i - run[j], i);
+      prev = keep;
+    }
+  }
+  return best.length >= RESTATE_MIN ? best : '';
+}

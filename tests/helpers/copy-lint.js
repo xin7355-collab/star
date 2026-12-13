@@ -4,7 +4,9 @@
 // 2026-12-12 加老師口吻（docs/specs/teacher-voice.md）：不用猜測語、不講 App 怎麼算、不用「老師看你的…：」套版開場；
 // 給了出生年（birthYear）就檢查每個年份後面有括號歲數。規則和文案稽核共用 scripts/copy-rules.mjs。
 // 2026-12-13 加「看得到的結論不用術語」：斷語、結論、怎麼做不打開摺疊就看得到，術語只能放在為什麼和細節（jargonIn）。
-import { voiceProblems, yearsWithoutAge, jargonIn } from '../../scripts/copy-rules.mjs';
+// 2026-12-13 加「老師叮嚀不重講看得到的話」：叮嚀緊接在總結、三行結論下面，逐字重講就是同一件事連看兩遍（restated）。
+import { voiceProblems, yearsWithoutAge, jargonIn, restated } from '../../scripts/copy-rules.mjs';
+import { pickTop } from '../../js/ui/master.js';
 
 /** 雙字組重疊比例（中文沒有空白分詞，雙字組最穩）：1 表示短的那句的字組全部出現在另一句 */
 export function sim(a, b) {
@@ -50,6 +52,13 @@ export function lintMaster(m, { minPoints = 2, birthYear = null } = {}) {
   for (const t of all) if (/：[。；，、]|（）/.test(String(t))) problems.push(`原因是空的：${t}`);
   if (!m.verdict || m.verdict.length > 90) problems.push(`斷語要一句話（現在 ${m.verdict ? m.verdict.length : 0} 字）：${m.verdict}`);
   if (m.closing && m.closing.length > 60) problems.push(`老師叮嚀要一句話（60 字內，現在 ${m.closing.length} 字）：${m.closing}`);
+  // 三行結論照畫面的挑法（pickTop）：叮嚀和完整解讀裡的點重複沒關係（要打開才看得到），和看得到的總結、三行結論不行
+  if (m.closing) {
+    for (const t of [m.verdict, ...pickTop(pts).map((p) => p.claim)]) {
+      const s = restated(m.closing, t);
+      if (s) problems.push(`老師叮嚀重講看得到的話「${s}」：${m.closing}／${t}`);
+    }
+  }
   if (pts.length < minPoints) problems.push(`重點只有 ${pts.length} 點`);
   for (const p of pts) {
     if (!p.claim || p.claim.length > 40) problems.push(`結論要短（40 字內）：${p.claim}`);

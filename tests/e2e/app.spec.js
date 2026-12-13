@@ -704,6 +704,9 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   const syn = dv.locator('section.master').first();
   // 斷語一句話；重點逐點講，每一點的原因（哪幾個系統、哪一項）寫在那一點底下（使用者回饋：不要像在唸標題）
   await expect(syn.locator('.master-verdict')).toContainText('你命中最明顯的是「愛思考、會分析」和「會照顧人、重家庭」，宜做');
+  // 斷語不接今年：今年那一點在三行結論裡，叮嚀也講今年，斷語再接就是同一句看三遍（2026-12-13）
+  await expect(syn.locator('.master-verdict')).not.toContainText(/年（\d+ 歲）整體|今年整體/);
+  await expect(syn.locator('.sum-claim', { hasText: /^\d{4} 年（\d+ 歲）整體/ })).toHaveCount(1);
   // 老師叮嚀（2026-12-13 老師口吻）：三行結論下面一句，依今年幾家看好壞組；「看完整解讀」收著也看得到
   await expect(syn.locator('.master-close')).toBeVisible();
   await expect(syn.locator('.master-close')).toContainText(/^老師叮嚀今年(順|穩著走|最要緊的是|好壞參半|平穩)/);
@@ -735,6 +738,8 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   // 身強、身弱是術語：看得到的斷語講成「能量足」，為什麼是身強寫在第 1 點的原因裡；
   // 老師口吻（2026-12-13）：先下總評（偏印格成格「底子不錯」），日主用比喻（壬水像大江大海）
   await expect(bzm.locator('.master-verdict')).toContainText('你的命底子不錯：壬水像大江大海、能量足，最需要「火」——資源、金錢和實際成果');
+  // 比喻在總評講過：三行結論第一行只講這個比喻代表什麼，不再出現「壬水像大江大海」（2026-12-13）
+  await expect(bzm.locator('.sum-claim').first()).toHaveText('大江要流動，適合變化多、格局大的舞台');
   // 八字的叮嚀講大運：從今年起哪一段順、哪一段壓力多（年份帶實歲），收著也看得到
   await expect(bzm.locator('.master-close')).toBeVisible();
   await expect(bzm.locator('.master-close')).toContainText(/^老師叮嚀(\d{4}–\d{4}（\d+–\d+ 歲）這 \d+ 年(走順運|壓力多一點)|大運起伏不大)/);
@@ -782,6 +787,9 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(zm.locator('ol.points')).toContainText('命宮格局是機月同梁（吉格）');
   await expect(zm.locator('ol.points')).toContainText('化祿（好運、順利的記號）落在夫妻宮，化忌（卡關、放不下的記號）落在財帛宮');
   await expect(zm.locator('ol.points')).toContainText(/現在這十年（虛歲 \d+–\d+ 歲）/);
+  // 叮嚀講轉折（好運做到幾歲、下一段是什麼），不重講「現在這十年」的歲數和好壞（2026-12-13）
+  await expect(zm.locator('.master-close')).toContainText(/^老師叮嚀大事趁虛歲 \d+ 歲前做完：\d+ 歲起/);
+  await expect(zm.locator('.master-close')).not.toContainText(/這 \d+ 年走順運/);
   await dv.locator('.palace', { hasText: '財帛' }).click();
   await expect(dv.locator('.palace-detail h3')).toContainText('財帛');
   await expect(dv.locator('.palace-detail')).toContainText('同陰同宮');

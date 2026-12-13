@@ -12,6 +12,8 @@
 //     或「老師看你的…：」開場（2026-12-12 使用者：「要像真的算命老師…專業、明確、簡單」；規則在 copy-rules.mjs）。
 //   F 看得到的老師字有術語：斷語、每一點的結論和「怎麼做」、「老師說」白話段落用了忌神、身強、相位、化忌這類術語
 //     （2026-12-13 使用者：「算的過程術語太專業了…平時我要的是老師說的結果」；術語只能在「為什麼」和推算過程裡）。
+//   G 老師叮嚀重講看得到的話：叮嚀緊接在總結、三行結論下面，逐字重講 6 個字以上（「」裡的名稱不算）就是同一件事連看兩遍
+//     （2026-12-13 截圖：紫微叮嚀「虛歲 34–43 歲這 10 年走順運」緊接在「現在這十年（虛歲 34–43 歲）是順的十年」下面）。
 //
 // 用法：node scripts/copy-audit.mjs              印出摘要；全部的卡片文字和問題寫到 test-results/copy-audit.json
 //       node scripts/copy-audit.mjs --fail       有任何問題就以失敗結束（給 CI 用）
@@ -20,7 +22,7 @@ import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { hasGloss, jargonIn, voiceProblems } from './copy-rules.mjs';
+import { hasGloss, jargonIn, voiceProblems, restated } from './copy-rules.mjs';
 import { termsIn } from '../js/core/glossary.js';
 import { QUESTIONS, scoreQuiz, itemsOf } from '../js/core/quiz.js';
 
@@ -77,11 +79,15 @@ function grab(viewId) {
     // 老師叮嚀（老師卡最後一句）也是看得到的老師字，和「老師說」段落一起檢查口吻和術語
     const story = [...card.querySelectorAll('.story-lead, .story-p, .master-close')].filter((p) => p.closest('section.card, .master-inline') === card).map((p) => clean(p.textContent));
     // 「搭配看」每一項的說明（按鈕旁那行字）：在「看完整解讀」外面，也是看得到的老師字
+    // 三行結論的標題和老師叮嚀（G 類用：叮嚀緊接在三行結論下面，不能重講看得到的話）
+    const sum = [...card.querySelectorAll('ol.master-sum .sum-claim')].filter((x) => x.closest('section.card, .master-inline') === card).map((x) => clean(x.textContent));
+    const closeEl = [...card.querySelectorAll('.master-close')].find((x) => x.closest('section.card, .master-inline') === card);
+    const close = closeEl ? clean(closeEl.textContent).replace(/^老師叮嚀\s*/, '') : '';
     const combos = [...card.querySelectorAll('ul.combos > li')].filter((li) => li.closest('section.card, .master-inline') === card)
       .map((li) => clean([...li.children].filter((c) => c.tagName !== 'BUTTON').map((c) => c.textContent).join(' ')));
     const gl = card.querySelector(':scope > .gloss-panel, .gloss-foot > .gloss-panel');
     const glossary = gl ? [...gl.querySelectorAll('dt')].map((dt) => clean(dt.textContent)) : [];
-    cards.push({ title, verdict, why, points, story, combos, glossary, sections, text: clean(card.innerText).slice(0, 12000) });
+    cards.push({ title, verdict, why, points, sum, close, story, combos, glossary, sections, text: clean(card.innerText).slice(0, 12000) });
   }
   return cards;
 }
@@ -315,6 +321,13 @@ export function analyze(cards) {
     for (const t of [...c.verdict, ...(c.points || []).flatMap((p) => [p.claim, ...p.lines.filter((l) => l.startsWith('怎麼做'))]), ...(c.story || []), ...(c.combos || [])]) {
       for (const j of jargonIn(t)) push({ kind: 'F', card, text: `術語「${j}」：${t.slice(0, 60)}` });
     }
+    // G：老師叮嚀重講看得到的話（總結、三行結論的標題）。「」裡的名稱不算（叮嚀點名「先拚「AI 工程師」」是有意的）
+    if (c.close) {
+      for (const t of [c.verdict.join(''), ...(c.sum || [])]) {
+        const s = restated(c.close, t);
+        if (s) push({ kind: 'G', card, text: `重講「${s}」：${c.close}／${t.slice(0, 50)}` });
+      }
+    }
     // D：壞掉的字
     const broken = c.text.match(/.{0,12}(undefined|NaN|\[object Object\]|(?<![a-zA-Z])null(?![a-zA-Z])).{0,12}/);
     if (broken) push({ kind: 'D', card, text: broken[0] });
@@ -328,7 +341,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   mkdirSync(OUT, { recursive: true });
   writeFileSync(`${OUT}/copy-audit.json`, JSON.stringify({ cards: shots, issues, errors }, null, 1));
   const by = (k) => issues.filter((x) => x.kind === k);
-  console.log(`文案稽核：${shots.length} 張卡；唸標題 ${by('A').length}、結論和依據重複 ${by('B').length}、術語沒白話 ${by('C').length} 張卡、壞掉的字 ${by('D').length}、老師口吻 ${by('E').length}、看得到的老師字有術語 ${by('F').length}`);
+  console.log(`文案稽核：${shots.length} 張卡；唸標題 ${by('A').length}、結論和依據重複 ${by('B').length}、術語沒白話 ${by('C').length} 張卡、壞掉的字 ${by('D').length}、老師口吻 ${by('E').length}、看得到的老師字有術語 ${by('F').length}、叮嚀重講看得到的話 ${by('G').length}`);
   if (errors.length) console.log(`頁面錯誤 ${errors.length} 個：${errors.slice(0, 3).join('；')}`);
   for (const k of ['D', 'A', 'B', 'C', 'E', 'F']) for (const x of by(k).slice(0, 400)) console.log(`${k}　${x.card}\n　　${x.text}`);
   if (process.argv.includes('--fail') && (issues.length || errors.length)) process.exit(1);

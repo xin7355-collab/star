@@ -625,8 +625,9 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
   const need = dm ? roleOf(dm.wx, p) : null;
   const N = need ? ROLE_NEED[need] : null;
   // 1. 日主像什麼、適合站哪個位置（結論），強弱的證據（為什麼），強弱兩面講（怎麼做）。
-  // 「能量足、扛得住」這種強弱的結論已經在斷語裡，這一點的結論改講比喻代表的位置
-  if (dm) points.push({ tone: 'info', claim: `${dm.gan}${dm.wx}${image || ''}：${DM_ROLE[dm.gan] || st.claim}`, because: strengthWhy(W, dm, ys), so: st.so });
+  // 「能量足、扛得住」這種強弱的結論已經在斷語裡，這一點的結論改講比喻代表的位置。
+  // 斷語已經用了比喻（「壬水像大江大海」）時不再講一次：12/13 截圖總結和第一點開頭同一句；DM_ROLE 每句都從比喻的主體講起，單獨讀得通
+  if (dm) points.push({ tone: 'info', claim: image && DM_ROLE[dm.gan] ? DM_ROLE[dm.gan] : `${dm.gan}${dm.wx}${image || ''}：${DM_ROLE[dm.gan] || st.claim}`, because: strengthWhy(W, dm, ys), so: st.so });
   // 2. 喜用：換成十神講白話（需要的是什麼），做法是兩件做得到的事
   if (N) {
     points.push({
@@ -731,14 +732,29 @@ const jiDo = (p) => (JI_FIX[bare(p)] ? afterColon(JI_FIX[bare(p)]) : '這方面�
 const TONE_PLAIN = { good: '吉星多', bad: '煞星（帶來壓力的星）偏多', mid: '吉星、煞星差不多' };
 const JI_PLAIN = '化忌不是壞，主「執著」：在那件事上多花心思，成就也往往在那裡。';
 /**
- * 老師叮嚀（紫微）：現在起的大限接成段（講法和八字共用 luckClosing）。大限照紫微的排法是虛歲，標「虛歲」；看得到的字寫「大運」不寫「大限」（術語）。
- * decades：ziweiSummary 的 decades（from、to、tone、current），照起始歲數排；後面的段只看虛歲 75 歲以前開始的
+ * 紫微的叮嚀，現在這段運好或壞時：紫微卡的重點固定有一點「現在這十年（虛歲 34–43 歲）是順的十年」，常排進三行結論，
+ * 叮嚀再從「虛歲 34–43 歲這 10 年走順運」講起，同一段運在畫面上講兩次（12/13 截圖）。
+ * 所以叮嚀講重點沒講到的：好運走到幾歲、之後轉成什麼、轉之前要做完什麼。
+ * 後面沒有轉折時，壓力段不寫走到幾歲（連著幾步都辛苦時會寫出「守到 81 歲」，嚇人），好運段超過 80 歲也不寫歲數
+ */
+const TURN = {
+  good: (cur, nx) => (nx ? `大事趁虛歲 ${cur.to} 歲前做完：${nx.from} 歲起${nx.w === 'bad' ? '壓力多一點，到時守住就是贏' : '運勢轉平'}。`
+    : `${cur.to <= 80 ? `好運一路走到虛歲 ${cur.to} 歲` : '這步好運走得長'}：想做的大事趁現在做，拼一下就有成果。`),
+  bad: (cur, nx) => (!nx ? '這段運要穩著走：顧好身體和存款，守住就是贏。'
+    : nx.w === 'good' ? `現在守住就是贏：虛歲 ${nx.from} 歲起轉順，到時放手做。` : `現在顧好身體和存款：虛歲 ${nx.from} 歲起就鬆一口氣。`),
+};
+/**
+ * 老師叮嚀（紫微）：現在起的大限接成段。大限照紫微的排法是虛歲，標「虛歲」；看得到的字寫「大運」不寫「大限」（術語）。
+ * decades：ziweiSummary 的 decades（from、to、tone、current），照起始歲數排；後面的段只看虛歲 75 歲以前開始的。
+ * 現在好或壞時用 TURN（講轉折，不重講現在這十年）；現在平平時和八字共用 luckClosing（找後面的好運或壓力段，本來就不重講現在）
  */
 export function decadeClosing(decades) {
   const i = (decades || []).findIndex((d) => d.current);
   if (i < 0) return '';
   const spans = mergeSpans(decades.slice(i).map((d) => ({ w: d.tone, from: d.from, to: d.to }))).filter((sp, k) => k === 0 || sp.from <= 75);
-  return luckClosing(spans, (sp) => `虛歲 ${sp.from}–${sp.to} 歲這 ${sp.to - sp.from + 1} 年`, (sp) => `虛歲 ${sp.from} 歲`, spans[0].to <= 50);
+  const [cur, after] = spans;
+  if (TURN[cur.w]) return TURN[cur.w](cur, after);
+  return luckClosing(spans, (sp) => `虛歲 ${sp.from}–${sp.to} 歲這 ${sp.to - sp.from + 1} 年`, (sp) => `虛歲 ${sp.from} 歲`, cur.to <= 50);
 }
 /** 結論要短（40 字內）：太長就在 36 字前最後一個頓號切開 */
 function shortClause(t) {

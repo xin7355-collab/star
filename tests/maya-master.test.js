@@ -212,9 +212,13 @@ test('老師叮嚀：合盤講兩個人怎麼說話（依主要關係換句子�
   const firsts = [...seen.values()].map((v) => [...v][0]);
   assert.equal(new Set(firsts).size, firsts.length, firsts.join('｜'));
   assert.equal(mayaPairMaster({ a: person(1, '甲'), b: person(1, '乙'), sum: pairSummary(1, 1) }).closing, '兩個人最懂彼此，話更要說出口：別以為對方都知道。');
-  // KIN 57 紅地球是 KIN 109 紅月的引導（單向）：迷惘的是你，要問的是小華
-  assert.equal(mayaPairMaster({ a: person(109, '你'), b: person(57, '小華'), sum: pairSummary(109, 57) }).closing, '你迷惘時先問小華一句：聽完再自己決定。');
-  assert.equal(mayaPairMaster({ a: person(57, '小華'), b: person(109, '你'), sum: pairSummary(57, 109) }).closing, '你迷惘時先問小華一句：聽完再自己決定。');
+  // KIN 57 紅地球是 KIN 109 紅月的引導（單向）：迷惘的是你，要商量的對象是小華
+  assert.equal(mayaPairMaster({ a: person(109, '你'), b: person(57, '小華'), sum: pairSummary(109, 57) }).closing, '你有事先找小華商量：聽完意見，最後自己拍板。');
+  assert.equal(mayaPairMaster({ a: person(57, '小華'), b: person(109, '你'), sum: pairSummary(57, 109) }).closing, '你有事先找小華商量：聽完意見，最後自己拍板。');
+  // 叮嚀不重講斷語和三行結論（2026-12-13）：三個字的名字也要過——以前「王小明迷惘時」在結論和叮嚀各出現一次
+  const named = mayaPairMaster({ a: person(109, '王小明'), b: person(57, '王小美'), sum: pairSummary(109, 57) });
+  assert.match(named.points[0].claim, /^王小明迷惘時/);
+  assert.deepEqual(lintMaster(named, { minPoints: 3 }), []);
 
   // 個人盤：KIN 1 紅龍（照顧人、從無到有）；挑戰位是圖騰差 10 的藍猴（幽默與玩心），支持位是相加 19 的白鏡（誠實與秩序）
   const mine = kinInfo(1);
