@@ -16,6 +16,18 @@ const dayText = ({ y, m, d }) => `${m}/${d}（${WEEKDAYS[new Date(Date.UTC(y, m 
 // 「X 月最順，Y 月宜守」（今年才有）另外放「時機」，不混進順的地方
 const TIMING = /月最順/;
 
+// 老師卡的結論是「期間＋哪一運＋旺／偏弱」（master-texts.js 的 periodMaster），一點一條看沒問題；
+// 兩點直接用分號接成一句就變「今日事業運旺；今日財運旺」，期間和「旺」各講兩次，像機器拼的（12/13 收尾截圖看到）
+const AREA_CLAIM = /^(.*?)(感情運|事業運|財運|健康運)(旺|偏弱|相對旺|相對弱)$/;
+/** 同一個期間的兩個面向合成一句：「今日事業運、財運都旺」；不是這種句型的照原樣用分號接 */
+function claimsText(list) {
+  const [a, b] = list.slice(0, 2).map((p) => p.claim);
+  const x = b && a.match(AREA_CLAIM);
+  const y = x && b.match(AREA_CLAIM);
+  if (!y || x[1] !== y[1]) return join([a, b]);
+  return x[3] === y[3] ? `${x[1]}${x[2]}、${y[2]}都${x[3]}` : `${a}，${y[2]}${y[3]}`;
+}
+
 /** 順的地方、要小心：老師卡的重點分兩堆（「相對弱」是提醒），各取兩個結論和第一個做法 */
 function fromMaster(master) {
   if (!master || !master.points) return [];
@@ -23,7 +35,7 @@ function fromMaster(master) {
   const bad = pts.filter((p) => p.tone === 'bad' || (p.tone === 'info' && /弱/.test(p.claim)));
   const good = pts.filter((p) => !bad.includes(p));
   const para = (list, k, tone) => (list.length
-    ? { k, tone, text: `${end(join(list.slice(0, 2).map((p) => p.claim)))}${list[0].so ? end(list[0].so) : ''}` }
+    ? { k, tone, text: `${end(claimsText(list))}${list[0].so ? end(list[0].so) : ''}` }
     : null);
   return [para(good, '順的地方', 'good'), para(bad, '要小心', 'bad')];
 }

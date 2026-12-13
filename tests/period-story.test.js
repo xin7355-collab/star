@@ -29,7 +29,7 @@ test('一段話講完這段期間：總結＋順的地方、要小心、對你�
   assert.equal(story.lead, master.verdict);
   assert.deepEqual(story.paras.map((p) => p.k), ['順的地方', '要小心', '對你個人']);
   const p = by(story);
-  assert.equal(p.順的地方.text, '今日事業運旺；今日財運旺。提案、爭取升遷、談合作，就趁現在。');
+  assert.equal(p.順的地方.text, '今日事業運、財運都旺。提案、爭取升遷、談合作，就趁現在。');
   assert.equal(p.要小心.text, '今日感情運偏弱。少用訊息吵架，重要的話見面說。');
   assert.equal(p.要小心.tone, 'bad');
   // 同一方面一好一壞合成一句：「情緒、家庭和安全感方面」只寫一次
@@ -57,6 +57,22 @@ test('看別的星座不放個人行運；看家人寫「對媽媽個人」', ()
   const mom = storyOf(LEO, 'week', { y: 2026, m: 12, d: 13 }, { name: '媽媽' }).story;
   assert.ok(mom.lead.startsWith('媽媽'), mom.lead);
   assert.ok(mom.paras.some((p) => p.k === '對媽媽個人'));
+});
+
+test('兩個面向合成一句，期間只講一次：「本週感情運、健康運都偏弱」；句型不同的照原樣接', () => {
+  // 四運只給分數的範例：感情 30、健康 35 都低於 45（偏弱），沒有旺的面向
+  const f = { period: 'week', scores: { overall: 40, love: 30, career: 55, money: 60, health: 35 }, highlights: [], notes: [] };
+  const master = periodMaster(f, { label: '本週' });
+  assert.deepEqual(master.points.map((x) => x.claim), ['本週感情運偏弱', '本週健康運偏弱']);
+  const p = by(periodStory({ fortune: f, master }));
+  assert.equal(p.要小心.text, '本週感情運、健康運都偏弱。少用訊息吵架，重要的話見面說。');
+  assert.equal(p.順的地方, undefined);
+  // 同一期間、一旺一相對旺（periodMaster 不會這樣出，防日後改規則）：期間只講一次
+  const mixed = { points: [{ tone: 'good', claim: '本月事業運旺', so: '' }, { tone: 'good', claim: '本月財運相對旺', so: '' }] };
+  assert.equal(by(periodStory({ fortune: {}, master: mixed })).順的地方.text, '本月事業運旺，財運相對旺。');
+  // 不是「期間＋哪一運」的句子不硬合
+  const other = { points: [{ tone: 'good', claim: '貴人到，宜請教', so: '' }, { tone: 'good', claim: '今日財運旺', so: '' }] };
+  assert.equal(by(periodStory({ fortune: {}, master: other })).順的地方.text, '貴人到，宜請教；今日財運旺。');
 });
 
 test('沒有行運、只有要小心的行運：段落照樣成立', () => {
@@ -87,8 +103,12 @@ test('12 星座 × 5 種期間 × 兩個日子：看得到的字沒有術語、�
           assert.deepEqual(jargonIn(t), [], `${where}：${t}`);
           assert.deepEqual(voiceProblems(t), [], `${where}：${t}`);
           assert.ok(!/undefined|null|NaN|\[object/.test(t), `${where}：${t}`);
+          // 不指向畫面上的圖（「（看走勢）」）：走勢圖收在推算過程裡，看今日時也只有一天
+          assert.ok(!/（看[^）]*）/.test(t), `${where}：${t}`);
         }
         for (const x of story.paras) assert.ok(x.text.length <= 160, `${where} ${x.k} ${x.text.length} 字`);
+        // 一段裡期間只講一次：不能像「今日事業運旺；今日財運旺」那樣拼
+        for (const x of story.paras) assert.ok(x.text.split(p.label).length <= 2, `${where} ${x.k}：${x.text}`);
         assert.ok(texts.join('').length <= 420, `${where} 共 ${texts.join('').length} 字`);
       }
     }
