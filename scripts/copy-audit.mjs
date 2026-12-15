@@ -38,13 +38,16 @@ const raw = (year, month, day, time) => ({ calendar: 'solar', era: 'ad', year, m
 const answers = QUESTIONS.map(() => 4);
 for (const i of itemsOf('ri', 'I')) answers[i] = 5;
 for (const i of itemsOf('b5', 'C')) answers[i] = QUESTIONS[i].r ? 2 : 5;
-// 三種常見的人：有時間的男生（範例盤）、有時間的女生、不知道出生時間的長輩
+// 四種常見的人：有時間的男生（範例盤）、有時間的女生、不知道出生時間的長輩、未滿 18 歲的孩子
 const PEOPLE = [
   { id: `p-${hex(1)}`, name: '我', fullName: '王小明', gender: '男', bloodType: 'O', self: true, createdAt: '2026-11-24T00:00:00.000Z', raw: raw(1990, 8, 15, '06:20'), quiz: scoreQuiz(answers, '2026-11-20') },
   // 姊姊有存掌紋（和 design-qa 同一組）：掌紋的老師卡才有字可以稽核
   { id: `p-${hex(2)}`, name: '姊姊', fullName: '王小美', gender: '女', bloodType: 'A', relation: 'sibling', createdAt: '2026-11-24T00:00:00.000Z', raw: raw(1985, 1, 1, '10:00'),
     palm: { school: 'gender', dominant: '', right: { simian: 'half', life: 'double', head: 'fork', start: 'apart', heart: 'long-curve', fate: 'broken', shape: 'long-long', thick: 'thin' }, left: { simian: 'full', life: 'short', fate: 'none', shape: 'square-short', thick: 'thick' } } },
   { id: `p-${hex(3)}`, name: '爸爸', fullName: '王大同', gender: '男', bloodType: 'B', relation: 'parent', createdAt: '2026-11-24T00:00:00.000Z', raw: raw(1958, 3, 9, '') },
+  // 孩子（6 歲）的專題、工作方向、我需要的人、卡片第一段都換孩子的講法（12/15）：這些字也要過口吻和術語的檢查。
+  // 放最後：PEOPLE[1] 是配對用的
+  { id: `p-${hex(4)}`, name: '小寶', fullName: '王小寶', gender: '男', relation: 'child', createdAt: '2026-11-24T00:00:00.000Z', raw: raw(2020, 5, 5, '10:00') },
 ];
 
 async function server() {
@@ -82,7 +85,8 @@ function grab(viewId) {
       .map((li) => ({ claim: clean((li.querySelector('.pt-claim') || {}).textContent), lines: [...li.querySelectorAll('.pt-line')].map((x) => clean(x.textContent)) }));
     // 「老師說」的白話段落（今日的分數卡、時運、解惑）：總結一句＋每一段
     // 老師叮嚀（老師卡最後一句）也是看得到的老師字，和「老師說」段落一起檢查口吻和術語
-    const story = [...card.querySelectorAll('.story-lead, .story-p, .master-close')].filter((p) => p.closest('section.card, .master-inline') === card).map((p) => clean(p.textContent));
+    // 孩子的專題斷語上面那一行（年份為什麼從 18 歲起，#topic-lead）也是看得到的老師字
+    const story = [...card.querySelectorAll('.story-lead, .story-p, .master-close, #topic-lead')].filter((p) => p.closest('section.card, .master-inline') === card).map((p) => clean(p.textContent));
     // 三行結論的標題、「怎麼做」和老師叮嚀（G、H 類用：叮嚀緊接在三行結論下面，不能重講看得到的話；
     // 「怎麼做」也看得到——12/13 收尾 3：置產（沒有置產年）的「怎麼做」和叮嚀都有「頭期款和緩衝金備好」，只比標題抓不到）
     const sum = [...card.querySelectorAll('ol.master-sum .sum-claim')].filter((x) => x.closest('section.card, .master-inline') === card).map((x) => clean(x.textContent));

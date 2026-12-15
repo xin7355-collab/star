@@ -492,3 +492,53 @@ test('年份帶實歲（使用者：「年份會發生的事情，都括弧幾�
   assert.deepEqual(lintMaster(pm2, { birthYear: 1991 }), []);
   assert.match(careerPlan(mil).notes[0].text, /^2031 年服滿 20 年（還要 5 年）/);
 });
+
+test('工作方向（未滿 18 歲）：只講天賦和將來的方向——不比現在的工作、不排轉換路線、不講面試和遞辭呈；工作運從 18 歲那年排起', () => {
+  // 2026-12-15 用虛構的六歲小孩重現大人版：斷語「先填「小寶的狀況」（現在的工作…）」、三行結論「2031（11 歲）是轉換的好時機」
+  // 「面試、簽約、遞辭呈的日子，用「時運 → 擇日」挑順的」，天賦的做法是「面試、寫履歷、談升遷時…」
+  const today = { y: 2026, m: 12, d: 15 };
+  const KID_ADULT = /轉行|面試|遞辭呈|辭職|履歷|升遷|加薪|兼職|下班|裸辭|生活費|現在的工作|擇日|起卦|要不要換|轉換的好時機|建議路線/;
+  const QUIZ0 = { riasec: { R: 30, I: 40, A: 75, S: 60, E: 80, C: 20 }, big5: { E: 72, A: 55, C: 35, S: 50, O: 70 } };
+  // 存過大人才有的欄位（例如以前誤填）：孩子一律不算
+  const saved = { current: '2512', tenure: 'gt10', runway: 'none', when: 'soon', mode: 'office', service: 'mil', svcYears: '15', priority: 'stable' };
+  const seen = { rec: 0, mine: 0, quiz: 0, low: 0, multi: 0 };
+  for (let i = 0; i < 24; i += 1) {
+    const by = 2009 + (i % 12);
+    const input = { date: { y: by, m: 1 + ((i * 5) % 12), d: 1 + ((i * 7) % 28) }, time: { h: (i * 3) % 24, mi: 0 }, lat: 25.04, lon: 121.5, tz: 'Asia/Taipei' };
+    const age = today.y - by - (today.m < input.date.m || (today.m === input.date.m && today.d < input.date.d) ? 1 : 0);
+    assert.ok(age < 18, `${by}`);
+    const gender = i % 2 ? '女' : '男';
+    const bazi = buildBazi(input, { gender, today });
+    const from = by + 18;
+    const r = buildCareer({ bazi, birth: input.date, today, lifePathNumber: 1 + (i % 9), from });
+    const L = buildLifeline({ bazi, birth: input.date, today, gender, years: 30, from });
+    assert.deepEqual([L.years[0].year, L.years[0].age, L.years.length], [from, 18, 30]);
+    // 前三年的做什麼、小心什麼也是 18 歲起那三年（不是今年起：對不上就沒有細節）
+    assert.ok(careerTimeline(L.years, r.future).slice(0, 3).every((y) => y.detail && y.detail.year === y.year), `${by}`);
+    const targets = [[], ['doctor', 'uiux'], ['3421', 'creator', 'mil_comm']][i % 3];
+    const plan = careerPlan({ ...saved, targets, ranked: r.ranked, ys: yongShen(bazi), years: L.years.slice(0, 10), name: '小寶', age, birthYear: by, quiz: i % 4 === 0 ? QUIZ0 : null });
+    assert.equal(plan.young, true);
+    assert.deepEqual([plan.from, plan.path, plan.pension, plan.service], [null, null, null, '']);
+    assert.ok(plan.items.every((it) => it.distance === 'start'));
+    const m = careerMaster(plan, r.natures);
+    assert.deepEqual(lintMaster(m, { birthYear: by, year: 2026 }), [], `${by}`);
+    assert.equal(m.badge, null);
+    assert.ok(!m.points.some((p) => /^\d{4}/.test(p.claim)), `${by}：不講哪一年動`);
+    const visible = [m.verdict, m.closing, ...m.points.flatMap((p) => [p.claim, p.because, p.so]), ...plan.notes.map((w) => w.text),
+      ...m.remedies.flatMap((x) => [x.title, ...x.steps]), ...m.combos.map((c) => `${c.label}${c.why}`), ...plan.items.flatMap((it) => it.plan)];
+    for (const t of visible) assert.ok(typeof t === 'string' && t.length > 4 && !/undefined|null|NaN/.test(t), t);
+    for (const t of visible) assert.doesNotMatch(t, KID_ADULT, `${by}：${t}`);
+    if (/將來最合「/.test(m.verdict)) seen.rec += 1;
+    if (m.points.some((p) => p.claim.startsWith('想做的'))) seen.mine += 1;
+    if (m.points.some((p) => p.claim.startsWith('測驗'))) seen.quiz += 1;
+    if (plan.notes.some((n) => n.text.includes('將來入行前先存一筆錢'))) seen.low += 1;
+    if (plan.notes.some((n) => n.text.includes('現在都可以接觸看看'))) seen.multi += 1;
+  }
+  for (const [k, n] of Object.entries(seen)) assert.ok(n > 0, `${k} 沒掃到`);
+
+  // 18 歲當年起算大人：照舊比現在的工作、排路線；不知道年紀也當大人
+  const base = { current: 'accountant', tenure: '5-10', targets: ['ai_eng'], ranked: RANKED, ys: YS, years: YEARS };
+  const at18 = careerPlan({ ...base, age: 18 });
+  assert.deepEqual([at18.young, !!at18.from, !!at18.path], [false, true, true]);
+  assert.deepEqual([careerPlan({ ...base, age: 17 }).path, careerPlan({ ...base, age: null }).young], [null, false]);
+});

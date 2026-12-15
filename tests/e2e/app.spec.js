@@ -1118,7 +1118,7 @@ test('我需要的人（12/15）：貴人專題點過來；老師總評、五種
   expect(shownMom.split('媽媽').length - 1, shownMom).toBe(1);
   // 看別人的頁面：名字不是按鈕（卡片一律是「我」看對方，講的不是媽媽和他的關係）；幫得上用六十歲以上的講法
   await expect(roles.locator('.need-chip')).toHaveCount(0);
-  await expect(roles.locator('.need-role.lv-also .need-helps')).toHaveText('幫得上：工作（牽線、介紹人脈）；錢（指點門路、通報好消息）');
+  await expect(roles.locator('.need-role.lv-also .need-helps')).toHaveText('幫得上：辦事、手續（介紹熟人、問到對的窗口）；錢（指點門路、通報好消息）');
   await expect(what).toHaveValue('health');
   await expect(answer).toContainText('先找督促她、管得住她的人：盯作息、提醒回診。');
   // 媽媽沒有明顯的盲點：照實說，不硬湊；說明「個性補得到」的那行跟著不放
@@ -1217,6 +1217,105 @@ test('看孩子（12/15）：未滿 18 歲用孩子的講法——五種人的�
   await expect(card.getByRole('heading', { name: '反過來：你是小寶的「帶他見世面、給他機會的人」' })).toBeVisible();
   await expect(card).toContainText('小寶最需要的就是這種人：有機會、有資源時，先想到他。');
   // 孩子的生日、名單都只在手機上算：沒有連到別的網站、沒有送出資料
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
+test('看孩子第二輪（12/15）：孩子不列成大人的幫手（名單對照、卡關、貴人生肖），卡片第一段用孩子的講法；長輩卡關沒有「工作」；孩子的財運從 18 歲起、不提彩券，工作方向只講天賦和將來；紫微交友宮不寫部屬；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-15T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：小寶（2020/5/5，6 歲）戊土，對王小明的壬水是官殺、對媽媽（壬水）也是；小安（2011/9/9，15 歲，屬兔）日主是火，
+  // 對王小明是財、又是貴人生肖；阿傑（1988/3/3）丁火是財。改以前小安和阿傑並列王小明「最需要」的人、貴人生肖寫「名單上是小安」，
+  // 媽媽卡在辦手續時「名單上是：小寶」
+  const KID = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  const TEEN = { id: 'p-99999999999999aa', name: '小安', gender: '女', relation: 'child', createdAt: at, raw: raw(2011, 9, 9, '08:00') };
+  const AJ = { id: 'p-5555555555555555', name: '阿傑', gender: '男', createdAt: at, raw: raw(1988, 3, 3) };
+  await seed(page, [ME, KID, TEEN, AJ, MOM]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  await tool.selectOption('people');
+  // 自己的「我需要的人」：孩子不列進五種人、貴人生肖、卡關的名單，另外一行說到哪裡看
+  const roles = dv.locator('#people-roles');
+  await expect(roles.locator('#people-kids')).toHaveText('未滿 18 歲的孩子不列進這五種人：小寶、小安。你和孩子的關係，到「我的」打開卡片看。');
+  await expect(roles.locator('.need-role.lv-need .need-chip')).toHaveText(['阿傑']);
+  await expect(roles.locator('.need-role.lv-normal')).toContainText('名單上還沒有。');
+  await expect(roles.locator('.need-foot')).toContainText('貴人生肖：屬兔、蛇、牛、羊的人，名單上還沒有。');
+  await expect(roles.locator('.need-chip', { hasText: /小寶|小安/ })).toHaveCount(0);
+  const stuck = dv.locator('#people-stuck');
+  const what = stuck.getByRole('combobox', { name: '卡在哪一件事' });
+  const answer = stuck.locator('.need-answer');
+  await expect(answer).toContainText('名單上是：阿傑');
+  // 看媽媽（64 歲）：卡關的「工作」換成「辦事、手續」，找的人做的是記期限、提醒去辦；6 歲的小寶不會被列成幫她辦事的人
+  await who.selectOption(MOM.id);
+  await expect(dv.locator('#people-master').getByRole('heading', { name: '媽媽需要哪些人' })).toBeVisible();
+  await expect(what.locator('option')).toHaveText(['辦事、手續', '錢', '感情家庭', '身體', '想學東西']);
+  await expect(what).toHaveValue('work');
+  await expect(answer).toContainText('先找督促她、管得住她的人：記期限、提醒去辦。');
+  await expect(answer).toContainText('名單上還沒有。');
+  await expect(roles.locator('#people-kids')).toHaveText('未滿 18 歲的孩子不列進這五種人：小寶、小安。');
+  for (const part of [roles, stuck]) await expect(part).not.toContainText(/工作|客戶|案子|主管/);
+  // 「我的」打開孩子的卡片：第一段是孩子的講法，不標「最需要」這類等級、不列「幫得上」（以前小寶是「給你目標、管得住你的人」）
+  await tab(page, 'me');
+  const me = page.locator('#view-me');
+  const rowOf = (name) => me.locator('ul.people > li').filter({ has: page.locator('.people-main > b', { hasText: new RegExp(`^${name}$`) }) });
+  await rowOf('小寶').getByRole('button', { name: '他的卡片' }).click();
+  const kidCard = rowOf('小寶').locator('.pcard');
+  const kidFirst = kidCard.locator('.pcard-sec').first();
+  await expect(kidFirst.locator('h3')).toHaveText('小寶是「讓你更有責任感的孩子」');
+  await expect(kidFirst.locator('.need-role-head .badge')).toHaveCount(0);
+  await expect(kidFirst.locator('.need-helps')).toHaveCount(0);
+  await expect(kidFirst).toContainText('該教的規矩好好教；你自己的身體也要顧好，才陪得久。');
+  await expect(kidFirst).not.toContainText(/給你目標|管得住|幫得上|工作|主管/);
+  // 頁尾的「App 整理」註明跟著第一段：沒有「幫得上」就不提
+  await expect(kidCard.getByText(/是 App 整理的生活經驗對照/)).toHaveText('「怎麼跟他說話」是 App 整理的生活經驗對照，不是古書原文；全部在這支手機上算。');
+  await rowOf('小安').getByRole('button', { name: '她的卡片' }).click();
+  const teenFirst = rowOf('小安').locator('.pcard .pcard-sec').first();
+  await expect(teenFirst.locator('h3')).toHaveText('小安是「讓你有成就感的孩子」');
+  await expect(teenFirst).toContainText('她有進步時當面誇她：你花的心思，在她身上看得到。');
+  await expect(teenFirst.locator('.need-helps')).toHaveCount(0);
+  // 大人照舊：阿傑還是「帶資源和機會給你的人」，標最需要、列幫得上
+  await rowOf('阿傑').getByRole('button', { name: '他的卡片' }).click();
+  const ajFirst = rowOf('阿傑').locator('.pcard .pcard-sec').first();
+  await expect(ajFirst.locator('h3')).toHaveText('阿傑是「帶資源和機會給你的人」');
+  await expect(ajFirst.locator('.need-role-head .badge')).toHaveText('最需要');
+  await expect(ajFirst.locator('.need-helps')).toHaveText('幫得上：工作（牽線、介紹客戶）；錢（介紹生意、指點門路）');
+  // 看小寶的人生專題「財運」：賺錢是長大以後的事，年份從 18 歲起；怎麼做講零用錢、壓歲錢；不列彩券、不帶去樂透
+  await tab(page, 'destiny');
+  await who.selectOption(KID.id);
+  await tool.selectOption('topics');
+  await dv.getByRole('combobox', { name: '選擇專題' }).selectOption('money');
+  const money = page.locator('#topic-master');
+  await expect(money.locator('#topic-lead')).toHaveText('小寶今年 6 歲，賺錢是長大以後的事：財運的年份從 2038（18 歲）起看。');
+  await money.locator('details.master-full > summary').click();
+  await expect(money.locator('#topic-years-money > summary')).toHaveText('2038（18 歲）起 10 年逐年看');
+  await money.locator('#topic-years-money > summary').click();
+  await expect(money.locator('#topic-years-money li').first()).toContainText(/^2038（18 歲）/);
+  await expect(money.locator('#topic-channels > summary')).toHaveText('長大後的 7 種賺錢方式比一比');
+  await expect(money).toContainText(/零用錢|壓歲錢/);
+  await expect(money).not.toContainText(/樂透|彩券|頭期款|房貸|槓桿/);
+  // 看小寶的工作與未來方向：表單收起（不問現在的工作、年資），工作運從 18 歲排起，不列童年那段大運講的工作
+  await tool.selectOption('career');
+  await expect(dv.locator('details.job-form')).not.toHaveAttribute('open', '');
+  await expect(dv.locator('#job-form > summary')).toHaveText('填寫想做的工作');
+  const tl = dv.locator('#job-timeline');
+  await expect(tl.getByRole('heading', { name: '工作運：18 歲起 30 年' })).toBeVisible();
+  await expect(tl.locator(':scope > ul.reasons')).toHaveCount(0);
+  await expect(tl.locator('.cy-head').first()).toContainText('2038（18 歲）');
+  // 綜合解讀的原文：紫微交友宮管的人照年紀寫（以前六歲小孩也是「朋友、部屬與人脈」）
+  await tool.selectOption('reading');
+  await openFold(page, 'reading');
+  await dv.locator('details.area summary', { hasText: '人際與貴人' }).click();
+  const social = dv.locator('details.area[open]');
+  await expect(social.locator('.point', { has: page.locator('.sys', { hasText: '紫微' }) }).first()).toHaveText('紫微交友（僕役）宮有天府：穩重、保守、會照顧人，這些特質會表現在同學、朋友與人緣上。');
+  await expect(social).not.toContainText(/部屬|同事/);
+  // 名單、生日都只在手機上算：沒有連到別的網站、沒有送出資料
   const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
   expect(foreign, '不可連到其他網站').toEqual([]);
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);

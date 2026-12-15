@@ -386,9 +386,14 @@ export function mayaSelfMaster(mine, { name = '你', yearKin = null } = {}) {
     { tone: 'info', text: `五大神諭照圖騰號碼排（${seal.name}是第 ${seal.n} 號）：支持位相加 19 或 39（${num(an)}）、挑戰位差 10（${num(ap)}）、隱藏推動相加 21（${num(oc)}）；引導位和自己同顏色、由調性決定${guideSelf ? '（調性 1、6、11 就是自己）' : `（${num(g)}）`}。` },
     { tone: 'info', text: `${color.name}家族（${color.key}）：${color.text}` },
   ];
+  // 標題放陰影的第一句，步驟只講其餘的：以前步驟把整句陰影再講一次（地球是「卡住時（太被動）」底下又寫「太被動，…」，
+  // 12/15 文案稽核加了孩子的樣本才抓到的唸標題）。陰影只有一句的（鷹）只留做法；句尾的句號不進括號
+  const cut = ST.shadow.search(/[，；]/);
+  const shadowHead = (cut < 0 ? ST.shadow : ST.shadow.slice(0, cut)).replace(/。$/, '');
+  const shadowRest = cut < 0 ? '' : ST.shadow.slice(cut + 1);
   const remedies = [{
-    title: `卡住時（${ST.shadow.split(/[，；]/)[0]}）`,
-    steps: [`先認得卡住的樣子：${ST.shadow}`, ST.tip],
+    title: `卡住時（${shadowHead}）`,
+    steps: [shadowRest ? `先認得卡住的樣子：${shadowRest}` : null, ST.tip].filter(Boolean),
   }];
   return {
     badge: { text: `${mine.title}`, cls: 'good' },

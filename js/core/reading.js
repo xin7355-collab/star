@@ -21,7 +21,7 @@ import { GEJU_TAGS, PALACE_THEME, PILLAR_THEME, SHISHEN_YEAR, PERSONAL_YEAR_SIGN
 import { SEAL_TEXT, TONE_TEXT } from './maya-texts.js';
 import { roleOf } from './master-texts.js';
 import { ROLE_PEOPLE, CROWDED_PEOPLE, say, lifeAt } from './people-texts.js';
-import { CHENGGU_PLAIN, DAYMASTER, LIFEPATH_DETAIL, MAYA_KEYWORD_TEXT, MOON_SIGN_TEXT, SEAL_TAGS, SHISHEN_GROUPS, SIGN_DETAIL, TAGS, WUXING_HEALTH, ZIWEI_STARS, STAR_KEYWORDS, PALACE_DOMAIN, RISING_TEXT, mutagenIn } from './reading-texts.js';
+import { CHENGGU_PLAIN, DAYMASTER, LIFEPATH_DETAIL, MAYA_KEYWORD_TEXT, MOON_SIGN_TEXT, SEAL_TAGS, SHISHEN_GROUPS, SIGN_DETAIL, TAGS, WUXING_HEALTH, ZIWEI_STARS, STAR_KEYWORDS, palaceDomain, RISING_TEXT, mutagenIn } from './reading-texts.js';
 
 const signName = (i) => SIGNS[i].name;
 
@@ -71,16 +71,17 @@ function palaceStars(ziwei, name) {
 /**
  * 某一宮的主星一句話。field 是 ZIWEI_STARS 的專屬文案欄位（命宮 ming、官祿 career、夫妻 love、財帛 wealth）；
  * 其他宮沒有專屬文案，改說「星的特質表現在這一宮管的事上」，不再套命宮的個性。
+ * life：這一宮管的人照年紀換字（palaceDomain：看孩子的交友宮不寫「部屬」）
  */
-const starLine = (ziwei, palaceName, field = null) => {
+const starLine = (ziwei, palaceName, field = null, life = 'work') => {
   const { stars, borrowed, from } = palaceStars(ziwei, palaceName);
   if (!stars.length) return null;
   const head = `${palaceName}${borrowed ? '（無主星，借對宮）' : ''}有${stars.map((s) => s.name + (s.mutagen ? `（${s.mutagen}）` : '')).join('、')}`;
   const body = field
     ? stars.map((s) => ZIWEI_STARS[s.name]?.[field]).filter(Boolean).join('')
-    : `${stars.map((s) => STAR_KEYWORDS[s.name]).filter(Boolean).join('，')}，這些特質會表現在${PALACE_DOMAIN[palaceName]}上。`;
+    : `${stars.map((s) => STAR_KEYWORDS[s.name]).filter(Boolean).join('，')}，這些特質會表現在${palaceDomain(palaceName, life)}上。`;
   // 借對宮的星：四化留在它真正所在的對宮
-  const mut = stars.filter((s) => s.mutagen).map((s) => mutagenIn(s.mutagen, borrowed ? from : palaceName)).join('');
+  const mut = stars.filter((s) => s.mutagen).map((s) => mutagenIn(s.mutagen, borrowed ? from : palaceName, life)).join('');
   return `${head}：${body}${mut ? ` ${mut}` : ''}`;
 };
 
@@ -258,7 +259,8 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   add('social', '人際與貴人', '貴人常出現在你願意主動交流、分享專業的場合。', [
     jup !== null && { system: '占星', text: `木星（幸運與貴人）在${signName(jup)}：好運常來自「${SIGN_DETAIL[jup].career}」相關的人與機會。` },
     bazi && bazi.ok && { system: '八字', text: socialLine(bazi, today.y) },
-    zw && { system: '紫微', text: starLine(zw, '僕役')?.replace('僕役', '交友（僕役）宮') },
+    // 交友宮管的人照年紀換字，和八字那一句（socialLine）同一條年紀線：看孩子不寫「部屬」
+    zw && { system: '紫微', text: starLine(zw, '僕役', null, lifeAt(birth.y, today.y))?.replace('僕役', '交友（僕役）宮') },
     zw && { system: '紫微', text: starLine(zw, '遷移') },
     kin && { system: '瑪雅', text: oracleLine(kin) },
   ]);

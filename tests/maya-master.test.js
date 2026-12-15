@@ -158,8 +158,24 @@ test('個人盤的特殊位置：調性 1、6、11 的引導是自己；調性 1
   const last = withYear.points[withYear.points.length - 1];
   assert.equal(last.claim, '今年做拿手的事特別順');
   assert.ok(last.because.includes(`是「${yk.title}」，和你同一個圖騰`));
-  // 卡住時：不重複重點裡已經講過的做法
-  assert.deepEqual(withYear.remedies[0].steps, ['先認得卡住的樣子：被情緒淹沒，容易吸收別人的負面能量。', '多喝水、泡澡、到水邊走走；替自己的情緒設界線。']);
+  // 卡住時：不重複重點裡已經講過的做法；標題講過的「被情緒淹沒」步驟不再講一次
+  assert.equal(withYear.remedies[0].title, '卡住時（被情緒淹沒）');
+  assert.deepEqual(withYear.remedies[0].steps, ['先認得卡住的樣子：容易吸收別人的負面能量。', '多喝水、泡澡、到水邊走走；替自己的情緒設界線。']);
+});
+
+test('瑪雅老師卡「卡住時」：20 個圖騰的標題都不在步驟裡再唸一次（地球「卡住時（太被動）」底下以前又寫「太被動，…」），句號不進括號', () => {
+  for (let n = 1; n <= 20; n += 1) {
+    const r = mayaSelfMaster(kinInfo(n));
+    const [{ title, steps }] = r.remedies;
+    const head = title.match(/^卡住時（(.+)）$/)[1];
+    assert.ok(!/[。；，]$/.test(head), `${n}：${title}`);
+    assert.ok(SEAL_TEXT[n].shadow.startsWith(head), `${n}：${title}`);
+    for (const s of steps) assert.ok(!s.includes(head), `${n}：步驟又講「${head}」：${s}`);
+    assert.equal(steps[steps.length - 1], SEAL_TEXT[n].tip);
+    // 陰影其餘的部分沒有掉：標題＋步驟拼回來就是整句陰影
+    const rest = steps.length > 1 ? steps[0].replace(/^先認得卡住的樣子：/, '') : '';
+    assert.equal(rest ? `${head}${SEAL_TEXT[n].shadow[head.length]}${rest}` : `${head}。`, SEAL_TEXT[n].shadow);
+  }
 });
 
 test('瑪雅密碼的老師解盤：重複的關鍵字是主題；外表和內心一不一樣；天生的習慣和這輩子的課題；例外年份 A、B 不適用', () => {

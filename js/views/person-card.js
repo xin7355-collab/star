@@ -44,6 +44,7 @@ export async function drawPersonCard(el, given, ctx, { onClose = null, inRole = 
   const sections = [];
   let why = null;
   let paintLater = null;
+  let helps = false; // 第一段有沒有列「幫得上」：頁尾那句「App 整理」的註明跟著寫
   if (!self) sections.push(warn('名單上找不到「我」（自己那一筆刪掉了），卡片不知道是誰看誰：到「備份與隱私」匯入刪除以前的備份檔，「我」就會回來。'));
   else if (!mine || !mine.ok) sections.push(warn('你的生日資料不完整：按自己那一列的「編輯」補上，卡片才算得出來。'));
   else if (!his || !his.ok) sections.push(warn(`${name}的生日資料不完整：按「編輯」補上，卡片才算得出來。`));
@@ -59,11 +60,13 @@ export async function drawPersonCard(el, given, ctx, { onClose = null, inRole = 
     const q = N.quickLook(me, levels, other, { tianyi, late: lateB && lateB.ok ? N.personOf(lateB) : null });
     // 優點：八字、占星、生命靈數、瑪雅四家（加血型半家）兩家以上同斷的長處；做過測驗的話測驗說不像的不算（和綜合解讀同一套）
     const st = N.strengthsOf({ gan: other.dayGan, lateGan: q.lateGan, natal: ctx.natalOf(p), date: hisIn.date, mayaCount: settings.mayaCount, bloodType: p.bloodType, quiz: p.quiz || null }, { other: O });
-    // 「幫得上」講的是幫你：照你的年紀用詞（六十歲以上不寫介紹客戶）
-    const t = N.quickText(q, { pron: '你', other: O, name, lateGood: st.late, life: N.lifeOf(mine, today.y) });
+    // 「幫得上」講的是幫你：照你的年紀用詞（六十歲以上不寫介紹客戶）。
+    // 他未滿 18 歲、你已經成年：孩子不是你的幫手，名字和相處用孩子的講法、不標等級、不列「幫得上」（core 的 kidOf）
+    const hisLife = N.lifeOf(his, today.y);
+    const t = N.quickText(q, { pron: '你', other: O, name, lateGood: st.late, life: N.lifeOf(mine, today.y), otherLife: hisLife });
+    helps = !inRole && Boolean(t.helps);
     const back = C.backOf(me, other, hisYs);
     // 反過來那一段講的是他需要誰：名字照他的年紀（看孩子是「照顧他、教他的人」，看媽媽是「陪她作伴的人」）
-    const hisLife = N.lifeOf(his, today.y);
     const bt = C.backText(back, { name, other: O, life: hisLife });
     // 你的出生時間沒填（或是推測的）：最需要哪一類照年、月、日三柱（或推測的時辰）看，各時辰的比較在「我需要的人」
     const myNote = myIn.timeGuess ? '你的時辰是推測的：你最需要哪一類照推測的時辰看，補上出生時間才準。'
@@ -88,7 +91,7 @@ export async function drawPersonCard(el, given, ctx, { onClose = null, inRole = 
       h('div', { class: 'pcard-sec' },
         h('div', { class: 'need-role-head' }, h('h3', { text: t.title }), t.badge ? h('span', { class: `badge ${LV_BADGE[q.level]}`, text: t.badge }) : null),
         h('p', { class: 'need-marks' }, h('span', { class: 'small', text: t.animal }), t.marks.map(([text, cls]) => h('span', { class: `badge ${cls}`, text }))),
-        inRole ? null : h('p', { class: 'small need-helps', text: `幫得上：${t.helps}` }),
+        helps ? h('p', { class: 'small need-helps', text: `幫得上：${t.helps}` }) : null,
         h('p', { text: t.tip }),
         t.late ? h('p', { class: 'hint', text: t.late }) : null,
         myNote ? h('p', { class: 'hint', text: myNote }) : null),
@@ -140,7 +143,7 @@ export async function drawPersonCard(el, given, ctx, { onClose = null, inRole = 
   fill(el,
     sections,
     why,
-    h('p', { class: 'muted small', text: `${inRole ? '' : '「幫得上」和'}「怎麼跟${O}說話」是 App 整理的生活經驗對照，不是古書原文；全部在這支手機上算。` }),
+    h('p', { class: 'muted small', text: `${helps ? '「幫得上」和' : ''}「怎麼跟${O}說話」是 App 整理的生活經驗對照，不是古書原文；全部在這支手機上算。` }),
     onClose ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small', text: '收起卡片', onclick: onClose })) : null);
   if (paintLater) await paintLater();
 }

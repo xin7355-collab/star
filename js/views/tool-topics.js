@@ -21,20 +21,6 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
     noTime ? import('../core/birth-variants.js') : null]);
   const who = p.self ? '你' : p.name;
   const ya = (y) => yearAge(y, input.date.y);
-  // 感情年份在各時辰的比例：只排八字（沒有時辰就沒有紫微），和專題同一套規則（topics.js 的 loveYears）
-  let love = null;
-  let loveFailed = false;
-  if (BV && prof.bazi && prof.bazi.ok) {
-    try {
-      const raw = { ...input, time: null };
-      delete raw.timeGuess;
-      const vs = BV.birthVariants(raw, { gender: p.gender || null, sect: opts.sect, today: opts.today, window: p.hourWindow || '' });
-      love = { ...BV.loveShares(vs, { gender: p.gender || '', today: opts.today }), window: vs.window };
-    } catch (e) {
-      loveFailed = true;
-    }
-  }
-  const shareX = (y, kind) => (love ? love[kind].get(y) || 0 : 0);
   // 瑪雅支持位：貴人專題用一句話（瑪雅的規則在 maya-master，這裡只拿結果）
   const kin = MK.mayaKin(input.date, opts.mayaCount);
   const analog = kin ? MK.kinInfo(kin.oracle.analog.kin) : null;
@@ -43,6 +29,22 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
     table: prof.ziwei ? Z.yearMutagenTable({ school: opts.ziweiSchool, yearDivide: opts.ziweiYear, sect: opts.sect }) : null,
     lifePath: prof.lifePathNumber, mayaAnalog: analog ? `「${analog.title}」（擅長${MT.SEAL_SELF[analog.seal.n].skill}）` : null,
   });
+  // 感情年份在各時辰的比例：只排八字（沒有時辰就沒有紫微），和專題同一套規則（topics.js 的 loveYears）。
+  // 看孩子時專題的感情年份從 18 歲起（topics.js 的 grownYears），比例也算同一組年份，不然對不起來
+  let love = null;
+  let loveFailed = false;
+  if (BV && prof.bazi && prof.bazi.ok) {
+    try {
+      const raw = { ...input, time: null };
+      delete raw.timeGuess;
+      const vs = BV.birthVariants(raw, { gender: p.gender || null, sect: opts.sect, today: opts.today, window: p.hourWindow || '' });
+      const years = C.life === 'young' ? T.grownYears(prof.bazi.birthYear) : null;
+      love = { ...BV.loveShares(vs, { gender: p.gender || '', today: opts.today, years }), window: vs.window };
+    } catch (e) {
+      loveFailed = true;
+    }
+  }
+  const shareX = (y, kind) => (love ? love[kind].get(y) || 0 : 0);
   let topic = load('destinyTopic', 'money');
   if (!T.TOPIC_LIST.some((t) => t.id === topic)) topic = 'money';
   const out = h('div', { class: 'topic-out' });
@@ -50,7 +52,8 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
     T.TOPIC_LIST.map((t) => h('option', { value: t.id, text: t.label })));
   sel.value = topic;
 
-  const yearsBlock = (yp) => h('details', { class: 'more', id: `topic-years-${topic}` }, h('summary', { text: '未來 10 年逐年看' }),
+  // 看孩子的財運、感情、置產：年份從 18 歲起（m.grown），標題照實寫從哪一年起
+  const yearsBlock = ({ years: yp, grown }) => h('details', { class: 'more', id: `topic-years-${topic}` }, h('summary', { text: grown ? `${ya(grown.from)}起 10 年逐年看` : '未來 10 年逐年看' }),
     h('ul', { class: 'reasons' }, yp.all.map((y) => {
       const lv = y.score >= yp.goodAt ? ['旺', 'tone-good', 'good'] : y.score <= yp.careAt ? ['要守', 'tone-bad', 'care'] : ['平', 'tone-info', ''];
       const x = topic === 'love' && love && lv[2] ? shareX(y.year, lv[2]) : null;
@@ -72,8 +75,8 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
       h('p', { class: 'muted small', text: '每個時辰各排一次盤（交節氣那天，節氣前後分開排）；「九成」＝九成的出生時間排出來，那一年都是。' })) : null;
   };
 
-  // 最適合、不建議的已經在「推薦做法」：這裡是 8 種全部比一比，收起來免得同樣的話在手機上講兩次
-  const channelsBlock = (rows) => h('details', { class: 'more', id: 'topic-channels' }, h('summary', { text: `${rows.length} 種賺錢方式全部比一比` }),
+  // 最適合、不建議的已經在「推薦做法」：這裡是 8 種全部比一比，收起來免得同樣的話在手機上講兩次。看孩子時是長大以後的事（不列彩券）
+  const channelsBlock = (rows, grown) => h('details', { class: 'more', id: 'topic-channels' }, h('summary', { text: grown ? `長大後的 ${rows.length} 種賺錢方式比一比` : `${rows.length} 種賺錢方式全部比一比` }),
     h('ol', { class: 'channel-list' }, rows.map((c) => {
       const [label, cls] = FIT(c.score);
       return h('li', { class: cls },
@@ -103,6 +106,8 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
       title: `${p.name}的${label}`,
       sub: '八字、紫微、占星合參：兩家以上同斷才下結論，附做法和時機',
       badge: { text: m.badge, cls: 'good' },
+      // 看孩子：斷語上面先講為什麼年份從 18 歲起（財運、感情、置產是長大以後的事）
+      lead: m.lead ? [h('p', { class: 'hint', id: 'topic-lead', text: m.lead })] : [],
       // 斷語一句話；原因和做法逐點寫在重點裡（使用者回饋：原因不要藏在依據裡）
       verdict: m.verdict,
       points: m.points,
@@ -115,9 +120,9 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
       extra: [
         // 財運：正財、偏財都是「你剋的」那一類字——用十神關係圖看財在你八字裡有幾份、是喜用還是忌神
         topic === 'money' ? moneyChart() : null,
-        m.channels ? channelsBlock(m.channels) : null,
+        m.channels ? channelsBlock(m.channels, !!m.grown) : null,
         loveShareBlock(m.years),
-        yearsBlock(m.years),
+        yearsBlock(m),
         m.notes.map((t) => h('p', { class: 'hint', text: t })),
       ],
       combos: m.combos,

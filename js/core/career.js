@@ -90,10 +90,11 @@ function transitHouses(natal, year) {
 }
 
 /**
- * @param {{natal?:object, bazi?:object, ziwei?:object, birth:{y,m,d}, bloodType?:string, today:{y,m,d}, lifePathNumber:number}} input
+ * @param {{natal?:object, bazi?:object, ziwei?:object, birth:{y,m,d}, bloodType?:string, today:{y,m,d}, lifePathNumber:number, from?:number|null}} input
+ *   from：工作運前三年的細節從哪一年起（不給是今年；看孩子是 18 歲那年，和工作時間軸同一組年份）
  *   ziwei 由呼叫端先處理好多胞胎借宮（和綜合解讀用同一張盤）
  */
-export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bloodType = '', today, lifePathNumber }) {
+export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bloodType = '', today, lifePathNumber, from = null }) {
   const votes = {};
   const points = [];
   const vote = (keys, source) => {
@@ -150,11 +151,11 @@ export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bl
   // 新興產業（AI、半導體、資安、綠能、長照……）：工作性質票數＋喜用五行；AI 時代的建議看票數最多的工作性質
   const emerging = emergingFit({ ranked, ys });
   const aiAdvice = ranked[0] ? { nature: ranked[0].label, text: AI_ADVICE[ranked[0].key] } : null;
-  return { natures, ranked, consensus: consensus.length > 0, points, industries, emerging, aiAdvice, future: buildFuture({ natal, bazi, ziwei, birth, today, ys }) };
+  return { natures, ranked, consensus: consensus.length > 0, points, industries, emerging, aiAdvice, future: buildFuture({ natal, bazi, ziwei, birth, today, ys, from }) };
 }
 
-function buildFuture({ natal, bazi, ziwei, birth, today, ys }) {
-  const y0 = liChunYear(today); // 八字流年以立春換年
+function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null }) {
+  const y0 = from ?? liChunYear(today); // 八字流年以立春換年
   const years = [y0, y0 + 1, y0 + 2];
   const ln = bazi && bazi.ok ? liunian(bazi, years) : null;
   const out = years.map((year, i) => {

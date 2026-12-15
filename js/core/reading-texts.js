@@ -138,6 +138,16 @@ export const PALACE_DOMAIN = {
   官祿: '事業與工作', 田宅: '家庭、居住環境與不動產', 福德: '內心、興趣與享受生活的方式', 父母: '父母長輩、上司與文書',
 };
 
+// 交友（僕役）、兄弟宮管的人照被看的那個人今年的年紀換字（people-texts.js 的 lifeAt）：看六歲小孩、八十歲的阿嬤不寫
+// 「部屬」「同事」（12/15 使用者回報綜合解讀的人際那一句）。和人生專題「貴人」紫微那一點（topics-texts.js 的 zwRoles）同一組人；
+// 其他宮、上班年紀照 PALACE_DOMAIN
+const PALACE_DOMAIN_LIFE = {
+  僕役: { young: '同學、朋友與人緣', old: '朋友、晚輩與人脈' },
+  兄弟: { young: '兄弟姊妹、同學之間', old: '兄弟姊妹、老朋友之間' },
+};
+/** 這一宮管的事（life：young／work／old，沒給照上班年紀） */
+export const palaceDomain = (palace, life = 'work') => (PALACE_DOMAIN_LIFE[palace] && PALACE_DOMAIN_LIFE[palace][life]) || PALACE_DOMAIN[palace];
+
 // 十四主星的特質關鍵字（家人關係「你眼中的他」與各宮的組句共用）
 export const STAR_KEYWORDS = {
   紫微: '有主見、愛面子、能扛事', 天機: '聰明、想很多、點子多', 太陽: '熱心、大方、付出多', 武曲: '務實、直接、重承諾',
@@ -152,9 +162,9 @@ export const BRIGHTNESS_TEXT = {
   平: '平：表現普通', 不: '不得地：優點打折', 陷: '落陷：特質容易走偏，缺點比較明顯',
 };
 
-/** 四化落在某一宮：化祿得、化權掌、化科名、化忌執著，講的是「這一宮管的事」 */
-export function mutagenIn(mutagen, palace) {
-  const d = PALACE_DOMAIN[palace] || '這一宮的事';
+/** 四化落在某一宮：化祿得、化權掌、化科名、化忌執著，講的是「這一宮管的事」（life：照年紀換字，見 palaceDomain） */
+export function mutagenIn(mutagen, palace, life = 'work') {
+  const d = palaceDomain(palace, life) || '這一宮的事';
   return {
     化祿: `化祿在${palace}：${d}容易有收穫、順利，緣分深。`,
     化權: `化權在${palace}：${d}你想掌控、有主導權，也容易較勁。`,

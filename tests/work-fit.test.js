@@ -124,3 +124,20 @@ test('資料很少（只有一個系統投票、沒有八字）：照樣寫得�
   assert.ok(!tw.points.find((p) => p.claim.startsWith('適合')).because.includes('：'));
   assert.deepEqual(lintMaster(tw), []);
 });
+
+test('適合什麼工作（看未滿 18 歲的孩子）：本錢、做法、怎麼確認講社團和比賽，不講面試、升遷、兼職、辭職；判斷和大人一樣，只換講法', () => {
+  // 2026-12-15 用虛構的六歲小孩重現：「面試、談升遷時舉具體的例子講」「用週末或下班時間試做：兼職…」「老師幫你排怎麼轉、什麼時候轉」
+  for (const quiz of [null, QUIZ]) {
+    const pool = poolOf(quiz);
+    const kid = workFitReport({ career: CAREER, quiz, pool, name: '小寶', young: true });
+    const adult = workFitReport({ career: CAREER, quiz, pool, name: '小寶' });
+    const textOf = (m) => [m.verdict, ...m.points.flatMap((p) => [p.claim, p.because, p.so]), ...m.remedies.flatMap((x) => [x.title, ...x.steps])];
+    for (const t of textOf(kid)) assert.doesNotMatch(t, /面試|升遷|兼職|下班|辭職|副手|在公司|怎麼轉/, t);
+    assert.deepEqual(lintMaster(kid), []);
+    assert.equal(kid.remedies[0].title, '從小試試看');
+    assert.ok(kid.points.some((p) => /社團、比賽、專題/.test(p.so)));
+    assert.ok(textOf(adult).some((t) => /面試、談升遷/.test(t)));
+    assert.equal(adult.remedies[0].title, '一個月內確認真的適合');
+    assert.deepEqual([kid.verdict, kid.points.map((p) => p.claim)], [adult.verdict, adult.points.map((p) => p.claim)]);
+  }
+});

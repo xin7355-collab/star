@@ -3,6 +3,9 @@
 // 同一個年份在不同卡片上才不會差一歲。大運、紫微大限傳統上講虛歲，畫面上另外標「虛歲」，不用這裡的寫法。
 // 不知道出生年（生日資料不完整）時只寫年份，不猜歲數。
 
+/** 台灣民法 18 歲成年：未滿 18 歲用孩子的講法（我需要的人、人生專題、工作方向共用） */
+export const ADULT = 18;
+
 /** 那一年的實歲；出生年不是整數、或年份在出生前，回傳 null */
 export const ageAt = (year, birthYear) => (Number.isInteger(birthYear) && Number.isInteger(year) && year >= birthYear ? year - birthYear : null);
 

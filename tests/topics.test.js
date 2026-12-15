@@ -10,6 +10,7 @@ import { buildBazi } from '../js/core/bazi.js';
 import { buildZiwei, yearMutagenTable } from '../js/core/ziwei.js';
 import { buildNatal } from '../js/core/natal.js';
 import { buildReading } from '../js/core/reading.js';
+import { palaceDomain, mutagenIn } from '../js/core/reading-texts.js';
 import { computeMaya } from '../js/core/maya.js';
 import { buildLifeline } from '../js/core/lifeline.js';
 
@@ -381,7 +382,7 @@ test('貴人（未滿 18 歲）：不叫孩子跑客戶、找主管、合夥借�
   // 12/15 重現時看六歲小孩抓到的原句：同事來往、求職找合作、合夥借貸、客戶要顧、多跑客戶、教人寫文章介紹工作、父母宮管長輩上司
   const WORK = /案子|主管|客戶|合夥|生意|作保|同事|求職|帶新人|教學生|晚輩|回診|人脈|帶的人|並肩打拚|自己拍板|參考就好|錢的事|介紹工作|寫文章|上司|部屬|借貸|投資/;
   const badges = new Set(['師長貴人', '朋友貴人', '知音貴人', '機會貴人', '督促貴人']);
-  const seen = { tianyi: 0, good: 0, care: 0, friendsBad: 0, crowd: 0, zw: 0 };
+  const seen = { tianyi: 0, good: 0, care: 0, friendsBad: 0, crowd: 0, zw: 0, zwSocial: 0 };
   for (let i = 0; i < 60; i += 1) {
     const input = at(2009 + (i % 12), 1 + ((i * 5) % 12), 1 + ((i * 7) % 28));
     const C = ctxOf(input, { gender: i % 2 ? '女' : '男' });
@@ -397,12 +398,103 @@ test('貴人（未滿 18 歲）：不叫孩子跑客戶、找主管、合夥借�
     if (m.points.some((p) => p.claim === '同學、朋友的事別一肩扛')) seen.friendsBad += 1;
     if (m.points.some((p) => ['大人照顧得多，別太依賴', '朋友多，自己的主意要拿穩'].includes(p.claim))) seen.crowd += 1;
     if (m.points.some((p) => /（管(同學、朋友|爸媽、師長)）/.test(p.because || ''))) seen.zw += 1;
-    // 綜合解讀的人際：八字那一句也用孩子的講法（紫微那一句講交友宮管什麼，是宮位的通用說法，這次沒改）
+    // 綜合解讀的人際：八字、紫微兩句都用孩子的講法（紫微交友宮管同學、朋友，不寫「朋友、部屬與人脈」：12/15 使用者回報的第 4 項）
     const social = C.reading.areas.find((x) => x.id === 'social');
-    const bz = social && social.points.find((p) => p.system === '八字');
-    if (bz) assert.doesNotMatch(bz.text, WORK, `${tag}：${bz.text}`);
+    for (const p of (social ? social.points : []).filter((x) => x.system === '八字' || x.system === '紫微')) {
+      assert.doesNotMatch(p.text, WORK, `${tag}：${p.text}`);
+      if (/^交友（僕役）宮/.test(p.text)) seen.zwSocial += 1;
+    }
   }
   for (const [k, n] of Object.entries(seen)) assert.ok(n > 0, `${k} 沒掃到`);
+});
+
+test('紫微交友宮管的人照年紀換字：孩子是同學、朋友，六十歲以上是朋友、晚輩；上班年紀照舊', () => {
+  assert.equal(palaceDomain('僕役'), '朋友、部屬與人脈');
+  assert.equal(palaceDomain('僕役', 'work'), '朋友、部屬與人脈');
+  assert.equal(palaceDomain('僕役', 'young'), '同學、朋友與人緣');
+  assert.equal(palaceDomain('僕役', 'old'), '朋友、晚輩與人脈');
+  // 交友宮沒有主星、借對宮（兄弟宮）時，四化寫在兄弟宮：也不寫「同事與合作夥伴」
+  assert.equal(palaceDomain('兄弟', 'young'), '兄弟姊妹、同學之間');
+  assert.equal(palaceDomain('兄弟', 'old'), '兄弟姊妹、老朋友之間');
+  assert.equal(palaceDomain('兄弟'), '兄弟姊妹、同事與合作夥伴之間');
+  assert.equal(mutagenIn('化忌', '僕役', 'young'), '化忌在僕役：同學、朋友與人緣容易牽掛、執著或卡關，是這張盤最需要用心的地方。');
+  assert.equal(mutagenIn('化祿', '僕役'), '化祿在僕役：朋友、部屬與人脈容易有收穫、順利，緣分深。');
+  // 綜合解讀人際那一句：81 歲的阿嬤（虛構，1945/2/2）不寫部屬、同事；36 歲的王小明照舊
+  const social = (input, gender) => ctxOf(input, { gender }).reading.areas.find((x) => x.id === 'social').points.filter((p) => /^交友（僕役）宮/.test(p.text));
+  const old = [1945, 1946, 1950, 1955].flatMap((y, i) => social(at(y, 2 + i, 2 + i), '女'));
+  assert.ok(old.length > 0);
+  for (const p of old) assert.doesNotMatch(p.text, /部屬|同事/, p.text);
+  const ming = social({ ...at(1990, 8, 15), time: { h: 6, mi: 20 } }, '男');
+  assert.equal(ming.length, 1);
+  assert.match(ming[0].text, /朋友、部屬與人脈|同事與合作夥伴/);
+});
+
+test('人生專題（未滿 18 歲）：財運、感情、置產的年份從 18 歲起，講零用錢、存錢習慣；考試、健康年份照舊、不講證照和喝酒；不帶去樂透', () => {
+  // 12/15 用虛構的六歲小孩重現的原句：「加薪、換工作、投資自己、置產排在這幾年」「感情運旺：2029（9 歲）」
+  // 「命無財庫，買房就是最好的強迫儲蓄」「頭期款從現在開始存」「想考的證照今年就報」「少喝酒」「保險先安排好」、樂透連結
+  const NOW_ADULT = /加薪|換工作|置產排在|強迫儲蓄|頭期款從現在|存款存好|房貸|薪水一進來|緊急預備金|高槓桿|看房、簽約|證照|升等|合約、報名|喝酒|保險|過勞|彩券|樂透|今年拼一下/;
+  const seen = { pian: 0, base: 0, vault: 0, open: 0, none: 0, wifeJi: 0, wifeBad: 0, wifeOk: 0, kidHabit: 0, lead: 0 };
+  // 財庫已沖開（辰戌都在）的孩子很少：另外放一個 2012/2/7 04:00（戊日，財庫辰、被戌沖開）
+  const kids = [...Array.from({ length: 48 }, (_, i) => at(2009 + (i % 12), 1 + ((i * 5) % 12), 1 + ((i * 7) % 28))), { ...at(2012, 2, 7), time: { h: 4, mi: 0 } }];
+  for (const [i, input] of kids.entries()) {
+    const by = input.date.y;
+    const C = ctxOf(input, { gender: i % 2 ? '女' : '男' });
+    assert.equal(C.life, 'young');
+    const tag = `${by}/${input.date.m}/${input.date.d}`;
+    for (const { id } of TOPIC_LIST) {
+      const m = buildTopic(id, C, { name: '小寶' });
+      assert.deepEqual(lintMaster(m, { birthYear: by, year: 2026 }), [], `${tag} ${id}`);
+      const grown = ['money', 'love', 'home'].includes(id);
+      // 年份：長大以後的事從 18 歲那年起 10 年；現在的事（貴人、考試、健康）照舊從今年起
+      assert.deepEqual(m.years.all.map((y) => y.year), grown ? Array.from({ length: 10 }, (_, k) => by + 18 + k) : C.years, `${tag} ${id}`);
+      for (const p of m.points) for (const y of String(p.claim).match(/(?<!\d)20\d\d(?!\d)/g) || []) if (grown) assert.ok(Number(y) - by >= 18, `${tag} ${id}：${p.claim}`);
+      if (grown) {
+        assert.match(m.lead, new RegExp(`^小寶今年 \\d+ 歲，.+是長大以後的事：.*年份從 ${by + 18}（18 歲）起看。$`), `${tag} ${id}`);
+        seen.lead += 1;
+        assert.equal(m.grown.from, by + 18);
+      } else assert.ok(!m.lead, `${tag} ${id} 不是長大以後的事，不用說明行`);
+      // 看得到的字（斷語、叮嚀、三行結論、搭配看）和全部的怎麼做、步驟、加分都不講大人的事
+      const visible = [m.lead, m.verdict, m.closing, ...pickTop(m.points).flatMap((p) => [p.claim, p.sumSo || p.so]), ...m.combos.map((c) => `${c.label}${c.why}`)];
+      const all = [...visible, ...m.points.map((p) => p.so), ...m.remedies.flatMap((r) => [r.title, ...r.steps]), ...m.boosts, ...(m.channels || []).map((c) => c.label)];
+      // 感情的年份是 18 歲以後：那幾年「想認識人、談婚嫁」照講（年份已經是大人的年紀）
+      for (const t of all.filter(Boolean)) assert.doesNotMatch(t, NOW_ADULT, `${tag} ${id}：${t}`);
+      for (const y of m.years.all) for (const w of y.why) assert.doesNotMatch(w, /證照|升等/, `${tag} ${id}：${w}`);
+      if (id === 'money') {
+        assert.ok(!m.channels.some((c) => c.id === 'lottery'), `${tag} 孩子不列彩券`);
+        assert.ok(m.closing.includes('小寶'), m.closing);
+        if (m.closing.startsWith('意外的錢')) seen.pian += 1; else seen.base += 1;
+      }
+      if (id === 'home') {
+        const v = m.verdict.includes('命帶財庫') ? 'vault' : m.verdict.includes('已沖開') ? 'open' : 'none';
+        seen[v] += 1;
+        assert.doesNotMatch(m.verdict, /買房/, m.verdict);
+      }
+      if (id === 'love') {
+        const so = m.points.map((p) => p.so).join('');
+        if (so.includes('長大後把期待說出口')) seen.wifeJi += 1;
+        if (so.includes('長大後固定安排')) seen.wifeBad += 1;
+        if (so.includes('長大後重要的決定')) seen.wifeOk += 1;
+      }
+      if (id === 'health' && /看書寫字|別玩到累過頭/.test(m.verdict + m.points.map((p) => p.so).join(''))) seen.kidHabit += 1;
+    }
+  }
+  for (const [k, n] of Object.entries(seen)) assert.ok(n > 0, `${k} 沒掃到`);
+});
+
+test('人生專題：看大人、看長輩的講法和年份不受孩子版影響（18 歲當年起算大人）', () => {
+  // 18 歲那一年起是大人：年份從今年起、沒有說明行、還是會帶去樂透
+  for (const [y, life] of [[2008, 'work'], [1990, 'work'], [1945, 'old']]) {
+    const C = ctxOf(at(y, 3, 3));
+    assert.equal(C.life, life, String(y));
+    for (const id of ['money', 'love', 'home']) {
+      const m = buildTopic(id, C);
+      assert.deepEqual(m.years.all.map((x) => x.year), C.years, `${y} ${id}`);
+      assert.ok(!m.lead && !m.grown, `${y} ${id}`);
+    }
+    assert.ok(buildTopic('money', C).combos.some((c) => c.label === '樂透'), String(y));
+  }
+  // 17 歲還是孩子
+  assert.equal(ctxOf(at(2009, 3, 3)).life, 'young');
 });
 
 test('缺資料時：沒有紫微照實說沒算進來；沒有性別不看配偶星；沒有八字的專題不硬排', () => {

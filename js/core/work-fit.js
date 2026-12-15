@@ -75,11 +75,13 @@ function weakestNature(ranked, style) {
 const BIG5_NAME = { E: '外向性', O: '開放性', C: '盡責性' };
 
 /**
- * @param {{career:object, quiz?:object|null, pool?:{job:object, overall:{score:number}}[], name?:string}} o
+ * @param {{career:object, quiz?:object|null, pool?:{job:object, overall:{score:number}}[], name?:string, young?:boolean}} o
  *   career：career.js buildCareer 的結果；quiz：scoreQuiz 的結果；pool：綜合推薦（多拿一些，照天賦分組用）
+ *   young：看未滿 18 歲的孩子——本錢、做法、確認的方法講讀書和社團，不講面試、升遷、兼職、辭職
+ *   （2026-12-15 用虛構的六歲小孩重現：「面試、談升遷時舉具體的例子講」「用週末或下班時間試做：兼職…」）
  * @returns 老師解盤格式 { badge, verdict, points, why, remedies, style, weak, groups } 或 null（沒有任何系統投票）
  */
-export function workFitReport({ career, quiz = null, pool = [], name = '你' }) {
+export function workFitReport({ career, quiz = null, pool = [], name = '你', young = false }) {
   const ranked = (career && career.ranked) || [];
   if (!ranked.length) return null;
   const W = name;
@@ -102,7 +104,7 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你' }) 
       inVerdict: true,
       claim: `天賦第${i ? '二' : '一'}名：${n.label}`,
       because: `${who}。這一型每天做的是${d.day}，在${d.env}最能發揮。`,
-      so: `本錢是「${n.edge}」：面試、談升遷時舉具體的例子講；要防的是${n.trap}。`,
+      so: young ? `本錢是「${n.edge}」：社團、比賽、專題多挑用得到它的；要防的是${n.trap}。` : `本錢是「${n.edge}」：面試、談升遷時舉具體的例子講；要防的是${n.trap}。`,
     });
   });
 
@@ -124,7 +126,8 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你' }) 
       tone: 'info',
       claim: `適合${words.slice(0, 2).join('、')}的工作`,
       because: `${why3.length ? `${why3.join('；')}。` : '你的前幾名工作性質方向不一，跟人和專心、穩定和變化都做得來。'}${quizNote ? `測驗的${quizNote}，也一併參考。` : ''}`,
-      so: `挑工作先問三件事：每天見多少人、多久換一次任務、要不要帶人${words[2] ? `（你偏「${words[2]}」）` : ''}；和你的方式差太多的職位，名稱再對也做得累。`,
+      so: young ? `將來挑科系、挑工作先問三件事：每天見多少人、多久換一次任務、要不要帶人${words[2] ? `（${W}偏「${words[2]}」）` : ''}；方式差太多的，名稱再對也做得累。`
+        : `挑工作先問三件事：每天見多少人、多久換一次任務、要不要帶人${words[2] ? `（你偏「${words[2]}」）` : ''}；和你的方式差太多的職位，名稱再對也做得累。`,
     });
   }
 
@@ -152,7 +155,8 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你' }) 
       tone: 'bad',
       claim: `比較吃力：${n.label}的工作`,
       because: `沒有一個依據指向這一型：它要的是${NATURE_DAY[weak].day}，${contrast}。做得來，但同樣的成果要多花力氣。`,
-      so: `非做不可時：${NATURE_DAY[weak].cope}`,
+      // cope 是上班的做法（找副手、在公司爭取專案、不急著辭職）：孩子不用現在就補弱項
+      so: young ? '現在不用勉強練：先把擅長的練強，將來真的用得上再補。' : `非做不可時：${NATURE_DAY[weak].cope}`,
     });
   }
 
@@ -209,7 +213,9 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你' }) 
       tone: 'good',
       claim: '具體的工作（照天賦分）',
       because: `${groups.map((g) => `${g.nature.label}：${g.jobs.map((s) => `${s.job.name}（${s.overall.score}）`).join('、')}`).join('；')}。括號是綜合，收入、穩定、AI 影響都一起比過。`,
-      so: `${low.length ? `${low.join('、')}：命盤說得通，其他條件不支持，當備案。` : ''}每一個在「綜合推薦」或用搜尋都看得到原因和收入；挑一個加到想做的工作，老師幫你排怎麼轉、什麼時候轉。`,
+      so: `${low.length ? `${low.join('、')}：命盤說得通，其他條件不支持，當備案。` : ''}${young
+        ? '每一個在「綜合推薦」都看得到在做什麼、收入多少；喜歡的加到想做的工作，跟其他選項並排比。'
+        : '每一個在「綜合推薦」或用搜尋都看得到原因和收入；挑一個加到想做的工作，老師幫你排怎麼轉、什麼時候轉。'}`,
     });
   }
 
@@ -218,12 +224,21 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你' }) 
   const bestGroup = [...groups].sort((a, b) => b.jobs[0].overall.score - a.jobs[0].overall.score)[0] || null;
   const first = bestGroup ? bestGroup.jobs[0].job : null;
   const firstKey = bestGroup ? bestGroup.nature.key : tops[0].key;
-  const remedies = [{
+  const skills = first && first.skills ? first.skills.split('、').slice(0, 2).join('、') : '';
+  const remedies = [young ? {
+    title: '從小試試看',
+    steps: [
+      `找一位做「${first ? first.name : tops[0].jobs[0]}」的親友聊一次：每天在做什麼、最累的是什麼、怎麼入行。`,
+      `參加相關的營隊、社團或比賽，玩一學期看看（${NATURE_DAY[firstKey].short.split('、')[0]}的部分最重要）。`,
+      `看一本入門書或上一堂體驗課${skills ? `（將來要補：${skills}）` : ''}，做出一個小作品。`,
+      '做完再回來看：做起來有精神的才是真的喜歡；排名高卻做得很累的，換下一個方向試。',
+    ],
+  } : {
     title: '一個月內確認真的適合',
     steps: [
       `找一位正在做「${first ? first.name : tops[0].jobs[0]}」的人聊 30 分鐘：問他一天在做什麼、最累的是什麼、怎麼入行。`,
       `用週末或下班時間試做：兼職、志工、接一個小案，或跟著做一天（${NATURE_DAY[firstKey].short.split('、')[0]}的部分最重要）。`,
-      `上一門入門課或讀一本入門書${first && first.skills ? `（先補：${first.skills.split('、').slice(0, 2).join('、')}）` : ''}，做出一個小作品或小成果。`,
+      `上一門入門課或讀一本入門書${skills ? `（先補：${skills}）` : ''}，做出一個小作品或小成果。`,
       '做完再回來看：做起來有精神的才是真的適合；排名高卻做得很累的，換下一個方向。',
     ],
   }];

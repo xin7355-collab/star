@@ -166,9 +166,9 @@ test('五種人卡片：名字照規格、依重要度排、每一類幫得上�
     assert.equal(new Set(helps).size, helps.length, `${life}：同一個做法出現在兩類：${helps.join('／')}`);
   }
   for (const life of ['work', 'old', 'young']) for (const r of PEOPLE_ROLES) assert.ok(say(ROLE_NAME[r], life, '你').endsWith('的人'), `${life} ${r}`);
-  // 看六十歲以上的人（五種人卡每一類都列「幫得上」）：不叫爸媽介紹客戶、介紹生意；沒寫老年講法的照舊
-  assert.equal(roleCards(lv, { name: '媽媽', pron: '她', life: 'old' })[0].helps, '工作（牽線、介紹人脈）；錢（指點門路、通報好消息）');
-  assert.equal(helpLine('食傷', 'old'), '工作（把事做出來、做出口碑）；錢（幫忙打理、跑腿辦事）；感情家庭（聽心事、陪散心）');
+  // 看六十歲以上的人（五種人卡每一類都列「幫得上」）：不叫爸媽介紹客戶、介紹生意，「工作」換成「辦事、手續」（12/15 第 3 項）；沒寫老年講法的照舊
+  assert.equal(roleCards(lv, { name: '媽媽', pron: '她', life: 'old' })[0].helps, '辦事、手續（介紹熟人、問到對的窗口）；錢（指點門路、通報好消息）');
+  assert.equal(helpLine('食傷', 'old'), '辦事、手續（幫忙填表、操作手機）；錢（幫忙打理、跑銀行）；感情家庭（聽心事、陪散心）');
   for (const r of PEOPLE_ROLES) assert.doesNotMatch(helpLine(r, 'old'), /案子|主管|客戶|合夥|長輩|生意|客人/, r);
 });
 
@@ -246,8 +246,8 @@ test('卡關時先找誰：王小明工作和錢找帶資源的人、感情家�
   const lv = { 印: 'enough', 比劫: 'enough', 食傷: 'also', 財: 'need', 官殺: 'normal' };
   assert.deepEqual(PEOPLE_DOMAINS.map((d) => [d.label, stuckPick(d.id, lv).role]), [['工作', '財'], ['錢', '財'], ['感情家庭', '食傷'], ['身體', '官殺'], ['想學東西', '官殺']]);
   assert.equal(stuckPick('money', lv).help, '介紹生意、指點門路');
-  // 看媽媽的頁面卡在工作：和五種人卡同一句老年講法
-  assert.equal(stuckPick('work', lv, 'old').help, '牽線、介紹人脈');
+  // 看媽媽的頁面卡在「辦事、手續」（六十歲以上的 work）：和五種人卡同一句老年講法
+  assert.equal(stuckPick('work', lv, 'old').help, '介紹熟人、問到對的窗口');
   assert.equal(stuckPick('family', lv, 'old').help, '聽心事、陪散心');
   // 畫面寫「先找帶資源和機會給你的人：牽線、介紹客戶」（五種人卡的名字＋help）：help 不能重講名字裡的字
   // （以前「帶案子的人：帶案子、帶客戶」）；也不用短說法，身體那一項才不會變成「先找給目標的主管：提醒回診」

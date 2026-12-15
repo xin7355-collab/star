@@ -76,12 +76,13 @@ export function returnsIn(year, natalPos) {
 
 /**
  * 未來幾年的時間軸。
- * @param {{bazi?:object, natal?:object, birth:{y,m,d}, today:{y,m,d}, gender?:string, years?:number}} input
+ * @param {{bazi?:object, natal?:object, birth:{y,m,d}, today:{y,m,d}, gender?:string, years?:number, from?:number|null}} input
+ *   from：從哪一年排起（不給就是今年）。看未滿 18 歲的孩子，工作運從 18 歲那年排起（tool-career.js）
  * @returns {{years:Array<{year,age,ganzhi,shishen,score,level,tags:string[],events:Array<{system,tone,text}>}>, watch:Array, good:Array}}
  */
-export function buildLifeline({ bazi = null, natal = null, birth, today, gender = '', years = 10, mayaCount = 'dreamspell' }) {
+export function buildLifeline({ bazi = null, natal = null, birth, today, gender = '', years = 10, mayaCount = 'dreamspell', from = null }) {
   // 八字的一年從立春算：1 月到立春前，第一列是上一個立春年（以前用國曆年，這五週「今年」會是下一年的干支）
-  const y0 = liChunYear(today);
+  const y0 = from ?? liChunYear(today);
   const list = Array.from({ length: years }, (_, i) => y0 + i);
   const lns = bazi ? liunian(bazi, list) : [];
   const slow = natalSlow(natal);

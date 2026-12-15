@@ -7,9 +7,9 @@ import assert from 'node:assert/strict';
 import { buildBazi, yongShen } from '../js/core/bazi.js';
 import {
   PEOPLE_ROLES, lifeOf, needLevels, lifeStages, stageText, stuckPick, helpsOf, helpLine, roleCards, peopleMaster, blindSpots, weakText, fillLines, whoFills,
-  personOf, quickLook, quickText, shareNote,
+  personOf, quickLook, quickText, shareNote, kidOf,
 } from '../js/core/people-need.js';
-import { ROLE_NAME, lifeAt, domainsFor, PEOPLE_DOMAINS, say } from '../js/core/people-texts.js';
+import { ROLE_NAME, lifeAt, domainsFor, PEOPLE_DOMAINS, OLD_DOMAINS, KID_NAME, KID_TIP, KID_SKIP, say } from '../js/core/people-texts.js';
 import { backText, backNote } from '../js/core/person-card.js';
 import { lintMaster } from './helpers/copy-lint.js';
 import { pickTop } from '../js/ui/master.js';
@@ -149,9 +149,102 @@ test('卡關找誰（孩子）：每一類在每個領域做的事不重複，�
       }
     }
   }
-  // 大人的領域不動
+  // 上班年紀的領域不動；六十歲以上換掉「工作」那一項（下一個測試）
   assert.equal(domainsFor('work'), PEOPLE_DOMAINS);
-  assert.equal(domainsFor('old'), PEOPLE_DOMAINS);
+  assert.equal(domainsFor('old'), OLD_DOMAINS);
+});
+
+test('卡關找誰（六十歲以上）：「工作」換成「辦事、手續」，幫得上不寫客戶、口碑；錢照留；每一類做的事不重複', () => {
+  // 12/15 使用者回報的第 3 項：看 64 歲的媽媽，卡關選單第一項是「工作」，五種人卡寫「工作（給方向、拉一把）」
+  const ds = domainsFor('old');
+  assert.deepEqual(ds.map((d) => d.label), ['辦事、手續', '錢', '感情家庭', '身體', '想學東西']);
+  // id 和大人那張一樣：記住的選項（存的是 work）換人看時對得上
+  assert.deepEqual(ds.map((d) => d.id), PEOPLE_DOMAINS.map((d) => d.id));
+  // 哪幾類幫得上和大人那張一樣：「每個領域至少兩類、不會兩類都是忌神」（people-need.test.js 掃 400 盤）照樣成立
+  assert.deepEqual(ds.map((d) => d.roles.map((x) => x.role)), PEOPLE_DOMAINS.map((d) => d.roles.map((x) => x.role)));
+  assert.deepEqual(domainsFor('work').map((d) => d.label), ['工作', '錢', '感情家庭', '身體', '想學東西']);
+  const OLD_WORK = /工作|客戶|生意|案子|主管|上司|口碑|分工|拉一把/;
+  for (const r of PEOPLE_ROLES) {
+    const line = helpLine(r, 'old');
+    assert.doesNotMatch(line, OLD_WORK, `${r}：${line}`);
+    const helps = helpsOf(r, 'old').map((x) => x.help);
+    assert.equal(new Set(helps).size, helps.length, helps.join('／'));
+  }
+  const lv = { 印: 'enough', 比劫: 'enough', 食傷: 'also', 財: 'need', 官殺: 'normal' };
+  assert.deepEqual(stuckPick('work', lv, 'old'), { domain: ds[0], role: '財', level: 'need', help: '介紹熟人、問到對的窗口' });
+  // 看媽媽的五種人卡：官殺那一類的「幫得上」
+  assert.equal(roleCards(lv, { name: '媽媽', pron: '她', life: 'old' }).find((c) => c.role === '官殺').helps,
+    '辦事、手續（記期限、提醒去辦）；身體（盯作息、提醒回診）；想學東西（訂進度、盯到做完）');
+  // 掃六十歲以上的盤：卡關每一項都找得到不是「適量就好」的那一類
+  for (let i = 0; i < 120; i += 1) {
+    const { bazi, ys } = chart(at(1930 + (i % 36), 1 + ((i * 7) % 12), 1 + ((i * 11) % 28), { h: (i * 5) % 24, mi: 0 }), i % 2 ? '女' : '男');
+    assert.equal(lifeOf(bazi, TODAY.y), 'old');
+    const olv = needLevels(bazi.dayMaster.wx, ys);
+    for (const d of ds) assert.notEqual(stuckPick(d.id, olv, 'old').level, 'enough', `${bazi.birthYear} ${d.label}`);
+  }
+});
+
+test('看孩子的卡片第一段（你已經成年、他未滿 18 歲）：孩子的講法——不寫「給你目標、管得住你的人」、不標最需要、不列「幫得上」', () => {
+  // 12/15 使用者回報的第 2 項：六歲的小寶對王小明寫成「給你目標、管得住你的人」最需要，還列「幫得上：工作（給方向、拉一把）…」
+  const ADULT_NAMES = new Set(PEOPLE_ROLES.flatMap((r) => ['work', 'old', 'young'].flatMap((life) => ['你', '她'].map((P) => say(ROLE_NAME[r], life, P)))));
+  const HELPER = /給你目標|管得住|幫得上|工作|客戶|主管|案子|並肩打拚|指點你|帶資源/;
+  assert.equal(kidOf('young', 'work'), true);
+  assert.equal(kidOf('young', 'old'), true); // 阿嬤看孫子
+  assert.equal(kidOf('young', 'young'), false); // 青少年看同學、弟妹：照五種人
+  assert.equal(kidOf('work', 'young'), false);
+  assert.equal(kidOf('work', 'work'), false);
+  assert.equal(kidOf('old', 'work'), false);
+  const names = new Set();
+  for (const role of PEOPLE_ROLES) {
+    for (const level of ['need', 'also', 'normal', 'enough']) {
+      for (const [life, P] of [['work', '你'], ['old', '你'], ['old', '她']]) {
+        const q = { role, level, tianyi: role === '印', he: null, animal: '鼠', gan: '甲', late: null, lateGan: null };
+        const t = quickText(q, { pron: P, other: '他', name: '小寶', life, otherLife: 'young' });
+        const n = say(KID_NAME, role, P);
+        names.add(n);
+        assert.equal(t.title, `小寶是「${n}」`);
+        assert.equal(t.badge, null, `${role} ${level}：孩子不標等級`);
+        assert.equal(t.helps, '');
+        assert.equal(t.tip, say(KID_TIP, role, P, '他'));
+        assert.doesNotMatch(`${t.title}｜${t.tip}`, HELPER, t.title);
+        assert.ok(!ADULT_NAMES.has(n), n);
+        // 好記號照算照標
+        assert.deepEqual(t.marks, role === '印' ? [['貴人生肖', 'good']] : []);
+      }
+    }
+    for (const x of [say(KID_NAME, role, '你'), say(KID_TIP, role, '你', '他'), say(KID_TIP, role, '她', '對方')]) {
+      assert.deepEqual(jargonIn(x), [], x);
+      assert.deepEqual(voiceProblems(x), [], x);
+    }
+  }
+  assert.equal(names.size, PEOPLE_ROLES.length * 2, '你、她各五個名字，不重複');
+  // 沒填出生時間、晚上 11 點以後換一類：註明也用孩子的名字
+  const late = quickText({ role: '財', level: 'need', tianyi: false, he: null, animal: '鼠', gan: '丁', late: { role: '官殺', level: 'normal' }, lateGan: '戊' }, { other: '他', name: '小寶', otherLife: 'young' });
+  assert.equal(late.late, `晚上 11 點以後出生的話，小寶是「${say(KID_NAME, '官殺', '你')}」，說話方式也換一型：問到出生時間再查一次。`);
+  // 真的盤：王小明（1990/8/15 06:20）看小寶（2020/5/5）、看小安（2011/9/9，15 歲）；剛認識的人（沒有名字）也一樣
+  const ming = chart(at(1990, 8, 15, { h: 6, mi: 20 }));
+  const me = personOf(ming.bazi);
+  const lv = needLevels(me.dm, ming.ys);
+  for (const [input, nm] of [[KID, '小寶'], [TEEN, '小安'], [KID, '']]) {
+    const kb = chart(input, '女').bazi;
+    const t = quickText(quickLook(me, lv, personOf(kb)), { other: '她', name: nm, life: lifeOf(ming.bazi, TODAY.y), otherLife: lifeOf(kb, TODAY.y) });
+    assert.match(t.title, new RegExp(`^${nm || '對方'}是「.+的孩子」$`), t.title);
+    assert.equal(t.badge, null);
+    assert.equal(t.helps, '');
+  }
+  // 兩個都未滿 18 歲：照五種人（孩子那一套名字），等級、幫得上照列
+  const peer = quickText({ role: '比劫', level: 'need', tianyi: false, he: null, animal: '鼠', gan: '甲', late: null, lateGan: null }, { life: 'young', otherLife: 'young' });
+  assert.equal(peer.title, `對方是「${say(ROLE_NAME.比劫, 'young', '你')}」`);
+  assert.equal(peer.badge, '最需要');
+  assert.match(peer.helps, /^讀書（陪著讀書、互相問）/);
+  // 大人看大人：和以前一樣
+  const adult = quickText({ role: '官殺', level: 'need', tianyi: false, he: null, animal: '龍', gan: '戊', late: null, lateGan: null }, { name: '阿傑', otherLife: 'work' });
+  assert.equal(adult.title, '阿傑是「給你目標、管得住你的人」');
+  assert.equal(adult.badge, '最需要');
+  assert.match(adult.helps, /^工作（給方向、拉一把）/);
+  // 「我需要的人」名單對照不列的孩子：寫出名字；自己的頁面再說去哪裡看
+  assert.equal(KID_SKIP(['小寶', '小安'], true), '未滿 18 歲的孩子不列進這五種人：小寶、小安。你和孩子的關係，到「我的」打開卡片看。');
+  assert.equal(KID_SKIP(['小寶'], false), '未滿 18 歲的孩子不列進這五種人：小寶。');
 });
 
 test('看 64 歲的媽媽：最上面一行講「你是她的「陪她作伴的人」：照平常相處就好」；叮嚀不寫「牽線」', () => {

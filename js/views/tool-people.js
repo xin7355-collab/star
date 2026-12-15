@@ -7,6 +7,8 @@
 // 「適量就好」那一類只講類別、不列名字（使用者規格：不給名單上的人貼標籤，也不說「他不是你的貴人」）。
 // 剛認識的人（#288）：只輸入生日，看對方是哪一種人；不存名單，表單和結果只在畫面上。
 // 弱點要誰補（#285）：最明顯的兩個盲點 → 要找哪種個性（App 整理）→ 名單上誰是（第二輪逐人算優點，先出畫面）。
+// 這一頁的人已經成年時，名單上未滿 18 歲的孩子不列進名單對照（孩子不是幫手，12/15 使用者回報；core 的 kidOf），
+// 卡片底下寫出不列的是誰；剛認識的人輸入的是孩子，也改用孩子的講法。
 
 import { h, fill } from '../ui/dom.js';
 import { cardHead } from '../ui/icons.js';
@@ -145,11 +147,12 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     const natal = buildNatal(r.value);
     // 優點、怎麼說話（#284 加的，和「我的」每個人的卡片同一套）：優點看四家兩家以上同斷，說話方式看出生那天的天干
     const st = N.strengthsOf({ gan: q.gan, lateGan: q.lateGan, natal: natal.ok ? natal : null, date: r.value.date, mayaCount: settings.mayaCount }, { other: '對方' });
-    const t = N.quickText(q, { pron: P, lateGood: st.late, life });
+    // 對方未滿 18 歲、這一頁的人已經成年：孩子的講法，不標等級、不列「幫得上」（core 的 kidOf）
+    const t = N.quickText(q, { pron: P, lateGood: st.late, life, otherLife: N.lifeOf(b, year) });
     fill(qOut,
       h('div', { class: 'need-role-head' }, h('h3', { text: t.title }), t.badge ? h('span', { class: `badge ${LV_BADGE[q.level]}`, text: t.badge }) : null),
       h('p', { class: 'need-marks' }, h('span', { class: 'small', text: t.animal }), t.marks.map(([text, cls]) => h('span', { class: `badge ${cls}`, text }))),
-      h('p', { class: 'small need-helps', text: `幫得上：${t.helps}` }),
+      t.helps ? h('p', { class: 'small need-helps', text: `幫得上：${t.helps}` }) : null,
       h('p', { text: t.tip }),
       // 優點自成一小段：每一項本身是「「細膩敏感」：…」，前面再接「優點：」會連兩個冒號
       h('p', { class: 'small' }, h('b', { text: '優點' })),
@@ -223,7 +226,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     spots.length ? h('p', { class: 'muted small', text: '盲點的白話、要找哪種個性是 App 整理的生活經驗對照，不是古書原文。「個性補得到」看對方兩家以上同斷的優點（和每個人的卡片同一套）；「八字上」看對方出生那天的天干。' }) : null);
 
   // ── 卡關時先找誰：選一件事，答案和名單上的人一起出來。
-  // 選項照這個人的年紀（domainsFor）：孩子是讀書、才藝、心情交友、身體，沒有「工作」「錢」；
+  // 選項照這個人的年紀（domainsFor）：孩子是讀書、才藝、心情交友、身體，沒有「工作」「錢」；六十歲以上的「工作」是「辦事、手續」；
   // 記住的選項這個人沒有（例如看大人時選了「錢」，再看孩子）就換成第一項，不寫回去（回到大人那頁還是「錢」）
   const domains = T.domainsFor(life);
   let domain = load('peopleStuck', 'work');
@@ -273,6 +276,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     const byRole = Object.fromEntries(N.PEOPLE_ROLES.map((r) => [r, []]));
     const tyNames = [];
     const skipped = [];
+    const kids = []; // 未滿 18 歲、這一頁的人已經成年：孩子不是幫手，不列進五種人、貴人生肖、弱點和卡關的名單（core 的 kidOf）
     const valid = []; // 第二輪逐人算優點用（名字旁邊、弱點要誰補）
     for (let i = 0; i < others.length; i++) {
       if (i && i % BATCH === 0) await yieldFrame();
@@ -283,6 +287,10 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
       const b = inp ? B.buildBazi(inp, { gender: null, sect: settings.sect, solarTime: settings.solarTime, today: opts.today }) : null;
       if (!b || !b.ok) {
         skipped.push(x.name);
+        continue;
+      }
+      if (N.kidOf(N.lifeOf(b, year), life)) {
+        kids.push(x.name);
         continue;
       }
       const r = N.matchPerson(me, N.personOf(b), levels, tianyi);
@@ -313,6 +321,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
         h('p', { class: 'hint', text: `名單上只有${p.self ? '你自己' : p.name}：到「我的」新增家人朋友（填生日），這裡就會標出誰是哪一種人。` }),
         h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small', text: '去新增', onclick: () => ctx.go('me') })),
       ] : null,
+      kids.length ? h('p', { class: 'muted small', id: 'people-kids', text: T.KID_SKIP(kids, p.self) }) : null,
       skipped.length ? h('p', { class: 'muted small', text: `沒有列入：${skipped.join('、')}（生日資料不完整，到「我的」補上）。` }) : null);
     paintStuck();
     await fillPeople(valid);

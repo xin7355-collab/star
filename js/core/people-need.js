@@ -28,7 +28,7 @@ import { BLOOD } from './blood.js';
 import { yearAge, spanAge } from './age.js';
 import {
   ROLE_PEOPLE, ROLE_NAME, ROLE_BRIEF, ROLE_GIVE, ENOUGH_PEOPLE, NEED_CLOSING, STAGE_TEXT, QUICK_TIP, LEVEL_TEXT, GAN_CARD, say, lifeAt, domainsFor, starOf, whoOf,
-  WEAK_MUCH, WEAK_LACK, WEAK_WANT, WEAK_DAYUN, FIX_GIVE, COUNT_SAID, HELP_OTHER, OTHER_CLOSING, YOU_CLOSING, YOU_LINE, GIVE_TIP,
+  WEAK_MUCH, WEAK_LACK, WEAK_WANT, WEAK_DAYUN, FIX_GIVE, COUNT_SAID, HELP_OTHER, OTHER_CLOSING, YOU_CLOSING, YOU_LINE, GIVE_TIP, KID_NAME, KID_TIP,
 } from './people-texts.js';
 
 /** 五種人的固定順序（重要度一樣時照這個排） */
@@ -46,6 +46,15 @@ export const lifeOf = (bazi, year) => lifeAt(bazi.birthYear, year);
 
 /** 五種人的名字（ROLE_NAME 照被看的那個人的年紀）：P 是他的代名詞 */
 export const roleName = (role, P, life = 'work') => say(ROLE_NAME[role], life, P);
+
+/**
+ * 對方未滿 18 歲、被幫的那個人已經成年：孩子不是大人的幫手（12/15 使用者回報）。
+ * 每個人的卡片第一段、剛認識的人改用孩子的講法（people-texts.js 的 KID_NAME、KID_TIP），「我需要的人」的名單對照不列他。
+ * 兩個都未滿 18 歲（青少年看同學、弟妹）照原本的五種人：同年紀的朋友、同學本來就互相幫忙。
+ * @param {'work'|'old'|'young'} otherLife 對方的年紀（lifeOf）
+ * @param {'work'|'old'|'young'} life 被幫的那個人的年紀
+ */
+export const kidOf = (otherLife, life) => otherLife === 'young' && life !== 'young';
 
 /** 一個人的八字裡，比對時要用的欄位（生肖用民俗的農曆年，和家人關係、太歲同一個） */
 export function personOf(bazi) {
@@ -216,23 +225,27 @@ export function strengthsOf({ gan, lateGan = null, natal = null, date, mayaCount
  * name：對方的名字（卡片的標題用名字，剛認識的人沒有名字）；lateGood：晚上 11 點以後出生時優點換成哪幾項
  * （strengthsOf 的 late，null＝優點不變：說話方式只看天干、一定跟著換，優點要四家重算才知道換不換）。
  * 適量就好那一類不給等級、只說照平常相處：講的是眼前這個人，標「適量就好」等於替他貼標籤（使用者 12/15 規格）。
- * life 是 pron 那個人的年紀（「我需要的人」是這一頁的人，每個人的卡片是「我」）：名字、幫得上都照他的年紀講
+ * life 是 pron 那個人的年紀（「我需要的人」是這一頁的人，每個人的卡片是「我」）：名字、幫得上都照他的年紀講。
+ * otherLife 是對方的年紀：對方是孩子、pron 那個人已經成年（kidOf）時，名字和怎麼相處用孩子的講法（KID_NAME、KID_TIP），
+ * 不標等級、helps 是空字串（畫面不列「幫得上」）；好記號（貴人生肖、生肖合）照算照標
  */
-export function quickText(q, { pron = '你', other = '對方', name = '', lateGood = null, life = 'work' } = {}) {
+export function quickText(q, { pron = '你', other = '對方', name = '', lateGood = null, life = 'work', otherLife = 'work' } = {}) {
   const P = pron;
+  const kid = kidOf(otherLife, life);
   const enough = q.level === 'enough';
   const t = traitsOf(q.gan, other);
   const good = lateGood ? `，優點${goodChange(lateGood)}` : '';
+  const nameOf = (role) => (kid ? say(KID_NAME, role, P) : roleName(role, P, life));
   return {
-    title: `${name || '對方'}是「${roleName(q.role, P, life)}」`,
-    badge: enough ? null : LEVEL_TEXT[q.level],
+    title: `${name || '對方'}是「${nameOf(q.role)}」`,
+    badge: kid || enough ? null : LEVEL_TEXT[q.level],
     animal: `屬${q.animal}`,
     marks: [q.tianyi ? ['貴人生肖', 'good'] : null, q.he ? [`生肖${q.he}`, 'alt'] : null].filter(Boolean),
-    helps: helpLine(q.role, life),
+    helps: kid ? '' : helpLine(q.role, life),
     // 「來往」對家人不自然（12/15 看媽媽的頁面），一律寫相處
-    tip: enough ? '照平常相處就好。' : say(QUICK_TIP, q.role, P, other),
+    tip: kid ? say(KID_TIP, q.role, P, other) : enough ? '照平常相處就好。' : say(QUICK_TIP, q.role, P, other),
     talk: t.talk,
-    late: q.late ? `晚上 11 點以後出生的話，${name || '對方'}是「${roleName(q.late.role, P, life)}」，說話方式也換一型${good}：問到出生時間再查一次。`
+    late: q.late ? `晚上 11 點以後出生的話，${name || '對方'}是「${nameOf(q.late.role)}」，說話方式也換一型${good}：問到出生時間再查一次。`
       : q.lateGan ? `晚上 11 點以後出生的話，說話方式換成像${ganCard(q.lateGan).image}的那一型${good}：問到出生時間再查一次。` : null,
   };
 }
