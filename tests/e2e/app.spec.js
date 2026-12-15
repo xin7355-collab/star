@@ -141,8 +141,11 @@ test('第一次使用：輸入生日 → 星盤、農曆生日、今日運勢、
   await expect(fv.locator('#fortune-sign option:checked')).toContainText('獅子');
   // 一打開先看到老師說這段期間，分數明細收在推算過程
   await expect(fv.locator('#fortune-hero .story-lead')).not.toBeEmpty();
+  // 時運只看星座：寫清楚同星座都一樣，自己的今天以「今日」為準（12/15：同一天今日說小吉、時運說運勢旺）
+  await expect(fv.locator('#fortune-scope')).toHaveText(/^這是獅子座今天的大方向，同星座的人都一樣；你自己今天怎麼過以「今日」為準/);
   await expect(fv.locator('#fold-fortune')).not.toHaveAttribute('open', '');
   await page.locator('.period-bar label', { hasText: '今年' }).click();
+  await expect(fv.locator('#fortune-scope')).toHaveText('這是獅子座的大方向，同星座的人都一樣。');
   const proc = await openFold(page, 'fortune');
   await expect(proc.locator('#fortune-scores ol.days li').first()).toBeVisible();
   await expect(proc.locator('#fortune-scores ol.days li')).toHaveCount(12);
@@ -2467,6 +2470,38 @@ test('名單：新增農曆生日的家人（不搶走「我」）、從名單�
 
   await tab(page, 'me');
   await expect(page.locator('#view-me summary', { hasText: '查詢紀錄（2）' })).toBeVisible();
+});
+
+test('配對不把家人當情侶（12/15）：精準配對第二格先放配偶、不放排在前面的媽媽；選了媽媽，分數照給，但不出情侶的老師解盤，改指去家人關係', async ({ page }) => {
+  const MOM_P = { ...MOM, id: 'p-00000000000000aa', self: false, relation: 'parent' };
+  const WIFE = { ...MOM, id: 'p-00000000000000bb', name: '老婆', fullName: '', self: false, relation: 'spouse', raw: { ...MOM.raw, year: 80, month: 12, day: 1, time: '22:10' } };
+  await seed(page, [ME, MOM_P, WIFE]);
+  await page.goto('/');
+  await oracle(page, '配對');
+  const mv = page.locator('#oracle-match');
+  await mv.locator('.seg label', { hasText: '精準' }).click();
+  const second = mv.getByRole('combobox', { name: '第 2 位' });
+  await expect(second).toHaveValue(WIFE.id);
+  await second.selectOption(MOM_P.id);
+  await mv.getByRole('button', { name: '開始配對' }).click();
+  await expect(mv.locator('.match-result h2').first()).toHaveText('我 × 媽媽');
+  await expect(mv.locator('.match-result .score-ring b')).toHaveText(/^\d{1,3}$/);
+  const note = mv.locator('#match-not-couple');
+  await expect(note).toHaveText(/^媽媽是你的母親：配對的老師解盤講的是情侶（要不要交往、走向婚姻），不套在家人身上。/);
+  // 情侶的那套（老師怎麼看、你們現在的關係、約會告白的日子）都不出現
+  await expect(mv.locator('section.master')).toHaveCount(0);
+  await expect(mv.locator('#match-path')).toHaveCount(0);
+  await expect(mv.getByText('還在認識')).toHaveCount(0);
+  await note.getByRole('button', { name: '看家人關係' }).click();
+  const dv = page.locator('#view-destiny');
+  await expect(dv.getByRole('combobox', { name: '選擇命理工具' })).toHaveValue('family');
+  await expect(dv.locator('svg.fam-map')).toBeVisible();
+  // 換回老婆：情侶的老師解盤回來
+  await oracle(page, '配對');
+  await mv.getByRole('combobox', { name: '第 2 位' }).selectOption(WIFE.id);
+  await mv.getByRole('button', { name: '開始配對' }).click();
+  await expect(mv.locator('section.master').getByRole('heading', { name: '老師怎麼看' })).toBeVisible();
+  await expect(mv.locator('#match-not-couple')).toHaveCount(0);
 });
 
 test('配對：老師怎麼看——星盤＋八字合婚一起看，依關係（還在認識／交往中／已婚）換建議，有化解、兩人都順的日子、紅燈專線、搭配工具', async ({ page }) => {

@@ -2,7 +2,7 @@
 // 2026-12-13 使用者：「時運真的太複雜了」「平時我要的是老師說的結果」。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { periodStory } from '../js/core/period-story.js';
+import { periodStory, scopeNote } from '../js/core/period-story.js';
 import { computeFortune, PERIODS } from '../js/core/fortune.js';
 import { periodMaster } from '../js/core/master-texts.js';
 import { buildNatal } from '../js/core/natal.js';
@@ -111,6 +111,21 @@ test('12 星座 × 5 種期間 × 兩個日子：看得到的字沒有術語、�
         for (const x of story.paras) assert.ok(x.text.split(p.label).length <= 2, `${where} ${x.k}：${x.text}`);
         assert.ok(texts.join('').length <= 420, `${where} 共 ${texts.join('').length} 字`);
       }
+    }
+  }
+});
+
+test('講的是誰：時運只看星座、同星座都一樣；看自己的今日才說以「今日」為準（2026-12-15）', () => {
+  assert.equal(scopeNote({ sign: '獅子座', period: 'today', own: true }), '這是獅子座今天的大方向，同星座的人都一樣；你自己今天怎麼過以「今日」為準，那裡再加上你的八字、生命靈數和農民曆。');
+  assert.match(scopeNote({ sign: '摩羯座', period: 'today', own: true, name: '媽媽' }), /媽媽自己今天怎麼過以「今日」為準，那裡再加上媽媽的八字/);
+  for (const p of PERIODS) {
+    const other = scopeNote({ sign: '牡羊座', period: p.id, own: false, name: '牡羊座' });
+    const mine = scopeNote({ sign: '獅子座', period: p.id, own: true });
+    assert.equal(other, '這是牡羊座的大方向，同星座的人都一樣。', '看別的星座：今日頁講的不是這個星座');
+    if (p.id !== 'today') assert.equal(mine, '這是獅子座的大方向，同星座的人都一樣。', `${p.label}：今日頁沒有對應的說法`);
+    for (const x of [other, mine]) {
+      assert.deepEqual(voiceProblems(x), [], x);
+      assert.deepEqual(jargonIn(x), [], x);
     }
   }
 });

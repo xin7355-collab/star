@@ -16,7 +16,7 @@ import { ringTo, reveal, swapIn } from '../ui/motion.js';
 import { hourTimeline, timelineList, heatGrid } from '../ui/widgets.js';
 import { masterCard } from '../ui/master.js';
 import { periodMaster, FIXED_DATE_FIX } from '../core/master-texts.js';
-import { periodStory } from '../core/period-story.js';
+import { periodStory, scopeNote } from '../core/period-story.js';
 import { failureText } from '../ui/stale-module.js';
 import { processFold } from '../ui/fold.js';
 import { storyBody } from '../ui/story.js';
@@ -134,6 +134,8 @@ export function mountFortune(root, ctx) {
       { class: 'card feature', id: 'fortune-hero' },
       h('div', { class: 'score-hero' }, ring, h('div', {}, h('h2', { text: `${sign.glyph} ${sign.name}` }), h('p', { class: 'muted small', text: periodLabel(period, f.dates) }))),
       storyBox,
+      // 講的是誰：時運只看星座、同星座都一樣，和今日（再加八字）講法不同時以今日為準。放在老師說外面，行運載入後重畫老師說不會洗掉
+      h('p', { class: 'muted small', id: 'fortune-scope', text: scopeNote({ sign: sign.name, period, own, name }) }),
       h(
         'div',
         { class: 'actions' },

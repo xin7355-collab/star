@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sanitizePerson, sanitizeRaw, sanitizeSettings, addHistory, LIMITS, newId, relationLabel, RELATIONS, sanitizeAltNames, ALT_NAME_KINDS } from '../js/core/records.js';
+import { sanitizePerson, sanitizeRaw, sanitizeSettings, addHistory, LIMITS, newId, relationLabel, RELATIONS, sanitizeAltNames, ALT_NAME_KINDS, HISTORY_TYPES, HISTORY_LABEL } from '../js/core/records.js';
 import { validateBackup, planImport, exportData } from '../js/core/backup.js';
 
 const raw = { calendar: 'solar', era: 'roc', year: '79', month: '8', day: '15', knowTime: true, time: '06:20', placeId: 'taipei', tz: 'Asia/Taipei' };
@@ -132,3 +132,11 @@ test('藝名、筆名：只收 2～6 個中文字、不重複、最多 3 個；�
   assert.deepEqual(p.altNames, [{ kind: '藝名', name: '王明星' }]);
   assert.ok(!('altNames' in sanitizePerson({ name: '我', raw, altNames: [{ name: 'x' }] })));
 });
+
+test('紀錄類別：每一種都有中文標籤，標籤表也沒有多出不存在的類別（以前漏了 9 種，紀錄上顯示 family、palm 這種英文）', () => {
+  const missing = HISTORY_TYPES.filter((t) => !Object.prototype.hasOwnProperty.call(HISTORY_LABEL, t));
+  assert.deepEqual(missing, []);
+  assert.deepEqual(Object.keys(HISTORY_LABEL).filter((t) => !HISTORY_TYPES.includes(t)), []);
+  for (const t of HISTORY_TYPES) assert.match(HISTORY_LABEL[t], /^[\u4e00-\u9fff]{2,4}$/, `${t} 的標籤要是 2～4 個中文字`);
+});
+

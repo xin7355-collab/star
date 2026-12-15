@@ -50,7 +50,7 @@ export function dailyIndex({ date, bazi = null, signIndex = null, birth = null, 
   if (signIndex !== null && signIndex !== undefined) {
     const s = dayScores(signIndex, date, tz).scores.overall;
     score = s;
-    parts.push({ system: '星座', delta: null, text: `星座日運 ${s} 分（當天行星和你的太陽星座的角度）。` });
+    parts.push({ system: '星座', delta: null, score: s, text: `星座日運 ${s} 分（當天行星和你的太陽星座的角度）。` });
   }
   if (bazi && bazi.ok) {
     const p = personalDay(date, bazi);
@@ -95,8 +95,18 @@ export function dailyIndex({ date, bazi = null, signIndex = null, birth = null, 
     parts.push({ system: '生命靈數', delta: dn, text: `流日數 ${n}。` });
   }
   score = Math.max(5, Math.min(95, Math.round(score)));
+  const { level, advice } = levelOf(score);
+  // signScore：只看星座的那一段（時運的「今日」就是這個數），今日的「老師說」拿來比兩邊是不是同一級
+  return { score, level, advice, parts, factors, signScore: signIndex !== null && signIndex !== undefined ? parts[0].score : null };
+}
+
+/**
+ * 分數對到哪一級。時運的期間斷語（master-texts.js 的 PERIOD_HEAD）用同一組門檻 75／60／45：
+ * 只看星座沒有加減時，今日和時運講的是同一級；tests/today-story.test.js 檢查兩邊門檻一致
+ */
+export function levelOf(score) {
   const [, level, advice] = LEVELS.find(([min]) => score >= min);
-  return { score, level, advice, parts, factors };
+  return { level, advice };
 }
 
 /** 幸運色、幸運數字、喜神與財神方位 */

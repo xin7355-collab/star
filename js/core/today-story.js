@@ -8,7 +8,10 @@
 // 看得到的字不用術語（scripts/copy-rules.mjs 的 JARGON，單元測試會擋）。
 //
 // 只改講法、不改判斷：好壞、時段、方位全部照原本各模組算出來的結果（dailyMaster、hourGuide、windfallDay、
-// luckyItems、focusAreas、upcoming），這裡不另外打分數。
+// luckyItems、focusAreas、upcoming），這裡不另外打分數。等級的門檻用 daily.js 的 levelOf、時運的說法用 master-texts.js 的 periodHead。
+
+import { levelOf } from './daily.js';
+import { periodHead } from './master-texts.js';
 
 const AWAKE = (x) => x.start >= '07:00' && x.start <= '21:00';
 // 老師卡 tone 是 info 的重點，講的是提醒（凶日宜低調）還是建議（宜研究、宜找朋友）：看結論的字
@@ -107,12 +110,31 @@ function fromUpcoming(items, today, W) {
 }
 
 /**
- * @param {{daily:{level:string, advice:string}, master?:object|null, hours?:object[], windfall?:object|null, lucky?:object|null,
+ * 和時運講法不同時說一聲以哪個為準（2026-12-15：同一天今日說「小吉，大事穩穩推」、時運說「運勢旺，該衝就衝」）。
+ * 時運只看太陽星座，同星座的人都一樣；今日再加上八字、生命靈數和當天的農民曆，講的是這個人自己。
+ * 兩邊門檻一樣（75／60／45），只看星座是同一級就不講——今日要精簡，沒打架不多一段。
+ */
+function fromSign(daily, sign, W) {
+  if (!sign || daily.signScore === null || daily.signScore === undefined) return null;
+  if (levelOf(daily.signScore).level === daily.level) return null;
+  const extra = (daily.parts || []).map((p) => p.system).filter((s) => s !== '星座');
+  const mine = extra.filter((s) => s !== '農民曆');
+  const added = [mine.length ? `${W}的${mine.join('、')}` : '', extra.includes('農民曆') ? '今天的農民曆' : ''].filter(Boolean).join('和');
+  if (!added) return null;
+  return {
+    k: '和時運不同',
+    tone: 'info',
+    text: `時運只看${sign}，今天「${periodHead(daily.signScore)}」，同星座的人都一樣；這裡加上${added}，講的是${W}自己，以這裡為準。`,
+  };
+}
+
+/**
+ * @param {{daily:{level:string, advice:string, signScore?:number|null, parts?:object[]}, sign?:string|null, master?:object|null, hours?:object[], windfall?:object|null, lucky?:object|null,
  *   year?:{areas:object[], taisui?:string[]}|null, items?:object[], today?:{y:number,m:number,d:number}|null, name?:string}} o
- *   master：dailyMaster（有生日才有）；hours：hourGuide；year：今年的 focusAreas 和 taisuiOf；items：upcoming
+ *   master：dailyMaster（有生日才有）；hours：hourGuide；year：今年的 focusAreas 和 taisuiOf；items：upcoming；sign：太陽星座名
  * @returns {{lead:string, paras:{k:string, tone:string, text:string}[]}}
  */
-export function todayStory({ daily, master = null, hours = [], windfall = null, lucky = null, year = null, items = [], today = null, name = '你' }) {
+export function todayStory({ daily, sign = null, master = null, hours = [], windfall = null, lucky = null, year = null, items = [], today = null, name = '你' }) {
   const W = name && name !== '你' ? name : '你';
   const paras = [
     ...fromMaster(master),
@@ -121,6 +143,7 @@ export function todayStory({ daily, master = null, hours = [], windfall = null, 
     fromWindfall(windfall),
     fromLucky(lucky),
     fromUpcoming(items, today, W),
+    fromSign(daily, sign, W),
   ].filter((p) => p && p.text);
   return { lead: master && master.verdict ? master.verdict : daily.advice, paras };
 }

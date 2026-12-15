@@ -235,6 +235,11 @@ const PERIOD_HEAD = [
   [0, '宜守不宜攻：少冒險、多準備，低潮打的底是下次翻身的本錢。'],
 ];
 
+/** 時運斷語的短版（「運勢旺」「穩中有進」…）：今日的「老師說」和時運講法不同時，要說時運講的是哪一句 */
+export function periodHead(score) {
+  return beforeColon(PERIOD_HEAD.find(([min]) => score >= min)[1]);
+}
+
 /** 讓這個面向變弱（或變強）的那顆星：「火星在獅子座，與你的獅子座同座（合相）；火星主衝勁和火氣，這個相位是壓力」 */
 function planetWhy(f, area, tone) {
   const hl = (f.highlights || []).find((x) => x.tone === tone && AREA_PLANETS[area].includes(x.key));

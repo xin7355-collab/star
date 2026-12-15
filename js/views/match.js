@@ -12,7 +12,7 @@ import { bloodMatch } from '../core/blood.js';
 import { load, save } from '../ui/storage.js';
 import { masterCard } from '../ui/master.js';
 import { cardHead } from '../ui/icons.js';
-import { coupleReading, sharedDays, STATUSES, RED_FLAGS } from '../core/couple.js';
+import { coupleReading, sharedDays, STATUSES, RED_FLAGS, notCouple, notCoupleNote, defaultPartner } from '../core/couple.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 import { ringTo, scrollToEl, reveal, playWhenVisible } from '../ui/motion.js';
 import { revealResult, announce } from '../ui/reveal.js';
@@ -45,7 +45,8 @@ export function mountMatch(root, ctx) {
     const people = ctx.getPeople();
     slots = [
       { personId: active ? active.id : 'manual', form: null },
-      { personId: people.find((p) => p.id !== active?.id)?.id || 'manual', form: null },
+      // 第二格先放配偶、伴侶或沒填關係的人；以前放名單上第一個別人（常是爸媽），老師解盤就把家人當情侶講
+      { personId: defaultPartner(people, active)?.id || 'manual', form: null },
     ];
   }
 
@@ -158,7 +159,7 @@ export function mountMatch(root, ctx) {
         const p = ctx.getPeople().find((x) => x.id === slot.personId);
         const natal = p ? ctx.natalOf(p) : null;
         if (!natal) return ctx.toast(`第 ${i + 1} 位的生日資料不完整，請到「我的」編輯`);
-        result.push({ name: p.name, natal, bloodType: p.bloodType || '', input: ctx.inputOf(p), gender: p.gender || '' });
+        result.push({ name: p.name, natal, bloodType: p.bloodType || '', input: ctx.inputOf(p), gender: p.gender || '', self: p.self === true, relation: p.relation || '' });
         continue;
       }
       const r = await slot.form.read();
@@ -223,7 +224,9 @@ export function mountMatch(root, ctx) {
       // 分數環轉完（1.3 秒）才亮一下分數那一塊；讀螢幕軟體念一次分數
       revealResult(hero, { delay: 1300 });
       announce(`${people[0].name}和${people[1].name}：${r.total} 分，${r.label}。`);
-      paintMaster(masterBox, people, r);
+      const nc = notCouple(people[0], people[1]);
+      if (nc) paintNotCouple(masterBox, nc);
+      else paintMaster(masterBox, people, r);
       ctx.addHistory({ type: 'match', personId: null, title: `${people[0].name} × ${people[1].name}`, summary: `${r.total} 分・${r.label}${aspects.length ? `。${aspects[0].title}` : r.story ? `。${r.story.summary}` : ''}` });
     } else {
       const g = scoreGroup(people);
@@ -243,6 +246,18 @@ export function mountMatch(root, ctx) {
       ctx.addHistory({ type: 'match', personId: null, title: `${people.length} 人合盤`, summary: `${g.total} 分・${g.label}；${pairs.map((p) => `${p.a}×${p.b} ${p.total}`).join('、')}` });
     }
     scrollToEl(resultBox);
+  }
+
+  /**
+   * 選了自己和家人、朋友、同事：星盤分數照給，老師解盤（要不要交往、走向婚姻、約會告白的日子）不套上去，
+   * 改說一聲去哪裡看。前一組還在算的八字合婚作廢（masterToken），不會晚一步畫上來
+   */
+  function paintNotCouple(box, nc) {
+    masterToken += 1;
+    const note = notCoupleNote(nc);
+    fill(box, h('section', { class: 'card tip', id: 'match-not-couple' },
+      h('p', { text: note.text }),
+      h('button', { type: 'button', class: 'btn small', text: note.button, onclick: () => ctx.go(...note.go) })));
   }
 
   /**

@@ -11,6 +11,13 @@ import { sanitizeHourWindow, sanitizeHourGuess, sanitizeLifeEvents } from './hou
 export const SCHEMA = 1;
 export const LIMITS = { people: 50, history: 300, name: 20, title: 60, summary: 400, detailBytes: 4000 };
 export const HISTORY_TYPES = ['fortune', 'match', 'tarot', 'bazi', 'liunian', 'ziwei', 'maya', 'numerology', 'chenggu', 'name', 'reading', 'lottery', 'blood', 'career', 'fengshui', 'jiehuo', 'family', 'palm', 'people'];
+// 「我的」紀錄清單上的類別標籤。和類別清單放在一起：以前標籤表放在畫面檔、新增類別時沒跟著補，
+// 家人關係、掌紋、解惑等 9 種紀錄顯示成英文代號（family、palm…）。tests/records.test.js 檢查兩邊一一對應
+export const HISTORY_LABEL = {
+  fortune: '運勢', match: '配對', tarot: '塔羅', bazi: '八字', liunian: '流年', ziwei: '紫微', maya: '瑪雅', numerology: '生命靈數',
+  chenggu: '稱骨', name: '姓名', reading: '綜合解讀', lottery: '偏財樂透', blood: '血型', career: '工作', fengshui: '開運佈置',
+  jiehuo: '解惑', family: '家人關係', palm: '掌紋', people: '需要的人',
+};
 
 // 和「我」的關係：只存代碼，顯示時再配性別（父母＋男＝父親）。空字串＝沒填
 export const RELATIONS = [

@@ -80,6 +80,18 @@ function fromTransits(aspects, W) {
 }
 
 /**
+ * 時運講的是誰（2026-12-15：同一天今日說「小吉，大事穩穩推」、時運說「運勢旺，該衝就衝」，使用者不知道聽哪個）：
+ * 時運只看太陽星座，同星座的人都一樣；今日再加上八字、生命靈數和當天的農民曆。
+ * 看自己（或家人）星座的「今日」才提今日頁——其他期間今日頁沒有對應的說法，看別的星座也沒有。
+ * @param {{sign:string, period:string, own?:boolean, name?:string}} o
+ */
+export function scopeNote({ sign, period, own = false, name = '你' }) {
+  const W = name && name !== '你' ? name : '你';
+  if (!own || period !== 'today') return `這是${sign}的大方向，同星座的人都一樣。`;
+  return `這是${sign}今天的大方向，同星座的人都一樣；${W}自己今天怎麼過以「今日」為準，那裡再加上${W}的八字、生命靈數和農民曆。`;
+}
+
+/**
  * @param {{fortune:object, master:object, aspects?:object[]|null, name?:string}} o
  *   fortune：computeFortune；master：periodMaster（同一份 fortune）；aspects：natalTransits 的 aspects（看自己的星座才有，
  *   看別的星座不放：那是查看的人自己的星盤，放在別的星座底下會以為是那個星座的事）；name：「你」或家人的名字

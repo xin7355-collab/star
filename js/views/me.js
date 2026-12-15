@@ -6,16 +6,13 @@ import { createBirthForm, describeRaw } from '../ui/birthform.js';
 import { buildNatal, describePlacement, describeBirth } from '../core/natal.js';
 import { SIGNS, ELEMENTS, MODALITIES, formatDegree, ASPECT_PLAIN, elementBalance } from '../core/zodiac.js';
 import { BODY_NAME } from '../core/astro.js';
-import { newId, RELATIONS, relationLabel, ALT_NAME_KINDS } from '../core/records.js';
+import { newId, RELATIONS, relationLabel, ALT_NAME_KINDS, HISTORY_LABEL } from '../core/records.js';
 import { HOUR_SLOTS } from '../core/hour-windows.js';
 import { askOrientation } from '../ui/orientation.js';
 import { illustration } from '../ui/illustration.js';
 import { failureText, STALE_TEXT } from '../ui/stale-module.js';
 
 const HISTORY_SHOWN = 50;
-const TYPE_LABEL = {
-  fortune: '運勢', match: '配對', tarot: '塔羅', bazi: '八字', liunian: '流年', ziwei: '紫微', maya: '瑪雅', numerology: '生命靈數', chenggu: '稱骨', people: '需要的人',
-};
 
 export function mountMe(root, ctx) {
   let editing = null; // null | { id?:string, self?:boolean }
@@ -351,7 +348,7 @@ export function mountMe(root, ctx) {
                 h(
                   'details',
                   {},
-                  h('summary', {}, h('span', { class: 'badge', text: TYPE_LABEL[e.type] || e.type }), h('span', { text: ` ${e.title || ''}` }), h('span', { class: 'muted small', text: ` ${fmt(e.at)}${e.personId && people[e.personId] ? `・${people[e.personId]}` : ''}` })),
+                  h('summary', {}, h('span', { class: 'badge', text: HISTORY_LABEL[e.type] || e.type }), h('span', { text: ` ${e.title || ''}` }), h('span', { class: 'muted small', text: ` ${fmt(e.at)}${e.personId && people[e.personId] ? `・${people[e.personId]}` : ''}` })),
                   e.summary ? h('p', { text: e.summary }) : null,
                   h('button', { type: 'button', class: 'link danger', text: '刪除這筆', onclick: () => ctx.deleteHistory(e.id) }),
                 ),

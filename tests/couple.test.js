@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 import { buildBazi, yongShen } from '../js/core/bazi.js';
 import { personalDirections } from '../js/core/fengshui.js';
 import { memberOf, pairOf, familyOverview, BRIDGE } from '../js/core/family.js';
-import { coupleReading, sharedDays, STATUSES, RED_FLAGS, LEVELS } from '../js/core/couple.js';
+import { coupleReading, sharedDays, STATUSES, RED_FLAGS, LEVELS, notCouple, notCoupleNote, defaultPartner } from '../js/core/couple.js';
+import { RELATIONS } from '../js/core/records.js';
+import { jargonIn, voiceProblems } from '../scripts/copy-rules.mjs';
 import { chooseDays } from '../js/core/timing.js';
 import { scorePair, relationStory } from '../js/core/synastry.js';
 import { buildNatal } from '../js/core/natal.js';
@@ -181,4 +183,44 @@ test('文案檢查：真的星盤合盤（度數相位）＋八字合婚、只�
   }
   const quick = coupleReading({ astro: { total: 70, label: '', bands: [], story: relationStory(0, 4) }, status: 'dating', names: ['A', 'B'] });
   assert.deepEqual(lintMaster(quick), []);
+});
+
+test('配對不把家人當情侶：自己×家人、朋友、同事不給情侶的老師解盤，改說去「家人關係」或「我需要的人」看（2026-12-15）', () => {
+  const me = { id: 'p-1', name: '我', self: true };
+  const who = (relation, extra = {}) => ({ id: `p-${relation || 'x'}`, name: '陳美玲', relation, ...extra });
+  // 名單的每一種關係都有歸類：配偶是情侶，其他都不是（以後加新關係忘了分，這裡會擋）
+  for (const r of RELATIONS) {
+    const nc = notCouple(me, who(r.id));
+    if (r.id === 'spouse') assert.equal(nc, null, '配偶照講情侶');
+    else assert.ok(nc && ['family', 'friend', 'work'].includes(nc.kind), `${r.label} 沒有歸類`);
+  }
+  assert.equal(notCouple(me, who('')), null, '沒填關係的人（曖昧對象、還沒分類）照講情侶');
+  assert.equal(notCouple(who('parent'), me).person.relation, 'parent', '順序反過來也認得');
+  // 關係欄位寫的是「和我」的關係：兩個都不是自己時不攔（爸爸×媽媽多半是夫妻）
+  assert.equal(notCouple(who('parent', { id: 'p-dad' }), who('parent', { id: 'p-mom' })), null);
+  const mom = notCoupleNote(notCouple(me, who('parent', { gender: '女' })));
+  assert.equal(mom.text, '陳美玲是你的母親：配對的老師解盤講的是情侶（要不要交往、走向婚姻），不套在家人身上。家人之間誰幫誰、哪裡容易起摩擦、怎麼相處，到「家人關係」看。');
+  assert.deepEqual(mom.go, ['destiny', { tool: 'family' }]);
+  for (const r of RELATIONS.filter((x) => x.id !== 'spouse')) {
+    const n = notCoupleNote(notCouple(me, who(r.id)));
+    assert.deepEqual(voiceProblems(n.text), [], n.text);
+    assert.deepEqual(jargonIn(n.text), [], n.text);
+    assert.ok(!/undefined|null/.test(n.text), n.text);
+    assert.equal(n.go[1].tool, ['friend', 'colleague'].includes(r.id) ? 'people' : 'family', r.id);
+  }
+});
+
+test('精準配對第二格預設：配偶 → 沒填關係的人；家人、朋友、同事不預設（以前放名單第一個別人，常是爸媽）', () => {
+  const me = { id: 'p-1', name: '我', self: true };
+  const mom = { id: 'p-2', name: '媽媽', relation: 'parent' };
+  const pal = { id: 'p-3', name: '阿明', relation: 'friend' };
+  const wife = { id: 'p-4', name: '老婆', relation: 'spouse' };
+  const crush = { id: 'p-5', name: '小美', relation: '' };
+  assert.equal(defaultPartner([me, mom, pal, crush, wife], me).id, 'p-4', '配偶優先，就算排在後面');
+  assert.equal(defaultPartner([me, mom, pal, crush], me).id, 'p-5', '沒有配偶：沒填關係的人');
+  assert.equal(defaultPartner([me, mom, pal], me), null, '只有家人朋友：讓使用者自己輸入');
+  // 切到媽媽看：「配偶」是我的配偶不是她的，自己也不預設成她的對象
+  assert.equal(defaultPartner([me, mom, wife, crush], mom).id, 'p-5');
+  assert.equal(defaultPartner([me, mom, wife], mom), null);
+  assert.equal(defaultPartner([], null), null);
 });

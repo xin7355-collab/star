@@ -14,12 +14,60 @@ import { branchRelations, ganRelation } from './bazi.js';
 import { BRIDGE } from './family.js';
 import { liuheAnimal } from './master-texts.js';
 import { SIGN_ASPECTS } from './zodiac.js';
+import { relationLabel } from './records.js';
 
 export const STATUSES = [
   { value: 'dating', label: '還在認識' },
   { value: 'couple', label: '交往中' },
   { value: 'married', label: '已婚／同居' },
 ];
+
+// 名單上「和我的關係」（records.js 的 RELATIONS）不是情侶的：配對的老師解盤只講情侶（要不要交往、走向婚姻），
+// 以前照樣套在家人身上，出現「我和媽媽先天拉扯多：…值不值得由你們決定」（2026-12-15）
+const NOT_COUPLE = { parent: 'family', child: 'family', sibling: 'family', elder: 'family', relative: 'family', friend: 'friend', colleague: 'work' };
+
+/**
+ * 兩個人是不是情侶以外的關係。關係欄位寫的是「和我」的關係，所以只有其中一個是自己時才說得準：
+ * 我×媽媽是家人；爸爸×媽媽（兩個都填父母）多半是夫妻，不攔。
+ * @param {{self?:boolean, relation?:string}} a
+ * @param {{self?:boolean, relation?:string}} b
+ * @returns {{kind:'family'|'friend'|'work', person:object}|null} person：不是自己的那一個
+ */
+export function notCouple(a, b) {
+  const other = a && a.self ? b : b && b.self ? a : null;
+  const kind = other ? NOT_COUPLE[other.relation] : undefined;
+  return kind ? { kind, person: other } : null;
+}
+
+// 不是情侶時改看哪裡：家人看「家人關係」（誰幫誰、相處、房間方位），朋友、同事看「我需要的人」
+const ELSEWHERE = {
+  family: { tool: 'family', button: '看家人關係', how: '家人之間誰幫誰、哪裡容易起摩擦、怎麼相處，到「家人關係」看。' },
+  friend: { tool: 'people', button: '看我需要的人', how: (n) => `${n}是你的哪一種人、什麼時候找${n}幫忙，到「我需要的人」看。` },
+  work: { tool: 'people', button: '看我需要的人', how: (n) => `${n}是你的哪一種人、工作上什麼時候找${n}，到「我需要的人」看。` },
+};
+
+/** 選了家人、朋友、同事時，老師解盤的位置改放這句話和去處（notCouple 的結果） */
+export function notCoupleNote(nc) {
+  const g = ELSEWHERE[nc.kind];
+  const name = nc.person.name;
+  const label = relationLabel(nc.person.relation, nc.person.gender);
+  const how = typeof g.how === 'function' ? g.how(name) : g.how;
+  return {
+    text: `${name}是你的${label}：配對的老師解盤講的是情侶（要不要交往、走向婚姻），不套在${nc.kind === 'family' ? '家人' : label}身上。${how}`,
+    button: g.button,
+    go: ['destiny', { tool: g.tool }],
+  };
+}
+
+/**
+ * 精準配對第二格預設放誰（以前放名單上第一個別人，常常是爸媽）：先找配偶、伴侶，再找沒填關係的人；
+ * 家人、朋友、同事不預設，要自己選。查看的人不是自己（例如切到媽媽）時，「配偶」是我的配偶不是她的，只找沒填關係的人。
+ * @returns {object|null} null：名單上沒有適合的，讓使用者自己輸入生日
+ */
+export function defaultPartner(people, active) {
+  const others = (people || []).filter((p) => p.id !== (active && active.id) && !p.self);
+  return (active && active.self ? others.find((p) => p.relation === 'spouse') : null) || others.find((p) => !p.relation) || null;
+}
 
 export const LEVELS = [
   { id: 'hard', label: '挑戰較多' },
