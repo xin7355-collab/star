@@ -363,3 +363,21 @@ test('預覽文字：匯出時間、人數、略過的名字', () => {
   const plan = planImport({ people: [], history: [], settings: {} }, v.value, 'merge');
   assert.equal(resultText(plan, { skipped: 1, prefs: { written: 2, failed: 1 } }), '已匯入：名單 2 人、紀錄 1 筆、工具設定 2 項；略過 1 筆格式不正確的資料；1 項工具設定沒存進手機（空間不足）');
 });
+
+test('合併：手機上的人沒寫喜好筆記、備份檔有寫，筆記補上；手機上寫過的照舊以手機為準（#284）', () => {
+  // 換手機時先手動加了媽媽再匯入：以前整筆以手機為準，備份檔裡寫給媽媽的筆記就默默不見了
+  const momHere = person('陳美玲', { id: ID('a'), gender: '女' });
+  const momThere = person('陳美玲', { id: ID('b'), gender: '女', note: '喜歡蘭花；不吃辣' });
+  const plan = planImport({ people: [momHere], history: [], settings: {} }, { people: [momThere], history: [], settings: {} }, 'merge');
+  assert.deepEqual(plan.state.people.map((p) => [p.id, p.note]), [[ID('a'), '喜歡蘭花；不吃辣']]);
+  assert.deepEqual(plan.people.same, ['陳美玲']);
+  // 手機上寫過的：不被備份檔蓋掉
+  const written = person('陳美玲', { id: ID('a'), gender: '女', note: '最近在學太極拳' });
+  const keep = planImport({ people: [written], history: [], settings: {} }, { people: [momThere], history: [], settings: {} }, 'merge');
+  assert.equal(keep.state.people[0].note, '最近在學太極拳');
+  // 傳進來的手機名單不被改動（畫面先拿計畫顯示預覽，使用者按了才寫）
+  assert.ok(!('note' in momHere));
+  // 匯出再讀回來：筆記照樣在
+  const back = validateBackup(JSON.parse(backupOf({ people: [momThere], history: [], settings: {}, prefs: {} })));
+  assert.equal(back.value.people[0].note, '喜歡蘭花；不吃辣');
+});

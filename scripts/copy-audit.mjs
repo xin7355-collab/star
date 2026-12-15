@@ -265,6 +265,16 @@ async function crawl() {
   await take('占卜｜樂透', 'oracle');
   await tab('me');
   await take('我的', 'me');
+  // 每個人的卡片（#284）：有出生時間的姊姊、沒填時間的爸爸。兩人都順的日子和十二個時辰的比較是畫面出來以後才補上的，
+  // 等「計算中」都沒了（爸爸再等反過來那一段的註明）才收，不然稽核到的是還沒算完的字
+  for (const p of PEOPLE.filter((x) => !x.self)) {
+    const li = page.locator('#view-me ul.people > li').filter({ has: page.locator('.people-main > b', { hasText: new RegExp(`^${p.name}$`) }) });
+    await li.getByRole('button', { name: /的卡片$/ }).click();
+    await page.waitForSelector('#view-me .pcard .pcard-sec');
+    await page.waitForFunction(() => !document.querySelector('#view-me .pcard').textContent.includes('計算中'));
+    if (!p.raw.time) await page.waitForFunction(() => document.querySelector('#view-me .pcard-back-note').textContent.length > 0);
+    await take(`我的｜${p.name}的卡片`, 'me');
+  }
   await browser.close();
   stop();
   return { shots, errors };

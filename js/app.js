@@ -124,14 +124,17 @@ function paintWho() {
   sel.value = activePerson()?.id || state.people[0].id;
 }
 
+/** 存進手機並通知各頁；回傳有沒有存成功（喜好筆記要在卡片上講清楚沒存到，不能只靠一閃而過的提示） */
 function commit(kind) {
-  if (!store.persist(state)) toast('手機儲存空間不足或被瀏覽器封鎖，資料沒有存成功。請先匯出備份。');
+  const ok = store.persist(state);
+  if (!ok) toast('手機儲存空間不足或被瀏覽器封鎖，資料沒有存成功。請先匯出備份。');
   if (kind === 'profile' || kind === 'all') {
     natalCache.clear();
     paintWho();
     profileListeners.forEach((fn) => fn());
   }
   if (kind === 'history' || kind === 'all') historyListeners.forEach((fn) => fn());
+  return ok;
 }
 
 // ── 分頁
@@ -221,6 +224,19 @@ const ctx = {
     if (activate || !state.settings.activeId) state = { ...state, settings: { ...state.settings, activeId: r.person.id } };
     commit('profile');
     navigator.storage?.persist?.().catch(() => {});
+    return r;
+  },
+  /**
+   * 喜好筆記（每個人的卡片 #284）：只寫進手機、不叫各頁重畫。筆記不影響任何計算，
+   * 走 savePerson 會讓今日、命盤這些頁全部重算，打開中的卡片也會被重畫、捲動位置跳掉
+   */
+  saveNote(id, note) {
+    const p = state.people.find((x) => x.id === id);
+    if (!p) return { ok: false, error: '找不到這個人：可能剛被刪除，重新整理再試一次' };
+    const r = store.upsertPerson(state, { ...p, note });
+    if (!r.ok) return r;
+    state = r.state;
+    if (!commit('note')) return { ok: false, error: '手機儲存空間不足或被瀏覽器封鎖：先匯出備份，清出空間再存一次。' };
     return r;
   },
   deletePerson(id) {

@@ -10,6 +10,8 @@ import { masterCard } from '../ui/master.js';
 import { asProcess } from '../ui/fold.js';
 import { load, save } from '../ui/storage.js';
 import { createBirthForm } from '../ui/birthform.js';
+// 太陽星座（優點的四家之一）：natal.js 第一次打開 App 就載入了，這裡不多下載
+import { buildNatal } from '../core/natal.js';
 
 const LV_BADGE = { need: 'good', also: 'good', normal: 'alt', enough: '' };
 // 每排 5 個人讓出一次主執行緒：名單 50 人時（每人排一次八字），畫面先出來、捲動也不卡
@@ -92,12 +94,20 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     // 沒填出生時間：另外照晚上 11 點排一次（照設定的子時派別），天生的五行換了一類才註明
     const late = r.value.time ? null : B.buildBazi({ ...r.value, time: { h: 23, mi: 30 } }, o);
     const q = N.quickLook(me, levels, N.personOf(b), { tianyi, late: late && late.ok ? N.personOf(late) : null });
-    const t = N.quickText(q, { pron: P });
+    const natal = buildNatal(r.value);
+    // 優點、怎麼說話（#284 加的，和「我的」每個人的卡片同一套）：優點看四家兩家以上同斷，說話方式看出生那天的天干
+    const st = N.strengthsOf({ gan: q.gan, lateGan: q.lateGan, natal: natal.ok ? natal : null, date: r.value.date, mayaCount: settings.mayaCount }, { other: '對方' });
+    const t = N.quickText(q, { pron: P, lateGood: st.late });
     fill(qOut,
       h('div', { class: 'need-role-head' }, h('h3', { text: t.title }), t.badge ? h('span', { class: `badge ${LV_BADGE[q.level]}`, text: t.badge }) : null),
       h('p', { class: 'need-marks' }, h('span', { class: 'small', text: t.animal }), t.marks.map(([text, cls]) => h('span', { class: `badge ${cls}`, text }))),
       h('p', { class: 'small need-domains', text: `幫得上：${t.domains.join('、')}` }),
       h('p', { text: t.tip }),
+      // 優點自成一小段：每一項本身是「「細膩敏感」：…」，前面再接「優點：」會連兩個冒號
+      h('p', { class: 'small' }, h('b', { text: '優點' })),
+      st.lines.map((s) => h('p', { text: s })),
+      st.cusp ? h('p', { class: 'hint', text: st.cusp }) : null,
+      h('p', { class: 'small' }, h('b', { text: '怎麼跟對方說話：' }), t.talk.join('')),
       t.late ? h('p', { class: 'hint', text: t.late }) : null);
   };
   const quickCard = h('section', { class: 'card', id: 'people-quick' },
@@ -105,7 +115,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     qForm.el,
     h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn primary', text: '看是哪一種人', onclick: runQuick })),
     qOut,
-    h('p', { class: 'muted small', text: '只在這支手機上算，不存進名單；要長期記著，到「我的」新增。' }));
+    h('p', { class: 'muted small', text: '只在這支手機上算，不存進名單；要長期記著，到「我的」新增，還能寫喜好筆記。「幫得上」和說話方式是 App 整理的生活經驗對照。' }));
 
   // ── 人生階段：大運換到哪一類，那一類的人緣分就多
   const stages = N.lifeStages(bazi, levels, year);

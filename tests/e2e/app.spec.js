@@ -1098,8 +1098,11 @@ test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒�
   await expect(out.locator('.need-marks')).toHaveText('屬龍');
   await expect(out).toContainText('幫得上：工作、錢');
   await expect(out).toContainText('多聯絡、多交流：機會和資源常從這種人手上來。');
-  // 晚上 11 點出生時子時換日，隔天是戊土：換一類就註明
-  await expect(out.locator('.hint')).toHaveText('晚上 11 點以後出生的話，是「給你目標、管得住你的人」：問到出生時間再查一次。');
+  // 優點（#284，和每個人的卡片同一套）：八字、占星、生命靈數、瑪雅四家，兩家以上同斷才寫，標明哪幾家
+  await expect(out).toContainText('優點「細膩敏感、直覺強」：察覺力強，別人沒說出口的對方感覺得到（八字、占星、瑪雅三家同斷）。');
+  await expect(out).toContainText('怎麼跟對方說話：找安靜的時候慢慢聊，對方才講心裡話。肯定對方的用心和專業，對方會記在心裡。');
+  // 晚上 11 點出生時子時換日，隔天是戊土：換一類就註明；優點還是占星、瑪雅同斷的那一項，不說優點換了
+  await expect(out.locator('.hint')).toHaveText('晚上 11 點以後出生的話，對方是「給你目標、管得住你的人」，說話方式也換一型：問到出生時間再查一次。');
   // 問到出生時間（早上 10 點）：不用再註明
   const know = card.locator('label.check', { hasText: '我知道出生時間' }).locator('input');
   await know.check();
@@ -1115,6 +1118,12 @@ test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒�
   await expect(out.locator('.need-marks .badge')).toHaveText(['貴人生肖', '生肖六合']);
   await expect(out).toContainText('照平常來往就好。');
   await expect(out).not.toContainText('適量就好');
+  await expect(out).toContainText('優點「愛思考、會分析」：看得透、會抓重點，適合解決複雜的問題（占星、生命靈數兩家同斷）。');
+  // 晚上 11 點換成隔天辛金：還是同一類，但說話方式換一型，照樣註明（優點沒換，不提）
+  await expect(out.locator('.hint')).toHaveText('晚上 11 點以後出生的話，說話方式換成像珠寶的那一型：問到出生時間再查一次。');
+  // 換星座那天出生（虛構的民國 74 年 1 月 20 日，太陽 10:57 進水瓶座）：沒填時間就註明另一個星座的優點
+  await ask('74', '1', '20');
+  await expect(out.locator('.hint', { hasText: '換星座那天' })).toHaveText('換星座那天出生：10:57 以前出生的話是摩羯座，優點換成「有主見、能帶頭」「穩重踏實」：問到出生時間再查一次。');
   // 年份沒填：說要補什麼
   await card.locator('input[inputmode="numeric"]').fill('');
   await card.getByRole('button', { name: '看是哪一種人' }).click();
@@ -1123,6 +1132,137 @@ test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒�
   expect(await dump()).toBe(before);
   await tab(page, 'me');
   await expect(page.locator('#view-me ul.people li')).toHaveCount(1);
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
+test('每個人的卡片（#284）：他是你的哪一種人、優點（四家兩家以上同斷）、怎麼說話、喜好筆記（只存手機、重新整理還在、編輯表單不會蓋掉）、什麼時候找他、反過來；一次開一張；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-15T00:00:00.000Z';
+  const raw = (y, m, d) => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: false, time: '', placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的朋友（沒填出生時間）：阿傑丁火（對王小明的壬水是財、最需要）、小美甲木（食傷；反過來王小明是她最需要的印）
+  await seed(page, [ME, MOM,
+    { id: 'p-5555555555555555', name: '阿傑', gender: '男', createdAt: at, raw: raw(1988, 3, 3) },
+    { id: 'p-6666666666666666', name: '小美', gender: '女', createdAt: at, raw: raw(1992, 7, 7) },
+  ]);
+  await page.goto('/');
+  await tab(page, 'me');
+  const me = page.locator('#view-me');
+  const row = (name) => me.locator('ul.people > li').filter({ has: page.locator('.people-main > b', { hasText: new RegExp(`^${name}$`) }) });
+  // 「我」沒有卡片；其他人都有，按鈕照性別寫他、她
+  await expect(row('我').getByRole('button', { name: /的卡片$/ })).toHaveCount(0);
+  await expect(row('媽媽').getByRole('button', { name: '她的卡片' })).toBeVisible();
+  const ajBtn = row('阿傑').getByRole('button', { name: '他的卡片' });
+  await expect(ajBtn).toHaveAttribute('aria-expanded', 'false');
+  await ajBtn.click();
+  const aj = row('阿傑').locator('.pcard');
+  await expect(row('阿傑').getByRole('button', { name: '收起卡片' })).toHaveAttribute('aria-expanded', 'true');
+  // 1. 他是你的哪一種人（加記號）
+  await expect(aj.getByRole('heading', { name: '阿傑是「帶資源和機會給你的人」' })).toBeVisible();
+  await expect(aj.locator('.need-role-head').first().locator('.badge')).toHaveText('最需要');
+  await expect(aj.locator('.need-marks')).toHaveText('屬龍');
+  await expect(aj).toContainText('幫得上：工作、錢');
+  await expect(aj.locator('.pcard-sec').first().locator('.hint')).toHaveText('晚上 11 點以後出生的話，阿傑是「給你目標、管得住你的人」，說話方式也換一型：問到出生時間再查一次。');
+  // 2. 優點：八字、占星、生命靈數、瑪雅四家，兩家以上同斷才寫，標明哪幾家　3. 怎麼跟他說話
+  await expect(aj.locator('.pcard-sec').nth(1)).toHaveText('優點「細膩敏感、直覺強」：察覺力強，別人沒說出口的他感覺得到（八字、占星、瑪雅三家同斷）。');
+  await expect(aj.getByRole('heading', { name: '怎麼跟他說話' })).toBeVisible();
+  await expect(aj.locator('.pcard-sec').nth(2).locator('li')).toHaveText(['找安靜的時候慢慢聊，他才講心裡話。', '肯定他的用心和專業，他會記在心裡。']);
+  // 5. 什麼時候找他：兩人都順的日子（算好才補上）、國曆和農曆生日倒數、太歲
+  const when = aj.locator('.pcard-sec').nth(4);
+  await expect(when.getByRole('heading', { name: '什麼時候找他' })).toBeVisible();
+  await expect(when).toContainText(/接下來 45 天，兩人都順的日子：\d+\/\d+（.）/);
+  await expect(when).toContainText('國曆生日 3/3，還有 78 天。');
+  await expect(when).toContainText('農曆生日 正月十六（國曆 2027/2/21），還有 68 天。');
+  await expect(when).toContainText('今年和明年都沒有犯太歲。');
+  // 6. 反過來：你是他的哪一種人；沒填他的出生時間，十二個時辰比過後看得到的一行註明
+  const back = aj.locator('.pcard-sec').nth(5);
+  await expect(back.getByRole('heading', { name: '反過來：你是阿傑的「給他目標、管得住他的人」' })).toBeVisible();
+  await expect(back.locator('.badge')).toHaveText('平常');
+  await expect(back).toContainText('該提醒他的事就提醒：他聽得進你的話。');
+  await expect(back.locator('.pcard-back-note')).toHaveText('沒填阿傑的出生時間：十二個時辰逐一排過，近八成的出生時間一樣；其他時辰你是他最需要的「給他目標、管得住他的人」（近兩成）、「帶資源和機會給他的人」（不到一成）。');
+  // 推算過程收著；App 整理的兩樣有標明
+  const why = aj.locator('details.more');
+  await expect(why).not.toHaveAttribute('open', '');
+  await why.locator('summary').click();
+  await expect(why).toContainText('阿傑出生那天的天干是丁（五行屬火），對你的日主壬水是「財」');
+  await expect(why).toContainText('挑中的日子為什麼順');
+  await expect(why).toContainText('優點怎麼挑：八字（日主丁火）：「細膩敏感、直覺強」「好學、有貴人」；占星（太陽雙魚座）：');
+  await expect(why).toContainText('只看不受出生時辰影響的這幾家');
+  await expect(aj).toContainText('「幫得上」和「怎麼跟他說話」是 App 整理的生活經驗對照，不是古書原文');
+  // 4. 喜好筆記：字數、儲存、只存在手機
+  const note = aj.getByRole('textbox', { name: '阿傑的喜好筆記' });
+  await expect(note).toHaveAttribute('maxlength', '200');
+  await note.fill('喜歡喝無糖綠茶\n週末爬山');
+  await expect(aj.locator('.pcard-count')).toHaveText('12／200');
+  await aj.getByRole('button', { name: '儲存筆記' }).click();
+  await expect(aj.locator('.pcard-sec').nth(3)).toContainText('已存在這支手機。');
+  const stored = (name) => page.evaluate((n) => JSON.parse(localStorage.getItem('star.v1.people')).find((p) => p.name === n).note ?? null, name);
+  expect(await stored('阿傑')).toBe('喜歡喝無糖綠茶\n週末爬山');
+  // 存筆記不叫整頁重畫：卡片還開著、打的字還在
+  await expect(note).toHaveValue('喜歡喝無糖綠茶\n週末爬山');
+  // 一次只開一張：打開小美的，阿傑的收起來、按鈕換回原本的字
+  await row('小美').getByRole('button', { name: '她的卡片' }).click();
+  await expect(me.locator('.pcard')).toHaveCount(1);
+  await expect(ajBtn).toHaveAttribute('aria-expanded', 'false');
+  const xm = row('小美').locator('.pcard');
+  await expect(xm.getByRole('heading', { name: '小美是「你帶的人、聽你說話的人」' })).toBeVisible();
+  await expect(xm.locator('.pcard-sec').nth(1).locator('p')).toHaveText(['「有主見、能帶頭」：能拍板、敢扛責任，事情亂的時候大家會看她（八字、生命靈數、瑪雅三家同斷）。', '「會照顧人、重家庭」：會照顧人，大家信任她、願意跟她合作（占星、瑪雅兩家同斷）。']);
+  // 打完字點別的地方（輸入框失去焦點）也會存，不用一定按「儲存筆記」
+  const xmNote = xm.getByRole('textbox', { name: '小美的喜好筆記' });
+  await xmNote.fill('不吃辣');
+  await xmNote.blur();
+  await expect(xm.locator('.pcard-sec').nth(3)).toContainText('已存在這支手機。');
+  expect(await stored('小美')).toBe('不吃辣');
+  // 甲木換乙木：同一類，但說話方式換一型，照樣註明（優點只是兩項順序對調，不算換）
+  await expect(xm.locator('.pcard-sec').first().locator('.hint')).toHaveText('晚上 11 點以後出生的話，說話方式換成像藤蔓的那一型：問到出生時間再查一次。');
+  const xmBack = xm.locator('.pcard-sec').nth(5);
+  await expect(xmBack.getByRole('heading', { name: '反過來：你是小美的「照顧她、指點她的人」' })).toBeVisible();
+  await expect(xmBack.locator('.need-role-head .badge')).toHaveText('最需要');
+  await expect(xmBack.locator('.pcard-back-note')).toHaveText('沒填小美的出生時間：十二個時辰逐一排過，結果都一樣。');
+  // 收起卡片：回到那一列
+  await xm.getByRole('button', { name: '收起卡片' }).click();
+  await expect(me.locator('.pcard')).toHaveCount(0);
+  await expect(row('小美').getByRole('button', { name: '她的卡片' })).toBeFocused();
+  // 沒重新整理就再打開阿傑的卡片：筆記是剛存的那份，不是名單畫出來當時的舊資料（舊的再改再存，會把新筆記蓋掉）
+  await ajBtn.click();
+  await expect(row('阿傑').getByRole('textbox', { name: '阿傑的喜好筆記' })).toHaveValue('喜歡喝無糖綠茶\n週末爬山');
+  // 媽媽：對王小明是適量就好的那一類 → 不標等級、只說照平常來往；有出生時間就沒有時辰的註明
+  await row('媽媽').getByRole('button', { name: '她的卡片' }).click();
+  const mom = row('媽媽').locator('.pcard');
+  await expect(mom.getByRole('heading', { name: '媽媽是「跟你並肩打拚的人」' })).toBeVisible();
+  await expect(mom.locator('.pcard-sec').first().locator('.need-role-head .badge')).toHaveCount(0);
+  await expect(mom.locator('.pcard-sec').first()).toContainText('照平常來往就好。');
+  // 「適量就好」不貼在人身上：卡片各段都不出現，只在推算過程講「這一類」
+  await expect(mom.locator('.pcard-sec', { hasText: '適量就好' })).toHaveCount(0);
+  await expect(mom.locator('details.more')).toContainText('這一類對你是適量就好');
+  await expect(mom).toContainText('國曆生日 11/20，還有 340 天。');
+  await expect(mom.locator('.pcard-sec').nth(4)).toContainText(/接下來 45 天/);
+  await expect(mom.locator('.pcard-back-note')).toBeEmpty();
+  // 重新整理：筆記還在（只存在這支手機）
+  await page.reload();
+  await tab(page, 'me');
+  await row('阿傑').getByRole('button', { name: '他的卡片' }).click();
+  const note2 = row('阿傑').getByRole('textbox', { name: '阿傑的喜好筆記' });
+  await expect(note2).toHaveValue('喜歡喝無糖綠茶\n週末爬山');
+  // 編輯表單開著時在卡片改筆記，再按表單的儲存：筆記不會被蓋回舊的（表單要用存檔當下的那一筆）
+  await row('阿傑').getByRole('button', { name: '編輯' }).click();
+  await expect(me.getByRole('heading', { name: '編輯：阿傑' })).toBeVisible();
+  const note3 = row('阿傑').getByRole('textbox', { name: '阿傑的喜好筆記' });
+  await note3.fill('改成喜歡烏龍茶');
+  await row('阿傑').getByRole('button', { name: '儲存筆記' }).click();
+  await expect(row('阿傑').locator('.pcard-sec').nth(3)).toContainText('已存在這支手機。');
+  await me.getByRole('button', { name: '計算並儲存' }).click();
+  await expect(me.getByRole('heading', { name: '編輯：阿傑' })).toHaveCount(0);
+  expect(await stored('阿傑')).toBe('改成喜歡烏龍茶');
+  // 清空筆記：這一欄不存了
+  await row('阿傑').getByRole('textbox', { name: '阿傑的喜好筆記' }).fill('');
+  await row('阿傑').getByRole('button', { name: '儲存筆記' }).click();
+  await expect(row('阿傑').locator('.pcard-sec').nth(3)).toContainText('筆記已清空。');
+  expect(await stored('阿傑')).toBe(null);
+  // 全部在手機上算：沒有連到別的網站、沒有送出資料
   const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
   expect(foreign, '不可連到其他網站').toEqual([]);
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);

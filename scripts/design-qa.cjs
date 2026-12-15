@@ -425,6 +425,17 @@ async function tour(browser, width, prefix, opts) {
   files.push(await snap(page, `${prefix}fortune-year`, width));
   await tab(page, 'me');
   files.push(await snap(page, `${prefix}me`, width));
+  // 每個人的卡片（#284）：打開名單第 4 個（20 字中文名、沒填出生時間）——標題、晚上 11 點的註明、反過來的十二時辰註明都會帶到長名字，
+  // 是卡片最長的樣子。兩人都順的日子和時辰比較是畫面出來以後才補上的，等算完再量
+  if (opts.people.length > 3) {
+    const who = opts.people[3];
+    const li = page.locator('#view-me ul.people > li').filter({ has: page.locator('.people-main > b', { hasText: who.name }) }).first();
+    await li.getByRole('button', { name: /的卡片$/ }).click();
+    await page.waitForSelector('#view-me .pcard .pcard-sec');
+    await page.waitForFunction(() => !document.querySelector('#view-me .pcard').textContent.includes('計算中'));
+    if (!who.raw.knowTime) await page.waitForFunction(() => document.querySelector('#view-me .pcard-back-note').textContent.length > 0);
+    files.push(await snap(page, `${prefix}me-card`, width));
+  }
   await ctx.close();
   // 長內容組：正在看的人換成 20 字英文名字，檢查命盤、配對的標題與表格
   ({ ctx, page } = await openApp(browser, width, { ...opts, activeIdx: opts.people.length > 2 ? 2 : 0 }));

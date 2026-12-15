@@ -41,6 +41,9 @@ export const ACTIVITIES = [
   { id: 'money', label: '求財、投資理財', dayYi: ['納財', '開市', '交易'], timeYi: ['求財', '開市', '交易'], area: 'money', shishen: ['正財', '偏財', '食神'] },
   { id: 'deal', label: '簽約、開業', dayYi: ['開市', '立券', '交易', '掛匾'], timeYi: ['開市', '交易'], area: 'career', shishen: ['正財', '正官', '食神'] },
   { id: 'interview', label: '面試、見主管或客戶', dayYi: ['赴任', '會親友'], timeYi: ['見貴', '赴任'], area: 'career', shishen: ['正官', '正印', '食神'] },
+  // 見面、找人商量（每個人的卡片 #284 的「兩人都順的日子」）：找家人朋友不是面試、也不是約會，
+  // 用 interview 會把「赴任」、正官日算成好日子，用 love 會照嫁娶、配偶星挑日子，把家人朋友當情侶
+  { id: 'meet', label: '見面、找人商量', dayYi: ['會親友'], timeYi: ['見貴'], area: 'overall', shishen: ['正印', '比肩', '食神'] },
   { id: 'love', label: '約會、告白', dayYi: ['會親友', '嫁娶', '訂盟', '納采'], timeYi: ['嫁娶', '訂婚'], area: 'love', shishen: 'spouse' },
   { id: 'wedding', label: '訂婚、結婚', dayYi: ['嫁娶', '訂盟', '納采'], timeYi: ['嫁娶', '訂婚'], area: 'love', shishen: 'spouse' },
   { id: 'move', label: '搬家、入厝', dayYi: ['入宅', '移徙'], timeYi: ['移徙', '入宅'], area: 'overall', shishen: ['正印', '正財'] },

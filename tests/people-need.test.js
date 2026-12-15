@@ -232,17 +232,37 @@ test('剛認識的人（#288）：只輸入生日，看對方是哪一種人；�
   const pOf = (input, sect = 1) => personOf(buildBazi(input, { gender: null, sect, today: TODAY }));
   // 虛構的阿傑 1988/3/3 丁火：對王小明的壬水是財，最需要；晚上 11 點出生時子時換日的派別算成隔天戊土：官殺
   const q = quickLook(me, lv, pOf(day(1988, 3, 3)), { late: pOf(day(1988, 3, 3, { h: 23, mi: 30 })) });
-  assert.deepEqual(q, { role: '財', level: 'need', tianyi: false, he: null, animal: '龍', late: { role: '官殺', level: 'normal' } });
+  assert.deepEqual(q, { role: '財', level: 'need', tianyi: false, he: null, animal: '龍', gan: '丁', late: { role: '官殺', level: 'normal' }, lateGan: '戊' });
   assert.deepEqual(quickText(q), {
     title: '對方是「帶資源和機會給你的人」', badge: '最需要', animal: '屬龍', marks: [], domains: ['工作', '錢'],
     tip: '多聯絡、多交流：機會和資源常從這種人手上來。',
-    late: '晚上 11 點以後出生的話，是「給你目標、管得住你的人」：問到出生時間再查一次。',
+    // 怎麼說話（#284）：出生那天的天干丁火；優點另外由 strengthsOf 給（四家兩家以上同斷）
+    talk: ['找安靜的時候慢慢聊，對方才講心裡話。', '肯定對方的用心和專業，對方會記在心裡。'],
+    // 說話方式只看天干、一定跟著換；優點要四家重算才知道換不換，沒給 lateGood＝優點不變，就不講優點
+    late: '晚上 11 點以後出生的話，對方是「給你目標、管得住你的人」，說話方式也換一型：問到出生時間再查一次。',
   });
+  assert.equal(quickText(q, { lateGood: ['穩重踏實', '自律負責、守規矩'] }).late,
+    '晚上 11 點以後出生的話，對方是「給你目標、管得住你的人」，說話方式也換一型，優點換成「穩重踏實」「自律負責、守規矩」：問到出生時間再查一次。');
+  assert.equal(quickText(q, { lateGood: [] }).late,
+    '晚上 11 點以後出生的話，對方是「給你目標、管得住你的人」，說話方式也換一型，優點沒有兩家同斷的：問到出生時間再查一次。');
   // 晚子時不換日的派別：晚上 11 點還是同一天，不註明；填了出生時間（不給 late）也不註明
-  assert.equal(quickLook(me, lv, pOf(day(1988, 3, 3)), { late: pOf(day(1988, 3, 3, { h: 23, mi: 30 }), 2) }).late, null);
+  const same = quickLook(me, lv, pOf(day(1988, 3, 3)), { late: pOf(day(1988, 3, 3, { h: 23, mi: 30 }), 2) });
+  assert.equal(same.late, null);
+  assert.equal(same.lateGan, null);
+  assert.equal(quickText(same).late, null);
   assert.equal(quickText(quickLook(me, lv, pOf(day(1988, 3, 3, { h: 10, mi: 0 })))).late, null);
-  // 換日也同一類（甲木換乙木）：不註明
-  assert.equal(quickLook(me, lv, pOf(day(1992, 7, 7)), { late: pOf(day(1992, 7, 7, { h: 23, mi: 30 })) }).late, null);
+  // 換日但同一類（甲木換乙木）：哪一種人不變，說話方式換一型，照樣註明（以前甲換乙不講，說話方式就默默可能是錯的）
+  const ab = quickLook(me, lv, pOf(day(1992, 7, 7)), { late: pOf(day(1992, 7, 7, { h: 23, mi: 30 })) });
+  assert.equal(ab.late, null);
+  assert.equal(ab.lateGan, '乙');
+  assert.equal(quickText(ab).late, '晚上 11 點以後出生的話，說話方式換成像藤蔓的那一型：問到出生時間再查一次。');
+  assert.equal(quickText(ab, { lateGood: ['會照顧人、重家庭', '有主見、能帶頭'] }).late,
+    '晚上 11 點以後出生的話，說話方式換成像藤蔓的那一型，優點換成「會照顧人、重家庭」「有主見、能帶頭」：問到出生時間再查一次。');
+  // 卡片上用名字和他、她（#284）：標題、換類的註明都寫名字，說話方式寫她
+  const card = quickText(q, { other: '她', name: '小美' });
+  assert.equal(card.title, '小美是「帶資源和機會給你的人」');
+  assert.match(card.late, /^晚上 11 點以後出生的話，小美是「給你目標、管得住你的人」/);
+  assert.deepEqual(card.talk, ['找安靜的時候慢慢聊，她才講心裡話。', '肯定她的用心和專業，她會記在心裡。']);
   // 虛構的阿姨 1979/6/2 庚金：印，對王小明適量就好 → 不給等級、只說照平常來往（講的是眼前這個人，不貼標籤）；
   // 屬羊是王小明的貴人生肖，也和屬馬六合：好記號照樣標
   const a = quickText(quickLook(me, lv, pOf(day(1979, 6, 2))));

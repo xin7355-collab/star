@@ -140,3 +140,17 @@ test('紀錄類別：每一種都有中文標籤，標籤表也沒有多出不�
   for (const t of HISTORY_TYPES) assert.match(HISTORY_LABEL[t], /^[\u4e00-\u9fff]{2,4}$/, `${t} 的標籤要是 2～4 個中文字`);
 });
 
+
+test('喜好筆記（#284）：照字數截在 200 字、留換行、去掉控制字元；表情符號不會被切成半個；空白不存', () => {
+  const r = { calendar: 'solar', era: 'ad', year: 1990, month: 8, day: 15, leap: false, knowTime: false, time: '', placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null };
+  const p = (note) => sanitizePerson({ name: '小美', raw: r, note });
+  assert.equal(LIMITS.note, 200);
+  assert.equal(p('  喜歡無糖綠茶\r\n不吃牛肉\u0000\u0007  ').note, '喜歡無糖綠茶\n不吃牛肉');
+  // 表情符號在 JavaScript 字串裡佔兩格：照字數算 200 個，第 200 個是完整的表情符號，不是半個亂碼
+  const emoji = p('🍵'.repeat(250)).note;
+  assert.equal(Array.from(emoji).length, 200);
+  assert.equal(emoji, '🍵'.repeat(200));
+  assert.equal(Array.from(p('字'.repeat(300)).note).length, 200);
+  // 沒寫、全是空白、不是字串：不多存這一欄（舊備份沒有這欄也一樣讀得到）
+  for (const v of [undefined, '', '   \n\t ', 123, { text: 'x' }, ['x']]) assert.ok(!('note' in p(v)), String(v));
+});

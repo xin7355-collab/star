@@ -10,11 +10,17 @@
 // ・五種人對生活領域、卡關先找誰是 App 整理的對照（PEOPLE_DOMAINS），畫面要標明；老師卡只講命理依據。
 
 import { roleOf, ROLE_TOO_MUCH } from './master-texts.js';
-import { TIANYI, branchRelations } from './bazi.js';
+import { TIANYI, GAN_WX, branchRelations } from './bazi.js';
 import { ZHI, SHENGXIAO } from './calendar.js';
-import { SHISHEN_GROUPS } from './reading-texts.js';
+import { SHISHEN_GROUPS, DAYMASTER, LIFEPATH_DETAIL, SEAL_TAGS, SIGN_DETAIL, TAGS } from './reading-texts.js';
 import { dominantShishen } from './reading.js';
-import { ROLE_PEOPLE, ROLE_NAME, ROLE_BRIEF, ROLE_GIVE, ENOUGH_PEOPLE, NEED_CLOSING, PEOPLE_DOMAINS, STAGE_TEXT, QUICK_TIP, LEVEL_TEXT, say, lifeAt } from './people-texts.js';
+import { traitConsensus, agree } from './synthesis.js';
+import { TRAIT_TEXT } from './synthesis-texts.js';
+import { SIGNS, mainSunSign } from './zodiac.js';
+import { lifePath } from './numerology.js';
+import { mayaKin } from './maya-kin.js';
+import { BLOOD } from './blood.js';
+import { ROLE_PEOPLE, ROLE_NAME, ROLE_BRIEF, ROLE_GIVE, ENOUGH_PEOPLE, NEED_CLOSING, PEOPLE_DOMAINS, STAGE_TEXT, QUICK_TIP, LEVEL_TEXT, GAN_CARD, say, lifeAt } from './people-texts.js';
 
 /** 五種人的固定順序（重要度一樣時照這個排） */
 export const PEOPLE_ROLES = ['印', '比劫', '食傷', '財', '官殺'];
@@ -69,31 +75,145 @@ export function matchPerson(me, other, levels, tianyi = tianyiOf(me)) {
 }
 
 /**
- * 剛認識的人（#288，只輸入生日、不存名單）：和名單比對同一套（matchPerson），多帶對方的生肖和「晚上 11 點」那一個鐘頭。
- * late：沒填出生時間時，另外照晚上 11 點排的對方（personOf）；子時換日的派別把這個鐘頭算成隔天，天生的五行可能換一類，
- * 換了才回傳（使用者 12/15 規格「會因時辰改變的地方要註明」）。晚子時不換日的派別排出來是同一天，自然不會註明。
+ * 剛認識的人（#288，只輸入生日、不存名單）、每個人的卡片（#284）：和名單比對同一套（matchPerson），多帶對方的生肖、
+ * 出生那天的天干（說話方式看它，也是優點四家之一）和「晚上 11 點」那一個鐘頭。
+ * late：沒填出生時間時，另外照晚上 11 點排的對方（personOf）；子時換日的派別把這個鐘頭算成隔天：
+ * 天生的五行換一類，「哪一種人」跟著換（late）；天干換了（甲換乙也算），說話方式跟著換（lateGan），
+ * 優點拿 lateGan 重算四家（strengthsOf 的 late，前兩項真的換了才算）。
+ * 都要註明（使用者 12/15 規格「會因時辰改變的地方要註明」）。晚子時不換日的派別排出來是同一天，自然不會註明。
  */
 export function quickLook(me, levels, other, { tianyi = tianyiOf(me), late = null } = {}) {
   const r = matchPerson(me, other, levels, tianyi);
   const role = late ? roleOf(me.dm, late.dm) : null;
-  return { ...r, animal: other.animal, late: role && role !== r.role ? { role, level: levels[role] } : null };
+  return {
+    ...r,
+    animal: other.animal,
+    gan: other.dayGan,
+    late: role && role !== r.role ? { role, level: levels[role] } : null,
+    lateGan: late && late.dayGan !== other.dayGan ? late.dayGan : null,
+  };
+}
+
+/** 十天干的比喻、優點、怎麼說話（表上沒有這個天干就報錯，不畫出 undefined） */
+function ganCard(gan) {
+  if (!GAN_CARD.hasOwnProperty(gan)) throw new Error(`沒有「${gan}」這個天干`);
+  return GAN_CARD[gan];
+}
+
+/** 天干的比喻、八字一家看的優點、說話方式兩句（O 是對方的代名詞：他、她、對方） */
+export function traitsOf(gan, O = '對方') {
+  const g = ganCard(gan);
+  return { image: g.image, good: `${O}像${g.image}：${g.good.join('、')}。`, talk: g.talk.map((f) => f(O)) };
 }
 
 /**
- * 剛認識的人的白話：對方是哪一種人、幫得上哪些事、好記號、怎麼來往。P 是看的那個人的代名詞（你／他／她）。
+ * 優點的票（2026-12-15 規格：「優點：兩家以上一致的長處」）：只用不受出生時辰影響的四家——八字（出生那天的天干）、
+ * 占星（太陽星座）、生命靈數、瑪雅（銀河印記），填了血型再加半家。上升星座、紫微命宮、八字十神會跟著出生時辰變，
+ * 名單上很多人沒有出生時間，這裡不算（綜合解讀有算，那邊可能多一兩項）。來源的寫法和綜合解讀（reading.js 的 said）一樣。
+ * @param {{gan:string, sun?:number|null, date:{y:number,m:number,d:number}, mayaCount?:string, bloodType?:string}} x
+ */
+export function strengthSaid({ gan, sun = null, date, mayaCount = 'dreamspell', bloodType = '' }) {
+  ganCard(gan); // 不認得的天干報錯，不默默少算一家
+  const said = [{ system: '八字', source: `八字：日主${gan}${GAN_WX[gan]}`, tags: DAYMASTER[gan].tags }];
+  if (Number.isInteger(sun)) said.push({ system: '占星', source: `占星：太陽${SIGNS[sun].name}`, tags: SIGN_DETAIL[sun].tags });
+  const lp = lifePath(date).number;
+  said.push({ system: '生命靈數', source: `生命靈數 ${lp}`, tags: LIFEPATH_DETAIL[lp].tags });
+  const kin = mayaKin(date, mayaCount);
+  if (kin) said.push({ system: '瑪雅', source: `瑪雅：銀河印記${kin.title}`, tags: SEAL_TAGS[kin.seal.n] });
+  if (BLOOD.hasOwnProperty(bloodType)) said.push({ system: '血型', source: `血型 ${bloodType} 型（流行文化）`, tags: BLOOD[bloodType].tags });
+  return said;
+}
+
+/** 兩家以上同斷的長處，最多兩個（和綜合解讀同一個門檻、同一個排法）；方向相反的兩個都上榜時帶一句兩股力量都在 */
+function pickStrengths(said, quiz) {
+  const { accepted, contested, tensions } = traitConsensus(said, quiz);
+  const top = accepted.slice(0, 2);
+  const clash = tensions.find((x) => top.includes(x.a) && top.includes(x.b));
+  return { top, said, clash: clash ? clash.t.text : null, vetoed: contested.map((e) => e.label) };
+}
+
+/** 比的是「哪幾項」，不比順序：同樣兩項只是排名對調，不算換了優點 */
+const sameTop = (a, b) => a.top.map((e) => e.tag).sort().join() === b.top.map((e) => e.tag).sort().join();
+/** 「換成「穩重踏實」」；一項都沒有兩家同斷時照實說 */
+const goodChange = (labels) => (labels.length ? `換成「${labels.join('」「')}」` : '沒有兩家同斷的');
+
+/** 「八字、占星兩家同斷，血型也這樣說」：看得到的字只點名是哪幾家（日主、太陽星座這些細節在推算過程）；血型是流行文化，不算一家 */
+function agreeWho(e) {
+  const main = e.systems.filter((s) => s !== '血型');
+  return `${main.join('、')}${agree(main.length)}${main.length < e.systems.length ? '，血型也這樣說' : ''}`;
+}
+
+/** 太陽星座：沒有出生時間、又剛好是換星座那天時，另一個星座和它的時間界線（主星座照 mainSunSign：取當天佔比較長的那一座） */
+function otherSun(natal) {
+  if (!natal || !natal.sun || natal.sun.certain) return null;
+  const [before, after] = natal.sun.options;
+  return mainSunSign(natal) === before ? { sign: after, when: `${natal.sun.switchLocal} 以後` } : { sign: before, when: `${natal.sun.switchLocal} 以前` };
+}
+
+/** 推算過程：每一家說了什麼、哪幾項兩家以上同斷、為什麼只看這幾家 */
+function strengthWhy({ top, said, vetoed }) {
+  const who = (src) => {
+    const [sys, ...rest] = src.split('：');
+    return rest.length ? `${sys}（${rest.join('：')}）` : src;
+  };
+  const each = said.map((x) => `${who(x.source)}：「${x.tags.map((t) => TAGS[t].label).join('」「')}」`);
+  const found = top.length ? `兩家以上同斷、最明顯的是「${top.map((e) => e.label).join('」「')}」` : vetoed.length ? '' : '沒有一項兩家以上同斷';
+  const veto = vetoed.length ? `${found ? '；' : ''}「${vetoed.join('」「')}」兩家以上同斷，但測驗說不像，不算` : '';
+  return `優點怎麼挑：${each.join('；')}。${found}${veto}。`
+    + '只看不受出生時辰影響的這幾家（上升星座、紫微命宮、八字十神會跟著時辰變，不算）；血型是流行文化，只算半家。';
+}
+
+/**
+ * 優點（剛認識的人、每個人的卡片共用）：兩家以上同斷的長處，連同出生時辰會不會改變它。
+ * @param {{gan:string, lateGan?:string|null, natal?:object|null, date:{y,m,d}, mayaCount?:string, bloodType?:string, quiz?:object|null}} x
+ *   lateGan：沒填出生時間時，晚上 11 點以後出生會換成的天干（quickLook 的 lateGan）；natal：拿太陽星座，換星座那天另一個也算一次；
+ *   quiz：這個人做過興趣與性格測驗的話，測驗說不像的不算（和綜合解讀一樣）
+ * @param {{other?:string}} o other：對方的代名詞
+ * @returns {{lines:string[], late:string[]|null, cusp:string|null, why:string}}
+ *   late：晚上 11 點以後出生時優點換成哪幾項（沒換是 null，quickText 寫進那一句）；cusp：換星座那天、優點會換時的註明
+ */
+export function strengthsOf({ gan, lateGan = null, natal = null, date, mayaCount = 'dreamspell', bloodType = '', quiz = null }, { other = '他' } = {}) {
+  const sun = mainSunSign(natal);
+  const base = { date, mayaCount, bloodType };
+  const main = pickStrengths(strengthSaid({ ...base, gan, sun }), quiz);
+  const late = lateGan ? pickStrengths(strengthSaid({ ...base, gan: lateGan, sun }), quiz) : null;
+  const alt = otherSun(natal);
+  const cusp = alt ? pickStrengths(strengthSaid({ ...base, gan, sun: alt.sign }), quiz) : null;
+  // 沒有一項過門檻：照實講是各家說法不一、還是測驗說不像，再給八字一家的看法當參考，不硬湊
+  const lines = main.top.length
+    ? main.top.map((e) => `「${e.label}」：${TRAIT_TEXT[e.tag].edge.replace(/你/g, other)}（${agreeWho(e)}）。`)
+    : [`${main.vetoed.length ? `兩家以上同斷的「${main.vetoed.join('」「')}」，${other}的測驗說不像，先不算` : '各家說法不一，沒有兩家同斷的長處'}；只看八字的話，${traitsOf(gan, other).good}`];
+  if (main.clash) lines.push(main.clash);
+  return {
+    lines,
+    late: late && !sameTop(late, main) ? late.top.map((e) => e.label) : null,
+    cusp: cusp && !sameTop(cusp, main) ? `換星座那天出生：${alt.when}出生的話是${SIGNS[alt.sign].name}，優點${goodChange(cusp.top.map((e) => e.label))}：問到出生時間再查一次。` : null,
+    why: strengthWhy(main),
+  };
+}
+
+/**
+ * 剛認識的人、每個人的卡片的白話：對方是哪一種人、幫得上哪些事、好記號、怎麼來往、怎麼說話（優點另外由 strengthsOf 給）。
+ * pron：看的那個人的代名詞（你／他／她）；other：對方的代名詞（剛認識的人不知道性別，叫「對方」）；
+ * name：對方的名字（卡片的標題用名字，剛認識的人沒有名字）；lateGood：晚上 11 點以後出生時優點換成哪幾項
+ * （strengthsOf 的 late，null＝優點不變：說話方式只看天干、一定跟著換，優點要四家重算才知道換不換）。
  * 適量就好那一類不給等級、只說照平常來往：講的是眼前這個人，標「適量就好」等於替他貼標籤（使用者 12/15 規格）
  */
-export function quickText(q, { pron = '你' } = {}) {
+export function quickText(q, { pron = '你', other = '對方', name = '', lateGood = null } = {}) {
   const P = pron;
   const enough = q.level === 'enough';
+  const t = traitsOf(q.gan, other);
+  const good = lateGood ? `，優點${goodChange(lateGood)}` : '';
   return {
-    title: `對方是「${say(ROLE_NAME, q.role, P)}」`,
+    title: `${name || '對方'}是「${say(ROLE_NAME, q.role, P)}」`,
     badge: enough ? null : LEVEL_TEXT[q.level],
     animal: `屬${q.animal}`,
     marks: [q.tianyi ? ['貴人生肖', 'good'] : null, q.he ? [`生肖${q.he}`, 'alt'] : null].filter(Boolean),
     domains: domainsOf(q.role),
-    tip: enough ? '照平常來往就好。' : say(QUICK_TIP, q.role, P),
-    late: q.late ? `晚上 11 點以後出生的話，是「${say(ROLE_NAME, q.late.role, P)}」：問到出生時間再查一次。` : null,
+    tip: enough ? '照平常來往就好。' : say(QUICK_TIP, q.role, P, other),
+    talk: t.talk,
+    late: q.late ? `晚上 11 點以後出生的話，${name || '對方'}是「${say(ROLE_NAME, q.late.role, P)}」，說話方式也換一型${good}：問到出生時間再查一次。`
+      : q.lateGan ? `晚上 11 點以後出生的話，說話方式換成像${ganCard(q.lateGan).image}的那一型${good}：問到出生時間再查一次。` : null,
   };
 }
 

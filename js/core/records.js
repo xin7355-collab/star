@@ -9,7 +9,7 @@ import { sanitizeCareer } from './career-sanitize.js';
 import { sanitizeHourWindow, sanitizeHourGuess, sanitizeLifeEvents } from './hour-windows.js';
 
 export const SCHEMA = 1;
-export const LIMITS = { people: 50, history: 300, name: 20, title: 60, summary: 400, detailBytes: 4000 };
+export const LIMITS = { people: 50, history: 300, name: 20, title: 60, summary: 400, detailBytes: 4000, note: 200 };
 export const HISTORY_TYPES = ['fortune', 'match', 'tarot', 'bazi', 'liunian', 'ziwei', 'maya', 'numerology', 'chenggu', 'name', 'reading', 'lottery', 'blood', 'career', 'fengshui', 'jiehuo', 'family', 'palm', 'people'];
 // 「我的」紀錄清單上的類別標籤。和類別清單放在一起：以前標籤表放在畫面檔、新增類別時沒跟著補，
 // 家人關係、掌紋、解惑等 9 種紀錄顯示成英文代號（family、palm…）。tests/records.test.js 檢查兩邊一一對應
@@ -58,6 +58,9 @@ const num = (v, min, max) => {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
   return Number.isFinite(n) && n >= min && n <= max ? n : null;
 };
+// 喜好筆記（每個人的卡片 #284）：使用者自己打的字，留換行、去掉其他控制字元，照字數（不是位元組）截在 200 字。
+// 用 Array.from 數字數：一個表情符號在 JavaScript 字串裡佔兩格，用 slice 截會切出半個、變成亂碼
+const note = (v) => (typeof v === 'string' ? Array.from(v.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim()).slice(0, LIMITS.note).join('').trim() : '');
 const isoTime = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(Date.parse(v)).toISOString() : null);
 
 /**
@@ -162,6 +165,11 @@ export function sanitizePerson(p) {
     ...(() => {
       const lifeEvents = sanitizeLifeEvents(p.lifeEvents);
       return lifeEvents.length ? { lifeEvents } : {};
+    })(),
+    // 喜好筆記：只存手機、備份檔會帶（分享圖卡不帶）；沒寫就不多存這一欄
+    ...(() => {
+      const text = note(p.note);
+      return text ? { note: text } : {};
     })(),
     raw,
     createdAt: isoTime(p.createdAt) || new Date().toISOString(),

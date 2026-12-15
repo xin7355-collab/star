@@ -35,7 +35,7 @@ const WEALTH = {
 const TONE_WORD = { good: '順', bad: '辛苦', mixed: '好壞參半', neutral: '平穩' };
 const NUM = ['', '一', '兩', '三', '四', '五', '六', '七', '八', '九'];
 /** 「三家同斷」：老師的講法。以前寫「3 個系統各自算」，使用者覺得像在講程式（2026-12-12） */
-const agree = (n) => `${NUM[n] || n}家同斷`;
+export const agree = (n) => `${NUM[n] || n}家同斷`;
 /** 「戊子大運」：signals 給的是「大運戊子」，老師習慣把干支放前面 */
 const yunName = (source) => (/^大運./.test(source) ? `${source.slice(2)}大運` : source);
 
@@ -134,6 +134,34 @@ export function synthClosing({ overall, hotBad = [], nextYun = null, birthYear =
 }
 
 /**
+ * 個性的共同點：兩家以上同斷（血型算半家）、測驗不反對的特質，照強弱排（測驗也說中的多算一分）。
+ * 綜合解讀和每個人的卡片（people-need.js 的 strengthsOf）共用：以前卡片的優點只看八字一家，
+ * 和規格「兩家以上一致的長處」不合，也可能和同一個人的綜合解讀講得不一樣。
+ * 方向相反的兩個特質（求穩／求變…）都過門檻時：有測驗就留測驗分數高的那一邊；沒有測驗兩邊都留，放在 tensions 交給呼叫的人照實講。
+ * @param {{system:string, source?:string, tags:string[]}[]} said 每一家說了哪些特質
+ * @param {object|null} quiz 興趣與性格測驗（sanitizeQuiz 過的）
+ * @returns {{traits:object[], accepted:object[], contested:object[], tensions:{t:object, a:object, b:object, pick:object|null}[]}}
+ *   traits：每個特質的票（含只有一家說的，綜合解讀列在「參考」）
+ */
+export function traitConsensus(said, quiz = null) {
+  const traits = tally(said).map((e) => ({ ...e, check: quiz ? verdictOf(e.tag, quiz) : null }));
+  const consensus = traits.filter((e) => e.weight >= 2);
+  const contested = consensus.filter((e) => e.check && e.check.verdict === 'miss');
+  let accepted = consensus.filter((e) => !contested.includes(e))
+    .sort(byStrength((e) => e.weight + (e.check && e.check.verdict === 'hit' ? 1 : 0)));
+  const tensions = [];
+  for (const t of TENSIONS) {
+    const a = accepted.find((e) => e.tag === t.a);
+    const b = accepted.find((e) => e.tag === t.b);
+    if (!a || !b) continue;
+    const pick = quiz && a.check.avg !== undefined && b.check.avg !== undefined && a.check.avg !== b.check.avg ? (a.check.avg > b.check.avg ? a : b) : null;
+    tensions.push({ t, a, b, pick });
+    if (pick) accepted = accepted.filter((e) => e !== (pick === a ? b : a));
+  }
+  return { traits, accepted, contested, tensions };
+}
+
+/**
  * @param reading buildReading 的結果（要有 said、signals）
  * @param {{quiz?:object|null, name?:string, year?:number, circular?:boolean, birthYear?:number|null}} o quiz：興趣與性格測驗（sanitizeQuiz 過的）；
  *   circular：出生時辰是用測驗推的（跟著時辰變的說法不算）；
@@ -146,22 +174,9 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   const sig = reading.signals || { year: [], career: [], loveStyle: [], loveFate: [], wealth: [], decade: [] };
   const systems = [...new Set(said.map((x) => x.system))];
 
-  // ── 1. 個性：好幾個系統一致、測驗不反對的才算
-  const traits = tally(said).map((e) => ({ ...e, check: quiz ? verdictOf(e.tag, quiz) : null }));
-  const consensus = traits.filter((e) => e.weight >= 2);
-  const contested = consensus.filter((e) => e.check && e.check.verdict === 'miss');
-  let accepted = consensus.filter((e) => !contested.includes(e))
-    .sort(byStrength((e) => e.weight + (e.check && e.check.verdict === 'hit' ? 1 : 0)));
-  const conflicts = [];
-  for (const t of TENSIONS) {
-    const a = accepted.find((e) => e.tag === t.a);
-    const b = accepted.find((e) => e.tag === t.b);
-    if (!a || !b) continue;
-    // 測驗分數高的那一邊為主；沒有測驗就比系統數，一樣多時兩邊都留著、只照實講
-    const pick = quiz && a.check.avg !== undefined && b.check.avg !== undefined && a.check.avg !== b.check.avg ? (a.check.avg > b.check.avg ? a : b) : null;
-    conflicts.push(`${t.text}（「${a.label}」：${a.systems.join('、')}；「${b.label}」：${b.systems.join('、')}）${pick ? `測驗比較偏「${pick.label}」，以它為主。` : '哪一邊比較像你，以你自己的經驗為準。'}`);
-    if (pick) accepted = accepted.filter((e) => e !== (pick === a ? b : a));
-  }
+  // ── 1. 個性：好幾個系統一致、測驗不反對的才算（每個人的卡片挑優點也用這一套）
+  const { traits, accepted, contested, tensions } = traitConsensus(said, quiz);
+  const conflicts = tensions.map(({ t, a, b, pick }) => `${t.text}（「${a.label}」：${a.systems.join('、')}；「${b.label}」：${b.systems.join('、')}）${pick ? `測驗比較偏「${pick.label}」，以它為主。` : '哪一邊比較像你，以你自己的經驗為準。'}`);
   for (const e of contested) {
     conflicts.push(`命盤說你「${e.label}」（${e.systems.join('、')}），${checkText(e.check)}：這一面還沒發揮出來，或被環境收起來了；以你自己的感覺為準，不用硬套。`);
   }

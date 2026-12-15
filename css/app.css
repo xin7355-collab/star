@@ -634,11 +634,18 @@ details.more.first { margin-top: 0; border-top: 0; padding-top: 0; }
 .person-switch { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .person-switch select { flex: 1; }
 ul.people { list-style: none; padding: 0; margin: 4px 0; }
-ul.people li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--divider); flex-wrap: wrap; }
-ul.people li.active .people-main b { color: var(--gold); }
+/* 只管名單那一層：每個人的卡片（.pcard）展開在列裡，卡片裡的清單不能吃到名單列的排版 */
+ul.people > li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--divider); flex-wrap: wrap; }
+ul.people > li.active .people-main b { color: var(--gold); }
 .people-main { min-width: 0; flex: 1 1 60%; }
 .people-main .badge { margin-left: 6px; }
-.people-actions { display: flex; gap: 4px; align-items: center; }
+.people-actions { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+/* 每個人的卡片（#284）：在名單那一列底下展開，佔滿一整排 */
+.pcard { flex: 1 1 100%; min-width: 0; margin: 2px 0 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg2); overflow-wrap: anywhere; }
+.pcard-sec + .pcard-sec { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--divider); }
+.pcard h3 { margin: 0 0 4px; font-size: 16px; }
+.pcard p { margin: 4px 0 0; }
+.pcard-note-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
 ul.history { list-style: none; padding: 0; margin: 4px 0; }
 ul.history li { border-bottom: 1px solid var(--divider); padding: 4px 0; }
 ul.history summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }

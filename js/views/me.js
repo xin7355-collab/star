@@ -122,9 +122,11 @@ export function mountMe(root, ctx) {
         if (!/^\p{Script=Han}{2,6}$/u.test(v)) return ctx.toast(`「${v}」請輸入 2～6 個中文字，或按「移除」`);
         altNames.push({ kind: row.kind, name: v });
       }
+      // 先帶上原本的資料再蓋表單的欄位：名單整筆覆蓋儲存，不帶的話掌紋結果這類別處存的欄位會被洗掉。
+      // 用存檔這一刻名單上的那一筆，不用打開表單時的：表單開著時在卡片寫的喜好筆記，才不會被蓋回舊的
+      const latest = person ? ctx.getPeople().find((x) => x.id === person.id) || person : null;
       const saved = ctx.savePerson(
-        // 先帶上原本的資料再蓋表單的欄位：名單整筆覆蓋儲存，不帶的話掌紋結果這類別處存的欄位會被洗掉
-        { ...(person || {}), id: person ? person.id : newId('p'), name: form.getName() || '未命名', gender: form.getGender(), self: isSelf, relation: relationSel ? relationSel.value : '', fullName, altNames, bloodType: bloodSel.value, birthOrder: Number(orderSel.value), raw: form.toRaw(), createdAt: person?.createdAt },
+        { ...(latest || {}), id: person ? person.id : newId('p'), name: form.getName() || '未命名', gender: form.getGender(), self: isSelf, relation: relationSel ? relationSel.value : '', fullName, altNames, bloodType: bloodSel.value, birthOrder: Number(orderSel.value), raw: form.toRaw(), createdAt: person?.createdAt },
         // 只有第一次輸入、或編輯正在查看的人時才切換；新增家人不搶走「我」的位置（今日、時運預設看自己）
         { activate: first || (person && person.id === ctx.getActive()?.id) },
       );
@@ -291,35 +293,73 @@ export function mountMe(root, ctx) {
       'section',
       { class: 'card', id: 'me-people' },
       h('h2', { text: `名單（${people.length}）` }),
-      h(
-        'ul',
-        { class: 'people' },
-        people.map((p) =>
-          h(
-            'li',
-            { class: p.id === active?.id ? 'active' : '' },
-            h('div', { class: 'people-main' }, h('b', { text: p.name }), p.self ? h('span', { class: 'badge', text: '我' }) : null, p.relation ? h('span', { class: 'badge', text: relationLabel(p.relation, p.gender) }) : null, p.gender ? h('span', { class: 'badge alt', text: p.gender }) : null, p.birthOrder ? h('span', { class: 'badge', text: `多胞胎第 ${p.birthOrder}` }) : null,
-              // 推測的時辰（時辰不確定工具採用的）：名單上也標出來，免得忘了不是真的出生時間
-              p.hourGuess && !p.raw.knowTime ? h('span', { class: 'badge alt', text: `時辰推測：${HOUR_SLOTS.find((x) => x.id === p.hourGuess.slot).name}時` }) : null, h('div', { class: 'muted small', text: `${p.fullName ? `本名 ${p.fullName}・` : ''}${(p.altNames || []).map((a) => `${a.kind} ${a.name}・`).join('')}${p.bloodType ? `${p.bloodType} 型・` : ''}${describeRaw(p.raw)}` })),
-            h(
-              'div',
-              { class: 'people-actions' },
-              p.id === active?.id ? h('span', { class: 'muted small', text: '查看中' }) : h('button', { type: 'button', class: 'link', text: '查看', onclick: () => ctx.setActive(p.id) }),
-              h('button', { type: 'button', class: 'link', text: '編輯', onclick: () => { editing = { id: p.id }; render(); window.scrollTo(0, 0); } }),
-              h('button', {
-                type: 'button',
-                class: 'link danger',
-                text: '刪除',
-                onclick: () => {
-                  if (window.confirm(`確定要從這支手機刪除「${p.name}」？`)) ctx.deletePerson(p.id);
-                },
-              }),
-            ),
-          ),
-        ),
-      ),
+      h('ul', { class: 'people' }, people.map((p) => personRow(p, active))),
       h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: '＋ 新增家人朋友', onclick: () => { editing = {}; render(); window.scrollTo(0, 0); } })),
     );
+  }
+
+  function personRow(p, active) {
+    // 每個人的卡片（#284）：「我」以外的人都有一張，講這個人對你是哪一種人
+    const label = `${p.gender === '女' ? '她' : '他'}的卡片`;
+    const cardBtn = p.self ? null : h('button', { type: 'button', class: 'link', 'aria-expanded': 'false', dataset: { cardLabel: label }, text: label });
+    const li = h(
+      'li',
+      { class: p.id === active?.id ? 'active' : '' },
+      h('div', { class: 'people-main' }, h('b', { text: p.name }), p.self ? h('span', { class: 'badge', text: '我' }) : null, p.relation ? h('span', { class: 'badge', text: relationLabel(p.relation, p.gender) }) : null, p.gender ? h('span', { class: 'badge alt', text: p.gender }) : null, p.birthOrder ? h('span', { class: 'badge', text: `多胞胎第 ${p.birthOrder}` }) : null,
+        // 推測的時辰（時辰不確定工具採用的）：名單上也標出來，免得忘了不是真的出生時間
+        p.hourGuess && !p.raw.knowTime ? h('span', { class: 'badge alt', text: `時辰推測：${HOUR_SLOTS.find((x) => x.id === p.hourGuess.slot).name}時` }) : null, h('div', { class: 'muted small', text: `${p.fullName ? `本名 ${p.fullName}・` : ''}${(p.altNames || []).map((a) => `${a.kind} ${a.name}・`).join('')}${p.bloodType ? `${p.bloodType} 型・` : ''}${describeRaw(p.raw)}` })),
+      h(
+        'div',
+        { class: 'people-actions' },
+        cardBtn,
+        p.id === active?.id ? h('span', { class: 'muted small', text: '查看中' }) : h('button', { type: 'button', class: 'link', text: '查看', onclick: () => ctx.setActive(p.id) }),
+        h('button', { type: 'button', class: 'link', text: '編輯', onclick: () => { editing = { id: p.id }; render(); window.scrollTo(0, 0); } }),
+        h('button', {
+          type: 'button',
+          class: 'link danger',
+          text: '刪除',
+          onclick: () => {
+            if (window.confirm(`確定要從這支手機刪除「${p.name}」？`)) ctx.deletePerson(p.id);
+          },
+        }),
+      ),
+    );
+    if (cardBtn) {
+      cardBtn.addEventListener('click', () => (cardId === p.id ? closeCard(li, cardBtn) : openCard(li, p, cardBtn)));
+      // 整頁重畫（存檔、切換查看的人）後，原本開著的卡片照樣開著
+      if (cardId === p.id) openCard(li, p, cardBtn);
+    }
+    return li;
+  }
+
+  // ── 每個人的卡片：一次只開一張（50 人的名單全打開太長，也不用同時算好幾張）。
+  // 在原地打開、收起，不整頁重畫：整頁重畫會把開著的編輯表單打到一半的字清掉
+  let cardId = null;
+  let cardMod = null;
+  function shut() {
+    root.querySelectorAll('.pcard').forEach((x) => x.remove());
+    root.querySelectorAll('[data-card-label]').forEach((b) => { b.textContent = b.dataset.cardLabel; b.setAttribute('aria-expanded', 'false'); });
+    cardId = null;
+  }
+  function closeCard(li, btn) {
+    shut();
+    // 卡片很長：收起後把這一列捲回眼前，焦點回到按鈕，不會停在名單底下不知道在哪
+    li.scrollIntoView({ block: 'nearest' });
+    btn.focus({ preventScroll: true });
+  }
+  function openCard(li, p, btn) {
+    shut();
+    cardId = p.id;
+    btn.textContent = '收起卡片';
+    btn.setAttribute('aria-expanded', 'true');
+    const box = h('div', { class: 'pcard', role: 'region', 'aria-label': `${p.name}的卡片` });
+    li.append(box);
+    const draw = (m) => m.drawPersonCard(box, p, ctx, { onClose: () => closeCard(li, btn) });
+    const fail = (err) => {
+      const text = failureText(err, '卡片這次沒有算出來：收起再打開一次；一直不行，把 App 從多工畫面往上滑掉再打開。', { net: STALE_TEXT.fetch });
+      if (text && box.isConnected) fill(box, h('p', { class: 'warn', text }));
+    };
+    (cardMod ? Promise.resolve().then(() => draw(cardMod)) : import('./person-card.js').then((m) => { cardMod = m; return draw(m); })).catch(fail);
   }
 
   // ── 紀錄

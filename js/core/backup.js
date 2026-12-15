@@ -333,7 +333,8 @@ function oneSelf(people) {
 /**
  * 匯入後會變成什麼樣子（還沒寫進手機）：畫面先拿來顯示「會新增幾人、幾人原本就有」，使用者按了才寫。
  * merge（合併，保留手機上的）：
- *   - 同一個人（同代號，或出生資料、性別、名字都一樣）以手機上的為準，紀錄改掛到手機上的那個人
+ *   - 同一個人（同代號，或出生資料、性別、名字都一樣）以手機上的為準，紀錄改掛到手機上的那個人；
+ *     手機上沒寫喜好筆記、備份檔有寫的，筆記補上
  *   - 名單滿了（50 人）就不加，列出沒加進來的名字
  *   - 手機上的紀錄一筆都不丟；備份檔的紀錄從新的開始補，補到 300 筆為止
  *   - 設定：手機上還沒有任何名單和紀錄（新手機）時用備份檔的，否則保留手機上的
@@ -373,6 +374,14 @@ export function planImport(current, incoming, mode) {
     if (local) {
       idMap.set(p.id, local.id);
       same.push(p.name);
+      // 喜好筆記（#284）：手機上的這個人還沒寫、備份檔有寫，就補上。換手機時常先手動加了媽媽再匯入，
+      // 以手機上的為準的話，備份檔裡寫給媽媽的筆記就默默不見了。手機上寫過的照舊以手機為準
+      if (!local.note && p.note) {
+        const filled = { ...local, note: p.note };
+        people[people.indexOf(local)] = filled;
+        byId.set(filled.id, filled);
+        byKey.set(personKey(filled), filled);
+      }
       continue;
     }
     if (people.length >= LIMITS.people) {
