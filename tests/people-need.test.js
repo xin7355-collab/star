@@ -99,16 +99,18 @@ test('看別人的頁面：最上面一行講「你是她的哪一種人」，�
   const look = (youDm) => peopleMaster(bazi, ys, { name: '媽媽', pron: '她', year: TODAY.y, youDm });
   const base = look(null);
   assert.equal(base.lead, null); // 名單上沒有「我」：不寫
-  assert.equal(base.closing, '她最需要的那種人，遇到了就幫她牽線。');
+  // 看六十歲以上的人：叮嚀寫「介紹給她認識」，不寫上班族的「牽線」（12/15 修小孩和爸媽的講法）
+  assert.equal(base.closing, '她最需要的那種人，遇到了就介紹給她認識。');
   // 怎麼做對你說（六十歲以上的講法）；兩類接下來都沒走到時，「到哪一年」只在第一點講一次
   assert.equal(base.points[0].so, '到 2055（93 歲）這種人不會再多來，身邊的要顧好；幫她訂好作息，提醒她回診。');
   assert.equal(base.points[1].so, '有好機會、好消息時，先想到她。');
+  // 五種人的名字照她的年紀（六十歲以上那一套）：以前寫「你是她的「跟她並肩打拚的人」：照平常來往就好」
   const cases = {
-    土: ['你正是她最需要的「給她目標、管得住她的人」。', '常聯絡、常見面：有你在她身邊，她的路走得更穩。'],
-    火: ['你是她也需要的「帶資源和機會給她的人」。', '常聯絡、常見面：有你在她身邊，她的路走得更穩。'],
-    木: ['你是她的「她帶的人、聽她說話的人」。', '多聽她說，幫她把本事和想法傳出去。'],
-    水: ['你是她的「跟她並肩打拚的人」：照平常來往就好。', '她最需要的那種人，遇到了就幫她牽線。'],
-    金: ['你是她的「照顧她、指點她的人」：照平常來往就好。', '她最需要的那種人，遇到了就幫她牽線。'],
+    土: ['你正是她最需要的「督促她、管得住她的人」。', '多陪她、常問候她：有你在她身邊，她的路走得更穩。'],
+    火: ['你是她也需要的「帶資源和機會給她的人」。', '多陪她、常問候她：有你在她身邊，她的路走得更穩。'],
+    木: ['你是她的「聽她說話、跟她學的人」。', '多聽她說，幫她把經驗傳下去。'],
+    水: ['你是她的「陪她作伴的人」：照平常相處就好。', '她最需要的那種人，遇到了就介紹給她認識。'],
+    金: ['你是她的「照顧她、扶持她的人」：照平常相處就好。', '她最需要的那種人，遇到了就介紹給她認識。'],
   };
   for (const [wx, [lead, closing]] of Object.entries(cases)) {
     const m = look(wx);
@@ -148,7 +150,7 @@ test('五種人卡片：名字照規格、依重要度排、每一類幫得上�
   assert.equal(cards[0].helps, '工作（牽線、介紹客戶）；錢（介紹生意、指點門路）');
   assert.equal(cards[0].find, '多跑客戶、多接案子：見的人越多，機會越多。');
   // 看家人：卡片裡用代名詞（名字放標題）
-  assert.equal(roleCards(lv, { name: '媽媽', pron: '她', life: 'old' })[3].title, '照顧她、指點她的人');
+  assert.equal(roleCards(lv, { name: '媽媽', pron: '她', life: 'old' })[3].title, '照顧她、扶持她的人');
   // 12/15 使用者截圖：以前只列領域，朋友和晚輩都是「工作、錢、感情家庭」、五類有四類寫「工作」，看不出差別。
   // 現在每個領域寫這一類具體做什麼：五行兩兩不同，同一個做法也不會出現在兩類
   const lines = Object.fromEntries(PEOPLE_ROLES.map((r) => [r, helpLine(r)]));
@@ -163,7 +165,7 @@ test('五種人卡片：名字照規格、依重要度排、每一類幫得上�
     const helps = PEOPLE_ROLES.flatMap((r) => helpsOf(r, life).map((x) => x.help));
     assert.equal(new Set(helps).size, helps.length, `${life}：同一個做法出現在兩類：${helps.join('／')}`);
   }
-  for (const r of PEOPLE_ROLES) assert.ok(ROLE_NAME[r]('你').endsWith('的人'), r);
+  for (const life of ['work', 'old', 'young']) for (const r of PEOPLE_ROLES) assert.ok(say(ROLE_NAME[r], life, '你').endsWith('的人'), `${life} ${r}`);
   // 看六十歲以上的人（五種人卡每一類都列「幫得上」）：不叫爸媽介紹客戶、介紹生意；沒寫老年講法的照舊
   assert.equal(roleCards(lv, { name: '媽媽', pron: '她', life: 'old' })[0].helps, '工作（牽線、介紹人脈）；錢（指點門路、通報好消息）');
   assert.equal(helpLine('食傷', 'old'), '工作（把事做出來、做出口碑）；錢（幫忙打理、跑腿辦事）；感情家庭（聽心事、陪散心）');
@@ -250,12 +252,14 @@ test('卡關時先找誰：王小明工作和錢找帶資源的人、感情家�
   // 畫面寫「先找帶資源和機會給你的人：牽線、介紹客戶」（五種人卡的名字＋help）：help 不能重講名字裡的字
   // （以前「帶案子的人：帶案子、帶客戶」）；也不用短說法，身體那一項才不會變成「先找給目標的主管：提醒回診」
   const grams = (t) => new Set([...t.replace(/、/g, '')].slice(1).map((c, i) => t.replace(/、/g, '')[i] + c));
+  // 名字照年紀換（12/15）：上班年紀的 help 對上班年紀的名字，六十歲以上的（有 old 用 old，沒有用 help）對六十歲以上的名字
   for (const d of PEOPLE_DOMAINS) {
     for (const r of d.roles) {
-      for (const help of [r.help, r.old].filter(Boolean)) {
+      for (const [life, help] of [['work', r.help], ['old', r.old || r.help]]) {
         for (const P of ['你', '她', '小明']) {
-          const hit = [...grams(help)].filter((g) => grams(ROLE_NAME[r.role](P)).has(g));
-          assert.deepEqual(hit, [], `${d.label}・${r.role}・${P}：${help}／${ROLE_NAME[r.role](P)}`);
+          const name = say(ROLE_NAME[r.role], life, P);
+          const hit = [...grams(help)].filter((g) => grams(name).has(g));
+          assert.deepEqual(hit, [], `${d.label}・${r.role}・${life}・${P}：${help}／${name}`);
         }
       }
     }
@@ -424,12 +428,12 @@ test('剛認識的人（#288）：只輸入生日，看對方是哪一種人；�
   assert.equal(card.title, '小美是「帶資源和機會給你的人」');
   assert.match(card.late, /^晚上 11 點以後出生的話，小美是「給你目標、管得住你的人」/);
   assert.deepEqual(card.talk, ['找安靜的時候慢慢聊，她才講心裡話。', '肯定她的用心和專業，她會記在心裡。']);
-  // 虛構的阿姨 1979/6/2 庚金：印，對王小明適量就好 → 不給等級、只說照平常來往（講的是眼前這個人，不貼標籤）；
+  // 虛構的阿姨 1979/6/2 庚金：印，對王小明適量就好 → 不給等級、只說照平常相處（講的是眼前這個人，不貼標籤）；
   // 屬羊是王小明的貴人生肖，也和屬馬六合：好記號照樣標
   const a = quickText(quickLook(me, lv, pOf(day(1979, 6, 2))));
   assert.equal(a.title, '對方是「照顧你、指點你的人」');
   assert.equal(a.badge, null);
-  assert.equal(a.tip, '照平常來往就好。');
+  assert.equal(a.tip, '照平常相處就好。');
   assert.deepEqual(a.marks, [['貴人生肖', 'good'], ['生肖六合', 'alt']]);
   assert.equal(a.animal, '屬羊');
   // 看媽媽的頁：代名詞換成她

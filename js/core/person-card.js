@@ -9,8 +9,8 @@
 import { roleOf } from './master-texts.js';
 import { yearGanZhi, liChunYear, taiSui } from './bazi.js';
 import { solarToLunar, lunarToSolar, lunarMonthDays, SHENGXIAO, ZHI } from './calendar.js';
-import { needLevels } from './people-need.js';
-import { ROLE_NAME, LEVEL_TEXT, GIVE_TIP, say } from './people-texts.js';
+import { needLevels, roleName } from './people-need.js';
+import { LEVEL_TEXT, GIVE_TIP, say } from './people-texts.js';
 import { yearAge } from './age.js';
 
 /** 反過來：我對他是哪一類（我的五行對他的日主）、他多需要這一類（照他的喜用） */
@@ -20,21 +20,24 @@ export function backOf(me, other, ys) {
 }
 
 /**
- * 反過來那一段的白話。適量就好那一類不標等級、只說照平常來往（和「他是你的哪一種人」同一個規矩：不貼標籤）。
+ * 反過來那一段的白話。適量就好那一類不標等級、只說照平常相處（和「他是你的哪一種人」同一個規矩：不貼標籤；
+ * 「來往」對家人不自然，12/15 看媽媽的卡片）。
+ * 名字和叮嚀照「他」的年紀（life：people-need.js 的 lifeOf）：看孩子是「照顧他、教他的人」，看媽媽是「陪她作伴的人」，
+ * 以前一律是上班年紀的「跟她並肩打拚的人」
  * @param {{role:string, level:string}} b backOf 的結果
- * @param {{name:string, other?:string}} o name：他的名字；other：他的代名詞
+ * @param {{name:string, other?:string, life?:'work'|'old'|'young'}} o name：他的名字；other：他的代名詞；life：他的年紀
  */
-export function backText(b, { name, other = '他' }) {
-  const give = say(GIVE_TIP, b.role, other);
+export function backText(b, { name, other = '他', life = 'work' }) {
+  const give = say(GIVE_TIP, b.role, other, life);
   const lead = { need: `${name}最需要的就是這種人：`, also: `${name}也需要這種人：`, normal: '' };
   return {
-    title: `你是${name}的「${say(ROLE_NAME, b.role, other)}」`,
+    title: `你是${name}的「${roleName(b.role, other, life)}」`,
     badge: b.level === 'enough' ? null : LEVEL_TEXT[b.level],
-    tip: b.level === 'enough' ? '照平常來往就好。' : `${lead[b.level]}${give}`,
+    tip: b.level === 'enough' ? '照平常相處就好。' : `${lead[b.level]}${give}`,
   };
 }
 
-// 註明用的分組：最需要、也需要分開講；平常和適量就好合成一組（都是「照平常來往」，也不在註明裡替人貼「適量就好」）
+// 註明用的分組：最需要、也需要分開講；平常和適量就好合成一組（都是「照平常相處」，也不在註明裡替人貼「適量就好」）
 const GROUP = { need: 'need', also: 'also', normal: 'plain', enough: 'plain' };
 /** 反過來那一段在一張盤上的結果代碼（沒填他的出生時間時，十二個時辰各排一張，用這個比一不一樣） */
 export const backKey = (b) => `${b.role}|${GROUP[b.level]}`;
@@ -42,17 +45,18 @@ export const backKey = (b) => `${b.role}|${GROUP[b.level]}`;
 /**
  * 沒填他的出生時間（或時辰是推測的）時，反過來那一段穩不穩：看得到的一行註明（使用者 12/15 規格「會因時辰改變的地方要註明」）。
  * 寫法和「我需要的人」的 shareNote 同一套：word 是 birth-variants 的 shareWord，一整組加起來不會超過十成。
- * @param {{same:{all?:boolean, none?:boolean, word?:string}, others:{key:string, word:string}[], name:string, other?:string, guess?:boolean, window?:boolean}} o
- *   same：和畫面上同一個結果的比例；none：沒有一個時辰排出畫面上的結果（沒時辰時畫面照三柱看，四柱全部換掉也是有的）
+ * @param {{same:{all?:boolean, none?:boolean, word?:string}, others:{key:string, word:string}[], name:string, other?:string, life?:'work'|'old'|'young', guess?:boolean, window?:boolean}} o
+ *   same：和畫面上同一個結果的比例；none：沒有一個時辰排出畫面上的結果（沒時辰時畫面照三柱看，四柱全部換掉也是有的）；
+ *   life：他的年紀（名字和 backText 同一套）
  */
-export function backNote({ same, others = [], name, other = '他', guess = false, window = false }) {
+export function backNote({ same, others = [], name, other = '他', life = 'work', guess = false, window = false }) {
   const head = guess ? `${name}的時辰是推測的：` : `沒填${name}的出生時間：`;
   const scan = `${window ? '記得的時段裡' : '十二個'}時辰逐一排過`;
   if (same.all || !others.length) return `${head}${scan}，結果都一樣。`;
   const list = others.map((o) => {
     const [role, g] = o.key.split('|');
     const who = g === 'need' ? `${other}最需要的` : g === 'also' ? `${other}也需要的` : '';
-    return `${who}「${say(ROLE_NAME, role, other)}」（${o.word}）`;
+    return `${who}「${roleName(role, other, life)}」（${o.word}）`;
   }).join('、');
   if (same.none) return `${head}上面照${guess ? '推測的時辰' : '年、月、日三柱'}看；${scan}，你是${list}。補上出生時間才準。`;
   return `${head}${scan}，${same.word}的出生時間一樣；其他時辰你是${list}。`;

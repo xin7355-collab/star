@@ -7,13 +7,14 @@
 // ・名單上誰是哪一種：對方的日主五行對我是哪一類（他的日主生我＝印…）。只加好的記號：天乙貴人生肖（日干、年干都查，
 //   和貴人專題同一張表）、生肖六合／半合／拱合。不給人貼負面標籤：適量就好的那幾類只講類別、不列名字（使用者 12/15 規格）。
 // ・人生階段看大運天干的十神（和八字卡「接下來十年的主題」同一個取法），大運歲數照傳統標虛歲。
-// ・五種人對生活領域、卡關先找誰是 App 整理的對照（PEOPLE_DOMAINS），畫面要標明；老師卡只講命理依據。
+// ・五種人對生活領域、卡關先找誰是 App 整理的對照（people-texts.js 的 domainsFor：孩子另一張），畫面要標明；老師卡只講命理依據。
+// ・講法照被看的那個人的年紀（lifeOf：未滿 18 歲、上班年紀、六十歲以上三段）：五種人的名字、盲點、叮嚀都跟著換。
 // ・弱點要誰補（#285）：命盤裡太多（又是忌神）、太少（又是喜用）的那一類就是盲點；盲點的白話、要找哪種個性是 App 整理，
 //   名單上誰補得到看對方的優點（strengthsOf，四家兩家以上同斷）和對方是哪一類（matchPerson）。
 // ・老師卡講這個人自己的事（12/15 使用者：「我怎麼覺得你每個人講的都差不多」）：判斷照舊，三行結論改講他的盲點、
 //   命盤裡這一類多還是少、哪一段大運遇得到；看別人的頁面「怎麼做」對看的人說（你能替他做什麼），名字只在斷語出現一次。
 
-import { roleOf, ROLE_TOO_MUCH } from './master-texts.js';
+import { roleOf, tooMuchOf } from './master-texts.js';
 import { TIANYI, GAN_WX, branchRelations } from './bazi.js';
 import { ZHI, SHENGXIAO } from './calendar.js';
 import { SHISHEN_GROUPS, DAYMASTER, LIFEPATH_DETAIL, SEAL_TAGS, SIGN_DETAIL, TAGS } from './reading-texts.js';
@@ -26,8 +27,8 @@ import { mayaKin } from './maya-kin.js';
 import { BLOOD } from './blood.js';
 import { yearAge, spanAge } from './age.js';
 import {
-  ROLE_PEOPLE, ROLE_NAME, ROLE_BRIEF, ROLE_GIVE, ENOUGH_PEOPLE, NEED_CLOSING, PEOPLE_DOMAINS, STAGE_TEXT, QUICK_TIP, LEVEL_TEXT, GAN_CARD, say, lifeAt,
-  WEAK_MUCH, WEAK_LACK, WEAK_WANT, WEAK_DAYUN, FIX_GIVE, COUNT_SAID, ENOUGH_MANY, HELP_OTHER, OTHER_CLOSING, YOU_CLOSING, YOU_LINE, GIVE_TIP,
+  ROLE_PEOPLE, ROLE_NAME, ROLE_BRIEF, ROLE_GIVE, ENOUGH_PEOPLE, NEED_CLOSING, STAGE_TEXT, QUICK_TIP, LEVEL_TEXT, GAN_CARD, say, lifeAt, domainsFor, starOf, whoOf,
+  WEAK_MUCH, WEAK_LACK, WEAK_WANT, WEAK_DAYUN, FIX_GIVE, COUNT_SAID, HELP_OTHER, OTHER_CLOSING, YOU_CLOSING, YOU_LINE, GIVE_TIP,
 } from './people-texts.js';
 
 /** 五種人的固定順序（重要度一樣時照這個排） */
@@ -37,8 +38,14 @@ const HE = ['六合', '半合', '拱合'];
 const WX5 = ['木', '火', '土', '金', '水'];
 const groupOf = (ss) => Object.keys(SHISHEN_GROUPS).find((g) => SHISHEN_GROUPS[g].members.includes(ss));
 
-/** 六十歲以上不叫人跑客戶、跟主管要目標（people-texts.js 的 lifeAt：和貴人專題、綜合解讀同一條線） */
+/**
+ * 這個人今年是哪一段年紀（people-texts.js 的 lifeAt：未滿 18 歲 young、六十歲以上 old，其他 work；和貴人專題、綜合解讀同一條線）：
+ * 看孩子不叫他跑客戶、帶新人，看爸媽不叫他跟主管要目標
+ */
 export const lifeOf = (bazi, year) => lifeAt(bazi.birthYear, year);
+
+/** 五種人的名字（ROLE_NAME 照被看的那個人的年紀）：P 是他的代名詞 */
+export const roleName = (role, P, life = 'work') => say(ROLE_NAME[role], life, P);
 
 /** 一個人的八字裡，比對時要用的欄位（生肖用民俗的農曆年，和家人關係、太歲同一個） */
 export function personOf(bazi) {
@@ -208,7 +215,8 @@ export function strengthsOf({ gan, lateGan = null, natal = null, date, mayaCount
  * pron：看的那個人的代名詞（你／他／她）；other：對方的代名詞（剛認識的人不知道性別，叫「對方」）；
  * name：對方的名字（卡片的標題用名字，剛認識的人沒有名字）；lateGood：晚上 11 點以後出生時優點換成哪幾項
  * （strengthsOf 的 late，null＝優點不變：說話方式只看天干、一定跟著換，優點要四家重算才知道換不換）。
- * 適量就好那一類不給等級、只說照平常來往：講的是眼前這個人，標「適量就好」等於替他貼標籤（使用者 12/15 規格）
+ * 適量就好那一類不給等級、只說照平常相處：講的是眼前這個人，標「適量就好」等於替他貼標籤（使用者 12/15 規格）。
+ * life 是 pron 那個人的年紀（「我需要的人」是這一頁的人，每個人的卡片是「我」）：名字、幫得上都照他的年紀講
  */
 export function quickText(q, { pron = '你', other = '對方', name = '', lateGood = null, life = 'work' } = {}) {
   const P = pron;
@@ -216,14 +224,15 @@ export function quickText(q, { pron = '你', other = '對方', name = '', lateGo
   const t = traitsOf(q.gan, other);
   const good = lateGood ? `，優點${goodChange(lateGood)}` : '';
   return {
-    title: `${name || '對方'}是「${say(ROLE_NAME, q.role, P)}」`,
+    title: `${name || '對方'}是「${roleName(q.role, P, life)}」`,
     badge: enough ? null : LEVEL_TEXT[q.level],
     animal: `屬${q.animal}`,
     marks: [q.tianyi ? ['貴人生肖', 'good'] : null, q.he ? [`生肖${q.he}`, 'alt'] : null].filter(Boolean),
     helps: helpLine(q.role, life),
-    tip: enough ? '照平常來往就好。' : say(QUICK_TIP, q.role, P, other),
+    // 「來往」對家人不自然（12/15 看媽媽的頁面），一律寫相處
+    tip: enough ? '照平常相處就好。' : say(QUICK_TIP, q.role, P, other),
     talk: t.talk,
-    late: q.late ? `晚上 11 點以後出生的話，${name || '對方'}是「${say(ROLE_NAME, q.late.role, P)}」，說話方式也換一型${good}：問到出生時間再查一次。`
+    late: q.late ? `晚上 11 點以後出生的話，${name || '對方'}是「${roleName(q.late.role, P, life)}」，說話方式也換一型${good}：問到出生時間再查一次。`
       : q.lateGan ? `晚上 11 點以後出生的話，說話方式換成像${ganCard(q.lateGan).image}的那一型${good}：問到出生時間再查一次。` : null,
   };
 }
@@ -266,21 +275,25 @@ export function stageText(st, levels, { name = '你', life = 'work' } = {}) {
   return `${ROLE_BRIEF[st.role][life]}緣分多，${say(STAGE_TEXT, st.level, name, ROLE_BRIEF[need][life], st.role, life)}`;
 }
 
-/** 卡關時先找誰：這個領域相關的幾類裡，對這個人最重要的那一類（一樣重要時照領域裡的順序） */
+/**
+ * 卡關時先找誰：這個領域相關的幾類裡，對這個人最重要的那一類（一樣重要時照領域裡的順序）。
+ * 領域照年紀（domainsFor）：孩子沒有「工作」「錢」；不認得的領域（例如看大人時記住的「錢」）換成第一項
+ */
 export function stuckPick(domainId, levels, life = 'work') {
-  const d = PEOPLE_DOMAINS.find((x) => x.id === domainId) || PEOPLE_DOMAINS[0];
+  const ds = domainsFor(life);
+  const d = ds.find((x) => x.id === domainId) || ds[0];
   const best = [...d.roles].sort((a, b) => RANK[levels[a.role]] - RANK[levels[b.role]])[0];
   return { domain: d, role: best.role, level: levels[best.role], help: helpText(best, life) };
 }
 
-/** 六十歲以上有自己的講法就用（不叫爸媽「介紹客戶」），沒有就兩種年紀通用 */
+/** 六十歲以上有自己的講法就用（不叫爸媽「介紹客戶」），沒有就和上班年紀通用；孩子的領域另外一張（YOUNG_DOMAINS） */
 const helpText = (x, life) => (life === 'old' && x.old) || x.help;
 
 /**
- * 這一類人在哪些生活領域、具體做什麼（App 整理，和卡關找誰同一張 PEOPLE_DOMAINS）。
+ * 這一類人在哪些生活領域、具體做什麼（App 整理，和卡關找誰同一張 domainsFor）。
  * 以前只列領域名稱，朋友和晚輩都是「工作、錢、感情家庭」、五類有四類寫「工作」，看不出差別（12/15 使用者截圖）
  */
-export const helpsOf = (role, life = 'work') => PEOPLE_DOMAINS.flatMap((d) => d.roles.filter((x) => x.role === role).map((x) => ({ label: d.label, help: helpText(x, life) })));
+export const helpsOf = (role, life = 'work') => domainsFor(life).flatMap((d) => d.roles.filter((x) => x.role === role).map((x) => ({ label: d.label, help: helpText(x, life) })));
 /**
  * 「工作（給方向、拉一把）；身體（盯作息、提醒回診）」：五種人卡、每個人的卡片、剛認識的人共用這一行。
  * life 是被幫的那個人的年紀（五種人卡是這一頁的人；每個人的卡片、剛認識的人是「我」）
@@ -292,7 +305,7 @@ export function roleCards(levels, { name = '你', pron = '你', life = 'work' } 
   return byLevel(levels).map((role) => ({
     role,
     level: levels[role],
-    title: say(ROLE_NAME, role, pron),
+    title: roleName(role, pron, life),
     helps: helpLine(role, life),
     find: say(ROLE_PEOPLE[role].find, life, name),
   }));
@@ -325,14 +338,14 @@ export function dayunWhen(role, stages, birthYear, plenty = false) {
   return { when: st.when, st, text };
 }
 
-/** 盲點的短句（老師總評的三行結論接在代名詞後面）：「什麼都想自己來」 */
-const spotShort = (s, P) => say(s.kind === 'much' ? WEAK_MUCH : WEAK_LACK, s.role, P).short;
+/** 盲點的短句（老師總評的三行結論接在代名詞後面）：「什麼都想自己來」；life 是這個人的年紀（孩子另有講法） */
+const spotShort = (s, P, life) => say(s.kind === 'much' ? WEAK_MUCH : WEAK_LACK, s.role, P, life).short;
 /** 太多的那一類落在「適量就好」那一點時的短句：有 enough 的用 enough（要接得上「適量就好」的做法，見 WEAK_MUCH 的說明） */
-const enoughShort = (s, P) => { const t = say(WEAK_MUCH, s.role, P); return t.enough || t.short; };
+const enoughShort = (s, P, life) => { const t = say(WEAK_MUCH, s.role, P, life); return t.enough || t.short; };
 
-/** 太多的那一類的命理依據（放「為什麼」）；太少的由「命盤裡只有…」講 */
-function muchWhy(s) {
-  const head = `十神最多是${s.role}（${s.count}），又是忌神，太多主${ROLE_TOO_MUCH[s.role]}`;
+/** 太多的那一類的命理依據（放「為什麼」）；太少的由「命盤裡只有…」講。孩子的「太多主…」另一句（tooMuchOf） */
+function muchWhy(s, life) {
+  const head = `十神最多是${s.role}（${s.count}），又是忌神，太多主${tooMuchOf(s.role, life)}`;
   return s.via === 'control' ? `${head}，剋${s.role}的就是${s.fix}` : `${head}，剋${s.role}的${CONTROL[s.role]}也是忌神，改找最需要的這一類化開`;
 }
 
@@ -372,21 +385,21 @@ export function peopleMaster(bazi, ys, { name = '你', pron = name === '你' ? '
     if (s) used.add(spotKey(s));
     const key = s ? spotKey(s) : '';
     const give = s && FIX_GIVE[life].hasOwnProperty(key) ? say(FIX_GIVE[life], key, P) : say(ROLE_GIVE[r], life, P);
-    const claim = s ? `${P}${spotShort(s, P)}：${give}` : `${give}；${say(COUNT_SAID, g[r] === 0 ? 'none' : g[r] < FEW ? 'few' : 'some', P)}`;
+    const claim = s ? `${P}${spotShort(s, P, life)}：${give}` : `${give}；${say(COUNT_SAID, g[r] === 0 ? 'none' : g[r] < FEW ? 'few' : 'some', P)}`;
     const when = dayunWhen(r, stages, by, g[r] >= FEW);
     // 兩類都要自己找時，「到哪一年都要自己找」只講一次（不然三行結論連兩行同一句開頭）
     const whenText = when && !(when.when === 'none' && noneSaid) ? when.text : '';
     if (when && when.when === 'none') noneSaid = true;
     // 自己的頁面：正走到這一類、或身邊本來就有的，講怎麼相處；要等、要自己找的，講去哪裡找。
     // 看別人的頁面：講你能替他做什麼；你正是這一類的話，講你自己就能做的
-    const act = !self ? (youRole === r ? say(GIVE_TIP, r, P) : say(HELP_OTHER[r], life, P))
+    const act = !self ? (youRole === r ? say(GIVE_TIP, r, P, life) : say(HELP_OTHER[r], life, P))
       : (when && when.when === 'now') || g[r] >= FEW ? say(ROLE_PEOPLE[r].close, life, P) : say(ROLE_PEOPLE[r].find, life, P);
     const dy = !when ? '' : when.st ? `；大運 ${spanAge(when.st.startYear, when.st.endYear, by)}走${when.st.parts.map((x) => x.shishen).join('、')}，正是這一類`
       : `；接下來${stages.length > 1 ? '兩段' : '這段'}大運都沒走到這一類`;
     return {
       tone: 'good',
       claim,
-      because: `${head}對日主${dm}來說是${ROLE_PEOPLE[r].star}，${countWhy(r)}${s && s.kind === 'much' ? `；${muchWhy(s)}` : ''}${dy}。`,
+      because: `${head}對日主${dm}來說是${starOf(r, life)}，${countWhy(r)}${s && s.kind === 'much' ? `；${muchWhy(s, life)}` : ''}${dy}。`,
       so: whenText ? `${whenText}；${act}` : act,
     };
   };
@@ -403,18 +416,20 @@ export function peopleMaster(bazi, ys, { name = '你', pron = name === '你' ? '
     const s = muchOf(r);
     const fresh = Boolean(s) && !used.has(spotKey(s));
     if (fresh) used.add(spotKey(s));
-    const base = ENOUGH_PEOPLE[r][life].claim;
+    const t = ENOUGH_PEOPLE[r][life];
     return {
       tone: 'info',
-      claim: fresh ? `${P}${enoughShort(s, P)}：${base}` : g[r] >= FEW ? `${base}；${say(ENOUGH_MANY, r, P)}` : base,
-      because: `「${wx}」是忌神（對${P}不利的五行），${wx}對日主${dm}來說是${ROLE_PEOPLE[r].star}：${enoughWhy(ys.strength, r, P)}，太多主${ROLE_TOO_MUCH[r]}${g[r] ? `；命盤裡有 ${g[r]}${s ? '，是十神最多的一類' : ''}` : ''}。`,
-      so: ENOUGH_PEOPLE[r][life].so,
+      claim: fresh ? `${P}${enoughShort(s, P, life)}：${t.claim}` : g[r] >= FEW ? `${t.claim}；${t.many(P)}` : t.claim,
+      because: `「${wx}」是忌神（對${P}不利的五行），${wx}對日主${dm}來說是${starOf(r, life)}：${enoughWhy(ys.strength, r, P)}，太多主${tooMuchOf(r, life)}${g[r] ? `；命盤裡有 ${g[r]}${s ? '，是十神最多的一類' : ''}` : ''}。`,
+      so: t.so,
     };
   });
   const me = personOf(bazi);
   const ty = tianyiOf(me);
+  // 五種人的名字和畫面上同一套（照年紀換）：以前推算過程寫死上班年紀的名字，看孩子的頁面也寫「並肩打拚的人」
+  const nm = (r) => roleName(r, P, life);
   const why = [
-    { tone: 'info', text: `五種人照十神分：生日主的印，是照顧、指點${P}的人；和日主同五行的比劫，是並肩打拚的人；日主生的食傷，是${P}帶的人、聽${P}說話的人；日主剋的財，是帶資源和機會的人；剋日主的官殺，是給目標、管得住${P}的人。十神對到哪種人，是台灣常見的人事看法。` },
+    { tone: 'info', text: `五種人照十神分：生日主的印，是${nm('印')}；和日主同五行的比劫，是${nm('比劫')}；日主生的食傷，是${nm('食傷')}；日主剋的財，是${nm('財')}；剋日主的官殺，是${nm('官殺')}。十神對到哪種人，是台灣常見的人事看法。` },
     { tone: 'info', text: `對${P}多重要照喜用、不照數量：喜用「${ys.primary}」那一類最需要、「${ys.secondary}」也需要，忌神「${ys.avoid.join('、')}」那幾類適量就好，其他平常。` },
     { tone: 'info', text: `特別幫得上的生肖照天乙貴人查：日干${me.dayGan}、年干${me.yearGan}查到${ty.zhis.join('、')}，也就是屬${ty.animals.join('、')}的人（和貴人專題、名單上的「貴人生肖」同一張表）。` },
   ];
@@ -431,16 +446,16 @@ export function peopleMaster(bazi, ys, { name = '你', pron = name === '你' ? '
     life,
     you,
     // 看別人的頁面最上面一行：你是他的哪一種人（斷語上面，masterCard 的 lead）
-    lead: you ? say(YOU_LINE, you.level, P, say(ROLE_NAME, you.role, P)) : null,
+    lead: you ? say(YOU_LINE, you.level, P, nm(you.role)) : null,
     badge: ROLE_PEOPLE[need].badge[life],
     // 忌神至少一類（身強、身弱各兩類，中和一類，都不會和喜用重疊），「適量就好」這半句一定有
     verdict: `${W}最需要${brief(need)}，其次是${brief(also)}；${enough.map(brief).join('和')}適量就好。屬${ty.animals.join('、')}的人特別幫得上${P}。`,
     points: [first, second, ...rest],
     // 叮嚀：自己的頁面照最需要的那一類；看別人的頁面對你說——你是他平常的那一類，講你能做的；
     // 你正是他需要的（做法已經寫在那一點），講常來往；名單上沒有你、或你是他適量就好的那一類，講幫他牽線
-    closing: self ? say(NEED_CLOSING, need, P)
-      : !you || you.level === 'enough' ? OTHER_CLOSING(P)
-        : you.level === 'normal' ? say(GIVE_TIP, you.role, P) : YOU_CLOSING(P),
+    closing: self ? say(NEED_CLOSING, need, P, life)
+      : !you || you.level === 'enough' ? say(OTHER_CLOSING, life, P)
+        : you.level === 'normal' ? say(GIVE_TIP, you.role, P, life) : say(YOU_CLOSING, life, P),
     why,
     combos: [{ label: '家人關係', why: '家人之間誰幫誰、怎麼相處', go: ['destiny', { tool: 'family' }] }],
   };
@@ -451,7 +466,7 @@ export const needRoleOf = (bazi, ys) => roleOf(bazi.dayMaster.wx, ys.primary);
 
 /**
  * 沒填出生時間（或時辰是推測的）時，最需要的那一類穩不穩：看得到的一行註明（使用者 12/15 規格「會因時辰改變的地方要註明」）。
- * @param {{need:string, same:{all?:boolean, none?:boolean, word?:string}, others:{role:string, word:string}[], guess?:boolean, window?:boolean, life?:'work'|'old'}} s
+ * @param {{need:string, same:{all?:boolean, none?:boolean, word?:string}, others:{role:string, word:string}[], guess?:boolean, window?:boolean, life?:'work'|'old'|'young'}} s
  *   same：和畫面上同一類的比例（word 是 birth-variants 的 shareWord）；none：沒有一個時辰排出這一類
  *   （沒時辰時畫面照三柱看，四柱排出來全部換成別類也是有的，這時不能說「不到一成」）；others：其他時辰最需要的類別和比例
  */
@@ -506,9 +521,9 @@ export const spotKey = (s) => `${s.kind}${s.role}>${s.fix}`;
 /** 一張盤的盲點代碼（給 birth-variants 的 shareOf）；沒有盲點的盤是 none */
 export const blindKeys = (spots) => (spots.length ? spots.map(spotKey) : ['none']);
 
-/** 盲點的白話（App 整理）：claim 放標題、text 先講好的那面再講盲點、want 是要找的個性 */
-export function weakText(spot, { pron = '你' } = {}) {
-  const t = say(spot.kind === 'much' ? WEAK_MUCH : WEAK_LACK, spot.role, pron);
+/** 盲點的白話（App 整理）：claim 放標題、text 先講好的那面再講盲點、want 是要找的個性；life 是這個人的年紀（孩子另有講法） */
+export function weakText(spot, { pron = '你', life = 'work' } = {}) {
+  const t = say(spot.kind === 'much' ? WEAK_MUCH : WEAK_LACK, spot.role, pron, life);
   return { claim: t.claim, text: t.text, want: WEAK_WANT[spot.fix].who(pron) };
 }
 
@@ -532,12 +547,12 @@ export function whoFills(spot, people) {
 
 /**
  * 名單那幾行的白話。名單上一個都沒有時，給去哪裡找（和五種人卡同一句 find）。
- * @param {{name?:string, pron?:string, life?:'work'|'old'}} o name：稱呼（看自己是「你」）；pron：代名詞
+ * @param {{name?:string, pron?:string, life?:'work'|'old'|'young'}} o name：稱呼（看自己是「你」）；pron：代名詞；life：這個人的年紀
  */
 export function fillLines(f, spot, { name = '你', pron = '你', life = 'work' } = {}) {
   const lines = [];
   if (f.byTrait.length) lines.push(`個性補得到：${f.byTrait.map((x) => `${x.name}（${x.labels.join('、')}${x.also ? '；八字上也是' : ''}）`).join('、')}。`);
-  if (f.byRole.length) lines.push(`八字上是「${say(ROLE_NAME, spot.fix, pron)}」：${f.byRole.join('、')}。`);
+  if (f.byRole.length) lines.push(`八字上是「${roleName(spot.fix, pron, life)}」：${f.byRole.join('、')}。`);
   if (!lines.length) lines.push(`名單上還沒有。${say(ROLE_PEOPLE[spot.fix].find, life, name)}`);
   return lines;
 }
@@ -559,15 +574,16 @@ export function weakDayun(fix, stages, { pron = '你' } = {}) {
  * 推算過程：盲點怎麼挑出來的（術語放這裡，看得到的字都講白話）。
  * @param {{name?:string}} o name：稱呼
  */
-export function blindWhy(spots, bazi, ys, { name = '你' } = {}) {
+export function blindWhy(spots, bazi, ys, { name = '你', life = 'work' } = {}) {
   const dm = bazi.dayMaster.wx;
   const levels = needLevels(dm, ys);
-  const who = (r) => `${ROLE_PEOPLE[r].who}那一類`;
+  // 名字照年紀（whoOf）：看孩子不寫「找主管、給目標的人那一類來制」
+  const who = (r) => `${whoOf(r, life)}那一類`;
   const tail = '天干算 1、地支藏的算 0.5，和八字卡同一個算法；盲點的白話、要找哪種個性是 App 整理的生活經驗對照。';
   if (!spots.length) return `弱點怎麼挑：十神最多的那一類不是忌神，喜用那兩類在命盤裡也都有 1.5 以上，${name}沒有特別明顯的盲點。${tail}`;
   const parts = spots.map((s) => {
     if (s.kind === 'much') {
-      const head = `十神最多是${s.role}（${s.count}），又是忌神，太多主${ROLE_TOO_MUCH[s.role]}`;
+      const head = `十神最多是${s.role}（${s.count}），又是忌神，太多主${tooMuchOf(s.role, life)}`;
       return s.via === 'control' ? `${head}；剋${s.role}的是${s.fix}，所以找${who(s.fix)}來制`
         : `${head}；剋${s.role}的${CONTROL[s.role]}也是忌神，改找最需要的${who(s.fix)}化開`;
     }

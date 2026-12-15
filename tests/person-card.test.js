@@ -24,7 +24,7 @@ const card = (input) => {
 };
 const ME = card(XM);
 
-test('反過來：你的五行對他是哪一類、他多需要（照他的喜用）；適量就好不給等級，只說照平常來往', () => {
+test('反過來：你的五行對他是哪一類、他多需要（照他的喜用）；適量就好不給等級，只說照平常相處', () => {
   // 小美 1992/7/7 甲木身弱、喜水：王小明的壬水生甲木，是她的「印」、她最需要
   const xm = card(day(1992, 7, 7));
   const b = backOf(ME.p, xm.p, xm.ys);
@@ -48,8 +48,10 @@ test('反過來：你的五行對他是哪一類、他多需要（照他的喜�
   const mom = card(MOM);
   const bm = backOf(ME.p, mom.p, mom.ys);
   assert.deepEqual(bm, { role: '比劫', level: 'enough' });
-  assert.deepEqual(backText(bm, { name: '媽媽', other: '她' }), { title: '你是媽媽的「跟她並肩打拚的人」', badge: null, tip: '照平常來往就好。' });
-  // 平常和適量就好在註明裡是同一組（都是照平常來往），比較各時辰時不會因為這兩個不同就說「會變」
+  // 沒給她的年紀時用上班年紀的名字；「來往」對家人不自然，一律寫相處（看媽媽時的名字見 people-life.test.js）
+  assert.deepEqual(backText(bm, { name: '媽媽', other: '她' }), { title: '你是媽媽的「跟她並肩打拚的人」', badge: null, tip: '照平常相處就好。' });
+  assert.equal(backText(bm, { name: '媽媽', other: '她', life: 'old' }).title, '你是媽媽的「陪她作伴的人」');
+  // 平常和適量就好在註明裡是同一組（都是照平常相處），比較各時辰時不會因為這兩個不同就說「會變」
   assert.equal(backKey(bm), '比劫|plain');
   assert.equal(backKey({ role: '比劫', level: 'normal' }), backKey(bm));
 });

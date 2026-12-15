@@ -62,7 +62,9 @@ export async function drawPersonCard(el, given, ctx, { onClose = null, inRole = 
     // 「幫得上」講的是幫你：照你的年紀用詞（六十歲以上不寫介紹客戶）
     const t = N.quickText(q, { pron: '你', other: O, name, lateGood: st.late, life: N.lifeOf(mine, today.y) });
     const back = C.backOf(me, other, hisYs);
-    const bt = C.backText(back, { name, other: O });
+    // 反過來那一段講的是他需要誰：名字照他的年紀（看孩子是「照顧他、教他的人」，看媽媽是「陪她作伴的人」）
+    const hisLife = N.lifeOf(his, today.y);
+    const bt = C.backText(back, { name, other: O, life: hisLife });
     // 你的出生時間沒填（或是推測的）：最需要哪一類照年、月、日三柱（或推測的時辰）看，各時辰的比較在「我需要的人」
     const myNote = myIn.timeGuess ? '你的時辰是推測的：你最需要哪一類照推測的時辰看，補上出生時間才準。'
       : !myIn.time ? '你的出生時間沒填：你最需要哪一類照年、月、日三柱看，補上出生時間才準。' : null;
@@ -127,7 +129,7 @@ export async function drawPersonCard(el, given, ctx, { onClose = null, inRole = 
         const key = C.backKey(back);
         const x = share.get(key) || 0;
         const others = [...share].filter(([k]) => k !== key).sort((a, b) => b[1] - a[1]).map(([k, w]) => ({ key: k, word: BV.shareWord(w) }));
-        fill(backOut, h('p', { class: 'hint', text: C.backNote({ same: { all: x >= 0.995, none: x === 0, word: BV.shareWord(x) }, others, name, other: O, guess: !!hisIn.timeGuess, window: !!vs.window }) }));
+        fill(backOut, h('p', { class: 'hint', text: C.backNote({ same: { all: x >= 0.995, none: x === 0, word: BV.shareWord(x) }, others, name, other: O, life: hisLife, guess: !!hisIn.timeGuess, window: !!vs.window }) }));
       } catch {
         fill(backOut, warn('各時辰的比較這次沒算出來；上面照常看，重新打開卡片再試一次。'));
       }

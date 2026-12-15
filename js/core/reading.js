@@ -438,7 +438,7 @@ function healthLine(bazi) {
 
 // 2026-12-15 和人生專題「貴人」同一套（people-texts.js 開頭有來由）：最需要的人照喜用講。
 // 以前照印星、比劫「有幾個」講「長輩、老師、上司是你的貴人」，印星是忌神的人也這樣講，和八字卡打架。
-// 六十歲以上的講法和貴人專題同一條線（lifeAt），八十歲的人不再看到「長輩、老師是最大的助力」
+// 年紀的講法和貴人專題同一條線（lifeAt）：八十歲的人不再看到「長輩、老師是最大的助力」，六歲小孩不再看到「長輩的意見聽完，自己拍板」
 function socialLine(bazi, year) {
   const ys = yongShen(bazi);
   const dm = bazi.dayMaster.wx;
@@ -447,7 +447,8 @@ function socialLine(bazi, year) {
   const starName = (role) => ROLE_PEOPLE[role].star.split('（')[0];
   // 份量多、偏偏是忌神的長輩緣或朋友緣（取份量大的一類）：和貴人專題同一條規則
   const crowd = ['比劫', '印'].filter((r) => g[r] >= 1.5 && ys.avoid.some((wx) => roleOf(dm, wx) === r)).sort((a, b) => g[b] - g[a])[0];
-  return `喜用「${ys.primary}」對日主${dm}是${starName(need)}：${say(ROLE_PEOPLE[need].claim, lifeAt(bazi.birthYear, year), '你')}。${crowd ? `${starName(crowd)}有 ${g[crowd]} 個，偏偏是忌神：${CROWDED_PEOPLE[crowd].claim}。` : ''}`;
+  const life = lifeAt(bazi.birthYear, year);
+  return `喜用「${ys.primary}」對日主${dm}是${starName(need)}：${say(ROLE_PEOPLE[need].claim, life, '你')}。${crowd ? `${starName(crowd)}有 ${g[crowd]} 個，偏偏是忌神：${CROWDED_PEOPLE[crowd][life].claim}。` : ''}`;
 }
 
 /** 銀河印記：圖騰的性格＋調性的功課 */

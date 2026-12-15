@@ -11,13 +11,13 @@ import { hongLuan } from './shensha-rules.js';
 import { natalWealth, ziweiWealth } from './windfall.js';
 import { baziWealthStore, ziweiWealthStore } from './fengshui.js';
 import { dominantShishen } from './reading.js';
-import { roleOf, WX_BOOST, ROLE_TOO_MUCH } from './master-texts.js';
-import { ROLE_PEOPLE, ROLE_BRIEF, CROWDED_PEOPLE, say, lifeAt } from './people-texts.js';
+import { roleOf, WX_BOOST, tooMuchOf } from './master-texts.js';
+import { ROLE_PEOPLE, ROLE_BRIEF, CROWDED_PEOPLE, say, lifeAt, starOf } from './people-texts.js';
 import { sanFang } from './ziwei-pattern.js';
 import { SHENGXIAO, ZHI } from './calendar.js';
 import { ZIWEI_STARS, SIGN_DETAIL, TAGS, SHISHEN_GROUPS } from './reading-texts.js';
 import { SIGNS } from './zodiac.js';
-import { MONEY_TYPE, CHANNELS, KEEP_TIPS, ELEMENT_CARE, TOPIC_LIST } from './topics-texts.js';
+import { MONEY_TYPE, CHANNELS, KEEP_TIPS, ELEMENT_CARE, TOPIC_LIST, HELPER_LIFE } from './topics-texts.js';
 import { yearWarnings, toneSumOf } from './warnings.js';
 import { warningsFor } from './warning-focus.js';
 import { yearAge } from './age.js';
@@ -599,13 +599,16 @@ function helpersTopic(C) {
   const ys = C.ys;
   const need = roleOf(C.dmWx, ys.primary);
   const P = ROLE_PEOPLE[need];
-  const life = isOld(C) ? 'old' : 'work';
+  // 三段年紀（未滿 18 歲、上班年紀、六十歲以上）：看孩子不講同事、合夥、求職，看爸媽不講主管（HELPER_LIFE）。
+  // 看別人時寫名字（W），以前這一題的幾句寫死「你」，看小寶的頁面也寫「屬馬的人是你的貴人」
+  const life = lifeAt(birthYearOf(C), C.years[0]);
+  const H = HELPER_LIFE;
   const points = [];
   points.push({
     tone: 'good',
-    claim: `屬${animals.join('、')}的人是你的貴人`,
-    because: `天乙貴人（最有名的貴人星）以日干、年干查：你日干${day.gan}、年干${year.gan}，貴人在${zhis.join('、')}，也就是屬${animals.join('、')}的人${has ? '；你命中也帶天乙貴人，遇到困難常有人出手' : ''}。`,
-    so: '多和這些生肖的長輩、同事來往；交朋友仍以人品為先。',
+    claim: `屬${animals.join('、')}的人是${W}的貴人`,
+    because: `天乙貴人（最有名的貴人星）以日干、年干查：${W}日干${day.gan}、年干${year.gan}，貴人在${zhis.join('、')}，也就是屬${animals.join('、')}的人${has ? `；${W}命中也帶天乙貴人，遇到困難常有人出手` : ''}。`,
+    so: H.tianyiSo[life],
   });
   // 最大的助力：喜用是哪一類，就最需要哪一類的人。這一類在命盤裡少，人不會自己上門；強弱在分界附近時，另一種看法下最需要誰也寫出來
   const few = g[need] < 1.5 ? `；這一類在命盤裡${g[need] ? `只有 ${g[need]}` : '沒有'}，這種人不會自己上門，要主動去找` : '';
@@ -616,7 +619,7 @@ function helpersTopic(C) {
     inVerdict: true,
     tone: 'good',
     claim: say(P.claim, life, W),
-    because: `${W}的喜用（對${W}最有幫助的五行）是「${ys.primary}」，${ys.primary}對日主${C.dmWx}來說是${P.star}${few}。${altText}`,
+    because: `${W}的喜用（對${W}最有幫助的五行）是「${ys.primary}」，${ys.primary}對日主${C.dmWx}來說是${starOf(need, life)}${few}。${altText}`,
     so: say(P.find, life, W),
   });
   let friendsBad = false;
@@ -626,21 +629,21 @@ function helpersTopic(C) {
     const lucky = [C.palace('命宮'), C.palace('遷移')].flatMap((p) => p.minor.filter((s) => LUCKY.includes(s.name)).map((s) => `${s.name}在${pal(p.name)}`));
     const notes = [];
     let good = lucky.length > 0;
-    for (const [n, role] of [['僕役', '朋友、同事、部屬'], ['父母', '長輩、上司'], ['遷移', '出外遇到的人']]) {
+    for (const [n, role] of [['僕役', H.zwRoles[life].僕役], ['父母', H.zwRoles[life].父母], ['遷移', '出外遇到的人']]) {
       const p = C.palace(n);
       const sf = sanFang(C.ziwei, p);
       const ji = [...p.major, ...p.minor].some((s) => s.mutagen === '化忌');
       if (n === '僕役' && ji) friendsBad = true;
       if (ji) notes.push(`${pal(n)}（管${role}）有化忌（卡關的記號），${role}的事容易牽掛`);
-      else if (sf.tone === 'good') { notes.push(`${pal(n)}（管${role}）連同三方四正（相關的三個宮）吉星多，${role}是你的助力`); good = true; }
+      else if (sf.tone === 'good') { notes.push(`${pal(n)}（管${role}）連同三方四正（相關的三個宮）吉星多，${role}是${W}的助力`); good = true; }
       else if (sf.tone === 'bad') notes.push(`${pal(n)}（管${role}）煞星多，和${role}相處要多一分耐心`);
     }
     if (lucky.length || notes.length) {
       zwPoint = {
         tone: friendsBad ? 'bad' : good ? 'good' : 'info',
-        claim: friendsBad ? '朋友、同事的事別一肩扛' : lucky.length ? '做事常有人幫忙' : good ? '人際是你的資源' : '人際要多一分耐心',
+        claim: friendsBad ? H.friendsBad[life].claim : lucky.length ? '做事常有人幫忙' : good ? `人際是${W}的資源` : '人際要多一分耐心',
         because: end([lucky.length && `紫微的${lucky.join('、')}（左輔右弼是助力、天魁天鉞是貴人的星）`, ...notes].filter(Boolean).join('；')),
-        so: friendsBad ? '合作、借錢、作保：錢和責任一開始就寫清楚，不靠交情。' : '別人幫了你，事後回報結果、道謝，貴人會願意再幫第二次。',
+        so: friendsBad ? H.friendsBad[life].so : say(H.thanks, life, W),
       };
     }
   }
@@ -650,13 +653,13 @@ function helpersTopic(C) {
     const wx = WX5.find((x) => roleOf(C.dmWx, x) === crowd);
     points.push({
       tone: 'info',
-      claim: CROWDED_PEOPLE[crowd].claim,
-      because: `八字裡${ROLE_PEOPLE[crowd].star}有 ${g[crowd]}，份量不少，但這一類的五行「${wx}」是忌神（對${W}不利的五行）：太多主${ROLE_TOO_MUCH[crowd]}。`,
-      so: CROWDED_PEOPLE[crowd].so,
+      claim: CROWDED_PEOPLE[crowd][life].claim,
+      because: `八字裡${starOf(crowd, life)}有 ${g[crowd]}，份量不少，但這一類的五行「${wx}」是忌神（對${W}不利的五行）：太多主${tooMuchOf(crowd, life)}。`,
+      so: CROWDED_PEOPLE[crowd][life].so,
     });
   }
   if (zwPoint) points.push(zwPoint);
-  if (C.mayaAnalog) points.push({ tone: 'good', claim: '這種個性的人最能補你', because: `瑪雅曆的支持位（最能幫你的那種人）是${C.mayaAnalog}。`, so: '遇到瓶頸，找身邊這種個性的人聊聊，常會看到你沒想到的路。' });
+  if (C.mayaAnalog) points.push({ tone: 'good', claim: `這種個性的人最能補${W}`, because: `瑪雅曆的支持位（最能幫${W}的那種人）是${C.mayaAnalog}。`, so: `遇到瓶頸，找身邊這種個性的人聊聊，常會看到${W}沒想到的路。` });
   const yrs = C.years.map((y, i) => {
     const ln = C.lns[i];
     const w = [];
@@ -664,7 +667,7 @@ function helpersTopic(C) {
     if (ln) {
       if (TIANYI[day.gan].includes(ln.ganzhi[1])) { s += 1; w.push('地支逢天乙貴人（貴人年）'); }
       if (groupOf(ln.shishen) === need) { s += 1; w.push(`${ln.shishen}年（${P.year[life]}）`); }
-      if (ln.shishen === '劫財') { s -= 1; w.push('劫財年（合夥、借貸要防）'); }
+      if (ln.shishen === '劫財') { s -= 1; w.push(`劫財年（${H.jie[life]}）`); }
     }
     const z = C.zyear(y);
     if (z) {
@@ -676,10 +679,10 @@ function helpersTopic(C) {
   const yp = pickYears(yrs, { goodAt: 1, careAt: -1 });
   // 十年一定有兩年天干屬喜用：沒有貴人年，是那幾年都碰上要防的記號、好壞抵消，照實講
   points.push(...yearPoints(C, yp, {
-    // 六十歲以上不叫人求職、找合作（和叮嚀同一條線）
-    good: { label: '貴人年', so: life === 'old' ? '要找人幫忙的事、想拜訪的人，排在這幾年。' : '求職、找合作、拜師排在這幾年。' },
-    care: { label: '人際要防', so: '這幾年合夥、借貸先不要。' },
-    none: { claim: '未來 10 年貴人運平穩', because: `這十年逢天乙貴人、天干屬「${ys.primary}」（${W}最需要的五行）的年份，都碰上要防的記號（劫財年${C.ziwei ? '、紫微化忌進僕役宮' : ''}），好壞抵消。`, so: '貴人靠平常累積：定期和重要的人聯絡，不要有事才找人。' },
+    // 六十歲以上不叫人求職、找合作，孩子不叫他合夥、借貸（和叮嚀同一條線）
+    good: { label: '貴人年', so: H.goodSo[life] },
+    care: { label: '人際要防', so: H.careSo[life] },
+    none: { claim: '未來 10 年貴人運平穩', because: `這十年逢天乙貴人、天干屬「${ys.primary}」（${W}最需要的五行）的年份，都碰上要防的記號（劫財年${C.ziwei ? '、紫微化忌進僕役宮' : ''}），好壞抵消。`, so: `貴人靠平常累積：${H.keep[life]}` },
   }));
   return {
     id: 'helpers', badge: P.badge[life],
@@ -696,10 +699,10 @@ function helpersTopic(C) {
     points,
     why: [],
     remedies: [{ title: '怎麼找到、留住貴人', steps: [
-      '別人幫了你，事後回報結果、道謝：貴人會願意再幫第二次。',
-      '把你會的分享出去（教人、寫文章、介紹工作）：你也是別人的貴人，緣分會回來。',
+      say(H.thanksStep, life, W),
+      say(H.share, life, W),
       // 錢和責任的話上面那一點已經講了（紫微朋友要防、朋友多又是忌神），這裡不講第二次
-      !friendsBad && crowd !== '比劫' && g.比劫 >= 2 ? '合作、借錢、作保：錢和責任一開始就寫清楚，不靠交情。' : '定期和重要的人聯絡，不要有事才找人。',
+      !friendsBad && crowd !== '比劫' && g.比劫 >= 2 ? H.friendsBad[life].so : H.keep[life],
     ] }],
     boosts: [],
     years: yp,

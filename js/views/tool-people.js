@@ -204,7 +204,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     cardHead(h, 'shield', '弱點要誰補', `${W}最明顯的盲點，找哪種個性的人補`),
     !spots.length ? [h('p', { text: T.WEAK_NONE(W) }), spotNote('none', true)]
       : spots.map((s, i) => {
-        const t = N.weakText(s, { pron: P });
+        const t = N.weakText(s, { pron: P, life });
         // 兩個盲點要找的是同一類：「要找」、名單、大運只寫一次，第二個接一句同一種人一起補
         const same = i > 0 && spots[0].fix === s.fix;
         const slot = same ? null : h('div', { class: 'need-names' }, h('p', { class: 'muted small', text: '名單比對中…' }));
@@ -222,9 +222,12 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     // 沒有盲點時不放：那時畫面上沒有「個性補得到」「八字上」，說明對不到東西
     spots.length ? h('p', { class: 'muted small', text: '盲點的白話、要找哪種個性是 App 整理的生活經驗對照，不是古書原文。「個性補得到」看對方兩家以上同斷的優點（和每個人的卡片同一套）；「八字上」看對方出生那天的天干。' }) : null);
 
-  // ── 卡關時先找誰：選一件事，答案和名單上的人一起出來
+  // ── 卡關時先找誰：選一件事，答案和名單上的人一起出來。
+  // 選項照這個人的年紀（domainsFor）：孩子是讀書、才藝、心情交友、身體，沒有「工作」「錢」；
+  // 記住的選項這個人沒有（例如看大人時選了「錢」，再看孩子）就換成第一項，不寫回去（回到大人那頁還是「錢」）
+  const domains = T.domainsFor(life);
   let domain = load('peopleStuck', 'work');
-  if (!T.PEOPLE_DOMAINS.some((d) => d.id === domain)) domain = 'work';
+  if (!domains.some((d) => d.id === domain)) domain = domains[0].id;
   let matched = null; // 名單比對完才有：{ byRole: { 角色: [{ name, r }…] } }（同名的兩個人分開算，不用名字當 key）
   const answer = h('div', { class: 'need-answer', 'aria-live': 'polite' });
   // 先找誰用五種人卡的同一個名字：短說法「給目標的主管」放在身體、學東西會變成「找主管顧身體」
@@ -239,7 +242,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
           : h('p', { class: 'small', text: `名單上還沒有。${T.say(T.ROLE_PEOPLE[k.role].find, life, W)}` }));
   };
   const sel = h('select', { 'aria-label': '卡在哪一件事', onchange: (e) => { domain = e.target.value; save('peopleStuck', domain); paintStuck(); } },
-    T.PEOPLE_DOMAINS.map((d) => h('option', { value: d.id, text: d.label })));
+    domains.map((d) => h('option', { value: d.id, text: d.label })));
   sel.value = domain;
   paintStuck();
   const stuckCard = h('section', { class: 'card', id: 'people-stuck' },
@@ -255,13 +258,13 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     h('table', { class: 'need-table' },
       h('thead', {}, h('tr', {}, ['哪種人', '五行', '十神', `對${W}`].map((t) => h('th', { scope: 'col', text: t })))),
       h('tbody', {}, N.PEOPLE_ROLES.map((role) => h('tr', {},
-        h('td', { text: T.ROLE_PEOPLE[role].who }),
+        h('td', { text: T.whoOf(role, life) }),
         h('td', { text: N.roleWx(me.dm, role) }),
-        h('td', { text: T.ROLE_PEOPLE[role].star }),
+        h('td', { text: T.starOf(role, life) }),
         h('td', { text: `${T.LEVEL_TEXT[levels[role]]}（${reasonOf(role)}）` }))))),
-    stages && stages.length ? h('p', { class: 'small', text: `大運：${stages.map((st) => `${st.parts.map((x) => `${x.ganzhi}（天干${x.shishen}）`).join('、')} → ${T.ROLE_PEOPLE[st.role].who}`).join('；')}。` }) : null,
+    stages && stages.length ? h('p', { class: 'small', text: `大運：${stages.map((st) => `${st.parts.map((x) => `${x.ganzhi}（天干${x.shishen}）`).join('、')} → ${T.whoOf(st.role, N.lifeOf(bazi, Math.max(year, st.startYear)))}`).join('；')}。` }) : null,
     h('p', { class: 'small', text: `天乙貴人：日干${me.dayGan}、年干${me.yearGan}查表，貴人在${tianyi.zhis.join('、')}（屬${tianyi.animals.join('、')}）。` }),
-    h('p', { class: 'small', text: N.blindWhy(spots, bazi, ys, { name: W }) }),
+    h('p', { class: 'small', text: N.blindWhy(spots, bazi, ys, { name: W, life }) }),
     h('p', { class: 'muted small', text: '名單比對：對方的日主五行對你是哪一類；生肖六合、半合、拱合用民俗的農曆生肖。沒填出生時間的人照出生那天排，晚上 11 點以後出生的人，是哪一類要看出生時間。' })));
 
   // ── 名單比對：畫面出來之後才開始，一次 5 個人；換工具、換人（卡片不在畫面上了）就停
@@ -300,7 +303,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     };
     for (const c of cards) {
       const list = byRole[c.role];
-      fill(slots[c.role], c.level === 'enough' ? h('p', { class: 'muted small', text: '這一類不必刻意多找；名單上的人照平常來往。' })
+      fill(slots[c.role], c.level === 'enough' ? h('p', { class: 'muted small', text: '這一類不必刻意多找；名單上的人照平常相處。' })
         : list.length ? h('ul', { class: 'need-chips' }, list.map((e) => chip(slots[c.role], e)))
           : h('p', { class: 'small' }, h('span', { class: 'muted', text: '名單上還沒有。' }), c.find));
     }

@@ -367,9 +367,42 @@ test('貴人：五種人各一套說法，六十歲以上不叫人跑客戶、�
   // 朋友的事紫微已經叫人防（僕役宮化忌），比劫多又是忌神（1945/12/11 比劫 1.5）也不再講「朋友多」那點，叮嚀只給態度
   const fb = T(at(1945, 12, 11));
   assert.equal(fb.closing, '朋友照交，心不用太軟：該說不就說不。');
-  assert.ok(fb.points.some((p) => p.claim === '朋友、同事的事別一肩扛'));
-  assert.ok(!fb.points.some((p) => p.claim === '朋友多，錢的事要分清楚'));
-  assert.equal(fb.remedies[0].steps[2], '定期和重要的人聯絡，不要有事才找人。', '錢和責任紫微那一點已經講了');
+  // 八十一歲：紫微僕役宮管「朋友、晚輩」，不寫「朋友、同事」（12/15 修小孩和爸媽的講法）
+  assert.ok(fb.points.some((p) => p.claim === '朋友的事別一肩扛'));
+  assert.ok(!fb.points.some((p) => p.claim === '老朋友多，錢的事要分清楚'));
+  assert.equal(fb.remedies[0].steps[2], '常和親友聯絡，不要有事才找人。', '錢和責任紫微那一點已經講了');
+  // 上班年紀照舊
+  const fbWork = T(at(1975, 12, 11));
+  assert.ok(fbWork.points.every((p) => !/^(朋友的事|同學、朋友的事)別一肩扛$/.test(p.claim)));
+});
+
+test('貴人（未滿 18 歲）：不叫孩子跑客戶、找主管、合夥借貸、求職；紫微管同學和爸媽師長；綜合解讀的人際也用孩子的講法', () => {
+  const T = (input) => buildTopic('helpers', ctxOf(input));
+  // 12/15 重現時看六歲小孩抓到的原句：同事來往、求職找合作、合夥借貸、客戶要顧、多跑客戶、教人寫文章介紹工作、父母宮管長輩上司
+  const WORK = /案子|主管|客戶|合夥|生意|作保|同事|求職|帶新人|教學生|晚輩|回診|人脈|帶的人|並肩打拚|自己拍板|參考就好|錢的事|介紹工作|寫文章|上司|部屬|借貸|投資/;
+  const badges = new Set(['師長貴人', '朋友貴人', '知音貴人', '機會貴人', '督促貴人']);
+  const seen = { tianyi: 0, good: 0, care: 0, friendsBad: 0, crowd: 0, zw: 0 };
+  for (let i = 0; i < 60; i += 1) {
+    const input = at(2009 + (i % 12), 1 + ((i * 5) % 12), 1 + ((i * 7) % 28));
+    const C = ctxOf(input, { gender: i % 2 ? '女' : '男' });
+    const m = buildTopic('helpers', C);
+    const tag = `${input.date.y}/${input.date.m}/${input.date.d}`;
+    assert.ok(badges.has(m.badge), `${tag}：${m.badge}`);
+    for (const t of textsOf(m)) assert.doesNotMatch(t, WORK, `${tag}：${t}`);
+    for (const y of m.years.all) for (const w of y.why) assert.doesNotMatch(w, WORK, `${tag}：${w}`);
+    assert.deepEqual(lintMaster(m, { minPoints: 2, birthYear: input.date.y, year: 2026 }), [], tag);
+    if (m.points[0].so === '多和這些生肖的老師、同學來往；交朋友仍以人品為先。') seen.tianyi += 1;
+    if (m.points.some((p) => p.so === '找好老師、參加營隊和比賽，排在這幾年。')) seen.good += 1;
+    if (m.points.some((p) => p.so === '這幾年交朋友多留心，東西、零用錢不隨便借。')) seen.care += 1;
+    if (m.points.some((p) => p.claim === '同學、朋友的事別一肩扛')) seen.friendsBad += 1;
+    if (m.points.some((p) => ['大人照顧得多，別太依賴', '朋友多，自己的主意要拿穩'].includes(p.claim))) seen.crowd += 1;
+    if (m.points.some((p) => /（管(同學、朋友|爸媽、師長)）/.test(p.because || ''))) seen.zw += 1;
+    // 綜合解讀的人際：八字那一句也用孩子的講法（紫微那一句講交友宮管什麼，是宮位的通用說法，這次沒改）
+    const social = C.reading.areas.find((x) => x.id === 'social');
+    const bz = social && social.points.find((p) => p.system === '八字');
+    if (bz) assert.doesNotMatch(bz.text, WORK, `${tag}：${bz.text}`);
+  }
+  for (const [k, n] of Object.entries(seen)) assert.ok(n > 0, `${k} 沒掃到`);
 });
 
 test('缺資料時：沒有紫微照實說沒算進來；沒有性別不看配偶星；沒有八字的專題不硬排', () => {
