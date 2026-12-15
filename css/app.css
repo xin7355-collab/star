@@ -966,6 +966,10 @@ ol.plan li { padding: 5px 0; animation: rise 0.45s var(--ease-out) both; animati
 .need-stage { padding: 8px 0; }
 .need-stage p, .need-answer p { margin: 4px 0 0; }
 .need-answer { margin-top: 8px; }
+/* 剛認識的人（#288）：結果接在表單下面，畫一條線隔開；生肖和好記號排一行 */
+.need-quick-out:not(:empty) { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--divider); }
+.need-quick-out p { margin: 4px 0 0; }
+.need-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .need-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 /* 全站表格預設不換行；這張第 4 欄是「對＋名字」和「最需要（第一喜用…）」，名字 20 個英文字母時 320 寬會多捲 401px
    （design-qa 長內容組抓到）。anywhere 連沒有空格的長英文名字也能斷，表格才縮得進畫面 */

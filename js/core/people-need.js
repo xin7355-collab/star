@@ -14,7 +14,7 @@ import { TIANYI, branchRelations } from './bazi.js';
 import { ZHI, SHENGXIAO } from './calendar.js';
 import { SHISHEN_GROUPS } from './reading-texts.js';
 import { dominantShishen } from './reading.js';
-import { ROLE_PEOPLE, ROLE_NAME, ROLE_BRIEF, ROLE_GIVE, ENOUGH_PEOPLE, NEED_CLOSING, PEOPLE_DOMAINS, STAGE_TEXT, say, lifeAt } from './people-texts.js';
+import { ROLE_PEOPLE, ROLE_NAME, ROLE_BRIEF, ROLE_GIVE, ENOUGH_PEOPLE, NEED_CLOSING, PEOPLE_DOMAINS, STAGE_TEXT, QUICK_TIP, LEVEL_TEXT, say, lifeAt } from './people-texts.js';
 
 /** 五種人的固定順序（重要度一樣時照這個排） */
 export const PEOPLE_ROLES = ['印', '比劫', '食傷', '財', '官殺'];
@@ -66,6 +66,35 @@ export function matchPerson(me, other, levels, tianyi = tianyiOf(me)) {
   const role = roleOf(me.dm, other.dm);
   const he = branchRelations(me.zodiacZhi, other.zodiacZhi).find((r) => HE.includes(r)) || null;
   return { role, level: levels[role], tianyi: tianyi.zhis.includes(other.zodiacZhi), he };
+}
+
+/**
+ * 剛認識的人（#288，只輸入生日、不存名單）：和名單比對同一套（matchPerson），多帶對方的生肖和「晚上 11 點」那一個鐘頭。
+ * late：沒填出生時間時，另外照晚上 11 點排的對方（personOf）；子時換日的派別把這個鐘頭算成隔天，天生的五行可能換一類，
+ * 換了才回傳（使用者 12/15 規格「會因時辰改變的地方要註明」）。晚子時不換日的派別排出來是同一天，自然不會註明。
+ */
+export function quickLook(me, levels, other, { tianyi = tianyiOf(me), late = null } = {}) {
+  const r = matchPerson(me, other, levels, tianyi);
+  const role = late ? roleOf(me.dm, late.dm) : null;
+  return { ...r, animal: other.animal, late: role && role !== r.role ? { role, level: levels[role] } : null };
+}
+
+/**
+ * 剛認識的人的白話：對方是哪一種人、幫得上哪些事、好記號、怎麼來往。P 是看的那個人的代名詞（你／他／她）。
+ * 適量就好那一類不給等級、只說照平常來往：講的是眼前這個人，標「適量就好」等於替他貼標籤（使用者 12/15 規格）
+ */
+export function quickText(q, { pron = '你' } = {}) {
+  const P = pron;
+  const enough = q.level === 'enough';
+  return {
+    title: `對方是「${say(ROLE_NAME, q.role, P)}」`,
+    badge: enough ? null : LEVEL_TEXT[q.level],
+    animal: `屬${q.animal}`,
+    marks: [q.tianyi ? ['貴人生肖', 'good'] : null, q.he ? [`生肖${q.he}`, 'alt'] : null].filter(Boolean),
+    domains: domainsOf(q.role),
+    tip: enough ? '照平常來往就好。' : say(QUICK_TIP, q.role, P),
+    late: q.late ? `晚上 11 點以後出生的話，是「${say(ROLE_NAME, q.late.role, P)}」：問到出生時間再查一次。` : null,
+  };
 }
 
 /**

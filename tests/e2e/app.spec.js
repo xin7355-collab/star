@@ -1069,6 +1069,65 @@ test('我需要的人（12/15）：貴人專題點過來；老師總評、五種
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒填時間時晚上 11 點會換一類有註明；適量就好不貼在人身上；不存名單、不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  await seed(page, [ME]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('people');
+  const card = dv.locator('#people-quick');
+  await expect(card.getByRole('heading', { name: '剛認識的人' })).toBeVisible();
+  await expect(dv.locator('#people-roles .need-foot')).toContainText('貴人生肖');
+  // 手機裡存的所有東西：查前查後要一模一樣（不存名單、也不偷存表單）
+  const dump = () => page.evaluate(() => JSON.stringify(Object.keys(localStorage).sort().map((k) => [k, localStorage.getItem(k)])));
+  const before = await dump();
+  const out = card.locator('.need-quick-out');
+  const ask = async (roc, m, d) => {
+    await card.locator('input[inputmode="numeric"]').fill(roc);
+    await card.locator('.birth-form select').nth(0).selectOption(m);
+    await card.locator('.birth-form select').nth(1).selectOption(d);
+    await card.getByRole('button', { name: '看是哪一種人' }).click();
+  };
+  // 虛構的阿傑：民國 77 年 3 月 3 日（丁火，對王小明的壬水是財），沒填出生時間
+  await ask('77', '3', '3');
+  await expect(out.locator('h3')).toHaveText('對方是「帶資源和機會給你的人」');
+  await expect(out.locator('.need-role-head .badge')).toHaveText('最需要');
+  await expect(out.locator('.need-marks')).toHaveText('屬龍');
+  await expect(out).toContainText('幫得上：工作、錢');
+  await expect(out).toContainText('多聯絡、多交流：機會和資源常從這種人手上來。');
+  // 晚上 11 點出生時子時換日，隔天是戊土：換一類就註明
+  await expect(out.locator('.hint')).toHaveText('晚上 11 點以後出生的話，是「給你目標、管得住你的人」：問到出生時間再查一次。');
+  // 問到出生時間（早上 10 點）：不用再註明
+  const know = card.locator('label.check', { hasText: '我知道出生時間' }).locator('input');
+  await know.check();
+  await card.locator('input[type="time"]').fill('10:00');
+  await card.getByRole('button', { name: '看是哪一種人' }).click();
+  await expect(out.locator('.hint')).toHaveCount(0);
+  await expect(out.locator('h3')).toHaveText('對方是「帶資源和機會給你的人」');
+  // 虛構的阿姨：民國 68 年 6 月 2 日（庚金是印，對王小明適量就好）：不標等級、只說照平常來往；屬羊是貴人生肖、和屬馬六合
+  await know.uncheck();
+  await ask('68', '6', '2');
+  await expect(out.locator('h3')).toHaveText('對方是「照顧你、指點你的人」');
+  await expect(out.locator('.need-role-head .badge')).toHaveCount(0);
+  await expect(out.locator('.need-marks .badge')).toHaveText(['貴人生肖', '生肖六合']);
+  await expect(out).toContainText('照平常來往就好。');
+  await expect(out).not.toContainText('適量就好');
+  // 年份沒填：說要補什麼
+  await card.locator('input[inputmode="numeric"]').fill('');
+  await card.getByRole('button', { name: '看是哪一種人' }).click();
+  await expect(out.locator('.warn')).toHaveText('請輸入出生年份（數字）');
+  // 不存名單：存的東西查前查後一樣，名單還是只有自己；只在手機上算，不連外、不送出
+  expect(await dump()).toBe(before);
+  await tab(page, 'me');
+  await expect(page.locator('#view-me ul.people li')).toHaveCount(1);
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('多胞胎：第 2 個出生時紫微借兄弟宮，解讀說明哪裡一樣哪裡不同', async ({ page }) => {
   await seed(page, [{ ...ME, name: '弟弟', fullName: '', birthOrder: 2, self: false }]);
   await page.goto('/');

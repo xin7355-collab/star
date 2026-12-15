@@ -2,12 +2,14 @@
 // 老師總評（最需要、也需要、適量就好）→ 五種人各一段（名單上誰是）→ 人生階段（這十年、下個十年）→ 卡關時先找誰。
 // 計算在 core/people-need.js；名單只用手機上存的生日比對，不送出任何東西。
 // 「適量就好」那一類只講類別、不列名字（使用者規格：不給名單上的人貼標籤，也不說「他不是你的貴人」）。
+// 剛認識的人（#288）：只輸入生日，看對方是哪一種人；不存名單，表單和結果只在畫面上。
 
 import { h, fill } from '../ui/dom.js';
 import { cardHead } from '../ui/icons.js';
 import { masterCard } from '../ui/master.js';
 import { asProcess } from '../ui/fold.js';
 import { load, save } from '../ui/storage.js';
+import { createBirthForm } from '../ui/birthform.js';
 
 const LV_BADGE = { need: 'good', also: 'good', normal: 'alt', enough: '' };
 // 每排 5 個人讓出一次主執行緒：名單 50 人時（每人排一次八字），畫面先出來、捲動也不卡
@@ -76,6 +78,34 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
       slots[c.role])),
     tail,
     h('p', { class: 'muted small', text: `怎麼分：對方天生的五行（出生那天的天干）對${W}是哪一類。「幫得上」是 App 整理的生活經驗對照，不是古書原文。` }));
+
+  // ── 剛認識的人（#288）：只輸入生日，看對方是哪一種人。不存名單、也不寫進手機：表單和結果只在這張卡上，
+  // 換人、換工具（整頁重畫）就清掉
+  const qForm = createBirthForm();
+  const qOut = h('div', { class: 'need-quick-out', 'aria-live': 'polite' });
+  const runQuick = async () => {
+    const r = await qForm.read();
+    if (!r.ok) return fill(qOut, h('p', { class: 'warn', text: r.error }));
+    const o = { gender: null, sect: settings.sect, solarTime: settings.solarTime, today: opts.today };
+    const b = B.buildBazi(r.value, o);
+    if (!b.ok) return fill(qOut, h('p', { class: 'warn', text: '這個生日排不出八字：檢查年、月、日再查一次。' }));
+    // 沒填出生時間：另外照晚上 11 點排一次（照設定的子時派別），天生的五行換了一類才註明
+    const late = r.value.time ? null : B.buildBazi({ ...r.value, time: { h: 23, mi: 30 } }, o);
+    const q = N.quickLook(me, levels, N.personOf(b), { tianyi, late: late && late.ok ? N.personOf(late) : null });
+    const t = N.quickText(q, { pron: P });
+    fill(qOut,
+      h('div', { class: 'need-role-head' }, h('h3', { text: t.title }), t.badge ? h('span', { class: `badge ${LV_BADGE[q.level]}`, text: t.badge }) : null),
+      h('p', { class: 'need-marks' }, h('span', { class: 'small', text: t.animal }), t.marks.map(([text, cls]) => h('span', { class: `badge ${cls}`, text }))),
+      h('p', { class: 'small need-domains', text: `幫得上：${t.domains.join('、')}` }),
+      h('p', { text: t.tip }),
+      t.late ? h('p', { class: 'hint', text: t.late }) : null);
+  };
+  const quickCard = h('section', { class: 'card', id: 'people-quick' },
+    cardHead(h, 'twins', '剛認識的人', `只輸入生日，看對方是${W}的哪一種人`),
+    qForm.el,
+    h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn primary', text: '看是哪一種人', onclick: runQuick })),
+    qOut,
+    h('p', { class: 'muted small', text: '只在這支手機上算，不存進名單；要長期記著，到「我的」新增。' }));
 
   // ── 人生階段：大運換到哪一類，那一類的人緣分就多
   const stages = N.lifeStages(bazi, levels, year);
@@ -175,5 +205,5 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
   }
   matchList();
 
-  return [master, rolesCard, stagesCard, stuckCard, processCard];
+  return [master, rolesCard, quickCard, stagesCard, stuckCard, processCard];
 }

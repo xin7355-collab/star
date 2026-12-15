@@ -5,9 +5,10 @@ import { buildBazi, yongShen, branchRelations } from '../js/core/bazi.js';
 import { roleOf } from '../js/core/master-texts.js';
 import {
   PEOPLE_ROLES, lifeOf, personOf, needLevels, byLevel, tianyiOf, matchPerson, lifeStages, stageText, stuckPick, domainsOf, roleCards,
-  peopleMaster, needRoleOf, shareNote, roleWx,
+  peopleMaster, needRoleOf, shareNote, roleWx, quickLook, quickText,
 } from '../js/core/people-need.js';
-import { PEOPLE_DOMAINS, ROLE_NAME, LEVEL_TEXT, ENOUGH_PEOPLE, ROLE_GIVE, STAGE_TEXT, say } from '../js/core/people-texts.js';
+import { PEOPLE_DOMAINS, ROLE_NAME, LEVEL_TEXT, ENOUGH_PEOPLE, ROLE_GIVE, STAGE_TEXT, QUICK_TIP, say } from '../js/core/people-texts.js';
+import { jargonIn, voiceProblems } from '../scripts/copy-rules.mjs';
 import { lintMaster } from './helpers/copy-lint.js';
 import { pickTop } from '../js/ui/master.js';
 
@@ -222,3 +223,44 @@ test('查文字表：表上有的鍵代入稱呼；沒有的鍵（含 constructo
   }
 });
 
+
+test('剛認識的人（#288）：只輸入生日，看對方是哪一種人；沒填時間時晚上 11 點會換一類才註明；適量就好不貼在人身上', () => {
+  const { bazi, ys } = chart(XM);
+  const me = personOf(bazi);
+  const lv = needLevels(me.dm, ys);
+  const day = (y, m, d, time = null) => ({ date: { y, m, d }, time, tz: 'Asia/Taipei', place: null, fold: null });
+  const pOf = (input, sect = 1) => personOf(buildBazi(input, { gender: null, sect, today: TODAY }));
+  // 虛構的阿傑 1988/3/3 丁火：對王小明的壬水是財，最需要；晚上 11 點出生時子時換日的派別算成隔天戊土：官殺
+  const q = quickLook(me, lv, pOf(day(1988, 3, 3)), { late: pOf(day(1988, 3, 3, { h: 23, mi: 30 })) });
+  assert.deepEqual(q, { role: '財', level: 'need', tianyi: false, he: null, animal: '龍', late: { role: '官殺', level: 'normal' } });
+  assert.deepEqual(quickText(q), {
+    title: '對方是「帶資源和機會給你的人」', badge: '最需要', animal: '屬龍', marks: [], domains: ['工作', '錢'],
+    tip: '多聯絡、多交流：機會和資源常從這種人手上來。',
+    late: '晚上 11 點以後出生的話，是「給你目標、管得住你的人」：問到出生時間再查一次。',
+  });
+  // 晚子時不換日的派別：晚上 11 點還是同一天，不註明；填了出生時間（不給 late）也不註明
+  assert.equal(quickLook(me, lv, pOf(day(1988, 3, 3)), { late: pOf(day(1988, 3, 3, { h: 23, mi: 30 }), 2) }).late, null);
+  assert.equal(quickText(quickLook(me, lv, pOf(day(1988, 3, 3, { h: 10, mi: 0 })))).late, null);
+  // 換日也同一類（甲木換乙木）：不註明
+  assert.equal(quickLook(me, lv, pOf(day(1992, 7, 7)), { late: pOf(day(1992, 7, 7, { h: 23, mi: 30 })) }).late, null);
+  // 虛構的阿姨 1979/6/2 庚金：印，對王小明適量就好 → 不給等級、只說照平常來往（講的是眼前這個人，不貼標籤）；
+  // 屬羊是王小明的貴人生肖，也和屬馬六合：好記號照樣標
+  const a = quickText(quickLook(me, lv, pOf(day(1979, 6, 2))));
+  assert.equal(a.title, '對方是「照顧你、指點你的人」');
+  assert.equal(a.badge, null);
+  assert.equal(a.tip, '照平常來往就好。');
+  assert.deepEqual(a.marks, [['貴人生肖', 'good'], ['生肖六合', 'alt']]);
+  assert.equal(a.animal, '屬羊');
+  // 看媽媽的頁：代名詞換成她
+  const mom = chart(MOM, '女');
+  const mm = personOf(mom.bazi);
+  const t = quickText(quickLook(mm, needLevels(mm.dm, mom.ys), pOf(day(1988, 3, 3))), { pron: '她' });
+  assert.match(t.title, /^對方是「.+她.*」$/);
+  // 五種人的說法都看得懂：沒有術語、沒有猜測語；講一個人，不用「長輩、老師」「客戶」這種年紀、職位的講法
+  for (const role of PEOPLE_ROLES) {
+    const tip = say(QUICK_TIP, role, '你');
+    assert.deepEqual(jargonIn(tip), [], tip);
+    assert.deepEqual(voiceProblems(tip), [], tip);
+    assert.doesNotMatch(tip, /長輩|老師|晚輩|學生|客戶|主管/, tip);
+  }
+});
