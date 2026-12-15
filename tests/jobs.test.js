@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { JOB_GROUPS, NATURES, jobOf, jobFit, sanitizeCareer, careerPlan, careerMaster, careerClosing, changeTiming, recommendJobs, overallOf, MAX_TARGETS, TENURES, PRIORITIES, RUNWAYS, TRAIT_KEYS, fitPct, aiNoteOf, familyOf, wageText } from '../js/core/jobs.js';
 import { QUESTIONS, scoreQuiz } from '../js/core/quiz.js';
 import { lintMaster } from './helpers/copy-lint.js';
+import { pickTop } from '../js/ui/master.js';
 import { readinessOf } from '../js/core/work-profile.js';
 import { NATURES as CAREER_NATURES, buildCareer, careerTimeline, TIMELINE_MODE } from '../js/core/career.js';
 import { EMERGING } from '../js/core/emerging.js';
@@ -155,6 +156,17 @@ test('會計想轉 AI 工程師（跨很大）：先經過跳板工作（資料�
   // 「先別裸辭」已經寫在時機那一點的做法，化解只留完整的路線步驟
   assert.deepEqual(m.remedies.map((x) => x.title), ['建議路線：準備好再換到「AI 工程師」']);
   assert.deepEqual(lintMaster(m), []);
+  // #287：斷語講過的天賦、路線、那一年不進三行結論（以前三行是「天賦：…」「建議路線：…」，斷語剛講完又唸一次）；
+  // 三行改講斷語沒講的：現在的工作合不合、還有哪些方向（直接點名，斷語講過的工作不再列）
+  assert.deepEqual(m.points.filter((p) => p.inVerdict).map((p) => p.claim), ['天賦：專業技術型', '建議路線：準備好再換到「AI 工程師」', '2027 年是轉換的好時機']);
+  const recClaim = `轉行也可以考慮：${r.recommend.slice(0, 3).map((s) => `「${s.job.name}」`).filter((n) => !m.verdict.includes(n)).join('')}`;
+  assert.deepEqual(pickTop(m.points).map((p) => p.claim), [cur.claim, recClaim]);
+  assert.ok(!recClaim.includes('「AI 工程師」'), recClaim);
+  // 斷語太長、拿掉天賦時，天賦那一點照樣進三行（用斷語實際的字判斷）
+  const longTalent = careerMaster(r, [{ label: '專業技術型'.repeat(12), desc: '把一門技術做深。', edge: '專精', trap: '' }]);
+  assert.ok(!longTalent.verdict.includes('天賦屬'), longTalent.verdict);
+  assert.equal(longTalent.points[0].inVerdict, false);
+  assert.equal(pickTop(longTalent.points)[0], longTalent.points[0]);
   assert.ok(m.remedies[0].steps.some((t) => /先到「.+」累積經驗/.test(t)), '跨很大要有跳板');
   assert.ok(m.combos.every((c) => Array.isArray(c.go) && c.go.length === 2));
 });
@@ -233,7 +245,9 @@ test('想換的沒有比現在適合：直說，路線是「先換環境，不�
   assert.equal(worse.path.id, 'move');
   const wm = careerMaster(worse, []);
   assert.match(wm.verdict, /^你宜先換環境，不急著換行；/);
-  assert.equal(wm.closing, '先換環境、不急著換行：「行政／助理」先當興趣，真的更喜歡再說。');
+  // 斷語已經講了「宜先換環境，不急著換行」：叮嚀不再從這句講起
+  assert.equal(wm.closing, '「行政／助理」先當興趣：換了環境還是更喜歡它，再換行也不遲。');
+  assert.deepEqual(lintMaster(wm), []);
   assert.match(wm.points.find((p) => /^建議路線/.test(p.claim)).because, /綜合都沒有比現在的「軟體工程師」高出 5 分以上/);
   const both = careerPlan({ current: 'accountant', targets: ['admin'], ranked: RANKED, ys: YS, age: 36 });
   assert.ok(!both.notes.some((n) => /方向是對的/.test(n.text)), '兩個都不適合時，比現在稍好不等於方向對');
@@ -377,8 +391,11 @@ test('綜合推薦看得到不同方向（使用者回饋：轉行工作不要�
   assert.match(plan.recommend[0].reasons[0], /^命理：工作性質是你命盤裡排得前面的「/);
   // 老師總評：不是只推一個，前 3 個各附原因
   const m = careerMaster(plan, []);
-  const p = m.points.find((x) => x.claim === '轉行可以考慮的 3 個方向');
+  // 結論直接點名斷語沒講過的方向（斷語講的是試做「街頭非餐飲小販」）
+  const p = m.points.find((x) => x.claim.startsWith('轉行也可以考慮：'));
   assert.ok(p, m.points.map((x) => x.claim).join('｜'));
+  assert.equal(p.claim, `轉行也可以考慮：${plan.recommend.slice(0, 3).map((s) => `「${s.job.name}」`).join('')}`);
+  assert.ok(p.claim.length <= 40);
   for (const s of plan.recommend.slice(0, 3)) assert.ok(p.because.includes(`「${s.job.name}」綜合 ${s.overall.score}`), s.job.name);
   assert.deepEqual(lintMaster(m), []);
 });

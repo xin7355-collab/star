@@ -96,8 +96,10 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你' }) 
     const d = NATURE_DAY[n.key];
     const who = sameAsFirst(n) ? `和第一名一樣，是這 ${n.count} 個依據指向的`
       : `${n.sources.join('、')}，${n.count > 1 ? `${n.count} 個依據都指向這一型` : '只有這一個依據指向這一型'}`;
+    // 斷語講了天賦是哪兩型、本錢是什麼（總評），這兩點不再進三行結論（inVerdict）；完整解讀照樣列
     points.push({
       tone: 'good',
+      inVerdict: true,
       claim: `天賦第${i ? '二' : '一'}名：${n.label}`,
       because: `${who}。這一型每天做的是${d.day}，在${d.env}最能發揮。`,
       so: `本錢是「${n.edge}」：面試、談升遷時舉具體的例子講；要防的是${n.trap}。`,
@@ -115,8 +117,8 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你' }) 
   }).filter(Boolean);
   const quizNote = style.notes.map((x) => `${BIG5_NAME[x.trait]} ${x.score}`).join('、');
   if (words.length) {
-    // top：三行結論（ui/master.js 的 pickTop）一定列這一點。斷語已經講了天賦和行業，
-    // 「挑工作先問三件事」是斷語沒講、拿到職缺就用得上的做法；天賦第一名和比較吃力的由機械挑法補上（#231）
+    // top：三行結論（master-pick.js 的 pickTop）一定列這一點。斷語已經講了天賦和本錢，
+    // 「挑工作先問三件事」是斷語沒講、拿到職缺就用得上的做法；行業和比較吃力的由機械挑法補上（#231）
     points.push({
       top: true,
       tone: 'info',
@@ -226,8 +228,9 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你' }) 
     ],
   }];
 
-  // 斷語直接講這個人（不用「老師看…：」開場）：天賦、工作方式、行業一句講完
-  const verdict = `${W}天賦屬${tops.map((n) => n.label).join('＋')}，宜做${words[0] || '節奏自己掌握'}的工作${ind ? `，行業挑屬${ind.primary}、${ind.secondary}的` : ''}。`;
+  // 斷語直接講這個人（不用「老師看…：」開場）：天賦是哪兩型、本錢是什麼。工作方式和行業是三行結論的細節，
+  // 斷語不再先講一次（2026-12-15：斷語「宜做常跟人打交道的工作」下面第二行是「適合常跟人打交道、…的工作」）
+  const verdict = `${W}天賦屬${tops.map((n) => n.label).join('＋')}：${tops.map((n) => n.edge).join('，也')}。`;
   return {
     badge: tops[0].label,
     verdict,

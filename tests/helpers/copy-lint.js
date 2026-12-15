@@ -19,6 +19,8 @@ export function sim(a, b) {
   return n / Math.min(A.size, B.size);
 }
 const body = (s) => String(s || '').replace(/^[^｜：]{1,10}[｜：]/, '');
+/** 拿掉「」括號、留下裡面的字（restated 預設不算「」裡的名稱，斷語和三行結論要算） */
+const unquote = (s) => String(s || '').replace(/[「」]/g, '');
 /** a 的雙字組有多少比例出現在 b 裡（「為什麼」有多少只是結論的字）：1 表示 a 全部是 b 講過的 */
 export function cover(a, b) {
   const grams = (x) => { const t = String(x || '').replace(/[\s，。、；：！？「」（）｜—…,.;:!?()0-9]/g, ''); const out = new Set(); for (let i = 0; i < t.length - 1; i += 1) out.add(t.slice(i, i + 2)); return out; };
@@ -67,6 +69,14 @@ export function lintMaster(m, { minPoints = 2, birthYear = null, year = null } =
     // 換句話說的重講：同一年的好壞已經看得到，叮嚀只講做法（2026-12-13 截圖：「今年財運就旺」接在「2026（36 歲）財運最旺」後面）
     const y = restatedYear(m.closing, seen.join('｜'), year);
     if (y) problems.push(`老師叮嚀再判一次看得到的年份「${y}」（叮嚀只講做法）：${m.closing}`);
+  }
+  // 斷語講總評、三行結論講細節（2026-12-15）：斷語下面緊接著就是三行結論的標題，逐字重講 6 個字以上就是同一句連看兩遍
+  // （生命靈數斷語就是第一行結論、紫微斷語把三行標題接起來、健康斷語和第三行列同一串年份）。
+  // 「」裡的字照算：斷語「你是「主動熱烈型」」和第一行「你是「主動熱烈型」：…」也是重講。
+  // 三行結論的「怎麼做」也看得到（sumSo 優先，和畫面同一個取法），斷語寫了做法就不能和它撞
+  for (const p of pickTop(pts)) for (const t of [p.claim, p.sumSo || p.so].filter(Boolean)) {
+    const s = restated(unquote(m.verdict), unquote(t));
+    if (s) problems.push(`斷語重講三行結論「${s}」（斷語講總評，結論講細節）：${m.verdict}／${t}`);
   }
   if (pts.length < minPoints) problems.push(`重點只有 ${pts.length} 點`);
   for (const p of pts) {

@@ -17,6 +17,7 @@ import { TAGS } from './reading-texts.js';
 import { verdictOf, TAG_CHECKS } from './trait-check.js';
 import { RIASEC, RIASEC_ORDER } from './quiz.js';
 import { yearAge, spanAge } from './age.js';
+import { pickTop } from './master-pick.js';
 import { TRAIT_TEXT, TENSIONS, RIASEC_TAG, YEAR_VERDICT, THEME_FIX, THEME_USE } from './synthesis-texts.js';
 
 const TAG_ORDER = Object.keys(TAGS);
@@ -122,7 +123,8 @@ export function synthClosing({ overall, hotBad = [], nextYun = null, birthYear =
   // 判一次（12/13 截圖：同一年的好壞連看兩遍，只是換了講法），只講做法；換運那一年也只講到時候怎麼做，不再說「轉順」
   if (overall === 'bad') {
     if (turn === 'good') return `${guard || '今年穩著走'}：守住就是贏，${Y}起再放手做。`;
-    return guard ? `${guard}：其他照步調走，守住就是贏。` : '今年穩著走：大決定多想一步，守住就是贏。';
+    // 不寫「大決定多想一步」：這十年宜守成那一點的做法就是「重大決定多想一步」，那點進三行結論時叮嚀會重講（2026-12-15 大範圍掃描）
+    return guard ? `${guard}：其他照步調走，守住就是贏。` : '今年穩著走：不冒進、不硬撐，守住就是贏。';
   }
   if (overall === 'good') return turn === 'bad' ? `想做的事趁今年做：${Y}起要開始守。` : '想做的事趁今年做：拼一下就有成果。';
   if (overall === 'mixed') return guard ? `${guard}：順的事趁勢做。` : '順的事趁勢做，卡住的事先放慢。';
@@ -247,8 +249,11 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   const jobs = (careerTop.length ? careerTop : lead).map((e) => TRAIT_TEXT[e.tag].job);
   let head;
   if (core.length) head = `${W}命中最明顯的是「${core[0].label}」${core[1] ? `和「${core[1].label}」` : ''}，宜做${jobs.join('，或')}的工作`;
-  else if (quizOnly.length) head = `${W}的命盤沒有兩家同斷的特質，先以測驗最明顯的「${quizOnly.map((x) => x.label).join('」「')}」為準`;
+  else if (quizOnly.length) head = `${W}的命盤沒有兩家同斷的特質，先以測驗最明顯的「${quizOnly.map((x) => x.label).join('」「')}」為準，宜做${jobs.join('，或')}的工作`;
   else head = `${W}的個性多面，命盤沒有兩家同斷的特質，不宜用一句話定型`;
+  // 斷語講了特質和工作方向：特質那幾點和工作方向那一點標 inVerdict，三行結論不再列（2026-12-15：斷語「最明顯的是「愛思考、會分析」…
+  // 宜做動腦分析、規劃…的工作」下面第一行是「最明顯的特質：「愛思考、會分析」」，怎麼做是「工作挑「動腦分析、規劃」的」）
+  const saysJob = lead.length > 0;
   // 有今年的訊號就有「今年」那一點（top，三行結論一定列），它的標題就是「2026 年（36 歲）整體偏順…」：
   // 斷語再接一次，加上老師叮嚀的「今年順：…」，畫面上同一件事連講三次（12/13 截圖：好壞參半、整體平穩的人是逐字一樣）。
   // 存到紀錄的摘要（summary）沒有三行結論可以對照，照舊接今年
@@ -264,11 +269,11 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
 
   // ── 重點：每一點是「結論＋為什麼（哪幾個系統、哪一項）＋怎麼做」
   const points = [];
-  // top：三行結論（ui/master.js 的 pickTop）列哪幾點。斷語已經講了特質和工作方向，三行補斷語沒講的做法：
-  // 第一個特質怎麼用、錢、今年怎麼做（12/8 介面盤點 #231）
+  // top：三行結論（master-pick.js 的 pickTop）列哪幾點。斷語已經講了特質和工作方向（inVerdict），三行講斷語沒講的：
+  // 錢、感情、今年怎麼做（12/8 介面盤點 #231；2026-12-15 特質和工作方向不再進三行）
   for (const e of core) {
     points.push({
-      top: e === core[0],
+      inVerdict: true,
       tone: 'good',
       claim: `最明顯的特質：「${e.label}」`,
       because: `${agreeText(e)}${e.check ? `；${checkText(e.check)}` : ''}。好處是${TRAIT_TEXT[e.tag].edge.replace(/你/g, W)}。`,
@@ -277,6 +282,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   }
   for (const x of quizOnly) {
     points.push({
+      inVerdict: true,
       tone: 'info',
       claim: `測驗最明顯：「${x.label}」`,
       because: `命盤上沒有兩家同斷的特質；${W}的測驗這一項最突出（${x.detail}），先以測驗為準。`,
@@ -286,6 +292,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   if (careerTop.length) {
     const [c, c2] = careerTop;
     points.push({
+      inVerdict: saysJob,
       tone: 'info',
       claim: `適合的工作方向：${TAGS[c.tag].career}`,
       // 「都指向這一類」不寫成「三家同斷」：事業的票可能有興趣測驗，測驗不是命理的一家
@@ -294,6 +301,8 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     });
   } else {
     points.push({
+      // 斷語已經用個性給了工作方向時，這一點留在完整解讀，不在三行結論和斷語唱反調
+      inVerdict: saysJob,
       tone: 'info',
       claim: '工作方向：命盤沒有一致的答案',
       // 有測驗時，測驗說不像的方向也會被拿掉（不一定是各說各話），括號講清楚，不讓人以為命盤完全沒交集
@@ -306,13 +315,18 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     points.push({ top: true, tone: 'info', claim: w.claim, because: `八字和紫微都這樣看（${wealth.by.map((x) => `${x.system}：${x.source}`).join('；')}）。${w.meaning}`, so: w.so });
   }
   if (loveTop || fate) {
-    const style = loveTop ? `「${TAGS[loveTop.tag].label}」` : '';
+    // 愛的方式是斷語點名過的特質時，標題不再寫一次特質名稱，改講它在感情裡的樣子（2026-12-15：斷語「最明顯的是「愛思考、會分析」」
+    // 下面又是「感情裡「愛思考、會分析」」）；那句話的後半（做法）放在怎麼做
+    const named = !!loveTop && core.some((e) => e.tag === loveTop.tag);
+    const [loveHead, ...loveRest] = loveTop ? TAGS[loveTop.tag].love.split('，') : [''];
+    const style = !loveTop ? '' : named ? loveHead.replace(/^(感情上|對感情)/, '') : `「${TAGS[loveTop.tag].label}」`;
     // 怎麼做最多兩件事：愛的方式、緣分各一句；只有一句時才補「兩個人合不合」的去處
-    const todo = [loveTop && TAGS[loveTop.tag].love, fate && LOVE_FATE[fate.level]].filter(Boolean);
+    const todo = [loveTop && (named ? loveRest.join('，') : TAGS[loveTop.tag].love), fate && LOVE_FATE[fate.level]].filter(Boolean);
     if (todo.length < 2) todo.push('兩個人合不合，用「占卜 → 配對」一起看');
+    const lead2 = named ? '感情：' : '感情裡';
     points.push({
       tone: fate && fate.level === 'low' ? 'info' : 'good',
-      claim: style && fate ? `感情裡${style}，${FATE_CLAIM[fate.level]}` : style ? `感情裡${style}` : `感情：${FATE_CLAIM[fate.level]}`,
+      claim: style && fate ? `${lead2}${style}，${FATE_CLAIM[fate.level]}` : style ? `${lead2}${style}` : `感情：${FATE_CLAIM[fate.level]}`,
       because: `${[loveTop && `愛的方式：${sourcesText(loveTop.sources)}都說到這一點`, fate && `緣分：${fate.by.map((f) => `${f.system}${f.source}`).join('、')}，${agree(fate.by.length)}`].filter(Boolean).join('；')}。`,
       so: `${todo.join('；')}。`,
     });
@@ -344,7 +358,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     points.push(yearPoint);
   }
   // 老師叮嚀先組好：今年那一點併進換大運的做法時，要知道叮嚀是不是已經講了換運那一年
-  const closing = synthClosing({ overall, hotBad, nextYun, birthYear });
+  let closing = synthClosing({ overall, hotBad, nextYun, birthYear });
   if (decade || nextYun) {
     const parts = [];
     const todo = [];
@@ -367,8 +381,13 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
       so: `${todo.join('；')}。`,
     };
     // 最多 6 點：放不下時併進今年那一點（同樣是「時機」）
-    if (points.length < 6 || !yearPoint) points.push(dp);
-    else {
+    if (points.length < 6 || !yearPoint) {
+      points.push(dp);
+      // 換大運這一點進了三行結論，換運那一年就看得到了：叮嚀改講今年怎麼做，不再報那一年
+      // （2026-12-15 大範圍掃描：「2027 年（65 歲）起換大運，運勢轉順」下面叮嚀又是「…2027 年（65 歲）起再放手做」；
+      // 特質那一點不進三行之後，換大運這一點更常進三行）。這一點只在完整解讀時，叮嚀照舊講那一年，寧可重複不漏講
+      if (nextYun && pickTop(points).includes(dp)) closing = synthClosing({ overall, hotBad, nextYun: null, birthYear });
+    } else {
       const sep = /[。！？]$/.test(yearPoint.so) ? '' : '。';
       // 老師叮嚀已經講了換運那一年（「2028 年（38 歲）起要開始守」）：三行結論的「怎麼做」不再講一次，完整解讀照樣列。
       // 以前同一張卡看得到的地方講兩次，卡片也因此超過 1.6 屏（12/13 E2E 量到 1.67）。叮嚀沒講到那一年時照舊全列，寧可重複不漏講

@@ -61,7 +61,8 @@ const pairOf = (a, b) => [a, b].sort((x, y) => ZHI.indexOf(x) - ZHI.indexOf(y)).
 
 // ── 今日（daily.dailyIndex 的 factors）
 const DAY_HEAD = {
-  大吉: '諸事大吉：想推的事今天推，想見的人今天約。',
+  // 大吉只下總評：做法（想推的事今天推）在「做事順手」那一點，斷語再講一次就是同一句連看兩遍（2026-12-15）
+  大吉: '諸事大吉：天時人和都到位，是出手的好日子。',
   小吉: '小吉，照計畫走就順：大事穩穩推，不貪快。',
   平: '平平，守好例行的事：重要的決定隔一晚再定。',
   宜守: '宜守不宜攻：力氣容易用錯地方，少衝、少吵、多休息。',
@@ -345,8 +346,9 @@ export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [],
   const gz = yearGz(year);
   const yg = yearWithGz(year, birthYear);
   const L = YEAR_LEVEL[level] || YEAR_LEVEL.平;
+  // 今年整體的好壞就是斷語（順風年、平穩年、要用心的一年），三行結論不再列一次（inVerdict）；完整解讀照樣列
   const points = [{
-    tone: L.tone, claim: L.claim,
+    tone: L.tone, claim: L.claim, inVerdict: true,
     because: `${yg}的干支對照${W}的八字，論喜忌、沖合、太歲，再加土星、木星回歸：${L.why}。`,
     so: L.so,
   }];
@@ -479,7 +481,9 @@ const ROLE_GLOSS = {
   財: '日主剋的五行，代表錢和成果',
   官殺: '剋日主的五行，代表目標、規範和壓力',
 };
-const ROLE_ASSET = { 印: '學歷、證照和長輩的支持', 比劫: '朋友和夥伴', 食傷: '才華和作品', 財: '理財和務實的眼光', 官殺: '紀律和責任感' };
+// 十神最多的正好是喜用時「當成武器」的東西：和斷語的「最需要什麼」（ROLE_NEED.what）用不同的字，
+// 斷語講需要什麼、這一點講手上已經有什麼（2026-12-15：印「長輩的支持」、食傷「才華和作品」兩邊同一串字）
+const ROLE_ASSET = { 印: '學歷、證照和前輩的提攜', 比劫: '朋友和夥伴', 食傷: '一技之長和表達力', 財: '理財和務實的眼光', 官殺: '紀律和責任感' };
 /** 十神最多的那一種，結論用白話講（十神名稱留在為什麼）：是助力時講好在哪，是負擔時講防什麼 */
 const DOM_PLAIN = {
   印: { good: '貴人、長輩緣好，正好是助力', bad: '想得多、做得少，反成負擔' },
@@ -634,18 +638,19 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
   // 「能量足、扛得住」這種強弱的結論已經在斷語裡，這一點的結論改講比喻代表的位置。
   // 斷語已經用了比喻（「壬水像大江大海」）時不再講一次：12/13 截圖總結和第一點開頭同一句；DM_ROLE 每句都從比喻的主體講起，單獨讀得通
   if (dm) points.push({ tone: 'info', claim: image && DM_ROLE[dm.gan] ? DM_ROLE[dm.gan] : `${dm.gan}${dm.wx}${image || ''}：${DM_ROLE[dm.gan] || st.claim}`, because: strengthWhy(W, dm, ys), so: st.so });
-  // 2. 喜用：換成十神講白話（需要的是什麼），做法是兩件做得到的事
+  // 2. 喜用：換成十神講白話，做法是兩件做得到的事。「最需要什麼」斷語已經講了（總評），這一點講怎麼補
+  // （2026-12-15：斷語「最需要「火」——資源、金錢和實際成果」下面第一行又是「最需要「火」：資源、金錢和實際成果」）
   if (N) {
     points.push({
-      tone: 'good', claim: `最需要「${p}」：${N.what}`,
-      because: `${(NEED_LEAD[ys.strength] || NEED_LEAD.中和)(p, W)}；${p}對日主${dm.wx}來說是「${need}」（${ROLE_GLOSS[need]}）${sec}。${W}的路在${N.how}。`,
+      tone: 'good', claim: `怎麼補「${p}」：${N.how}`,
+      because: `${(NEED_LEAD[ys.strength] || NEED_LEAD.中和)(p, W)}；${p}對日主${dm.wx}來說是「${need}」（${ROLE_GLOSS[need]}）${sec}。`,
       so: N.act.join(''),
     });
   } else {
     points.push({
-      tone: 'good', claim: `最需要「${p}」${sec}`,
+      tone: 'good', claim: `怎麼補「${p}」：${b.act}`,
       because: `喜用（對${W}最有幫助的五行）取讓命盤平衡的那一個：${([ys.reasons && ys.reasons[1], ys.reason].filter(Boolean)[0] || `${W}是${ys.strength}`).replace(/。?$/, '。')}`,
-      so: `生活裡多接觸「${p}」：${b.act}。`,
+      so: `${b.habit}${ys.secondary !== p && b2 ? `；其次多接觸「${ys.secondary}」：${b2.act}` : ''}。`,
     });
   }
   // 3. 十神最多的是幫手還是負擔（不喜不忌的不講，免得重點太多）
@@ -790,9 +795,12 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
     const [first, ...rest] = S.ming.text.split(/(?<=[，。])/);
     const firstClause = shortClause(first.replace(/[，。]$/, ''));
     const stars = S.ming.stars.join('、');
+    // 斷語講總評（先天條件、命宮主星的個性），三行結論講細節（福氣和功課、強項、這十年、今年）：
+    // 斷語講過的第 1、2 點標 inVerdict，三行結論不再列（2026-12-15：斷語「底子好、過程多磨：…聰明反應快…；感情是福氣，錢是功課」
+    // 把三行標題接起來講了一遍）。完整解讀照樣列
     // 1. 命宮：個性（結論）← 命宮坐什麼主星（證據）
     points.push({
-      tone: 'info', claim: firstClause,
+      tone: 'info', inVerdict: true, claim: firstClause,
       because: `命宮（紫微 12 宮裡代表「${W}這個人」的宮）坐的是${stars}${S.ming.borrowed ? '（命宮沒有主星，借對宮的星來看）' : ''}。${rest.length ? `這組星也主：${rest.join('')}` : ''}`,
     });
     // 2. 先天條件：三方四正和格局一起講（吉格配上煞星多，是「底子好、過程要磨」，不是單純的好或壞）
@@ -800,18 +808,20 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
     const pb = pattern && pattern.tone === 'bad';
     const sanfang = `命宮的三方四正（命宮連同對宮和兩個三合宮一起看）${TONE_PLAIN[mingTone] || '吉星、煞星差不多'}`;
     const pat = pattern ? `；命宮格局是${pattern.name}${pg ? '（吉格）' : pb ? '（要小心的格局）' : ''}${pattern.text ? `：${pattern.text}` : '。'}` : '。';
-    if (mingTone === 'bad' && pg) points.push({ tone: 'info', claim: '底子好，過程多磨練', because: `${sanfang}${pat}`, so: '遇到挫折當磨練，不急著換方向；把一兩件擅長的事做深。' });
-    else if (mingTone === 'good' && pb) points.push({ tone: 'info', claim: `條件好，但防${pattern.name}`, because: `${sanfang}${pat}`, so: '條件好更要選對方向，不在老地方跌倒。' });
-    else if (mingTone === 'good') points.push({ tone: 'good', claim: '先天條件好', because: `${sanfang}${pat}`, so: '順著命宮主星的個性去發揮，事半功倍。' });
-    else if (mingTone === 'bad') points.push({ tone: 'bad', claim: '先天較辛苦，靠後天越走越好', because: `${sanfang}${pat}`, so: '先把基本功和身體顧好，穩穩累積，比到處試有效。' });
+    // 斷語先總評（口吻範本）：命宮三方四正的吉煞和格局是算好的，平平的不評，不是每個人都說好命。有總評時第 2 點就是斷語講的那句
+    const open = mingTone === 'good' ? (pb ? '條件好' : '底子好') : mingTone === 'bad' ? (pg ? '底子好、過程多磨' : '先苦後甘') : '';
+    const inV = !!open;
+    if (mingTone === 'bad' && pg) points.push({ tone: 'info', inVerdict: inV, claim: '底子好，過程多磨練', because: `${sanfang}${pat}`, so: '遇到挫折當磨練，不急著換方向；把一兩件擅長的事做深。' });
+    else if (mingTone === 'good' && pb) points.push({ tone: 'info', inVerdict: inV, claim: `條件好，但防${pattern.name}`, because: `${sanfang}${pat}`, so: '條件好更要選對方向，不在老地方跌倒。' });
+    else if (mingTone === 'good') points.push({ tone: 'good', inVerdict: inV, claim: '先天條件好', because: `${sanfang}${pat}`, so: '順著命宮主星的個性去發揮，事半功倍。' });
+    else if (mingTone === 'bad') points.push({ tone: 'bad', inVerdict: inV, claim: '先天較辛苦，靠後天越走越好', because: `${sanfang}${pat}`, so: '先把基本功和身體顧好，穩穩累積，比到處試有效。' });
     else if (pattern) points.push({ tone: pg ? 'good' : pb ? 'bad' : 'info', claim: `命宮格局：${pattern.name}`, because: `${sanfang}${pattern.text ? `；${pattern.text}` : '。'}` });
     // 3. 生年化祿、化忌：福氣和功課
     const lu = S.mutagens.find((m) => m.mutagen === '化祿');
     const ji = S.mutagens.find((m) => m.mutagen === '化忌');
-    let luji = '';
     if (lu && ji) {
       const same = bare(lu.palace) === bare(ji.palace);
-      luji = same ? `${dom(lu.palace)}是最大的福氣，也是最放不下的地方` : `${dom(lu.palace)}是福氣，${dom(ji.palace)}是功課`;
+      const luji = same ? `${dom(lu.palace)}是最大的福氣，也是最放不下的地方` : `${dom(lu.palace)}是福氣，${dom(ji.palace)}是功課`;
       const cross = [
         S.weak.includes(lu.palace) ? `不過${pal(lu.palace)}的三方四正偏弱：機會會來，要把握、不揮霍` : '',
         S.strong.includes(ji.palace) ? `${pal(ji.palace)}的三方四正夠強：壓力大，也做得出成績` : '',
@@ -848,20 +858,20 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
     // 細節：身宮、化權、化科（重點沒講到的）
     if (S.body) why.push({ tone: 'info', text: S.body.text });
     for (const m of S.mutagens.filter((x) => x.mutagen === '化權' || x.mutagen === '化科')) if (m.text) why.push({ tone: 'info', text: m.text });
-    // 斷語先總評（口吻範本）：命宮三方四正的吉煞和格局是算好的，平平的不評，不是每個人都說好命
-    const open = mingTone === 'good' ? (pb ? '條件好' : '底子好') : mingTone === 'bad' ? (pg ? '底子好、過程多磨' : '先苦後甘') : '';
+    // 福氣和功課（第 3 點）留給三行結論講，連做法一起；斷語只講總評和個性
     const seat = stars ? `命宮${S.ming.borrowed ? '沒有主星，借對宮的' : '坐'}${stars}` : '';
     verdict = open
-      ? `${W}的命${open}：${seat ? `${seat}，` : ''}${firstClause}${luji ? `；${luji}` : ''}。`
-      : `${seat ? `${W}的${seat}：` : ''}${firstClause}${luji ? `；${luji}` : ''}。`;
+      ? `${W}的命${open}：${seat ? `${seat}，` : ''}${firstClause}。`
+      : `${seat ? `${W}的${seat}：` : ''}${firstClause}。`;
     closing = decadeClosing(S.decades);
     badge = S.ming.stars.length ? `命宮${S.ming.stars.join('')}` : null;
   } else {
+    // 沒有命盤摘要時斷語只講得出化忌這一點：斷語連做法一起講，這一點不再進三行結論
     if (natalJi && natalJi.palace) {
-      points.push({ tone: 'bad', claim: `${dom(natalJi.palace)}是這一生最要用心的功課`, because: `出生年的天干讓${natalJi.star}化忌（卡關、放不下的記號），落在${pal(natalJi.palace)}。${JI_PLAIN}`, so: jiDo(natalJi.palace) });
+      points.push({ tone: 'bad', inVerdict: true, claim: `${dom(natalJi.palace)}是這一生最要用心的功課`, because: `出生年的天干讓${natalJi.star}化忌（卡關、放不下的記號），落在${pal(natalJi.palace)}。${JI_PLAIN}`, so: jiDo(natalJi.palace) });
     }
     verdict = natalJi && natalJi.palace
-      ? `${dom(natalJi.palace)}是${W}一生的功課，也是修練場：越面對越順。`
+      ? `${dom(natalJi.palace)}是${W}一生的功課，也是修練場：${jiDo(natalJi.palace)}`
       : `${W}的四化分布平均，沒有特別卡的地方：照命宮主星的個性去發揮。`;
   }
   // 6. 今年的化忌
@@ -870,7 +880,8 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
     points.push({
       tone: 'bad', claim: `${yearLabel}${dom(yearJi.palace)}要多花心力`,
       because: `${yearLabel}的流年化忌（卡關的記號）是${yearJi.star}，落在${W}的${pal(yearJi.palace)}${same ? '，和出生的化忌同一宮，今年更明顯' : ''}。`,
-      so: jiDo(yearJi.palace),
+      // 和出生的化忌同一宮時，那一宮的做法已經看得到（斷語或福氣和功課那一點），這裡不再講一次
+      so: same ? '和一生的功課是同一件事：今年加倍用心，重要的決定多留緩衝。' : jiDo(yearJi.palace),
     });
   }
   return {
@@ -931,9 +942,11 @@ export function numerologyMaster({ name = '你', lp, grid, py, meanings, missing
   const head = meanings[n].text.split('；');
   const lpMissing = grid.missing.includes(n);
   const lpMany = grid.many.includes(n);
+  // 斷語講總評（是幾號、底子是什麼、空缺或太多），三行結論講細節（天賦、連線、今年）：斷語講過的點標 inVerdict，三行結論不再列
+  // （2026-12-15：斷語「你是主命數 6「照顧者」：…」下面第一行又是「主命數 6「照顧者」：…」，同一句連看兩遍）。完整解讀照樣列
   // 1. 主命數
   points.push({
-    tone: 'info', claim: `主命數 ${n}「${meanings[n].title}」：${head[0]}`,
+    tone: 'info', inVerdict: true, claim: `主命數 ${n}「${meanings[n].title}」：${head[0]}`,
     because: lp.total === n ? `生日的每個數字加起來是 ${n}，就是主命數（代表這輩子的主要課題）。` : `生日的每個數字加起來是 ${lp.total}，再化成個位數得 ${n}，就是主命數（代表這輩子的主要課題）。`,
     // 主命數在九宮格空缺時，功課是「從零練起」（下一點）；一般主命數的功課（例如 6「別把責任都扛在身上」）講的是特質太強，兩個說法相反，不能一起給
     so: !lpMissing && head[1] ? `${head[1].replace(/。$/, '')}。` : undefined,
@@ -941,10 +954,10 @@ export function numerologyMaster({ name = '你', lp, grid, py, meanings, missing
   // 2. 主命數在九宮格空缺，或出現太多次
   if (lpMissing) {
     const [desc, practice] = missingText[n].split('；');
-    points.push({ tone: 'bad', claim: `主命數 ${n} 的課題要從零練起`, because: `生日的數字填進 1～9 的九宮格，${n} 一個都沒有，是空缺數（九宮格裡沒出現的數字）：${desc.replace(/。$/, '')}，要花比別人多的力氣，練成了就是${W}的招牌。`, so: `${(practice || '').replace(/。$/, '')}；每天做一件和「${meanings[n].title}」有關的小事，一個月後回頭看。` });
+    points.push({ tone: 'bad', inVerdict: true, claim: `主命數 ${n} 的課題要從零練起`, because: `生日的數字填進 1～9 的九宮格，${n} 一個都沒有，是空缺數（九宮格裡沒出現的數字）：${desc.replace(/。$/, '')}，要花比別人多的力氣，練成了就是${W}的招牌。`, so: `${(practice || '').replace(/。$/, '')}；每天做一件和「${meanings[n].title}」有關的小事，一個月後回頭看。` });
   } else if (lpMany) {
     const [desc, fix] = manyText[n].split('平衡：');
-    points.push({ tone: 'bad', claim: `${n} 的特質太強，防過頭`, because: `${n} 在生日數字裡出現 ${grid.counts[n]} 次（三次以上就是過旺）：${desc.trim()}`, so: fix || '提醒自己留一點彈性。' });
+    points.push({ tone: 'bad', inVerdict: true, claim: `${n} 的特質太強，防過頭`, because: `${n} 在生日數字裡出現 ${grid.counts[n]} 次（三次以上就是過旺）：${desc.trim()}`, so: fix || '提醒自己留一點彈性。' });
   }
   // 3. 天賦數：在九宮格也空缺的要刻意練
   const talent = [...new Set(lp.talent)].filter((t) => t >= 1 && meanings[t]);
@@ -979,13 +992,14 @@ export function numerologyMaster({ name = '你', lp, grid, py, meanings, missing
     why.push({ tone: 'bad', text: `${m} 出現 ${grid.counts[m]} 次：${manyText[m].split('平衡：')[0]}` });
     remedies.push({ title: `${m} 太多：怎麼平衡`, steps: [manyText[m].split('平衡：')[1] || manyText[m]] });
   }
-  const verdict = `${W}是主命數 ${n}「${meanings[n].title}」${lpMissing ? '，但它在生日數字裡空缺，課題要從零練起' : lpMany ? `，${n} 又出現 ${grid.counts[n]} 次，特質太強，防過頭` : `：${head[0]}`}。`;
-  // 老師叮嚀（口吻範本）：空缺講「練成了就是招牌」，太多講兩面（天賦和包袱是同一件事），其他講順著走
-  // 空缺：斷語和三行結論都說了「課題要從零練起」，叮嚀不再從這句講起（12/13 截圖：同一句看三遍），直接安撫＋做法；
-  // 「每天做一件…小事」是三行結論的「怎麼做」，叮嚀也不再講一次
-  const closing = lpMissing ? `不用怕，慢慢練：練成了就是${W}的招牌。`
-    // 太多：斷語和三行結論已經說「特質太強，防過頭」，叮嚀不再從這句講起，直接講兩面
-    : lpMany ? '不用壓掉它：用在對的地方是天賦，用過頭才是包袱。'
+  // 一般的主命數：斷語連功課一起講（第 1 點不進三行結論，它的「怎麼做」就是功課）
+  const verdict = `${W}是主命數 ${n}「${meanings[n].title}」${lpMissing ? '，但它在生日數字裡空缺，課題要從零練起' : lpMany ? `，${n} 又出現 ${grid.counts[n]} 次，特質太強，防過頭` : `：${head[0]}${head[1] ? `；${head[1].replace(/。$/, '')}` : ''}`}。`;
+  // 老師叮嚀（口吻範本）：空缺講「練成了就是招牌」，太多講兩面（天賦和包袱是同一件事），其他講順著走。
+  // 空缺、太多那一點斷語講過、不進三行結論，它的做法由叮嚀講（叮嚀不再從「課題要從零練起」「特質太強」講起：12/13 截圖同一句看三遍）
+  const practice = lpMissing ? (missingText[n].split('；')[1] || '').replace(/。$/, '') : '';
+  const fix = lpMany ? (manyText[n].split('平衡：')[1] || '').trim() : '';
+  const closing = lpMissing ? `不用怕，慢慢練${practice ? `：${practice}` : ''}；練成了就是${W}的招牌。`
+    : lpMany ? `不用壓掉它，用在對的地方是天賦、用過頭才是包袱${fix ? `：${fix}` : '。'}`
       : `順著「${meanings[n].title}」的特質走，就是${W}最省力的路。`;
   return {
     closing,

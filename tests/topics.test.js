@@ -66,7 +66,7 @@ test('六個專題都排得出來：沒有 undefined／null 之類的字、每�
   // 健康不挑「比較好的年」（只提醒要多照顧的年份）
   assert.deepEqual(buildTopic('health', C).years.good, []);
   // 稱呼：看別人的盤用名字
-  assert.match(buildTopic('helpers', C, { name: '小明' }).verdict, /^小明的貴人屬/);
+  assert.match(buildTopic('helpers', C, { name: '小明' }).verdict, /^小明命中帶貴人星/);
 });
 
 // 2026-12-13 口吻範本（當面算命的老師）：最後一句「老師叮嚀」講什麼時候轉、現在做什麼，依算出來的結果組，不能每張同一句
@@ -126,7 +126,8 @@ test('財運是哪一型：八字財星和紫微財帛宮一起看——一致�
   assert.equal(badge(fx), '正財型');
   assert.match(verdict(fx), /^「正財型」（財星是八字裡代表錢的字：正財是穩定、可預期的錢/);
   assert.match(verdict(fx), /你命中正財 0\.5、偏財 0（天干算 1、藏干算 0\.5），財星不顯；紫微財帛宮（管錢的宮）主星天同、太陰，屬穩定累積的正財星，以紫微為準。/);
-  assert.equal(buildTopic('money', fx).verdict, '你是正財命，錢靠本業穩穩累積；財來接得住，錢要靠方法守；2026（36 歲）財運最旺。');
+  // 斷語講總評（是什麼命、接不接得住）；守不守得住、最旺哪一年在三行結論（2026-12-15）
+  assert.equal(buildTopic('money', fx).verdict, '你是正財命，錢靠本業穩穩累積；財來接得住。');
   assert.equal(badge(ctxOf(INPUT, { caiMajor: ['貪狼'] })), '偏財型');
   // 沒有紫微：只看八字，財星不明顯就是經營累積型，不標「誰的看法」
   const noZw = ctxOf(INPUT, { ziwei: false });
@@ -153,7 +154,45 @@ test('三行結論（#231）：六個專題的「哪幾年」都列進三行（�
     assert.ok(top.includes(years.claim), `${id} 的三行要有年份：${top.join('／')}`);
   }
   assert.deepEqual(pickTop(buildTopic('money', C).points).map((p) => p.claim),
-    ['錢不會自己留下來：要靠方法守', '最適合：本業薪水、專業接案、長期投資', '財運旺：2026（36 歲）、2027（37 歲）、2034（44 歲）']);
+    ['錢不會自己留下來：要靠方法守', '最適合：本業薪水、專業接案、長期投資', '財運旺：2026（36 歲）最旺、2027（37 歲）、2034（44 歲）']);
+});
+
+// 2026-12-15 使用者同意：斷語講總評、三行結論講細節。以前斷語尾巴的「2026（36 歲）財運最旺」和第三行的年份連看兩遍，
+// 考試的斷語把三行接起來講一遍、貴人的斷語把生肖、最大的助力、年份全講了
+test('斷語和三行結論不重複：斷語不列年份；斷語講過的那一點不進三行；最旺的年份標在年份那一行（同分不標）', () => {
+  for (const [input, by, o] of [[INPUT, 1990, {}], [at(1985, 1, 1), 1985, { gender: '女' }], [at(1958, 3, 9), 1958, { ziwei: false }], [at(1945, 1, 3), 1945, {}], [at(1975, 4, 11), 1975, { gender: '' }]]) {
+    const C = ctxOf(input, o);
+    for (const { id } of TOPIC_LIST) {
+      const m = buildTopic(id, C);
+      const tag = `${by} ${id}`;
+      assert.doesNotMatch(m.verdict, /(?:19|20)\d\d/, `${tag} 斷語不列年份：${m.verdict}`);
+      const top = pickTop(m.points);
+      for (const p of m.points.filter((x) => x.inVerdict)) assert.ok(!top.includes(p), `${tag}：斷語講過的「${p.claim}」不進三行`);
+      assert.ok(m.points.some((p) => p.inVerdict), `${tag}：斷語要講是哪一型（標 inVerdict 的那一點）`);
+      // lintMaster 的「斷語重講三行結論」（標題和怎麼做，逐字 6 字以上）
+      assert.deepEqual(lintMaster(m, { birthYear: by, year: 2026 }), [], tag);
+    }
+  }
+  // 最旺：分數比其他好年份都高才標，列兩年以上才標
+  const money = buildTopic('money', ctxOf(INPUT));
+  const [a, b] = [...money.years.good].sort((x, y) => y.score - x.score);
+  assert.ok(a.score > b.score && a.year === 2026, '範例盤 2026 的財運分數最高');
+  assert.equal(money.points.find((p) => p.claim.startsWith('財運旺')).claim, '財運旺：2026（36 歲）最旺、2027（37 歲）、2034（44 歲）');
+  // 考試最高分有兩年同分：不硬挑哪一年最旺
+  const study = buildTopic('study', ctxOf(INPUT));
+  const [s1, s2] = [...study.years.good].sort((x, y) => y.score - x.score);
+  assert.equal(s1.score, s2.score, '範例盤考運最高分有兩年同分');
+  assert.equal(study.points.find((p) => p.claim.startsWith('考運旺')).claim, '考運旺：2027（37 歲）、2029（39 歲）、2031（41 歲）');
+  // 只有一年：不標
+  assert.equal(buildTopic('home', ctxOf(INPUT)).points.find((p) => p.claim.startsWith('宜買房')).claim, '宜買房、搬家：2026（36 歲）');
+  // 置產標「最好」：買房的年份說「最旺」不通
+  const home2 = buildTopic('home', ctxOf({ date: { y: 1985, m: 1, d: 1 }, time: { h: 10, mi: 0 }, tz: 'Asia/Taipei', place: null, fold: null }, { gender: '女' }));
+  assert.equal(home2.points.find((p) => p.claim.startsWith('宜買房')).claim, '宜買房、搬家：2028（43 歲）、2029（44 歲）最好');
+  // 斷語講了是哪一型，那一點的提醒（怎麼做）寫在斷語裡，不打開完整解讀也看得到
+  assert.equal(buildTopic('health', ctxOf(INPUT)).verdict, '你的保養重點是「火」（心臟、血液循環、睡眠）：情緒別悶著，規律運動，睡前少滑手機。');
+  assert.equal(buildTopic('love', ctxOf(INPUT)).verdict, '你是「主動熱烈型」：習慣主導，記得留空間給對方。');
+  assert.equal(buildTopic('study', ctxOf(INPUT)).verdict, '你命無文昌，靠方法和紀律一樣考得好。');
+  assert.equal(buildTopic('home', ctxOf(INPUT)).verdict, '你命無財庫，買房就是最好的強迫儲蓄。');
 });
 
 test('財運的內容：哪一型、接不接得住、守不守得住、最適合的方式、時機，每一點都有原因；8 種方式都列；註明不是投資建議', () => {
@@ -161,7 +200,7 @@ test('財運的內容：哪一型、接不接得住、守不守得住、最適�
   assert.deepEqual(m.channels.map((c) => c.id).sort(), CHANNELS.map((c) => c.id).sort());
   assert.deepEqual(m.points.map((p) => p.claim), [
     '正財型：錢靠本業和專業穩穩累積', '財來接得住：賺錢的事你做得順手', '錢不會自己留下來：要靠方法守',
-    '最適合：本業薪水、專業接案、長期投資', '財運旺：2026（36 歲）、2027（37 歲）、2034（44 歲）', '守財：2030（40 歲）、2033（43 歲）']);
+    '最適合：本業薪水、專業接案、長期投資', '財運旺：2026（36 歲）最旺、2027（37 歲）、2034（44 歲）', '守財：2030（40 歲）、2033（43 歲）']);
   // 術語第一次出現就有白話；守財的原因寫在那一點底下
   assert.match(m.points[1].because, /^財星是你的喜用（對你有幫助的五行）.+日主（八字裡代表你自己的字）身強/);
   assert.match(m.points[2].because, /八字沒有財庫（收藏財星的那個地支不在你的命盤裡）.+比劫（代表朋友、同儕的字）有 2.+財帛宮有化忌（卡關、放不下的記號）/);
@@ -247,14 +286,16 @@ test('貴人：天乙貴人看日干和年干（壬日、庚年 → 屬兔、蛇
   assert.equal(C.bazi.dayMaster.gan, '壬');
   assert.equal(C.bazi.pillars[0].gan, '庚');
   const m = buildTopic('helpers', C);
-  assert.match(m.verdict, /^你的貴人屬兔、蛇、牛、羊，/);
+  // 斷語講總評（命中帶貴人星、最大的助力是哪一種人、要不要主動找）；生肖、年份在三行結論（2026-12-15）
+  assert.equal(m.verdict, '你命中帶貴人星，遇到難關常有人出手；帶資源、帶機會給你的人是最大的助力，這種人要主動去找。');
   assert.equal(m.points[0].claim, '屬兔、蛇、牛、羊的人是你的貴人');
+  assert.ok(pickTop(m.points).includes(m.points[0]), '生肖在三行結論');
   assert.match(m.points[0].because, /天乙貴人（最有名的貴人星）以日干、年干查：你日干壬、年干庚/);
   // 2026-12-15：壬水身強、喜火，火對壬水是財星，所以最需要帶資源、帶機會的人（八字卡講「最需要火：資源、金錢和實際成果」）。
   // 以前照印星的份量（1.5）講「長輩、上司是最大的助力」，可是他的印星（金）正是忌神，兩張卡打架
   assert.equal(m.badge, '資源貴人');
-  assert.match(m.verdict, /，帶資源、帶機會給你的人是最大的助力；/);
   const need = m.points[1];
+  assert.ok(need.inVerdict && !pickTop(m.points).includes(need), '最大的助力斷語講了，不進三行結論');
   assert.equal(need.claim, '帶資源、帶機會給你的人是最大的助力');
   assert.match(need.because, /喜用（對你最有幫助的五行）是「火」，火對日主水來說是財星（日主剋的五行，代表錢、客戶和資源）；這一類在命盤裡只有 0\.5，這種人不會自己上門，要主動去找。/);
   assert.equal(need.so, '多跑客戶、多接案子：見的人越多，機會越多。');
@@ -297,7 +338,7 @@ test('貴人：五種人各一套說法，六十歲以上不叫人跑客戶、�
     assert.equal(m.points[1].claim, claim, tag);
     assert.equal(m.points[1].so, so, tag);
     assert.equal(m.closing, closing, tag);
-    assert.match(m.verdict, new RegExp(`，${claim}[；，。]`), tag);
+    assert.match(m.verdict, new RegExp(`[；：]${claim}[，。]`), tag);
     assert.deepEqual(lintMaster(m, { minPoints: 2, birthYear: input.date.y, year: 2026 }), [], tag);
     // 八十一歲的人：標籤、斷語、最大的助力都不講主管、長輩老師、客戶案子（12/15 E2E 看媽媽的盤時標籤還寫「主管貴人」）
     if (input.date.y < 1960) assert.doesNotMatch(`${m.badge}｜${m.verdict}｜${m.points[1].claim}`, /主管|長輩、老師|客戶|案子/, tag);

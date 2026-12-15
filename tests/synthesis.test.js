@@ -102,9 +102,21 @@ test('完整的盤：斷語一句話（特質、適合的工作、今年）；�
   assert.match(synthesize(full(), { year: 2026, name: '媽媽' }).verdict, /^媽媽命中最明顯的是/);
 });
 
-test('三行結論（#231）：斷語已經講了特質和工作方向，三行補第一個特質怎麼用、財運、今年怎麼做', () => {
+test('三行結論（#231）：斷語已經講了特質和工作方向，三行講斷語沒講的財運、感情、今年怎麼做（特質、工作方向留在完整解讀）', () => {
   const m = synthesize(full(), { year: 2026 });
-  assert.deepEqual(pickTop(m.points).map((p) => p.claim), ['最明顯的特質：「愛思考、會分析」', '財運：正財型', '2026 年整體偏順，最有機會的是「錢」']);
+  // 2026-12-15：以前第一行是「最明顯的特質：「愛思考、會分析」」、怎麼做是「工作挑「動腦分析、規劃」的」，斷語剛講過
+  assert.deepEqual(pickTop(m.points).map((p) => p.claim), ['財運：正財型', '感情：比較理性，緣分能自然發展', '2026 年整體偏順，最有機會的是「錢」']);
+  assert.ok(m.points.some((p) => p.claim === '最明顯的特質：「愛思考、會分析」' && p.inVerdict), '完整解讀照樣列特質');
+  assert.ok(m.points.some((p) => p.claim.startsWith('適合的工作方向') && p.inVerdict));
+  // 愛的方式是斷語點名過的特質：標題不再寫特質名稱，做法是那句話的後半
+  const love = m.points.find((p) => p.claim.startsWith('感情'));
+  assert.equal(love.so, '偶爾要多說出口；感情能自然發展，不用急。');
+  // 斷語沒點名的特質照舊寫名稱
+  const other = synthesize(fake([
+    { system: '占星', source: '占星：太陽獅子座', tags: ['lead'] },
+    { system: '八字', source: '八字：日主丙火', tags: ['lead'] },
+  ], { loveStyle: [{ system: '占星', source: '金星', tags: ['romance'] }, { system: '紫微', source: '夫妻宮', tags: ['romance'] }] }), { year: 2026 });
+  assert.ok(other.points.some((p) => p.claim === '感情裡「有魅力、桃花多」'), other.points.map((p) => p.claim).join('／'));
 });
 
 test('斷語接不接今年，看有沒有「今年」那一點：有就不接（三行結論已經列），沒有就照舊接；存紀錄的摘要一律接（2026-12-13）', () => {
@@ -294,7 +306,8 @@ test('老師叮嚀（口吻範本的收尾安撫）：依今年幾家看好壞�
   const yun = (tone, startYear) => ({ next: { tone, startYear } });
   const by = 1990;
   assert.equal(synthClosing({ overall: 'bad', hotBad: [{ theme: '錢' }], birthYear: by }), '錢守緊一點：其他照步調走，守住就是贏。');
-  assert.equal(synthClosing({ overall: 'bad', birthYear: by }), '今年穩著走：大決定多想一步，守住就是贏。');
+  // 不寫「大決定多想一步」：這十年宜守成那一點的做法就是它，那點進三行結論時會重講
+  assert.equal(synthClosing({ overall: 'bad', birthYear: by }), '今年穩著走：不冒進、不硬撐，守住就是贏。');
   assert.equal(synthClosing({ overall: 'bad', hotBad: [{ theme: '身體' }], nextYun: yun('good', 2028), birthYear: by }), '身體先顧好：守住就是贏，2028 年（38 歲）起再放手做。');
   assert.equal(synthClosing({ overall: 'good', birthYear: by }), '想做的事趁今年做：拼一下就有成果。');
   assert.equal(synthClosing({ overall: 'good', nextYun: yun('bad', 2029), birthYear: by }), '想做的事趁今年做：2029 年（39 歲）起要開始守。');
@@ -325,6 +338,26 @@ test('老師叮嚀（口吻範本的收尾安撫）：依今年幾家看好壞�
     }
   }
   assert.deepEqual(lintMaster(m, { birthYear: 1990, year: 2026 }), []);
+});
+
+test('換大運那一點進了三行結論，叮嚀就不再報換運那一年（2026-12-15 大範圍掃描：特質那點不進三行之後，換大運那點常擠進三行，叮嚀又講一次同一年）', () => {
+  const T = { y: 2026, m: 12, d: 12 };
+  const run = (input, gender) => {
+    const bazi = buildBazi(input, { gender, today: T });
+    const r = buildReading({ natal: buildNatal(input), bazi, ziwei: buildZiwei(input, { gender, at: T }), birth: input.date, maya: computeMaya(input.date), today: T, gender, bloodType: 'A' });
+    return { m: synthesize(r, { year: 2026, birthYear: bazi.birthYear }), by: bazi.birthYear };
+  };
+  const at = (y, mo, d, h, mi) => ({ date: { y, m: mo, d }, time: { h, mi }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null });
+  // 今年要穩、2027 年換好運：三行結論第三行就是換運那一年，叮嚀只講今年怎麼守
+  const a = run(at(1962, 10, 22, 2, 43), '女');
+  assert.deepEqual(pickTop(a.m.points).map((p) => p.claim).slice(1), ['2026 年（64 歲）整體要穩著走', '2027 年（65 歲）起換大運，運勢轉順']);
+  assert.equal(a.m.closing, '今年穩著走：不冒進、不硬撐，守住就是贏。');
+  assert.deepEqual(lintMaster(a.m, { birthYear: a.by, year: 2026 }), []);
+  // 今年順、2027 年起要守：同樣不再報那一年
+  const b = run(at(1940, 3, 15, 16, 56), '男');
+  assert.ok(pickTop(b.m.points).some((p) => p.claim === '2027 年（87 歲）起換大運，要開始守'));
+  assert.equal(b.m.closing, '想做的事趁今年做：拼一下就有成果。');
+  assert.deepEqual(lintMaster(b.m, { birthYear: b.by, year: 2026 }), []);
 });
 
 test('老師叮嚀講了換運那一年，三行結論的「怎麼做」就不再講一次（12/13 E2E：綜合解讀卡看得到的地方講兩次、卡片 1.67 屏）；完整解讀照樣列，叮嚀沒講到那一年就照舊全列', () => {

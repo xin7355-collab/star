@@ -20,7 +20,7 @@ import { SIGNS } from './zodiac.js';
 import { MONEY_TYPE, CHANNELS, KEEP_TIPS, ELEMENT_CARE, TOPIC_LIST } from './topics-texts.js';
 import { yearWarnings, toneSumOf } from './warnings.js';
 import { warningsFor } from './warning-focus.js';
-import { yearAge, yearsAge } from './age.js';
+import { yearAge } from './age.js';
 
 const GAN = '甲乙丙丁戊己庚辛壬癸';
 const ZHI_STR = '子丑寅卯辰巳午未申酉戌亥';
@@ -190,19 +190,26 @@ const end = (t) => (/[。！？]$/.test(t) ? t : `${t}。`);
 // 和人生時間軸、工作時間軸的「N 歲」同一個算法；不用 pillarYear（1 月出生的人是前一年，會多一歲）
 const birthYearOf = (C) => (C.bazi ? C.bazi.birthYear : null);
 const ya = (C, year) => yearAge(year, birthYearOf(C));
-const yas = (C, list) => yearsAge(list.map((y) => y.year), birthYearOf(C));
 /** 年份的依據（給「為什麼」用）：2026（36 歲）丙午年：正財年、流年化祿進財帛宮 */
 const yearsWhy = (C, list) => list.map((y) => `${ya(C, y.year)}${y.gz ? `${y.gz}年` : ''}：${y.why.join('、')}`).join('；');
-/** 結論放得下（40 字內）就列全部年份，放不下就少列幾年：完整的年份和原因都在「為什麼」 */
-function yearsClaim(C, label, list) {
-  for (let n = list.length; n > 1; n -= 1) {
-    const t = `${label}：${yas(C, list.slice(0, n))}`;
-    if (t.length <= 40) return t;
+/**
+ * 結論放得下（40 字內）就列全部年份，放不下就少列幾年：完整的年份和原因都在「為什麼」。
+ * best：最旺的那一年。以前寫在斷語（「2026（36 歲）財運最旺」），和這一行的年份連看兩遍（2026-12-15）；
+ * 現在一定列在這一行，列兩年以上時在它後面標 mark（預設「最旺」；置產講「最好」，買房的年份說「旺」不通）
+ */
+function yearsClaim(C, label, list, best = null, mark = '最旺') {
+  for (let n = list.length; n >= 1; n -= 1) {
+    const shown = best && !list.slice(0, n).includes(best) ? [...list.slice(0, n - 1), best].sort((a, b) => a.year - b.year) : list.slice(0, n);
+    const t = `${label}：${shown.map((y) => `${ya(C, y.year)}${y === best && shown.length > 1 ? mark : ''}`).join('、')}`;
+    if (t.length <= 40 || n === 1) return t;
   }
-  return `${label}：${yas(C, list.slice(0, 1))}`;
+  return `${label}：`;
 }
-/** 最旺的那一年（分數最高，同分取早的）：斷語只點一年 */
-const bestOf = (list) => [...list].sort((a, b) => b.score - a.score || a.year - b.year)[0] || null;
+/** 最旺的那一年：分數比其他好年份都高才算（同分就不點哪一年最旺，不硬挑） */
+function bestOf(list) {
+  const [a, b] = [...list].sort((x, y) => y.score - x.score || x.year - y.year);
+  return a && (!b || a.score > b.score) ? a : null;
+}
 // 老師叮嚀（2026-12-13 口吻範本：最後一句讓人知道現在做什麼、不用慌）看「最早」的好年份分支：是今年就講今年怎麼做，
 // 在以後就講現在怎麼準備。財運、感情、置產、考試的年份斷語和三行結論已經講了，叮嚀不再報（12/13 收尾：同一年看三遍）；
 // 健康要講「那一年前把檢查排好」才帶年份：寫「2028 年（38 歲）」，沒有出生年時寫「2028 年」（不會黏成「2028起」）
@@ -222,7 +229,7 @@ export function whenClosing(C, list, { now, later, none }) {
  */
 function yearPoints(C, yp, { good, care, none }) {
   const out = [];
-  if (yp.good.length) out.push({ top: true, tone: 'good', claim: yearsClaim(C, good.label, yp.good), because: end(yearsWhy(C, yp.good)), so: good.so });
+  if (yp.good.length) out.push({ top: true, tone: 'good', claim: yearsClaim(C, good.label, yp.good, bestOf(yp.good), good.mark), because: end(yearsWhy(C, yp.good)), so: good.so });
   if (yp.care.length) out.push({ top: !yp.good.length, tone: 'bad', claim: yearsClaim(C, care.label, yp.care), because: end(yearsWhy(C, yp.care)), so: care.so });
   if (!out.length) out.push({ tone: 'info', ...none });
   return out;
@@ -307,7 +314,9 @@ function moneyTopic(C) {
   const points = [];
   // 1. 你是哪一型：直接講正財、偏財是什麼，和你的財星有幾個
   const zwWhy = zw ? `；紫微財帛宮（管錢的宮）主星${zw.major.length ? zw.major.join('、') : '從缺（借對面的宮看）'}，${zw.kind === 'pian' ? '屬敢衝的偏財星' : zw.kind === 'zheng' ? '屬穩定累積的正財星' : '不偏正財也不偏偏財'}${zw.fireGreed ? '，又見火貪或鈴貪（主突發的偏財）' : ''}` : '';
+  // inVerdict：斷語講了是哪一型、接不接得住，這兩點不再進三行結論（三行講守財、賺錢方式、年份）
   points.push({
+    inVerdict: true,
     tone: 'info',
     claim: `${type.label}：${MONEY_CLAIM[kind]}`,
     because: `財星是八字裡代表錢的字：正財是穩定、可預期的錢（薪水、固定客戶），偏財是看機會的錢（獎金、副業、投資）。你命中正財 ${nw.zheng}、偏財 ${nw.pian}（天干算 1、藏干算 0.5），${{ zheng: '正財為主', pian: '偏財為主', both: '正偏財都有', build: '財星不顯' }[bk]}${zwWhy}${agree}。${f.talent ? `食傷（才華、表達）${g.食傷}、財星 ${g.財}，是「才華生財」的格局：靠作品和專業賺錢最順。` : ''}${C.lifePath === 8 ? '生命靈數 8 號人，天生對錢和資源敏銳。' : ''}`,
@@ -322,7 +331,7 @@ function moneyTopic(C) {
       : f.weak
         ? { tone: 'info', claim: '先顧好自己，財才接得住', because: `${dmWhy}，財星不喜不忌：財路不缺，要有體力和支援才接得穩。`, so: '求財前先顧好身體和專業，不扛大投資、不開高槓桿。' }
         : { tone: 'good', claim: '精力足、撐得起財：機會來了接得住', because: `${dmWhy}（精力足、扛得起壓力），財星不喜不忌，錢多的時候撐得住。`, so: '財運旺的年份大膽接機會，其他年份穩穩累積。' };
-  points.push(carry);
+  points.push({ ...carry, inVerdict: true });
   // 3. 守不守得住：財庫、比劫、紫微財帛宮和田宅宮
   const keepWhy = [
     f.vault && `八字有財庫（收藏財星的地支：${bws.have.join('、')}），還沒被沖開`,
@@ -355,8 +364,6 @@ function moneyTopic(C) {
   }));
 
   const carryShort = caiTone === '喜' || (caiTone !== '忌' && !f.weak) ? '財來接得住' : caiTone === '忌' ? '錢多事也多' : '先顧好身體才接得住財';
-  const keepShort = f.vault ? (leak ? '有財庫但要防錢被分走' : '財庫守得住') : f.vaultOpen ? '財庫已開、錢大進大出' : '錢要靠方法守';
-  const best = bestOf(yp.good);
   const keep = [KEEP_TIPS.base, KEEP_TIPS.emergency];
   if (f.bijie) keep.push(KEEP_TIPS.bijie);
   if (f.pian) keep.push(KEEP_TIPS.pian);
@@ -366,8 +373,9 @@ function moneyTopic(C) {
   if (f.weak) keep.push(KEEP_TIPS.weak);
   return {
     id: 'money', badge: type.label,
-    verdict: `${W}${MONEY_VERDICT[kind]}；${carryShort}，${keepShort}${best ? `；${ya(C, best.year)}財運最旺` : ''}。`,
-    // 財運旺的年份已經寫在斷語和三行結論：叮嚀不再說「今年財運就旺」「2028 年起財運轉旺」（12/13 截圖：同一年看三遍），只講現在怎麼做
+    // 斷語講總評：是什麼命、接不接得住。守不守得住、最旺哪一年是三行結論的細節，斷語不再講（2026-12-15：斷語和第三行的年份連看兩遍）
+    verdict: `${W}${MONEY_VERDICT[kind]}；${carryShort}。`,
+    // 財運旺的年份已經寫在三行結論：叮嚀不再說「今年財運就旺」「2028 年起財運轉旺」（12/13 截圖：同一年看三遍），只講現在怎麼做
     closing: whenClosing(C, yp.good, {
       now: '今年拼一下就有：賺到的先存起來。',
       later: () => (isOld(C) ? '現在先守住存款：財運到了自然接得住，不用急。' : '現在把本事練好、存款存好：財運到了才接得住，不用急。'),
@@ -473,10 +481,11 @@ function loveTopic(C) {
   // 沒有出生時間時，金星當天沒換星座才算得準（同 reading.js bodySign）
   const venus = !C.natal ? null : C.natal.mode === 'timed' ? C.natal.positions.Venus.sign : (C.natal.ranges?.Venus?.signs?.length === 1 ? C.natal.ranges.Venus.signs[0] : null);
   const venusWhy = venus !== null && venus !== undefined ? `金星（代表愛情和品味的行星）在${SIGNS[venus].name}：${SIGN_DETAIL[venus].love}。` : '';
+  // inVerdict：斷語講了是哪一型，這一點不再進三行結論
   if (style) {
-    points.push({ tone: 'info', claim: `你是「${LOVE_STYLE[style.tag].label}」：${TAGS[style.tag].love.split('，')[0]}`, because: `${venusWhy}${style.systems.join('、')}同斷：你${TAGS[style.tag].love}。`, so: LOVE_STYLE[style.tag].fix });
+    points.push({ inVerdict: true, tone: 'info', claim: `你是「${LOVE_STYLE[style.tag].label}」：${TAGS[style.tag].love.split('，')[0]}`, because: `${venusWhy}${style.systems.join('、')}同斷：你${TAGS[style.tag].love}。`, so: LOVE_STYLE[style.tag].fix });
   } else if (venusWhy) {
-    points.push({ tone: 'info', claim: '愛的方式沒有一致的斷法', because: `${venusWhy}八字、紫微沒有斷到同一種愛的方式，這點不下斷語。`, so: '想知道兩個人合不合，用「占卜 → 配對」把對方一起排進來看。' });
+    points.push({ inVerdict: true, tone: 'info', claim: '愛的方式沒有一致的斷法', because: `${venusWhy}八字、紫微沒有斷到同一種愛的方式，這點不下斷語。`, so: '想知道兩個人合不合，用「占卜 → 配對」把對方一起排進來看。' });
   }
   // 緣分：八字配偶星（要有性別）、配偶宮、日支被沖、桃花
   let amount = null;
@@ -548,13 +557,13 @@ function loveTopic(C) {
   const next = yp.good.length ? null : nextLoveYear(C);
   if (next) points.push({ top: true, tone: 'info', claim: `下一個感情運旺的年份：${ya(C, next.year)}`, because: end(yearsWhy(C, [next])), so: '這之前照自己的步調經營；到那一年主動一點，想認識人、談婚嫁就排在那時。' });
   const label = style ? LOVE_STYLE[style.tag].label : '說法分散';
-  const fateShort = fateAgree === 'good' ? '，緣分不錯（八字、紫微同斷）' : fateAgree === 'late' ? '，感情要主動經營（八字、紫微同斷）' : '';
-  const best = bestOf(yp.good);
-  const when = best ? `；${ya(C, best.year)}感情運最旺` : next ? `；下一個感情運旺的年份是 ${ya(C, next.year)}` : '';
+  const fateShort = fateAgree === 'good' ? '；緣分不錯（八字、紫微同斷）' : fateAgree === 'late' ? '；感情要主動經營（八字、紫微同斷）' : '';
   return {
     id: 'love', badge: label,
-    verdict: style ? `${W}是「${label}」${fateShort}${when}。` : `${W}愛的方式沒有一致的斷法${fateShort}${when}。`,
-    // 感情運旺的年份（10 年內沒有就是下一個）已經寫在斷語和三行結論，叮嚀只講現在怎麼做；
+    // 斷語講是哪一型（連同要提醒的那一面）和緣分的總評；感情運旺的年份（10 年內沒有就是下一個）是三行結論的細節，
+    // 斷語不再講（2026-12-15）。是哪一型那一點不進三行結論，它的提醒就寫在斷語裡，不打開完整解讀也看得到
+    verdict: style ? `${W}是「${label}」：${TAGS[style.tag].love}${fateShort}。` : `${W}愛的方式沒有一致的斷法${fateShort}。`,
+    // 感情運旺的年份（10 年內沒有就是下一個）已經寫在三行結論，叮嚀只講現在怎麼做；
     // 也不重講三行結論的「怎麼做」（想認識人、主動一點、重要的事多溝通、吵架不過夜都已經在上面）
     closing: whenClosing(C, yp.good.length ? yp.good : [next].filter(Boolean), {
       now: '別等人來找：單身的多出去走走，有伴的把下一步談定。',
@@ -602,7 +611,9 @@ function helpersTopic(C) {
   const few = g[need] < 1.5 ? `；這一類在命盤裡${g[need] ? `只有 ${g[need]}` : '沒有'}，這種人不會自己上門，要主動去找` : '';
   const alt = ys.borderline && ys.alt ? roleOf(C.dmWx, ys.alt.primary) : null;
   const altText = alt && alt !== need ? `${W}的強弱在分界附近，看成${ys.alt.strength}時最需要「${ys.alt.primary}」，就換成${ROLE_BRIEF[alt][life]}。` : '';
+  // inVerdict：斷語講了最大的助力是哪一種人，這一點不再進三行結論（三行講生肖、年份、紫微看的人際）
   points.push({
+    inVerdict: true,
     tone: 'good',
     claim: say(P.claim, life, W),
     because: `${W}的喜用（對${W}最有幫助的五行）是「${ys.primary}」，${ys.primary}對日主${C.dmWx}來說是${P.star}${few}。${altText}`,
@@ -670,10 +681,14 @@ function helpersTopic(C) {
     care: { label: '人際要防', so: '這幾年合夥、借貸先不要。' },
     none: { claim: '未來 10 年貴人運平穩', because: `這十年逢天乙貴人、天干屬「${ys.primary}」（${W}最需要的五行）的年份，都碰上要防的記號（劫財年${C.ziwei ? '、紫微化忌進僕役宮' : ''}），好壞抵消。`, so: '貴人靠平常累積：定期和重要的人聯絡，不要有事才找人。' },
   }));
-  const bestH = bestOf(yp.good);
   return {
     id: 'helpers', badge: P.badge[life],
-    verdict: `${W}的貴人屬${animals.join('、')}，${say(P.claim, life, W)}${friendsBad ? '，但朋友的事別一肩扛' : ''}${bestH ? `；${ya(C, bestH.year)}貴人最旺` : ''}。`,
+    // 斷語講總評：命中帶不帶貴人星、最大的助力是哪一種人、這種人會不會自己上門。屬什麼生肖、哪幾年、朋友的事要防
+    // 是三行結論的細節，斷語不再講（2026-12-15：以前斷語把三行結論接起來講一遍）
+    // 這一類在命盤裡少（不到 1.5）就要主動去找，和那一點的「為什麼」同一個門檻
+    verdict: has
+      ? `${W}命中帶貴人星，遇到難關常有人出手；${say(P.claim, life, W)}${g[need] < 1.5 ? '，這種人要主動去找' : ''}。`
+      : g[need] < 1.5 ? `${W}的貴人要主動去找：${say(P.claim, life, W)}。` : `${W}的貴人就在身邊：${say(P.claim, life, W)}，平常多聯絡。`,
     // 老師叮嚀（口吻範本的命令句：「聚餐要去，這叫人際關係」）：依最需要哪一類人給一句怎麼相處；朋友的事要防時不叫人把朋友當資源。
     // 斷語已經說誰是最大的助力，叮嚀不再換句話說一次（12/13 截圖），只講怎麼做；去哪裡找是那一點的「怎麼做」，叮嚀講找到之後怎麼相處。
     // 朋友的事要防時，三行結論的「怎麼做」已經講了「借錢、作保：錢和責任一開始就寫清楚」，叮嚀只給態度
@@ -705,7 +720,9 @@ function homeTopic(C) {
   const zws = ziweiWealthStore(C.ziwei);
   const points = [];
   const opened = bws.have.length && bws.opened.length;
+  // inVerdict：斷語講了有沒有財庫，這一點不再進三行結論（三行講紫微看的房子緣、長輩、年份）
   points.push({
+    inVerdict: true,
     tone: bws.have.length && !opened ? 'good' : 'info',
     claim: bws.have.length ? (opened ? '財庫已沖開：置產能幫你把錢留住' : '有財庫：適合把錢慢慢換成資產') : '沒有財庫：買房是很好的強迫儲蓄',
     because: bws.have.length
@@ -742,15 +759,15 @@ function homeTopic(C) {
   });
   const yp = pickYears(yrs, { goodAt: 1, careAt: -1 });
   points.push(...yearPoints(C, yp, {
-    good: { label: '宜買房、搬家', so: '看房、簽約排在這幾年。' },
+    good: { label: '宜買房、搬家', mark: '最好', so: '看房、簽約排在這幾年。' },
     care: { label: '居家要守', so: '這幾年先不裝修、不換屋。' },
     none: { claim: '未來 10 年沒有特別突出的置產年', because: '這十年財庫沒有被沖動，紫微四化也沒有集中進田宅宮。', so: '以財務狀況為準：頭期款和緩衝金備好就可以看房。' },
   }));
-  const bestE = bestOf(yp.good);
   return {
     id: 'home', badge: bws.have.length ? '有財庫' : '靠制度存',
-    verdict: `${W}${bws.have.length ? (opened ? '財庫已沖開，置產能幫你守住錢' : '命帶財庫，適合把錢慢慢換成資產') : '命無財庫，買房就是最好的強迫儲蓄'}${zws && zws.tone < 0 ? '，但買房要多看合約' : ''}${bestE ? `；${ya(C, bestE.year)}最宜置產` : ''}。`,
-    // 宜置產的年份已經寫在斷語和三行結論，叮嚀只講錢怎麼準備；沒有置產年時三行結論的「怎麼做」已經講了
+    // 斷語講總評（有沒有財庫、錢怎麼守）；合約要多看、哪幾年宜置產是三行結論的細節，斷語不再講（2026-12-15）
+    verdict: `${W}${bws.have.length ? (opened ? '財庫已沖開，置產能幫你守住錢' : '命帶財庫，適合把錢慢慢換成資產') : '命無財庫，買房就是最好的強迫儲蓄'}。`,
+    // 宜置產的年份已經寫在三行結論，叮嚀只講錢怎麼準備；沒有置產年時三行結論的「怎麼做」已經講了
     // 「頭期款和緩衝金備好就可以看房」，叮嚀改講心態（12/13 收尾：同一句在結論和叮嚀各看一次）
     closing: whenClosing(C, yp.good, {
       now: '頭期款和緩衝金先備好：看到對的就出手。',
@@ -796,7 +813,9 @@ function studyTopic(C) {
   const wcAt = wcl.filter((x) => x.at.length);
   const wc = wcAt.length > 0;
   const points = [];
+  // inVerdict：斷語講了命中有沒有文昌，這一點不再進三行結論（三行講怎麼學最快、年份）
   points.push({
+    inVerdict: true,
     tone: wc ? 'good' : 'info',
     claim: wc ? '命帶文昌：讀書考試順' : '命無文昌：靠方法一樣考得好',
     // 兩種查法各自講落在哪一柱：只靠年干查到的人，不能說成「日干查到」
@@ -852,11 +871,11 @@ function studyTopic(C) {
     care: { label: '文書要多檢查', so: '這幾年文件、合約、報名資料多檢查一次。' },
     none: { claim: '未來 10 年考運平穩', because: '這十年沒有集中的印星年、正官年、文昌年，紫微化科也沒有集中進命宮、官祿宮、父母宮。', so: '以自己的準備為主，想考的時候就排。' },
   }));
-  const bestS = bestOf(yp.good);
   return {
     id: 'study', badge: wc ? '命帶文昌' : '靠方法',
-    verdict: `${W}${wc ? '命帶文昌，讀書考試順' : '命無文昌，靠方法和紀律一樣考得好'}${g.印 >= 1.5 ? '，有老師帶學得最快' : g.食傷 >= 1.5 ? '，邊做邊學最有效' : ''}${bestS ? `；${ya(C, bestS.year)}考運最旺` : ''}。`,
-    // 考運旺的年份已經寫在斷語和三行結論，叮嚀只講什麼時候報、怎麼準備
+    // 斷語講總評（命中有沒有文昌）；怎麼學最快、哪幾年考運旺是三行結論的細節，斷語不再講（2026-12-15：以前斷語把三行接起來講）
+    verdict: `${W}${wc ? '命帶文昌，讀書考試順' : '命無文昌，靠方法和紀律一樣考得好'}。`,
+    // 考運旺的年份已經寫在三行結論，叮嚀只講什麼時候報、怎麼準備
     closing: whenClosing(C, yp.good, {
       now: '想考的證照今年就報：拼一下就有。',
       later: () => '現在開始準備：考運一到，拼一下就有。',
@@ -884,7 +903,8 @@ function healthTopic(C) {
     ? `，和${others.join('、')}一樣多${separated ? `；天干和出生月份那格的地支力量比較大，算上位置後「${x}」最${word}` : ''}`
     : '');
   const points = [
-    { tone: 'info', claim: `最該保養：${ELEMENT_CARE[weak].body}`, because: `你八字五行（木火土金水）「${weak}」最少（${c[weak]}${tie(weak, weakTies, byWeight.weak, '輕')}）。五行配臟腑，${weak}主${ELEMENT_CARE[weak].body}，最弱的一行最容易累，要多保養。`, so: end(ELEMENT_CARE[weak].habit) },
+    // inVerdict：斷語講了保養重點，這一點不再進三行結論（三行講太旺的一行、紫微看的身體、哪幾年要照顧）
+    { inVerdict: true, tone: 'info', claim: `最該保養：${ELEMENT_CARE[weak].body}`, because: `你八字五行（木火土金水）「${weak}」最少（${c[weak]}${tie(weak, weakTies, byWeight.weak, '輕')}）。五行配臟腑，${weak}主${ELEMENT_CARE[weak].body}，最弱的一行最容易累，要多保養。`, so: end(ELEMENT_CARE[weak].habit) },
     { tone: 'info', claim: `「${strong}」太旺也是負擔`, because: `「${strong}」是你八字裡最多的五行（${c[strong]}${tie(strong, strongTies, byWeight.strong, '重')}），主${ELEMENT_CARE[strong].body}：太旺的一行也容易操過頭。`, so: end(ELEMENT_CARE[strong].habit) },
   ];
   if (C.ziwei) {
@@ -927,7 +947,9 @@ function healthTopic(C) {
   const ys = C.ys;
   return {
     id: 'health', badge: `保養「${weak}」`,
-    verdict: `${W}的保養重點是「${weak}」（${ELEMENT_CARE[weak].body}）${yp.care.length ? `；${yas(C, yp.care)}身體要多照顧` : ''}。`,
+    // 斷語講總評（保養重點和怎麼顧）；哪幾年要多照顧是三行結論的細節，斷語不再列（2026-12-15：斷語和第三行列同一串年份）。
+    // 保養重點那一點不進三行結論，它的「怎麼做」就寫在斷語裡
+    verdict: `${W}的保養重點是「${weak}」（${ELEMENT_CARE[weak].body}）：${ELEMENT_CARE[weak].habit}。`,
     // 口吻範本：「八字只有四柱，每個人都會欠一個」——缺一樣講成正常，再講怎麼顧；看醫生那句一定留（健康不取代醫療）
     closing: `五行總會偏一邊，顧好「${weak}」就好：${whenClosing(C, yp.care, {
       now: '今年健康檢查先排好',
@@ -944,8 +966,9 @@ function healthTopic(C) {
   };
 }
 
-// top：老師解盤的三行結論（ui/master.js 的 pickTop）一定要列的點。斷語講不到「哪幾年」，機械挑法只挑得到前面幾點，
-// 所以每個專題的年份都標；財運的斷語已經講了是哪一型，另外標守財和最適合的賺錢方式（12/8 介面盤點 #231）
+// top：老師解盤的三行結論（master-pick.js 的 pickTop）一定要列的點。斷語不講「哪幾年」，機械挑法只挑得到前面幾點，
+// 所以每個專題的年份都標；財運另外標守財和最適合的賺錢方式（12/8 介面盤點 #231）。
+// inVerdict：斷語已經講的那一點（是哪一型、總評），三行結論不再列（2026-12-15：斷語講總評、三行結論講細節）
 const BUILDERS = { money: moneyTopic, love: loveTopic, helpers: helpersTopic, home: homeTopic, study: studyTopic, health: healthTopic };
 
 /**

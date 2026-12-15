@@ -11,6 +11,7 @@ import { PALM_TEXT, SCALES, palmReading, handDiffText, roleText, palmMaster } fr
 import { sanitizePerson, HISTORY_TYPES } from '../js/core/records.js';
 import { voiceProblems } from '../scripts/copy-rules.mjs';
 import { lintMaster, cover } from './helpers/copy-lint.js';
+import { pickTop } from '../js/ui/master.js';
 
 test('掌心框：三個校正點換算來回一致；左手（食指在左）也一樣；三點太近或一直線拒絕', () => {
   const right = palmFrame({ index: [300, 200], pinky: [100, 220], wrist: [190, 520] });
@@ -234,6 +235,12 @@ test('掌紋的老師卡（使用者回饋「掌紋沒有老師說明」）：�
   assert.equal(m.points[1].claim, '生命線停在掌中：防一個人硬扛');
   assert.equal(m.points[2].claim, '土型手，主務實可靠、愛動手做；防對抽象的事沒耐心');
   for (const p of m.points) assert.ok(cover(afterName(p.claim), m.verdict) < 0.5, `結論在唸斷語：${p.claim}`);
+  // #287：斷語講過的兩項不進三行結論（以前前兩行是「真斷掌：…」「生命線停在掌中：…」，名稱又唸一次）；
+  // 三行改講斷語沒提到的掌紋，完整解讀照樣五項都列
+  assert.deepEqual(m.points.map((p) => p.inVerdict), [true, true, false, false, false]);
+  assert.deepEqual(pickTop(m.points).map((p) => p.field), ['shape', 'fate', 'thick']);
+  // 那兩項要防的習慣由老師叮嚀點名（三行結論看不到，不能只藏在完整解讀）
+  assert.equal(m.closing, '手相看的是習慣，不是命定：把「固執、累了不說」和「一個人硬扛」改掉，好處就出得來。');
   // 為什麼：先寫線長怎樣（依據），再寫好處和要注意的；生命線短要講清楚和壽命無關
   assert.equal(m.points[0].because, `${PALM_TEXT.simian.full.basis}。好處：${PALM_TEXT.simian.full.good}要注意：${PALM_TEXT.simian.full.care}`);
   assert.match(m.points[1].because, /和壽命長短無關/);
@@ -336,11 +343,15 @@ test('自動定位：手部關鍵點 → 三個校正點（指根取掌指關節
   assert.equal(calibFromLandmarks(null, 1000, 800), null);
 });
 
-test('掌紋老師叮嚀：不下定論，叫人改掉最明顯那一項要防的習慣（依選的掌紋換句子）', () => {
+test('掌紋老師叮嚀：不下定論，叫人改掉斷語那兩項要防的習慣（依選的掌紋換句子）', () => {
   const full = palmMaster({ hand: 'left', picks: { simian: 'full', life: 'short' }, school: 'gender', gender: '男' });
-  assert.equal(full.closing, '手相看的是習慣，不是命定：把「固執、累了不說」改掉，好處就出得來。');
+  assert.equal(full.closing, '手相看的是習慣，不是命定：把「固執、累了不說」和「一個人硬扛」改掉，好處就出得來。');
   const life = palmMaster({ hand: 'right', picks: { life: 'long-wide', head: 'slope' }, school: 'gender', gender: '女' });
-  assert.equal(life.closing, '手相看的是習慣，不是命定：把「行程排太滿」改掉，好處就出得來。');
+  assert.equal(life.closing, '手相看的是習慣，不是命定：把「行程排太滿」和「想像太多、自己嚇自己」改掉，好處就出得來。');
   assert.notEqual(full.closing, life.closing);
   assert.deepEqual(lintMaster(full, { minPoints: 2 }), []);
+  // 只選一項：斷語只講一項，叮嚀也只點名那一項
+  const one = palmMaster({ hand: 'right', picks: { heart: 'short' }, school: 'gender', gender: '女' });
+  assert.equal(one.verdict, '感情線停在中指下，主重個人空間、感情偏理性。');
+  assert.equal(one.closing, '手相看的是習慣，不是命定：把「讓人覺得有距離」改掉，好處就出得來。');
 });

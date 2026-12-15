@@ -1072,7 +1072,8 @@ export function careerClosing(plan, recs, by) {
     case 'explore': return '方向不用急著定：每個方向試三個月，做了才知道合不合。';
     case 'start': return fit60([B && `先拚「${A}」，沒成「${B}」也走得通：做一兩年，方向自然清楚。`, `先拚「${A}」：做一兩年，方向自然清楚，不用急。`]);
     case 'stay': return fit60([B && `${ask}；真的待不下去，「${B}」也走得通。`, `${ask}，拼一下就有。`]);
-    case 'move': return fit60([`先換環境、不急著換行：「${A}」先當興趣，真的更喜歡再說。`, '先換環境、不急著換行：想清楚要離開的是什麼，再動。']);
+    // 先換環境：斷語已經講了「宜先換環境，不急著換行」，叮嚀不再從這句講起（2026-12-15 掃 10 種情境量到逐字重講）
+    case 'move': return fit60([`「${A}」先當興趣：換了環境還是更喜歡它，再換行也不遲。`, '先想清楚要離開的是人、錢還是這一行，再動。']);
     case 'pension': return fit60([B && `下班時間先把能考的證照考起來；「${A}」沒成，「${B}」也走得通。`, '下班時間先把能考的證照考起來：有月退墊底，轉行從基層做起也不怕。']);
     case 'try': return fit60([B && `先兼職試「${A}」：做得來再轉，不合就換「${B}」試。`, `先兼職試「${A}」：做得來再轉，不用急著辭。`, '先兼職試做：做得來再轉，不用急著辭。']);
     case 'side': return fit60([`「${A}」先當副業：每個月有穩定收入再轉，現在不用急著辭。`, '副業先做起來：每個月有穩定收入再轉，現在不用急著辭。']);
@@ -1134,11 +1135,15 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
   } else if (rec) {
     verdict = fit90([`${W}最合「${rec.job.name}」${others ? `，${others}也可以比` : ''}。`, `${W}最合「${rec.job.name}」。`]);
   } else verdict = `${W}先選想做的工作，老師再幫你比。`;
+  // 斷語講過的點不進三行結論（2026-12-15 #287：以前三行是「天賦：…」「建議路線：…」，斷語剛講完又唸一次）。
+  // 用斷語實際的字判斷：太長時 fit90 會拿掉天賦，拿掉的那一點就照樣進三行
+  const saidTalent = !!top && verdict.includes(`天賦屬${top.label}`);
 
   const points = [];
   if (top) {
     points.push({
       tone: 'good',
+      inVerdict: saidTalent,
       claim: `天賦：${top.label}`,
       because: `${top.sources && top.sources.length ? `${top.sources.join('、')}${top.sources.length > 1 ? '都' : ''}指向這一型。` : '命理看你的工作性質偏這一型：'}${top.desc}`,
       so: `面試、寫履歷、談升遷時，把「${top.edge}」講具體。`,
@@ -1161,7 +1166,8 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
     });
   }
   if (path) {
-    points.push({ tone: path.id === 'stay' || path.id === 'switch' ? 'good' : 'info', claim: `建議路線：${path.title}`, because: pathReason(plan), so: path.steps[0] });
+    // 有路線時斷語一定講路線（三種長度都帶 path.title）；現在先做什麼由老師叮嚀講，完整步驟在化解
+    points.push({ tone: path.id === 'stay' || path.id === 'switch' ? 'good' : 'info', inVerdict: true, claim: `建議路線：${path.title}`, because: pathReason(plan), so: path.steps[0] });
     remedies.push({ title: `建議路線：${path.title}`, steps: path.steps });
   }
   // 轉行可以考慮的方向：前 3 個各一句原因（工作性質對上哪一型、行業五行是不是喜用、綜合）
@@ -1173,11 +1179,15 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
       if (hit) bits.push(`${hit}是喜用`);
       return `「${s.job.name}」綜合 ${s.overall.score}${bits.length ? `（${bits.join('、')}）` : ''}`;
     };
+    // 結論直接點名（斷語講過的工作不再列）：以前只寫「轉行可以考慮的 3 個方向」，路線、天賦移出三行後，這一行要自己有內容
+    const named = recs.map((s) => `「${s.job.name}」`).filter((n) => !verdict.includes(n));
+    const fits = named.map((_, i) => `轉行也可以考慮：${named.slice(0, named.length - i).join('')}`).find((t) => t.length <= 40);
     points.push({
       tone: 'good',
-      claim: recs.length > 1 ? `轉行可以考慮的 ${recs.length} 個方向` : '轉行可以考慮的方向',
+      claim: fits || (recs.length > 1 ? `轉行可以考慮的 ${recs.length} 個方向` : '轉行可以考慮的方向'),
       because: `${recs.map(why1).join('；')}。除了命理${q ? '和測驗' : ''}，收入、穩定、AI 影響也一起比過，而且分屬不同類別。`,
-      so: '到「綜合推薦」看每一個的原因和收入；有興趣就按「加到想做的工作」，老師幫你並排比、排時間。',
+      // 不寫「老師幫你比」：還沒填狀況時斷語結尾就是「老師再幫你比、排時間」，三行結論又唸一次
+      so: '到「綜合推薦」看每一個的原因和收入；有興趣就按「加到想做的工作」，跟其他選項並排比、排時間。',
     });
   }
   if (tYear) {
@@ -1199,7 +1209,8 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
     let so = '面試、簽約、遞辭呈的日子，用「時運 → 擇日」挑順的。';
     if (noQuit && avoid.includes(tYear)) so = `${yr(tYear)}流年「小心」：先找好下一份再遞辭呈${rest.length ? `，${yearsOf(rest, by)}也一樣` : ''}，不要裸辭。`;
     else if (noQuit) so = `正式離職排在 ${yr(tYear)}；${yearsOf(avoid, by)}流年「小心」，${avoid.length > 1 ? '那幾年' : '那一年'}先別裸辭，只做準備、上課、副業。`;
-    points.push({ tone: 'good', claim: `${yr(tYear)}${timeWord}`, because, so });
+    // 斷語已經寫了那一年（路線的年份、撐到哪一年領月退）就不進三行；沒有路線時斷語不講年份，這一點照樣列
+    points.push({ tone: 'good', inVerdict: verdict.includes(yr(tYear)), claim: `${yr(tYear)}${timeWord}`, because, so });
   }
   return {
     badge: path ? path.label : null,

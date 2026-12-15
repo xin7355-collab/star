@@ -21,6 +21,7 @@ import { computeFortune } from '../js/core/fortune.js';
 import { buildLifeline, monthsAhead } from '../js/core/lifeline.js';
 import { liunian } from '../js/core/bazi.js';
 import { lintMaster } from './helpers/copy-lint.js';
+import { pickTop } from '../js/ui/master.js';
 import { voiceProblems } from '../scripts/copy-rules.mjs';
 import { almanac } from '../js/core/calendar.js';
 
@@ -182,12 +183,19 @@ test('紫微：化忌在哪一宮就給那一宮的做法（十二宮都有）�
   assert.match(m.points[0].so, /自動扣款存錢/);
   assert.match(m.points[1].so, /把期待說出口/);
   // 斷語是看得到的結論，不寫「化忌」（2026-12-13）：講那一宮管的事；化忌落在哪一宮寫在第一點的為什麼
-  assert.match(m.verdict, /^錢是你一生的功課/);
+  // 斷語連做法講了化忌這一點，三行結論不再列一次（2026-12-15：斷語「錢是你一生的功課」下面又是「錢是這一生最要用心的功課」）
+  assert.equal(m.verdict, '錢是你一生的功課，也是修練場：自動扣款存錢、記帳，不借錢、不作保。');
+  assert.ok(m.points[0].inVerdict);
+  assert.deepEqual(pickTop(m.points).map((p) => p.claim), ['2026 年（36 歲）感情要多花心力']);
   assert.match(m.points[0].because, /化忌（卡關、放不下的記號），落在財帛宮/);
   assert.deepEqual(m.remedies, []);
   assert.deepEqual(lintMaster(m, { birthYear: 1990 }), []);
   const same = ziweiMaster({ natalJi: { star: '太陰', palace: '財帛' }, yearJi: { star: '武曲', palace: '財帛' } });
   assert.match(same.points[1].because, /和出生的化忌同一宮，今年更明顯/);
+  // 同一宮的做法斷語已經講了，流年這一點不再講一次
+  assert.match(same.verdict, /自動扣款存錢/);
+  assert.doesNotMatch(same.points[1].so, /自動扣款存錢/);
+  assert.deepEqual(lintMaster(same), []);
 });
 
 test('擇日：日子改不了時有做法（吉時、拆步驟、準備、民俗儀式）', () => {
@@ -224,13 +232,14 @@ test('八字讀盤版：喜用五行換成十神講白話（需要貴人、夥�
   assert.deepEqual(m.points.map((p) => p.claim), [
     // 總評已經講「壬水像大江大海」：第一點只講這個比喻代表什麼（2026-12-13：同一個比喻在總評和三行結論看兩遍）
     '大江要流動，適合變化多、格局大的舞台',
-    '最需要「火」：資源、金錢和實際成果',
+    // 「最需要「火」」是斷語的總評，這一點講怎麼補（2026-12-15：斷語和第二行是同一句「最需要「火」：資源、金錢和實際成果」）
+    '怎麼補「火」：把能力變現、務實累積',
     '身邊競爭多，防錢被分走',
     '主軸是專精、偏門學問與獨到見解，先天條件好',
     '現在這十年是好壞參半的運，2028 年（38 歲）轉為逆風運',
   ]);
   assert.match(m.points[0].because, /生在申月，月令（出生月的五行）屬金，幫得上日主，叫得令；幫日主的力量（同五行的比劫，加上生它的印）占全盤 64%，所以身強。$/);
-  assert.match(m.points[1].because, /^日主旺，取「火」來平衡；火對日主水來說是「財」（日主剋的五行，代表錢和成果），其次是「木」。你的路在把能力變現、務實累積。/);
+  assert.equal(m.points[1].because, '日主旺，取「火」來平衡；火對日主水來說是「財」（日主剋的五行，代表錢和成果），其次是「木」。');
   assert.equal(m.points[1].so, ROLE_NEED.財.act.join(''));
   assert.match(m.points[2].because, /五行屬「水」，是忌神（對你不利的五行）；比劫太多，主朋友借錢、合夥糾紛、和人硬碰硬。/);
   assert.match(m.points[3].because, /格局是偏印格，命盤裡沒有破壞它的字（成格）/);
@@ -289,11 +298,15 @@ test('紫微讀盤版：命宮主星、格局和三方四正一起講、生年�
   const S = ziweiSummary(z);
   const m = ziweiMaster({ natalJi: { star: '天同', palace: '財帛' }, summary: S, mingTone: sanFang(z, z.palaces.find((q) => q.name === '命宮')).tone, pattern: mingPatterns(z)[0], birthYear: 1990 });
   // 先總評：三方四正煞星偏多、格局是吉格 → 「底子好、過程多磨」
-  assert.equal(m.verdict, '你的命底子好、過程多磨：命宮坐天機、天梁，聰明反應快、善於規劃與出點子；感情是福氣，錢是功課。');
+  // 斷語講總評和個性，福氣和功課連做法留給三行結論（2026-12-15：以前斷語把三行標題接起來講一遍）
+  assert.equal(m.verdict, '你的命底子好、過程多磨：命宮坐天機、天梁，聰明反應快、善於規劃與出點子。');
   assert.equal(m.closing, '大事趁虛歲 43 歲前做完：44 歲起運勢轉平。');
   assert.equal(m.badge, '命宮天機天梁');
   // 逐點：命宮個性（原因是坐什麼星）→ 三方四正和格局一起講 → 生年祿忌 → 強弱宮 → 現在的大限
   assert.deepEqual(m.points.map((p) => p.claim).slice(0, 3), ['聰明反應快、善於規劃與出點子', '底子好，過程多磨練', '感情是福氣，錢是功課']);
+  // 前兩點是斷語講的那兩句：完整解讀照樣列，三行結論不再列
+  assert.deepEqual(m.points.slice(0, 3).map((p) => !!p.inVerdict), [true, true, false]);
+  assert.equal(pickTop(m.points)[0].claim, '感情是福氣，錢是功課');
   assert.match(m.points[0].because, /坐的是天機、天梁。這組星也主：想太多時容易焦慮。/);
   assert.match(m.points[1].because, /煞星（帶來壓力的星）偏多；命宮格局是機月同梁（吉格）：/);
   assert.match(m.points[2].because, /化祿（好運、順利的記號）落在夫妻宮，化忌（卡關、放不下的記號）落在財帛宮/);
@@ -324,20 +337,26 @@ test('生命靈數的老師解盤：主命數在九宮格空缺 → 從零練起
   assert.ok(a.points.some((p) => p.claim === '今年是「家庭與責任的一年」'));
   // 細節不重複重點：天賦數空缺的 3 已經講過，不再列「缺 3」
   assert.ok(!a.why.some((w) => /^缺 3：/.test(w.text)));
-  // 叮嚀只講做法：斷語已經說「課題要從零練起」，叮嚀不再換句話講一次（12/13 收尾）
-  // 「每天做一件…小事」是三行結論的「怎麼做」，叮嚀也不再講一次（12/13 收尾 3）
-  assert.equal(a.closing, '不用怕，慢慢練：練成了就是你的招牌。');
-  assert.doesNotMatch(a.closing, /從零練起|每天做/);
+  // 斷語講總評（主命數、空缺），三行結論講細節（天賦、連線、今年）：斷語講過的兩點不進三行結論（2026-12-15）
+  assert.deepEqual(pickTop(a.points).map((p) => p.claim), ['天賦是「表達者」的能力', '事業線：有毅力與事業心', '今年是「家庭與責任的一年」']);
+  // 叮嚀只講做法：斷語已經說「課題要從零練起」，叮嚀不再換句話講一次（12/13 收尾）；
+  // 空缺那一點不進三行結論了，它的練法由叮嚀講
+  assert.equal(a.closing, '不用怕，慢慢練：練習承擔與關懷身邊的人；練成了就是你的招牌。');
+  assert.doesNotMatch(a.closing, /從零練起/);
   // 1940/4/4：22／4，4 出現 3 次 → 主命數太多
   const b = run({ y: 1940, m: 4, d: 4 });
   assert.match(b.verdict, /主命數 4「建構者」，4 又出現 3 次，特質太強，防過頭/);
   assert.ok(b.points.some((p) => p.claim === '4 的特質太強，防過頭' && /^4 在生日數字裡出現 3 次/.test(p.because)));
-  // 斷語和三行結論已經說「特質太強，防過頭」，叮嚀直接講兩面，不再從這句講起（12/13 收尾 3）
-  assert.equal(b.closing, '不用壓掉它：用在對的地方是天賦，用過頭才是包袱。');
+  // 斷語已經說「特質太強，防過頭」，叮嚀直接講兩面，不再從這句講起（12/13 收尾 3）；這一點不進三行結論，平衡的做法由叮嚀講
+  assert.ok(!pickTop(b.points).some((p) => /特質太強|建構者/.test(p.claim)));
+  assert.equal(b.closing, '不用壓掉它，用在對的地方是天賦、用過頭才是包袱：每週刻意做一件沒做過的小事，練習「計畫外也沒關係」。');
   assert.doesNotMatch(b.closing, /特質太強/);
   // 1982/3/14：28／10／1，1 出現 2 次 → 主命數正常，給一般的功課
   const c = run({ y: 1982, m: 3, d: 14 });
   assert.match(c.points[0].so, /學習聽別人的意見會更順/);
+  // 一般的主命數：斷語連功課一起講（第 1 點不進三行結論）
+  assert.equal(c.verdict, '你是主命數 1「開創者」：獨立、有主見、行動快，適合帶頭開路；學習聽別人的意見會更順。');
+  assert.ok(!pickTop(c.points).some((p) => p.claim.startsWith('主命數')));
   for (const m of [a, b, c]) assert.deepEqual(lintMaster(m), []);
 });
 

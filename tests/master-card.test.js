@@ -54,3 +54,18 @@ test('max 可以調', () => {
   assert.deepEqual(claims(pickTop(pts, 2)), ['甲', '丙']);
   assert.deepEqual(claims(pickTop(pts, 4)), ['甲', '乙', '丙', '丁']);
 });
+
+// #287（2026-12-15）：斷語講總評、三行結論講細節。斷語已經講了的那一點（是哪一型、總評）標 inVerdict：
+// 三行結論跳過它、改列下一點；完整解讀照樣列（masterCard 的完整解讀用的是全部的點，不經過 pickTop）
+test('斷語講過的點（inVerdict）不進三行結論，由後面的點補上；全部都講過就沒有三行', () => {
+  // 跳過之後照原本的挑法：剩下的第 1 點（乙）＋第一個要注意的（丙）＋第一個還沒挑的好話（戊）
+  const pts = [P('主命數 5「自由型」', 'info', { inVerdict: true }), P('乙', 'good'), P('丙', 'bad'), P('丁'), P('戊', 'good')];
+  assert.deepEqual(claims(pickTop(pts)), ['乙', '丙', '戊']);
+  // 三點以內：照樣跳過，不硬補
+  assert.deepEqual(claims(pickTop([P('甲', 'good', { inVerdict: true }), P('乙'), P('丙', 'bad')])), ['乙', '丙']);
+  // top 標記也蓋不過 inVerdict
+  assert.deepEqual(claims(pickTop([P('甲', 'info', { inVerdict: true, top: true }), P('乙'), P('丙'), P('丁'), P('戊')])), ['乙', '丙', '丁']);
+  assert.deepEqual(pickTop([P('甲', 'info', { inVerdict: true }), P('乙', 'good', { inVerdict: true })]), []);
+  // inVerdict 是 false 或沒寫：照舊
+  assert.deepEqual(claims(pickTop([P('甲', 'info', { inVerdict: false }), P('乙')])), ['甲', '乙']);
+});

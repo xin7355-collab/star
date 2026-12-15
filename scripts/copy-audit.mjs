@@ -16,6 +16,9 @@
 //     （2026-12-13 截圖：紫微叮嚀「虛歲 34–43 歲這 10 年走順運」緊接在「現在這十年（虛歲 34–43 歲）是順的十年」下面）。
 //   H 叮嚀再判一次看得到的年份：換句話說的重講。叮嚀的同一個子句裡有斷語、三行結論寫過的年份（「今年」算今年），
 //     又下了好壞的判斷（旺、順、平穩…）。叮嚀只講做法（2026-12-13 截圖：「今年財運就旺」接在「2026（36 歲）財運最旺」後面）。
+//   I 斷語重講三行結論：斷語緊接著就是三行結論，斷語逐字重講某一行的標題或「怎麼做」6 個字以上（「」裡的字照算：
+//     「你是「主動熱烈型」」也是重講），同一句話一打開就連看兩遍。斷語講總評，三行結論講細節（2026-12-15：
+//     生命靈數斷語就是第一行結論、紫微斷語把三行標題接起來、健康斷語和第三行列同一串年份）。
 //
 // 用法：node scripts/copy-audit.mjs              印出摘要；全部的卡片文字和問題寫到 test-results/copy-audit.json
 //       node scripts/copy-audit.mjs --fail       有任何問題就以失敗結束（給 CI 用）
@@ -336,6 +339,12 @@ export function analyze(cards) {
       const y = restatedYear(c.close, [c.verdict.join(''), ...(c.sum || []), ...(c.sumDo || [])].join('｜'), c.year || null);
       if (y) push({ kind: 'H', card, text: `再判一次「${y}」：${c.close}` });
     }
+    // I：斷語重講三行結論的標題和「怎麼做」（斷語講總評，三行結論講細節）；「」裡的字照算，拿掉括號再比
+    const unq = (t) => t.replace(/[「」]/g, '');
+    for (const t of [...(c.sum || []), ...(c.sumDo || [])]) {
+      const s = restated(unq(c.verdict.join('')), unq(t));
+      if (s) push({ kind: 'I', card, text: `重講「${s}」：${c.verdict.join('').slice(0, 60)}／${t.slice(0, 50)}` });
+    }
     // D：壞掉的字
     const broken = c.text.match(/.{0,12}(undefined|NaN|\[object Object\]|(?<![a-zA-Z])null(?![a-zA-Z])).{0,12}/);
     if (broken) push({ kind: 'D', card, text: broken[0] });
@@ -349,9 +358,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   mkdirSync(OUT, { recursive: true });
   writeFileSync(`${OUT}/copy-audit.json`, JSON.stringify({ cards: shots, issues, errors }, null, 1));
   const by = (k) => issues.filter((x) => x.kind === k);
-  console.log(`文案稽核：${shots.length} 張卡；唸標題 ${by('A').length}、結論和依據重複 ${by('B').length}、術語沒白話 ${by('C').length} 張卡、壞掉的字 ${by('D').length}、老師口吻 ${by('E').length}、看得到的老師字有術語 ${by('F').length}、叮嚀重講看得到的話 ${by('G').length}、叮嚀再判一次看得到的年份 ${by('H').length}`);
+  console.log(`文案稽核：${shots.length} 張卡；唸標題 ${by('A').length}、結論和依據重複 ${by('B').length}、術語沒白話 ${by('C').length} 張卡、壞掉的字 ${by('D').length}、老師口吻 ${by('E').length}、看得到的老師字有術語 ${by('F').length}、叮嚀重講看得到的話 ${by('G').length}、叮嚀再判一次看得到的年份 ${by('H').length}、斷語重講三行結論 ${by('I').length}`);
   if (errors.length) console.log(`頁面錯誤 ${errors.length} 個：${errors.slice(0, 3).join('；')}`);
   // G、H 以前沒列出明細（只有數字），CI 紅燈時要去翻 JSON 才知道是哪張卡
-  for (const k of ['D', 'A', 'B', 'C', 'E', 'F', 'G', 'H']) for (const x of by(k).slice(0, 400)) console.log(`${k}　${x.card}\n　　${x.text}`);
+  for (const k of ['D', 'A', 'B', 'C', 'E', 'F', 'G', 'H', 'I']) for (const x of by(k).slice(0, 400)) console.log(`${k}　${x.card}\n　　${x.text}`);
   if (process.argv.includes('--fail') && (issues.length || errors.length)) process.exit(1);
 }

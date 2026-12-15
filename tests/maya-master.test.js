@@ -7,6 +7,7 @@ import { KEYWORDS } from '../js/core/maya.js';
 import { computeMaya, compareMaya, explainCompare } from '../js/core/maya.js';
 import { MAYA_KEYWORD_TEXT } from '../js/core/reading-texts.js';
 import { lintMaster } from './helpers/copy-lint.js';
+import { pickTop } from '../js/ui/master.js';
 
 const person = (kin, name) => ({ ...kinInfo(kin), name });
 const FROM = { y: 2026, m: 11, d: 27 };
@@ -22,6 +23,9 @@ test('老師解盤（KIN 157 磁性紅地球 × KIN 24 光譜黃種子）：斷�
   // 交叉：對方的卡點配你的長處、你的卡點配對方的長處（寫在第一點的「為什麼」）
   assert.equal(m.points[0].claim, '平常看不出多合，低潮時最能推一把');
   assert.match(m.points[0].because, /對方卡在「固執，急著看到成果，或覺得自己長得不夠快」時，你的「掌握時機、帶領方向，把人凝聚起來」能推一把/);
+  // 這一點就是斷語講的關係：完整解讀照樣列，三行結論改列分工、步調、密碼（2026-12-15：斷語和第一行同一句）
+  assert.ok(m.points[0].inVerdict);
+  assert.deepEqual(pickTop(m.points).map((p) => p.claim), m.points.slice(1, 4).map((p) => p.claim));
   // 顏色分工、調性、瑪雅密碼各一點；號碼怎麼算放細節
   assert.equal(m.points[1].claim, '分工：你擅長起頭、對方擅長收尾');
   assert.match(m.points[1].because, /你是紅色（開創）.*對方是黃色（成熟）.*推動色/);
@@ -167,6 +171,8 @@ test('瑪雅密碼的老師解盤：重複的關鍵字是主題；外表和內�
   assert.equal(m.verdict, '你的瑪雅密碼主題是「圓滿」（包容、收尾、把愛與經驗傳下去）；裡外都是負責、靠得住的人。');
   assert.deepEqual(lintMaster(m), []);
   assert.deepEqual(m.points.map((p) => p.claim), ['你的主題是「圓滿」', '外表和內心一致', '卡關時換個方法：「回到初心想清楚」', '心裡真正想要的是讓身邊的人過得更好']);
+  // 斷語講主題和外表內心，三行結論講卡關時怎麼做、心裡想要的（2026-12-15）
+  assert.deepEqual(pickTop(m.points).map((p) => p.claim), ['卡關時換個方法：「回到初心想清楚」', '心裡真正想要的是讓身邊的人過得更好']);
   assert.match(m.points[0].because, /^「圓滿」在前世 A、潛意識 C 都出現/);
   assert.match(m.points[1].because, /都是「承擔」/);
   assert.match(m.points[2].so, /^「包容、把事情收好尾」是你的老習慣，不一定是這次最好的做法；改成「回到初心想清楚」看看/);

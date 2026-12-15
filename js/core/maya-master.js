@@ -213,7 +213,9 @@ export function mayaPairMaster({ a, b, sum, code = null, days = null }) {
   const sa = SEAL_TEXT[a.seal.n];
   const sb = SEAL_TEXT[b.seal.n];
   const M = PAIR_MAIN[sum.main];
-  const points = [crossPoint(sum, a, b), colorPoint(sum, a, b), tonePoint(sum, a, b), codePoint(code)].filter(Boolean);
+  // 誰補誰那一點就是斷語講的關係（「隱藏推動：平常看不出多合，低潮時最能推一把」），標 inVerdict：三行結論不再列，
+  // 改列斷語沒講的分工、步調、密碼（2026-12-15：斷語和第一行同一句連看兩遍）。完整解讀照樣列
+  const points = [{ ...crossPoint(sum, a, b), inVerdict: true }, colorPoint(sum, a, b), tonePoint(sum, a, b), codePoint(code)].filter(Boolean);
   const why = [
     { tone: 'info', text: positionWhy(sum, a, b) },
     sum.sameWavespell ? { tone: 'good', text: `出生在同一個波符（${a.wavespell.seal.name}波符，13 天一組的主題）：人生大方向的主題相似。` } : null,
@@ -426,9 +428,11 @@ export function mayaCodeMaster(maya, { name = '你' } = {}) {
   const theme = top && !(top[1].length === 2 && top[1].includes('D') && top[1].includes('E')) ? { word: top[0], keys: top[1] } : null;
   const first = (t) => t.split('，')[0];
   const points = [];
+  // 斷語講主題和外表內心（總評），三行結論講細節（卡關時怎麼做、心裡想要的）：斷語講過的兩點標 inVerdict（2026-12-15）
   if (theme) {
     points.push({
       tone: 'good',
+      inVerdict: true,
       claim: `${W}的主題是「${theme.word}」`,
       because: `「${theme.word}」在${theme.keys.map((k) => CODE_NAME[k]).join('、')} 都出現：瑪雅密碼用生日算出 A～E 五個位置，各代表人生的一面，同一個關鍵字出現兩次以上，就是最常被考驗、也最能發揮的地方。`,
       so: `把「${theme.word}」當成${W}的招牌——${CODE_KW[theme.word].gift}的那一面，用在工作和關係上最能發揮。`,
@@ -437,8 +441,8 @@ export function mayaCodeMaster(maya, { name = '你' } = {}) {
   const de = K('D') && K('E');
   if (de) {
     points.push(kw('D') === kw('E')
-      ? { tone: 'good', claim: '外表和內心一致', because: `表象 D（別人第一眼看到的${W}）和小宇宙 E（內在的核心）都是「${kw('D')}」：看起來${K('D').look}，熟了以後也是這樣。`, so: `第一印象就是真實的${W}：不必刻意經營形象，做自己最有說服力。` }
-      : { tone: 'info', claim: '外表和內心不一樣', because: `表象 D（別人第一眼看到的${W}）是「${kw('D')}」，看起來${K('D').look}；小宇宙 E（內在的核心）是「${kw('E')}」，內心其實${K('E').core}。`, so: `對親近的人，主動說出心裡「${first(K('E').core)}」的那一面；剛認識的人誤會${W}，不用急著解釋。` });
+      ? { tone: 'good', inVerdict: true, claim: '外表和內心一致', because: `表象 D（別人第一眼看到的${W}）和小宇宙 E（內在的核心）都是「${kw('D')}」：看起來${K('D').look}，熟了以後也是這樣。`, so: `第一印象就是真實的${W}：不必刻意經營形象，做自己最有說服力。` }
+      : { tone: 'info', inVerdict: true, claim: '外表和內心不一樣', because: `表象 D（別人第一眼看到的${W}）是「${kw('D')}」，看起來${K('D').look}；小宇宙 E（內在的核心）是「${kw('E')}」，內心其實${K('E').core}。`, so: `對親近的人，主動說出心裡「${first(K('E').core)}」的那一面；剛認識的人誤會${W}，不用急著解釋。` });
   }
   const ab = K('A') && K('B');
   if (ab) {

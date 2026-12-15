@@ -119,7 +119,7 @@ function masterSub(hand, school, role) {
 /**
  * 掌紋的「老師怎麼看」（2026-12-13 使用者回饋「掌紋沒有老師說明」）：和其他工具同一種老師卡。
  * 斷語直接斷最明顯的兩項（主什麼）；每個選了的欄位一個重點：結論講防什麼，為什麼寫線長怎樣（依據）、好處和要注意的，怎麼做寫一件事。
- * 斷語講過的特質，結論不再講一次：三行結論的前兩行會變成斷語再唸一遍（使用者才剛回饋過「重複」）。
+ * 斷語講過的兩項不進三行結論（inVerdict）：三行改講其他掌紋，那兩項要防的習慣由老師叮嚀點名，完整解讀照樣逐項列。
  * @param {{hand?:'left'|'right', picks?:object, school?:string, gender?:string, dominant?:string}} o
  * @returns {{badge:{text:string}, sub:string, verdict:string, points:object[], combos:object[]}|null} 一項都沒選回傳 null
  */
@@ -131,12 +131,16 @@ export function palmMaster({ hand = 'right', picks = {}, school = 'gender', gend
     badge: { text: HAND_NAME[hand] || HAND_NAME.right },
     sub: masterSub(hand, school, handRole(hand, { school, gender, dominant })),
     verdict: `${lead.map((it) => `${it.name}，主${it.trait}`).join('；')}。`,
-    // 老師叮嚀：手相講的是個性和習慣，不下定論；叫人改掉最明顯那一項要防的習慣（依選的掌紋換句子）
-    closing: `手相看的是習慣，不是命定：把「${lead[0].guard}」改掉，好處就出得來。`,
+    // 老師叮嚀：手相講的是個性和習慣，不下定論；叫人改掉斷語那兩項要防的習慣（依選的掌紋換句子）。
+    // 那兩項不進三行結論（inVerdict），「防什麼」只在這裡講得到，所以兩項都要點名
+    closing: `手相看的是習慣，不是命定：把${lead.map((it) => `「${it.guard}」`).join('和')}改掉，好處就出得來。`,
     points: items.map((it, i) => ({
       field: it.field,
       tone: 'info',
+      // 斷語講過的兩項：三行結論不再列（2026-12-15 #287：以前三行的前兩行是「生命線停在掌中：防…」，名稱又唸一次），
+      // 完整解讀照樣列，只講防什麼；三行結論改講斷語沒提到的其他掌紋
       claim: i < lead.length ? `${it.name}：防${it.guard}` : `${it.name}，主${it.trait}；防${it.guard}`,
+      inVerdict: i < lead.length,
       because: `${it.basis}。好處：${it.good}要注意：${it.care}`,
       so: it.act,
     })),

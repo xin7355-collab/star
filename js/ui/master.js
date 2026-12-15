@@ -8,26 +8,13 @@
 
 import { h } from './dom.js';
 import { cardHead } from './icons.js';
+import { pickTop } from '../core/master-pick.js';
+
+// 三行結論的挑法在計算核心（老師叮嚀組字時也要用）；畫面和測試照舊從這裡拿
+export { pickTop };
 
 const TONE = { good: 'tone-good', bad: 'tone-bad', info: 'tone-info' };
 const WHY_DEFAULT = '為什麼這樣說';
-
-/**
- * 三行結論挑哪幾點（#231）：產生器標 top 的優先（斷語講過的不重複、機械挑不到的要列）；不夠時依序補
- * 第 1 點、第一個要注意的、好的、不是好話的。提醒排在好的前面：不然只看三行會以為全是好話。照原本順序回傳。
- */
-export function pickTop(points, max = 3) {
-  const pts = (points || []).filter((p) => p && p.claim);
-  if (pts.length <= max) return pts;
-  const picked = new Set(pts.filter((p) => p.top).slice(0, max));
-  const add = (p) => { if (p && picked.size < max) picked.add(p); };
-  add(pts[0]);
-  add(pts.find((p) => p.tone === 'bad' && !picked.has(p)));
-  add(pts.find((p) => p.tone === 'good' && !picked.has(p)));
-  add(pts.find((p) => p.tone !== 'good' && !picked.has(p)));
-  pts.forEach((p) => add(p));
-  return pts.filter((p) => picked.has(p));
-}
 
 /**
  * lead：斷語上面要先放的東西（例如配對的「你們現在的關係」切換：斷語和建議都跟著它變，要先選）
@@ -36,7 +23,7 @@ export function pickTop(points, max = 3) {
  *   有 points 時，why 是「怎麼算出來的」細節，收在摺疊裡（不和重點重複）。
  *   sumSo：三行結論用的短版「怎麼做」（老師叮嚀已經講過的不再講一次）；完整解讀照樣用 so
  * @param {{title?:string, sub?:string, badge?:{text:string, cls?:string}|null, verdict:string, lead?:Node[], why?:{tone:string,text:string}[],
- *   points?:{tone?:string, claim:string, because?:string, so?:string, sumSo?:string}[],
+ *   points?:{tone?:string, claim:string, because?:string, so?:string, sumSo?:string, inVerdict?:boolean}[],
  *   remedies?:{title:string, steps:string[], note?:string}[], boosts?:string[], extra?:Node[], combos?:{label:string, why:string, go:any[]}[],
  *   tail?:Node|Node[], onGo?:(view:string, opts:object)=>void, notice?:Node[], fullOpen?:boolean}} o
  * tail：卡底的動作（存到紀錄、存成圖卡、加到行事曆），永遠看得到

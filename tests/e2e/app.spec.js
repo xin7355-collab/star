@@ -750,7 +750,8 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(bzm.locator('.master-close')).toContainText(/^老師叮嚀(\d{4}–\d{4}（\d+–\d+ 歲）這 \d+ 年(走順運|壓力多一點)|大運起伏不大)/);
   // 原因逐點寫在結論底下：為什麼是身強、為什麼最需要火、格局怎麼來的
   await bzm.locator('details.master-full > summary').click();
-  await expect(bzm.locator('ol.points > li', { hasText: '最需要「火」' })).toContainText('火對日主水來說是「財」');
+  // 斷語已經講「最需要「火」」：那一點的結論改講怎麼補（#287 斷語講總評、三行結論講細節）
+  await expect(bzm.locator('ol.points > li', { hasText: '怎麼補「火」' })).toContainText('火對日主水來說是「財」');
   await expect(bzm.locator('ol.points > li', { hasText: '格局是偏印格' })).toBeVisible();
   await expect(bzm.locator('details.remedy summary').first()).toHaveText('補運：多接觸「火」，其次是「木」');
   // 格局：申月本氣庚透年干 → 偏印格；印章與成敗說明都在
@@ -787,7 +788,10 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(dv.locator('section.card:not(.master) ul.reasons li', { hasText: '機月同梁' })).toBeVisible();
   // 紫微的老師怎麼看是讀盤：命宮主星＋格局和三方四正一起講＋生年祿忌＋現在的大限
   const zm = dv.locator('section.master');
-  await expect(zm.locator('.master-verdict')).toContainText('聰明反應快、善於規劃與出點子；感情是福氣，錢是功課。');
+  // 斷語講總評（命宮主星、底子），生年祿忌是三行結論的第一行，斷語不再接（#287：以前斷語把三行的標題接起來講一遍）
+  await expect(zm.locator('.master-verdict')).toContainText('命宮坐天機、天梁，聰明反應快、善於規劃與出點子。');
+  await expect(zm.locator('.master-verdict')).not.toContainText('感情是福氣');
+  await expect(zm.locator('.sum-claim').first()).toHaveText('感情是福氣，錢是功課');
   await expect(zm.locator('ol.points')).toContainText('坐的是天機、天梁');
   await expect(zm.locator('ol.points')).toContainText('命宮格局是機月同梁（吉格）');
   await expect(zm.locator('ol.points')).toContainText('化祿（好運、順利的記號）落在夫妻宮，化忌（卡關、放不下的記號）落在財帛宮');
@@ -2884,7 +2888,8 @@ test('擺攤與小販照賣什麼分：官方「街頭非餐飲小販」是沿�
   await expect(card.locator('.opt-wage')).toContainText('主計總處 112 年攤販調查');
   await expect(card.locator('.opt-wage')).toContainText('沿街叫賣沒有單獨統計');
   // 轉行推薦不只一個：老師總評列 3 個方向；綜合推薦每一個都有原因、轉換難度，官方的攤販三類不出現（由細分的代表）
-  await expect(page.locator('section.master').filter({ hasText: '轉行可以考慮的 3 個方向' })).toHaveCount(1);
+  // 三行結論直接點名斷語沒講過的方向（#287：以前只寫「轉行可以考慮的 3 個方向」）
+  await expect(page.locator('section.master .sum-claim', { hasText: /^轉行也可以考慮：「[^」]+」/ })).toHaveCount(1);
   const recs = page.locator('#job-recommend > ul.reasons > li');
   await expect(recs).toHaveCount(5);
   await expect(recs.first().locator('.rec-why li').first()).toBeVisible();
@@ -3103,8 +3108,9 @@ test('人生專題：財運逐點講（結論＋為什麼＋怎麼做）、看�
   await expect(intro.getByRole('heading', { name: '我的人生專題' })).toBeVisible();
   await expect(intro.locator('.topic-pick .illo-money svg')).toBeAttached();
   const m = page.locator('#topic-master');
-  // 範例盤：八字財星不明顯、紫微財帛宮天同太陰 → 正財型（採用紫微的看法）；斷語直接斷：什麼命、接不接得住、守不守得住、最旺的一年（帶歲數）
-  await expect(m.locator('.master-verdict')).toHaveText('正財型 你是正財命，錢靠本業穩穩累積；財來接得住，錢要靠方法守；2026（36 歲）財運最旺。');
+  // 範例盤：八字財星不明顯、紫微財帛宮天同太陰 → 正財型（採用紫微的看法）；斷語講總評：什麼命、接不接得住。
+  // 守不守得住、最旺的一年是三行結論的細節（#287：以前斷語和第三行的年份連看兩遍）
+  await expect(m.locator('.master-verdict')).toHaveText('正財型 你是正財命，錢靠本業穩穩累積；財來接得住。');
   await expect(m.locator('.master-verdict .badge')).toHaveText('正財型');
   // 逐點的完整說明、圖表、8 種方式、逐年表收在「看完整解讀」裡（#231 三行結論）
   await m.locator('details.master-full > summary').click();
@@ -3145,7 +3151,9 @@ test('人生專題：財運逐點講（結論＋為什麼＋怎麼做）、看�
   // 換專題就換圖，舊的那張拆掉（只留一張）
   await expect(intro.locator('.illo')).toHaveClass(/illo-helpers/);
   await expect(m.getByRole('heading', { name: '我的貴人與人際' })).toBeVisible();
-  await expect(m.locator('.master-verdict')).toContainText('的貴人屬兔、蛇、牛、羊');
+  // 斷語講總評（命中帶不帶貴人星、最大的助力是哪一種人），屬什麼生肖是三行結論的細節
+  await expect(m.locator('.master-verdict')).toContainText('帶資源、帶機會給你的人是最大的助力');
+  await expect(m.locator('.sum-claim').first()).toHaveText('屬兔、蛇、牛、羊的人是你的貴人');
   await expect(m.locator('.channel-list')).toHaveCount(0);
   await sel.selectOption('health');
   await expect(m).toContainText('不能取代醫療');
@@ -5189,7 +5197,8 @@ test('老師解盤先給三行結論（12/8 介面盤點）：斷語下面三點
   // 財運：斷語已經講了正財型，三行是守財、最適合的方式、哪幾年；圖表、8 種方式、逐年表都收進完整解讀
   await tool.selectOption('topics');
   const m = page.locator('#topic-master');
-  await expect(m.locator('.sum-claim')).toHaveText(['錢不會自己留下來：要靠方法守', '最適合：本業薪水、專業接案、長期投資', /^財運旺：2026（36 歲）、2027（37 歲）、2034（44 歲）/]);
+  // 最旺的那一年標在年份這一行（斷語不再講年份）
+  await expect(m.locator('.sum-claim')).toHaveText(['錢不會自己留下來：要靠方法守', '最適合：本業薪水、專業接案、長期投資', /^財運旺：2026（36 歲）最旺、2027（37 歲）、2034（44 歲）/]);
   await expect(m.locator('ol.master-sum > li').first()).toContainText('怎麼做命裡沒有財庫：把「制度」當財庫');
   await expect(m.locator('ol.points')).toBeHidden();
   // 圖表也收在完整解讀裡。十神關係圖自己是打開的 details：WebKit 的 Playwright 只看最近一層 details，用結構判斷
@@ -5206,10 +5215,10 @@ test('老師解盤先給三行結論（12/8 介面盤點）：斷語下面三點
   // 名詞白話照樣列出收起來那些段落用到的術語（財星只出現在完整解讀和圖表裡）
   await m.locator(':scope > .card-head > .gloss-btn').click();
   await expect(m.locator(':scope > .gloss-panel dt', { hasText: /^財星$/ })).toBeVisible();
-  // 綜合解讀：斷語講了特質和工作方向，三行補第一個特質怎麼用、錢、今年怎麼做
+  // 綜合解讀：斷語講了特質和工作方向，三行講斷語沒講的錢、感情、今年怎麼做（#287：特質那一點不再進三行）
   await tool.selectOption('reading');
   const syn = dv.locator('section.card.master', { has: page.getByRole('heading', { name: '我的老師解盤' }) });
-  await expect(syn.locator('.sum-claim')).toHaveText(['最明顯的特質：「愛思考、會分析」', '財運：正財型', /^2026 年（36 歲）整體偏順/]);
+  await expect(syn.locator('.sum-claim')).toHaveText(['財運：正財型', /^感情：/, /^2026 年（36 歲）整體偏順/]);
   // 老師叮嚀講了換運那一年，三行結論的「怎麼做」就不再講一次（12/13 加叮嚀時看得到的地方講兩次、卡片變 1.67 屏）
   await expect(syn.locator('.master-close')).toContainText('2028 年（38 歲）起要開始守');
   await expect(syn.locator('ol.master-sum')).not.toContainText('2028 年');
@@ -5225,10 +5234,10 @@ test('老師解盤先給三行結論（12/8 介面盤點）：斷語下面三點
     await expect(dv.locator('section.card.master ol.master-sum').first()).toBeVisible();
     expect(await tallMasters(), t).toEqual([]);
   }
-  // 工作：深入說明的三行是天賦第一名、挑工作先問的三件事、比較吃力的型態
+  // 工作：深入說明的斷語講了天賦前兩名，三行是挑工作先問的三件事、行業、比較吃力的型態（#287：天賦不再進三行）
   await tool.selectOption('career');
   const fit = page.locator('#job-talent');
-  await expect(fit.locator('.sum-claim')).toHaveText([/^天賦第一名：/, /^適合.+的工作$/, /^比較吃力：/]);
+  await expect(fit.locator('.sum-claim')).toHaveText([/^適合.+的工作$/, /^行業挑屬/, /^比較吃力：/]);
   await expect(fit.locator('ol.points')).toBeHidden();
   expect(await tallMasters()).toEqual([]);
   // 配對：依關係換的建議和紅燈自己一張卡，不收進完整解讀（換關係要看得到變了什麼，保護自己的資訊不多藏一層）
@@ -5550,17 +5559,21 @@ test('掌紋：看圖選線形（含斷掌）、拍照描線自動判斷、左�
   await expect(dv.getByRole('heading', { name: /生命線（繞著拇指根部的弧線）/ })).toBeVisible();
   await opts.getByRole('button', { name: '短（到掌中）', exact: true }).click();
   await expect(dv.locator('.palm-item')).toHaveCount(2);
-  // 老師怎麼看（使用者回饋「掌紋沒有老師說明」）：斷語直接斷，結論講防什麼（斷語講過的特質不再唸一次），旁邊就是怎麼做
+  // 老師怎麼看（使用者回饋「掌紋沒有老師說明」）：斷語直接斷最明顯的兩項
   const master = dv.locator('#palm-master');
   await expect(master.locator('.master-verdict')).toHaveText('左手 半斷掌，主在乎的事想得深、認定就堅持；生命線停在掌中，主獨立、習慣靠自己。');
   await expect(master).toContainText('主要看的手（男左女右）');
-  await expect(master.locator('.sum-claim')).toHaveText(['半斷掌：防情緒帶著判斷走', '生命線停在掌中：防一個人硬扛']);
-  await expect(master.locator('.sum-do')).toHaveCount(2);
+  // 只選兩項：兩項都在斷語裡，沒有三行結論（#287：以前三行就是「半斷掌：…」「生命線停在掌中：…」，名稱又唸一次），
+  // 兩點直接攤開（防什麼、為什麼、怎麼做），不用再按「看完整解讀」；要防的習慣老師叮嚀也點名
+  await expect(master.locator('.sum-claim')).toHaveCount(0);
+  await expect(master.locator('summary', { hasText: '看完整解讀' })).toHaveCount(0);
+  await expect(master.locator('ol.points .pt-claim')).toHaveText(['半斷掌：防情緒帶著判斷走', '生命線停在掌中：防一個人硬扛']);
+  await expect(master.locator('ol.points')).toBeVisible();
+  await expect(master.locator('.master-close')).toHaveText('老師叮嚀手相看的是習慣，不是命定：把「情緒帶著判斷走」和「一個人硬扛」改掉，好處就出得來。');
   await expect(master.getByRole('button', { name: '八字命盤' })).toBeVisible();
   // 好處、要注意的、怎麼做只在老師卡講一次，逐項說明不再列一遍
   await expect(dv.locator('.palm-item ul.reasons')).toHaveCount(0);
-  await master.locator('summary', { hasText: '看完整解讀' }).click();
-  await expect(master.locator('.master-full')).toContainText('生命線停在手掌中段（和壽命長短無關）');
+  await expect(master.locator('ol.points')).toContainText('生命線停在手掌中段（和壽命長短無關）');
   // 還沒儲存就整頁重載（iPhone 切到別的 App 再回來常這樣）：選擇要接回來
   await page.reload();
   await tab(page, 'destiny');

@@ -108,6 +108,45 @@ test('文案稽核 G 類：老師叮嚀重講總結或三行結論（標題和�
   assert.ok(issues.some((x) => x.text.includes('重講「頭期款和緩衝金備好」')), JSON.stringify(issues));
 });
 
+// #287（2026-12-15）：斷語下面緊接著就是三行結論。生命靈數斷語就是第一行結論、工作總評斷語「宜留在「軟體工程師」，往上走」
+// 下一行又是「建議路線：留在「軟體工程師」，往上走」——斷語講總評、三行結論講細節，逐字重講 6 字以上就擋
+test('文案稽核 I 類：斷語重講三行結論的標題或「怎麼做」才算；「」裡的字照算；叮嚀重複歸 G 類不歸這裡', () => {
+  const card = (o) => ({ where: '測試', title: '卡', sections: [], why: [], glossary: [], text: '', verdict: [], points: [], story: [], sum: [], sumDo: [], close: '', ...o });
+  const issues = analyze([
+    card({ title: '重講標題', verdict: ['你宜留在「軟體工程師」，往上走；2027 年主改變，是衝的年份。'], sum: ['建議路線：留在「軟體工程師」，往上走'] }),
+    card({ title: '重講怎麼做', verdict: ['你宜先兼職試做「街頭非餐飲小販」。'], sum: ['現在的工作：綜合 39'], sumDo: ['用兼職、打工或假日班試做「街頭非餐飲小販」一兩個月。'] }),
+    // 拿掉「」再比：「」裡的特質名也是同一句（以前 restated 會把「」整段拿掉，這種抓不到）
+    card({ title: '引號裡重講', verdict: ['你是「主動熱烈型」的人。'], sum: ['你是「主動熱烈型」：先開口的那一個'] }),
+    card({ title: '沒重講', verdict: ['你天賦屬專業技術型，宜準備好再換到「AI 工程師」；2027 年主改變，是轉換的好時機。'],
+      sum: ['現在的「會計」：綜合 27', '轉行也可以考慮：「硬體研發工程師」「軟體工程師」'], sumDo: ['到「你的選項比一比」和想做的工作並排比。'],
+      close: '你宜準備好再換到「AI 工程師」。' }),
+  ]).filter((x) => x.kind === 'I');
+  assert.deepEqual(issues.map((x) => x.card).sort(), ['測試｜引號裡重講', '測試｜重講怎麼做', '測試｜重講標題'].sort(), JSON.stringify(issues));
+  assert.ok(issues.some((x) => x.text.includes('重講「留在軟體工程師往上走」')), JSON.stringify(issues));
+  assert.ok(issues.some((x) => x.text.includes('重講「試做街頭非餐飲小販」')), JSON.stringify(issues));
+});
+
+test('lintMaster：斷語重講三行結論要擋；那一點標 inVerdict（不進三行結論）就不算，完整解讀照樣有它', async () => {
+  const { lintMaster } = await import('./helpers/copy-lint.js');
+  const { pickTop } = await import('../js/ui/master.js');
+  const pt = (claim, so, o) => ({ tone: 'info', claim, because: '這是測試用的原因說明，寫得夠長。', so, ...o });
+  const card = (first) => ({ verdict: '你是主命數 5「自由冒險家」：好奇心強、愛嘗鮮。', closing: '慢慢來：先把一件事做到底。', points: [
+    first, pt('人生功課：學會承諾', '答應的事寫下來，做完再接下一件。'), pt('適合的工作：常變化的', '挑能出差、接觸新東西的位子。'),
+  ] });
+  const dup = (r) => r.filter((t) => t.startsWith('斷語重講三行結論'));
+  const main = pt('主命數 5「自由冒險家」', '把好奇心用在學新技能。');
+  assert.equal(dup(lintMaster(card(main))).length, 1, '斷語就是第一行結論');
+  assert.match(dup(lintMaster(card(main)))[0], /重講三行結論「主命數5自由冒險家」/);
+  // 怎麼做也看得到（sumSo 優先）
+  assert.equal(dup(lintMaster(card(pt('個性：好奇', '好奇心強、愛嘗鮮，挑常變化的工作。')))).length, 1, '斷語和怎麼做撞字也算');
+  assert.deepEqual(dup(lintMaster(card(pt('個性：好奇', '好奇心強、愛嘗鮮，挑常變化的工作。', { sumSo: '挑常變化的工作。' })))), [], '三行結論用的是 sumSo');
+  // 斷語講過的那一點標 inVerdict：三行結論跳過它，不算重講；它還在 points 裡（完整解讀照樣列）
+  const said = card({ ...main, inVerdict: true });
+  assert.deepEqual(dup(lintMaster(said)), []);
+  assert.deepEqual(pickTop(said.points).map((p) => p.claim), ['人生功課：學會承諾', '適合的工作：常變化的']);
+  assert.equal(said.points.length, 3);
+});
+
 test('lintMaster：叮嚀不重講三行結論看得到的「怎麼做」（有 sumSo 看 sumSo）；沒進三行結論的點不算', async () => {
   const { lintMaster } = await import('./helpers/copy-lint.js');
   const pt = (claim, so, o) => ({ tone: 'info', claim, because: '這是測試用的原因說明。', so, ...o });

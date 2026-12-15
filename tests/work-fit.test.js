@@ -30,7 +30,8 @@ test('每一型工作性質都有「每天做什麼、在哪裡發揮、吃力�
 
 test('範例命盤（沒做測驗）：天賦前兩名寫出誰投的、每天做什麼；行業照喜用；比較吃力的型態；提醒做測驗；具體工作照天賦分；過文案規則', () => {
   const m = workFitReport({ career: CAREER, pool: poolOf(null), name: '你' });
-  assert.equal(m.verdict, '你天賦屬公眾溝通型＋研究分析型，宜做常跟人打交道的工作，行業挑屬火、木的。');
+  // 斷語講天賦和本錢（總評）；工作方式、行業是三行結論的細節（2026-12-15：以前斷語「宜做常跟人打交道的工作」和第二行同一句）
+  assert.equal(m.verdict, '你天賦屬公眾溝通型＋研究分析型：表達力強、有舞台魅力，也邏輯清楚、判斷準。');
   assert.equal(m.badge, '公眾溝通型');
   const [p1, p2] = m.points;
   assert.equal(p1.claim, '天賦第一名：公眾溝通型');
@@ -67,9 +68,10 @@ test('範例命盤（沒做測驗）：天賦前兩名寫出誰投的、每天�
   assert.ok(m.why.length >= 4 && m.why.every((w) => /^(八字|紫微|占星|生命靈數|血型)：/.test(w.text)));
 });
 
-test('三行結論（#231）：斷語已經講了天賦和行業，三行是天賦第一名怎麼用、挑工作先問的三件事、比較吃力的型態', () => {
+test('三行結論（#231）：斷語已經講了天賦和本錢，三行是挑工作先問的三件事、行業、比較吃力的型態（天賦前兩名留在完整解讀）', () => {
   const m = workFitReport({ career: CAREER, pool: poolOf(null), name: '你' });
-  assert.deepEqual(pickTop(m.points).map((p) => p.claim), ['天賦第一名：公眾溝通型', '適合常跟人打交道、穩定中帶一點變化的工作', '比較吃力：穩定制度型的工作']);
+  assert.deepEqual(pickTop(m.points).map((p) => p.claim), ['適合常跟人打交道、穩定中帶一點變化的工作', '行業挑屬火、木的', '比較吃力：穩定制度型的工作']);
+  assert.deepEqual(m.points.slice(0, 2).map((p) => p.inVerdict), [true, true]);
 });
 
 test('做了測驗：外向性、開放性、盡責性算進工作方式；命盤和測驗不一樣時照實講、說清楚各看什麼', () => {
@@ -77,7 +79,7 @@ test('做了測驗：外向性、開放性、盡責性算進工作方式；命�
   assert.deepEqual(style.notes.map((x) => x.trait), ['E', 'O', 'C']);
   assert.ok(style.v[1] > 0.3, '開放性高、盡責性低：偏變化');
   const m = workFitReport({ career: CAREER, quiz: QUIZ, pool: poolOf(QUIZ), name: '小明' });
-  assert.match(m.verdict, /^小明天賦屬公眾溝通型＋研究分析型，宜做/);
+  assert.match(m.verdict, /^小明天賦屬公眾溝通型＋研究分析型：/);
   const way = m.points.find((p) => p.claim.startsWith('適合'));
   assert.match(way.because, /測驗的外向性 72、開放性 70、盡責性 35，也一併參考。$/);
   // 這時「穩定制度型」真的和他偏變化的方式相反
