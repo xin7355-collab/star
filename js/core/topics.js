@@ -11,10 +11,11 @@ import { hongLuan } from './shensha-rules.js';
 import { natalWealth, ziweiWealth } from './windfall.js';
 import { baziWealthStore, ziweiWealthStore } from './fengshui.js';
 import { dominantShishen } from './reading.js';
-import { roleOf, WX_BOOST } from './master-texts.js';
+import { roleOf, WX_BOOST, ROLE_TOO_MUCH } from './master-texts.js';
+import { ROLE_PEOPLE, CROWDED_PEOPLE } from './people-texts.js';
 import { sanFang } from './ziwei-pattern.js';
 import { SHENGXIAO, ZHI } from './calendar.js';
-import { ZIWEI_STARS, SIGN_DETAIL, TAGS } from './reading-texts.js';
+import { ZIWEI_STARS, SIGN_DETAIL, TAGS, SHISHEN_GROUPS } from './reading-texts.js';
 import { SIGNS } from './zodiac.js';
 import { MONEY_TYPE, CHANNELS, KEEP_TIPS, ELEMENT_CARE, TOPIC_LIST } from './topics-texts.js';
 import { yearWarnings, toneSumOf } from './warnings.js';
@@ -571,6 +572,12 @@ function loveTopic(C) {
 }
 
 // ── 貴人與人際 ───────────────────────────────────────────────────────────
+// 2026-12-15 和八字卡統一（people-texts.js 開頭有來由）：最大的助力照喜用講，喜用五行對日主是哪一類十神，就最需要那一類的人。
+// 以前照印星、比劫的數量講長輩貴人、朋友貴人，和八字卡打架（印星是忌神的人也被說「長輩是最大的助力」）；
+// 貴人年也從「印年」改成「流年天干走到最需要的那一類」。天乙貴人、紫微、瑪雅、劫財年照舊。
+
+/** 十神 → 五類（比肩、劫財 → 比劫…） */
+const groupOf = (ss) => Object.entries(SHISHEN_GROUPS).find(([, v]) => v.members.includes(ss))?.[0] || null;
 
 function helpersTopic(C) {
   const W = who(C.name);
@@ -580,6 +587,10 @@ function helpersTopic(C) {
   const animals = zhis.map((z) => SHENGXIAO[ZHI.indexOf(z)]);
   const has = C.hasShen('天乙貴人');
   const g = C.groups;
+  const ys = C.ys;
+  const need = roleOf(C.dmWx, ys.primary);
+  const P = ROLE_PEOPLE[need];
+  const life = isOld(C) ? 'old' : 'work';
   const points = [];
   points.push({
     tone: 'good',
@@ -587,14 +598,18 @@ function helpersTopic(C) {
     because: `天乙貴人（最有名的貴人星）以日干、年干查：你日干${day.gan}、年干${year.gan}，貴人在${zhis.join('、')}，也就是屬${animals.join('、')}的人${has ? '；你命中也帶天乙貴人，遇到困難常有人出手' : ''}。`,
     so: '多和這些生肖的長輩、同事來往；交朋友仍以人品為先。',
   });
-  const main = g.印 >= 1.5 ? 'yin' : g.比劫 >= 1.5 ? 'bi' : 'self';
+  // 最大的助力：喜用是哪一類，就最需要哪一類的人。這一類在命盤裡少，人不會自己上門；強弱在分界附近時，另一種看法下最需要誰也寫出來
+  const few = g[need] < 1.5 ? `；這一類在命盤裡${g[need] ? `只有 ${g[need]}` : '沒有'}，這種人不會自己上門，要主動去找` : '';
+  const alt = ys.borderline && ys.alt ? roleOf(C.dmWx, ys.alt.primary) : null;
+  const altText = alt && alt !== need ? `${W}的強弱在分界附近，看成${ys.alt.strength}時最需要「${ys.alt.primary}」，就換成${ROLE_PEOPLE[alt].who}。` : '';
   points.push({
-    tone: main === 'self' ? 'info' : 'good',
-    claim: { yin: '長輩、老師、上司是最大的助力', bi: '朋友、同儕是主要的助力', self: '貴人要靠自己主動經營' }[main],
-    because: `八字裡印星（代表長輩、貴人、學習的字）有 ${g.印}、比劫（代表朋友、同儕的字）有 ${g.比劫}：${{ yin: '印星多，長輩緣好', bi: '比劫多，朋友圈是你的資源', self: '兩種都不多，貴人不會自己上門' }[main]}。`,
-    so: { yin: '遇到卡關先請教前輩或老師，你很容易得到長輩的提拔。', bi: '多和同業、同學交流；合作時錢和責任先講清楚。', self: '主動開口請教，把問題講清楚，人家才幫得上忙。' }[main],
+    tone: 'good',
+    claim: P.claim(W),
+    because: `${W}的喜用（對${W}最有幫助的五行）是「${ys.primary}」，${ys.primary}對日主${C.dmWx}來說是${P.star}${few}。${altText}`,
+    so: P.find[life](W),
   });
   let friendsBad = false;
+  let zwPoint = null;
   if (C.ziwei) {
     const LUCKY = ['左輔', '右弼', '天魁', '天鉞'];
     const lucky = [C.palace('命宮'), C.palace('遷移')].flatMap((p) => p.minor.filter((s) => LUCKY.includes(s.name)).map((s) => `${s.name}在${pal(p.name)}`));
@@ -610,14 +625,26 @@ function helpersTopic(C) {
       else if (sf.tone === 'bad') notes.push(`${pal(n)}（管${role}）煞星多，和${role}相處要多一分耐心`);
     }
     if (lucky.length || notes.length) {
-      points.push({
+      zwPoint = {
         tone: friendsBad ? 'bad' : good ? 'good' : 'info',
         claim: friendsBad ? '朋友、同事的事別一肩扛' : lucky.length ? '做事常有人幫忙' : good ? '人際是你的資源' : '人際要多一分耐心',
         because: end([lucky.length && `紫微的${lucky.join('、')}（左輔右弼是助力、天魁天鉞是貴人的星）`, ...notes].filter(Boolean).join('；')),
         so: friendsBad ? '合作、借錢、作保：錢和責任一開始就寫清楚，不靠交情。' : '別人幫了你，事後回報結果、道謝，貴人會願意再幫第二次。',
-      });
+      };
     }
   }
+  // 份量多、偏偏是忌神的長輩緣或朋友緣：緣分照收，別太依賴（取份量大的一類）。朋友的事紫微已經叫人防了，就不再講朋友
+  const crowd = ['比劫', '印'].filter((r) => g[r] >= 1.5 && C.tone(r) === '忌' && !(r === '比劫' && friendsBad)).sort((a, b) => g[b] - g[a])[0];
+  if (crowd) {
+    const wx = WX5.find((x) => roleOf(C.dmWx, x) === crowd);
+    points.push({
+      tone: 'info',
+      claim: CROWDED_PEOPLE[crowd].claim,
+      because: `八字裡${ROLE_PEOPLE[crowd].star}有 ${g[crowd]}，份量不少，但這一類的五行「${wx}」是忌神（對${W}不利的五行）：太多主${ROLE_TOO_MUCH[crowd]}。`,
+      so: CROWDED_PEOPLE[crowd].so,
+    });
+  }
+  if (zwPoint) points.push(zwPoint);
   if (C.mayaAnalog) points.push({ tone: 'good', claim: '這種個性的人最能補你', because: `瑪雅曆的支持位（最能幫你的那種人）是${C.mayaAnalog}。`, so: '遇到瓶頸，找身邊這種個性的人聊聊，常會看到你沒想到的路。' });
   const yrs = C.years.map((y, i) => {
     const ln = C.lns[i];
@@ -625,7 +652,7 @@ function helpersTopic(C) {
     let s = 0;
     if (ln) {
       if (TIANYI[day.gan].includes(ln.ganzhi[1])) { s += 1; w.push('地支逢天乙貴人（貴人年）'); }
-      if (ln.shishen === '正印' || ln.shishen === '偏印') { s += 1; w.push(`${ln.shishen}年（長輩、老師相助）`); }
+      if (groupOf(ln.shishen) === need) { s += 1; w.push(`${ln.shishen}年（${P.year[life]}）`); }
       if (ln.shishen === '劫財') { s -= 1; w.push('劫財年（合夥、借貸要防）'); }
     }
     const z = C.zyear(y);
@@ -636,26 +663,28 @@ function helpersTopic(C) {
     return { year: y, gz: ln ? ln.ganzhi : null, score: round(s), why: w };
   });
   const yp = pickYears(yrs, { goodAt: 1, careAt: -1 });
+  // 十年一定有兩年天干屬喜用：沒有貴人年，是那幾年都碰上要防的記號、好壞抵消，照實講
   points.push(...yearPoints(C, yp, {
-    good: { label: '貴人年', so: '求職、找合作、拜師排在這幾年。' },
+    // 六十歲以上不叫人求職、找合作（和叮嚀同一條線）
+    good: { label: '貴人年', so: life === 'old' ? '要找人幫忙的事、想拜訪的人，排在這幾年。' : '求職、找合作、拜師排在這幾年。' },
     care: { label: '人際要防', so: '這幾年合夥、借貸先不要。' },
-    none: { claim: '未來 10 年貴人運平穩', because: '這十年的流年沒有逢天乙貴人、印星，紫微四化也沒有集中進僕役、父母宮。', so: '貴人靠平常累積：定期和重要的人聯絡，不要有事才找人。' },
+    none: { claim: '未來 10 年貴人運平穩', because: `這十年逢天乙貴人、天干屬「${ys.primary}」（${W}最需要的五行）的年份，都碰上要防的記號（劫財年${C.ziwei ? '、紫微化忌進僕役宮' : ''}），好壞抵消。`, so: '貴人靠平常累積：定期和重要的人聯絡，不要有事才找人。' },
   }));
   const bestH = bestOf(yp.good);
   return {
-    id: 'helpers', badge: { yin: '長輩貴人', bi: '朋友貴人', self: '主動經營' }[main],
-    verdict: `${W}的貴人屬${animals.join('、')}，${{ yin: '長輩、上司是最大的助力', bi: '朋友、同儕是主要的助力', self: '貴人要靠自己主動經營' }[main]}${friendsBad ? '，但朋友的事別一肩扛' : ''}${bestH ? `；${ya(C, bestH.year)}貴人最旺` : ''}。`,
-    // 老師叮嚀（口吻範本的命令句：「聚餐要去，這叫人際關係」）：依貴人從哪裡來給一句；朋友的事要防時不叫人把朋友當資源。
-    // 斷語已經說「朋友、同儕是主要的助力」，叮嚀不再換句話說一次「朋友就是你的資源」（12/13 截圖），只講怎麼做。
+    id: 'helpers', badge: P.badge,
+    verdict: `${W}的貴人屬${animals.join('、')}，${P.claim(W)}${friendsBad ? '，但朋友的事別一肩扛' : ''}${bestH ? `；${ya(C, bestH.year)}貴人最旺` : ''}。`,
+    // 老師叮嚀（口吻範本的命令句：「聚餐要去，這叫人際關係」）：依最需要哪一類人給一句怎麼相處；朋友的事要防時不叫人把朋友當資源。
+    // 斷語已經說誰是最大的助力，叮嚀不再換句話說一次（12/13 截圖），只講怎麼做；去哪裡找是那一點的「怎麼做」，叮嚀講找到之後怎麼相處。
     // 朋友的事要防時，三行結論的「怎麼做」已經講了「借錢、作保：錢和責任一開始就寫清楚」，叮嚀只給態度
-    closing: friendsBad ? '朋友照交，心不用太軟：該說不就說不。'
-      : { yin: `有事先開口問長輩、上司：${W}一開口，他們就願意幫。`, bi: `聚會要去、有空就約：人家幫了${W}，記得回報。`, self: '貴人要自己找：聚會要去，該道謝就道謝，人脈就是這樣來的。' }[main],
+    closing: friendsBad ? '朋友照交，心不用太軟：該說不就說不。' : P.close[life](W),
     points,
     why: [],
     remedies: [{ title: '怎麼找到、留住貴人', steps: [
       '別人幫了你，事後回報結果、道謝：貴人會願意再幫第二次。',
       '把你會的分享出去（教人、寫文章、介紹工作）：你也是別人的貴人，緣分會回來。',
-      friendsBad || g.比劫 >= 2 ? '合作、借錢、作保：錢和責任一開始就寫清楚，不靠交情。' : '定期和重要的人聯絡，不要有事才找人。',
+      // 錢和責任的話上面那一點已經講了（紫微朋友要防、朋友多又是忌神），這裡不講第二次
+      !friendsBad && crowd !== '比劫' && g.比劫 >= 2 ? '合作、借錢、作保：錢和責任一開始就寫清楚，不靠交情。' : '定期和重要的人聯絡，不要有事才找人。',
     ] }],
     boosts: [],
     years: yp,

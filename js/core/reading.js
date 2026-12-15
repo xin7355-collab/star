@@ -19,6 +19,8 @@ import { mayaKin, yearKin, kinInfo, dayRelation } from './maya-kin.js';
 import { sanFang } from './ziwei-pattern.js';
 import { GEJU_TAGS, PALACE_THEME, PILLAR_THEME, SHISHEN_YEAR, PERSONAL_YEAR_SIGNAL } from './synthesis-texts.js';
 import { SEAL_TEXT, TONE_TEXT } from './maya-texts.js';
+import { roleOf } from './master-texts.js';
+import { ROLE_PEOPLE, CROWDED_PEOPLE } from './people-texts.js';
 import { CHENGGU_PLAIN, DAYMASTER, LIFEPATH_DETAIL, MAYA_KEYWORD_TEXT, MOON_SIGN_TEXT, SEAL_TAGS, SHISHEN_GROUPS, SIGN_DETAIL, TAGS, WUXING_HEALTH, ZIWEI_STARS, STAR_KEYWORDS, PALACE_DOMAIN, RISING_TEXT, mutagenIn } from './reading-texts.js';
 
 const signName = (i) => SIGNS[i].name;
@@ -434,21 +436,17 @@ function healthLine(bazi) {
   return `五行最旺「${strong}」、最弱「${weak}」：太旺和太弱都容易反映在對應的部位。${strong}→${WUXING_HEALTH[strong]} ${weak}→${WUXING_HEALTH[weak]}`;
 }
 
+// 2026-12-15 和人生專題「貴人」同一套（people-texts.js 開頭有來由）：最需要的人照喜用講。
+// 以前照印星、比劫「有幾個」講「長輩、老師、上司是你的貴人」，印星是忌神的人也這樣講，和八字卡打架
 function socialLine(bazi) {
-  let yin = 0;
-  let bi = 0;
-  for (const p of bazi.pillars.filter(Boolean)) {
-    const add = (ss, w) => {
-      if (ss === '正印' || ss === '偏印') yin += w;
-      if (ss === '比肩' || ss === '劫財') bi += w;
-    };
-    if (p.label !== '日柱') add(p.shishen, 1);
-    for (const h of p.hidden) add(h.shishen, 0.5);
-  }
-  const parts = [];
-  parts.push(yin >= 1.5 ? `印星 ${yin} 個：長輩、老師、上司是你的貴人，遇到困難多請教。` : '印星不多：貴人要靠自己主動經營，別怕開口請教。');
-  parts.push(bi >= 1.5 ? `比劫 ${bi} 個：朋友多、重義氣，合作時權責與金錢要先講清楚。` : '比劫不多：朋友圈小而精，重質不重量。');
-  return parts.join('');
+  const ys = yongShen(bazi);
+  const dm = bazi.dayMaster.wx;
+  const g = dominantShishen(bazi).score;
+  const need = roleOf(dm, ys.primary);
+  const starName = (role) => ROLE_PEOPLE[role].star.split('（')[0];
+  // 份量多、偏偏是忌神的長輩緣或朋友緣（取份量大的一類）：和貴人專題同一條規則
+  const crowd = ['比劫', '印'].filter((r) => g[r] >= 1.5 && ys.avoid.some((wx) => roleOf(dm, wx) === r)).sort((a, b) => g[b] - g[a])[0];
+  return `喜用「${ys.primary}」對日主${dm}是${starName(need)}：${ROLE_PEOPLE[need].claim('你')}。${crowd ? `${starName(crowd)}有 ${g[crowd]} 個，偏偏是忌神：${CROWDED_PEOPLE[crowd].claim}。` : ''}`;
 }
 
 /** 銀河印記：圖騰的性格＋調性的功課 */

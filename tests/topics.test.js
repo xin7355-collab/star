@@ -72,13 +72,14 @@ test('六個專題都排得出來：沒有 undefined／null 之類的字、每�
 // 2026-12-13 口吻範本（當面算命的老師）：最後一句「老師叮嚀」講什麼時候轉、現在做什麼，依算出來的結果組，不能每張同一句
 test('人生專題的老師叮嚀：最早的好年份是今年、以後、沒有各一句；貴人依從哪裡來；健康把「缺一樣」講成正常、看醫生那句一定留', () => {
   const close = (input, id, o) => buildTopic(id, ctxOf(input), o).closing;
-  // 1990/8/15 男：今年財運、置產就旺，考運 2027 起轉旺，感情 2029 緣分到，長輩貴人，健康今年要顧。
+  // 1990/8/15 男：今年財運、置產就旺，考運 2027 起轉旺，感情 2029 緣分到，最需要帶資源的人（喜用火是財星），健康今年要顧。
   // 哪一年旺已經寫在斷語和三行結論：叮嚀不再判一次（12/13 截圖「今年財運就旺」接在「2026（36 歲）財運最旺」後面），只講做法
   assert.equal(close(INPUT, 'money'), '今年拼一下就有：賺到的先存起來。');
   // 三行結論的「怎麼做」已經講的（想認識人、到那一年主動一點、頭期款和緩衝金備好就可以看房）叮嚀不再講一次（12/13 收尾 3）
   assert.equal(close(INPUT, 'love'), '感情不用急：先把自己照顧好，生活圈多走動。');
-  assert.equal(close(INPUT, 'helpers'), '有事先開口問長輩、上司：你一開口，他們就願意幫。');
-  assert.equal(close(INPUT, 'helpers', { name: '小明' }), '有事先開口問長輩、上司：小明一開口，他們就願意幫。', '看家人時用名字');
+  // 貴人的叮嚀講最需要的那一類人怎麼相處（2026-12-15 照喜用，和八字卡同一套）：去哪裡找是那一點的「怎麼做」，不講第二次
+  assert.equal(close(INPUT, 'helpers'), '客戶要顧，介紹人更要顧：逢年過節記得問候。');
+  assert.equal(close(at(1975, 1, 3), 'helpers', { name: '小明' }), '有事先開口問長輩、老師：小明一開口，他們就願意幫。', '看家人時用名字');
   assert.equal(close(INPUT, 'home'), '頭期款和緩衝金先備好：看到對的就出手。');
   assert.equal(close(INPUT, 'study'), '現在開始準備：考運一到，拼一下就有。');
   assert.equal(close(INPUT, 'health'), '五行總會偏一邊，顧好「火」就好：今年健康檢查先排好，不舒服就早點看醫生。');
@@ -93,12 +94,12 @@ test('人生專題的老師叮嚀：最早的好年份是今年、以後、沒�
   assert.match(h45.closing, /健康檢查.+醫生/);
   assert.doesNotMatch(zj.sumSo, /醫生|健康檢查/);
   assert.match(zj.so, /醫生/, '完整解讀照樣寫全');
-  // 其他分支：十年內沒有財運旺、置產旺的年份；朋友貴人、自己找貴人、朋友的事要防；身體要顧的年份在以後
+  // 其他分支：十年內沒有財運旺、置產旺的年份；六十歲以上的貴人叮嚀（最需要管得住他的人、長輩老師）、朋友的事要防；身體要顧的年份在以後
   assert.equal(close(at(1965, 5, 20), 'money'), '錢是慢慢存出來的：守住存錢的規則，到老都穩。');
   assert.equal(close(at(1965, 5, 20), 'home'), '房子不用急：不跟風、不硬撐，量力就好。');
   assert.equal(close(at(1965, 5, 20), 'health'), '五行總會偏一邊，顧好「水」就好：2029 年（64 歲）前把健康檢查排好，不舒服就早點看醫生。');
-  assert.equal(close(at(1950, 3, 2), 'helpers'), '聚會要去、有空就約：人家幫了你，記得回報。');
-  assert.equal(close(at(1950, 5, 20), 'helpers'), '貴人要自己找：聚會要去，該道謝就道謝，人脈就是這樣來的。');
+  assert.equal(close(at(1950, 3, 2), 'helpers'), '作息照表走：規矩守住了，日子就穩。');
+  assert.equal(close(at(1950, 5, 20), 'helpers'), '有事先開口問懂的人：你一開口，人家就願意幫。');
   // 「借錢、作保：錢和責任一開始就寫清楚」是三行結論的「怎麼做」，叮嚀只給態度（12/13 收尾 3）
   assert.equal(close(at(1953, 10, 30), 'helpers'), '朋友照交，心不用太軟：該說不就說不。', '朋友的事要防時，不叫人把朋友當資源');
   // 七十幾歲不講「把本事練好」「頭期款從現在開始存」
@@ -241,7 +242,7 @@ test('賺錢方式的排法：每一分都有原因、最適合的最多 3 個�
   assert.equal(row(bold, 'spec').score, 1);
 });
 
-test('貴人：天乙貴人看日干和年干（壬日、庚年 → 屬兔、蛇、牛、羊）；長輩或朋友是主要助力看印星、比劫', () => {
+test('貴人：天乙貴人看日干和年干（壬日、庚年 → 屬兔、蛇、牛、羊）；最大的助力照喜用講，和八字卡同一套', () => {
   const C = ctxOf(INPUT);
   assert.equal(C.bazi.dayMaster.gan, '壬');
   assert.equal(C.bazi.pillars[0].gan, '庚');
@@ -249,10 +250,83 @@ test('貴人：天乙貴人看日干和年干（壬日、庚年 → 屬兔、蛇
   assert.match(m.verdict, /^你的貴人屬兔、蛇、牛、羊，/);
   assert.equal(m.points[0].claim, '屬兔、蛇、牛、羊的人是你的貴人');
   assert.match(m.points[0].because, /天乙貴人（最有名的貴人星）以日干、年干查：你日干壬、年干庚/);
-  assert.ok(['長輩貴人', '朋友貴人', '主動經營'].includes(m.badge));
+  // 2026-12-15：壬水身強、喜火，火對壬水是財星，所以最需要帶資源、帶機會的人（八字卡講「最需要火：資源、金錢和實際成果」）。
+  // 以前照印星的份量（1.5）講「長輩、上司是最大的助力」，可是他的印星（金）正是忌神，兩張卡打架
+  assert.equal(m.badge, '資源貴人');
+  assert.match(m.verdict, /，帶資源、帶機會給你的人是最大的助力；/);
+  const need = m.points[1];
+  assert.equal(need.claim, '帶資源、帶機會給你的人是最大的助力');
+  assert.match(need.because, /喜用（對你最有幫助的五行）是「火」，火對日主水來說是財星（日主剋的五行，代表錢、客戶和資源）；這一類在命盤裡只有 0\.5，這種人不會自己上門，要主動去找。/);
+  assert.equal(need.so, '多跑客戶、多接案子：見的人越多，機會越多。');
+  // 比劫（水）有 2，偏偏是忌神：朋友照交，錢分清楚
+  const crowd = m.points.find((p) => p.claim === '朋友多，錢的事要分清楚');
+  assert.ok(crowd, '比劫多又是忌神要講');
+  assert.match(crowd.because, /比劫（和日主同五行，代表朋友、同儕和夥伴）有 2，份量不少，但這一類的五行「水」是忌神（對你不利的五行）：太多主朋友借錢、合夥糾紛、和人硬碰硬。/);
+  assert.equal(m.remedies[0].steps[2], '定期和重要的人聯絡，不要有事才找人。', '錢和責任那一點已經講了，化解不講第二次');
+  // 貴人年看最需要的財星年（2027 丁未正財），不再把印年（2030 庚戌、2031 辛亥，印是忌神）列成貴人年
+  const good = m.years.good.map((y) => y.year);
+  assert.ok(good.includes(2027) && !good.includes(2030) && !good.includes(2031), String(good));
+  assert.ok(m.years.good.find((y) => y.year === 2027).why.includes('正財年（客戶、資源上門）'));
+  // 綜合解讀「人際與貴人」的八字那一行講同一件事
+  const social = C.reading.areas.find((a) => a.id === 'social').points.find((p) => p.system === '八字').text;
+  assert.equal(social, '喜用「火」對日主水是財星：帶資源、帶機會給你的人是最大的助力。比劫有 2 個，偏偏是忌神：朋友多，錢的事要分清楚。');
   // 瑪雅支持位由畫面傳進來，有才講
   const withMaya = buildTopic('helpers', { ...C, mayaAnalog: '「白巫師」（擅長療癒）' });
   assert.ok(withMaya.points.some((p) => p.because === '瑪雅曆的支持位（最能幫你的那種人）是「白巫師」（擅長療癒）。'));
+});
+
+test('貴人：五種人各一套說法，六十歲以上不叫人跑客戶、找主管；長輩緣多又是忌神、強弱在分界附近、朋友的事要防', () => {
+  const T = (input) => buildTopic('helpers', ctxOf(input));
+  // [出生, 小標籤, 最大的助力, 去哪裡找, 老師叮嚀]：1975 年生（51 歲）講工作上的做法，1945 年生（81 歲）講生活上的做法
+  const rows = [
+    [at(1975, 1, 3), '長輩貴人', '長輩、老師是最大的助力', '多去進修、參加同業聚會：老師和前輩就在那裡。', '有事先開口問長輩、老師：你一開口，他們就願意幫。'],
+    [at(1975, 4, 11), '朋友貴人', '朋友、同儕是最大的助力', '加入同業社群、同好社團，找志同道合的夥伴一起做。', '聚會要去、有空就約：人家幫了你，記得回報。'],
+    [at(1975, 9, 27), '晚輩貴人', '你帶的人、教的人是最大的助力', '願意帶新人、教學生，把你會的分享出去。', '功勞分給你帶的人：他們跟著你有成就，才會一直挺你。'],
+    [at(1975, 2, 3), '資源貴人', '帶資源、帶機會給你的人是最大的助力', '多跑客戶、多接案子：見的人越多，機會越多。', '客戶要顧，介紹人更要顧：逢年過節記得問候。'],
+    [at(1975, 1, 11), '主管貴人', '給你目標、管得住你的人是最大的助力', '進制度清楚的單位，主動跟主管要目標、爭取扛責任的位置。', '主管交代的事先做好：你做出成績，提拔就會來。'],
+    [at(1945, 1, 27), '長輩貴人', '長輩、老師是最大的助力', '多去上課、參加社團：老師和前輩就在那裡。', '有事先開口問懂的人：你一開口，人家就願意幫。'],
+    [at(1945, 9, 11), '朋友貴人', '朋友、同儕是最大的助力', '多參加社團、找老朋友聚聚，有伴一起做事。', '聚會要去、有空就約：人家幫了你，記得回報。'],
+    [at(1945, 5, 11), '晚輩貴人', '你帶的人、教的人是最大的助力', '多和晚輩聊，把你的經驗教出去。', '晚輩來問就多教：教出去的情分，日後都會回來。'],
+    [at(1945, 1, 11), '資源貴人', '帶資源、帶機會給你的人是最大的助力', '老朋友、老同事常聯絡：機會常從他們那裡來。', '幫過你的人要顧：逢年過節記得問候。'],
+    [at(1945, 1, 3), '主管貴人', '給你目標、管得住你的人是最大的助力', '替自己訂作息和目標，請家人幫忙盯著。', '作息照表走：規矩守住了，日子就穩。'],
+  ];
+  for (const [input, badge, claim, so, closing] of rows) {
+    const m = T(input);
+    const tag = `${input.date.y}/${input.date.m}/${input.date.d}`;
+    assert.equal(m.badge, badge, tag);
+    assert.equal(m.points[1].claim, claim, tag);
+    assert.equal(m.points[1].so, so, tag);
+    assert.equal(m.closing, closing, tag);
+    assert.match(m.verdict, new RegExp(`，${claim}[；，。]`), tag);
+    assert.deepEqual(lintMaster(m, { minPoints: 2, birthYear: input.date.y, year: 2026 }), [], tag);
+  }
+  // 貴人年的做法也分年紀；年份的原因跟著最需要的那一類走
+  const work = T(at(1975, 4, 11));
+  assert.equal(work.points.find((p) => p.claim.startsWith('貴人年')).so, '求職、找合作、拜師排在這幾年。');
+  assert.ok(work.years.good.find((y) => y.year === 2027).why.includes('比肩年（朋友、同儕相助）'), '丁火喜火：2027 丁未比肩年');
+  // 2026 丙午對丁火是劫財：朋友幫得上忙（加）也要防合夥借貸（減），加減抵消，好壞都不列
+  assert.ok(!work.years.good.concat(work.years.care).some((y) => y.year === 2026));
+  const old = T(at(1945, 1, 3));
+  assert.equal(old.points.find((p) => p.claim.startsWith('貴人年')).so, '要找人幫忙的事、想拜訪的人，排在這幾年。');
+  assert.ok(old.years.all.some((y) => y.why.some((w) => /^(正官|七殺)年（有人督促、管得住）$/.test(w))), '八十幾歲不講主管提拔');
+  assert.ok(T(at(1945, 1, 11)).years.all.some((y) => y.why.some((w) => /^(正財|偏財)年（資源、機會上門）$/.test(w))), '八十幾歲不講客戶上門');
+  assert.ok(T(at(1945, 5, 11)).years.all.some((y) => y.why.some((w) => /^(食神|傷官)年（晚輩幫得上忙）$/.test(w))));
+  // 印多又是忌神（1975/2/19 丙火喜金）：長輩緣多，但別太依賴
+  const yinC = ctxOf(at(1975, 2, 19));
+  const crowd = buildTopic('helpers', yinC).points.find((p) => p.claim === '長輩緣多，但別太依賴');
+  assert.match(crowd.because, /印星（生日主的五行，代表長輩、老師和學習）有 2，份量不少，但這一類的五行「木」是忌神（對你不利的五行）：太多主想太多、依賴別人、光學不做。/);
+  assert.equal(crowd.so, '長輩的意見聽完，自己拍板；學了就去做。');
+  assert.match(yinC.reading.areas.find((x) => x.id === 'social').points.find((p) => p.system === '八字').text, /印星有 2 個，偏偏是忌神：長輩緣多，但別太依賴。$/);
+  // 強弱在分界附近：另一種看法下最需要誰也寫出來（1975/9/27 丙火：看成身弱時最需要木，就是長輩、老師）
+  assert.match(T(at(1975, 9, 27)).points[1].because, /你的強弱在分界附近，看成身弱時最需要「木」，就換成長輩、老師。$/);
+  // 這一類在命盤裡夠多（1975/2/3 財星 2），不寫「要主動去找」
+  assert.doesNotMatch(T(at(1975, 2, 3)).points[1].because, /主動去找/);
+  // 朋友的事紫微已經叫人防（僕役宮化忌），比劫多又是忌神（1945/12/11 比劫 1.5）也不再講「朋友多」那點，叮嚀只給態度
+  const fb = T(at(1945, 12, 11));
+  assert.equal(fb.closing, '朋友照交，心不用太軟：該說不就說不。');
+  assert.ok(fb.points.some((p) => p.claim === '朋友、同事的事別一肩扛'));
+  assert.ok(!fb.points.some((p) => p.claim === '朋友多，錢的事要分清楚'));
+  assert.equal(fb.remedies[0].steps[2], '定期和重要的人聯絡，不要有事才找人。', '錢和責任紫微那一點已經講了');
 });
 
 test('缺資料時：沒有紫微照實說沒算進來；沒有性別不看配偶星；沒有八字的專題不硬排', () => {
