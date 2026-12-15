@@ -25,13 +25,13 @@ import { failureText, STALE_TEXT } from '../ui/stale-module.js';
 // 匿名試算的名字：只放在這次開著的 App 記憶體裡，不存檔、不進紀錄，換人也保留（不屬於任何人）；重開 App 就清掉
 const trial = { names: [], bazi: false };
 
-// 17 個工具分三組：第一次用的人一眼看到全部（以前只有一個下拉選單，看不到還有人生專題、開運佈置、掌紋）
+// 18 個工具分三組：第一次用的人一眼看到全部（以前只有一個下拉選單，看不到還有人生專題、開運佈置、掌紋）
 const TOOL_GROUPS = [
   { label: '整體看', ids: ['reading', 'topics', 'liunian', 'cross', 'career'] },
-  { label: '生活應用', ids: ['fengshui', 'qimen', 'family', 'hours', 'palm'] },
+  { label: '生活應用', ids: ['fengshui', 'qimen', 'family', 'people', 'hours', 'palm'] },
   { label: '單一系統', ids: ['bazi', 'ziwei', 'maya', 'numerology', 'name', 'blood', 'chenggu'] },
 ];
-const TOOL_SHORT = { reading: '綜合解讀', topics: '人生專題', liunian: '人生時間軸', cross: '交叉分析', career: '工作方向', fengshui: '開運佈置', qimen: '奇門遁甲', family: '家人關係', hours: '時辰對照', palm: '掌紋', bazi: '八字', ziwei: '紫微', maya: '瑪雅曆', numerology: '生命靈數', name: '姓名分析', blood: '血型', chenggu: '稱骨' };
+const TOOL_SHORT = { reading: '綜合解讀', topics: '人生專題', liunian: '人生時間軸', cross: '交叉分析', career: '工作方向', fengshui: '開運佈置', qimen: '奇門遁甲', family: '家人關係', people: '我需要的人', hours: '時辰對照', palm: '掌紋', bazi: '八字', ziwei: '紫微', maya: '瑪雅曆', numerology: '生命靈數', name: '姓名分析', blood: '血型', chenggu: '稱骨' };
 const TOOLS = [
   { id: 'reading', label: '綜合解讀（多系統一起看）' },
   { id: 'topics', label: '人生專題（財運正偏財、感情、貴人…）' },
@@ -39,6 +39,7 @@ const TOOLS = [
   { id: 'fengshui', label: '開運佈置（財庫、財位、擺設）' },
   { id: 'qimen', label: '奇門遁甲（時辰與方位）' },
   { id: 'family', label: '家人關係（誰幫誰、怎麼相處）' },
+  { id: 'people', label: '我需要的人（五種人、卡關找誰）' },
   { id: 'bazi', label: '八字命盤' },
   { id: 'liunian', label: '人生時間軸・流年・太歲' },
   { id: 'cross', label: '交叉分析（各系統同一段時間並列）' },
@@ -53,7 +54,7 @@ const TOOLS = [
 ];
 // 摺疊上的字：預設「看推算過程」；收起來的是逐年、各系統原文這類「細節」而不是算法的，照內容講
 // 宅盤要自己填坐向、入住年：摺疊上直接寫出來，不然不會想到要打開「推算過程」找
-const FOLD_LABEL = { liunian: '看每一年、每個月的細節', reading: '看各系統的原文和說中與不像', cross: '看各主題每個系統怎麼說', maya: '看印記、神諭和瑪雅密碼', fengshui: '看羅盤方位、今年飛星和宅盤' };
+const FOLD_LABEL = { liunian: '看每一年、每個月的細節', reading: '看各系統的原文和說中與不像', cross: '看各主題每個系統怎麼說', maya: '看印記、神諭和瑪雅密碼', fengshui: '看羅盤方位、今年飛星和宅盤', people: '看五種人怎麼分' };
 // 紫微某一宮要看星曜的哪一段白話
 const PALACE_FIELD = { 命宮: 'ming', 官祿: 'career', 夫妻: 'love', 財帛: 'wealth' };
 // 12 宮各管什麼的地圖用的短說法（格子裡放得下、手機上 13px 以上讀得到）
@@ -349,6 +350,7 @@ export function mountDestiny(root, ctx) {
       fengshui: () => import('./tool-fengshui.js').then((m) => m.drawFengshui(p, input, opts, kit)),
       qimen: () => import('./tool-qimen.js').then((m) => m.drawQimen(p, input, opts)),
       family: () => import('./tool-family.js').then((m) => m.drawFamily(p, input, opts, kit)),
+      people: () => import('./tool-people.js').then((m) => m.drawPeople(p, input, opts, kit)),
       blood: () => import('./tool-blood.js').then((m) => m.drawBlood(p, kit)),
       palm: () => import('./tool-palm.js').then((m) => m.drawPalm(p, kit)),
       hours: () => import('./tool-hours.js').then((m) => m.drawHours(p, input, opts, kit)),

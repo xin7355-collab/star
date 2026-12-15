@@ -449,6 +449,11 @@ async function tour(browser, width, prefix, opts) {
   await tool(page, 'topics');
   await page.waitForSelector('#topic-master .master-verdict');
   files.push(await snap(page, `${prefix}topics`, width));
+  // 我需要的人：五種人各段的名單（長內容組 49 人、20 字名字：名字標籤要換行、不撐出水平捲動；一般組名單只有自己）、
+  // 人生階段、卡關找誰。名單比對是畫面出來後才分批跑，等「貴人生肖」那一行填好（比對完）才量
+  await tool(page, 'people');
+  await page.waitForSelector('#people-roles .need-foot p');
+  files.push(await snap(page, `${prefix}people`, width));
   // 交叉分析：9 個主題逐列（snap 會打開「各系統怎麼說」和「依據」兩層摺疊，最長的樣子）
   await tool(page, 'cross');
   await page.waitForSelector('#cross-topics .cross-row');

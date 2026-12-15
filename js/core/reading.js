@@ -20,7 +20,7 @@ import { sanFang } from './ziwei-pattern.js';
 import { GEJU_TAGS, PALACE_THEME, PILLAR_THEME, SHISHEN_YEAR, PERSONAL_YEAR_SIGNAL } from './synthesis-texts.js';
 import { SEAL_TEXT, TONE_TEXT } from './maya-texts.js';
 import { roleOf } from './master-texts.js';
-import { ROLE_PEOPLE, CROWDED_PEOPLE } from './people-texts.js';
+import { ROLE_PEOPLE, CROWDED_PEOPLE, say, lifeAt } from './people-texts.js';
 import { CHENGGU_PLAIN, DAYMASTER, LIFEPATH_DETAIL, MAYA_KEYWORD_TEXT, MOON_SIGN_TEXT, SEAL_TAGS, SHISHEN_GROUPS, SIGN_DETAIL, TAGS, WUXING_HEALTH, ZIWEI_STARS, STAR_KEYWORDS, PALACE_DOMAIN, RISING_TEXT, mutagenIn } from './reading-texts.js';
 
 const signName = (i) => SIGNS[i].name;
@@ -257,7 +257,7 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   const jup = bodySign(natal, 'Jupiter');
   add('social', '人際與貴人', '貴人常出現在你願意主動交流、分享專業的場合。', [
     jup !== null && { system: '占星', text: `木星（幸運與貴人）在${signName(jup)}：好運常來自「${SIGN_DETAIL[jup].career}」相關的人與機會。` },
-    bazi && bazi.ok && { system: '八字', text: socialLine(bazi) },
+    bazi && bazi.ok && { system: '八字', text: socialLine(bazi, today.y) },
     zw && { system: '紫微', text: starLine(zw, '僕役')?.replace('僕役', '交友（僕役）宮') },
     zw && { system: '紫微', text: starLine(zw, '遷移') },
     kin && { system: '瑪雅', text: oracleLine(kin) },
@@ -437,8 +437,9 @@ function healthLine(bazi) {
 }
 
 // 2026-12-15 和人生專題「貴人」同一套（people-texts.js 開頭有來由）：最需要的人照喜用講。
-// 以前照印星、比劫「有幾個」講「長輩、老師、上司是你的貴人」，印星是忌神的人也這樣講，和八字卡打架
-function socialLine(bazi) {
+// 以前照印星、比劫「有幾個」講「長輩、老師、上司是你的貴人」，印星是忌神的人也這樣講，和八字卡打架。
+// 六十歲以上的講法和貴人專題同一條線（lifeAt），八十歲的人不再看到「長輩、老師是最大的助力」
+function socialLine(bazi, year) {
   const ys = yongShen(bazi);
   const dm = bazi.dayMaster.wx;
   const g = dominantShishen(bazi).score;
@@ -446,7 +447,7 @@ function socialLine(bazi) {
   const starName = (role) => ROLE_PEOPLE[role].star.split('（')[0];
   // 份量多、偏偏是忌神的長輩緣或朋友緣（取份量大的一類）：和貴人專題同一條規則
   const crowd = ['比劫', '印'].filter((r) => g[r] >= 1.5 && ys.avoid.some((wx) => roleOf(dm, wx) === r)).sort((a, b) => g[b] - g[a])[0];
-  return `喜用「${ys.primary}」對日主${dm}是${starName(need)}：${ROLE_PEOPLE[need].claim('你')}。${crowd ? `${starName(crowd)}有 ${g[crowd]} 個，偏偏是忌神：${CROWDED_PEOPLE[crowd].claim}。` : ''}`;
+  return `喜用「${ys.primary}」對日主${dm}是${starName(need)}：${say(ROLE_PEOPLE[need].claim, lifeAt(bazi.birthYear, year), '你')}。${crowd ? `${starName(crowd)}有 ${g[crowd]} 個，偏偏是忌神：${CROWDED_PEOPLE[crowd].claim}。` : ''}`;
 }
 
 /** 銀河印記：圖騰的性格＋調性的功課 */

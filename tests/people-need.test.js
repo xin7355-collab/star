@@ -1,0 +1,224 @@
+// 我需要的人（2026-12-15 規格第 2 次上線）：五種人對這個人多重要、名單上誰是哪一種、人生階段、卡關先找誰、老師卡。離線可跑。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildBazi, yongShen, branchRelations } from '../js/core/bazi.js';
+import { roleOf } from '../js/core/master-texts.js';
+import {
+  PEOPLE_ROLES, lifeOf, personOf, needLevels, byLevel, tianyiOf, matchPerson, lifeStages, stageText, stuckPick, domainsOf, roleCards,
+  peopleMaster, needRoleOf, shareNote, roleWx,
+} from '../js/core/people-need.js';
+import { PEOPLE_DOMAINS, ROLE_NAME, LEVEL_TEXT, ENOUGH_PEOPLE, ROLE_GIVE, STAGE_TEXT, say } from '../js/core/people-texts.js';
+import { lintMaster } from './helpers/copy-lint.js';
+import { pickTop } from '../js/ui/master.js';
+
+const TODAY = { y: 2026, m: 12, d: 15 };
+// 虛構人物：王小明（1990/8/15 06:20 台北，男）、媽媽陳美玲（民國 51/11/20 09:00，女）
+const XM = { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
+const MOM = { date: { y: 1962, m: 11, d: 20 }, time: { h: 9, mi: 0 }, tz: 'Asia/Taipei', place: null, fold: null };
+const at = (y, m, d, time = { h: 10, mi: 0 }) => ({ date: { y, m, d }, time, tz: 'Asia/Taipei', place: null, fold: null });
+const chart = (input, gender = '男') => {
+  const bazi = buildBazi(input, { gender, today: TODAY });
+  return { bazi, ys: yongShen(bazi) };
+};
+
+test('王小明：最需要帶資源的人、其次晚輩學生，長輩和朋友適量就好；斷語不重講三行結論', () => {
+  const { bazi, ys } = chart(XM);
+  const lv = needLevels(bazi.dayMaster.wx, ys);
+  assert.deepEqual(lv, { 印: 'enough', 比劫: 'enough', 食傷: 'also', 財: 'need', 官殺: 'normal' });
+  assert.deepEqual(byLevel(lv), ['財', '食傷', '官殺', '印', '比劫']);
+  // 壬水：生我的金是印、同類的水是比劫、我生的木是食傷、我剋的火是財、剋我的土是官殺
+  assert.deepEqual(['印', '比劫', '食傷', '財', '官殺'].map((r) => roleWx('水', r)), ['金', '水', '木', '火', '土']);
+  const m = peopleMaster(bazi, ys, { year: TODAY.y });
+  assert.equal(m.verdict, '你最需要帶資源、帶案子的人，其次是晚輩和學生；長輩、老師和一起打拚的朋友適量就好。');
+  assert.equal(m.badge, '資源貴人');
+  assert.deepEqual(m.points.map((p) => p.claim), ['帶案子的人讓你的本事換成錢', '晚輩和學生把你的本事傳出去', '長輩、老師的意見參考就好', '朋友照交，錢要分清楚']);
+  assert.match(m.points[0].because, /^你的喜用（對你最有幫助的五行）是「火」，火對日主水來說是財星（/);
+  assert.equal(m.points[0].so, '客戶要顧，介紹人更要顧：逢年過節記得問候。');
+  // 身強忌印、比劫：照身強講「已經夠旺」，再接八字卡同一句「太多主…」
+  assert.match(m.points[2].because, /^「金」是忌神（對你不利的五行），金對日主水來說是印星（.+）：你本身已經夠旺，這一類再多就過頭，太多主想太多、依賴別人、光學不做。$/);
+  assert.equal(m.points[3].so, '不借錢、不作保；合夥前把錢和責任寫清楚。');
+  assert.equal(m.closing, '機會常在別人手上：多出門、多見人。');
+  assert.deepEqual(lintMaster(m, { birthYear: 1990, year: TODAY.y }), []);
+  // 三行結論：最需要、也需要、第一個適量就好
+  assert.deepEqual(pickTop(m.points).map((p) => p.claim), m.points.slice(0, 3).map((p) => p.claim));
+  // 看家人的盤用名字
+  const named = peopleMaster(bazi, ys, { name: '小明', year: TODAY.y });
+  assert.match(named.verdict, /^小明最需要帶資源、帶案子的人/);
+  assert.equal(named.points[0].claim, '帶案子的人讓小明的本事換成錢');
+  assert.deepEqual(lintMaster(named, { birthYear: 1990, year: TODAY.y }), []);
+});
+
+test('五種人卡片：名字照規格、依重要度排、幫得上的生活領域；名單上沒有時去哪找', () => {
+  const { bazi, ys } = chart(XM);
+  const lv = needLevels(bazi.dayMaster.wx, ys);
+  const cards = roleCards(lv, { name: '你', pron: '你', life: 'work' });
+  assert.deepEqual(cards.map((c) => c.title), ['帶資源和機會給你的人', '你帶的人、聽你說話的人', '給你目標、管得住你的人', '照顧你、指點你的人', '跟你並肩打拚的人']);
+  assert.deepEqual(cards.map((c) => LEVEL_TEXT[c.level]), ['最需要', '也需要', '平常', '適量就好', '適量就好']);
+  assert.deepEqual(cards[0].domains, ['工作', '錢']);
+  assert.equal(cards[0].find, '多跑客戶、多接案子：見的人越多，機會越多。');
+  // 看家人：卡片裡用代名詞（名字放標題）
+  assert.equal(roleCards(lv, { name: '媽媽', pron: '她', life: 'old' })[3].title, '照顧她、指點她的人');
+  assert.deepEqual(Object.fromEntries(PEOPLE_ROLES.map((r) => [r, domainsOf(r)])), {
+    印: ['感情家庭', '身體', '想學東西'], 比劫: ['工作', '錢', '感情家庭'], 食傷: ['工作', '錢', '感情家庭'], 財: ['工作', '錢'], 官殺: ['工作', '身體', '想學東西'],
+  });
+  for (const r of PEOPLE_ROLES) assert.ok(ROLE_NAME[r]('你').endsWith('的人'), r);
+});
+
+test('名單上誰是哪一種：看對方日主對我的五行；只標好的記號（天乙貴人生肖、生肖相合）', () => {
+  const me = personOf(chart(XM).bazi);
+  const { bazi, ys } = chart(XM);
+  const lv = needLevels(bazi.dayMaster.wx, ys);
+  // 王小明日干壬、年干庚：天乙貴人在卯巳、丑未（和貴人專題「屬兔、蛇、牛、羊」同一張表）
+  const ty = tianyiOf(me);
+  assert.deepEqual(ty.animals, ['兔', '蛇', '牛', '羊']);
+  const mom = personOf(chart(MOM, '女').bazi);
+  const m = matchPerson(me, mom, lv, ty);
+  assert.equal(m.role, roleOf(me.dm, mom.dm));
+  assert.equal(m.level, lv[m.role]);
+  assert.equal(m.tianyi, ty.zhis.includes(mom.zodiacZhi));
+  // 生肖：同一個人對自己是同支，不算相合；午、未六合
+  assert.equal(matchPerson(me, me, lv).he, null);
+  const goat = { ...me, zodiacZhi: '未', dm: '火' };
+  assert.deepEqual(matchPerson(me, goat, lv), { role: '財', level: 'need', tianyi: true, he: '六合' });
+  // 相沖不標（只標好的）
+  assert.ok(branchRelations('午', '子').includes('六沖'));
+  assert.equal(matchPerson(me, { ...me, zodiacZhi: '子' }, lv).he, null);
+});
+
+test('人生階段：現在這段和下一次換類（同一類的兩步大運合成一段），沒選性別回 null、還沒起運從第一步算、大運走完回空陣列、最後一步只有一段', () => {
+  const { bazi, ys } = chart(XM);
+  const lv = needLevels(bazi.dayMaster.wx, ys);
+  const st = lifeStages(bazi, lv, TODAY.y);
+  // 王小明：丁亥（財）是這十年；戊子、己丑都是官殺，合成下一段二十年（以前固定列兩步，同一類就同一句講兩遍）
+  assert.deepEqual(st.map((s) => [s.when, s.startYear, s.endYear, s.startAge, s.endAge, s.role, s.decades, s.parts.map((x) => x.ganzhi).join('')]),
+    [['now', 2018, 2027, 29, 38, '財', 1, '丁亥'], ['next', 2028, 2047, 39, 58, '官殺', 2, '戊子己丑']]);
+  for (const s of st) assert.equal(s.level, lv[s.role]);
+  // 掃 280 個生日：相鄰兩段一定不同類、一段最多兩步大運（二十年）、年份接得上、今年落在第一段
+  for (let y = 1940; y < 2010; y++) {
+    for (const [m, d] of [[1, 15], [4, 20], [7, 9], [10, 28]]) {
+      const b = buildBazi(at(y, m, d), { gender: y % 2 ? '男' : '女', today: TODAY });
+      const ss = lifeStages(b, needLevels(b.dayMaster.wx, yongShen(b)), TODAY.y);
+      const tag = `${y}/${m}/${d}`;
+      if (!ss.length) continue;
+      assert.ok(ss[0].when === 'first' || (TODAY.y >= ss[0].startYear && TODAY.y <= ss[0].endYear), tag);
+      for (const x of ss) {
+        assert.ok(x.decades === x.parts.length && x.decades <= 2, tag);
+        assert.equal(x.endYear - x.startYear + 1, x.decades * 10, tag);
+      }
+      if (ss[1]) {
+        assert.notEqual(ss[1].role, ss[0].role, tag);
+        assert.equal(ss[1].startYear, ss[0].endYear + 1, tag);
+      }
+    }
+  }
+  assert.equal(lifeStages(buildBazi(XM, { gender: null, today: TODAY }), lv, TODAY.y), null);
+  // 2025/3/1 出生的男生 2033 年才起運（女生 2026 年就起運，不能拿來測「還沒起運」）
+  const kid = buildBazi(at(2025, 3, 1), { gender: '男', today: TODAY });
+  const ks = lifeStages(kid, needLevels(kid.dayMaster.wx, yongShen(kid)), TODAY.y);
+  assert.equal(ks[0].when, 'first');
+  assert.ok(ks[0].startYear > TODAY.y);
+  const old = buildBazi(at(1900, 6, 1), { gender: '男', today: TODAY });
+  assert.deepEqual(lifeStages(old, needLevels(old.dayMaster.wx, yongShen(old)), TODAY.y), []);
+  // 走到最後一步大運：只有「這十年」
+  const last = old.yun.list[old.yun.list.length - 1];
+  assert.equal(lifeStages(old, needLevels(old.dayMaster.wx, yongShen(old)), last.startYear).length, 1);
+});
+
+test('人生階段的白話：四種重要度各一種說法，適量就好接做法、平常提醒最需要的人要自己找', () => {
+  const lv = { 印: 'enough', 比劫: 'enough', 食傷: 'also', 財: 'need', 官殺: 'normal' };
+  const s = (role) => ({ role, level: lv[role] });
+  assert.equal(stageText(s('財'), lv), '帶資源、帶案子的人緣分多，正是你最需要的人：主動去找、好好把握。');
+  assert.equal(stageText(s('食傷'), lv), '晚輩和學生緣分多，也是你需要的人：有機會就多來往。');
+  assert.equal(stageText(s('官殺'), lv), '給目標的主管緣分多，平常心來往；你最需要的帶資源、帶案子的人，還是要自己去找。');
+  assert.equal(stageText(s('印'), lv), '長輩、老師緣分多，這一類你適量就好：長輩的意見聽完，自己拍板；學了就去做。');
+  assert.equal(stageText(s('官殺'), lv, { name: '媽媽', life: 'old' }), '督促、管得住的人緣分多，平常心來往；媽媽最需要的帶資源、帶機會的人，還是要自己去找。');
+});
+
+test('卡關時先找誰：王小明工作和錢找帶資源的人、感情家庭找聽他說話的人；不認得的領域當工作', () => {
+  const lv = { 印: 'enough', 比劫: 'enough', 食傷: 'also', 財: 'need', 官殺: 'normal' };
+  assert.deepEqual(PEOPLE_DOMAINS.map((d) => [d.label, stuckPick(d.id, lv).role]), [['工作', '財'], ['錢', '財'], ['感情家庭', '食傷'], ['身體', '官殺'], ['想學東西', '官殺']]);
+  assert.equal(stuckPick('money', lv).help, '介紹生意、指點門路');
+  // 畫面寫「先找帶資源和機會給你的人：牽線、介紹客戶」（五種人卡的名字＋help）：help 不能重講名字裡的字
+  // （以前「帶案子的人：帶案子、帶客戶」）；也不用短說法，身體那一項才不會變成「先找給目標的主管：提醒回診」
+  const grams = (t) => new Set([...t.replace(/、/g, '')].slice(1).map((c, i) => t.replace(/、/g, '')[i] + c));
+  for (const d of PEOPLE_DOMAINS) {
+    for (const r of d.roles) {
+      for (const P of ['你', '她', '小明']) {
+        const hit = [...grams(r.help)].filter((g) => grams(ROLE_NAME[r.role](P)).has(g));
+        assert.deepEqual(hit, [], `${d.label}・${r.role}・${P}：${r.help}／${ROLE_NAME[r.role](P)}`);
+      }
+    }
+  }
+  assert.equal(stuckPick('xxx', lv).domain.id, 'work');
+});
+
+test('掃 400 個生日：老師卡都過口吻檢查、卡關找誰永遠不會落到「適量就好」、叮嚀不只一種、最需要的排第一', () => {
+  const closings = new Set();
+  const seen = { 身強: 0, 身弱: 0, 中和: 0, old: 0, few0: 0, fewN: 0, many: 0, alt: 0, special: 0 };
+  for (let i = 0; i < 400; i += 1) {
+    const y = 1935 + (i % 76);
+    const m = 1 + ((i * 7) % 12);
+    const d = 1 + ((i * 11) % 28);
+    const gender = i % 2 ? '女' : '男';
+    const { bazi, ys } = chart(at(y, m, d, { h: (i * 5) % 24, mi: 30 }), gender);
+    const lv = needLevels(bazi.dayMaster.wx, ys);
+    for (const name of ['你', '王小明']) {
+      const mm = peopleMaster(bazi, ys, { name, year: TODAY.y });
+      assert.deepEqual(lintMaster(mm, { birthYear: y, year: TODAY.y }), [], `${y}/${m}/${d} ${name}`);
+      assert.ok(mm.verdict.startsWith(`${name}最需要`) && mm.verdict.endsWith('。'), mm.verdict);
+      closings.add(mm.closing.replace(name, 'W'));
+      if (name === '你') {
+        seen[ys.strength] += 1;
+        if (mm.life === 'old') {
+          seen.old += 1;
+          // 六十歲以上：看得到的字不叫人跑客戶、找主管、合夥，也不說「長輩、老師」（七十歲的人沒幾個長輩）
+          const shown = [mm.verdict, ...mm.points.flatMap((p) => [p.claim, p.so]), mm.closing].join('｜');
+          assert.doesNotMatch(shown, /案子|主管|客戶|合夥|長輩/, `${y}/${m}/${d}：${shown}`);
+        }
+        const b = mm.points[0].because;
+        if (b.includes('命盤裡沒有')) seen.few0 += 1;
+        else if (b.includes('命盤裡只有')) seen.fewN += 1;
+        else if (b.includes('身邊本來就有')) seen.many += 1;
+        if (b.includes('分界附近')) seen.alt += 1;
+        if (mm.why.some((w) => w.text.includes('從格一派'))) seen.special += 1;
+      }
+    }
+    assert.equal(byLevel(lv)[0], roleOf(bazi.dayMaster.wx, ys.primary));
+    assert.equal(needRoleOf(bazi, ys), byLevel(lv)[0]);
+    for (const dm of PEOPLE_DOMAINS) assert.notEqual(stuckPick(dm.id, lv).level, 'enough', `${y}/${m}/${d} ${dm.label}`);
+  }
+  assert.ok(closings.size >= 4, [...closings].join('／'));
+  // 每一種分支都有掃到（不然上面的檢查等於沒測到那一種）
+  for (const [k, v] of Object.entries(seen)) assert.ok(v > 0, `${k} 沒有掃到`);
+});
+
+test('六十歲以上：斷語和重點不講案子、主管', () => {
+  const { bazi, ys } = chart(at(1950, 1, 11), '女');
+  assert.equal(lifeOf(bazi, TODAY.y), 'old');
+  assert.equal(lifeOf(chart(XM).bazi, TODAY.y), 'work');
+  const m = peopleMaster(bazi, ys, { name: '媽媽', year: TODAY.y });
+  assert.doesNotMatch([m.verdict, ...m.points.flatMap((p) => [p.claim, p.so])].join(''), /案子|主管|客戶/);
+  assert.deepEqual(lintMaster(m, { birthYear: 1950, year: TODAY.y }), []);
+});
+
+test('沒填出生時間：最需要的那一類穩不穩，看得到的一行註明', () => {
+  // 和斷語同一套說法；說法裡有頓號，其他時辰的每一類用「」框起來
+  assert.equal(shareNote({ need: '財', same: { all: true, word: '每個時辰都是' } }), '沒填出生時間：十二個時辰逐一排過，最需要的都是帶資源、帶案子的人。');
+  assert.equal(shareNote({ need: '財', same: { all: true } , life: 'old' }), '沒填出生時間：十二個時辰逐一排過，最需要的都是帶資源、帶機會的人。');
+  assert.equal(shareNote({ need: '印', same: { all: false, word: '七成多' }, others: [{ role: '財', word: '近三成' }] }),
+    '沒填出生時間：十二個時辰逐一排過，七成多的出生時間最需要的也是長輩、老師；其他時辰換成「帶資源、帶案子的人」（近三成）。');
+  assert.match(shareNote({ need: '印', same: { all: true, word: '' }, guess: true, window: true }), /^時辰是推測的：記得的時段裡時辰逐一排過/);
+  // 三柱的結果，四柱排出來一個都沒有：不說「不到一成」，直接講換成哪幾類、補時間才準
+  assert.equal(shareNote({ need: '印', same: { none: true }, others: [{ role: '財', word: '九成以上' }, { role: '官殺', word: '不到一成' }] }),
+    '沒填出生時間：上面照年、月、日三柱看；十二個時辰逐一排過，最需要的換成「帶資源、帶案子的人」（九成以上）、「給目標的主管」（不到一成）。補上出生時間才準。');
+  assert.match(shareNote({ need: '印', same: { none: true }, others: [{ role: '財', word: '每個時辰都是' }], guess: true }), /^時辰是推測的：上面照推測的時辰看；/);
+});
+
+test('查文字表：表上有的鍵代入稱呼；沒有的鍵（含 constructor 這類內建方法）直接報錯，不會吐出怪字', () => {
+  assert.equal(say(ROLE_GIVE.財, 'work', '你'), ROLE_GIVE.財.work('你'));
+  assert.match(say(STAGE_TEXT, 'need', '你', '帶資源的人', '財', 'work'), /你/);
+  for (const bad of ['constructor', 'toString', '__proto__', 'middle', undefined]) {
+    assert.throws(() => say(ROLE_GIVE.財, bad, '你'), /文字表沒有/, String(bad));
+  }
+});
+

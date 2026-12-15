@@ -12,7 +12,7 @@ import { natalWealth, ziweiWealth } from './windfall.js';
 import { baziWealthStore, ziweiWealthStore } from './fengshui.js';
 import { dominantShishen } from './reading.js';
 import { roleOf, WX_BOOST, ROLE_TOO_MUCH } from './master-texts.js';
-import { ROLE_PEOPLE, CROWDED_PEOPLE } from './people-texts.js';
+import { ROLE_PEOPLE, ROLE_BRIEF, CROWDED_PEOPLE, say, lifeAt } from './people-texts.js';
 import { sanFang } from './ziwei-pattern.js';
 import { SHENGXIAO, ZHI } from './calendar.js';
 import { ZIWEI_STARS, SIGN_DETAIL, TAGS, SHISHEN_GROUPS } from './reading-texts.js';
@@ -209,7 +209,7 @@ const bestOf = (list) => [...list].sort((a, b) => b.score - a.score || a.year - 
 const firstOf = (list) => [...list].sort((a, b) => a.year - b.year)[0] || null;
 const yin = (C, y) => yearAge(y.year, birthYearOf(C), ' 年');
 // 六十歲以上不講「把本事練好、頭期款從現在開始存」：叮嚀要對得上那個人的年紀
-const isOld = (C) => { const by = birthYearOf(C); return Number.isInteger(by) && C.years[0] - by >= 60; };
+const isOld = (C) => lifeAt(birthYearOf(C), C.years[0]) === 'old';
 /** 老師叮嚀的年份分支：最早的好年份是今年、在以後、沒有，各給一句 */
 export function whenClosing(C, list, { now, later, none }) {
   const f = firstOf(list);
@@ -601,12 +601,12 @@ function helpersTopic(C) {
   // 最大的助力：喜用是哪一類，就最需要哪一類的人。這一類在命盤裡少，人不會自己上門；強弱在分界附近時，另一種看法下最需要誰也寫出來
   const few = g[need] < 1.5 ? `；這一類在命盤裡${g[need] ? `只有 ${g[need]}` : '沒有'}，這種人不會自己上門，要主動去找` : '';
   const alt = ys.borderline && ys.alt ? roleOf(C.dmWx, ys.alt.primary) : null;
-  const altText = alt && alt !== need ? `${W}的強弱在分界附近，看成${ys.alt.strength}時最需要「${ys.alt.primary}」，就換成${ROLE_PEOPLE[alt].who}。` : '';
+  const altText = alt && alt !== need ? `${W}的強弱在分界附近，看成${ys.alt.strength}時最需要「${ys.alt.primary}」，就換成${ROLE_BRIEF[alt][life]}。` : '';
   points.push({
     tone: 'good',
-    claim: P.claim(W),
+    claim: say(P.claim, life, W),
     because: `${W}的喜用（對${W}最有幫助的五行）是「${ys.primary}」，${ys.primary}對日主${C.dmWx}來說是${P.star}${few}。${altText}`,
-    so: P.find[life](W),
+    so: say(P.find, life, W),
   });
   let friendsBad = false;
   let zwPoint = null;
@@ -672,12 +672,12 @@ function helpersTopic(C) {
   }));
   const bestH = bestOf(yp.good);
   return {
-    id: 'helpers', badge: P.badge,
-    verdict: `${W}的貴人屬${animals.join('、')}，${P.claim(W)}${friendsBad ? '，但朋友的事別一肩扛' : ''}${bestH ? `；${ya(C, bestH.year)}貴人最旺` : ''}。`,
+    id: 'helpers', badge: P.badge[life],
+    verdict: `${W}的貴人屬${animals.join('、')}，${say(P.claim, life, W)}${friendsBad ? '，但朋友的事別一肩扛' : ''}${bestH ? `；${ya(C, bestH.year)}貴人最旺` : ''}。`,
     // 老師叮嚀（口吻範本的命令句：「聚餐要去，這叫人際關係」）：依最需要哪一類人給一句怎麼相處；朋友的事要防時不叫人把朋友當資源。
     // 斷語已經說誰是最大的助力，叮嚀不再換句話說一次（12/13 截圖），只講怎麼做；去哪裡找是那一點的「怎麼做」，叮嚀講找到之後怎麼相處。
     // 朋友的事要防時，三行結論的「怎麼做」已經講了「借錢、作保：錢和責任一開始就寫清楚」，叮嚀只給態度
-    closing: friendsBad ? '朋友照交，心不用太軟：該說不就說不。' : P.close[life](W),
+    closing: friendsBad ? '朋友照交，心不用太軟：該說不就說不。' : say(P.close, life, W),
     points,
     why: [],
     remedies: [{ title: '怎麼找到、留住貴人', steps: [
@@ -689,7 +689,10 @@ function helpersTopic(C) {
     boosts: [],
     years: yp,
     notes: [],
-    combos: [{ label: '家人關係', why: '家人之間誰幫誰、怎麼相處', go: ['destiny', { tool: 'family' }] }],
+    combos: [
+      { label: '我需要的人', why: '五種人各幫什麼、名單上誰是', go: ['destiny', { tool: 'people' }] },
+      { label: '家人關係', why: '家人之間誰幫誰、怎麼相處', go: ['destiny', { tool: 'family' }] },
+    ],
   };
 }
 

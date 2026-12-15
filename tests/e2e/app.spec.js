@@ -979,6 +979,89 @@ test('家人關係：關係圖、誰幫誰、從你的命盤看家人、其他�
   await expect(page.getByRole('combobox', { name: '和我的關係' })).toHaveValue('parent');
 });
 
+test('我需要的人（12/15）：貴人專題點過來；老師總評、五種人名單（適量就好的不列名字）、人生階段、卡關找誰；看媽媽時換說法、沒填時間有註明；只在手機上算', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-15T00:00:00.000Z';
+  const raw = (y, m, d) => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: false, time: '', placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的朋友（都沒填出生時間，照出生那天比對）：阿傑丁火（對王小明的壬水是財）、小美和小陳甲木（食傷）、阿姨庚金（印，屬羊是貴人生肖）；
+  // 媽媽壬水是比劫。王小明身強喜火：財最需要、食傷也需要、印和比劫適量就好。小陳沒填性別（排不出大運）
+  await seed(page, [ME, MOM,
+    { id: 'p-5555555555555555', name: '阿傑', gender: '男', createdAt: at, raw: raw(1988, 3, 3) },
+    { id: 'p-6666666666666666', name: '小美', gender: '女', createdAt: at, raw: raw(1992, 7, 7) },
+    { id: 'p-7777777777777777', name: '阿姨', gender: '女', createdAt: at, raw: raw(1979, 6, 2) },
+    { id: 'p-8888888888888888', name: '小陳', gender: '', createdAt: at, raw: raw(1995, 10, 10) },
+  ]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  // 人生專題「貴人」的搭配看，點了就到這一頁
+  await tool.selectOption('topics');
+  await dv.getByRole('combobox', { name: '選擇專題' }).selectOption('helpers');
+  await dv.locator('section.master').getByRole('button', { name: '我需要的人' }).click();
+  await expect(tool).toHaveValue('people');
+  const master = dv.locator('#people-master');
+  await expect(master.getByRole('heading', { name: '我需要哪些人' })).toBeVisible();
+  await expect(master.locator('.master-verdict')).toHaveText('資源貴人 你最需要帶資源、帶案子的人，其次是晚輩和學生；長輩、老師和一起打拚的朋友適量就好。');
+  await expect(master.locator('#people-share')).toHaveCount(0);
+  // 五種人照對你多重要排；名單比對完填進去：適量就好的兩類不列名字（媽媽、阿姨不會被說成「不必找的人」）
+  const roles = dv.locator('#people-roles');
+  await expect(roles.locator('.need-role h3')).toHaveText(['帶資源和機會給你的人', '你帶的人、聽你說話的人', '給你目標、管得住你的人', '照顧你、指點你的人', '跟你並肩打拚的人']);
+  await expect(roles.locator('.need-role-head .badge')).toHaveText(['最需要', '也需要', '平常', '適量就好', '適量就好']);
+  await expect(roles.locator('.need-role.lv-need .need-chips li')).toHaveText(['阿傑']);
+  await expect(roles.locator('.need-role.lv-also .need-chips li')).toHaveText(['小美', '小陳']);
+  await expect(roles.locator('.need-role.lv-normal')).toContainText('名單上還沒有。');
+  await expect(roles.locator('.need-role.lv-enough .need-chips')).toHaveCount(0);
+  await expect(roles.locator('.need-role.lv-enough')).toHaveText([/這一類不必刻意多找；名單上的人照平常來往。$/, /這一類不必刻意多找；名單上的人照平常來往。$/]);
+  await expect(roles).not.toContainText('媽媽');
+  await expect(roles.locator('.need-foot')).toContainText('貴人生肖：屬兔、蛇、牛、羊的人，名單上是阿姨。');
+  // 人生階段：這十年、下一次換類的時候，附年份和虛歲；戊子、己丑都是官殺，合成一段二十年（不會同一句講兩遍）
+  const stages = dv.locator('#people-stages .need-stage');
+  await expect(stages.locator('b')).toHaveText(['這十年', '下個二十年']);
+  await expect(stages.first()).toContainText('2018–2027（虛歲 29–38 歲）');
+  await expect(stages.first()).toContainText('帶資源、帶案子的人緣分多，正是你最需要的人');
+  await expect(stages.nth(1)).toContainText('2028–2047（虛歲 39–58 歲）');
+  // 卡關時先找誰：換一件事就換答案，名單上有就寫名字，沒有就說去哪找；選的事情記住
+  const stuck = dv.locator('#people-stuck');
+  const what = stuck.getByRole('combobox', { name: '卡在哪一件事' });
+  const answer = stuck.locator('.need-answer');
+  await expect(what).toHaveValue('work');
+  await expect(answer).toContainText('先找帶資源和機會給你的人：牽線、介紹客戶。');
+  await expect(answer).toContainText('名單上是：阿傑');
+  await what.selectOption('health');
+  await expect(answer).toContainText('先找給你目標、管得住你的人：盯作息、提醒回診。');
+  await expect(answer).toContainText('名單上還沒有。');
+  // 推算過程收起來；術語放裡面
+  await expect(dv.locator('#people-process')).toBeHidden();
+  await openFold(page, 'people');
+  await expect(dv.locator('#people-process .need-table tbody tr')).toHaveCount(5);
+  // 看媽媽（六十歲以上）：標題換人，講法不提案子、主管；卡關的選擇沿用
+  await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(MOM.id);
+  await expect(master.getByRole('heading', { name: '媽媽需要哪些人' })).toBeVisible();
+  await expect(master.locator('.master-verdict')).toHaveText('督促貴人 媽媽最需要督促、管得住的人，其次是帶資源、帶機會的人；照顧、指點的人和老朋友、同輩適量就好。');
+  await expect(what).toHaveValue('health');
+  await expect(answer).toContainText('先找給她目標、管得住她的人：盯作息、提醒回診。');
+  for (const part of [master.locator('.master-verdict'), master.locator('.master-close'), dv.locator('#people-roles'), dv.locator('#people-stages'), answer]) {
+    await expect(part).not.toContainText(/案子|主管|客戶/);
+  }
+  // 看沒填出生時間的阿姨：看得到的一行註明十二個時辰的比較；甲戌、乙亥都是財，這二十年合成一段
+  await page.getByRole('combobox', { name: '目前查看的人' }).selectOption('p-7777777777777777');
+  await expect(master.getByRole('heading', { name: '阿姨需要哪些人' })).toBeVisible();
+  await expect(master.locator('#people-share')).toHaveText(/^沒填出生時間：十二個時辰逐一排過，/);
+  await expect(stages.locator('b')).toHaveText(['這二十年', '再來的二十年']);
+  await expect(stages.first()).toContainText('2020–2039（虛歲 42–61 歲）');
+  // 沒填性別的小陳：大運排不出來，說要去哪裡補
+  await page.getByRole('combobox', { name: '目前查看的人' }).selectOption('p-8888888888888888');
+  await expect(master.getByRole('heading', { name: '小陳需要哪些人' })).toBeVisible();
+  await expect(dv.locator('#people-stages')).toContainText('大運要知道性別才排得出來');
+  // 名單、生日都只在手機上算：沒有連到別的網站、沒有送出資料
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('多胞胎：第 2 個出生時紫微借兄弟宮，解讀說明哪裡一樣哪裡不同', async ({ page }) => {
   await seed(page, [{ ...ME, name: '弟弟', fullName: '', birthOrder: 2, self: false }]);
   await page.goto('/');
@@ -4827,13 +4910,13 @@ test('找東西更快：每頁的「跳到」標籤、往上滑才出現的回�
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await expect(toTop).toBeHidden();
 
-  // 命盤：第一次打開，17 個工具分三組攤開；目前的工具標出來；工具選單那張卡不放名詞白話
+  // 命盤：第一次打開，18 個工具分三組攤開；目前的工具標出來；工具選單那張卡不放名詞白話
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
   const grid = dv.locator('#tool-grid');
   await expect(grid).toHaveAttribute('open', '');
   await expect(grid.locator('.tool-group-label')).toHaveText(['整體看', '生活應用', '單一系統']);
-  await expect(grid.locator('.tool-chip')).toHaveCount(17);
+  await expect(grid.locator('.tool-chip')).toHaveCount(18);
   await expect(grid.locator('.tool-chip[aria-current="true"]')).toHaveText('綜合解讀');
   await expect(dv.locator('section.controls .gloss-btn')).toHaveCount(0);
   // 點「八字」：切過去、工具格收起來（選過一次就不再占第一屏），上面的下拉選單同步
@@ -5211,7 +5294,7 @@ test('找功能（12/8 介面盤點）：工具格裡打「大運」「農民曆
   await page.goto('/');
   // 第一次打開工具格是攤開的，最上面就是找功能（不另外佔第一屏）
   let { grid, box, status, hits } = await findBox(page);
-  await expect(grid.locator('> summary')).toHaveText('找功能・看全部工具（17 個）');
+  await expect(grid.locator('> summary')).toHaveText('找功能・看全部工具（18 個）');
   // 大運：寫出在哪裡；點了換到八字、大運那張卡停在標題列下面，焦點在它的標題；工具格收起來、搜尋清掉
   await box.fill('大運');
   await expect(status).toHaveText('找到 1 個');

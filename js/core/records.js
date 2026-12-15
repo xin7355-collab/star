@@ -10,7 +10,7 @@ import { sanitizeHourWindow, sanitizeHourGuess, sanitizeLifeEvents } from './hou
 
 export const SCHEMA = 1;
 export const LIMITS = { people: 50, history: 300, name: 20, title: 60, summary: 400, detailBytes: 4000 };
-export const HISTORY_TYPES = ['fortune', 'match', 'tarot', 'bazi', 'liunian', 'ziwei', 'maya', 'numerology', 'chenggu', 'name', 'reading', 'lottery', 'blood', 'career', 'fengshui', 'jiehuo', 'family', 'palm'];
+export const HISTORY_TYPES = ['fortune', 'match', 'tarot', 'bazi', 'liunian', 'ziwei', 'maya', 'numerology', 'chenggu', 'name', 'reading', 'lottery', 'blood', 'career', 'fengshui', 'jiehuo', 'family', 'palm', 'people'];
 
 // 和「我」的關係：只存代碼，顯示時再配性別（父母＋男＝父親）。空字串＝沒填
 export const RELATIONS = [

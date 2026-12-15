@@ -952,6 +952,25 @@ ol.plan li { padding: 5px 0; animation: rise 0.45s var(--ease-out) both; animati
 .badge.fam-good { background: var(--good-bg); color: var(--text); }
 .badge.fam-mid { background: var(--badge-bg); color: var(--text); }
 .badge.fam-care { background: var(--danger-bg); color: var(--text); }
+/* 我需要的人（tool-people.js）：五種人各一段（照重要度排）、名單上的名字一個一個小方塊（長名字可以換行）、人生階段兩段。
+   用 need- 開頭：「我的」名單已經有 .people、.people-main，不要撞名 */
+.need-role { padding: 10px 0 8px; }
+.need-role + .need-role, .need-stage + .need-stage { border-top: 1px solid var(--divider); }
+.need-role-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.need-role-head h3 { margin: 0; font-size: 16px; }
+.need-role.lv-enough h3 { color: var(--muted); }
+.need-domains { margin: 2px 0 4px; color: var(--muted); }
+.need-chips { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.need-chips li { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%; padding: 4px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg2); font-size: 15px; }
+.need-foot { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--divider); }
+.need-stage { padding: 8px 0; }
+.need-stage p, .need-answer p { margin: 4px 0 0; }
+.need-answer { margin-top: 8px; }
+.need-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+/* 全站表格預設不換行；這張第 4 欄是「對＋名字」和「最需要（第一喜用…）」，名字 20 個英文字母時 320 寬會多捲 401px
+   （design-qa 長內容組抓到）。anywhere 連沒有空格的長英文名字也能斷，表格才縮得進畫面 */
+.need-table th, .need-table td { padding: 6px 4px; border-top: 1px solid var(--divider); text-align: left; vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
+.need-table th { color: var(--muted); font-weight: 600; }
 /* 格局化解：一項狀況一個可收合區塊，三段做法用不同底色的標籤區分（能改／擋／化） */
 .fix { border: 1px solid var(--line); border-radius: var(--radius-s); padding: 4px 12px 10px; margin: 8px 0; background: var(--bg2); }
 .fix summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }

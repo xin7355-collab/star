@@ -91,7 +91,7 @@ test('清單本身：名字不重複；要去的工具、分頁、專題、面�
     if (g.period) assert.ok(g.view === 'fortune' && PERIODS.some((p) => p.id === g.period), `${f.name}：期間 ${g.period}`);
     if (g.focus) assert.ok(views.includes(`id: '${g.focus}'`), `${f.name}：畫面上沒有 id「${g.focus}」`);
   }
-  // 17 個工具都找得到（工具格裡有的，找功能不能漏）
+  // 18 個工具都找得到（工具格裡有的，找功能不能漏）
   for (const t of TOOLS) assert.ok(FEATURES.some((f) => f.go.tool === t), `工具 ${t} 沒有收進找功能`);
   for (const p of PANELS) assert.ok(FEATURES.some((f) => f.go.panel === p), `占卜 ${p} 沒有收進找功能`);
 });

@@ -14,7 +14,7 @@ import { failureText, STALE_TEXT } from '../ui/stale-module.js';
 
 const HISTORY_SHOWN = 50;
 const TYPE_LABEL = {
-  fortune: '運勢', match: '配對', tarot: '塔羅', bazi: '八字', liunian: '流年', ziwei: '紫微', maya: '瑪雅', numerology: '生命靈數', chenggu: '稱骨',
+  fortune: '運勢', match: '配對', tarot: '塔羅', bazi: '八字', liunian: '流年', ziwei: '紫微', maya: '瑪雅', numerology: '生命靈數', chenggu: '稱骨', people: '需要的人',
 };
 
 export function mountMe(root, ctx) {

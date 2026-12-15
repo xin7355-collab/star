@@ -1,0 +1,179 @@
+// 命盤 → 我需要的人（2026-12-15 使用者：「我人生中需要哪些人？」，規格第 2 次上線）：
+// 老師總評（最需要、也需要、適量就好）→ 五種人各一段（名單上誰是）→ 人生階段（這十年、下個十年）→ 卡關時先找誰。
+// 計算在 core/people-need.js；名單只用手機上存的生日比對，不送出任何東西。
+// 「適量就好」那一類只講類別、不列名字（使用者規格：不給名單上的人貼標籤，也不說「他不是你的貴人」）。
+
+import { h, fill } from '../ui/dom.js';
+import { cardHead } from '../ui/icons.js';
+import { masterCard } from '../ui/master.js';
+import { asProcess } from '../ui/fold.js';
+import { load, save } from '../ui/storage.js';
+
+const LV_BADGE = { need: 'good', also: 'good', normal: 'alt', enough: '' };
+// 每排 5 個人讓出一次主執行緒：名單 50 人時（每人排一次八字），畫面先出來、捲動也不卡
+const BATCH = 5;
+const yieldFrame = () => new Promise((r) => setTimeout(r, 0));
+
+export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }) {
+  const noTime = !input.time || !!input.timeGuess;
+  const [B, N, T, BV] = await Promise.all([
+    import('../core/bazi.js'), import('../core/people-need.js'), import('../core/people-texts.js'),
+    noTime ? import('../core/birth-variants.js') : null]);
+  const bazi = B.buildBazi(input, opts);
+  const ys = bazi.ok ? B.yongShen(bazi) : null;
+  if (!ys) return [h('section', { class: 'card' }, h('p', { class: 'warn', text: '這個人的八字排不出來（生日資料不完整）：到「我的」編輯後重新儲存。' }))];
+
+  const year = opts.today.y;
+  const W = p.self ? '你' : p.name;
+  const P = p.self ? '你' : p.gender === '女' ? '她' : '他';
+  const m = N.peopleMaster(bazi, ys, { name: W, year });
+  const { levels, life } = m;
+  const me = N.personOf(bazi);
+  const tianyi = N.tianyiOf(me);
+  const settings = ctx.getSettings();
+  const others = ctx.getPeople().filter((x) => x.id !== p.id);
+
+  // 沒填出生時間（或時辰是推測的）：十二個時辰各排一次，最需要的那一類有幾成一樣，看得到的一行寫出來
+  let notice = null;
+  if (BV) {
+    try {
+      const raw = { ...input, time: null };
+      delete raw.timeGuess;
+      const vs = BV.birthVariants(raw, { gender: null, sect: opts.sect, today: opts.today, window: p.hourWindow || '' });
+      const share = BV.shareOf(vs, (v) => [N.needRoleOf(v.bazi, B.yongShen(v.bazi))]);
+      const x = share.get(m.need) || 0;
+      const rest = [...share].filter(([r]) => r !== m.need).sort((a, b) => b[1] - a[1]).map(([role, w]) => ({ role, word: BV.shareWord(w) }));
+      notice = h('p', { class: 'hint', id: 'people-share', text: N.shareNote({ need: m.need, same: { all: x >= 0.995, none: x === 0, word: BV.shareWord(x) }, others: rest, guess: !!input.timeGuess, window: !!vs.window, life }) });
+    } catch {
+      notice = h('p', { class: 'warn', text: '各時辰的比較這次沒算出來；上面的結論照常看，重新整理再試一次。' });
+    }
+  }
+
+  const master = masterCard({
+    title: p.self ? '我需要哪些人' : `${p.name}需要哪些人`,
+    sub: '人生最需要哪一種人、名單上誰是',
+    badge: { text: m.badge, cls: 'good' },
+    verdict: m.verdict,
+    points: m.points,
+    closing: m.closing,
+    why: m.why,
+    notice,
+    combos: m.combos,
+    onGo: (view, o) => (view === 'destiny' && o && o.tool && onTool ? onTool(o.tool) : ctx.go(view, o)),
+    tail: actions(p, 'people', '我需要的人', m.verdict),
+    id: 'people-master',
+  });
+
+  // ── 五種人：照重要度排；名單比對完才把名字填進每一段（先出畫面）
+  const cards = N.roleCards(levels, { name: W, pron: P, life });
+  const slots = Object.fromEntries(cards.map((c) => [c.role, h('div', { class: 'need-names' }, h('p', { class: 'muted small', text: '名單比對中…' }))]));
+  const tail = h('div', { class: 'need-foot' });
+  const rolesCard = h('section', { class: 'card', id: 'people-roles' },
+    cardHead(h, 'twins', '五種人，名單上誰是', `照對${W}多重要排；名字旁邊是好記號`),
+    cards.map((c) => h('div', { class: `need-role lv-${c.level}` },
+      h('div', { class: 'need-role-head' }, h('h3', { text: c.title }), h('span', { class: `badge ${LV_BADGE[c.level]}`, text: T.LEVEL_TEXT[c.level] })),
+      h('p', { class: 'small need-domains', text: `幫得上：${c.domains.join('、')}` }),
+      slots[c.role])),
+    tail,
+    h('p', { class: 'muted small', text: `怎麼分：對方天生的五行（出生那天的天干）對${W}是哪一類。「幫得上」是 App 整理的生活經驗對照，不是古書原文。` }));
+
+  // ── 人生階段：大運換到哪一類，那一類的人緣分就多
+  const stages = N.lifeStages(bazi, levels, year);
+  // 同一類的兩步大運合成一段（core 的 lifeStages），標籤跟著寫十年或二十年
+  const span = (st) => (st.decades > 1 ? '二十年' : '十年');
+  const stageLabel = (st) => (st.when === 'now' ? `這${span(st)}` : st.when === 'first' ? `起運後的${span(st)}`
+    : stages[0].when === 'now' && stages[0].decades === 1 ? `下個${span(st)}` : `再來的${span(st)}`);
+  const stagesCard = h('section', { class: 'card', id: 'people-stages' },
+    cardHead(h, 'calendar', '人生階段', '哪個十年找誰：大運換到哪一類，那一類的人緣分就多'),
+    stages === null ? [
+      h('p', { class: 'hint', text: '大運要知道性別才排得出來：到「我的」編輯這個人，選男或女。' }),
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small', text: '去「我的」', onclick: () => ctx.go('me') })),
+    ] : !stages.length ? h('p', { class: 'hint', text: '大運已經走完一輪，這裡不再往下排；五種人照上面看。' })
+      : stages.map((st) => h('div', { class: 'need-stage' },
+        h('div', { class: 'need-role-head' }, h('b', { text: stageLabel(st) }), h('span', { class: 'muted small', text: `${st.startYear}–${st.endYear}（虛歲 ${st.startAge}–${st.endAge} 歲）` })),
+        h('p', { text: N.stageText(st, levels, { name: W, life: N.lifeOf(bazi, Math.max(year, st.startYear)) }) }))));
+
+  // ── 卡關時先找誰：選一件事，答案和名單上的人一起出來
+  let domain = load('peopleStuck', 'work');
+  if (!T.PEOPLE_DOMAINS.some((d) => d.id === domain)) domain = 'work';
+  let matched = null; // 名單比對完才有：{ byRole: { 角色: [{ name, r }…] } }（同名的兩個人分開算，不用名字當 key）
+  const answer = h('div', { class: 'need-answer', 'aria-live': 'polite' });
+  // 先找誰用五種人卡的同一個名字：短說法「給目標的主管」放在身體、學東西會變成「找主管顧身體」
+  const titleOf = Object.fromEntries(cards.map((c) => [c.role, c.title]));
+  const paintStuck = () => {
+    const k = N.stuckPick(domain, levels);
+    const names = matched ? matched.byRole[k.role].map((x) => x.name) : null;
+    fill(answer,
+      h('p', {}, h('b', { text: `先找${titleOf[k.role]}` }), `：${k.help}。`),
+      !matched ? h('p', { class: 'muted small', text: '名單比對中…' })
+        : names.length ? h('p', { class: 'small', text: `名單上是：${names.join('、')}` })
+          : h('p', { class: 'small', text: `名單上還沒有。${T.say(T.ROLE_PEOPLE[k.role].find, life, W)}` }));
+  };
+  const sel = h('select', { 'aria-label': '卡在哪一件事', onchange: (e) => { domain = e.target.value; save('peopleStuck', domain); paintStuck(); } },
+    T.PEOPLE_DOMAINS.map((d) => h('option', { value: d.id, text: d.label })));
+  sel.value = domain;
+  paintStuck();
+  const stuckCard = h('section', { class: 'card', id: 'people-stuck' },
+    cardHead(h, 'compass', '卡關時先找誰', '選一件事，看先找哪一種人'),
+    h('div', { class: 'field' }, h('span', { class: 'field-label', text: '卡在哪一件事' }), sel),
+    answer,
+    h('p', { class: 'muted small', text: '哪件事找哪一種人是 App 整理的生活經驗對照；同一件事有好幾種人幫得上時，先找對你最重要的那一種。' }));
+
+  // ── 推算過程：五種人怎麼分（收在摺疊裡；術語放這裡，看得到的字都講白話）
+  const reasonOf = (role) => (levels[role] === 'need' ? `第一喜用「${ys.primary}」` : levels[role] === 'also' ? `第二喜用「${ys.secondary}」` : levels[role] === 'enough' ? '忌神' : '不是喜用也不是忌神');
+  const processCard = asProcess(h('section', { class: 'card', id: 'people-process' },
+    cardHead(h, 'grid', '五種人怎麼分', `日主${bazi.dayMaster.gan}${me.dm}（${ys.strength}）：五行對日主的生剋，換成五種人`),
+    h('table', { class: 'need-table' },
+      h('thead', {}, h('tr', {}, ['哪種人', '五行', '十神', `對${W}`].map((t) => h('th', { scope: 'col', text: t })))),
+      h('tbody', {}, N.PEOPLE_ROLES.map((role) => h('tr', {},
+        h('td', { text: T.ROLE_PEOPLE[role].who }),
+        h('td', { text: N.roleWx(me.dm, role) }),
+        h('td', { text: T.ROLE_PEOPLE[role].star }),
+        h('td', { text: `${T.LEVEL_TEXT[levels[role]]}（${reasonOf(role)}）` }))))),
+    stages && stages.length ? h('p', { class: 'small', text: `大運：${stages.map((st) => `${st.parts.map((x) => `${x.ganzhi}（天干${x.shishen}）`).join('、')} → ${T.ROLE_PEOPLE[st.role].who}`).join('；')}。` }) : null,
+    h('p', { class: 'small', text: `天乙貴人：日干${me.dayGan}、年干${me.yearGan}查表，貴人在${tianyi.zhis.join('、')}（屬${tianyi.animals.join('、')}）。` }),
+    h('p', { class: 'muted small', text: '名單比對：對方的日主五行對你是哪一類；生肖六合、半合、拱合用民俗的農曆生肖。沒填出生時間的人照出生那天排，晚上 11 點以後出生的人，是哪一類要看出生時間。' })));
+
+  // ── 名單比對：畫面出來之後才開始，一次 5 個人；換工具、換人（卡片不在畫面上了）就停
+  async function matchList() {
+    await yieldFrame();
+    const byRole = Object.fromEntries(N.PEOPLE_ROLES.map((r) => [r, []]));
+    const tyNames = [];
+    const skipped = [];
+    for (let i = 0; i < others.length; i++) {
+      if (i && i % BATCH === 0) await yieldFrame();
+      if (!rolesCard.isConnected) return;
+      const x = others[i];
+      const inp = ctx.inputOf(x);
+      // 對方的性別、大運用不到：不帶性別就不排大運，省一半的時間
+      const b = inp ? B.buildBazi(inp, { gender: null, sect: settings.sect, solarTime: settings.solarTime, today: opts.today }) : null;
+      if (!b || !b.ok) {
+        skipped.push(x.name);
+        continue;
+      }
+      const r = N.matchPerson(me, N.personOf(b), levels, tianyi);
+      byRole[r.role].push({ name: x.name, r });
+      if (r.tianyi) tyNames.push(x.name);
+    }
+    matched = { byRole };
+    for (const c of cards) {
+      const list = byRole[c.role];
+      fill(slots[c.role], c.level === 'enough' ? h('p', { class: 'muted small', text: '這一類不必刻意多找；名單上的人照平常來往。' })
+        : list.length ? h('ul', { class: 'need-chips' }, list.map(({ name, r }) => h('li', {}, h('span', { text: name }),
+          r.tianyi ? h('span', { class: 'badge good', text: '貴人生肖' }) : null,
+          r.he ? h('span', { class: 'badge alt', text: `生肖${r.he}` }) : null)))
+          : h('p', { class: 'small' }, h('span', { class: 'muted', text: '名單上還沒有。' }), c.find));
+    }
+    fill(tail,
+      h('p', { class: 'small', text: `貴人生肖：屬${tianyi.animals.join('、')}的人${tyNames.length ? `，名單上是${tyNames.join('、')}` : '，名單上還沒有'}。` }),
+      !others.length ? [
+        h('p', { class: 'hint', text: `名單上只有${p.self ? '你自己' : p.name}：到「我的」新增家人朋友（填生日），這裡就會標出誰是哪一種人。` }),
+        h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small', text: '去新增', onclick: () => ctx.go('me') })),
+      ] : null,
+      skipped.length ? h('p', { class: 'muted small', text: `沒有列入：${skipped.join('、')}（生日資料不完整，到「我的」補上）。` }) : null);
+    paintStuck();
+  }
+  matchList();
+
+  return [master, rolesCard, stagesCard, stuckCard, processCard];
+}
