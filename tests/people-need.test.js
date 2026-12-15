@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { buildBazi, yongShen, branchRelations } from '../js/core/bazi.js';
 import { roleOf } from '../js/core/master-texts.js';
 import {
-  PEOPLE_ROLES, lifeOf, personOf, needLevels, byLevel, tianyiOf, matchPerson, lifeStages, stageText, stuckPick, domainsOf, roleCards,
-  peopleMaster, needRoleOf, shareNote, roleWx, quickLook, quickText,
+  PEOPLE_ROLES, lifeOf, personOf, needLevels, byLevel, tianyiOf, matchPerson, lifeStages, stageText, stuckPick, helpsOf, helpLine, roleCards,
+  peopleMaster, needRoleOf, shareNote, roleWx, quickLook, quickText, dayunWhen,
   CONTROL, blindSpots, spotKey, blindKeys, weakText, whoFills, fillLines, weakDayun, blindWhy, blindNote,
 } from '../js/core/people-need.js';
 import {
@@ -28,7 +28,7 @@ const chart = (input, gender = '男') => {
   return { bazi, ys: yongShen(bazi) };
 };
 
-test('王小明：最需要帶資源的人、其次晚輩學生，長輩和朋友適量就好；斷語不重講三行結論', () => {
+test('王小明：最需要帶資源的人、其次晚輩學生，長輩和朋友適量就好；三行結論講他自己的盲點、命盤多寡、哪一段大運遇得到', () => {
   const { bazi, ys } = chart(XM);
   const lv = needLevels(bazi.dayMaster.wx, ys);
   assert.deepEqual(lv, { 印: 'enough', 比劫: 'enough', 食傷: 'also', 財: 'need', 官殺: 'normal' });
@@ -36,39 +36,138 @@ test('王小明：最需要帶資源的人、其次晚輩學生，長輩和朋�
   // 壬水：生我的金是印、同類的水是比劫、我生的木是食傷、我剋的火是財、剋我的土是官殺
   assert.deepEqual(['印', '比劫', '食傷', '財', '官殺'].map((r) => roleWx('水', r)), ['金', '水', '木', '火', '土']);
   const m = peopleMaster(bazi, ys, { year: TODAY.y });
-  assert.equal(m.verdict, '你最需要帶資源、帶案子的人，其次是晚輩和學生；長輩、老師和一起打拚的朋友適量就好。');
+  // 斷語後半句：天乙貴人（日干壬、年干庚查表），和名單上的「貴人生肖」同一張表
+  assert.equal(m.verdict, '你最需要帶資源、帶案子的人，其次是晚輩和學生；長輩、老師和一起打拚的朋友適量就好。屬兔、蛇、牛、羊的人特別幫得上你。');
   assert.equal(m.badge, '資源貴人');
-  assert.deepEqual(m.points.map((p) => p.claim), ['帶案子的人讓你的本事換成錢', '晚輩和學生把你的本事傳出去', '長輩、老師的意見參考就好', '朋友照交，錢要分清楚']);
-  assert.match(m.points[0].because, /^你的喜用（對你最有幫助的五行）是「火」，火對日主水來說是財星（/);
-  assert.equal(m.points[0].so, '客戶要顧，介紹人更要顧：逢年過節記得問候。');
-  // 身強忌印、比劫：照身強講「已經夠旺」，再接八字卡同一句「太多主…」
-  assert.match(m.points[2].because, /^「金」是忌神（對你不利的五行），金對日主水來說是印星（.+）：你本身已經夠旺，這一類再多就過頭，太多主想太多、依賴別人、光學不做。$/);
-  assert.equal(m.points[3].so, '不借錢、不作保；合夥前把錢和責任寫清楚。');
+  assert.equal(m.lead, null); // 看自己的頁面沒有「你是他的哪一種人」
+  // 以前四點是每個「最需要帶資源的人」都一樣的固定句；現在：財只有 0.5（盲點：太少）、食傷 1.5（身邊就有）、
+  // 比劫最多又是忌神（盲點：太多，排到適量就好的第一個、進三行結論，講接得上「錢要分清楚」的那一面）、印 1.5（已經不少）
+  assert.deepEqual(m.points.map((p) => p.claim), [
+    '你本事好，卻不太會變成錢：有人帶案子、算價錢，你的付出才換得到錢',
+    '晚輩和學生把你的本事傳出去；你身邊本來就有這種人',
+    '你講義氣、出手大方：朋友照交，錢要分清楚',
+    '長輩、老師的意見參考就好；這種人你身邊已經不少',
+  ]);
+  assert.match(m.points[0].because, /^你的喜用（對你最有幫助的五行）是「火」，火對日主水來說是財星（.+），命盤裡只有 0\.5（不到 1\.5），這種人不會自己上門；大運 2018–2027（28–37 歲）走正財，正是這一類。$/);
+  // 怎麼做：現在這段大運正走到財（怎麼相處）；食傷接下來兩段大運都沒走到、身邊本來就有（顧好身邊的，不叫他自己去找）
+  assert.equal(m.points[0].so, '到 2027（37 歲）為止，正是遇到這種人的時候；客戶要顧，介紹人更要顧：逢年過節記得問候。');
+  assert.equal(m.points[1].so, '到 2047（57 歲）這種人不會再多來，身邊的要顧好；功勞分給你帶的人：他們跟著你有成就，才會一直挺你。');
+  // 身強忌印、比劫：照身強講「已經夠旺」，再接八字卡同一句「太多主…」，最後是命盤裡有多少
+  assert.match(m.points[2].because, /^「水」是忌神（對你不利的五行），水對日主水來說是比劫（.+）：你本身已經夠旺，這一類再多就過頭，太多主.+；命盤裡有 2，是十神最多的一類。$/);
+  assert.match(m.points[3].because, /^「金」是忌神（對你不利的五行），金對日主水來說是印星（.+）：你本身已經夠旺，這一類再多就過頭，太多主想太多、依賴別人、光學不做；命盤裡有 1\.5。$/);
+  assert.equal(m.points[2].so, '不借錢、不作保；合夥前把錢和責任寫清楚。');
   assert.equal(m.closing, '機會常在別人手上：多出門、多見人。');
   assert.deepEqual(lintMaster(m, { birthYear: 1990, year: TODAY.y }), []);
   // 三行結論：最需要、也需要、第一個適量就好
   assert.deepEqual(pickTop(m.points).map((p) => p.claim), m.points.slice(0, 3).map((p) => p.claim));
-  // 看家人的盤用名字
+  // 推算過程講貴人生肖怎麼查
+  assert.ok(m.why.some((w) => w.text.startsWith('特別幫得上的生肖照天乙貴人查：日干壬、年干庚查到卯、巳、丑、未，也就是屬兔、蛇、牛、羊的人')), m.why.map((w) => w.text).join('／'));
+  // 看別人的盤：名字只在斷語出現一次，其餘用代名詞（12/15 截圖：一張卡名字出現 6 次）
   const named = peopleMaster(bazi, ys, { name: '小明', year: TODAY.y });
-  assert.match(named.verdict, /^小明最需要帶資源、帶案子的人/);
-  assert.equal(named.points[0].claim, '帶案子的人讓小明的本事換成錢');
+  assert.match(named.verdict, /^小明最需要帶資源、帶案子的人.+特別幫得上他。$/);
+  assert.equal(named.points[0].claim, '他本事好，卻不太會變成錢：有人帶案子、算價錢，他的付出才換得到錢');
+  const shown = [named.verdict, ...named.points.flatMap((p) => [p.claim, p.so]), named.closing].join('｜');
+  assert.equal(shown.split('小明').length - 1, 1, shown);
   assert.deepEqual(lintMaster(named, { birthYear: 1990, year: TODAY.y }), []);
 });
 
-test('五種人卡片：名字照規格、依重要度排、幫得上的生活領域；名單上沒有時去哪找', () => {
+test('適量就好那一點接上太多的盲點：講接得上做法的那一面（比劫講義氣、出手大方；食傷熱心、愛照顧人），六十歲以上也一樣', () => {
+  // 12/15 掃 3000 盤：以前一律接盲點的短句，寫成「你什麼都想自己來：朋友照交，錢要分清楚」（174 盤看得到）、
+  // 「你做事開頭熱、收尾難：帶人、教人量力而為」（15 盤），冒號前後兜不起來。要找的人那兩點（FIX_GIVE）照舊用短句
+  const cases = [
+    [at(1968, 6, 15, { h: 14, mi: 0 }), '你熱心、愛照顧人：帶人、教人量力而為', '自己的事先做完，再去幫別人；不必有求必應。'],
+    [at(1953, 7, 15), '你熱心、愛照顧人：晚輩的事量力幫', '自己的身體先顧好，再去幫晚輩；不必有求必應。'],
+    [at(1950, 1, 15), '你講義氣、出手大方：老朋友照聚，錢要分清楚', '不借錢、不作保；錢的事和家人商量過再決定。'],
+  ];
+  for (const [input, claim, so] of cases) {
+    const { bazi, ys } = chart(input);
+    const m = peopleMaster(bazi, ys, { year: TODAY.y });
+    assert.equal(m.points[2].claim, claim, `${input.date.y}/${input.date.m}/${input.date.d}`);
+    assert.equal(m.points[2].so, so);
+    assert.equal(m.points[2].tone, 'info'); // 適量就好那一點
+    assert.deepEqual(pickTop(m.points).map((p) => p.claim)[2], claim); // 三行結論看得到
+    assert.deepEqual(lintMaster(m, { birthYear: input.date.y, year: TODAY.y }), []);
+    // 看別人的頁面同一句，換代名詞
+    const other = peopleMaster(bazi, ys, { name: '阿美', pron: '她', year: TODAY.y });
+    assert.equal(other.points[2].claim, claim.replace(/^你/, '她'));
+  }
+});
+
+test('看別人的頁面：最上面一行講「你是她的哪一種人」，怎麼做對你說（你能替她做什麼），叮嚀照你是哪一類換', () => {
+  // 媽媽陳美玲：日主水，最需要官殺（土）、也需要財（火），印（金）、比劫（水）適量就好，食傷（木）平常
+  const { bazi, ys } = chart(MOM, '女');
+  const look = (youDm) => peopleMaster(bazi, ys, { name: '媽媽', pron: '她', year: TODAY.y, youDm });
+  const base = look(null);
+  assert.equal(base.lead, null); // 名單上沒有「我」：不寫
+  assert.equal(base.closing, '她最需要的那種人，遇到了就幫她牽線。');
+  // 怎麼做對你說（六十歲以上的講法）；兩類接下來都沒走到時，「到哪一年」只在第一點講一次
+  assert.equal(base.points[0].so, '到 2055（93 歲）這種人不會再多來，身邊的要顧好；幫她訂好作息，提醒她回診。');
+  assert.equal(base.points[1].so, '有好機會、好消息時，先想到她。');
+  const cases = {
+    土: ['你正是她最需要的「給她目標、管得住她的人」。', '常聯絡、常見面：有你在她身邊，她的路走得更穩。'],
+    火: ['你是她也需要的「帶資源和機會給她的人」。', '常聯絡、常見面：有你在她身邊，她的路走得更穩。'],
+    木: ['你是她的「她帶的人、聽她說話的人」。', '多聽她說，幫她把本事和想法傳出去。'],
+    水: ['你是她的「跟她並肩打拚的人」：照平常來往就好。', '她最需要的那種人，遇到了就幫她牽線。'],
+    金: ['你是她的「照顧她、指點她的人」：照平常來往就好。', '她最需要的那種人，遇到了就幫她牽線。'],
+  };
+  for (const [wx, [lead, closing]] of Object.entries(cases)) {
+    const m = look(wx);
+    assert.equal(m.lead, lead, wx);
+    assert.equal(m.closing, closing, wx);
+    assert.deepEqual(lintMaster(m, { birthYear: 1962, year: TODAY.y }), [], wx);
+    // 名字只在斷語出現一次
+    const shown = [m.lead, m.verdict, ...m.points.flatMap((p) => [p.claim, p.so]), m.closing].join('｜');
+    assert.equal(shown.split('媽媽').length - 1, 1, shown);
+  }
+  // 你正是她需要的那一類：那一點的怎麼做改成你自己就能做的（不叫你去介紹別人）
+  assert.equal(look('土').points[0].so, '到 2055（93 歲）這種人不會再多來，身邊的要顧好；該提醒她的事就提醒：她聽得進你的話。');
+  assert.equal(look('火').points[1].so, '有機會、有資源時，先想到她。');
+  // 看自己的頁面就算給了 youDm 也不寫
+  assert.equal(peopleMaster(bazi, ys, { year: TODAY.y, youDm: '土' }).lead, null);
+});
+
+test('哪一段大運遇得到這種人：現在這段、還沒起運的第一段、下一段、都沒走到（命盤裡多就不叫他自己去找）；排不出大運或走完了不寫', () => {
+  const st = (when, role, startYear, endYear) => ({ when, role, startYear, endYear, startAge: 0, endAge: 0, decades: 1, parts: [] });
+  const two = [st('now', '財', 2018, 2027), st('next', '印', 2028, 2037)];
+  assert.equal(dayunWhen('財', two, 1990).text, '到 2027（37 歲）為止，正是遇到這種人的時候');
+  assert.equal(dayunWhen('印', two, 1990).text, '2028（38 歲）起，這種人才會多起來');
+  assert.equal(dayunWhen('官殺', two, 1990).text, '到 2037（47 歲）都要自己去找這種人');
+  assert.equal(dayunWhen('官殺', two, 1990, true).text, '到 2037（47 歲）這種人不會再多來，身邊的要顧好');
+  assert.equal(dayunWhen('官殺', two, 1990).when, 'none');
+  assert.equal(dayunWhen('財', [st('first', '財', 2031, 2040), st('next', '印', 2041, 2050)], 2025).text, '2031（6 歲）起，就遇得到這種人');
+  assert.equal(dayunWhen('財', null, 1990), null);
+  assert.equal(dayunWhen('財', [], 1990), null);
+});
+
+test('五種人卡片：名字照規格、依重要度排、每一類幫得上什麼（具體做法，五類不重複）；名單上沒有時去哪找', () => {
   const { bazi, ys } = chart(XM);
   const lv = needLevels(bazi.dayMaster.wx, ys);
   const cards = roleCards(lv, { name: '你', pron: '你', life: 'work' });
   assert.deepEqual(cards.map((c) => c.title), ['帶資源和機會給你的人', '你帶的人、聽你說話的人', '給你目標、管得住你的人', '照顧你、指點你的人', '跟你並肩打拚的人']);
   assert.deepEqual(cards.map((c) => LEVEL_TEXT[c.level]), ['最需要', '也需要', '平常', '適量就好', '適量就好']);
-  assert.deepEqual(cards[0].domains, ['工作', '錢']);
+  assert.equal(cards[0].helps, '工作（牽線、介紹客戶）；錢（介紹生意、指點門路）');
   assert.equal(cards[0].find, '多跑客戶、多接案子：見的人越多，機會越多。');
   // 看家人：卡片裡用代名詞（名字放標題）
   assert.equal(roleCards(lv, { name: '媽媽', pron: '她', life: 'old' })[3].title, '照顧她、指點她的人');
-  assert.deepEqual(Object.fromEntries(PEOPLE_ROLES.map((r) => [r, domainsOf(r)])), {
-    印: ['感情家庭', '身體', '想學東西'], 比劫: ['工作', '錢', '感情家庭'], 食傷: ['工作', '錢', '感情家庭'], 財: ['工作', '錢'], 官殺: ['工作', '身體', '想學東西'],
+  // 12/15 使用者截圖：以前只列領域，朋友和晚輩都是「工作、錢、感情家庭」、五類有四類寫「工作」，看不出差別。
+  // 現在每個領域寫這一類具體做什麼：五行兩兩不同，同一個做法也不會出現在兩類
+  const lines = Object.fromEntries(PEOPLE_ROLES.map((r) => [r, helpLine(r)]));
+  assert.deepEqual(lines, {
+    印: '感情家庭（出主意、當靠山）；身體（噓寒問暖、提醒休息）；想學東西（教本事、帶入門）',
+    比劫: '工作（分工合作、互相支援）；錢（合力分擔、幫忙想辦法）；感情家庭（陪著商量、互相打氣）',
+    食傷: '工作（把事做出來、做出口碑）；錢（靠手藝和口碑帶來客人）；感情家庭（聽心事、陪散心）',
+    財: '工作（牽線、介紹客戶）；錢（介紹生意、指點門路）',
+    官殺: '工作（給方向、拉一把）；身體（盯作息、提醒回診）；想學東西（訂進度、盯到做完）',
   });
+  for (const life of ['work', 'old']) {
+    const helps = PEOPLE_ROLES.flatMap((r) => helpsOf(r, life).map((x) => x.help));
+    assert.equal(new Set(helps).size, helps.length, `${life}：同一個做法出現在兩類：${helps.join('／')}`);
+  }
   for (const r of PEOPLE_ROLES) assert.ok(ROLE_NAME[r]('你').endsWith('的人'), r);
+  // 看六十歲以上的人（五種人卡每一類都列「幫得上」）：不叫爸媽介紹客戶、介紹生意；沒寫老年講法的照舊
+  assert.equal(roleCards(lv, { name: '媽媽', pron: '她', life: 'old' })[0].helps, '工作（牽線、介紹人脈）；錢（指點門路、通報好消息）');
+  assert.equal(helpLine('食傷', 'old'), '工作（把事做出來、做出口碑）；錢（幫忙打理、跑腿辦事）；感情家庭（聽心事、陪散心）');
+  for (const r of PEOPLE_ROLES) assert.doesNotMatch(helpLine(r, 'old'), /案子|主管|客戶|合夥|長輩|生意|客人/, r);
 });
 
 test('名單上誰是哪一種：看對方日主對我的五行；只標好的記號（天乙貴人生肖、生肖相合）', () => {
@@ -145,14 +244,19 @@ test('卡關時先找誰：王小明工作和錢找帶資源的人、感情家�
   const lv = { 印: 'enough', 比劫: 'enough', 食傷: 'also', 財: 'need', 官殺: 'normal' };
   assert.deepEqual(PEOPLE_DOMAINS.map((d) => [d.label, stuckPick(d.id, lv).role]), [['工作', '財'], ['錢', '財'], ['感情家庭', '食傷'], ['身體', '官殺'], ['想學東西', '官殺']]);
   assert.equal(stuckPick('money', lv).help, '介紹生意、指點門路');
+  // 看媽媽的頁面卡在工作：和五種人卡同一句老年講法
+  assert.equal(stuckPick('work', lv, 'old').help, '牽線、介紹人脈');
+  assert.equal(stuckPick('family', lv, 'old').help, '聽心事、陪散心');
   // 畫面寫「先找帶資源和機會給你的人：牽線、介紹客戶」（五種人卡的名字＋help）：help 不能重講名字裡的字
   // （以前「帶案子的人：帶案子、帶客戶」）；也不用短說法，身體那一項才不會變成「先找給目標的主管：提醒回診」
   const grams = (t) => new Set([...t.replace(/、/g, '')].slice(1).map((c, i) => t.replace(/、/g, '')[i] + c));
   for (const d of PEOPLE_DOMAINS) {
     for (const r of d.roles) {
-      for (const P of ['你', '她', '小明']) {
-        const hit = [...grams(r.help)].filter((g) => grams(ROLE_NAME[r.role](P)).has(g));
-        assert.deepEqual(hit, [], `${d.label}・${r.role}・${P}：${r.help}／${ROLE_NAME[r.role](P)}`);
+      for (const help of [r.help, r.old].filter(Boolean)) {
+        for (const P of ['你', '她', '小明']) {
+          const hit = [...grams(help)].filter((g) => grams(ROLE_NAME[r.role](P)).has(g));
+          assert.deepEqual(hit, [], `${d.label}・${r.role}・${P}：${help}／${ROLE_NAME[r.role](P)}`);
+        }
       }
     }
   }
@@ -161,7 +265,7 @@ test('卡關時先找誰：王小明工作和錢找帶資源的人、感情家�
 
 test('掃 400 個生日：老師卡都過口吻檢查、卡關找誰永遠不會落到「適量就好」、叮嚀不只一種、最需要的排第一', () => {
   const closings = new Set();
-  const seen = { 身強: 0, 身弱: 0, 中和: 0, old: 0, few0: 0, fewN: 0, many: 0, alt: 0, special: 0 };
+  const seen = { 身強: 0, 身弱: 0, 中和: 0, old: 0, few0: 0, fewN: 0, many: 0, alt: 0, special: 0, spotEnough: 0 };
   for (let i = 0; i < 400; i += 1) {
     const y = 1935 + (i % 76);
     const m = 1 + ((i * 7) % 12);
@@ -170,9 +274,13 @@ test('掃 400 個生日：老師卡都過口吻檢查、卡關找誰永遠不會
     const { bazi, ys } = chart(at(y, m, d, { h: (i * 5) % 24, mi: 30 }), gender);
     const lv = needLevels(bazi.dayMaster.wx, ys);
     for (const name of ['你', '王小明']) {
-      const mm = peopleMaster(bazi, ys, { name, year: TODAY.y });
+      // 看別人時「我」輪流是五行（五種關係都掃到：最需要、也需要、平常、適量就好）
+      const mm = peopleMaster(bazi, ys, { name, year: TODAY.y, youDm: name === '你' ? null : ['木', '火', '土', '金', '水'][i % 5] });
       assert.deepEqual(lintMaster(mm, { birthYear: y, year: TODAY.y }), [], `${y}/${m}/${d} ${name}`);
       assert.ok(mm.verdict.startsWith(`${name}最需要`) && mm.verdict.endsWith('。'), mm.verdict);
+      // 適量就好那一點接上太多的盲點時，冒號前後要兜得起來（以前「什麼都想自己來：朋友照交，錢要分清楚」）
+      for (const p of mm.points) assert.doesNotMatch(p.claim, /什麼都想自己來：老?朋友照|開頭熱、收尾難：(帶人|晚輩的事)/, `${y}/${m}/${d}：${p.claim}`);
+      if (mm.points.some((p) => /講義氣、出手大方：|熱心、愛照顧人：/.test(p.claim))) seen.spotEnough += 1;
       closings.add(mm.closing.replace(name, 'W'));
       if (name === '你') {
         seen[ys.strength] += 1;
@@ -181,6 +289,8 @@ test('掃 400 個生日：老師卡都過口吻檢查、卡關找誰永遠不會
           // 六十歲以上：看得到的字不叫人跑客戶、找主管、合夥，也不說「長輩、老師」（七十歲的人沒幾個長輩）
           const shown = [mm.verdict, ...mm.points.flatMap((p) => [p.claim, p.so]), mm.closing].join('｜');
           assert.doesNotMatch(shown, /案子|主管|客戶|合夥|長輩/, `${y}/${m}/${d}：${shown}`);
+          const other = peopleMaster(bazi, ys, { name: '王小明', year: TODAY.y, youDm: ['木', '火', '土', '金', '水'][i % 5] });
+          assert.doesNotMatch([other.lead || '', other.verdict, ...other.points.flatMap((p) => [p.claim, p.so]), other.closing].join('｜'), /案子|主管|客戶|合夥|長輩/);
         }
         const b = mm.points[0].because;
         if (b.includes('命盤裡沒有')) seen.few0 += 1;
@@ -197,6 +307,51 @@ test('掃 400 個生日：老師卡都過口吻檢查、卡關找誰永遠不會
   assert.ok(closings.size >= 4, [...closings].join('／'));
   // 每一種分支都有掃到（不然上面的檢查等於沒測到那一種）
   for (const [k, v] of Object.entries(seen)) assert.ok(v > 0, `${k} 沒有掃到`);
+});
+
+// 固定種子的亂數（mulberry32）：每次跑都是同一批生日，紅燈時才重現得出來
+function seeded(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+/**
+ * 看得到的老師卡（斷語、三行結論的標題和怎麼做、叮嚀）遮掉名字、數字（年份、歲數）、生肖再比：
+ * 這幾樣本來就每個人不同，不能拿來充數；遮掉以後還不一樣，才是真的講到這個人自己的事
+ */
+const shownKey = (m, name) => [m.verdict, ...pickTop(m.points).flatMap((p) => [p.claim, p.sumSo || p.so]), m.closing].join('｜')
+  .replaceAll(name, 'W').replace(/\d+/g, '#').replace(/屬[鼠牛虎兔龍蛇馬羊猴雞狗豬、]+/g, '屬＊');
+
+test('每個人講的不一樣（12/15 使用者：「我怎麼覺得你每個人講的都差不多」）：3000 個隨機生日，遮掉名字、年份歲數、生肖後，最常見的一種不到 5%', () => {
+  // 改之前：看自己的頁面只有 78 種，最常見的一種（最需要長輩、其次朋友）占 36%，前 6 種占 84%
+  const rand = seeded(20261215);
+  const N = 3000;
+  let n = 0;
+  const count = { 看自己: new Map(), 看別人: new Map() };
+  const bump = (map, k) => map.set(k, (map.get(k) || 0) + 1);
+  for (let i = 0; i < N; i += 1) {
+    const y = 1950 + Math.floor(rand() * 56);
+    const m = 1 + Math.floor(rand() * 12);
+    const d = 1 + Math.floor(rand() * 28);
+    const time = { h: Math.floor(rand() * 24), mi: Math.floor(rand() * 60) };
+    const gender = rand() < 0.5 ? '男' : '女';
+    const bazi = buildBazi(at(y, m, d, time), { gender, today: TODAY });
+    if (!bazi.ok) continue; // 日光節約時間跳過的時刻（例如 1952/3/1 00:59）在當地不存在，排不出盤
+    const ys = yongShen(bazi);
+    n += 1;
+    bump(count.看自己, shownKey(peopleMaster(bazi, ys, { year: TODAY.y }), '你'));
+    // 看別人：「我」固定是水日主（名單上的「我」），對方是誰都用同一個名字
+    bump(count.看別人, shownKey(peopleMaster(bazi, ys, { name: '王小明', pron: gender === '女' ? '她' : '他', year: TODAY.y, youDm: '水' }), '王小明'));
+  }
+  assert.ok(n > N * 0.99, `排得出盤的只有 ${n} 個`);
+  for (const [k, map] of Object.entries(count)) {
+    const top = Math.max(...map.values());
+    assert.ok(top / n < 0.05, `${k}：${map.size} 種，最常見的一種占 ${((top / n) * 100).toFixed(1)}%`);
+  }
 });
 
 test('六十歲以上：斷語和重點不講案子、主管', () => {
@@ -240,7 +395,7 @@ test('剛認識的人（#288）：只輸入生日，看對方是哪一種人；�
   const q = quickLook(me, lv, pOf(day(1988, 3, 3)), { late: pOf(day(1988, 3, 3, { h: 23, mi: 30 })) });
   assert.deepEqual(q, { role: '財', level: 'need', tianyi: false, he: null, animal: '龍', gan: '丁', late: { role: '官殺', level: 'normal' }, lateGan: '戊' });
   assert.deepEqual(quickText(q), {
-    title: '對方是「帶資源和機會給你的人」', badge: '最需要', animal: '屬龍', marks: [], domains: ['工作', '錢'],
+    title: '對方是「帶資源和機會給你的人」', badge: '最需要', animal: '屬龍', marks: [], helps: '工作（牽線、介紹客戶）；錢（介紹生意、指點門路）',
     tip: '多聯絡、多交流：機會和資源常從這種人手上來。',
     // 怎麼說話（#284）：出生那天的天干丁火；優點另外由 strengthsOf 給（四家兩家以上同斷）
     talk: ['找安靜的時候慢慢聊，對方才講心裡話。', '肯定對方的用心和專業，對方會記在心裡。'],

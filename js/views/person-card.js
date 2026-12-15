@@ -19,9 +19,10 @@ const warn = (text) => h('p', { class: 'warn', text });
  * @param {HTMLElement} el 卡片的外框（me.js 放在名單那一列裡）
  * @param {object} given 名單上的人（只用代號找現在的那一筆）
  * @param {object} ctx app.js 的 ctx
- * @param {{onClose?:()=>void}} o onClose：按「收起卡片」
+ * @param {{onClose?:()=>void, inRole?:boolean}} o onClose：按「收起卡片」；inRole：從「我需要的人」五種人卡點名字打開，
+ *   「幫得上」就寫在那一類的標題下面，卡片裡不再列一次（12/15 使用者嫌每段講得都差不多）
  */
-export async function drawPersonCard(el, given, ctx, { onClose = null } = {}) {
+export async function drawPersonCard(el, given, ctx, { onClose = null, inRole = false } = {}) {
   // 用名單上現在的那一筆，不用呼叫的人手上的：名單列是整頁重畫時建的，存了筆記不會重畫，
   // 收起再打開時拿到的是舊資料——筆記欄出現舊的字，再改再存就把新筆記蓋掉
   const p = ctx.getPeople().find((x) => x.id === given.id) || given;
@@ -58,7 +59,8 @@ export async function drawPersonCard(el, given, ctx, { onClose = null } = {}) {
     const q = N.quickLook(me, levels, other, { tianyi, late: lateB && lateB.ok ? N.personOf(lateB) : null });
     // 優點：八字、占星、生命靈數、瑪雅四家（加血型半家）兩家以上同斷的長處；做過測驗的話測驗說不像的不算（和綜合解讀同一套）
     const st = N.strengthsOf({ gan: other.dayGan, lateGan: q.lateGan, natal: ctx.natalOf(p), date: hisIn.date, mayaCount: settings.mayaCount, bloodType: p.bloodType, quiz: p.quiz || null }, { other: O });
-    const t = N.quickText(q, { pron: '你', other: O, name, lateGood: st.late });
+    // 「幫得上」講的是幫你：照你的年紀用詞（六十歲以上不寫介紹客戶）
+    const t = N.quickText(q, { pron: '你', other: O, name, lateGood: st.late, life: N.lifeOf(mine, today.y) });
     const back = C.backOf(me, other, hisYs);
     const bt = C.backText(back, { name, other: O });
     // 你的出生時間沒填（或是推測的）：最需要哪一類照年、月、日三柱（或推測的時辰）看，各時辰的比較在「我需要的人」
@@ -84,7 +86,7 @@ export async function drawPersonCard(el, given, ctx, { onClose = null } = {}) {
       h('div', { class: 'pcard-sec' },
         h('div', { class: 'need-role-head' }, h('h3', { text: t.title }), t.badge ? h('span', { class: `badge ${LV_BADGE[q.level]}`, text: t.badge }) : null),
         h('p', { class: 'need-marks' }, h('span', { class: 'small', text: t.animal }), t.marks.map(([text, cls]) => h('span', { class: `badge ${cls}`, text }))),
-        h('p', { class: 'small need-domains', text: `幫得上：${t.domains.join('、')}` }),
+        inRole ? null : h('p', { class: 'small need-helps', text: `幫得上：${t.helps}` }),
         h('p', { text: t.tip }),
         t.late ? h('p', { class: 'hint', text: t.late }) : null,
         myNote ? h('p', { class: 'hint', text: myNote }) : null),
@@ -136,7 +138,7 @@ export async function drawPersonCard(el, given, ctx, { onClose = null } = {}) {
   fill(el,
     sections,
     why,
-    h('p', { class: 'muted small', text: `「幫得上」和「怎麼跟${O}說話」是 App 整理的生活經驗對照，不是古書原文；全部在這支手機上算。` }),
+    h('p', { class: 'muted small', text: `${inRole ? '' : '「幫得上」和'}「怎麼跟${O}說話」是 App 整理的生活經驗對照，不是古書原文；全部在這支手機上算。` }),
     onClose ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small', text: '收起卡片', onclick: onClose })) : null);
   if (paintLater) await paintLater();
 }

@@ -966,9 +966,19 @@ ol.plan li { padding: 5px 0; animation: rise 0.45s var(--ease-out) both; animati
 .need-role-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .need-role-head h3 { margin: 0; font-size: 16px; }
 .need-role.lv-enough h3 { color: var(--muted); }
-.need-domains { margin: 2px 0 4px; color: var(--muted); }
+.need-helps { margin: 2px 0 4px; color: var(--muted); }
 .need-chips { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .need-chips li { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%; padding: 4px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg2); font-size: 15px; }
+/* 名字旁邊的優點（兩家以上同斷的第一項）：比名字小一號、淡一點，和好記號的小標籤分開 */
+.need-good { font-size: 13px; color: var(--muted); }
+/* 自己的頁面點名字打開那個人的卡片：名字是按鈕，畫底線表示點得開；高 44px 和全 App 的小按鈕一樣好按，
+   外框上下的留白拿掉，免得一格變 52px 高、名單拉得太長 */
+.need-chip { min-height: 44px; min-width: 44px; padding: 0 2px; border: 0; background: none; color: var(--text); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; overflow-wrap: anywhere; text-align: left; }
+.need-chips li:has(> .need-chip) { padding-top: 0; padding-bottom: 0; }
+.need-chip[aria-expanded="true"] { color: var(--gold); }
+.need-names .pcard { margin-top: 8px; }
+/* 看別人的頁面最上面一行：你是他的哪一種人 */
+.need-you { margin: 0 0 6px; font-weight: 700; }
 .need-foot { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--divider); }
 .need-stage { padding: 8px 0; }
 .need-stage p, .need-answer p { margin: 4px 0 0; }

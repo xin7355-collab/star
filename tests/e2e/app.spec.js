@@ -986,7 +986,7 @@ test('家人關係：關係圖、誰幫誰、從你的命盤看家人、其他�
   await expect(page.getByRole('combobox', { name: '和我的關係' })).toHaveValue('parent');
 });
 
-test('我需要的人（12/15）：貴人專題點過來；老師總評、五種人名單（適量就好的不列名字）、人生階段、弱點要誰補、卡關找誰；看媽媽時換說法、沒填時間有註明；只在手機上算', async ({ page, baseURL }) => {
+test('我需要的人（12/15）：貴人專題點過來；老師總評、五種人名單（適量就好的不列名字、名字旁邊是優點、點名字開卡片）、人生階段、弱點要誰補、卡關找誰；看媽媽時換說法、最上面寫你是她的哪一種人、沒填時間有註明；只在手機上算', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
   const requests = [];
   page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
@@ -1011,19 +1011,65 @@ test('我需要的人（12/15）：貴人專題點過來；老師總評、五種
   await expect(tool).toHaveValue('people');
   const master = dv.locator('#people-master');
   await expect(master.getByRole('heading', { name: '我需要哪些人' })).toBeVisible();
-  await expect(master.locator('.master-verdict')).toHaveText('資源貴人 你最需要帶資源、帶案子的人，其次是晚輩和學生；長輩、老師和一起打拚的朋友適量就好。');
+  await expect(master.locator('.master-verdict')).toHaveText('資源貴人 你最需要帶資源、帶案子的人，其次是晚輩和學生；長輩、老師和一起打拚的朋友適量就好。屬兔、蛇、牛、羊的人特別幫得上你。');
   await expect(master.locator('#people-share')).toHaveCount(0);
+  // 去模板化（12/15 使用者：每個人講的都差不多）：三行結論講他自己的盲點和年份；自己的頁面沒有「你是他的哪一種人」那一行
+  await expect(master.locator('.master-sum .sum-claim').first()).toHaveText('你本事好，卻不太會變成錢：有人帶案子、算價錢，你的付出才換得到錢');
+  await expect(master.locator('.master-sum .sum-do').first()).toHaveText('怎麼做到 2027（37 歲）為止，正是遇到這種人的時候；客戶要顧，介紹人更要顧：逢年過節記得問候。');
+  // 適量就好那一點接上太多的盲點：講接得上「錢要分清楚」的那一面（以前「你什麼都想自己來：朋友照交…」前後兜不起來）
+  await expect(master.locator('.master-sum .sum-claim').nth(2)).toHaveText('你講義氣、出手大方：朋友照交，錢要分清楚');
+  await expect(master.locator('.need-you')).toHaveCount(0);
+  // 卡片順序：剛認識的人是查詢工具，排在卡關找誰後面、推算過程前面
+  expect(await dv.locator('[id^="people-"]').evaluateAll((els) => els.map((e) => e.id).filter((id) => /^people-(master|roles|stages|weak|stuck|quick|process)$/.test(id))))
+    .toEqual(['people-master', 'people-roles', 'people-stages', 'people-weak', 'people-stuck', 'people-quick', 'people-process']);
   // 五種人照對你多重要排；名單比對完填進去：適量就好的兩類不列名字（媽媽、阿姨不會被說成「不必找的人」）
   const roles = dv.locator('#people-roles');
   await expect(roles.locator('.need-role h3')).toHaveText(['帶資源和機會給你的人', '你帶的人、聽你說話的人', '給你目標、管得住你的人', '照顧你、指點你的人', '跟你並肩打拚的人']);
   await expect(roles.locator('.need-role-head .badge')).toHaveText(['最需要', '也需要', '平常', '適量就好', '適量就好']);
-  await expect(roles.locator('.need-role.lv-need .need-chips li')).toHaveText(['阿傑']);
-  await expect(roles.locator('.need-role.lv-also .need-chips li')).toHaveText(['小美', '小陳']);
+  // 幫得上：每一類具體做什麼（以前只列「工作、錢」，五類有四類都寫工作）
+  await expect(roles.locator('.need-helps')).toHaveText([
+    '幫得上：工作（牽線、介紹客戶）；錢（介紹生意、指點門路）',
+    '幫得上：工作（把事做出來、做出口碑）；錢（靠手藝和口碑帶來客人）；感情家庭（聽心事、陪散心）',
+    '幫得上：工作（給方向、拉一把）；身體（盯作息、提醒回診）；想學東西（訂進度、盯到做完）',
+    '幫得上：感情家庭（出主意、當靠山）；身體（噓寒問暖、提醒休息）；想學東西（教本事、帶入門）',
+    '幫得上：工作（分工合作、互相支援）；錢（合力分擔、幫忙想辦法）；感情家庭（陪著商量、互相打氣）']);
+  // 自己的頁面：名字是按鈕；旁邊是這個人兩家以上同斷的第一項優點（和每個人的卡片同一套，第二輪算完補上）
+  await expect(roles.locator('.need-role.lv-need .need-chip')).toHaveText(['阿傑']);
+  await expect(roles.locator('.need-role.lv-also .need-chip')).toHaveText(['小美', '小陳']);
+  await expect(roles.locator('.need-role.lv-need .need-good')).toHaveText(['細膩敏感、直覺強']);
+  await expect(roles.locator('.need-role.lv-also .need-good')).toHaveText(['有主見、能帶頭', '有主見、能帶頭']);
   await expect(roles.locator('.need-role.lv-normal')).toContainText('名單上還沒有。');
   await expect(roles.locator('.need-role.lv-enough .need-chips')).toHaveCount(0);
   await expect(roles.locator('.need-role.lv-enough')).toHaveText([/這一類不必刻意多找；名單上的人照平常來往。$/, /這一類不必刻意多找；名單上的人照平常來往。$/]);
   await expect(roles).not.toContainText('媽媽');
   await expect(roles.locator('.need-foot')).toContainText('貴人生肖：屬兔、蛇、牛、羊的人，名單上是阿姨。');
+  // 名單上四個朋友沒填時間：註明放在名字第一次出現的這張卡（優點也在這裡第一次看到）
+  await expect(roles.locator('.need-foot')).toContainText('名單上有 4 個人沒填出生時間，照出生那天算；晚上 11 點以後出生、或生在換星座那天的人，優點和是哪一種人會不會換，打開那個人的卡片就看得到。');
+  // 點名字：在那一類底下直接打開那個人的卡片（和「我的」同一張），一次只開一張；再點一次收起、焦點回到名字
+  const aj = roles.getByRole('button', { name: '阿傑' });
+  await expect(aj).toHaveAttribute('aria-expanded', 'false');
+  await aj.click();
+  await expect(aj).toHaveAttribute('aria-expanded', 'true');
+  const ajCard = roles.getByRole('region', { name: '阿傑的卡片' });
+  await expect(ajCard.getByRole('heading', { name: '阿傑是「帶資源和機會給你的人」' })).toBeVisible();
+  await expect(roles.locator('.need-role.lv-need .pcard')).toHaveCount(1);
+  // 「幫得上」就在那一類的標題下面：卡片裡不再列一次
+  await expect(ajCard.getByText('多聯絡、多交流：機會和資源常從這種人手上來。')).toBeVisible();
+  await expect(ajCard.locator('.need-helps')).toHaveCount(0);
+  await expect(ajCard).not.toContainText('「幫得上」和');
+  expect(await aj.evaluate((b) => [b.offsetWidth >= 44, b.offsetHeight >= 44]), '名字按鈕至少 44×44').toEqual([true, true]);
+  await roles.getByRole('button', { name: '小美' }).click();
+  await expect(roles.locator('.pcard')).toHaveCount(1);
+  await expect(aj).toHaveAttribute('aria-expanded', 'false');
+  await expect(roles.locator('.need-role.lv-also').getByRole('region', { name: '小美的卡片' }).getByRole('heading', { name: '小美是「你帶的人、聽你說話的人」' })).toBeVisible();
+  await roles.getByRole('button', { name: '小美' }).click();
+  await expect(roles.locator('.pcard')).toHaveCount(0);
+  await expect(roles.getByRole('button', { name: '小美' })).toBeFocused();
+  // 卡片裡的「收起卡片」也一樣回到名字
+  await aj.click();
+  await ajCard.getByRole('button', { name: '收起卡片' }).click();
+  await expect(roles.locator('.pcard')).toHaveCount(0);
+  await expect(aj).toBeFocused();
   // 人生階段：這十年、下一次換類的時候，附年份和虛歲；戊子、己丑都是官殺，合成一段二十年（不會同一句講兩遍）
   const stages = dv.locator('#people-stages .need-stage');
   await expect(stages.locator('b')).toHaveText(['這十年', '下個二十年']);
@@ -1038,9 +1084,9 @@ test('我需要的人（12/15）：貴人專題點過來；老師總評、五種
   await expect(weak.locator('.need-names')).toHaveText(['個性補得到：小美（有主見、能帶頭）、小陳（有主見、能帶頭）。', '八字上是「帶資源和機會給你的人」：阿傑。']);
   await expect(weak.locator('.need-weak').first()).toContainText('下一段大運 2028–2047（虛歲 39–58 歲）走到這一類');
   await expect(weak.locator('.need-weak').nth(1)).toContainText('這段大運 2018–2027（虛歲 29–38 歲）正好走到這一類');
-  // 你有出生時間：盲點不用註明；名單上四個朋友沒填時間，註明要打開他的卡片看
+  // 你有出生時間：盲點不用註明；名單上沒填時間的註明在五種人那張卡（上面驗過），這裡不重複
   await expect(weak.locator('.hint')).toHaveCount(0);
-  await expect(weak.locator('.need-foot')).toHaveText('名單上有 4 個人沒填出生時間，照出生那天算；晚上 11 點以後出生、或生在換星座那天的人，個性和八字的歸類會不會換，打開那個人的卡片就看得到。');
+  await expect(weak.locator('.need-foot')).toHaveCount(0);
   await expect(weak).toContainText('盲點的白話、要找哪種個性是 App 整理的生活經驗對照');
   // 卡關時先找誰：換一件事就換答案，名單上有就寫名字，沒有就說去哪找；選的事情記住
   const stuck = dv.locator('#people-stuck');
@@ -1060,13 +1106,23 @@ test('我需要的人（12/15）：貴人專題點過來；老師總評、五種
   // 看媽媽（六十歲以上）：標題換人，講法不提案子、主管；卡關的選擇沿用
   await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(MOM.id);
   await expect(master.getByRole('heading', { name: '媽媽需要哪些人' })).toBeVisible();
-  await expect(master.locator('.master-verdict')).toHaveText('督促貴人 媽媽最需要督促、管得住的人，其次是帶資源、帶機會的人；照顧、指點的人和老朋友、同輩適量就好。');
+  await expect(master.locator('.master-verdict')).toHaveText('督促貴人 媽媽最需要督促、管得住的人，其次是帶資源、帶機會的人；照顧、指點的人和老朋友、同輩適量就好。屬兔、蛇的人特別幫得上她。');
+  // 最上面一行對你說：你（王小明，壬水）是媽媽的哪一種人；叮嚀照這個結果換（你是適量就好的那一類，就請你替她牽線）
+  await expect(master.locator('.need-you')).toHaveText('你是她的「跟她並肩打拚的人」：照平常來往就好。');
+  await expect(master.locator('.master-close')).toHaveText('老師叮嚀她最需要的那種人，遇到了就幫她牽線。');
+  await expect(master.locator('.master-sum .sum-do').nth(1)).toHaveText('怎麼做有好機會、好消息時，先想到她。');
+  // 名字只在斷語出現一次，其餘用她（以前每一句都是「媽媽」）
+  const shownMom = (await master.locator('.need-you, .master-verdict, .master-sum, .master-close').allInnerTexts()).join('｜');
+  expect(shownMom.split('媽媽').length - 1, shownMom).toBe(1);
+  // 看別人的頁面：名字不是按鈕（卡片一律是「我」看對方，講的不是媽媽和他的關係）；幫得上用六十歲以上的講法
+  await expect(roles.locator('.need-chip')).toHaveCount(0);
+  await expect(roles.locator('.need-role.lv-also .need-helps')).toHaveText('幫得上：工作（牽線、介紹人脈）；錢（指點門路、通報好消息）');
   await expect(what).toHaveValue('health');
   await expect(answer).toContainText('先找給她目標、管得住她的人：盯作息、提醒回診。');
   // 媽媽沒有明顯的盲點：照實說，不硬湊；說明「個性補得到」的那行跟著不放
   await expect(weak).toContainText('媽媽的命盤沒有特別多、也沒有特別缺的一類，沒有明顯的盲點：照上面五種人的建議來往就好。');
   await expect(weak).not.toContainText('個性補得到');
-  for (const part of [master.locator('.master-verdict'), master.locator('.master-close'), dv.locator('#people-roles'), dv.locator('#people-stages'), weak, answer]) {
+  for (const part of [master.locator('.need-you'), master.locator('.master-verdict'), master.locator('.master-sum'), master.locator('.master-close'), dv.locator('#people-roles'), dv.locator('#people-stages'), weak, answer]) {
     await expect(part).not.toContainText(/案子|主管|客戶/);
   }
   // 看沒填出生時間的阿姨：看得到的一行註明十二個時辰的比較；甲戌、乙亥都是財，這二十年合成一段
@@ -1121,7 +1177,7 @@ test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒�
   await expect(out.locator('h3')).toHaveText('對方是「帶資源和機會給你的人」');
   await expect(out.locator('.need-role-head .badge')).toHaveText('最需要');
   await expect(out.locator('.need-marks')).toHaveText('屬龍');
-  await expect(out).toContainText('幫得上：工作、錢');
+  await expect(out.locator('.need-helps')).toHaveText('幫得上：工作（牽線、介紹客戶）；錢（介紹生意、指點門路）');
   await expect(out).toContainText('多聯絡、多交流：機會和資源常從這種人手上來。');
   // 優點（#284，和每個人的卡片同一套）：八字、占星、生命靈數、瑪雅四家，兩家以上同斷才寫，標明哪幾家
   await expect(out).toContainText('優點「細膩敏感、直覺強」：察覺力強，別人沒說出口的對方感覺得到（八字、占星、瑪雅三家同斷）。');
@@ -1189,7 +1245,7 @@ test('每個人的卡片（#284）：他是你的哪一種人、優點（四家�
   await expect(aj.getByRole('heading', { name: '阿傑是「帶資源和機會給你的人」' })).toBeVisible();
   await expect(aj.locator('.need-role-head').first().locator('.badge')).toHaveText('最需要');
   await expect(aj.locator('.need-marks')).toHaveText('屬龍');
-  await expect(aj).toContainText('幫得上：工作、錢');
+  await expect(aj.locator('.need-helps')).toHaveText('幫得上：工作（牽線、介紹客戶）；錢（介紹生意、指點門路）');
   await expect(aj.locator('.pcard-sec').first().locator('.hint')).toHaveText('晚上 11 點以後出生的話，阿傑是「給你目標、管得住你的人」，說話方式也換一型：問到出生時間再查一次。');
   // 2. 優點：八字、占星、生命靈數、瑪雅四家，兩家以上同斷才寫，標明哪幾家　3. 怎麼跟他說話
   await expect(aj.locator('.pcard-sec').nth(1)).toHaveText('優點「細膩敏感、直覺強」：察覺力強，別人沒說出口的他感覺得到（八字、占星、瑪雅三家同斷）。');

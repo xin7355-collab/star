@@ -30,7 +30,7 @@ test('反過來：你的五行對他是哪一類、他多需要（照他的喜�
   const b = backOf(ME.p, xm.p, xm.ys);
   assert.deepEqual(b, { role: '印', level: 'need' });
   assert.deepEqual(backText(b, { name: '小美', other: '她' }), {
-    title: '你是小美的「照顧她、指點她的人」', badge: '最需要', tip: '小美最需要的就是這種人：她要拿主意時，多給她意見、替她撐腰。',
+    title: '你是小美的「照顧她、指點她的人」', badge: '最需要', tip: '小美最需要的就是這種人：她要拿主意時，多給她意見、陪她商量。',
   });
   assert.equal(backKey(b), '印|need');
   // 1985/1/9 戊土喜火、其次喜水：壬水是戊土的「財」、第二喜用 → 也需要
