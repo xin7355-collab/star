@@ -38,6 +38,7 @@ export const FEATURES = [
   { name: '我需要的人', where: '命盤', keys: ['需要的人', '需要哪些人', '五種人', '誰能幫我', '靠誰', '貴人是誰', '貴人生肖'], go: { tool: 'people' } },
   { name: '人生階段（哪個十年找誰）', where: '命盤・我需要的人', keys: ['人生階段', '哪個十年', '這十年', '下個十年'], go: { tool: 'people', focus: 'people-stages' } },
   { name: '卡關時先找誰', where: '命盤・我需要的人', keys: ['卡關', '找誰', '找誰幫忙', '求助', '找人商量'], go: { tool: 'people', focus: 'people-stuck' } },
+  { name: '弱點要誰補', where: '命盤・我需要的人', keys: ['弱點', '盲點', '缺點', '互補', '誰能補', '補我的弱點'], go: { tool: 'people', focus: 'people-weak' } },
   { name: '查剛認識的人', where: '命盤・我需要的人', keys: ['剛認識', '新認識', '新朋友', '臨時查', '查一個人', '對方生日', '他是哪一種人'], go: { tool: 'people', focus: 'people-quick' } },
   { name: '時辰不確定', where: '命盤', keys: ['不知道出生時間', '出生時間', '時辰對照', '不知道時辰'], go: { tool: 'hours' } },
   { name: '推測時辰', where: '命盤・時辰不確定', keys: ['推時辰', '時辰推測', '推測出生時間'], go: { tool: 'hours', focus: 'hours-guess' } },

@@ -6,10 +6,16 @@ import { roleOf } from '../js/core/master-texts.js';
 import {
   PEOPLE_ROLES, lifeOf, personOf, needLevels, byLevel, tianyiOf, matchPerson, lifeStages, stageText, stuckPick, domainsOf, roleCards,
   peopleMaster, needRoleOf, shareNote, roleWx, quickLook, quickText,
+  CONTROL, blindSpots, spotKey, blindKeys, weakText, whoFills, fillLines, weakDayun, blindWhy, blindNote,
 } from '../js/core/people-need.js';
-import { PEOPLE_DOMAINS, ROLE_NAME, LEVEL_TEXT, ENOUGH_PEOPLE, ROLE_GIVE, STAGE_TEXT, QUICK_TIP, say } from '../js/core/people-texts.js';
+import {
+  PEOPLE_DOMAINS, ROLE_NAME, LEVEL_TEXT, ENOUGH_PEOPLE, ROLE_GIVE, STAGE_TEXT, QUICK_TIP, ROLE_PEOPLE, say,
+  WEAK_MUCH, WEAK_LACK, WEAK_WANT, WEAK_NONE,
+} from '../js/core/people-texts.js';
+import { TAGS } from '../js/core/reading-texts.js';
+import { birthVariants, shareOf, shareWord } from '../js/core/birth-variants.js';
 import { jargonIn, voiceProblems } from '../scripts/copy-rules.mjs';
-import { lintMaster } from './helpers/copy-lint.js';
+import { lintMaster, sim } from './helpers/copy-lint.js';
 import { pickTop } from '../js/ui/master.js';
 
 const TODAY = { y: 2026, m: 12, d: 15 };
@@ -283,4 +289,168 @@ test('剛認識的人（#288）：只輸入生日，看對方是哪一種人；�
     assert.deepEqual(voiceProblems(tip), [], tip);
     assert.doesNotMatch(tip, /長輩|老師|晚輩|學生|客戶|主管/, tip);
   }
+});
+
+// ── 弱點要誰補（#285，規格第 4 次上線：「兩個盲點 → 互補個性 → 名單上誰是」）
+
+test('弱點要誰補：太多又是忌神的找剋它的那一類、喜用太少的找同一類；太多的排前面，最多兩個，沒有就照實說沒有', () => {
+  const { bazi, ys } = chart(XM);
+  // 王小明：比劫 2（癸 1、申藏壬和子藏癸各 0.5）最多、又是忌神 → 剋比劫的官殺來制；第一喜用火（財）只有午藏丁 0.5 → 找財
+  assert.deepEqual(blindSpots(bazi, ys), [{ kind: 'much', role: '比劫', count: 2, fix: '官殺', via: 'control' }, { kind: 'lack', role: '財', count: 0.5, fix: '財' }]);
+  // 只有太多：1975/1/4 08:00 財 2 最多又是忌神，喜用兩類都夠
+  const a = chart(at(1975, 1, 4, { h: 8, mi: 0 }));
+  assert.deepEqual(blindSpots(a.bazi, a.ys), [{ kind: 'much', role: '財', count: 2, fix: '比劫', via: 'control' }]);
+  // 兩個都是太少：少的先（印 0.5 比比劫 1 少）
+  const b = chart(at(1975, 1, 17, { h: 14, mi: 0 }));
+  assert.deepEqual(blindSpots(b.bazi, b.ys).map((x) => [x.kind, x.role, x.count]), [['lack', '印', 0.5], ['lack', '比劫', 1]]);
+  // 一樣少：最需要的先，不照五種人的固定順序（印排在食傷前面，但食傷是第一喜用）
+  const c = chart(at(1956, 11, 12));
+  assert.deepEqual(needLevels(c.bazi.dayMaster.wx, c.ys).食傷, 'need');
+  assert.deepEqual(blindSpots(c.bazi, c.ys).map((x) => [x.kind, x.role, x.count]), [['lack', '食傷', 1], ['lack', '印', 1]]);
+  // 太多和太少要找同一類：財 3 太多找比劫來制，比劫（第二喜用）一個都沒有也找比劫
+  const d = chart(at(1975, 2, 13, { h: 14, mi: 0 }));
+  assert.deepEqual(blindSpots(d.bazi, d.ys).map((x) => [x.kind, x.role, x.count, x.fix]), [['much', '財', 3, '比劫'], ['lack', '比劫', 0, '比劫']]);
+  // 沒有明顯的盲點：最多的比劫 2.5 是喜用，喜用兩類都有 1.5 以上
+  const e = chart(at(1975, 4, 9, { h: 14, mi: 0 }));
+  assert.deepEqual(blindSpots(e.bazi, e.ys), []);
+  assert.deepEqual(blindKeys([]), ['none']);
+  // 沒時辰只排三柱：1945/1/4 最多的比劫只有 1（和三類同分），不算太多（不會說「最多的是比劫（1）」）
+  const f = buildBazi(at(1945, 1, 4, null), { gender: null, today: TODAY });
+  assert.ok(blindSpots(f, yongShen(f)).every((x) => x.kind === 'lack'));
+});
+
+test('弱點要誰補：剋太多那一類的也是忌神時，改找最需要的那一類（適量就好的那一類永遠不會變成要找的人）', () => {
+  // 現在的喜用不會這樣排（身弱忌財官、身強忌印比、中和只忌一類），用假的喜用確認：取法改了也不會把適量就好的那一類推給使用者
+  const { bazi, ys } = chart(XM);
+  const fake = { ...ys, avoid: ['水', '土'] };
+  assert.equal(needLevels(bazi.dayMaster.wx, fake)[CONTROL.比劫], 'enough');
+  assert.deepEqual(blindSpots(bazi, fake)[0], { kind: 'much', role: '比劫', count: 2, fix: '財', via: 'need' });
+  assert.match(blindWhy(blindSpots(bazi, fake), bazi, fake), /剋比劫的官殺也是忌神，改找最需要的帶資源、帶機會的人那一類化開/);
+  // 掃 400 個生日：要找的那一類永遠不是適量就好；太多的那一類是忌神、太少的是喜用且不到 1.5；太多排前面、太少的照少到多
+  for (let y = 1940; y < 2020; y++) {
+    for (const [m, d, hh] of [[1, 9, 3], [3, 21, 9], [6, 2, 13], [8, 30, 17], [11, 17, 22]]) {
+      const x = chart(at(y, m, d, { h: hh, mi: 0 }), y % 2 ? '男' : '女');
+      const lv = needLevels(x.bazi.dayMaster.wx, x.ys);
+      const sp = blindSpots(x.bazi, x.ys);
+      const tag = `${y}/${m}/${d}`;
+      assert.ok(sp.length <= 2, tag);
+      for (const [i, s] of sp.entries()) {
+        assert.notEqual(lv[s.fix], 'enough', tag);
+        if (s.kind === 'much') assert.ok(i === 0 && lv[s.role] === 'enough' && s.count >= 1.5, tag);
+        else assert.ok(['need', 'also'].includes(lv[s.role]) && s.count < 1.5 && s.fix === s.role, tag);
+      }
+      const lacks = sp.filter((s) => s.kind === 'lack');
+      if (lacks.length === 2) assert.ok(lacks[0].count <= lacks[1].count, tag);
+    }
+  }
+});
+
+test('弱點要誰補的白話：先講長處再講盲點、要找的個性；看得到的字不用術語、不用猜測語，內文不只是唸標題', () => {
+  const { bazi, ys } = chart(XM);
+  const [much, lack] = blindSpots(bazi, ys);
+  assert.deepEqual(weakText(much), { claim: '什麼都想自己來，別人的話聽不進去', text: '主見強、衝勁足是長處；遇到事情卻習慣硬撐，旁人想幫也插不上手。', want: '有紀律、會督促你、敢對你說不的人' });
+  assert.deepEqual(weakText(lack, { pron: '她' }).want, '務實、算得清楚、講結果的人');
+  assert.equal(weakText({ kind: 'much', role: '官殺', fix: '食傷' }, { pron: '她' }).text, '責任心重、別人放心交給她是長處；要求一多就全部扛下，自己先累垮。');
+  // 每一則都檢查：五種人 × 太多／太少 × 三種代名詞
+  const all = [];
+  for (const P of ['你', '他', '她']) {
+    for (const r of PEOPLE_ROLES) {
+      for (const t of [WEAK_MUCH[r](P), WEAK_LACK[r](P)]) {
+        all.push(t.claim, t.text);
+        // 內文第一句不能只是把標題換句話說（文案稽核 A 類同一個門檻）
+        assert.ok(sim(t.claim, t.text.split(/[。；]/)[0]) < 0.6, `${r}：${t.text}`);
+      }
+      all.push(WEAK_WANT[r].who(P));
+      // 要找的個性對得到特質表（名單比對靠它）
+      for (const tag of WEAK_WANT[r].tags) assert.ok(TAGS[tag], `${r}：${tag}`);
+    }
+    all.push(WEAK_NONE(P === '你' ? '你' : '小明'));
+  }
+  for (const t of all) {
+    assert.deepEqual(jargonIn(t), [], t);
+    assert.deepEqual(voiceProblems(t), [], t);
+    assert.doesNotMatch(t, /undefined|null|NaN/, t);
+  }
+});
+
+test('名單上誰補得到：個性（兩家以上同斷的優點）和八字（對方是要找的那一類）兩行；兩行都符合的只放個性那行；一個都沒有就說去哪找', () => {
+  const { bazi, ys } = chart(XM);
+  const [much, lack] = blindSpots(bazi, ys);
+  const t = (tag) => ({ tag, label: TAGS[tag].label });
+  const people = [
+    { name: '小美', role: '食傷', top: [t('lead'), t('caring')] },
+    { name: '小陳', role: '食傷', top: [t('lead'), t('social')] },
+    { name: '阿傑', role: '財', top: [t('sensitive')] },
+    { name: '阿官', role: '官殺', top: [t('disciplined')] },
+    { name: '阿管', role: '官殺', top: [] },
+  ];
+  const f = whoFills(much, people);
+  assert.deepEqual(f, {
+    byTrait: [{ name: '小美', labels: ['有主見、能帶頭'], also: false }, { name: '小陳', labels: ['有主見、能帶頭'], also: false }, { name: '阿官', labels: ['自律負責、守規矩'], also: true }],
+    byRole: ['阿管'],
+  });
+  assert.deepEqual(fillLines(f, much), [
+    '個性補得到：小美（有主見、能帶頭）、小陳（有主見、能帶頭）、阿官（自律負責、守規矩；八字上也是）。',
+    '八字上是「給你目標、管得住你的人」：阿管。',
+  ]);
+  // 財：沒人有「有財運」「穩重踏實」，阿傑是財那一類 → 只有八字那一行
+  assert.deepEqual(fillLines(whoFills(lack, people), lack, { pron: '她' }), ['八字上是「帶資源和機會給她的人」：阿傑。']);
+  // 名單上一個都沒有：和五種人卡同一句「去哪找」（看六十歲以上的人用 old 那一句）
+  assert.deepEqual(fillLines(whoFills(lack, []), lack), [`名單上還沒有。${say(ROLE_PEOPLE.財.find, 'work', '你')}`]);
+  assert.deepEqual(fillLines(whoFills(lack, []), lack, { name: '媽媽', pron: '她', life: 'old' }), [`名單上還沒有。${say(ROLE_PEOPLE.財.find, 'old', '媽媽')}`]);
+});
+
+test('大運有沒有走到要找的那一類：這段、下一段、起運後第一段和第二段、都沒有；排不出大運或走完了不寫', () => {
+  const { bazi, ys } = chart(XM);
+  const lv = needLevels(bazi.dayMaster.wx, ys);
+  const st = lifeStages(bazi, lv, TODAY.y);
+  assert.equal(weakDayun('財', st), '這段大運 2018–2027（虛歲 29–38 歲）正好走到這一類，你自己也補得到一些；有對的人在旁邊，補得更快。');
+  assert.equal(weakDayun('官殺', st, { pron: '他' }), '下一段大運 2028–2047（虛歲 39–58 歲）走到這一類，那時他自己補得到一些；在那之前靠身邊的人補。');
+  assert.equal(weakDayun('印', st), '接下來兩段大運都沒走到這一類：要靠身邊的人補。');
+  assert.equal(weakDayun('財', null), null);
+  assert.equal(weakDayun('財', []), null);
+  // 還沒起運的小孩：第一段、第二段都講「起運後」
+  const kid = buildBazi(at(2025, 3, 1), { gender: '男', today: TODAY });
+  const ks = lifeStages(kid, needLevels(kid.dayMaster.wx, yongShen(kid)), TODAY.y);
+  assert.deepEqual(ks.map((x) => [x.when, x.role]), [['first', '印'], ['next', '官殺']]);
+  assert.equal(weakDayun('印', ks), '起運後的第一段大運 2033–2052（虛歲 9–28 歲）就走到這一類，那時你自己補得到一些；在那之前靠身邊的人補。');
+  assert.match(weakDayun('官殺', ks), /^起運後的第二段大運 2053–2072（虛歲 29–48 歲）走到這一類/);
+  // 走到最後一步大運：只剩一段
+  const old = buildBazi(at(1900, 6, 1), { gender: '男', today: TODAY });
+  const last = old.yun.list[old.yun.list.length - 1];
+  const one = lifeStages(old, needLevels(old.dayMaster.wx, yongShen(old)), last.startYear);
+  assert.equal(weakDayun(PEOPLE_ROLES.find((r) => r !== one[0].role), one), '這段大運沒走到這一類：要靠身邊的人補。');
+  for (const s of [weakDayun('財', st), weakDayun('印', ks)]) {
+    assert.deepEqual(jargonIn(s), [], s);
+    assert.deepEqual(voiceProblems(s), [], s);
+  }
+});
+
+test('沒填出生時間：每個盲點各比十二個時辰（整組比太嚴），看得到的一行講幾成的出生時間也有', () => {
+  // 阿姨 1979/6/2 沒填時間：三柱看印 3 太多（找財來制）、財只有 0.5；十二個時辰逐一排過，兩個盲點各自的比例
+  const raw = at(1979, 6, 2, null);
+  const b = buildBazi(raw, { gender: '女', today: TODAY });
+  const sp = blindSpots(b, yongShen(b));
+  assert.deepEqual(sp.map(spotKey), ['much印>財', 'lack財>財']);
+  const vs = birthVariants(raw, { gender: null, sect: 1, today: TODAY });
+  const share = shareOf(vs, (v) => blindKeys(blindSpots(v.bazi, yongShen(v.bazi))));
+  assert.deepEqual(sp.map((s) => shareWord(share.get(spotKey(s)))), ['六成多', '近四成']);
+  assert.equal(blindNote({ same: { word: '六成多' } }), '沒填出生時間：十二個時辰逐一排過，六成多的出生時間也有這個盲點。');
+  assert.equal(blindNote({ same: { all: true } }), '沒填出生時間：十二個時辰逐一排過，每個時辰都有這個盲點。');
+  assert.equal(blindNote({ same: { none: true } }), '沒填出生時間：上面照年、月、日三柱看；十二個時辰逐一排過，排上時辰都沒有這個盲點。補上出生時間才準。');
+  assert.equal(blindNote({ same: { word: '近四成' }, guess: true, window: true }), '時辰是推測的：記得的時段裡時辰逐一排過，近四成的出生時間也有這個盲點。');
+  assert.equal(blindNote({ same: { none: true }, guess: true }), '時辰是推測的：上面照推測的時辰看；十二個時辰逐一排過，排上時辰都沒有這個盲點。補上出生時間才準。');
+  // 畫面上沒有盲點：比的是「沒有明顯的盲點」
+  assert.equal(blindNote({ same: { all: true }, zero: true }), '沒填出生時間：十二個時辰逐一排過，每個時辰都沒有明顯的盲點。');
+  assert.equal(blindNote({ same: { none: true }, zero: true }), '沒填出生時間：上面照年、月、日三柱看；十二個時辰逐一排過，排上時辰都看得到盲點。補上出生時間才準。');
+});
+
+test('推算過程：盲點怎麼挑出來的（術語放這裡），太多、太少、沒有各一種寫法', () => {
+  const { bazi, ys } = chart(XM);
+  assert.equal(blindWhy(blindSpots(bazi, ys), bazi, ys), '弱點怎麼挑：十神最多是比劫（2），又是忌神，太多主朋友借錢、合夥糾紛、和人硬碰硬；剋比劫的是官殺，所以找主管、給目標的人那一類來制；'
+    + '第一喜用「火」是財，在命盤裡只有 0.5（不到 1.5），找帶資源、帶機會的人那一類補。天干算 1、地支藏的算 0.5，和八字卡同一個算法；盲點的白話、要找哪種個性是 App 整理的生活經驗對照。');
+  const d = chart(at(1975, 2, 13, { h: 14, mi: 0 }));
+  assert.match(blindWhy(blindSpots(d.bazi, d.ys), d.bazi, d.ys), /第二喜用「金」是比劫，在命盤裡沒有（不到 1\.5），找朋友、同儕那一類補。/);
+  const e = chart(at(1975, 4, 9, { h: 14, mi: 0 }));
+  assert.match(blindWhy([], e.bazi, e.ys, { name: '小明' }), /^弱點怎麼挑：十神最多的那一類不是忌神，喜用那兩類在命盤裡也都有 1\.5 以上，小明沒有特別明顯的盲點。/);
 });

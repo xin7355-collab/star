@@ -1,8 +1,9 @@
 // 命盤 → 我需要的人（2026-12-15 使用者：「我人生中需要哪些人？」，規格第 2 次上線）：
-// 老師總評（最需要、也需要、適量就好）→ 五種人各一段（名單上誰是）→ 人生階段（這十年、下個十年）→ 卡關時先找誰。
+// 老師總評（最需要、也需要、適量就好）→ 五種人各一段（名單上誰是）→ 剛認識的人 → 人生階段（這十年、下個十年）→ 弱點要誰補 → 卡關時先找誰。
 // 計算在 core/people-need.js；名單只用手機上存的生日比對，不送出任何東西。
 // 「適量就好」那一類只講類別、不列名字（使用者規格：不給名單上的人貼標籤，也不說「他不是你的貴人」）。
 // 剛認識的人（#288）：只輸入生日，看對方是哪一種人；不存名單，表單和結果只在畫面上。
+// 弱點要誰補（#285）：最明顯的兩個盲點 → 要找哪種個性（App 整理）→ 名單上誰是（第二輪逐人算優點，先出畫面）。
 
 import { h, fill } from '../ui/dom.js';
 import { cardHead } from '../ui/icons.js';
@@ -39,12 +40,15 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
 
   // 沒填出生時間（或時辰是推測的）：十二個時辰各排一次，最需要的那一類有幾成一樣，看得到的一行寫出來
   let notice = null;
+  let vs = null; // 各時辰的盤（弱點要誰補也拿來比）
+  const ysOf = new Map();
+  const ysAt = (v) => (ysOf.has(v) ? ysOf.get(v) : ysOf.set(v, B.yongShen(v.bazi)).get(v));
   if (BV) {
     try {
       const raw = { ...input, time: null };
       delete raw.timeGuess;
-      const vs = BV.birthVariants(raw, { gender: null, sect: opts.sect, today: opts.today, window: p.hourWindow || '' });
-      const share = BV.shareOf(vs, (v) => [N.needRoleOf(v.bazi, B.yongShen(v.bazi))]);
+      vs = BV.birthVariants(raw, { gender: null, sect: opts.sect, today: opts.today, window: p.hourWindow || '' });
+      const share = BV.shareOf(vs, (v) => [N.needRoleOf(v.bazi, ysAt(v))]);
       const x = share.get(m.need) || 0;
       const rest = [...share].filter(([r]) => r !== m.need).sort((a, b) => b[1] - a[1]).map(([role, w]) => ({ role, word: BV.shareWord(w) }));
       notice = h('p', { class: 'hint', id: 'people-share', text: N.shareNote({ need: m.need, same: { all: x >= 0.995, none: x === 0, word: BV.shareWord(x) }, others: rest, guess: !!input.timeGuess, window: !!vs.window, life }) });
@@ -133,6 +137,49 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
         h('div', { class: 'need-role-head' }, h('b', { text: stageLabel(st) }), h('span', { class: 'muted small', text: `${st.startYear}–${st.endYear}（虛歲 ${st.startAge}–${st.endAge} 歲）` })),
         h('p', { text: N.stageText(st, levels, { name: W, life: N.lifeOf(bazi, Math.max(year, st.startYear)) }) }))));
 
+  // ── 弱點要誰補（#285）：盲點 → 要找哪種個性 → 名單上誰是。名單要逐人算優點（四家，每人排一次星盤拿太陽星座），
+  // 放在五種人填完之後的第二輪，先出畫面
+  const spots = N.blindSpots(bazi, ys);
+  // 沒填出生時間：每個盲點各比一次十二個時辰（整組比太嚴，三成多的人才會一樣；逐個比才講得出哪個穩）
+  let spotShare = null;
+  let shareFail = false;
+  if (vs) {
+    try {
+      spotShare = BV.shareOf(vs, (v) => N.blindKeys(N.blindSpots(v.bazi, ysAt(v))));
+    } catch {
+      shareFail = true;
+    }
+  } else if (BV) shareFail = true; // 十二個時辰在上面就沒排出來：這張卡也講清楚，不是安靜少一行註明
+  const spotNote = (key, zero = false) => {
+    if (!spotShare) return null;
+    const x = spotShare.get(key) || 0;
+    return h('p', { class: 'hint', text: N.blindNote({ same: { all: x >= 0.995, none: x === 0, word: BV.shareWord(x) }, guess: !!input.timeGuess, window: !!vs.window, zero }) });
+  };
+  const weakSlots = [];
+  const weakFoot = h('div', { class: 'need-foot' });
+  const weakCard = h('section', { class: 'card', id: 'people-weak' },
+    cardHead(h, 'shield', '弱點要誰補', `${W}最明顯的盲點，找哪種個性的人補`),
+    !spots.length ? [h('p', { text: T.WEAK_NONE(W) }), spotNote('none', true)]
+      : spots.map((s, i) => {
+        const t = N.weakText(s, { pron: P });
+        // 兩個盲點要找的是同一類：「要找」、名單、大運只寫一次，第二個接一句同一種人一起補
+        const same = i > 0 && spots[0].fix === s.fix;
+        const slot = same ? null : h('div', { class: 'need-names' }, h('p', { class: 'muted small', text: '名單比對中…' }));
+        if (slot) weakSlots.push({ spot: s, slot });
+        const dy = same ? null : N.weakDayun(s.fix, stages, { pron: P });
+        return h('div', { class: 'need-weak' },
+          h('h3', { text: t.claim }),
+          h('p', { text: t.text }),
+          h('p', {}, h('b', { text: '要找：' }), same ? `一樣是${t.want}：找對一個人，兩個盲點一起補。` : `${t.want}。`),
+          slot,
+          dy ? h('p', { class: 'small', text: dy }) : null,
+          spotNote(N.spotKey(s)));
+      }),
+    shareFail ? h('p', { class: 'warn', text: '各時辰的比較這次沒算出來；上面的盲點照常看，重新整理再試一次。' }) : null,
+    weakFoot,
+    // 沒有盲點時不放：那時畫面上沒有「個性補得到」「八字上」，說明對不到東西
+    spots.length ? h('p', { class: 'muted small', text: '盲點的白話、要找哪種個性是 App 整理的生活經驗對照，不是古書原文。「個性補得到」看對方兩家以上同斷的優點（和每個人的卡片同一套）；「八字上」看對方出生那天的天干。' }) : null);
+
   // ── 卡關時先找誰：選一件事，答案和名單上的人一起出來
   let domain = load('peopleStuck', 'work');
   if (!T.PEOPLE_DOMAINS.some((d) => d.id === domain)) domain = 'work';
@@ -172,6 +219,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
         h('td', { text: `${T.LEVEL_TEXT[levels[role]]}（${reasonOf(role)}）` }))))),
     stages && stages.length ? h('p', { class: 'small', text: `大運：${stages.map((st) => `${st.parts.map((x) => `${x.ganzhi}（天干${x.shishen}）`).join('、')} → ${T.ROLE_PEOPLE[st.role].who}`).join('；')}。` }) : null,
     h('p', { class: 'small', text: `天乙貴人：日干${me.dayGan}、年干${me.yearGan}查表，貴人在${tianyi.zhis.join('、')}（屬${tianyi.animals.join('、')}）。` }),
+    h('p', { class: 'small', text: N.blindWhy(spots, bazi, ys, { name: W }) }),
     h('p', { class: 'muted small', text: '名單比對：對方的日主五行對你是哪一類；生肖六合、半合、拱合用民俗的農曆生肖。沒填出生時間的人照出生那天排，晚上 11 點以後出生的人，是哪一類要看出生時間。' })));
 
   // ── 名單比對：畫面出來之後才開始，一次 5 個人；換工具、換人（卡片不在畫面上了）就停
@@ -180,6 +228,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     const byRole = Object.fromEntries(N.PEOPLE_ROLES.map((r) => [r, []]));
     const tyNames = [];
     const skipped = [];
+    const valid = []; // 第二輪（弱點要誰補）逐人算優點用
     for (let i = 0; i < others.length; i++) {
       if (i && i % BATCH === 0) await yieldFrame();
       if (!rolesCard.isConnected) return;
@@ -193,6 +242,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
       }
       const r = N.matchPerson(me, N.personOf(b), levels, tianyi);
       byRole[r.role].push({ name: x.name, r });
+      valid.push({ x, inp, gan: b.pillars[2].gan, role: r.role });
       if (r.tianyi) tyNames.push(x.name);
     }
     matched = { byRole };
@@ -212,8 +262,36 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
       ] : null,
       skipped.length ? h('p', { class: 'muted small', text: `沒有列入：${skipped.join('、')}（生日資料不完整，到「我的」補上）。` }) : null);
     paintStuck();
+    await fillWeak(valid);
+  }
+
+  // ── 第二輪：名單上每個人的優點（四家兩家以上同斷，和每個人的卡片同一份），每算一個人讓出一次主執行緒
+  async function fillWeak(valid) {
+    if (!weakSlots.length) return;
+    const people = [];
+    const failed = [];
+    let noTime = 0;
+    for (const { x, inp, gan, role } of valid) {
+      await yieldFrame();
+      if (!weakCard.isConnected) return;
+      if (!inp.time || inp.timeGuess) noTime += 1;
+      try {
+        const st = N.strengthsOf({ gan, natal: ctx.natalOf(x), date: inp.date, mayaCount: settings.mayaCount, bloodType: x.bloodType, quiz: x.quiz || null });
+        people.push({ name: x.name, role, top: st.top });
+      } catch {
+        // 優點沒算出來的人還是看八字那一行，名字列在下面，不默默少一個人
+        failed.push(x.name);
+        people.push({ name: x.name, role, top: [] });
+      }
+    }
+    for (const { spot, slot } of weakSlots) {
+      fill(slot, N.fillLines(N.whoFills(spot, people), spot, { name: W, pron: P, life }).map((t) => h('p', { class: 'small', text: t })));
+    }
+    fill(weakFoot,
+      noTime ? h('p', { class: 'muted small', text: `名單上有 ${noTime} 個人沒填出生時間，照出生那天算；晚上 11 點以後出生、或生在換星座那天的人，個性和八字的歸類會不會換，打開那個人的卡片就看得到。` }) : null,
+      failed.length ? h('p', { class: 'warn', text: `${failed.join('、')}的優點這次沒算出來，只看八字那一行；重新整理再試一次。` }) : null);
   }
   matchList();
 
-  return [master, rolesCard, quickCard, stagesCard, stuckCard, processCard];
+  return [master, rolesCard, quickCard, stagesCard, weakCard, stuckCard, processCard];
 }

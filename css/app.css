@@ -973,6 +973,11 @@ ol.plan li { padding: 5px 0; animation: rise 0.45s var(--ease-out) both; animati
 .need-stage { padding: 8px 0; }
 .need-stage p, .need-answer p { margin: 4px 0 0; }
 .need-answer { margin-top: 8px; }
+/* 弱點要誰補（#285）：每個盲點一段，標題是盲點本身；兩段之間畫一條線 */
+.need-weak { padding: 8px 0; }
+.need-weak + .need-weak { border-top: 1px solid var(--divider); }
+.need-weak h3 { margin: 0; font-size: 16px; }
+.need-weak p { margin: 4px 0 0; }
 /* 剛認識的人（#288）：結果接在表單下面，畫一條線隔開；生肖和好記號排一行 */
 .need-quick-out:not(:empty) { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--divider); }
 .need-quick-out p { margin: 4px 0 0; }

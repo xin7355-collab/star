@@ -8,6 +8,8 @@
 //   和貴人專題同一張表）、生肖六合／半合／拱合。不給人貼負面標籤：適量就好的那幾類只講類別、不列名字（使用者 12/15 規格）。
 // ・人生階段看大運天干的十神（和八字卡「接下來十年的主題」同一個取法），大運歲數照傳統標虛歲。
 // ・五種人對生活領域、卡關先找誰是 App 整理的對照（PEOPLE_DOMAINS），畫面要標明；老師卡只講命理依據。
+// ・弱點要誰補（#285）：命盤裡太多（又是忌神）、太少（又是喜用）的那一類就是盲點；盲點的白話、要找哪種個性是 App 整理，
+//   名單上誰補得到看對方的優點（strengthsOf，四家兩家以上同斷）和對方是哪一類（matchPerson）。
 
 import { roleOf, ROLE_TOO_MUCH } from './master-texts.js';
 import { TIANYI, GAN_WX, branchRelations } from './bazi.js';
@@ -20,7 +22,10 @@ import { SIGNS, mainSunSign } from './zodiac.js';
 import { lifePath } from './numerology.js';
 import { mayaKin } from './maya-kin.js';
 import { BLOOD } from './blood.js';
-import { ROLE_PEOPLE, ROLE_NAME, ROLE_BRIEF, ROLE_GIVE, ENOUGH_PEOPLE, NEED_CLOSING, PEOPLE_DOMAINS, STAGE_TEXT, QUICK_TIP, LEVEL_TEXT, GAN_CARD, say, lifeAt } from './people-texts.js';
+import {
+  ROLE_PEOPLE, ROLE_NAME, ROLE_BRIEF, ROLE_GIVE, ENOUGH_PEOPLE, NEED_CLOSING, PEOPLE_DOMAINS, STAGE_TEXT, QUICK_TIP, LEVEL_TEXT, GAN_CARD, say, lifeAt,
+  WEAK_MUCH, WEAK_LACK, WEAK_WANT, WEAK_DAYUN,
+} from './people-texts.js';
 
 /** 五種人的固定順序（重要度一樣時照這個排） */
 export const PEOPLE_ROLES = ['印', '比劫', '食傷', '財', '官殺'];
@@ -169,7 +174,8 @@ function strengthWhy({ top, said, vetoed }) {
  *   lateGan：沒填出生時間時，晚上 11 點以後出生會換成的天干（quickLook 的 lateGan）；natal：拿太陽星座，換星座那天另一個也算一次；
  *   quiz：這個人做過興趣與性格測驗的話，測驗說不像的不算（和綜合解讀一樣）
  * @param {{other?:string}} o other：對方的代名詞
- * @returns {{lines:string[], late:string[]|null, cusp:string|null, why:string}}
+ * @returns {{lines:string[], top:{tag:string,label:string}[], late:string[]|null, cusp:string|null, why:string}}
+ *   top：兩家以上同斷的長處（最多兩項，弱點要誰補拿來比對個性）；
  *   late：晚上 11 點以後出生時優點換成哪幾項（沒換是 null，quickText 寫進那一句）；cusp：換星座那天、優點會換時的註明
  */
 export function strengthsOf({ gan, lateGan = null, natal = null, date, mayaCount = 'dreamspell', bloodType = '', quiz = null }, { other = '他' } = {}) {
@@ -186,6 +192,8 @@ export function strengthsOf({ gan, lateGan = null, natal = null, date, mayaCount
   if (main.clash) lines.push(main.clash);
   return {
     lines,
+    // 弱點要誰補拿來比對個性：和畫面上的優點同一份（tag 對 WEAK_WANT 的 tags）
+    top: main.top.map((e) => ({ tag: e.tag, label: e.label })),
     late: late && !sameTop(late, main) ? late.top.map((e) => e.label) : null,
     cusp: cusp && !sameTop(cusp, main) ? `換星座那天出生：${alt.when}出生的話是${SIGNS[alt.sign].name}，優點${goodChange(cusp.top.map((e) => e.label))}：問到出生時間再查一次。` : null,
     why: strengthWhy(main),
@@ -367,4 +375,130 @@ export function shareNote({ need, same, others = [], guess = false, window = fal
   if (same.none) return `${head}上面照${guess ? '推測的時辰' : '年、月、日三柱'}看；${scan}，最需要的換成${list}。補上出生時間才準。`;
   if (same.all || !others.length) return `${head}${scan}，最需要的都是${ROLE_BRIEF[need][life]}。`;
   return `${head}${scan}，${same.word}的出生時間最需要的也是${ROLE_BRIEF[need][life]}；其他時辰換成${list}。`;
+}
+
+// ── 弱點要誰補（#285，規格第 4 次上線：「兩個盲點 → 互補個性 → 名單上誰是」）
+
+/** 剋這一類的是哪一類：官殺剋比劫、財剋印、印剋食傷、比劫剋財、食傷剋官殺（太多的那一類，傳統上用剋它的來制） */
+export const CONTROL = { 比劫: '官殺', 印: '財', 食傷: '印', 財: '比劫', 官殺: '食傷' };
+// 和老師總評「這種人不會自己上門」同一個門檻（few）：天干算 1、地支藏的算 0.5，不到 1.5 就是少
+const FEW = 1.5;
+
+/**
+ * 盲點，最多兩個（太多的排前面）：
+ * 1. 太多：十神最多的那一類（和八字卡、老師總評同一套 dominantShishen）又是忌神 → 找剋它的那一類來制。
+ *    最多的也不到 1.5（沒時辰只排三柱，各類都只有一點點）不算太多。剋它的那一類也是忌神時改找最需要的那一類：
+ *    現在的喜用（身弱忌財官、身強忌印比、中和只忌一類）不會走到這一步，留著是怕喜用的取法改了，把適量就好的那一類推給使用者。
+ * 2. 太少：喜用那兩類在命盤裡不到 1.5 → 找同一類補。少的先、一樣少時最需要的先。
+ * 適量就好的那一類永遠不會變成要找的人（規格：只講類別、不給名單上的人貼標籤）。沒有就回傳空陣列，畫面照實說沒有明顯的盲點。
+ * @returns {{kind:'much'|'lack', role:string, count:number, fix:string, via?:'control'|'need'}[]}
+ */
+export function blindSpots(bazi, ys) {
+  const dm = bazi.dayMaster.wx;
+  const levels = needLevels(dm, ys);
+  const dom = dominantShishen(bazi);
+  const g = dom.score;
+  const out = [];
+  if (levels[dom.group] === 'enough' && dom.value >= FEW) {
+    const ctl = CONTROL[dom.group];
+    const via = levels[ctl] === 'enough' ? 'need' : 'control';
+    out.push({ kind: 'much', role: dom.group, count: dom.value, fix: via === 'need' ? roleOf(dm, ys.primary) : ctl, via });
+  }
+  const lacks = PEOPLE_ROLES.filter((r) => (levels[r] === 'need' || levels[r] === 'also') && g[r] < FEW)
+    .sort((a, b) => g[a] - g[b] || RANK[levels[a]] - RANK[levels[b]]);
+  for (const r of lacks) out.push({ kind: 'lack', role: r, count: g[r], fix: r });
+  return out.slice(0, 2);
+}
+
+/**
+ * 沒填出生時間時，十二個時辰各排一張，逐個盲點比有沒有（盲點和要找的人都一樣才算有）。不整組比：
+ * 整組一樣的中位數只有三成多，逐個比是六成多（12/15 用 600 個隨機生日試算），講「這個盲點幾成的出生時間也有」才有用
+ */
+export const spotKey = (s) => `${s.kind}${s.role}>${s.fix}`;
+/** 一張盤的盲點代碼（給 birth-variants 的 shareOf）；沒有盲點的盤是 none */
+export const blindKeys = (spots) => (spots.length ? spots.map(spotKey) : ['none']);
+
+/** 盲點的白話（App 整理）：claim 放標題、text 先講好的那面再講盲點、want 是要找的個性 */
+export function weakText(spot, { pron = '你' } = {}) {
+  const t = say(spot.kind === 'much' ? WEAK_MUCH : WEAK_LACK, spot.role, pron);
+  return { claim: t.claim, text: t.text, want: WEAK_WANT[spot.fix].who(pron) };
+}
+
+/**
+ * 名單上誰補得到這個盲點，兩條路：個性（對方兩家以上同斷的優點有要找的那幾項，和每個人的卡片同一份優點）、
+ * 八字（對方是要找的那一類，和五種人同一套 matchPerson）。兩條都符合的人只放個性那一行、標「八字上也是」，
+ * 同一個名字不在兩行各出現一次。
+ * @param {{name:string, role:string, top:{tag:string,label:string}[]}[]} people
+ */
+export function whoFills(spot, people) {
+  const want = WEAK_WANT[spot.fix].tags;
+  const byTrait = [];
+  const byRole = [];
+  for (const x of people) {
+    const hit = x.top.filter((e) => want.includes(e.tag)).map((e) => e.label);
+    if (hit.length) byTrait.push({ name: x.name, labels: hit, also: x.role === spot.fix });
+    else if (x.role === spot.fix) byRole.push(x.name);
+  }
+  return { byTrait, byRole };
+}
+
+/**
+ * 名單那幾行的白話。名單上一個都沒有時，給去哪裡找（和五種人卡同一句 find）。
+ * @param {{name?:string, pron?:string, life?:'work'|'old'}} o name：稱呼（看自己是「你」）；pron：代名詞
+ */
+export function fillLines(f, spot, { name = '你', pron = '你', life = 'work' } = {}) {
+  const lines = [];
+  if (f.byTrait.length) lines.push(`個性補得到：${f.byTrait.map((x) => `${x.name}（${x.labels.join('、')}${x.also ? '；八字上也是' : ''}）`).join('、')}。`);
+  if (f.byRole.length) lines.push(`八字上是「${say(ROLE_NAME, spot.fix, pron)}」：${f.byRole.join('、')}。`);
+  if (!lines.length) lines.push(`名單上還沒有。${say(ROLE_PEOPLE[spot.fix].find, life, name)}`);
+  return lines;
+}
+
+/**
+ * 大運有沒有走到要找的那一類（人生階段同一份 lifeStages：最多兩段）。沒選性別排不出大運（null）、
+ * 大運走完了（空陣列）就不寫這一句。
+ */
+export function weakDayun(fix, stages, { pron = '你' } = {}) {
+  if (!stages || !stages.length) return null;
+  const st = stages.find((x) => x.role === fix);
+  if (!st) return WEAK_DAYUN.none(stages.length);
+  const range = `${st.startYear}–${st.endYear}（虛歲 ${st.startAge}–${st.endAge} 歲）`;
+  const when = st.when === 'next' && stages[0].when === 'first' ? 'second' : st.when;
+  return say(WEAK_DAYUN, when, pron, range);
+}
+
+/**
+ * 推算過程：盲點怎麼挑出來的（術語放這裡，看得到的字都講白話）。
+ * @param {{name?:string}} o name：稱呼
+ */
+export function blindWhy(spots, bazi, ys, { name = '你' } = {}) {
+  const dm = bazi.dayMaster.wx;
+  const levels = needLevels(dm, ys);
+  const who = (r) => `${ROLE_PEOPLE[r].who}那一類`;
+  const tail = '天干算 1、地支藏的算 0.5，和八字卡同一個算法；盲點的白話、要找哪種個性是 App 整理的生活經驗對照。';
+  if (!spots.length) return `弱點怎麼挑：十神最多的那一類不是忌神，喜用那兩類在命盤裡也都有 1.5 以上，${name}沒有特別明顯的盲點。${tail}`;
+  const parts = spots.map((s) => {
+    if (s.kind === 'much') {
+      const head = `十神最多是${s.role}（${s.count}），又是忌神，太多主${ROLE_TOO_MUCH[s.role]}`;
+      return s.via === 'control' ? `${head}；剋${s.role}的是${s.fix}，所以找${who(s.fix)}來制`
+        : `${head}；剋${s.role}的${CONTROL[s.role]}也是忌神，改找最需要的${who(s.fix)}化開`;
+    }
+    const wx = roleWx(dm, s.role);
+    return `${levels[s.role] === 'need' ? '第一' : '第二'}喜用「${wx}」是${s.role}，在命盤裡${s.count ? `只有 ${s.count}` : '沒有'}（不到 1.5），找${who(s.fix)}補`;
+  });
+  return `弱點怎麼挑：${parts.join('；')}。${tail}`;
+}
+
+/**
+ * 沒填出生時間（或時辰是推測的）時，這個盲點穩不穩：每個盲點底下一行註明（使用者 12/15 規格「會因時辰改變的地方要註明」）。
+ * 寫法和 shareNote 同一套；same.none：沒有一個時辰排出這個盲點（畫面照三柱看，四柱全部換掉也是有的）；
+ * zero：畫面上沒有盲點，比的是「沒有明顯的盲點」這個結果
+ */
+export function blindNote({ same, guess = false, window = false, zero = false }) {
+  const head = `${guess ? '時辰是推測的' : '沒填出生時間'}：`;
+  const scan = `${window ? '記得的時段裡' : '十二個'}時辰逐一排過`;
+  const it = zero ? '沒有明顯的盲點' : '有這個盲點';
+  if (same.none) return `${head}上面照${guess ? '推測的時辰' : '年、月、日三柱'}看；${scan}，${zero ? '排上時辰都看得到盲點' : '排上時辰都沒有這個盲點'}。補上出生時間才準。`;
+  if (same.all) return `${head}${scan}，每個時辰都${it}。`;
+  return `${head}${scan}，${same.word}的出生時間也${it}。`;
 }

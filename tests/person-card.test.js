@@ -197,6 +197,9 @@ test('優點（規格：「兩家以上一致的長處」）：八字、占星�
 
   // 兩項都過門檻：照家數排，一樣多照固定順序；小陳 1995/10/10 甲木、天秤座、生命靈數 8、瑪雅磁性白狗
   const chen = { gan: '甲', natal: SUN(6), date: { y: 1995, m: 10, d: 10 } };
+  // 弱點要誰補拿 top 比對個性：和畫面上的優點同一份、同一個順序
+  assert.deepEqual(a.top, [{ tag: 'sensitive', label: '細膩敏感、直覺強' }]);
+  assert.deepEqual(strengthsOf(chen).top.map((e) => e.tag), ['lead', 'social']);
   assert.deepEqual(strengthsOf(chen, { other: '她' }).lines, [
     '「有主見、能帶頭」：能拍板、敢扛責任，事情亂的時候大家會看她（八字、生命靈數兩家同斷）。',
     '「人緣好、善交際」：人緣好，資訊和機會常常從人來（占星、瑪雅兩家同斷）。',
