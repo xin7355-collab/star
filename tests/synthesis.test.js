@@ -381,3 +381,114 @@ test('老師叮嚀講了換運那一年，三行結論的「怎麼做」就不�
   assert.match(yp2.so, /2028 年（38 歲）前先存糧、打底/);
   assert.deepEqual(lintMaster(mixed, { birthYear: 1990, year: 2026 }), []);
 });
+
+// ── 看未滿 18 歲的孩子（2026-12-16 用虛構的六歲小孩重現：斷語「宜做跟人打交道的工作」、三行結論「專一是功課；
+// 兩個人合不合，用「占卜 → 配對」一起看」「多花時間陪家人，長輩的健康和需要多留意」、要注意「買房、裝修、搬家多比較、多看合約」）
+const KID_ADULT = /工作挑|升遷|加薪|主管|辭呈|新專案|買房|裝修|合約|聚會|投資|停損|閒錢|理財計畫|長期理財|創業|換跑道|置產|緊急預備金|存糧|長輩的健康|配對|專一|挑對象|有伴|異性互動|多聽孩子|孩子（|晚輩|真實薪資|準備度|作保|擔保|分帳|宜進修|考證照|結婚|同居|用在工作上/;
+/**
+ * 不打開「為什麼」就看得到的字：斷語、叮嚀、每一點的結論和怎麼做、要注意的地方、加分、圖卡。
+ * 「將來適合的工作方向：…自由業或創業」是將來的行業，不算大人話（標了將來）
+ */
+const shown = (m) => [m.verdict, m.closing, ...m.points.flatMap((p) => [/^將來適合的工作方向：/.test(p.claim) ? '' : p.claim, p.so, p.sumSo]), ...m.remedies.flatMap((r) => [r.title, ...r.steps]), ...m.boosts, ...m.posterLines, ...m.why.map((w) => w.text)].filter(Boolean);
+/** 判斷（不含講法）：核心特質、今年好壞與點名的事、每一點的好壞、要注意幾件、說法不一致幾條 */
+const judgment = (m) => ({ core: m.core, badge: m.badge.cls, year: m.year, tones: m.points.map((p) => p.tone), top: pickTop(m.points).length, remedies: m.remedies.length, boosts: m.boosts.length, conflicts: m.conflicts.length, singles: m.singles.length });
+
+test('看孩子（未滿 18 歲）：判斷照舊，看得到的字不講工作、投資、買房、長輩、配對；工作講將來，財運感情標明長大後（2026-12-16）', () => {
+  const T = { y: 2026, m: 12, d: 16 };
+  // 固定種子的虛構生日：2009–2020 年生（今年 6–17 歲），男女、有沒有出生時間都有
+  let seed = 20261216;
+  const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  let kids = 0;
+  const themes = new Set();
+  for (let i = 0; i < 28; i += 1) {
+    const y = 2009 + rnd(12);
+    const I = { date: { y, m: 1 + rnd(12), d: 1 + rnd(28) }, time: i % 4 === 3 ? null : { h: rnd(24), mi: rnd(60) }, tz: 'Asia/Taipei', place: null, fold: null };
+    const g = i % 2 ? '女' : '男';
+    const r = buildReading({ natal: buildNatal(I), bazi: buildBazi(I, { gender: g, today: T }), ziwei: I.time ? buildZiwei(I, { gender: g, at: T }) : null, birth: I.date, maya: computeMaya(I.date), today: T, gender: g, bloodType: i % 3 ? 'A' : '' });
+    for (const quiz of [null, quizOf({ C: 80, A: 70 }, { A: 75, S: 65 })]) {
+      const m = synthesize(r, { name: '小寶', year: 2026, quiz, birthYear: y });
+      const grown = synthesize(r, { name: '小寶', year: 2026, quiz, birthYear: null });
+      const label = `${y}-${I.date.m}-${I.date.d}${I.time ? '' : '（沒有時間）'}${quiz ? '（有測驗）' : ''}`;
+      assert.equal(m.young, true, label);
+      assert.equal(grown.young, false, label);
+      // 只換講法：判斷和大人版（同一張盤不給出生年）一模一樣
+      assert.deepEqual(judgment(m), judgment(grown), label);
+      for (const t of shown(m)) assert.doesNotMatch(t, KID_ADULT, `${label}：${t}`);
+      if (/宜做/.test(m.verdict)) { assert.match(m.verdict, /將來宜做/, label); kids += 1; }
+      for (const p of m.points) {
+        if (/財運：/.test(p.claim)) assert.match(p.claim, /^長大後的財運：/, label);
+        if (/感情[：裡]/.test(p.claim)) assert.match(p.claim, /^長大後的感情：/, label);
+        if (/工作方向/.test(p.claim)) assert.match(p.claim, /^將來/, label);
+      }
+      m.year.hotBad.concat(m.year.hotGood).forEach((t) => themes.add(t));
+      assert.deepEqual(lintMaster(m, { birthYear: y, year: 2026 }), [], label);
+    }
+  }
+  // 抽樣要真的走到「宜做…的工作」和今年點名的事，不然上面的檢查等於沒測
+  assert.ok(kids >= 20, `斷語有工作方向的只有 ${kids} 份`);
+  assert.ok(themes.size >= 4, `今年點名的事只有 ${[...themes].join('、')}`);
+});
+
+test('看孩子：主題換成孩子的叫法（工作是課業），今年那一點、要注意、圖卡、叮嚀一起換；滿 18 歲照大人版', () => {
+  const said = [
+    { system: '占星', source: '占星：太陽金牛座', tags: ['steady', 'wealth'] },
+    { system: '八字', source: '八字：日主己土', tags: ['steady', 'wealth'] },
+  ];
+  const year = [
+    { system: '八字', tone: 'bad', good: [], bad: ['工作', '錢'], focus: [], reasons: { 工作: '七殺年', 錢: '劫財年' } },
+    { system: '紫微', tone: 'bad', good: [], bad: ['工作', '錢'], focus: [], reasons: { 工作: '流年化忌在官祿', 錢: '流年化忌在財帛' } },
+  ];
+  const sig = { year, wealth: [{ system: '八字', kind: 'pian', source: '偏財透出' }, { system: '紫微', kind: 'pian', source: '財帛宮武曲' }], decade: [{ system: '八字', tone: 'good', source: '大運甲子（2023–2032）' }, { system: '紫微', tone: 'good', source: '兄弟大限（6–15 歲）' }] };
+  const kid = synthesize(fake(said, sig), { name: '小寶', year: 2026, birthYear: 2020 });
+  const yp = kid.points.find((p) => /^2026 年/.test(p.claim));
+  assert.equal(yp.claim, '2026 年（6 歲）整體要穩著走，最該花心思的是「課業」');
+  assert.equal(yp.so, '功課、考卷多檢查一次；和老師約定的事記在聯絡簿。');
+  assert.match(yp.because, /「課業」：八字（七殺年）、紫微（流年化忌在官祿）都點名要小心；「財物」：/);
+  assert.equal(kid.closing, '功課多檢查一次：其他照步調走，守住就是贏。');
+  assert.ok(kid.remedies.some((r) => r.title === '2026 年（6 歲）要小心：課業'));
+  assert.match(kid.posterLines[2], /最該花心思的是「課業」/);
+  assert.match(kid.verdict, /，將來宜做能長期累積，或跟錢、經營有關的工作。$/);
+  const wp = kid.points.find((p) => /財運：/.test(p.claim));
+  assert.equal(wp.claim, '長大後的財運：偏財有緣');
+  assert.match(wp.so, /^現在先從零用錢學存錢/);
+  assert.ok(kid.points.some((p) => p.so === '想學的才藝、想挑戰的比賽，排在這十年做。'));
+  // 盲點的做法：大人版講理財規則、賺錢的方式，孩子講零用錢和分享
+  assert.ok(kid.remedies.some((r) => r.title === '盲點：太在意得失，吃虧、輸了會很難過' && /零用錢/.test(r.steps[0])));
+  assert.deepEqual(lintMaster(kid, { birthYear: 2020, year: 2026 }), []);
+  // 2008 年生今年 18 歲：大人版（判斷相同、講法照舊）
+  const adult = synthesize(fake(said, sig), { name: '阿明', year: 2026, birthYear: 2008 });
+  assert.equal(adult.young, false);
+  assert.match(adult.points.find((p) => /^2026 年/.test(p.claim)).claim, /最該花心思的是「工作」$/);
+  assert.match(adult.verdict, /，宜做能長期累積/);
+  assert.ok(adult.points.some((p) => p.so === '大事（創業、換跑道、置產）排在這十年做。'));
+  // 2009 年生今年 17 歲：孩子版
+  assert.equal(synthesize(fake(said, sig), { name: '小安', year: 2026, birthYear: 2009 }).young, true);
+  // 沒給今年：不猜年紀，照大人版
+  assert.equal(synthesize(fake(said, sig), { name: '小寶', birthYear: 2020 }).young, false);
+  // 叮嚀：下一步大運轉辛苦時，孩子不講「存糧」
+  assert.equal(synthClosing({ overall: 'calm', nextYun: { next: { tone: 'bad', startYear: 2028 } }, birthYear: 2020, kid: true }), '趁現在把基本功打穩：2028 年（8 歲）起要開始守。');
+  assert.equal(synthClosing({ overall: 'bad', hotBad: [{ theme: '子女' }], birthYear: 2020, kid: true }), '對弟妹多包容：其他照步調走，守住就是贏。');
+});
+
+test('看別人：「說法不一致」不叫你用自己的經驗判斷對方，做法也不把對方寫成「你」（2026-12-16）', () => {
+  const said = [
+    { system: '占星', source: '占星：太陽金牛座', tags: ['steady'] },
+    { system: '八字', source: '八字：日主己土', tags: ['steady'] },
+    { system: '紫微', source: '紫微：命宮破軍', tags: ['adventurous'] },
+    { system: '生命靈數', source: '生命靈數 5', tags: ['adventurous'] },
+  ];
+  const mom = synthesize(fake(said), { name: '媽媽', year: 2026 });
+  assert.ok(mom.conflicts.some((t) => /哪一邊比較像媽媽，以平常相處看到的為準。$/.test(t)), mom.conflicts.join('\n'));
+  const me = synthesize(fake(said), { name: '你', year: 2026 });
+  assert.ok(me.conflicts.some((t) => /哪一邊比較像你，以你自己的經驗為準。$/.test(t)));
+  // 測驗說不像（對方的測驗）：命盤說媽媽…，以平常相處看到的為準
+  const vetoed = synthesize(fake(said), { name: '媽媽', year: 2026, quiz: quizOf({ C: 85, S: 80, O: 30, E: 30 }) });
+  assert.ok(vetoed.conflicts.some((t) => /^命盤說媽媽「愛冒險、求變化」（紫微、生命靈數），測驗不像.+以平常相處看到的為準，不用硬套。$/.test(t)), vetoed.conflicts.join('\n'));
+  // 真的盤看媽媽：看得到和收起來的字都沒有把媽媽寫成「你」（「」裡的對話除外）
+  const r = full();
+  for (const quiz of [null, quizOf({ C: 85, A: 70, O: 25 }, { I: 20, S: 65 })]) {
+    const m = synthesize(r, { name: '媽媽', year: 2026, quiz, birthYear: 1990 });
+    const all = texts(m).join('｜').replace(/「[^」]*」/g, '');
+    assert.doesNotMatch(all, /你/, all.slice(0, 200));
+  }
+});

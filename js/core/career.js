@@ -94,7 +94,8 @@ function transitHouses(natal, year) {
  *   from：工作運前三年的細節從哪一年起（不給是今年；看孩子是 18 歲那年，和工作時間軸同一組年份）
  *   ziwei 由呼叫端先處理好多胞胎借宮（和綜合解讀用同一張盤）
  */
-export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bloodType = '', today, lifePathNumber, from = null }) {
+// who：看自己是「你」，看別人是名字（2026-12-16：看媽媽時「你日主身強」「是你的偏財年」會把媽媽的盤講成看的人的）
+export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bloodType = '', today, lifePathNumber, from = null, who = '你' }) {
   const votes = {};
   const points = [];
   const vote = (keys, source) => {
@@ -145,16 +146,16 @@ export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bl
   const ys = yongShen(bazi);
   // reason 是「適合什麼工作（深入說明）」老師卡的原因：照老師口吻先講命理依據（日主強弱、喜用、忌神），術語接白話
   const industries = ys
-    ? { primary: ys.primary, secondary: ys.secondary, list: [...INDUSTRY[ys.primary], ...INDUSTRY[ys.secondary].slice(0, 3)], reason: `你日主${ys.strength}，喜用神（對你有利的五行）取${ys.primary}、次取${ys.secondary}：屬${ys.primary}、${ys.secondary}的行業做來順手；${ys.avoid.join('、')}是忌神，那類行業做得來，但要多花力氣。` }
+    ? { primary: ys.primary, secondary: ys.secondary, list: [...INDUSTRY[ys.primary], ...INDUSTRY[ys.secondary].slice(0, 3)], reason: `${who}日主${ys.strength}，喜用神（對${who}有利的五行）取${ys.primary}、次取${ys.secondary}：屬${ys.primary}、${ys.secondary}的行業做來順手；${ys.avoid.join('、')}是忌神，那類行業做得來，但要多花力氣。` }
     : null;
 
   // 新興產業（AI、半導體、資安、綠能、長照……）：工作性質票數＋喜用五行；AI 時代的建議看票數最多的工作性質
-  const emerging = emergingFit({ ranked, ys });
+  const emerging = emergingFit({ ranked, ys, who });
   const aiAdvice = ranked[0] ? { nature: ranked[0].label, text: AI_ADVICE[ranked[0].key] } : null;
-  return { natures, ranked, consensus: consensus.length > 0, points, industries, emerging, aiAdvice, future: buildFuture({ natal, bazi, ziwei, birth, today, ys, from }) };
+  return { natures, ranked, consensus: consensus.length > 0, points, industries, emerging, aiAdvice, future: buildFuture({ natal, bazi, ziwei, birth, today, ys, from, who }) };
 }
 
-function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null }) {
+function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null, who = '你' }) {
   const y0 = from ?? liChunYear(today); // 八字流年以立春換年
   const years = [y0, y0 + 1, y0 + 2];
   const ln = bazi && bazi.ok ? liunian(bazi, years) : null;
@@ -175,7 +176,7 @@ function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null }) {
       if (y.taisui.length) watchList.push(`${y.taisui.join('、')}：重大變動前多規劃`);
       for (const t of y.triggers) watchList.push(`${t.type}：${t.text.split('：')[1].replace(/。$/, '')}`);
       const toneText = y.tone ? `天干${y.tone.ganWx}（${y.tone.gan}）、地支${y.tone.zhiWx}（${y.tone.zhi}）：${y.tone.text}` : `天干屬${wx}`;
-      pts.push({ system: '八字', text: `${y.ganzhi}年是你的「${y.shishen}」年。${toneText}${y.shishenText}` });
+      pts.push({ system: '八字', text: `${y.ganzhi}年是${who}的「${y.shishen}」年。${toneText}${y.shishenText}` });
     }
     const py = personalYearNumber(birth, year);
     pts.push({ system: '生命靈數', text: `流年數 ${py}：${PERSONAL_YEAR[py]}` });

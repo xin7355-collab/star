@@ -227,7 +227,8 @@ export function strengthsOf({ gan, lateGan = null, natal = null, date, mayaCount
  * 適量就好那一類不給等級、只說照平常相處：講的是眼前這個人，標「適量就好」等於替他貼標籤（使用者 12/15 規格）。
  * life 是 pron 那個人的年紀（「我需要的人」是這一頁的人，每個人的卡片是「我」）：名字、幫得上都照他的年紀講。
  * otherLife 是對方的年紀：對方是孩子、pron 那個人已經成年（kidOf）時，名字和怎麼相處用孩子的講法（KID_NAME、KID_TIP），
- * 不標等級、helps 是空字串（畫面不列「幫得上」）；好記號（貴人生肖、生肖合）照算照標
+ * 不標等級、helps 是空字串（畫面不列「幫得上」）；好記號只標生肖合：貴人生肖講的是幫得上這個人的人，
+ * 孩子不是大人的幫手（名單對照也不把孩子列進貴人生肖；2026-12-16 以前卡片照標，和名單頁對不起來）
  */
 export function quickText(q, { pron = '你', other = '對方', name = '', lateGood = null, life = 'work', otherLife = 'work' } = {}) {
   const P = pron;
@@ -240,7 +241,7 @@ export function quickText(q, { pron = '你', other = '對方', name = '', lateGo
     title: `${name || '對方'}是「${nameOf(q.role)}」`,
     badge: kid || enough ? null : LEVEL_TEXT[q.level],
     animal: `屬${q.animal}`,
-    marks: [q.tianyi ? ['貴人生肖', 'good'] : null, q.he ? [`生肖${q.he}`, 'alt'] : null].filter(Boolean),
+    marks: [q.tianyi && !kid ? ['貴人生肖', 'good'] : null, q.he ? [`生肖${q.he}`, 'alt'] : null].filter(Boolean),
     helps: kid ? '' : helpLine(q.role, life),
     // 「來往」對家人不自然（12/15 看媽媽的頁面），一律寫相處
     tip: kid ? say(KID_TIP, q.role, P, other) : enough ? '照平常相處就好。' : say(QUICK_TIP, q.role, P, other),

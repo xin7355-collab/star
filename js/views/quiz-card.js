@@ -100,7 +100,7 @@ export function quizCard({ p, who, ctx, today, pendingCareer = () => null, focus
     const top = RIASEC_ORDER.map((t) => ({ t, n: r.riasec[t] })).sort((a, b) => b.n - a.n);
     fill(body,
       h('p', { class: 'master-verdict' },
-        code ? `興趣代碼 ${code}：${code.split('').map((t) => RIASEC[t].name).join('、')}。` : '六種興趣都不算特別高：代表還在摸索，或對「工作」本身的興趣普通，那就更要看收入、穩定、生活平衡哪個對你重要。',
+        code ? `興趣代碼 ${code}：${code.split('').map((t) => RIASEC[t].name).join('、')}。` : `六種興趣都不算特別高：代表還在摸索，或對「工作」本身的興趣普通，那就更要看收入、穩定、生活平衡哪個對${who}重要。`,
         r.at ? h('small', { class: 'muted', text: `（${r.at} 測）` }) : null),
       h('h3', { text: '職業興趣（何倫六型）' }),
       h('div', { class: 'quiz-bars' }, top.map(({ t, n }) => bar(`${RIASEC[t].name} ${t}`, n))),
@@ -148,7 +148,7 @@ export function quizCard({ p, who, ctx, today, pendingCareer = () => null, focus
     return [
       h('h3', { text: 'E 人還是 I 人' }),
       h('p', {}, h('b', { text: ei.label }), h('span', { text: `，外向性 ${ei.n}。` }),
-        h('span', { text: ei.code === 'E' ? '和人互動會讓你有精神：對外窗口、業務、帶團隊比較順。' : ei.code === 'I' ? '獨處、專心做事會讓你有精神：專業技術、幕後、研究型的位置比較順；要常和人互動的工作也做得來，記得排獨處充電的時間。' : '和人互動、獨立作業都應付得來，看工作內容調整就好。' })),
+        h('span', { text: ei.code === 'E' ? '和人互動最有精神：對外窗口、業務、帶團隊比較順。' : ei.code === 'I' ? '獨處、專心做事最有精神：專業技術、幕後、研究型的位置比較順；要常和人互動的工作也做得來，記得排獨處充電的時間。' : '和人互動、獨立作業都應付得來，看工作內容調整就好。' })),
       h('details', { class: 'more' }, h('summary', { text: 'E／I 有用嗎？類 MBTI 是什麼' }),
         h('p', { class: 'small', text: 'E／I 就是五大性格的「外向性」。研究上，外向性和業務、管理這類常和人打交道的工作表現有關；但對大多數工作，影響最大的是盡責性。所以它適合拿來挑工作型態，不決定你能不能做。' }),
         h('p', { class: 'small', text: `換算成類 MBTI：${mbtiOf(r)}（E/I 看外向性、N/S 看開放性、F/T 看親和性、J/P 看盡責性；X 是分數在中間，不硬分）。` }),
@@ -164,7 +164,7 @@ export function quizCard({ p, who, ctx, today, pendingCareer = () => null, focus
   const note = () => h('details', { class: 'more' }, h('summary', { text: '這個測驗怎麼來的' }),
     h('p', { class: 'small', text: '職業興趣：題目是本 App 依何倫（Holland）職業興趣理論寫的簡易版，沒有經過正式常模驗證，結果請當自我了解的參考。常見的正式量表（例如 O*NET）授權不允許翻譯改作，所以沒有使用。' }),
     h('p', { class: 'small', text: '性格：五大性格用 Mini-IPIP 的 20 題（Donnellan 等人，2006；國際性格題庫 IPIP 的公開題目），中文由本 App 翻譯。' }),
-    h('p', { class: 'small', text: '測驗不是診斷，也不決定你能做什麼；分數和每一題的答案都只存在這支手機，可以回頭逐題改。' }));
+    h('p', { class: 'small', text: '測驗不是診斷，也不決定能做什麼；分數和每一題的答案都只存在這支手機，可以回頭逐題改。' }));
 
   if (p.quiz && !(answers.length && answers.length < QUESTIONS.length)) showResult(p.quiz);
   else intro();

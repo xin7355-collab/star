@@ -63,7 +63,8 @@ export async function drawPersonCard(el, given, ctx, { onClose = null, inRole = 
     // 「幫得上」講的是幫你：照你的年紀用詞（六十歲以上不寫介紹客戶）。
     // 他未滿 18 歲、你已經成年：孩子不是你的幫手，名字和相處用孩子的講法、不標等級、不列「幫得上」（core 的 kidOf）
     const hisLife = N.lifeOf(his, today.y);
-    const t = N.quickText(q, { pron: '你', other: O, name, lateGood: st.late, life: N.lifeOf(mine, today.y), otherLife: hisLife });
+    const myLife = N.lifeOf(mine, today.y);
+    const t = N.quickText(q, { pron: '你', other: O, name, lateGood: st.late, life: myLife, otherLife: hisLife });
     helps = !inRole && Boolean(t.helps);
     const back = C.backOf(me, other, hisYs);
     // 反過來那一段講的是他需要誰：名字照他的年紀（看孩子是「照顧他、教他的人」，看媽媽是「陪她作伴的人」）
@@ -74,7 +75,7 @@ export async function drawPersonCard(el, given, ctx, { onClose = null, inRole = 
 
     const daysOut = h('p', { class: 'muted small', text: '兩人都順的日子計算中…' });
     const backOut = h('div', { class: 'pcard-back-note' });
-    const whyList = h('ul', { class: 'plain small' }, [...C.cardWhy({ me, other, myYs, hisYs, fwd: q, back, tianyi, name }), st.why].map((s) => h('li', { text: s })));
+    const whyList = h('ul', { class: 'plain small' }, [...C.cardWhy({ me, other, myYs, hisYs, fwd: q, back, tianyi, name, kid: N.kidOf(hisLife, myLife) }), st.why].map((s) => h('li', { text: s })));
     why = h('details', { class: 'more' }, h('summary', { text: '看推算過程' }), whyList);
 
     let when = [];

@@ -1,5 +1,6 @@
-// 新興產業適不適合你：AI、半導體、資安、綠能、長照、內容創作……依你的工作性質（各系統投票）和喜用五行算適配度，
-// 寫出為什麼、你在這個產業可以做的角色、怎麼開始；AI 另外依你的工作類型給「AI 時代怎麼做」。
+// 新興產業適不適合這個人：AI、半導體、資安、綠能、長照、內容創作……依工作性質（各系統投票）和喜用五行算適配度，
+// 寫出為什麼、在這個產業可以做的角色、怎麼開始；AI 另外依工作類型給「AI 時代怎麼做」。
+// 怎麼開始、AI 建議、說明不寫主詞「你」（2026-12-16）：看媽媽的盤時，畫面標題寫「AI 時代，媽媽可以這樣做」，內文再寫「你」會打架。
 // 產業的五行是本 App 依產業性質對到傳統分類（電與光屬火、資訊流動屬水、金屬機械屬金、生長醫藥教育屬木、土地照護穩定屬土）。
 // 產業描述以台灣的情況撰寫（2026 年）。純函式，可在 Node 測試。
 
@@ -39,7 +40,7 @@ export const EMERGING = [
   { id: 'content', name: '內容創作與自媒體', wx: ['火', '水'], natures: ['create', 'public', 'free'],
     desc: '短影音、Podcast、電子報、線上課程，一個人就能經營，靠作品和信任累積收入。',
     roles: { tech: '剪輯、後製、數據分析', bridge: '品牌合作、經紀與社群經營', creative: '主題創作者、知識型內容', care: '社群管理、會員經營' },
-    entry: '選一個你能長期講的主題，固定頻率發布 3 個月，看數據調整；先兼職，有穩定收入再轉全職。' },
+    entry: '選一個能長期講的主題，固定頻率發布 3 個月，看數據調整；先兼職，有穩定收入再轉全職。' },
   { id: 'ecommerce', name: '電商、跨境與數位行銷', wx: ['水', '土'], natures: ['sales', 'free', 'mobile', 'finance', 'create'],
     desc: '網路開店、跨境銷售、廣告投放、社群經營，進入門檻低、看執行力。',
     roles: { tech: '數據分析、廣告投放優化', bridge: '電商營運、跨境業務、選品', creative: '商品文案、視覺設計、直播', care: '客服、訂單與倉儲管理' },
@@ -59,29 +60,29 @@ export const EMERGING = [
   { id: 'edtech', name: '教育科技與終身學習', wx: ['木', '火'], natures: ['care', 'public', 'create'],
     desc: '線上課程、企業培訓、AI 家教，大人轉職進修的需求越來越大。',
     roles: { tech: '學習平台與數據分析', bridge: '企業培訓業務、課程營運', creative: '課程設計、講師', care: '學習顧問、班級經營' },
-    entry: '把你最熟的專業做成一門小課或工作坊，先在社群或公司內部試教。' },
+    entry: '把自己最熟的專業做成一門小課或工作坊，先在社群或公司內部試教。' },
   { id: 'game', name: '遊戲與 XR 互動娛樂', wx: ['火'], natures: ['create', 'expert', 'free'],
     desc: '遊戲開發、虛擬實境、互動展演，創意和技術並重。',
     roles: { tech: '遊戲程式、3D 與特效技術', bridge: '發行、營運、社群', creative: '美術、企劃、關卡設計', care: '客服與玩家社群管理' },
     entry: '先做小作品（一個小遊戲、一段互動展示）放上作品集，參加 Game Jam 認識同好。' },
 ];
 
-/** AI 時代怎麼做：依你最強的工作性質 */
+/** AI 時代怎麼做：依最強的工作性質 */
 export const AI_ADVICE = {
-  manage: 'AI 讓一個人能帶動更多事：把 AI 放進團隊流程（會議記錄、報告、分析），你的價值在判斷和帶人。',
+  manage: 'AI 讓一個人能帶動更多事：把 AI 放進團隊流程（會議記錄、報告、分析），人的價值在判斷和帶人。',
   expert: '把 AI 當成專業的加速器：先在自己的領域用 AI 寫程式、查規範、做計算，懂專業又會用 AI 的人最搶手。',
-  create: 'AI 會做初稿，做不出你的觀點和品味：用 AI 加快產出，把力氣花在選題、風格和故事。',
+  create: 'AI 會做初稿，做不出個人的觀點和品味：用 AI 加快產出，把力氣花在選題、風格和故事。',
   sales: 'AI 能寫提案、找名單，信任還是要靠人：用 AI 做功課，見面時比別人更懂客戶。',
   stable: '例行文書最先被 AI 自動化：主動學會流程自動化（試算表、表單、AI 助理），從「做事的人」變成「設計流程的人」。',
   care: '陪伴和同理是 AI 取代不了的：用 AI 處理紀錄與文書，把時間留給人。',
-  research: 'AI 很會整理資料，判斷對錯還是要靠你：學會驗證 AI 的答案、做資料分析，正是你的強項。',
-  free: 'AI 讓一人公司變得可行：用 AI 處理行銷、客服、記帳，專心做你最擅長的那一塊。',
+  research: 'AI 很會整理資料，判斷對錯還是要靠人：學會驗證 AI 的答案、做資料分析，正是這一型的強項。',
+  free: 'AI 讓一人公司變得可行：用 AI 處理行銷、客服、記帳，專心做自己最擅長的那一塊。',
   finance: 'AI 擅長算數字，風險和人性還是要靠人判斷：用 AI 做分析，再用經驗做決策。',
   mobile: 'AI 讓移動中的工作更有效率：語音記錄、即時翻譯、行程規劃，把跑外勤的時間變成產值。',
-  public: 'AI 能生成內容，人設和信任是你的：用 AI 做素材，把力氣放在真實的經驗與互動。',
+  public: 'AI 能生成內容，人設和信任是自己的：用 AI 做素材，把力氣放在真實的經驗與互動。',
 };
 
-export const EMERGING_NOTE = '適配度＝你最強的四種工作性質（八字、紫微、星座、生命靈數、血型投票排出來的第 1～4 名）有沒有落在這個產業需要的類型，再加上產業的五行是不是你的喜用。'
+export const EMERGING_NOTE = '適配度＝最強的四種工作性質（八字、紫微、星座、生命靈數、血型投票排出來的第 1～4 名）有沒有落在這個產業需要的類型，再加上產業的五行是不是喜用。'
   + '產業五行是本 App 依性質歸類的；產業描述以台灣 2026 年的情況撰寫，實際機會請再看職缺與自己的條件。';
 
 /**
@@ -89,7 +90,7 @@ export const EMERGING_NOTE = '適配度＝你最強的四種工作性質（八�
  *   ranked：buildCareer 的工作性質票數（多到少）；ys：喜用神
  * @returns {Array<{id,name,desc,score,level:'很適合'|'可以試試'|'要多花力氣',why:string[],role:string,entry:string}>} 依適配度排序
  */
-export function emergingFit({ ranked, ys = null }) {
+export function emergingFit({ ranked, ys = null, who = '你' }) {
   const top = ranked.slice(0, 4);
   const lead = top[0] ? ROLE_GROUP[top[0].key] : 'tech';
   // 依排名給分，不直接加票數：票數會隨資料完整度（有沒有出生時間、血型）變多，加總會讓每個產業都「很適合」
@@ -99,8 +100,8 @@ export function emergingFit({ ranked, ys = null }) {
     const natureScore = top.reduce((a, n, i) => a + (ind.natures.includes(n.key) ? RANK_POINTS[i] : 0), 0);
     let wxScore = 0;
     const why = [];
-    if (matched.length) why.push(`工作性質：你偏「${matched.map((n) => n.label).join('、')}」，正是這個產業需要的類型。`);
-    else why.push('工作性質：你最強的幾種類型不是這個產業的主力，要花時間補能力。');
+    if (matched.length) why.push(`工作性質：${who}偏「${matched.map((n) => n.label).join('、')}」，正是這個產業需要的類型。`);
+    else why.push(`工作性質：${who}最強的幾種類型不是這個產業的主力，要花時間補能力。`);
     if (ys) {
       const hit = ind.wx.filter((w) => w === ys.primary || w === ys.secondary);
       const bad = ind.wx.filter((w) => ys.avoid.includes(w));
@@ -108,10 +109,10 @@ export function emergingFit({ ranked, ys = null }) {
       if (ind.wx.includes(ys.secondary)) wxScore += 1;
       if (!hit.length && bad.length) wxScore -= 1;
       why.push(hit.length
-        ? `五行：產業屬${ind.wx.join('、')}，「${hit.join('、')}」是你的喜用，做起來比較順。`
+        ? `五行：產業屬${ind.wx.join('、')}，「${hit.join('、')}」是${who}的喜用，做起來比較順。`
         : bad.length
-          ? `五行：產業屬${ind.wx.join('、')}，「${bad.join('、')}」是你的忌神，不是不能做，是要多花力氣。`
-          : `五行：產業屬${ind.wx.join('、')}，和你的喜用沒有直接關係。`);
+          ? `五行：產業屬${ind.wx.join('、')}，「${bad.join('、')}」是${who}的忌神，不是不能做，是要多花力氣。`
+          : `五行：產業屬${ind.wx.join('、')}，和${who}的喜用沒有直接關係。`);
     }
     const score = natureScore + wxScore;
     const level = score >= 5 ? '很適合' : score >= 2.5 ? '可以試試' : '要多花力氣';

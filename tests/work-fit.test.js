@@ -10,6 +10,7 @@ import { buildCareer } from '../js/core/career.js';
 import { recommendJobs, NATURES, familyOf } from '../js/core/jobs.js';
 import { workFitReport, workStyle, NATURE_DAY } from '../js/core/work-fit.js';
 import { lintMaster } from './helpers/copy-lint.js';
+import { youLines } from './helpers/you-lines.js';
 import { pickTop } from '../js/ui/master.js';
 
 const INPUT = { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
@@ -82,12 +83,12 @@ test('做了測驗：外向性、開放性、盡責性算進工作方式；命�
   assert.match(m.verdict, /^小明天賦屬公眾溝通型＋研究分析型：/);
   const way = m.points.find((p) => p.claim.startsWith('適合'));
   assert.match(way.because, /測驗的外向性 72、開放性 70、盡責性 35，也一併參考。$/);
-  // 這時「穩定制度型」真的和他偏變化的方式相反
-  assert.match(m.points.find((p) => p.tone === 'bad').because, /和你偏「有變化、節奏快」的方式剛好相反/);
+  // 這時「穩定制度型」真的和他偏變化的方式相反；看的是小明，主詞寫小明（2026-12-16 以前寫成「和你偏…」）
+  assert.match(m.points.find((p) => p.tone === 'bad').because, /和小明偏「有變化、節奏快」的方式剛好相反/);
   const q = m.points.find((p) => /測驗/.test(p.claim));
   assert.equal(q.claim, '測驗和命盤說的不太一樣');
   // 兩項以上講平均、只有一項講「這一項」
-  assert.match(q.because, /^你的興趣以「企業型、藝術型」最強。公眾溝通型要的是社會型、企業型，你這幾項平均 70 分；研究分析型要的是研究型，你這一項 40 分。/);
+  assert.match(q.because, /^小明的興趣以「企業型、藝術型」最強。公眾溝通型要的是社會型、企業型，小明這幾項平均 70 分；研究分析型要的是研究型，小明這一項 40 分。/);
   assert.match(q.so, /^選工作內容以測驗為準/);
   assert.deepEqual(lintMaster(m), []);
   // 測驗和命盤一致：講「測驗也支持」
@@ -139,5 +140,22 @@ test('適合什麼工作（看未滿 18 歲的孩子）：本錢、做法、怎�
     assert.ok(textOf(adult).some((t) => /面試、談升遷/.test(t)));
     assert.equal(adult.remedies[0].title, '一個月內確認真的適合');
     assert.deepEqual([kid.verdict, kid.points.map((p) => p.claim)], [adult.verdict, adult.points.map((p) => p.claim)]);
+  }
+});
+
+test('看別人時講的是對方：天賦與行業、新興產業、未來時機、綜合推薦的原因、適合什麼工作都用名字，不把對方寫成「你」；「老師幫你排怎麼轉」是對看的人說，保留', () => {
+  const MOM = { date: { y: 1962, m: 11, d: 20 }, time: { h: 9, mi: 0 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
+  const today = { y: 2026, m: 12, d: 16 };
+  const bazi = buildBazi(MOM, { gender: '女', today });
+  const career = buildCareer({ natal: buildNatal(MOM), bazi, ziwei: buildZiwei(MOM, { gender: '女', at: today }), birth: MOM.date, bloodType: 'O', today, lifePathNumber: 6, who: '媽媽' });
+  assert.deepEqual(youLines(career), []);
+  // 改前看媽媽：「你日主…，喜用神（對你有利的五行）」「…年是你的「偏財」年」
+  assert.match(career.industries.reason, /^媽媽日主.+喜用神（對媽媽有利的五行）/);
+  assert.match(career.future.years[0].points.find((x) => x.system === '八字').text, /^丙午年是媽媽的「/);
+  const pool = recommendJobs({ ranked: career.ranked, ys: yongShen(bazi), quiz: QUIZ, n: 120, age: 64, who: '媽媽' });
+  assert.deepEqual(youLines(pool), []);
+  for (const quiz of [QUIZ, null]) {
+    const m = workFitReport({ career, quiz, pool: quiz ? pool : [], name: '媽媽' });
+    assert.deepEqual(youLines(m, /老師幫你/g), [], String(!!quiz));
   }
 });

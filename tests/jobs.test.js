@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { JOB_GROUPS, NATURES, jobOf, jobFit, sanitizeCareer, careerPlan, careerMaster, careerClosing, changeTiming, recommendJobs, overallOf, MAX_TARGETS, TENURES, PRIORITIES, RUNWAYS, TRAIT_KEYS, fitPct, aiNoteOf, familyOf, wageText } from '../js/core/jobs.js';
 import { QUESTIONS, scoreQuiz } from '../js/core/quiz.js';
 import { lintMaster } from './helpers/copy-lint.js';
+import { youLines } from './helpers/you-lines.js';
 import { pickTop } from '../js/ui/master.js';
 import { readinessOf } from '../js/core/work-profile.js';
 import { NATURES as CAREER_NATURES, buildCareer, careerTimeline, TIMELINE_MODE } from '../js/core/career.js';
@@ -541,4 +542,35 @@ test('工作方向（未滿 18 歲）：只講天賦和將來的方向——不�
   const at18 = careerPlan({ ...base, age: 18 });
   assert.deepEqual([at18.young, !!at18.from, !!at18.path], [false, true, true]);
   assert.deepEqual([careerPlan({ ...base, age: 17 }).path, careerPlan({ ...base, age: null }).young], [null, false]);
+});
+
+test('看別人時講的是對方：工作計畫和工作方向老師卡用名字或不寫主詞，不把對方寫成「你」；「老師幫你比」這類是對看的人說，保留；自己看照舊對你說', () => {
+  const VIEWER = /老師(?:再)?幫你/g;
+  const NAT = [{ label: '專業技術型', desc: '把一門技術做深。', edge: '專精、可靠', trap: '只顧技術', sources: ['八字：正印格'] }];
+  const QUIZ0 = { riasec: { R: 30, I: 40, A: 75, S: 60, E: 80, C: 20 }, big5: { E: 72, A: 55, C: 35, S: 50, O: 70 } };
+  const CREATE = [{ key: 'create', label: '創意表達型', count: 3 }, { key: 'public', label: '公眾溝通型', count: 2 }];
+  // 現況、想做的工作、最在意的事、能撐多久都換過一輪：每一種路線（留下、轉換、副業先行、準備、從頭開始）的字都會走到
+  const cases = [
+    { current: 'accountant', tenure: '5-10', targets: ['ai_eng', 'creator', 'freelancer'], priority: 'income', runway: 'half', quiz: QUIZ0 },
+    { current: 'swe', quiz: QUIZ0 },
+    {},
+    { current: 'homemaker', targets: ['admin', 'realestate', 'chef'], priority: 'stable', runway: 'none' },
+    { current: 'civil', targets: ['freelancer'], priority: 'stable' },
+    { current: 'accountant', tenure: 'gt10', targets: ['creator'], priority: 'stable', runway: 'year', ranked: CREATE, quiz: QUIZ0 },
+    { current: 'student', targets: ['swe'], age: 6, birthYear: 2020 },
+  ];
+  const paths = new Set();
+  for (const o of cases) {
+    const plan = careerPlan({ ranked: RANKED, ys: YS, years: YEARS, age: 64, birthYear: 1962, name: '媽媽', ...o });
+    if (plan.path) paths.add(plan.path.id);
+    assert.deepEqual(youLines({ plan, master: careerMaster(plan, NAT) }, VIEWER), [], JSON.stringify(o));
+  }
+  assert.ok(paths.size >= 3, [...paths].join());
+  // 改前看媽媽寫成「「火」是你的喜用」「你最在意「收入」」
+  const mom = careerPlan({ current: 'accountant', targets: ['ai_eng'], priority: 'income', ranked: RANKED, ys: YS, years: YEARS, age: 64, birthYear: 1962, name: '媽媽' });
+  assert.ok(mom.items[0].fit.why.some((t) => /「火」是媽媽的喜用/.test(t)));
+  const self = careerPlan({ current: 'accountant', targets: ['ai_eng'], priority: 'income', ranked: RANKED, ys: YS, years: YEARS, age: 36 });
+  assert.ok(self.items[0].fit.why.some((t) => /「火」是你的喜用/.test(t)));
+  assert.equal(overallOf(jobOf('ai_eng'), { fit: self.items[0].fit, priority: PRIORITIES.find((x) => x.value === 'income') }).parts.find((x) => x.key === 'priority').label, '你在意的收入');
+  assert.equal(overallOf(jobOf('ai_eng'), { fit: mom.items[0].fit, priority: PRIORITIES.find((x) => x.value === 'income'), who: '媽媽' }).parts.find((x) => x.key === 'priority').label, '媽媽在意的收入');
 });

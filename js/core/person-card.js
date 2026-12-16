@@ -142,14 +142,16 @@ export function daysText(days, span) {
 
 /**
  * 推算過程（收在摺疊裡，術語放這裡）：五行生剋怎麼分、喜用怎麼定重要度、天乙貴人、生肖、太歲和日子怎麼挑。
- * 適量就好寫成「這一類」對誰怎樣，不寫成「他」怎樣：推算過程也不替人貼標籤
+ * 適量就好寫成「這一類」對誰怎樣，不寫成「他」怎樣：推算過程也不替人貼標籤。
+ * kid：他是孩子、你已經成年（people-need 的 kidOf）。第一段不標貴人生肖，這裡照實寫查到了、為什麼不標——
+ * 只寫「貴人在卯…（屬兔…）」卻沒有記號，看的人會以為漏算
  */
-export function cardWhy({ me, other, myYs, hisYs, fwd, back, tianyi, name }) {
+export function cardWhy({ me, other, myYs, hisYs, fwd, back, tianyi, name, kid = false }) {
   const lv = (ys, level) => `${LEVEL_TEXT[level]}（${level === 'need' ? `第一喜用「${ys.primary}」` : level === 'also' ? `第二喜用「${ys.secondary}」` : level === 'enough' ? `忌神「${ys.avoid.join('、')}」` : '不是喜用也不是忌神'}）`;
   return [
     `${name}出生那天的天干是${other.dayGan}（五行屬${other.dm}），對你的日主${me.dayGan}${me.dm}是「${fwd.role}」；這一類對你是${lv(myYs, fwd.level)}。`,
     hisYs ? `反過來：你的日主五行${me.dm}對${name}是「${back.role}」；這一類對${name}是${lv(hisYs, back.level)}。` : null,
-    `天乙貴人：你的日干${me.dayGan}、年干${me.yearGan}查表，貴人在${tianyi.zhis.join('、')}（屬${tianyi.animals.join('、')}）${fwd.tianyi ? `，${name}屬${other.animal}是貴人生肖` : ''}。生肖：你屬${me.animal}、${name}屬${other.animal}${fwd.he ? `，兩人${fwd.he}` : ''}。`,
+    `天乙貴人：你的日干${me.dayGan}、年干${me.yearGan}查表，貴人在${tianyi.zhis.join('、')}（屬${tianyi.animals.join('、')}）${!fwd.tianyi ? '' : kid ? `，${name}屬${other.animal}也在表上；貴人講的是幫得上你的人，看孩子不標` : `，${name}屬${other.animal}是貴人生肖`}。生肖：你屬${me.animal}、${name}屬${other.animal}${fwd.he ? `，兩人${fwd.he}` : ''}。`,
     '優點、說話方式看出生那天的天干，比喻和八字卡同一組（甲大樹、乙藤蔓…）。犯太歲照農曆生肖對每一年的地支，立春換年。',
     '兩人都順的日子：兩人各自照擇日的「見面、找人商量」排，挑兩人都沒碰到傳統要避開的日子、也都順的那幾天。',
   ].filter(Boolean);

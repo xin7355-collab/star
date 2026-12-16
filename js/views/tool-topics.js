@@ -60,7 +60,7 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
       return h('li', { class: lv[1] }, h('b', { text: `${ya(y.year)}　${lv[0]}` }), h('span', { class: 'small', text: y.why.length ? `：${y.why.join('、')}` : '：流年平穩' }),
         x !== null ? h('span', { class: 'muted small', text: x >= 0.995 ? '（每個時辰都是）' : `（${BV.shareWord(x)}的出生時間也是）` }) : null);
     })),
-    h('p', { class: 'muted small', text: '依據：八字流年的十神、喜忌、沖合，紫微流年的命宮與四化。命理講趨勢，事情還是看你怎麼做。' }));
+    h('p', { class: 'muted small', text: '依據：八字流年的十神、喜忌、沖合，紫微流年的命宮與四化。命理講趨勢，事情還是看人怎麼做。' }));
 
   // 沒填出生時間：感情旺、要守的年份各有幾成的出生時間一樣（攤在外面，不用打開逐年看）
   const loveShareBlock = (yp) => {
@@ -86,9 +86,9 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
     })));
 
   const moneyChart = () => {
-    const svg = SC.shishenChart(prof.bazi);
+    const svg = SC.shishenChart(prof.bazi, { who });
     return svg ? h('details', { class: 'more', id: 'topic-ssc', open: true }, h('summary', { text: '看圖：財星是哪一類字' }), svg,
-      h('p', { class: 'muted small', text: '財星就是圖右下「你剋的」那一格：裡面跟日主陰陽不同的字算正財、陰陽相同的算偏財，所以正財、偏財的份數加起來就是這一格的份數。' })) : null;
+      h('p', { class: 'muted small', text: `財星就是圖右下「${SC.capOf('財', who)}」那一格：裡面跟日主陰陽不同的字算正財、陰陽相同的算偏財，所以正財、偏財的份數加起來就是這一格的份數。` })) : null;
   };
 
   // 專題選單旁邊的線條小圖（裝飾，讀螢幕軟體跳過）：換專題就換一張，舊的那張離開畫面時自己拆掉
@@ -118,7 +118,7 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
       boosts: m.boosts,
       boostTitle: '加分的做法',
       extra: [
-        // 財運：正財、偏財都是「你剋的」那一類字——用十神關係圖看財在你八字裡有幾份、是喜用還是忌神
+        // 財運：正財、偏財都是「日主剋的」那一類字——用十神關係圖看財在八字裡有幾份、是喜用還是忌神
         topic === 'money' ? moneyChart() : null,
         m.channels ? channelsBlock(m.channels, !!m.grown) : null,
         loveShareBlock(m.years),

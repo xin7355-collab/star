@@ -1321,6 +1321,66 @@ test('看孩子第二輪（12/15）：孩子不列成大人的幫手（名單對
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('看孩子第三輪（12/16）：看媽媽時講的是媽媽，不把她寫成「你」；小寶的綜合解讀用孩子的講法；孩子的卡片不標貴人生肖', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-16T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-16T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：小寶（2020/5/5，6 歲）；小安（2011/9/9，15 歲，屬兔：在王小明的天乙貴人表上）
+  const KID = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  const TEEN = { id: 'p-99999999999999aa', name: '小安', gender: '女', relation: 'child', createdAt: at, raw: raw(2011, 9, 9, '08:00') };
+  await seed(page, [ME, KID, TEEN, MOM]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  // 看媽媽的財運：財星那一句、年份、十神關係圖都寫媽媽（以前寫「你命中正財…」「（對你有利）」「你的日主是壬水」「你剋的火」）
+  await who.selectOption(MOM.id);
+  await tool.selectOption('topics');
+  const m = page.locator('#topic-master');
+  await expect(m.locator('ol.points')).toContainText('媽媽命中正財');
+  await expect(m.locator('svg.ssc')).toHaveAttribute('aria-label', /^十神關係圖：媽媽的日主是壬水（身強）。生日主的金是「印」.*日主剋的火是「財」（錢、資源）1\.5 份，是喜用。$/);
+  await expect(m.locator('#topic-ssc')).toContainText('財星就是圖右下「日主剋的」那一格');
+  // 工作與未來方向：表單、新興產業、AI 時代都寫媽媽
+  await tool.selectOption('career');
+  await expect(dv.locator('#job-form > summary')).toHaveText('填寫媽媽的狀況');
+  await expect(dv.getByText('AI 時代，媽媽可以這樣做：', { exact: false })).toHaveCount(1);
+  await expect(dv.getByText(/^新興產業適不適合媽媽（\d+ 個）$/)).toHaveCount(1);
+  await expect(dv).toContainText('「火」是媽媽的喜用');
+  await expect(dv).not.toContainText(/是你的喜用|你可以做的角色|新興產業適不適合你|填寫你的狀況|你最在意的/);
+  // 綜合解讀：說中與不像、整合說明寫媽媽
+  await tool.selectOption('reading');
+  await expect(dv.locator('#trait-check')).toContainText('各系統說媽媽的個性，和測驗逐句對照');
+  await expect(dv).toContainText('每個系統依媽媽的盤面說有哪些特質');
+  await expect(dv).toContainText('命盤說媽媽有、測驗說不像的，不寫成媽媽的特質。');
+  // 我需要的人：頁尾講的是媽媽（以前「先找對你最重要的那一種」「對方的日主五行對你是哪一類」）
+  await tool.selectOption('people');
+  await expect(dv).toContainText('先找對她最重要的那一種。');
+  await expect(dv).toContainText('名單比對：名單上每個人的日主五行，對媽媽是哪一類');
+  // 看小寶的綜合解讀：判斷照舊，講法換成孩子的（以前「宜做…的工作」「感情：…專一是功課」）
+  await who.selectOption(KID.id);
+  await tool.selectOption('reading');
+  const syn = dv.locator('section.card.master', { has: page.getByRole('heading', { name: '小寶的老師解盤' }) });
+  await expect(syn).toContainText(/小寶命中最明顯的是「.+」，將來宜做/);
+  await expect(syn.locator('.sum-claim')).toHaveText([/^長大後的感情：/, /^2026 年（6 歲）/]);
+  await expect(syn).not.toContainText(/主管|客戶|同事|升遷|加薪|買房|裝修|專一是功課|聚會/);
+  // 「我的」打開小安的卡片：屬兔照寫、不標貴人生肖（名單對照也不把孩子列進貴人生肖）；推算過程寫查到了、為什麼不標
+  await tab(page, 'me');
+  const me = page.locator('#view-me');
+  const row = me.locator('ul.people > li').filter({ has: page.locator('.people-main > b', { hasText: /^小安$/ }) });
+  await row.getByRole('button', { name: '她的卡片' }).click();
+  const first = row.locator('.pcard .pcard-sec').first();
+  await expect(first.locator('.need-marks')).toHaveText('屬兔');
+  await expect(first.locator('.need-marks .badge')).toHaveCount(0);
+  await row.locator('.pcard details.more > summary').click();
+  await expect(row.locator('.pcard details.more')).toContainText('小安屬兔也在表上；貴人講的是幫得上你的人，看孩子不標。');
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒填時間時晚上 11 點會換一類有註明；適量就好不貼在人身上；不存名單、不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
   const requests = [];
@@ -3743,7 +3803,7 @@ test('測驗和命盤不一樣：逐題看答案（和命盤相反、反向題�
   // 太陽獅子座說有主見、能帶頭；測驗企業型 0、外向性 50 → 不像
   await expect(diff.locator('summary')).toContainText('「有主見、能帶頭」');
   await diff.locator('summary').click();
-  await expect(diff).toContainText('企業型 0：你的答案很一致地說不是這樣（6 題和命盤相反）');
+  await expect(diff).toContainText('企業型 0：答案很一致地說不是這樣（6 題和命盤相反）');
   await expect(diff).toContainText('外向性：第 37、47 題和第 42、52 題意思相反');
   await expect(diff.locator('li.contra')).toHaveCount(4);
   // 直接改第 5 題：分數重算、這一項還是打開的

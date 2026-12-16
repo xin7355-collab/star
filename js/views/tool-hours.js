@@ -128,7 +128,7 @@ export async function drawHours(p, guessedInput, opts, { ctx, focus = () => {}, 
       h('div', { class: 'small', text: [r.quiz && `個性 ${r.quiz.score > 0 ? '+' : ''}${r.quiz.score}（說中 ${r.quiz.hit}、不像 ${r.quiz.miss}）`, r.events && `人生大事 ${r.events.score} 分（對上 ${r.events.matched}／${r.events.lines.length} 件）`].filter(Boolean).join('・') }),
       h('details', { class: 'more', id: `guess-why-${r.id}` }, h('summary', { text: '看依據' }),
         h('ul', { class: 'plain small' },
-          r.quiz ? r.quiz.lines.map((l) => h('li', { text: `${l.source}說你「${l.label}」：${TC.VERDICT[l.verdict].label}（${l.detail}）` })) : null,
+          r.quiz ? r.quiz.lines.map((l) => h('li', { text: `${l.source}說${who}「${l.label}」：${TC.VERDICT[l.verdict].label}（${l.detail}）` })) : null,
           r.events ? r.events.lines.map((l) => h('li', { text: `${yearAge(l.year, birthY)}${l.label}：${l.hits.length ? l.hits.join('、') : '沒有對上'}` })) : null)),
       !known && !adopted ? h('button', { type: 'button', class: 'btn small', text: `用${r.name}時當推測時辰`, onclick: () => adopt(r) }) : null);
   };

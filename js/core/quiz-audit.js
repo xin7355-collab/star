@@ -1,13 +1,14 @@
 // 測驗和命盤哪裡不一樣（使用者要求：「算出來的和測驗不合，我想看測驗哪裡不一樣；如果答案模稜兩可，測驗會不準，
 // 我要知道該改測驗還是測驗不準，要能直接改那一題」）。
 //
-// 一個特質（例如「有主見、能帶頭」）對到測驗的哪幾項（例如企業型＋外向性），每一項是哪幾題、你選了什麼，
+// 一個特質（例如「有主見、能帶頭」）對到測驗的哪幾項（例如企業型＋外向性），每一項是哪幾題、選了什麼，
 // 每一題是支持命盤的說法、相反、還是沒表態；再判斷這一項測驗本身可不可靠：
 // - 模稜兩可：一半以上的題目選中間（普通／一半一半）→ 分數接近 50，測驗沒有表態，不是測驗不準。
 // - 前後矛盾：五大性格每一項有兩題正向、兩題反向（例如「我常是炒熱氣氛的人」和「我話不多」），兩種都說「像我」就是矛盾，
 //   多半是沒注意到反向的說法。
 // - 沒有答案：舊版結果只存分數；重做這一項的幾題就能逐題看、逐題改。
 // 純函式，可在 Node 測試（tests/quiz-audit.test.js）。
+// 說明句不寫主詞「你」（2026-12-16）：看媽媽的盤時，作答的可能是媽媽、也可能是幫忙填的人，寫「你選了」兩種都會錯。
 
 import { TAG_CHECKS, verdictOf } from './trait-check.js';
 import { QUESTIONS, BIG5, RIASEC, INTEREST_SCALE, PERSONALITY_SCALE, itemsOf, itemValue, isAnswer } from './quiz.js';
@@ -78,7 +79,7 @@ export function tagAudit(tag, quiz) {
       // 列成「第 37、47 題和第 42、52 題」：一對一對列，四題就有四對，太長
       const pos = [...new Set(r.contradictions.map(([a]) => a))];
       const neg = [...new Set(r.contradictions.map(([, b]) => b))];
-      r.note = `${r.name}：第 ${pos.join('、')} 題和第 ${neg.join('、')} 題意思相反（後面是反向題），你卻都選「像我」或都選「不像我」，分數被拉到中間。多半是沒注意到反向的說法，重看這幾題。`;
+      r.note = `${r.name}：第 ${pos.join('、')} 題和第 ${neg.join('、')} 題意思相反（後面是反向題），卻都選「像我」或都選「不像我」，分數被拉到中間。多半是沒注意到反向的說法，重看這幾題。`;
     } else if (r.neutral * 2 >= r.items.length) {
       r.status = 'vague';
       r.note = `${r.name} ${r.score}：${r.items.length} 題裡有 ${r.neutral} 題選中間，測驗沒有表態——不是不準，是還沒想清楚。有明確感覺的題目再改。`;
@@ -87,8 +88,8 @@ export function tagAudit(tag, quiz) {
       const opposite = r.dir === 'hi' ? r.score <= 40 : r.score >= 60;
       r.status = same ? 'same' : opposite ? 'opposite' : 'middle';
       r.note = same ? `${r.name} ${r.score}：和命盤說的一樣。`
-        : opposite ? `${r.name} ${r.score}：你的答案很一致地說不是這樣（${r.items.filter((x) => x.stance === 'against').length} 題和命盤相反）。`
-          : `${r.name} ${r.score}：在中間，兩種情況你都有。`;
+        : opposite ? `${r.name} ${r.score}：答案很一致地說不是這樣（${r.items.filter((x) => x.stance === 'against').length} 題和命盤相反）。`
+          : `${r.name} ${r.score}：在中間，兩種情況都有。`;
     }
   }
   const has = (st) => rows.some((r) => r.status === st);
@@ -99,7 +100,7 @@ export function tagAudit(tag, quiz) {
     conclusion = has('opposite')
       ? '結論：明確的那一項已經說不是這樣；標出來的題目想清楚、改好之後，再看是不是真的不像。'
       : `結論：先把標出來的題目想清楚、改好；現在的「${v.verdict === 'miss' ? '不像' : '一半一半'}」有一部分是作答造成的，不一定是命盤不準。`;
-  } else if (v.verdict === 'miss') conclusion = '結論：不是測驗不準，是命盤這一句不像你，不用硬套。覺得哪一題答錯了，直接改那一題。';
+  } else if (v.verdict === 'miss') conclusion = '結論：不是測驗不準，是命盤這一句沒說中，不用硬套。覺得哪一題答錯了，直接改那一題。';
   else if (v.verdict === 'hit') conclusion = '結論：測驗和命盤說的一樣。';
   else conclusion = '結論：測驗在中間，命盤這一句只說中一部分。';
   const advice = [...rows.map((r) => r.note), conclusion].join('\n');

@@ -1,7 +1,7 @@
 // 十神關係圖的資料：五類字和日主的關係、五行、白話、份量、喜忌（和人生專題、喜用神一致）。離線可跑。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { shishenGraph } from '../js/ui/shishen-chart.js';
+import { shishenGraph, capOf } from '../js/ui/shishen-chart.js';
 import { buildBazi, yongShen } from '../js/core/bazi.js';
 import { topicContext } from '../js/core/topics.js';
 
@@ -64,4 +64,20 @@ test('財運的圖說「正財、偏財的份數加起來就是這一格的份�
     const cai = shishenGraph(bazi).nodes.find((n) => n.role === '財');
     assert.equal(nw.zheng + nw.pian, cai.amount, `${input.date.y} 年：正財 ${nw.zheng}＋偏財 ${nw.pian} 應該等於圖上的財 ${cai.amount}`);
   }
+});
+
+test('看別人時講的是對方：圖說和格子標題用「日主」和名字，不把對方的日主寫成「你」；自己看照舊', () => {
+  const b = buildBazi(CASES[0][0], { gender: '男', today: TODAY });
+  const g = shishenGraph(b, '媽媽');
+  assert.match(g.summary, /^十神關係圖：媽媽的日主是壬水（身強）。生日主的金是「印」（貴人、學習）1\.5 份，是忌神；跟日主一樣的水是「比劫」/);
+  assert.match(g.summary, /剋日主的土是「官殺」（壓力、規矩）1 份，對媽媽不好也不壞；日主剋的火是「財」/);
+  assert.ok(!g.summary.includes('你'), g.summary);
+  assert.deepEqual(Object.fromEntries(g.nodes.map((n) => [n.role, n.rel])), { 印: '生日主', 比劫: '跟日主一樣', 食傷: '日主生', 官殺: '剋日主', 財: '日主剋' });
+  // 人生專題財運的圖說寫「財星就是圖右下「…」那一格」
+  assert.equal(capOf('財', '媽媽'), '日主剋的');
+  assert.equal(capOf('比劫', '媽媽'), '跟日主一樣');
+  assert.equal(capOf('財'), '你剋的');
+  assert.equal(capOf('比劫'), '跟你一樣');
+  assert.match(shishenGraph(b).summary, /^十神關係圖：你的日主是壬水（身強）。生你的金是「印」/);
+  assert.deepEqual(Object.fromEntries(shishenGraph(b).nodes.map((n) => [n.role, n.rel])), REL);
 });

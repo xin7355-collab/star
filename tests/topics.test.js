@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { topicContext, buildTopic, rankChannels, TOPIC_LIST, whenClosing } from '../js/core/topics.js';
 import { CHANNELS } from '../js/core/topics-texts.js';
 import { lintMaster } from './helpers/copy-lint.js';
+import { youLines } from './helpers/you-lines.js';
 import { pickTop } from '../js/ui/master.js';
 import { buildBazi } from '../js/core/bazi.js';
 import { buildZiwei, yearMutagenTable } from '../js/core/ziwei.js';
@@ -567,4 +568,20 @@ test('健康和人生時間軸同一套身體提醒：時間軸列「身體健�
     // 反過來：健康專題挑出最要照顧的年份，時間軸也一定有（沒有紫微時，健康年份只來自時間軸那一套）
     for (const y of m.years.care) assert.ok(lineYears.includes(y.year), `${label}：健康專題挑 ${y.year}，時間軸沒有`);
   }
+});
+
+test('看別人時講的是對方：六個專題的字用名字或不寫主詞，不把對方寫成「你」；「命理的提醒只是叫你多注意」是對看的人說，保留；自己看照舊對你說', () => {
+  const MOM = { date: { y: 1962, m: 11, d: 20 }, time: { h: 9, mi: 0 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
+  const C = ctxOf(MOM, { gender: '女' });
+  for (const { id } of TOPIC_LIST) {
+    const m = buildTopic(id, C, { name: '媽媽' });
+    assert.match(m.verdict, /^媽媽/, id);
+    assert.deepEqual(youLines(m, /叫你多注意/g), [], id);
+  }
+  // 財星那一句改前寫「你命中正財…」、年份寫「（對你有利）」
+  const money = buildTopic('money', C, { name: '媽媽' });
+  assert.ok(money.points.some((p) => /媽媽命中正財/.test(p.because)));
+  assert.ok(money.years.all.some((y) => y.why.some((w) => /對媽媽(有利|不利)/.test(w))));
+  const self = buildTopic('money', ctxOf(INPUT));
+  assert.match(self.verdict, /^你/);
 });

@@ -457,11 +457,12 @@ export function mountDestiny(root, ctx) {
     const dom = dominantShishen(b);
     const ys = yongShen(b);
     const g = geju(b);
+    const who = p.self ? '你' : p.name;
     const curYun = b.yun ? b.yun.list.find((d) => d.current) : null;
     const nextYun = curYun ? b.yun.list[b.yun.list.indexOf(curYun) + 1] : null;
     // 老師怎麼看：讀盤版（日主像什麼、喜用是哪一種十神、十神最多的是幫手還是負擔、格局、換運）
     const bm = ys ? baziMaster({
-      name: p.self ? '你' : p.name, ys, gejuStatus: g ? g.status : null,
+      name: who, ys, gejuStatus: g ? g.status : null,
       dayun: curYun ? { ganzhi: curYun.ganzhi, tone: ganzhiTone(b, curYun.ganzhi) } : null,
       dm: b.dayMaster, image: DAYMASTER[b.dayMaster.gan].text.split('：')[0].replace(`${b.dayMaster.gan}${b.dayMaster.wx}`, ''),
       dom, geju: g, nextYun: nextYun ? { ganzhi: nextYun.ganzhi, startYear: nextYun.startYear, tone: ganzhiTone(b, nextYun.ganzhi) } : null, year: opts.today.y,
@@ -505,7 +506,7 @@ export function mountDestiny(root, ctx) {
       ] : h('p', { class: 'hint', text: '在「我的」幫這個人選性別，就能排大運。' }));
     // 「字面上缺土」和「缺的不一定要補」放同一張：分開的話，只看到缺什麼的人會以為要趕快補
     const ysCard = h('section', { class: 'card', id: 'bazi-yongshen' },
-      cardHead(h, 'compass', '五行與喜用神', '字面上各有幾個，和真正對你有幫助的是哪個'),
+      cardHead(h, 'compass', '五行與喜用神', `字面上各有幾個，和真正對${who}有幫助的是哪個`),
       h('h3', { text: '五行（八字字面）' }),
       wxBars,
       h('p', { text: b.wuxing.missing.length ? `字面上缺：${b.wuxing.missing.join('、')}` : '五行俱全' }),
@@ -518,16 +519,16 @@ export function mountDestiny(root, ctx) {
     const gejuCard = g ? h('section', { class: 'card', id: 'bazi-geju' }, cardHead(h, 'gem', '格局', '一生的主軸、靠什麼成事'), gejuBlock(g)) : null;
     const ss = shensha(b);
     const shaCard = h('section', { class: 'card', id: 'bazi-shensha' },
-      cardHead(h, 'shield', '神煞', ss.length ? `你的盤上有：${ss.map((x) => x.name).join('、')}` : '盤上沒有常見的神煞'),
+      cardHead(h, 'shield', '神煞', ss.length ? `${who}的盤上有：${ss.map((x) => x.name).join('、')}` : '盤上沒有常見的神煞'),
       ss.length ? h('ul', { class: 'reasons' }, ss.map((x) => h('li', { class: SHA.has(x.name) ? 'tone-info' : 'tone-good' }, h('b', { text: `${x.name}（${shaWhere(x)}）：` }), h('span', { text: x.text })))) : null,
       h('p', { class: 'hint', text: '神煞是輔助參考：天乙貴人、文昌看日干和年干（文昌兩種查法分開寫：子平看日干，《三命通會》以出生年的天干為主），羊刃、飛刃看日干，桃花、驛馬、華蓋、劫煞、災煞看年支和日支。羊刃、飛刃只論陽干（《三命通會・論陽刃》）。吉凶還是以日主強弱和喜用神為主，有吉神不代表都好、有凶神也不代表都壞。' }));
     const gz = cols.filter(Boolean).map((c) => c.gan + c.zhi).join(' ');
     // 十神關係圖：老師解盤講的「財、官、印、食傷、比劫」是哪一類字，一張圖看懂（使用者回饋：財星、喜用看字不懂）
-    const ssc = shishenChart(b);
+    const ssc = shishenChart(b, { who });
     const sscCard = ssc ? h('section', { class: 'card', id: 'bazi-shishen' },
-      cardHead(h, 'star', '十神關係圖', '八字裡每一類字對你代表什麼'),
+      cardHead(h, 'star', '十神關係圖', `八字裡每一類字對${who}代表什麼`),
       playWhenVisible(ssc),
-      h('p', { class: 'muted small', text: '綠框是喜用（這一類多一點對你有幫助），紅框是忌神（太多反而是負擔）；「有幾份」是八字裡這一類字的數量，天干算 1、藏干算 0.5。' })) : null;
+      h('p', { class: 'muted small', text: `綠框是喜用（這一類多一點對${who}有幫助），紅框是忌神（太多反而是負擔）；「有幾份」是八字裡這一類字的數量，天干算 1、藏干算 0.5。` })) : null;
     // 外面只留老師怎麼看；十神圖、命盤、五行、格局、神煞、大運是推算過程（使用者 12/13：術語收起來，要看再打開）
     const act = actions(p, 'bazi', '八字命盤', `${gz}；日主${b.dayMaster.gan}${b.dayMaster.wx}`, { title: `${p.name}的八字`, subtitle: b.clockText || '未填時間', private: ['subtitle'], lines: [gz, `日主 ${b.dayMaster.gan}${b.dayMaster.wx}`, b.wuxing.missing.length ? `缺 ${b.wuxing.missing.join('、')}` : '五行俱全'] });
     // 存檔和圖卡跟著老師卡留在外面；排不出喜用、沒有老師卡時整頁不收（splitProcess），留在命盤卡
@@ -1465,10 +1466,12 @@ export function mountDestiny(root, ctx) {
       openDiff.clear();
       openDiffFor = p.id;
     }
-    const head = cardHead(h, 'sparkle', '說中與不像', '各系統說你的個性，和測驗逐句對照');
+    // 看別人時主詞用名字（「八字說媽媽「穩重踏實」」）：寫「你」會把媽媽的個性講成看的人的
+    const who = p.self ? '你' : p.name;
+    const head = cardHead(h, 'sparkle', '說中與不像', `各系統說${who}的個性，和測驗逐句對照`);
     if (!p.quiz) {
       return h('section', { class: 'card', id: 'trait-check' }, head,
-        h('p', { text: '做了「興趣與性格測驗」（56 題、約 6 分鐘）之後，這裡會逐句對照各系統說你的個性：哪幾句和測驗一樣、哪幾句不像。' }),
+        h('p', { text: `做了「興趣與性格測驗」（56 題、約 6 分鐘）之後，這裡會逐句對照各系統說${who}的個性：哪幾句和測驗一樣、哪幾句不像。` }),
         h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small', text: '去做測驗', onclick: () => switchTool('career', 'quiz-card') })));
     }
     const c = TC.traitCheck(r.said, p.quiz, { circular });
@@ -1490,17 +1493,17 @@ export function mountDestiny(root, ctx) {
     });
     return h('section', { class: 'card', id: 'trait-check' }, head,
       h('p', { text: `${total} 句裡：${counts(c.counts)}。` }),
-      h('p', { class: 'small', text: `對照：13 個特質裡測驗量得到 ${c.base.testable} 個，有 ${c.base.hits} 個和你相符——隨便挑一個特質，也有大約 ${c.base.pct}% 會說中。一個系統的說中比例沒有明顯高過這個數字，就和隨便猜差不多。` }),
+      h('p', { class: 'small', text: `對照：13 個特質裡測驗量得到 ${c.base.testable} 個，有 ${c.base.hits} 個和${who}相符——隨便挑一個特質，也有大約 ${c.base.pct}% 會說中。一個系統的說中比例沒有明顯高過這個數字，就和隨便猜差不多。` }),
       circular ? h('p', { class: 'hint', text: '出生時間是用測驗推的：上升星座、紫微命宮就是照測驗挑出來的，本來就會像，標「不算」。' }) : null,
       h('div', { id: 'tc-diff' },
         h('h3', { text: '測驗和命盤不一樣的地方' }),
-        h('p', { class: 'small', text: '點開一項：看測驗是看哪幾題、你選了什麼，是答得模稜兩可、前後矛盾，還是真的不像。覺得哪一題答錯了，直接改，分數馬上重算。' }),
+        h('p', { class: 'small', text: '點開一項：看測驗是看哪幾題、選了什麼，是答得模稜兩可、前後矛盾，還是真的不像。覺得哪一題答錯了，直接改，分數馬上重算。' }),
         diffs.miss.length ? diffs.miss.map(item) : h('p', { class: 'muted small', text: '沒有「不像」的特質：命盤說的和測驗沒有衝突。' }),
         diffs.half.length ? h('details', { class: 'more', id: 'tc-half' }, h('summary', { text: `一半一半的（${diffs.half.length} 項）` }), diffs.half.map(item)) : null),
       c.systems.map((sys) => h('div', { class: 'tc-sys' },
         h('h3', {}, sys.system, ' ', h('span', { class: 'muted small', text: counts(sys.counts) })),
         h('ul', { class: 'reasons' }, sys.items.flatMap((it) => it.tags.map((t) => h('li', { class: TC.VERDICT[t.verdict].tone },
-          h('b', { text: `${it.source}說你「${t.label}」：` }), h('span', { text: TC.VERDICT[t.verdict].label }), h('span', { class: 'muted small', text: `（${t.detail}）` }))))))),
+          h('b', { text: `${it.source}說${who}「${t.label}」：` }), h('span', { text: TC.VERDICT[t.verdict].label }), h('span', { class: 'muted small', text: `（${t.detail}）` }))))))),
       h('details', { class: 'more' }, h('summary', { text: '怎麼比的、能說明什麼' }),
         h('p', { class: 'small', text: '每個特質對到測驗量得到的面向（例如「有主見、能帶頭」看企業型和外向性），換成「越高越像」的分數平均：60 以上說中、40 以下不像、中間一半一半。財運、桃花、獨立自主這類測驗量不到，標「測不到」。對照方式是本 App 整理的。' }),
         h('p', { class: 'small', text: '用法：說中的建議可以多參考，不像的就當提醒、不用硬套。系統照固定順序列、不排名次：描述本來就模糊，比的句子越多，總有一個系統剛好說中很多，一個人的結果分不出是準還是運氣。上升星座、紫微命宮要有出生時間才會列進來；時辰如果是用測驗推的，這兩項標「不算」。' })),
@@ -1556,18 +1559,19 @@ export function mountDestiny(root, ctx) {
           p.quiz ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small ghost', text: '看測驗哪幾題不一樣', onclick: () => scrollToSection('tc-diff') })) : null] : null,
         syn.singles.length ? h('details', { class: 'more', id: 'syn-singles' }, h('summary', { text: `只有一家提到的（${syn.singles.length} 項，沒寫進結論）` }),
           h('ul', { class: 'plain small' }, syn.singles.map((x) => h('li', {}, h('b', { text: `${x.label}：` }), h('span', { text: x.text }))))) : null,
-        !p.quiz ? h('div', { class: 'actions' }, h('span', { class: 'muted small', text: '做了興趣與性格測驗，這裡會用測驗當裁判：命盤說你有、測驗說不像的，不寫成你的特質。' }), h('button', { type: 'button', class: 'btn small ghost', text: '去做測驗', onclick: () => switchTool('career', 'quiz-card') })) : null,
+        !p.quiz ? h('div', { class: 'actions' }, h('span', { class: 'muted small', text: `做了興趣與性格測驗，這裡會用測驗當裁判：命盤說${who}有、測驗說不像的，不寫成${who}的特質。` }), h('button', { type: 'button', class: 'btn small ghost', text: '去做測驗', onclick: () => switchTool('career', 'quiz-card') })) : null,
         h('details', { class: 'more', id: 'syn-how' }, h('summary', { text: '老師解盤怎麼整合的' }),
           h('ul', { class: 'plain small' },
-            h('li', { text: `參與的系統：${syn.systems.join('、')}。每個系統依你的盤面說你有哪些特質、今年哪些事順、哪些要小心。` }),
+            h('li', { text: `參與的系統：${syn.systems.join('、')}。每個系統依${who}的盤面說${p.self ? '你' : ''}有哪些特質、今年哪些事順、哪些要小心。` }),
             h('li', { text: '兩家以上同斷的才寫進結論；只有一家說的放在「只有一家提到的」。血型性格是流行文化，算半家。' }),
-            h('li', { text: '做了測驗的話，測驗當裁判：命盤說你有、測驗說不像的特質不寫成你的特質，列在「說法不一致」。' }),
+            h('li', { text: `做了測驗的話，測驗當裁判：命盤說${who}有、測驗說不像的特質不寫成${who}的特質，列在「說法不一致」。` }),
             h('li', { text: '方向相反的說法（求穩和求變、理性和感性）照實講，不硬湊成一句。各系統的對照方式是本 App 整理的，命理僅供參考。' }))),
       ],
       combos: [
         // 說明只列專題名：財運的細項三行結論已經說了「細節看人生專題」，括號那串在手機上多折一行
         { label: '人生專題', why: '財運、感情、貴人、置產、考試、健康', go: ['destiny', { tool: 'topics' }] },
-        { label: '工作與未來方向', why: '具體的職業、薪水和準備度', go: ['destiny', { tool: 'career' }] },
+        // 看孩子：工作頁講的是將來的方向和現在先練什麼，不講薪水、準備度（syn.young 和斷語的「將來宜做」同一個判斷）
+        { label: '工作與未來方向', why: syn.young ? '將來可以做的工作、現在先練什麼' : '具體的職業、薪水和準備度', go: ['destiny', { tool: 'career' }] },
         { label: '人生時間軸', why: '未來 10 年哪幾年順、哪幾年要守', go: ['destiny', { tool: 'liunian' }] },
       ],
       // 圖卡就是這份老師解盤：存檔、圖卡放這張卡底下（以前在收起來的「各系統怎麼說」裡）

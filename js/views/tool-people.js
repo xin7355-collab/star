@@ -252,7 +252,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     cardHead(h, 'compass', '卡關時先找誰', '選一件事，看先找哪一種人'),
     h('div', { class: 'field' }, h('span', { class: 'field-label', text: '卡在哪一件事' }), sel),
     answer,
-    h('p', { class: 'muted small', text: '哪件事找哪一種人是 App 整理的生活經驗對照；同一件事有好幾種人幫得上時，先找對你最重要的那一種。' }));
+    h('p', { class: 'muted small', text: `哪件事找哪一種人是 App 整理的生活經驗對照；同一件事有好幾種人幫得上時，先找對${P}最重要的那一種。` }));
 
   // ── 推算過程：五種人怎麼分（收在摺疊裡；術語放這裡，看得到的字都講白話）
   const reasonOf = (role) => (levels[role] === 'need' ? `第一喜用「${ys.primary}」` : levels[role] === 'also' ? `第二喜用「${ys.secondary}」` : levels[role] === 'enough' ? '忌神' : '不是喜用也不是忌神');
@@ -268,7 +268,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     stages && stages.length ? h('p', { class: 'small', text: `大運：${stages.map((st) => `${st.parts.map((x) => `${x.ganzhi}（天干${x.shishen}）`).join('、')} → ${T.whoOf(st.role, N.lifeOf(bazi, Math.max(year, st.startYear)))}`).join('；')}。` }) : null,
     h('p', { class: 'small', text: `天乙貴人：日干${me.dayGan}、年干${me.yearGan}查表，貴人在${tianyi.zhis.join('、')}（屬${tianyi.animals.join('、')}）。` }),
     h('p', { class: 'small', text: N.blindWhy(spots, bazi, ys, { name: W, life }) }),
-    h('p', { class: 'muted small', text: '名單比對：對方的日主五行對你是哪一類；生肖六合、半合、拱合用民俗的農曆生肖。沒填出生時間的人照出生那天排，晚上 11 點以後出生的人，是哪一類要看出生時間。' })));
+    h('p', { class: 'muted small', text: `名單比對：名單上每個人的日主五行，對${W}是哪一類；生肖六合、半合、拱合用民俗的農曆生肖。沒填出生時間的人照出生那天排，晚上 11 點以後出生的人，是哪一類要看出生時間。` })));
 
   // ── 名單比對：畫面出來之後才開始，一次 5 個人；換工具、換人（卡片不在畫面上了）就停
   async function matchList() {

@@ -159,6 +159,13 @@ test('推算過程：五行生剋、喜用定重要度、天乙貴人、生肖�
   const ty = card(day(1985, 1, 9, { h: 10, mi: 0 })); // 戊土：第二喜用那一行
   const wy = cardWhy({ me: ME.p, other: ty.p, myYs: ME.ys, hisYs: ty.ys, fwd: quickLook(ME.p, levels, ty.p, { tianyi }), back: backOf(ME.p, ty.p, ty.ys), tianyi, name: '阿明' });
   assert.match(wy[1], /這一類對阿明是也需要（第二喜用「水」）。$/);
+  // 孩子（小安 2011/9/9，屬兔，在王小明的貴人表上）：第一段不標貴人生肖，這裡寫查到了、為什麼不標
+  const an = card(day(2011, 9, 9, { h: 8, mi: 0 }));
+  const kq = quickLook(ME.p, levels, an.p, { tianyi });
+  assert.equal(kq.tianyi, true);
+  const wk = cardWhy({ me: ME.p, other: an.p, myYs: ME.ys, hisYs: an.ys, fwd: kq, back: backOf(ME.p, an.p, an.ys), tianyi, name: '小安', kid: true });
+  assert.equal(wk[2], '天乙貴人：你的日干壬、年干庚查表，貴人在卯、巳、丑、未（屬兔、蛇、牛、羊），小安屬兔也在表上；貴人講的是幫得上你的人，看孩子不標。生肖：你屬馬、小安屬兔。');
+  assert.doesNotMatch(wk.join(''), /是貴人生肖/);
 });
 
 test('十天干的優點、說話方式：十個都有、比喻和八字卡一樣；看得到的字沒有術語、沒有猜測語；不認得的天干報錯', () => {

@@ -17,15 +17,15 @@ import { INDUSTRY } from './career.js';
  * short：兩個動作的短說法，給「工作方式」的原因和試做的提醒用（從 day 硬切會切出「練到別人取代不了：解決難題」這種半句）
  */
 export const NATURE_DAY = {
-  manage: { short: '定目標、做決定', day: '定目標、分配工作、做決定、為結果負責', env: '有團隊、能往上升的組織', cope: '帶人的部分找一位副手分擔，你負責把目標和分工講清楚；先從帶 1～2 個人開始練。' },
+  manage: { short: '定目標、做決定', day: '定目標、分配工作、做決定、為結果負責', env: '有團隊、能往上升的組織', cope: '帶人的部分找一位副手分擔，自己負責把目標和分工講清楚；先從帶 1～2 個人開始練。' },
   expert: { short: '解決難題、把技術練深', day: '把一門技術練到別人取代不了：解決難題、維修、診斷、製作', env: '重視專業、願意為技術付錢的地方', cope: '挑一個最常用到的技能先練到熟，其他的找人合作；不用每一樣都專精。' },
   create: { short: '想點子、做作品', day: '想點子、做作品、說故事，讓東西被看見', env: '作品看得到、點子有人採用的地方', cope: '用範本和參考作品起頭，不用從零發想；先求做完，再求做好。' },
   sales: { short: '見人、談條件', day: '見人、聊天、說服、談條件、追成交', env: '按業績計酬、客戶多的地方', cope: '把介紹寫成固定的稿子和流程，照著練；先從熟客、轉介紹開始，不用一開始就陌生開發。' },
-  stable: { short: '照流程做事、核對細節', day: '照流程把事情做對、做完、做準', env: '制度完整、規則清楚的組織', cope: '把例行工作做成清單和提醒，固定時間一次處理完，把精神留給你擅長的事。' },
+  stable: { short: '照流程做事、核對細節', day: '照流程把事情做對、做完、做準', env: '制度完整、規則清楚的組織', cope: '把例行工作做成清單和提醒，固定時間一次處理完，把精神留給擅長的事。' },
   care: { short: '聽人說話、照顧人', day: '聽人說話、照顧、教、陪伴，看著別人變好', env: '服務對象明確、有人情味的地方', cope: '設好界線：上班時間全力照顧，下班把別人的情緒放下；累了要找人輪替。' },
   research: { short: '找資料、分析', day: '找資料、分析、比較、寫報告、下判斷', env: '需要判斷、不急著要結果的地方', cope: '每次只研究一個問題、設好時間上限，查完就下決定，不追求完美的答案。' },
   free: { short: '自己找案子、自己排時間', day: '自己排時間、自己找案子、自己決定怎麼做', env: '按成果計酬、不用打卡的工作', cope: '在公司裡爭取一塊自己負責的專案，用成果換彈性；不急著辭職自己做。' },
-  finance: { short: '算數字、管預算', day: '算數字、管預算、看報表、配置資源', env: '用數字說話的地方', cope: '用現成的試算表和記帳工具，數字的部分請專業的人幫你檢查。' },
+  finance: { short: '算數字、管預算', day: '算數字、管預算、看報表、配置資源', env: '用數字說話的地方', cope: '用現成的試算表和記帳工具，數字的部分請專業的人幫忙檢查。' },
   mobile: { short: '跑外面、處理現場', day: '跑外面、換地方、處理現場的狀況', env: '常出差、外勤、移動的工作', cope: '外勤集中排在幾天跑完，其他時間留在固定的地方，體力和生活比較顧得到。' },
   public: { short: '面對人群、上台說明', day: '面對很多人、上台、說明、建立形象', env: '有舞台、有群眾的地方', cope: '上台前把重點寫成三句話、多排練；先從小場合、熟悉的人面前開始。' },
 };
@@ -125,9 +125,9 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
       top: true,
       tone: 'info',
       claim: `適合${words.slice(0, 2).join('、')}的工作`,
-      because: `${why3.length ? `${why3.join('；')}。` : '你的前幾名工作性質方向不一，跟人和專心、穩定和變化都做得來。'}${quizNote ? `測驗的${quizNote}，也一併參考。` : ''}`,
+      because: `${why3.length ? `${why3.join('；')}。` : `${W}的前幾名工作性質方向不一，跟人和專心、穩定和變化都做得來。`}${quizNote ? `測驗的${quizNote}，也一併參考。` : ''}`,
       so: young ? `將來挑科系、挑工作先問三件事：每天見多少人、多久換一次任務、要不要帶人${words[2] ? `（${W}偏「${words[2]}」）` : ''}；方式差太多的，名稱再對也做得累。`
-        : `挑工作先問三件事：每天見多少人、多久換一次任務、要不要帶人${words[2] ? `（你偏「${words[2]}」）` : ''}；和你的方式差太多的職位，名稱再對也做得累。`,
+        : `挑工作先問三件事：每天見多少人、多久換一次任務、要不要帶人${words[2] ? `（${W}偏「${words[2]}」）` : ''}；和${W}的方式差太多的職位，名稱再對也做得累。`,
     });
   }
 
@@ -150,7 +150,7 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
     const axis = [0, 1, 2].sort((a, b) => AXES[weak][a] * style.v[a] - AXES[weak][b] * style.v[b])[0];
     // 真的明顯相反（你在那個方向偏一邊、它在另一邊）才說「剛好相反」；你在那個方向是中間值時不硬說相反
     const opposite = Math.abs(style.v[axis]) > 0.3 && AXES[weak][axis] * style.v[axis] < 0;
-    const contrast = opposite ? `和你偏「${wordOf(axis, style.v[axis])}」的方式剛好相反` : '也不是你命盤裡排得上的類型';
+    const contrast = opposite ? `和${W}偏「${wordOf(axis, style.v[axis])}」的方式剛好相反` : `也不是${W}命盤裡排得上的類型`;
     points.push({
       tone: 'bad',
       claim: `比較吃力：${n.label}的工作`,
@@ -166,23 +166,23 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
     const agree = checks.filter((x) => x.fit.score >= 60);
     const differ = checks.filter((x) => x.fit.score <= 40);
     const best = Object.entries(quiz.riasec).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([t]) => RIASEC[t].name);
-    const line = checks.map((x) => `${x.n.label}要的是${x.fit.names.join('、')}，你${x.fit.names.length > 1 ? '這幾項平均' : '這一項'} ${x.fit.score} 分`).join('；');
+    const line = checks.map((x) => `${x.n.label}要的是${x.fit.names.join('、')}，${W}${x.fit.names.length > 1 ? '這幾項平均' : '這一項'} ${x.fit.score} 分`).join('；');
     points.push(agree.length && !differ.length ? {
       tone: 'good',
       claim: `測驗也支持：${agree.map((x) => x.n.label).join('、')}`,
-      because: `你的興趣以「${best.join('、')}」最強。${line}：命盤說的潛力，和你現在真的喜歡的事對得上。`,
+      because: `${W}的興趣以「${best.join('、')}」最強。${line}：命盤說的潛力，和${W}現在真的喜歡的事對得上。`,
       so: '兩邊都說的最可靠：優先從這一型的工作開始找。',
     } : {
       tone: 'info',
       claim: differ.length ? '測驗和命盤說的不太一樣' : '測驗只支持一部分',
-      because: `你的興趣以「${best.join('、')}」最強。${line}。命盤看的是長期的潛力，測驗是你現在的喜好，兩者不一樣很常見。`,
-      so: '選工作內容以測驗為準（每天要做的事你得喜歡）；行業、時機和你沒發現的本錢，看命盤。',
+      because: `${W}的興趣以「${best.join('、')}」最強。${line}。命盤看的是長期的潛力，測驗是${W}現在的喜好，兩者不一樣很常見。`,
+      so: '選工作內容以測驗為準（每天要做的事得自己喜歡）；行業、時機和還沒發現的本錢，看命盤。',
     });
   } else {
     points.push({
       tone: 'info',
-      claim: '做測驗，確認你現在喜不喜歡',
-      because: '命盤看的是潛力，看不出你現在對這些工作有沒有興趣；同一型工作，有人做得起勁、有人做得很累。',
+      claim: `做測驗，確認${W}現在喜不喜歡`,
+      because: `命盤看的是潛力，看不出${W}現在對這些工作有沒有興趣；同一型工作，有人做得起勁、有人做得很累。`,
       so: '做「興趣與性格測驗」（約 6 分鐘），做完自動對照哪些工作命盤和測驗都支持。',
     });
   }

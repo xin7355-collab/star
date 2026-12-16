@@ -198,7 +198,7 @@ test('看孩子的卡片第一段（你已經成年、他未滿 18 歲）：孩�
   for (const role of PEOPLE_ROLES) {
     for (const level of ['need', 'also', 'normal', 'enough']) {
       for (const [life, P] of [['work', '你'], ['old', '你'], ['old', '她']]) {
-        const q = { role, level, tianyi: role === '印', he: null, animal: '鼠', gan: '甲', late: null, lateGan: null };
+        const q = { role, level, tianyi: role === '印', he: role === '印' || role === '財' ? '六合' : null, animal: '鼠', gan: '甲', late: null, lateGan: null };
         const t = quickText(q, { pron: P, other: '他', name: '小寶', life, otherLife: 'young' });
         const n = say(KID_NAME, role, P);
         names.add(n);
@@ -208,8 +208,8 @@ test('看孩子的卡片第一段（你已經成年、他未滿 18 歲）：孩�
         assert.equal(t.tip, say(KID_TIP, role, P, '他'));
         assert.doesNotMatch(`${t.title}｜${t.tip}`, HELPER, t.title);
         assert.ok(!ADULT_NAMES.has(n), n);
-        // 好記號照算照標
-        assert.deepEqual(t.marks, role === '印' ? [['貴人生肖', 'good']] : []);
+        // 貴人生肖講的是幫得上你的人：看孩子不標（名單對照也不把孩子列進貴人生肖，2026-12-16 以前卡片照標）；生肖合照標
+        assert.deepEqual(t.marks, role === '印' || role === '財' ? [['生肖六合', 'alt']] : []);
       }
     }
     for (const x of [say(KID_NAME, role, '你'), say(KID_TIP, role, '你', '他'), say(KID_TIP, role, '她', '對方')]) {
@@ -236,6 +236,8 @@ test('看孩子的卡片第一段（你已經成年、他未滿 18 歲）：孩�
   const peer = quickText({ role: '比劫', level: 'need', tianyi: false, he: null, animal: '鼠', gan: '甲', late: null, lateGan: null }, { life: 'young', otherLife: 'young' });
   assert.equal(peer.title, `對方是「${say(ROLE_NAME.比劫, 'young', '你')}」`);
   assert.equal(peer.badge, '最需要');
+  // 同學、弟妹互相幫：貴人生肖照標
+  assert.deepEqual(quickText({ role: '比劫', level: 'need', tianyi: true, he: null, animal: '鼠', gan: '甲', late: null, lateGan: null }, { life: 'young', otherLife: 'young' }).marks, [['貴人生肖', 'good']]);
   assert.match(peer.helps, /^讀書（陪著讀書、互相問）/);
   // 大人看大人：和以前一樣
   const adult = quickText({ role: '官殺', level: 'need', tianyi: false, he: null, animal: '龍', gan: '戊', late: null, lateGan: null }, { name: '阿傑', otherLife: 'work' });

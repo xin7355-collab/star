@@ -47,7 +47,7 @@ test('一個特質逐項判斷：明確相反、反向題矛盾一起講；結�
   assert.equal(a.status, 'mixed');
   assert.deepEqual(a.checks.map((c) => c.status), ['opposite', 'mixed']);
   const lines = a.advice.split('\n');
-  assert.match(lines[0], /^企業型 0：你的答案很一致地說不是這樣（6 題和命盤相反）/);
+  assert.match(lines[0], /^企業型 0：答案很一致地說不是這樣（6 題和命盤相反）/);
   assert.match(lines[1], /^外向性：第 37、47 題和第 42、52 題意思相反/);
   assert.match(lines[2], /^結論：明確的那一項已經說不是這樣/);
   // 全部明確地相反：不是測驗不準
@@ -56,7 +56,7 @@ test('一個特質逐項判斷：明確相反、反向題矛盾一起講；結�
   for (const i of itemsOf('b5', 'E')) neat[i] = QUESTIONS[i].r ? 5 : 1; // 外向性一致地低
   const n = tagAudit('lead', scoreQuiz(neat));
   assert.equal(n.status, 'clear');
-  assert.match(n.advice, /結論：不是測驗不準，是命盤這一句不像你/);
+  assert.match(n.advice, /結論：不是測驗不準，是命盤這一句沒說中/);
   // 一半以上選中間：沒表態
   const v = tagAudit('sensitive', scoreQuiz(answersWith([['b5', 'S', 3]])));
   assert.equal(v.status, 'vague');
