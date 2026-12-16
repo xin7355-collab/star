@@ -15,7 +15,7 @@ import { LIFEPATH_DETAIL } from '../js/core/reading-texts.js';
 import { dailyIndex, luckyItems } from '../js/core/daily.js';
 import { buildBazi, yongShen } from '../js/core/bazi.js';
 import { hourGuide } from '../js/core/timing.js';
-import { PALACE_SEQ, personalYearNumber } from '../js/core/reading.js';
+import { PALACE_SEQ, personalYearNumber, personalYearText } from '../js/core/reading.js';
 import { DAYMASTER } from '../js/core/reading-texts.js';
 import { computeFortune } from '../js/core/fortune.js';
 import { buildLifeline, monthsAhead } from '../js/core/lifeline.js';
@@ -582,4 +582,50 @@ test('每一種分支單獨跑都通過文案檢查（十神、刑害破、等�
     assert.deepEqual(voiceProblems(t), [], t);
     assert.doesNotMatch(t, SCARY, t);
   }
+});
+
+// ── 生命靈數看孩子、長輩（2026-12-16 用虛構的六歲小寶重現：流年「合作與耐心的一年：感情與夥伴關係是重點，別急」、
+// 怎麼做「感情和夥伴關係多經營」；八十幾歲的人流年 8 寫「也是升遷加薪的機會」「爭取升遷、加薪」）
+test('生命靈數看孩子、長輩：流年的說法和做法照年紀換（流年數不變），孩子的事業感情標明將來；人生時間軸同一套', () => {
+  const KID_WORDS = /感情|伴侶|夥伴關係|升遷|加薪|轉職|換跑道|財務|踏實工作/;
+  const OLD_WORDS = /升遷|加薪|轉職|換跑道|踏實工作/;
+  const date = { y: 2020, m: 5, d: 5 };
+  const lp = lifePath(date);
+  const g = grid(date);
+  for (let py = 1; py <= 9; py += 1) {
+    const kidLine = personalYearText(py, 2020, 2026);
+    const oldLine = personalYearText(py, 1945, 2026);
+    assert.doesNotMatch(kidLine, KID_WORDS, `孩子流年 ${py}：${kidLine}`);
+    assert.doesNotMatch(oldLine, OLD_WORDS, `長輩流年 ${py}：${oldLine}`);
+    // 大人、沒有出生年：照原本的說法
+    assert.equal(personalYearText(py, 1990, 2026), PERSONAL_YEAR[py]);
+    assert.equal(personalYearText(py, null, 2026), PERSONAL_YEAR[py]);
+    const base = { lp, grid: g, py, meanings: MEANINGS, missingText: MISSING_TEXT, manyText: MANY_TEXT, detail: LIFEPATH_DETAIL };
+    const kid = numerologyMaster({ ...base, name: '小寶', pyText: { [py]: kidLine }, life: 'young' });
+    const old = numerologyMaster({ ...base, name: '阿嬤', pyText: { [py]: oldLine }, life: 'old' });
+    const kp = kid.points.find((p) => /^今年是「/.test(p.claim));
+    const op = old.points.find((p) => /^今年是「/.test(p.claim));
+    assert.doesNotMatch(`${kp.claim}${kp.so}`, KID_WORDS, `孩子流年 ${py}：${kp.so}`);
+    assert.doesNotMatch(`${op.claim}${op.so}`, OLD_WORDS, `長輩流年 ${py}：${op.so}`);
+    assert.deepEqual(lintMaster(kid, { birthYear: 2020, year: 2026 }), [], `孩子流年 ${py}`);
+    assert.deepEqual(lintMaster(old, { birthYear: 1945, year: 2026 }), [], `長輩流年 ${py}`);
+  }
+  const base = { lp, grid: g, py: 2, meanings: MEANINGS, missingText: MISSING_TEXT, manyText: MANY_TEXT, detail: LIFEPATH_DETAIL };
+  const kid = numerologyMaster({ ...base, name: '小寶', pyText: { 2: personalYearText(2, 2020, 2026) }, life: 'young' });
+  assert.match(kid.why[0].text, /^將來的工作：.+長大後的感情：/);
+  assert.equal(kid.combos.find((c) => c.label === '工作與未來方向').why, '將來可以做的工作、現在先練什麼');
+  const old = numerologyMaster({ ...base, name: '阿嬤', pyText: PERSONAL_YEAR, life: 'old' });
+  assert.equal(old.combos.find((c) => c.label === '工作與未來方向').why, '擅長的領域、想找點事做時參考');
+  // 大人版照舊（沒給年紀就是大人）
+  const adult = numerologyMaster({ ...base, pyText: PERSONAL_YEAR });
+  assert.equal(adult.points.find((p) => /^今年是「/.test(p.claim)).so, '多和人合作、耐心等時機，感情和夥伴關係多經營。');
+  assert.match(adult.why[0].text, /^事業：/);
+  // 人生時間軸：孩子每一年的流年數也是孩子的說法；滿 18 歲那年起換回大人版
+  const T = { y: 2026, m: 12, d: 16 };
+  const lines = buildLifeline({ birth: { y: 2009, m: 5, d: 5 }, today: T, years: 4 }).years.map((y) => ({ year: y.year, text: y.events.find((e) => e.system === '生命靈數').text }));
+  for (const l of lines) {
+    const py = personalYearNumber({ y: 2009, m: 5, d: 5 }, l.year);
+    assert.equal(l.text, `流年數 ${py}：${l.year - 2009 < 18 ? personalYearText(py, 2009, l.year) : PERSONAL_YEAR[py]}`, String(l.year));
+  }
+  assert.ok(lines.some((l) => l.year - 2009 < 18) && lines.some((l) => l.year - 2009 >= 18), '要跨過 18 歲');
 });

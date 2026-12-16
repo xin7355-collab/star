@@ -140,7 +140,7 @@ test('看得到的白話：第一句評分直講及不及格，接著講每一�
   const ming = analyzeName('王小明', data);
   // 口吻範本（老師評房子「超過 60 分，屬好房」）：分數旁第一句直接講好不好、要不要改
   assert.equal(ming.plain[0], `${ming.score} 分，好名字，不用改。`);
-  assert.equal(ming.plain[1], `最要緊的「代表你自己」那一格順：${ming.grids.人格.text}`);
+  assert.equal(ming.plain[1], `最要緊的「代表自己」那一格順：${ming.grids.人格.text}`);
   assert.equal(ming.plain[2], '年輕時的根基順（旱苗逢雨），中年以後順（福壽）。');
   assert.equal(ming.plain[3], '名字上下的五行順：上有助力、下有根基，做事比較不卡。');
   assert.ok(ming.plain.includes('名字裡有姓名學常說的「財源數」，對理財與累積有加分。'));

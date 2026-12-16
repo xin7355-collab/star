@@ -103,3 +103,15 @@ test('全家：五行分布、家裡的貴人、全家最需要的五行、今�
   assert.deepEqual(o.groups, { 東四命: 3, 西四命: 2 });
   assert.match(o.rooms[0].text, /床頭朝天醫（東）/); // 坎卦
 });
+
+test('家人彼此之間的忌神：括號裡的原因不寫「你」（以前寫「老婆的木是爸爸的忌神（你本身已經夠旺…）」，講的是爸爸）', () => {
+  const others = [DAD, MOM, WIFE, SIS];
+  const seen = [];
+  for (const a of others) for (const b of others) {
+    if (a === b) continue;
+    for (const n of pairOf(a, b, a.name, b.name).notes) if (n.text.includes('忌神')) seen.push(n.text);
+  }
+  // 身強、身弱、中和三種原因都要走到
+  assert.ok(seen.some((t) => t.includes('夠旺')) && seen.some((t) => t.includes('吃力')) && seen.some((t) => t.includes('失衡')), seen.join('\n'));
+  assert.deepEqual(seen.filter((t) => t.includes('你')), []);
+});

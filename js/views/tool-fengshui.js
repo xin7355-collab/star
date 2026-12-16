@@ -201,8 +201,8 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
       h('span', { text: x.label }))));
     const chosen = pickIssues(issueIds);
     fill(chosenBox, chosen.length
-      ? h('div', {}, h('h3', { text: `你勾的 ${chosen.length} 個狀況怎麼化解` }), ...chosen.map((x) => remedyEl(x, r.ys)))
-      : h('p', { class: 'muted small', text: '勾選你家或座位有的狀況，這裡會列出化解方法。' }));
+      ? h('div', {}, h('h3', { text: `勾選的 ${chosen.length} 個狀況怎麼化解` }), ...chosen.map((x) => remedyEl(x, r.ys)))
+      : h('p', { class: 'muted small', text: '勾選家裡或座位有的狀況，這裡會列出化解方法。' }));
   };
   paintFix();
   const fixCard = h(
@@ -262,7 +262,7 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
       // 手機羅盤是動手找方位的工具，不是推算過程：留在外面（羅盤圖、八宅吉凶、飛星收進「看推算過程」後，以前要先打開才找得到）
       h('div', { class: 'actions' }, compassBtn),
       h('p', { class: 'muted small', text: '站在家裡中心點打開，手機指南針會直接指出今年財星、你的生氣方和要避開的五黃、太歲在哪個方向。' }),
-      h('p', { class: 'hint', text: '家裡或座位的格局改不了（樑壓床、門對門、財位是窗戶…）也有解：往下看「格局改不了？這樣化解」，勾選你家的狀況。' }),
+      h('p', { class: 'hint', text: '家裡或座位的格局改不了（樑壓床、門對門、財位是窗戶…）也有解：往下看「格局改不了？這樣化解」，勾選家裡的狀況。' }),
       // 怎麼算出「對你有幫助的五行」是推算過程（日主強弱、扶抑、調候），收在小摺疊裡；結論的擺設照樣攤開
       ys ? h('details', { class: 'more' }, h('summary', { text: `「${ys.primary}」怎麼算出來的` }), h('p', { class: 'small', text: `${ys.reasons.join('')}${th ? ` ${th.brief}` : ''}` })) : h('p', { class: 'warn', text: '生日資料不完整，擺設建議只能給一般原則。' }),
     ),

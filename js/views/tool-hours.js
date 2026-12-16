@@ -66,7 +66,7 @@ export async function drawHours(p, guessedInput, opts, { ctx, focus = () => {}, 
     const shown = cands.filter((c) => window.slots.includes(c.id));
     const row = (c) => h('li', { class: c.id === known ? 'hour-row known' : 'hour-row' },
       h('div', { class: 'hour-head' }, h('b', { text: `${c.name}時` }), h('span', { class: 'muted small', text: c.range }),
-        c.id === known ? h('span', { class: 'badge good', text: '你填的時間' }) : null,
+        c.id === known ? h('span', { class: 'badge good', text: '填寫的時間' }) : null,
         guess && c.id === guess.slot ? h('span', { class: 'badge alt', text: '推測' }) : null),
       h('div', { class: 'small', text: [c.bazi && `八字時柱 ${c.bazi.hour}`, c.bazi && c.bazi.ys && `喜用 ${c.bazi.ys}`, c.chenggu && `骨重 ${c.chenggu.text}`].filter(Boolean).join('・') }),
       h('div', { class: 'small', text: [c.rising !== null && `上升 ${risingOf(c)}`, c.ziwei && `紫微命宮 ${c.ziwei.ming}`].filter(Boolean).join('・') }));
@@ -90,7 +90,7 @@ export async function drawHours(p, guessedInput, opts, { ctx, focus = () => {}, 
       : h('p', { text: '還沒填出生時間：把 13 個時辰（子時分成 0–1 點和 23–24 點）各排一次，只採用「不管哪個時辰都一樣」的結論；想用推測的，看下一張卡。' }),
     winSel ? h('div', { class: 'field' }, h('span', { class: 'field-label', text: '家人記得大概幾點嗎？（選了會存起來，用來縮小範圍）' }), winSel) : null,
     H.isDstDay(input) ? h('p', { class: 'warn', text: '出生那天台灣是日光節約時間：出生證明上的鐘面時間要減 1 小時，才是下面的時辰範圍。' }) : null,
-    opts.solarTime === 'true' ? h('p', { class: 'hint', text: '時辰範圍用的是標準時間；你在「排盤設定」選了真太陽時，邊界會前後差幾十分鐘。' }) : null,
+    opts.solarTime === 'true' ? h('p', { class: 'hint', text: '時辰範圍用的是標準時間；「排盤設定」選了真太陽時，邊界會前後差幾十分鐘。' }) : null,
     !(p.gender === '男' || p.gender === '女') ? h('p', { class: 'muted small', text: '紫微要有性別才能排：到「我的」補上性別，這裡會多列紫微命宮。' }) : null,
     !input.place ? h('p', { class: 'muted small', text: `上升星座用「${place.name || '台北'}」的位置算。` }) : null);
 
@@ -123,7 +123,7 @@ export async function drawHours(p, guessedInput, opts, { ctx, focus = () => {}, 
     return h('li', { class: adopted ? 'guess-row adopted' : 'guess-row' },
       h('div', { class: 'hour-head' }, h('b', { text: `${r.name}時` }), h('span', { class: 'muted small', text: r.range }),
         adopted ? h('span', { class: 'badge good', text: '目前採用' }) : null,
-        r.id === known ? h('span', { class: 'badge good', text: '你填的時間' }) : null),
+        r.id === known ? h('span', { class: 'badge good', text: '填寫的時間' }) : null),
       // 分數也寫出來：排序是照分數，只寫「對上幾件」會看不懂為什麼對上少的排前面
       h('div', { class: 'small', text: [r.quiz && `個性 ${r.quiz.score > 0 ? '+' : ''}${r.quiz.score}（說中 ${r.quiz.hit}、不像 ${r.quiz.miss}）`, r.events && `人生大事 ${r.events.score} 分（對上 ${r.events.matched}／${r.events.lines.length} 件）`].filter(Boolean).join('・') }),
       h('details', { class: 'more', id: `guess-why-${r.id}` }, h('summary', { text: '看依據' }),
@@ -150,8 +150,8 @@ export async function drawHours(p, guessedInput, opts, { ctx, focus = () => {}, 
   const guessCard = h('section', { class: 'card', id: 'hours-guess' },
     cardHead(h, 'sparkle', '推測時辰（參考）', '用個性和人生大事，挑出最像的時辰'),
     h('p', { text: known
-      ? '已經填了出生時間，不用推測；下面的排序可以檢查你填的時間在兩條線索裡排第幾。'
-      : '早期常晚報戶口、沒有出生紀錄時可以用。推出來的是「最像的時辰」，不是查證過的出生時間；每條線索都會告訴你比亂猜好多少。' }),
+      ? '已經填了出生時間，不用推測；下面的排序可以檢查填寫的時間在兩條線索裡排第幾。'
+      : '早期常晚報戶口、沒有出生紀錄時可以用。推出來的是「最像的時辰」，不是查證過的出生時間；每條線索都會標出比亂猜好多少。' }),
     nowSlot ? h('div', { class: 'guess-now' },
       h('p', {}, h('b', { text: `目前採用的推測：${nowSlot.name}時（${nowSlot.range}）` }),
         h('span', { class: 'muted small', text: `　依${guess.by.map((b) => HW.GUESS_BY[b]).join('、')}${guess.at ? `，${guess.at} 推的` : ''}` })),
@@ -171,7 +171,7 @@ export async function drawHours(p, guessedInput, opts, { ctx, focus = () => {}, 
     h('div', { class: 'event-add' }, typeSel, yearIn, h('button', { type: 'button', class: 'btn small', text: '加入', onclick: addEvent })),
     results,
     h('details', { class: 'more', id: 'guess-limits' }, h('summary', { text: '推測準不準？' }),
-      h('p', { class: 'small', text: '13 個時辰挑最像的，一定挑得出一張，就算資料是亂填的也一樣。所以每條線索都把你的資料打亂重算 300 次（測驗分數換到別的面向、人生大事換成隨機的年份），看打亂後最像的那張有多常一樣像：打亂了也常常一樣像，就和亂猜差不多。' }),
+      h('p', { class: 'small', text: '13 個時辰挑最像的，一定挑得出一張，就算資料是亂填的也一樣。所以每條線索都把資料打亂重算 300 次（測驗分數換到別的面向、人生大事換成隨機的年份），看打亂後最像的那張有多常一樣像：打亂了也常常一樣像，就和亂猜差不多。' }),
       h('p', { class: 'small', text: '人生大事的看法（流年命宮走到相關的宮、流年四化進那一宮、大限在那一宮）是命理老師校時辰常用的規則，本 App 整理成固定的計分，沒有研究證實。' }),
       h('p', { class: 'small', text: '用測驗推的時辰：上升星座、紫微命宮本來就是照測驗挑的，之後在「說中與不像」和老師解盤裡，這兩項不再拿來證明個性（不然就是自己證明自己）。' }),
       h('p', { class: 'small', text: '查得到真的出生時間（最下面「怎麼找到真正的出生時間」），永遠比推測準。' })));

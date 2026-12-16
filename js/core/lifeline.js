@@ -9,7 +9,7 @@ import { focusAreas, taisuiOf } from './warning-focus.js';
 import { bodyLongitude } from './astro.js';
 import { monthChangesBetween, retrogradePeriods, eclipsesBetween } from './timing.js';
 import { addDays, isoDate } from './date.js';
-import { personalYearNumber, PERSONAL_YEAR } from './reading.js';
+import { personalYearNumber, personalYearText } from './reading.js';
 import { yearKin } from './maya-kin.js';
 import { SEAL_TEXT } from './maya-texts.js';
 import { SHISHEN_YEAR, SPOUSE_NOTE, TAISUI_TEXT, RETURN_TEXT } from './lifeline-texts.js';
@@ -162,7 +162,7 @@ export function buildLifeline({ bazi = null, natal = null, birth, today, gender 
     }
     const py = personalYearNumber(birth, year);
     if (py === 1) tags.push('新循環');
-    add('生命靈數', 'info', `流年數 ${py}：${PERSONAL_YEAR[py]}`);
+    add('生命靈數', 'info', `流年數 ${py}：${personalYearText(py, birth.y, year)}`);
     // 生日那天的 KIN 是這一年的流年印記（12/31 一定過了生日，取到的就是這一年生日那天）
     const yk = yearKin(birth, { y: year, m: 12, d: 31 }, mayaCount);
     if (yk) add('瑪雅', 'info', `流年印記 KIN ${yk.kin}「${yk.title}」（生日起的一年）：${SEAL_TEXT[yk.seal.n].keys.join('、')}。`);

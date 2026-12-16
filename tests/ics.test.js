@@ -73,3 +73,16 @@ test('立春：2027 是 2/4、2029 是 2/3', () => {
   assert.deepEqual(lichunOf(2027), { y: 2027, m: 2, d: 4 });
   assert.deepEqual(lichunOf(2029), { y: 2029, m: 2, d: 3 });
 });
+
+test('看別人的提醒：內文的「你」換成名字（以前加到行事曆的是「260 天一次回到你的主印記」，講的是媽媽）', () => {
+  const input = { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
+  const today = { y: 2026, m: 11, d: 25 };
+  const bazi = buildBazi(input, { gender: '男', today });
+  const mom = reminderEvents({ bazi, natal: buildNatal(input), birth: input.date, today, gender: '男', self: false, name: '媽媽' });
+  const texts = mom.flatMap((e) => [e.title, e.desc]);
+  assert.ok(texts.some((t) => t.includes('回到媽媽的主印記')), texts.join('\n'));
+  assert.deepEqual(texts.filter((t) => t.replace(/「[^」]*」/g, '').includes('你')), []);
+  // 看自己照舊
+  const me = reminderEvents({ bazi, natal: buildNatal(input), birth: input.date, today, gender: '男' });
+  assert.ok(me.some((e) => e.desc.includes('回到你的主印記')));
+});

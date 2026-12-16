@@ -124,6 +124,30 @@ export const PERSONAL_YEAR = {
   7: '沉澱學習的一年：適合進修、研究、獨處思考，不宜衝動。', 8: '收成與財務的一年：努力容易換成實際成果，也是升遷加薪的機會。', 9: '整理與告別的一年：結束不適合的人事物，為下個循環騰出空間。',
 };
 
+/**
+ * 流年數的說法照那一年的年紀換（people-texts.js 的 lifeAt：未滿 18 歲、六十歲以上）：幾號、好壞不變，只換講法。
+ * 以前看六歲的小寶（虛構）寫「合作與耐心的一年：感情與夥伴關係是重點」、八十幾歲的人寫「也是升遷加薪的機會」（2026-12-16）。
+ * 生命靈數工具、綜合解讀的原始資料、人生時間軸、交叉分析共用，同一個人同一年在各處講法一樣。
+ */
+const PERSONAL_YEAR_LIFE = {
+  young: {
+    1: '新循環的開始：適合立新目標、學新東西、主動嘗試。', 2: '合作與耐心的一年：和同學、朋友的相處是重點，別急。',
+    3: '表達與社交的一年：多上台、多創作，人緣好。', 4: '打基礎的一年：功課和基本功踏實練、作息顧好，辛苦但有回報。',
+    5: '變動的一年：新環境、新活動、出遊的機會多，保持彈性。', 6: '家庭與責任的一年：家人和答應的事是主題。',
+    7: '沉澱學習的一年：適合多讀書、多觀察、自己想一想，不宜衝動。', 8: '收成的一年：努力容易換成看得到的成果，比賽、檢定都是機會。',
+    9: '整理與告別的一年：整理用不到的東西、告別舊習慣，為下個階段騰出空間。',
+  },
+  old: {
+    1: '新循環的開始：適合立新目標、學新東西、主動出擊。', 4: '打基礎的一年：生活踏實過、整理財務與健康，辛苦但有回報。',
+    5: '變動的一年：搬家、旅行、新活動的機會多，保持彈性。', 8: '收成與財務的一年：累積的成果容易收進來，該辦的事今年辦好。',
+  },
+};
+/** 某一年的流年數說法；沒有出生年時照大人版 */
+export function personalYearText(py, birthYear, year) {
+  const byAge = PERSONAL_YEAR_LIFE[lifeAt(birthYear, year)];
+  return (byAge && byAge[py]) || PERSONAL_YEAR[py];
+}
+
 export function personalYearNumber(birth, year) {
   let n = [birth.m, birth.d, year].join('').split('').reduce((a, c) => a + Number(c), 0);
   while (n > 9) n = String(n).split('').reduce((a, c) => a + Number(c), 0);
@@ -334,7 +358,7 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
     signal('占星', jGood && sBad ? 'mixed' : sBad ? 'bad' : jGood || sa.tone === 'harmony' ? 'good' : 'neutral', `木星和你的太陽成${ja.name}、土星成${sa.name}`);
   }
   const py = personalYearNumber(birth, today.y);
-  yearPoints.push({ system: '生命靈數', text: `今年是你的流年數 ${py}：${PERSONAL_YEAR[py]}` });
+  yearPoints.push({ system: '生命靈數', text: `今年是你的流年數 ${py}：${personalYearText(py, birth.y, today.y)}` });
   const pys = PERSONAL_YEAR_SIGNAL[py];
   put(signal('生命靈數', pys.tone, `流年數 ${py}`), pys.tone === 'good' ? 'good' : 'focus', pys.theme, `流年數 ${py}`);
   const yk = yearKin(birth, today, mayaCount);

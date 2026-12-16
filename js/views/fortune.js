@@ -125,7 +125,7 @@ export function mountFortune(root, ctx) {
         // 不然看起來像這段期間對他個人沒什麼事
         .catch(() => {
           if (token !== renderToken) return;
-          storyBox.append(h('p', { class: 'muted small', text: '這次沒算到「對你個人」那一段，原因寫在下面「看推算過程」裡。' }));
+          storyBox.append(h('p', { class: 'muted small', text: `這次沒算到「對${name}個人」那一段，原因寫在下面「看推算過程」裡。` }));
         });
     }
     const ring = ringTo(h('div', { class: `score-ring ${scoreClass(f.scores.overall)}`, role: 'img', 'aria-label': `整體 ${f.scores.overall} 分` }, h('b', { text: String(f.scores.overall) }), h('small', { text: '整體' })), f.scores.overall);
@@ -191,12 +191,15 @@ export function mountFortune(root, ctx) {
       combos: pm.combos,
       onGo: (view, opts) => ctx.go(view, opts),
     });
+    const ai = aiEnabled() ? renderAi(sign, token) : null;
+    // 看別的星座：同星座的人都一樣的星座運勢，裡面的「你」是那個星座的人、不是頁首選的人，畫面層不換成名字（ui/you-watch.js）
+    if (!own) [hero, scoreCard, master, ai].forEach((el) => el && el.setAttribute('data-viewer', ''));
     const process = processFold([
       scoreCard,
       master,
       renderTransits(token),
       period === 'year' ? renderSolarReturn(token) : null,
-      aiEnabled() ? renderAi(sign, token) : null,
+      ai,
     ], { key: 'fortune' });
     root.append(...[hero, process, toolsFold(token)].filter(Boolean));
     fill(periodSlot, periodBar());

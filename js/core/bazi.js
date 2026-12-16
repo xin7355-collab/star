@@ -418,11 +418,12 @@ function pickByStrength(strength, dm, weight) {
 /**
  * 忌神為什麼不好，依身強弱講：身強的忌是幫身的五行（已經夠旺）；身弱的忌是剋身的官殺、耗身的財；
  * 中和的忌是最多的那個五行。不能一律說「已經夠多」——身弱的人忌官殺，是因為官殺剋身，不是因為它多。
+ * 不帶主詞：家人關係會寫「老婆的木是爸爸的忌神（…）」，以前寫「你本身已經夠旺」，講的其實是爸爸（2026-12-16）。
  */
 export function avoidReason(ys) {
   if (!ys) return '';
-  if (ys.strength === '身強') return '你本身已經夠旺，再加會過頭';
-  if (ys.strength === '身弱') return '它會剋你或耗你的力';
+  if (ys.strength === '身強') return '本身已經夠旺，再加會過頭';
+  if (ys.strength === '身弱') return '本身偏弱，再被壓、被耗會更吃力';
   return '它已經最多，再加會失衡';
 }
 

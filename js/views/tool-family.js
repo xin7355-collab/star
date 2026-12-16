@@ -118,7 +118,7 @@ export async function drawFamily(p, input, opts, { ctx, actions }) {
     skipped.length ? h('p', { class: 'muted small', text: `沒有列入：${skipped.join('、')}（圖上最多 ${MAX} 人，或生日資料不完整）。` }) : null,
     h('details', { class: 'more' }, h('summary', { text: '關係圖怎麼看出來的' }),
       h('p', { class: 'small', text: '看法：日主五行誰生誰、誰剋誰（相處的主從），對方是不是你的喜用（相處順不順、累不累），生肖與日柱的合沖，還有八宅東西四命。' })),
-    h('p', { class: 'hint', text: '關係是人經營出來的，命盤只是提醒你哪裡容易卡住。' }),
+    h('p', { class: 'hint', text: '關係是人經營出來的，命盤只是提醒哪裡容易卡住。' }),
   );
 
   const pairEl = (o) => h(

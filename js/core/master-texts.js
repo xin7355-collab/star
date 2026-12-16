@@ -936,12 +936,38 @@ const PY_DO = {
   8: '爭取升遷、加薪，把努力換成實際成果。',
   9: '結束不適合的人事物，為下一個循環騰出空間。',
 };
+/**
+ * 孩子、長輩的流年做法（和 reading.js 的 personalYearText 同一個分法；沒列的照大人版）：
+ * 以前看六歲的小寶（虛構）寫「感情和夥伴關係多經營」、八十幾歲的人寫「爭取升遷、加薪」（2026-12-16）
+ */
+const PY_DO_LIFE = {
+  young: {
+    1: '立一個新目標（才藝、運動或功課）主動去做，新的嘗試宜在今年。',
+    2: '多和同學合作、耐心等結果，朋友之間多互相幫忙。',
+    3: '多上台、多創作，把作品和想法分享給家人、同學看。',
+    4: '功課和基本功踏實練、作息顧好，打好下一階段的基礎。',
+    5: '新環境、新活動多去試；搬家或換班也適應得快。',
+    6: '多陪家人、幫忙做家事，答應的事今年做到。',
+    7: '多讀書、多觀察，留安靜的時間給自己，想清楚再決定。',
+    8: '比賽、檢定主動參加，把努力換成看得到的成果。',
+    9: '整理房間和用不到的東西，為下一個階段騰出空間。',
+  },
+  old: {
+    1: '立一個新目標（學新東西、一項新興趣）主動去做，新的開始宜在今年。',
+    4: '生活踏實過，家裡的帳目整理好、身體定期檢查，打好下一階段的基礎。',
+    5: '保持彈性：搬家、旅行、新活動的機會來了就接。',
+    8: '整理財務，把累積的成果收進來，該辦的事今年辦好。',
+  },
+};
+/** 「工作與未來方向」的說明照年紀換：孩子講將來，長輩講擅長的領域（和綜合解讀同一個分法） */
+const CAREER_WHY = { young: '將來可以做的工作、現在先練什麼', old: '擅長的領域、想找點事做時參考', work: '適合的工作、薪水和準備度' };
 
 /**
- * @param {{name?:string, lp:object, grid:object, py:number, meanings:object, missingText:object, manyText:object, pyText:object, detail:object}} o
- *   lp：lifePath；grid：grid；py：流年數；其他是 numerology.js、reading.js、reading-texts.js 的文字表（由畫面傳進來，這裡不載入）
+ * @param {{name?:string, lp:object, grid:object, py:number, meanings:object, missingText:object, manyText:object, pyText:object, detail:object, life?:string}} o
+ *   lp：lifePath；grid：grid；py：流年數；其他是 numerology.js、reading.js、reading-texts.js 的文字表（由畫面傳進來，這裡不載入）；
+ *   life：今年的年紀段（people-texts.js 的 lifeAt：young、work、old），流年做法和工作的說法跟著換；pyText 要傳同一個年紀的說法
  */
-export function numerologyMaster({ name = '你', lp, grid, py, meanings, missingText, manyText, pyText, detail }) {
+export function numerologyMaster({ name = '你', lp, grid, py, meanings, missingText, manyText, pyText, detail, life = 'work' }) {
   const W = who(name);
   const n = lp.number;
   const points = [];
@@ -993,9 +1019,10 @@ export function numerologyMaster({ name = '你', lp, grid, py, meanings, missing
     points.push({ tone: 'info', claim: '特質分散，彈性大', because: '生日的數字在九宮格裡沒有三個連成一條線，不偏向哪一種能力。', so: '多嘗試，再挑一個方向深耕。' });
   }
   // 5. 今年的流年數
-  if (pyText[py]) points.push({ tone: 'info', claim: `今年是「${beforeColon(pyText[py])}」`, because: `流年數（生日的月、日加上今年的年份，一路加到個位數）今年是 ${py}。`, so: PY_DO[py] });
+  if (pyText[py]) points.push({ tone: 'info', claim: `今年是「${beforeColon(pyText[py])}」`, because: `流年數（生日的月、日加上今年的年份，一路加到個位數）今年是 ${py}。`, so: (PY_DO_LIFE[life] && PY_DO_LIFE[life][py]) || PY_DO[py] });
   // 細節：事業和感情的傾向、其他空缺和太多的數字
-  why.push({ tone: 'info', text: `事業：${detail[n].career}感情：${detail[n].love}` });
+  // 孩子：工作是將來的事、感情是長大以後的事（和綜合解讀的標法一樣）
+  why.push({ tone: 'info', text: life === 'young' ? `將來的工作：${detail[n].career}長大後的感情：${detail[n].love}` : `事業：${detail[n].career}感情：${detail[n].love}` });
   for (const m of grid.missing.filter((x) => x !== n && !gaps.includes(x)).slice(0, 3)) why.push({ tone: 'info', text: `缺 ${m}：${missingText[m]}` });
   for (const m of grid.many.filter((x) => x !== n)) {
     why.push({ tone: 'bad', text: `${m} 出現 ${grid.counts[m]} 次：${manyText[m].split('平衡：')[0]}` });
@@ -1020,7 +1047,7 @@ export function numerologyMaster({ name = '你', lp, grid, py, meanings, missing
     boosts,
     combos: [
       { label: '綜合解讀', why: '生命靈數和八字、紫微、星盤一起看，哪些說法一致', go: ['destiny', { tool: 'reading' }] },
-      { label: '工作與未來方向', why: '適合的工作、薪水和準備度', go: ['destiny', { tool: 'career' }] },
+      { label: '工作與未來方向', why: CAREER_WHY[life] || CAREER_WHY.work, go: ['destiny', { tool: 'career' }] },
     ],
   };
 }

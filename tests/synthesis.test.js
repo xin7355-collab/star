@@ -387,9 +387,10 @@ test('老師叮嚀講了換運那一年，三行結論的「怎麼做」就不�
 const KID_ADULT = /工作挑|升遷|加薪|主管|辭呈|新專案|買房|裝修|合約|聚會|投資|停損|閒錢|理財計畫|長期理財|創業|換跑道|置產|緊急預備金|存糧|長輩的健康|配對|專一|挑對象|有伴|異性互動|多聽孩子|孩子（|晚輩|真實薪資|準備度|作保|擔保|分帳|宜進修|考證照|結婚|同居|用在工作上/;
 /**
  * 不打開「為什麼」就看得到的字：斷語、叮嚀、每一點的結論和怎麼做、要注意的地方、加分、圖卡。
- * 「將來適合的工作方向：…自由業或創業」是將來的行業，不算大人話（標了將來）
+ * 「將來適合的工作方向：…自由業或創業」是將來的行業，不算大人話（標了將來）；長輩的「擅長的領域：…」講的是命盤的領域，
+ * 不是叫長輩去做（怎麼做那一句另外查）
  */
-const shown = (m) => [m.verdict, m.closing, ...m.points.flatMap((p) => [/^將來適合的工作方向：/.test(p.claim) ? '' : p.claim, p.so, p.sumSo]), ...m.remedies.flatMap((r) => [r.title, ...r.steps]), ...m.boosts, ...m.posterLines, ...m.why.map((w) => w.text)].filter(Boolean);
+const shown = (m) => [m.verdict, m.closing, ...m.points.flatMap((p) => [/^(將來適合的工作方向|擅長的領域)：/.test(p.claim) ? '' : p.claim, p.so, p.sumSo]), ...m.remedies.flatMap((r) => [r.title, ...r.steps]), ...m.boosts, ...m.posterLines, ...m.why.map((w) => w.text)].filter(Boolean);
 /** 判斷（不含講法）：核心特質、今年好壞與點名的事、每一點的好壞、要注意幾件、說法不一致幾條 */
 const judgment = (m) => ({ core: m.core, badge: m.badge.cls, year: m.year, tones: m.points.map((p) => p.tone), top: pickTop(m.points).length, remedies: m.remedies.length, boosts: m.boosts.length, conflicts: m.conflicts.length, singles: m.singles.length });
 
@@ -468,6 +469,85 @@ test('看孩子：主題換成孩子的叫法（工作是課業），今年那�
   // 叮嚀：下一步大運轉辛苦時，孩子不講「存糧」
   assert.equal(synthClosing({ overall: 'calm', nextYun: { next: { tone: 'bad', startYear: 2028 } }, birthYear: 2020, kid: true }), '趁現在把基本功打穩：2028 年（8 歲）起要開始守。');
   assert.equal(synthClosing({ overall: 'bad', hotBad: [{ theme: '子女' }], birthYear: 2020, kid: true }), '對弟妹多包容：其他照步調走，守住就是贏。');
+});
+
+// ── 看六十歲以上的長輩（2026-12-16 用虛構的 81 歲阿嬤重現：斷語「宜做跟人打交道，或動腦分析、規劃的工作」、
+// 特質那一點「工作挑「跟人打交道」的，最能做出成績」、工作方向「具體的職業、真實薪資和準備度」、三行結論「專一是功課」）
+const OLD_ADULT = /工作挑|宜做[^。；]*的工作|升遷|加薪|主管|辭呈|新專案|真實薪資|準備度|創業|換跑道|置產|緊急預備金|存糧|專一|挑對象|異性互動|長輩的健康|證照|買房|結婚、分開|長期理財|停損|閒錢|本業/;
+
+test('看長輩（六十歲以上）：判斷照舊，看得到的字不講工作挑、升遷、薪資、專一、存糧；斷語講平常做的事（2026-12-16）', () => {
+  const T = { y: 2026, m: 12, d: 16 };
+  // 固定種子的虛構生日：1936–1966 年生（今年 60–90 歲），男女、有沒有出生時間都有
+  let seed = 19450202;
+  const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  let fits = 0;
+  const themes = new Set();
+  for (let i = 0; i < 28; i += 1) {
+    const y = 1936 + rnd(31);
+    const I = { date: { y, m: 1 + rnd(12), d: 1 + rnd(28) }, time: i % 4 === 3 ? null : { h: rnd(24), mi: rnd(60) }, tz: 'Asia/Taipei', place: null, fold: null };
+    const g = i % 2 ? '女' : '男';
+    const r = buildReading({ natal: buildNatal(I), bazi: buildBazi(I, { gender: g, today: T }), ziwei: I.time ? buildZiwei(I, { gender: g, at: T }) : null, birth: I.date, maya: computeMaya(I.date), today: T, gender: g, bloodType: i % 3 ? 'B' : '' });
+    for (const quiz of [null, quizOf({ C: 80, A: 70 }, { A: 75, S: 65 })]) {
+      const m = synthesize(r, { name: '阿嬤', year: 2026, quiz, birthYear: y });
+      const grown = synthesize(r, { name: '阿嬤', year: 2026, quiz, birthYear: null });
+      const label = `${y}-${I.date.m}-${I.date.d}${I.time ? '' : '（沒有時間）'}${quiz ? '（有測驗）' : ''}`;
+      assert.equal(m.old, true, label);
+      assert.equal(m.young, false, label);
+      assert.equal(grown.old, false, label);
+      // 只換講法：判斷和大人版（同一張盤不給出生年）一模一樣
+      assert.deepEqual(judgment(m), judgment(grown), label);
+      for (const t of shown(m)) assert.doesNotMatch(t, OLD_ADULT, `${label}：${t}`);
+      if (/宜多做/.test(m.verdict)) { assert.match(m.verdict, /平常宜多做[^。；]*的事[。；]/, label); fits += 1; }
+      for (const p of m.points) {
+        assert.doesNotMatch(p.claim, /^(適合的)?工作方向/, label);
+        if (/領域/.test(p.claim)) assert.match(p.claim, /^擅長的領域：/, label);
+      }
+      m.year.hotBad.concat(m.year.hotGood).forEach((t) => themes.add(t));
+      assert.deepEqual(lintMaster(m, { birthYear: y, year: 2026 }), [], label);
+    }
+  }
+  // 抽樣要真的走到「宜多做…的事」和今年點名的事，不然上面的檢查等於沒測
+  assert.ok(fits >= 20, `斷語有平常做的事的只有 ${fits} 份`);
+  assert.ok(themes.size >= 4, `今年點名的事只有 ${[...themes].join('、')}`);
+});
+
+test('看長輩：今年那一點、要注意、叮嚀、財運、這十年一起換成生活上的做法；59 歲照大人版', () => {
+  const said = [
+    { system: '占星', source: '占星：太陽金牛座', tags: ['steady', 'wealth'] },
+    { system: '八字', source: '八字：日主己土', tags: ['steady', 'wealth'] },
+  ];
+  const year = [
+    { system: '八字', tone: 'bad', good: [], bad: ['工作', '錢'], focus: [], reasons: { 工作: '七殺年', 錢: '劫財年' } },
+    { system: '紫微', tone: 'bad', good: [], bad: ['工作', '錢'], focus: [], reasons: { 工作: '流年化忌在官祿', 錢: '流年化忌在財帛' } },
+  ];
+  const sig = { year, wealth: [{ system: '八字', kind: 'pian', source: '偏財透出' }, { system: '紫微', kind: 'pian', source: '財帛宮武曲' }], decade: [{ system: '八字', tone: 'good', source: '大運甲子（2023–2032）' }, { system: '紫微', tone: 'good', source: '福德大限（75–84 歲）' }] };
+  const old = synthesize(fake(said, sig), { name: '阿嬤', year: 2026, birthYear: 1945 });
+  assert.equal(old.old, true);
+  assert.match(old.verdict, /，平常宜多做能長期累積，或跟錢、經營有關的事。$/);
+  const yp = old.points.find((p) => /^2026 年/.test(p.claim));
+  assert.equal(yp.claim, '2026 年（81 歲）整體要穩著走，最該花心思的是「工作」');
+  assert.equal(yp.so, '手上負責的事（社團、家裡的事，還在上班的連同工作）多確認一次，答應的事寫下來。');
+  assert.equal(old.closing, '答應的事多確認一次：其他照步調走，守住就是贏。');
+  const wp = old.points.find((p) => /財運：/.test(p.claim));
+  assert.equal(wp.claim, '財運：偏財有緣');
+  assert.match(wp.so, /^意外之財當作額外的福氣/);
+  assert.match(wp.because, /紅包、獎金、意外之財/);
+  assert.ok(old.points.some((p) => p.so === '想做的事（旅行、整修房子、學新東西）排在這十年做。'));
+  assert.ok(old.points.some((p) => p.claim === '最明顯的特質：「穩重踏實」' && /散步、園藝、書法/.test(p.so)));
+  // 盲點的做法：大人版講理財規則、賺錢的方式，長輩講生活費和存款
+  assert.ok(old.remedies.some((r) => r.title === '盲點：太在意得失，錢的事常放在心上' && /生活費/.test(r.steps[0])));
+  assert.ok(old.remedies.some((r) => r.title === '2026 年（81 歲）要小心：工作' && /答應的事寫下來/.test(r.steps[0])));
+  assert.deepEqual(lintMaster(old, { birthYear: 1945, year: 2026 }), []);
+  // 1966 年生今年 60 歲：長輩版；1967 年生今年 59 歲：大人版（判斷相同、講法照舊）
+  assert.equal(synthesize(fake(said, sig), { name: '阿姨', year: 2026, birthYear: 1966 }).old, true);
+  const adult = synthesize(fake(said, sig), { name: '阿姨', year: 2026, birthYear: 1967 });
+  assert.equal(adult.old, false);
+  assert.match(adult.verdict, /，宜做能長期累積，或跟錢、經營有關的工作。$/);
+  assert.equal(adult.closing, '工作多確認一次：其他照步調走，守住就是贏。');
+  assert.deepEqual(judgment(adult), judgment(old));
+  // 叮嚀：下一步大運轉辛苦時，長輩不講「存糧」；學習照長輩的講法
+  assert.equal(synthClosing({ overall: 'calm', nextYun: { next: { tone: 'bad', startYear: 2028 } }, birthYear: 1945, old: true }), '趁現在把生活安排穩：2028 年（83 歲）起要開始守。');
+  assert.equal(synthClosing({ overall: 'bad', hotBad: [{ theme: '學習' }], birthYear: 1945, old: true }), '想學的照計畫學：其他照步調走，守住就是贏。');
 });
 
 test('看別人：「說法不一致」不叫你用自己的經驗判斷對方，做法也不把對方寫成「你」（2026-12-16）', () => {

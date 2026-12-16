@@ -523,8 +523,13 @@ test('弱點要誰補的白話：先講長處再講盲點、要找的個性；�
       // 要找的個性對得到特質表（名單比對靠它）
       for (const tag of WEAK_WANT[r].tags) assert.ok(TAGS[tag], `${r}：${tag}`);
     }
-    all.push(WEAK_NONE(P === '你' ? '你' : '小明'));
+    for (const life of ['young', 'work', 'old']) all.push(WEAK_NONE(P === '你' ? '你' : '小明', life));
   }
+  // 沒有明顯盲點那一句：大人「來往」，孩子講相處、長輩講走動（2026-12-16：以前看六歲的孩子也寫「照五種人的建議來往就好」）
+  assert.match(WEAK_NONE('小明'), /建議來往就好。$/);
+  assert.match(WEAK_NONE('小寶', 'young'), /多和這些人相處就好。$/);
+  assert.match(WEAK_NONE('阿嬤', 'old'), /多和這些人走動就好。$/);
+  for (const life of ['young', 'old']) assert.doesNotMatch(WEAK_NONE('小寶', life), /來往/);
   for (const t of all) {
     assert.deepEqual(jargonIn(t), [], t);
     assert.deepEqual(voiceProblems(t), [], t);

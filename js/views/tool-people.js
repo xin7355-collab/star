@@ -205,7 +205,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
   const weakSlots = [];
   const weakCard = h('section', { class: 'card', id: 'people-weak' },
     cardHead(h, 'shield', '弱點要誰補', `${W}最明顯的盲點，找哪種個性的人補`),
-    !spots.length ? [h('p', { text: T.WEAK_NONE(W) }), spotNote('none', true)]
+    !spots.length ? [h('p', { text: T.WEAK_NONE(W, life) }), spotNote('none', true)]
       : spots.map((s, i) => {
         const t = N.weakText(s, { pron: P, life });
         // 兩個盲點要找的是同一類：「要找」、名單、大運只寫一次，第二個接一句同一種人一起補

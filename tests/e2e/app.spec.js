@@ -1121,8 +1121,8 @@ test('我需要的人（12/15）：貴人專題點過來；老師總評、五種
   await expect(roles.locator('.need-role.lv-also .need-helps')).toHaveText('幫得上：辦事、手續（介紹熟人、問到對的窗口）；錢（指點門路、通報好消息）');
   await expect(what).toHaveValue('health');
   await expect(answer).toContainText('先找督促她、管得住她的人：盯作息、提醒回診。');
-  // 媽媽沒有明顯的盲點：照實說，不硬湊；說明「個性補得到」的那行跟著不放
-  await expect(weak).toContainText('媽媽的命盤沒有特別多、也沒有特別缺的一類，沒有明顯的盲點：照上面五種人的建議來往就好。');
+  // 媽媽沒有明顯的盲點：照實說，不硬湊；她六十歲以上，講平常多走動（12/17 以前是大人的「來往就好」）；說明「個性補得到」的那行跟著不放
+  await expect(weak).toContainText('媽媽的命盤沒有特別多、也沒有特別缺的一類，沒有明顯的盲點：照上面五種人的建議，平常多和這些人走動就好。');
   await expect(weak).not.toContainText('個性補得到');
   for (const part of [master.locator('.need-you'), master.locator('.master-verdict'), master.locator('.master-sum'), master.locator('.master-close'), dv.locator('#people-roles'), dv.locator('#people-stages'), weak, answer]) {
     await expect(part).not.toContainText(/案子|主管|客戶|並肩打拚|她帶的人/);
@@ -1376,6 +1376,104 @@ test('看孩子第三輪（12/16）：看媽媽時講的是媽媽，不把她寫
   await expect(first.locator('.need-marks .badge')).toHaveCount(0);
   await row.locator('.pcard details.more > summary').click();
   await expect(row.locator('.pcard details.more')).toContainText('小安屬兔也在表上；貴人講的是幫得上你的人，看孩子不標。');
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
+test('看別人第四輪（12/17）：看媽媽時今日、時運、命盤上的「你」都換成媽媽（含收起來的推算過程），自己分清楚看的人的工具不換，換回自己變回「你」；長輩的綜合解讀講平常做的事、孩子的流年換講法', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-16T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-16T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：小寶（2020/5/5，6 歲）、阿嬤（1945/2/2，81 歲）
+  const KID = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  const GRAN = { id: 'p-99999999999999bb', name: '阿嬤', gender: '女', relation: 'elder', createdAt: at, raw: raw(1945, 2, 2, '07:00') };
+  await seed(page, [ME, MOM, KID, GRAN]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  // 打開分頁裡所有摺疊（推算過程、看完整解讀），懶載的內容也畫出來再檢查
+  const openAll = async (view) => {
+    await page.evaluate((s) => document.querySelectorAll(`${s} details`).forEach((d) => { d.open = true; }), `#view-${view}`);
+    await settled(page, view);
+  };
+  // 畫面上（文字、aria-label、title）引號外還剩下的單獨「你」：data-viewer 整塊跳過（裡面的「你」是拿手機的人），
+  // 「你們」「迷你」「」『』裡的不算——和 core/you-name.js 的規則一樣
+  const lone = (view) => page.evaluate((s) => {
+    const has = (t) => {
+      let depth = 0;
+      for (let i = 0; i < t.length; i += 1) {
+        const c = t[i];
+        if (c === '「' || c === '『') depth += 1;
+        else if ((c === '」' || c === '』') && depth > 0) depth -= 1;
+        else if (c === '你' && !depth && t[i + 1] !== '們' && t[i - 1] !== '迷') return true;
+      }
+      return false;
+    };
+    const left = [];
+    const w = document.createTreeWalker(document.querySelector(s), NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+      acceptNode: (n) => (n.nodeType === 1 && n.matches('[data-viewer], script, style, textarea, [contenteditable]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT),
+    });
+    for (let n = w.currentNode; n; n = w.nextNode()) {
+      if (n.nodeType === 3) { if (has(n.data)) left.push(n.data); } else for (const a of ['aria-label', 'title']) if (has(n.getAttribute(a) || '')) left.push(`${a}=${n.getAttribute(a)}`);
+    }
+    return left;
+  }, `#view-${view}`);
+  // 今日：「這個分數怎麼來的」以前寫「今天是甲子日，對你是「食神」」「當天行星和你的太陽星座的角度」
+  await who.selectOption(MOM.id);
+  await expect(page.locator('#today-hero h2')).toHaveText('媽媽的今天');
+  await openAll('today');
+  const parts = page.locator('#today-hero details.more').filter({ has: page.locator(':scope > summary', { hasText: '這個分數怎麼來的' }) });
+  await expect(parts).toContainText(/今天是..日，對媽媽是「.+」/);
+  await expect(parts).toContainText('當天行星和媽媽的太陽星座的角度');
+  expect(await lone('today'), '今日還寫「你」').toEqual([]);
+  await tab(page, 'fortune');
+  await openAll('fortune');
+  expect(await lone('fortune'), '時運還寫「你」').toEqual([]);
+  // 命盤：姓名學「和八字五行的搭配」以前寫「你的八字身強…剛好是你的喜用五行」
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  await tool.selectOption('name');
+  const fit = dv.locator('h3', { hasText: '和八字五行的搭配' }).locator('xpath=following-sibling::ul[1]');
+  await expect(fit).toContainText('媽媽的八字身強，喜用五行是「土」');
+  await openAll('destiny');
+  expect(await lone('destiny'), '姓名學還寫「你」').toEqual([]);
+  // 綜合解讀「各系統怎麼說（原始資料）」以前寫「今年是你的流年數」；媽媽 64 歲，流年用長輩的講法（不寫轉職）
+  await tool.selectOption('reading');
+  await expect(dv.getByRole('heading', { name: '媽媽的老師解盤' })).toBeVisible();
+  await openAll('destiny');
+  await expect(dv.locator('#reading-systems')).toContainText('今年是媽媽的流年數 5：變動的一年：搬家、旅行、新活動的機會多，保持彈性。');
+  expect(await lone('destiny'), '綜合解讀還寫「你」').toEqual([]);
+  // 我需要的人自己分清楚誰看誰（data-viewer）：「你是她的…」的你是拿手機的人，不換；沒有盲點那一句用長輩的講法
+  await tool.selectOption('people');
+  await expect(dv.locator('.need-you')).toHaveText('你是她的「陪她作伴的人」：照平常相處就好。');
+  await expect(dv).toContainText('媽媽的命盤沒有特別多、也沒有特別缺的一類，沒有明顯的盲點：照上面五種人的建議，平常多和這些人走動就好。');
+  // 換回自己：變回「你」，不留著「媽媽」
+  await who.selectOption(ME.id);
+  await tool.selectOption('name');
+  await expect(fit).toContainText(/^你的八字/);
+  await expect(fit).not.toContainText('媽媽');
+  await tab(page, 'today');
+  await expect(page.locator('#today-hero h2')).not.toHaveText('媽媽的今天');
+  await expect(parts).toContainText('當天行星和你的太陽星座的角度');
+  await expect(parts).not.toContainText('媽媽');
+  // 81 歲的阿嬤：綜合解讀的斷語講平常做的事（以前「宜做…的工作」），工作與未來方向的說明換成擅長的領域
+  await who.selectOption(GRAN.id);
+  await tab(page, 'destiny');
+  await tool.selectOption('reading');
+  const syn = dv.locator('section.card.master', { has: page.getByRole('heading', { name: '阿嬤的老師解盤' }) });
+  await expect(syn.locator('.master-verdict')).toContainText(/平常宜多做.+的事。/);
+  await expect(syn.locator('.master-verdict')).not.toContainText(/宜做[^。]*的工作/);
+  await expect(dv).toContainText('擅長的領域、想找點事做時參考');
+  // 6 歲的小寶：生命靈數的流年講同學朋友（以前「感情與夥伴關係是重點」），事業、感情標明是將來
+  await who.selectOption(KID.id);
+  await tool.selectOption('numerology');
+  await openAll('destiny');
+  await expect(dv).toContainText('的流年數是 2：合作與耐心的一年：和同學、朋友的相處是重點，別急。');
+  await expect(dv).toContainText('將來的工作：');
+  await expect(dv).not.toContainText('感情與夥伴關係是重點');
   const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
   expect(foreign, '不可連到其他網站').toEqual([]);
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);

@@ -18,7 +18,7 @@ import { natalTransits, FAST_BODIES, SLOW_BODIES } from './natal-transits.js';
 import { returnYear, buildSolarReturn, srSignals } from './solar-return.js';
 import { kinOf, mayaKin, yearKin, dayRelation } from './maya-kin.js';
 import { DAY_RELATION_TEXT, SEAL_TEXT } from './maya-texts.js';
-import { gzTone, personalYearNumber, PERSONAL_YEAR, YEAR_KIN_REL } from './reading.js';
+import { gzTone, personalYearNumber, personalYearText, YEAR_KIN_REL } from './reading.js';
 import { PALACE_THEME, SHISHEN_YEAR as SHISHEN_THEME, PERSONAL_YEAR_SIGNAL } from './synthesis-texts.js';
 import { THEME_TOPIC, warningTopics } from './warning-focus.js';
 import { SHISHEN_YEAR as SHISHEN_PLAIN, SPOUSE_NOTE } from './lifeline-texts.js';
@@ -281,7 +281,7 @@ function numerologySystem({ type, date, birth }) {
     const n = personalYearNumber(birth, date.y);
     const sig = PERSONAL_YEAR_SIGNAL[n];
     base.period = { type, start: { y: date.y, m: 1, d: 1 }, end: { y: date.y, m: 12, d: 31 }, edge: '國曆', label: `${date.y} 年（國曆），流年數 ${n}` };
-    const text = `流年數 ${n}：${PERSONAL_YEAR[n]}`;
+    const text = `流年數 ${n}：${personalYearText(n, birth.y, date.y)}`;
     // 綜合解讀：整體看流年數的好壞（4、5 好壞參半），點名的主題只有「好」才算方向，其他是這一年的重點
     const signals = [{ topic: 'overall', dir: toneDir(sig.tone), rule: `流年數 ${n}`, source: '生命靈數流年', text }];
     for (const topic of THEME_TOPIC[sig.theme] || []) signals.push({ topic, dir: sig.tone === 'good' ? 'good' : 'info', rule: `流年數 ${n}（${sig.theme}）`, source: '生命靈數流年', text });

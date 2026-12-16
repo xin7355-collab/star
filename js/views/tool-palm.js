@@ -158,7 +158,8 @@ export function drawPalm(p, { ctx, actions }) {
   }
 
   const pickerBox = h('div', {});
-  const photoBox = h('div', {});
+  // 拍照描線的提示是對拿手機描線的人說（你描的、你點的）：看別人的掌紋時畫面層也不換成名字（ui/you-watch.js）
+  const photoBox = h('div', { 'data-viewer': '' });
   const resultBox = h('div', { 'aria-live': 'polite' });
   const saveBox = h('div', { class: 'palm-save' });
   // 老師怎麼看（2026-12-13 使用者回饋「掌紋沒有老師說明」）：選了線形才出現，沒選時整個收起來（空的外框也會多佔一段間距）

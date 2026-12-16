@@ -16,6 +16,7 @@ import { enterView, applyMotion, settle } from './ui/motion.js';
 import { zoneToday, DEFAULT_TZ } from './core/tz.js';
 import { applyHourGuess } from './core/hour-windows.js';
 import { watchGlossary } from './ui/glossary-ui.js';
+import { watchYou } from './ui/you-watch.js';
 import { mountToTop } from './ui/jump-nav.js';
 
 const VIEWS = ['today', 'fortune', 'destiny', 'oracle', 'me'];
@@ -308,6 +309,12 @@ const ctx = {
 $('#app-ver').textContent = `星命玄境　版本 ${APP_VER}`;
 // 每張卡用到的術語自動列出白話（要在畫第一張卡之前就開始盯）
 watchGlossary($('#main'));
+// 看別人的盤時，今日、時運、命盤畫面上的「你」換成對方的名字（ui/you-watch.js）；占卜、我的講的是看的人，不換。
+// 被看的是誰和各分頁一樣：今日、時運看頁首選的人，命盤沒選人時看名單第一個
+const whoOf = (p) => (p && !p.self && p.name ? p.name : '你');
+watchYou($('#view-today'), () => whoOf(activePerson()));
+watchYou($('#view-fortune'), () => whoOf(activePerson()));
+watchYou($('#view-destiny'), () => whoOf(activePerson() || state.people[0]));
 // 往下滑超過兩屏才出現的「回到頂端」（長頁面，第二次介面健檢 P5-1）
 mountToTop();
 mountMe($('#view-me'), ctx);

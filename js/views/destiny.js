@@ -32,6 +32,8 @@ const TOOL_GROUPS = [
   { label: '單一系統', ids: ['bazi', 'ziwei', 'maya', 'numerology', 'name', 'blood', 'chenggu'] },
 ];
 const TOOL_SHORT = { reading: '綜合解讀', topics: '人生專題', liunian: '人生時間軸', cross: '交叉分析', career: '工作方向', fengshui: '開運佈置', qimen: '奇門遁甲', family: '家人關係', people: '我需要的人', hours: '時辰對照', palm: '掌紋', bazi: '八字', ziwei: '紫微', maya: '瑪雅曆', numerology: '生命靈數', name: '姓名分析', blood: '血型', chenggu: '稱骨' };
+// 看別人時已經自己帶名字、還有對看的人說話的工具（我需要的人、工作、人生專題）：畫面層不再把「你」換成名字
+const VIEWER_TOOLS = new Set(['people', 'career', 'topics']);
 const TOOLS = [
   { id: 'reading', label: '綜合解讀（多系統一起看）' },
   { id: 'topics', label: '人生專題（財運正偏財、感情、貴人…）' },
@@ -127,7 +129,7 @@ function tiaohouBlock(t) {
         h('li', { text: '月份照節氣算（立春起正月、驚蟄起二月…），和八字的月柱同一套，不是農曆的月份。' }),
         h('li', { text: '用神照原文的先後列（最多三個）；原文寫成「某某太多時再用某某」的條件，放在補充裡，不算進用神。' }),
         h('li', { text: '原文出自清代《窮通寶鑑》（余春台編），逐字對過兩份錄文；標點是我們加的，「…」表示同一段裡跳過的字。' }),
-        h('li', { text: '開運佈置、幸運色、姓名搭配照扶抑法的喜用；調候給你和老師的說法對照用。' }))),
+        h('li', { text: '開運佈置、幸運色、姓名搭配照扶抑法的喜用；調候用來和老師的說法對照。' }))),
   ];
 }
 
@@ -327,7 +329,7 @@ export function mountDestiny(root, ctx) {
           h('p', { class: 'field-label', text: '瑪雅曆算法' }),
           segmented({ name: 'maya-count', label: '瑪雅曆算法', value: settings.mayaCount, options: MAYA_COUNTS, onChange: (v) => ctx.saveSettings({ mayaCount: v }) }),
           h('p', { class: 'hint', text: '13 月亮曆是台灣多數老師用的；傳統馬雅曆是瓜地馬拉 K\'iche\' 族的日曆，同一天的圖騰常不同。五大神諭、波符、流年印記、合盤是 13 月亮曆的規則，用傳統曆時是套用（混合做法）。今日、人生時間軸、綜合解讀的瑪雅一起換。' }),
-          h('p', { class: 'muted small', text: '沒有哪一派被證明比較準：切換是為了看懂不同老師為什麼說法不同，不是挑一個說中你想聽的。' }),
+          h('p', { class: 'muted small', text: '沒有哪一派被證明比較準：切換是為了看懂不同老師為什麼說法不同，不是挑一個說中自己想聽的。' }),
         ),
       ),
     );
@@ -372,6 +374,8 @@ export function mountDestiny(root, ctx) {
     draw()
       .then((nodes) => {
         if (my !== token) return;
+        // 已經自己接名字的工具：裡面剩下的「你」是看的人（老師幫你比、你是她的…），整塊標 data-viewer，畫面層不換（ui/you-watch.js）
+        if (VIEWER_TOOLS.has(tool)) [].concat(nodes).forEach((n) => n && n.nodeType === 1 && n.setAttribute('data-viewer', ''));
         // 老師的結論、要操作的卡留在外面；工具標成推算過程的（命盤、五行表、各系統原文）收進一個摺疊（ui/fold.js）。
         // 推測時辰的提醒不算進「外面有沒有東西」：只剩它的話整頁等於只有一個摺疊，要多按一下才看得到結果
         const { shown, folded } = splitProcess([].concat(nodes));
@@ -1125,7 +1129,7 @@ export function mountDestiny(root, ctx) {
       'section',
       { class: 'card' },
       fill(codeBox, summary,
-        h('p', { class: 'hint', text: '用生日數字加總的另一套算法（你先前提供的 V1 規則），和上面的 13 月亮曆銀河印記不是同一個系統，兩邊的數字不用互相對照。' }),
+        h('p', { class: 'hint', text: '用生日數字加總的另一套算法（V1 規則），和上面的 13 月亮曆銀河印記不是同一個系統，兩邊的數字不用互相對照。' }),
         h('div', { class: 'maya-grid' }, r.items.map((it) => h('div', { class: `maya-cell${it.key === 'C' ? ' wide' : ''}` }, h('div', { class: 'muted small', text: it.label }), h('div', { class: 'maya-value', text: it.value === null ? '—' : String(it.value) }), h('div', { text: it.keyword ? `${it.value % 10}｜${it.keyword}` : '不適用' })))),
         r.exception ? h('p', { class: 'hint', text: '1910–1921、2010–2021 年出生：依規則 A、B 不適用，C 為 10。' }) : null,
         (() => {
@@ -1135,7 +1139,7 @@ export function mountDestiny(root, ctx) {
         h('details', { class: 'more' }, h('summary', { text: '每個位置的定義（通用說明）' }), h('ul', { class: 'plain' }, r.items.map((it) => h('li', {}, h('b', { text: MAYA_POSITION_TEXT[it.key] }), it.keyword ? h('div', { class: 'muted', text: `你的數字 ${it.value}「${it.keyword}」：${MAYA_KEYWORD_TEXT[it.keyword]}` }) : null)))),
         h('label', { class: 'check', for: 'maya-twin' }, twinBox, h('span', { text: input.time ? '雙胞胎分流（加上出生的時＋分）' : '雙胞胎分流需要出生時間' })),
         compareBlock,
-        h('p', { class: 'hint', text: '計算規則依你提供的 V1 計算器重寫（規則原始出處沒驗到）；數字的關鍵字依個位數對照，文字為本 App 撰寫，可能與其他老師的版本不同。' }),
+        h('p', { class: 'hint', text: '計算規則依 V1 計算器重寫（規則原始出處沒驗到）；數字的關鍵字依個位數對照，文字為本 App 撰寫，可能與其他老師的版本不同。' }),
         actions(p, 'maya', '瑪雅密碼', r.items.map((it) => `${it.key}=${it.value ?? '—'}`).join(' '), { title: `${p.name}的瑪雅密碼`, lines: r.items.map((it) => `${it.label}：${it.value ?? '—'}${it.keyword ? `（${it.keyword}）` : ''}`) })),
     ))];
   }
@@ -1363,12 +1367,15 @@ export function mountDestiny(root, ctx) {
 
   // ── 生命靈數
   async function drawNumerology(p, input, opts) {
-    const [{ lifePath, grid, gridWithTalent, MEANINGS, MISSING_TEXT, MANY_TEXT }, { LIFEPATH_DETAIL }, { personalYearNumber, PERSONAL_YEAR }] = await Promise.all([import('../core/numerology.js'), import('../core/reading-texts.js'), import('../core/reading.js')]);
+    const [{ lifePath, grid, gridWithTalent, MEANINGS, MISSING_TEXT, MANY_TEXT }, { LIFEPATH_DETAIL }, { personalYearNumber, personalYearText }, { lifeAt }] = await Promise.all([import('../core/numerology.js'), import('../core/reading-texts.js'), import('../core/reading.js'), import('../core/people-texts.js')]);
     const lp = lifePath(input.date);
     const g = grid(input.date);
     const alt = gridWithTalent(input.date);
     const year = opts.today.y;
     const py = personalYearNumber(input.date, year);
+    // 流年和事業、感情的說法照今年的年紀換（看六歲的孩子不寫「感情與夥伴關係是重點」）
+    const life = lifeAt(input.date.y, year);
+    const pyLine = personalYearText(py, input.date.y, year);
     const LAYOUT = [3, 6, 9, 2, 5, 8, 1, 4, 7];
     // 連線疊在九宮格後面：格子 64px、間距 8px，第 i 格的中心在 (32 + 72×欄, 32 + 72×列)
     const POS = Object.fromEntries(LAYOUT.map((n, i) => [n, [32 + (i % 3) * 72, 32 + Math.floor(i / 3) * 72]]));
@@ -1376,7 +1383,7 @@ export function mountDestiny(root, ctx) {
       g.lines.map((l, i) => svg('line', { x1: POS[l.nums[0]][0], y1: POS[l.nums[0]][1], x2: POS[l.nums[2]][0], y2: POS[l.nums[2]][1], pathLength: 1, class: 'nine-line', style: { '--i': String(i) } })));
     const extraLines = alt.lines.filter((l) => !g.lines.includes(l));
     // 老師怎麼看：主命數、天賦數、連線、空缺、太多的數字、流年數合起來講（以前只有各項分開列）
-    const nm = numerologyMaster({ name: p.self ? '你' : p.name, lp, grid: g, py, meanings: MEANINGS, missingText: MISSING_TEXT, manyText: MANY_TEXT, pyText: PERSONAL_YEAR, detail: LIFEPATH_DETAIL });
+    const nm = numerologyMaster({ name: p.self ? '你' : p.name, lp, grid: g, py, meanings: MEANINGS, missingText: MISSING_TEXT, manyText: MANY_TEXT, pyText: { [py]: pyLine }, detail: LIFEPATH_DETAIL, life });
     const act = actions(p, 'numerology', '生命靈數', `${lp.label} ${lp.title}`, { title: `${p.name}的生命靈數`, big: lp.label, bigLabel: lp.title, lines: [lp.text, g.lines.length ? `連線：${g.lines.map((l) => l.name).join('、')}` : '', g.missing.length ? `空缺數：${g.missing.join('、')}` : ''].filter(Boolean) });
     return [masterOf(nm, { tail: act }), asProcess(h(
       'section',
@@ -1386,10 +1393,10 @@ export function mountDestiny(root, ctx) {
       h('div', { class: 'score-hero' }, ringTo(h('div', { class: 'score-ring lv-mid', role: 'img', 'aria-label': `主命數 ${lp.number}` }, h('b', { text: String(lp.number) }), h('small', { text: '主命數' })), 100),
         h('div', {}, h('h3', { text: lp.title }), h('p', { class: 'muted small', text: `生日數字加總：${lp.label}` }), h('p', { text: lp.text }))),
       h('ul', { class: 'reasons' },
-        h('li', { class: 'tone-info', text: `事業：${LIFEPATH_DETAIL[lp.number].career}` }),
-        h('li', { class: 'tone-info', text: `感情：${LIFEPATH_DETAIL[lp.number].love}` }),
+        h('li', { class: 'tone-info', text: `${life === 'young' ? '將來的工作' : '事業'}：${LIFEPATH_DETAIL[lp.number].career}` }),
+        h('li', { class: 'tone-info', text: `${life === 'young' ? '長大後的感情' : '感情'}：${LIFEPATH_DETAIL[lp.number].love}` }),
         lp.talent.length ? h('li', { class: 'tone-good', text: `天賦數 ${lp.total}（${lp.talent.map((n) => `${n} ${MEANINGS[n].title}`).join('、')}）：生日加總的兩位數，代表天生帶來、比較不費力的能力。` }) : null,
-        h('li', { class: 'tone-info', text: `${yearAge(year, input.date.y, ' 年')}的流年數是 ${py}：${PERSONAL_YEAR[py]}` })),
+        h('li', { class: 'tone-info', text: `${yearAge(year, input.date.y, ' 年')}的流年數是 ${py}：${pyLine}` })),
       h('h3', { text: '九宮格' }),
       playWhenVisible(h('div', { class: 'nine-wrap' }, lines,
         h('div', { class: 'nine-grid', role: 'img', 'aria-label': `九宮格：有 ${LAYOUT.filter((n) => g.counts[n]).join('、')}；空缺 ${g.missing.join('、') || '沒有'}` },
@@ -1404,7 +1411,7 @@ export function mountDestiny(root, ctx) {
         ? h('details', { class: 'more' },
           h('summary', { text: '另一派：天賦數、生命數也圈進去' }),
           h('p', { text: `有些老師會把天賦數 ${lp.talent.join('、')} 和生命數 ${lp.number} 也圈進九宮格。這樣算的話：${extraLines.length ? `多了${extraLines.map((l) => l.name).join('、')}` : '連線沒有變多'}；空缺數${alt.missing.length ? `剩 ${alt.missing.join('、')}` : '全部補齊'}。` }),
-          h('p', { class: 'hint', text: '兩種圈法各有老師採用，沒有定論；App 以只圈生日數字為主，這裡列出來給你對照。' }))
+          h('p', { class: 'hint', text: '兩種圈法各有老師採用，沒有定論；App 以只圈生日數字為主，這裡列出來對照。' }))
         : null,
       h('p', { class: 'hint', text: '以西元生日計算；連線名稱為台灣常見說法，各派略有不同。解說為本 App 撰寫，僅供參考。' }),
     ))];
@@ -1570,8 +1577,9 @@ export function mountDestiny(root, ctx) {
       combos: [
         // 說明只列專題名：財運的細項三行結論已經說了「細節看人生專題」，括號那串在手機上多折一行
         { label: '人生專題', why: '財運、感情、貴人、置產、考試、健康', go: ['destiny', { tool: 'topics' }] },
-        // 看孩子：工作頁講的是將來的方向和現在先練什麼，不講薪水、準備度（syn.young 和斷語的「將來宜做」同一個判斷）
-        { label: '工作與未來方向', why: syn.young ? '將來可以做的工作、現在先練什麼' : '具體的職業、薪水和準備度', go: ['destiny', { tool: 'career' }] },
+        // 看孩子：工作頁講的是將來的方向和現在先練什麼，不講薪水、準備度（syn.young 和斷語的「將來宜做」同一個判斷）；
+        // 看六十歲以上的長輩：斷語講平常做的事，這裡不叫長輩去看薪水和準備度
+        { label: '工作與未來方向', why: syn.young ? '將來可以做的工作、現在先練什麼' : syn.old ? '擅長的領域、想找點事做時參考' : '具體的職業、薪水和準備度', go: ['destiny', { tool: 'career' }] },
         { label: '人生時間軸', why: '未來 10 年哪幾年順、哪幾年要守', go: ['destiny', { tool: 'liunian' }] },
       ],
       // 圖卡就是這份老師解盤：存檔、圖卡放這張卡底下（以前在收起來的「各系統怎麼說」裡）

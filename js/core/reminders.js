@@ -6,6 +6,7 @@ import { LEVEL_TEXT, SHISHEN_YEAR } from './lifeline-texts.js';
 import { retrogradePeriods, eclipsesBetween, monthChangesBetween } from './timing.js';
 import { mayaKin, nextKinDate } from './maya-kin.js';
 import { addDays, isoDate } from './date.js';
+import { youTo } from './you-name.js';
 
 export const REMINDER_KINDS = [
   { id: 'months', label: '要注意的月份（每月一開始提醒）' },
@@ -36,9 +37,11 @@ export function reminderEvents({ bazi = null, natal = null, birth, today, gender
   const todayIso = isoDate(today);
   const yearAhead = dayMs(today) + 370 * 86400000;
   const out = [];
+  // 看別人的盤：提醒內文原本寫給自己看（「這天沖你的生肖」），加到行事曆前換成名字（core/you-name.js）；畫面上的字由畫面層換
+  const W = self || !name ? '你' : name;
   const add = (kind, date, ev) => {
     if (isoDate(date) < todayIso) return;
-    out.push({ id: `${personId}-${kind}-${isoDate(date)}`, kind, date, ...ev });
+    out.push({ id: `${personId}-${kind}-${isoDate(date)}`, kind, date, ...ev, title: youTo(ev.title, W), desc: youTo(ev.desc, W) });
   };
 
   if (want.has('months') && bazi) {

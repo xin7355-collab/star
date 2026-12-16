@@ -213,7 +213,7 @@ export function analyzeName(fullName, data, { surnameLength = 0, bazi = null, ov
         : `${score} 分，還不到及格：本名不用急著改，常用的暱稱、筆名可以挑高分的。`;
   const plain = [
     grade,
-    `最要緊的「代表你自己」那一格${word[grids.人格.grade]}：${grids.人格.text}`,
+    `最要緊的「代表自己」那一格${word[grids.人格.grade]}：${grids.人格.text}`,
     `年輕時的根基${word[grids.地格.grade]}（${grids.地格.title}），中年以後${word[grids.總格.grade]}（${grids.總格.title}）。`,
     sc.summary.replace(/^三才/, '名字上下的五行'),
   ];
