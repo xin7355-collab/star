@@ -14,7 +14,7 @@ import { hongLuan } from './shensha-rules.js';
 import { yearWarnings, monthWarnings, dayWarnings } from './warnings.js';
 import { personalDay, monthChangesBetween, retrogradePeriods, eclipsesBetween } from './timing.js';
 import { flowReading, palaceLabel } from './ziwei-flow.js';
-import { lifeAt } from './people-texts.js';
+import { lifeAt } from './age.js';
 import { natalTransits, FAST_BODIES, SLOW_BODIES } from './natal-transits.js';
 import { returnYear, buildSolarReturn, srSignals } from './solar-return.js';
 import { kinOf, mayaKin, yearKin, dayRelation } from './maya-kin.js';

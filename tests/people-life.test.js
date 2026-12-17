@@ -1,7 +1,7 @@
 // 看小孩、看爸媽時的講法（2026-12-15 使用者：「修」——上一輪回報的兩點）：
 // 1. 以前未滿六十歲的人一律用上班族的講法，看六歲小孩也寫「有晚輩、學生聽他說」「多跑客戶、多接案子」「長輩的意見聽完，自己拍板」。
 // 2. 五種人的名字只有一套，看六歲小孩寫成「他帶的人、聽他說話的人」，看媽媽寫成「你是她的「跟她並肩打拚的人」：照平常來往就好」。
-// 現在分三種年紀（people-texts.js 的 lifeAt）：未滿 18 歲 young、18–59 歲 work、六十歲以上 old。離線可跑。
+// 現在分三種年紀（age.js 的 lifeAt）：未滿 18 歲 young、18–59 歲 work、六十歲以上 old。離線可跑。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBazi, yongShen } from '../js/core/bazi.js';
@@ -9,7 +9,8 @@ import {
   PEOPLE_ROLES, lifeOf, needLevels, lifeStages, stageText, stuckPick, helpsOf, helpLine, roleCards, peopleMaster, blindSpots, weakText, fillLines, whoFills,
   personOf, quickLook, quickText, shareNote, kidOf,
 } from '../js/core/people-need.js';
-import { ROLE_NAME, lifeAt, domainsFor, PEOPLE_DOMAINS, OLD_DOMAINS, KID_NAME, KID_TIP, KID_SKIP, say } from '../js/core/people-texts.js';
+import { ROLE_NAME, domainsFor, PEOPLE_DOMAINS, OLD_DOMAINS, KID_NAME, KID_TIP, KID_SKIP, say } from '../js/core/people-texts.js';
+import { lifeAt } from '../js/core/age.js';
 import { backText, backNote } from '../js/core/person-card.js';
 import { lintMaster } from './helpers/copy-lint.js';
 import { pickTop } from '../js/ui/master.js';

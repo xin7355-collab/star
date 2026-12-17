@@ -25,9 +25,9 @@ import { SIGNS, mainSunSign } from './zodiac.js';
 import { lifePath } from './numerology.js';
 import { mayaKin } from './maya-kin.js';
 import { BLOOD } from './blood.js';
-import { yearAge, spanAge } from './age.js';
+import { yearAge, spanAge, lifeAt } from './age.js';
 import {
-  ROLE_PEOPLE, ROLE_NAME, ROLE_BRIEF, ROLE_GIVE, ENOUGH_PEOPLE, NEED_CLOSING, STAGE_TEXT, QUICK_TIP, LEVEL_TEXT, GAN_CARD, say, lifeAt, domainsFor, starOf, whoOf,
+  ROLE_PEOPLE, ROLE_NAME, ROLE_BRIEF, ROLE_GIVE, ENOUGH_PEOPLE, NEED_CLOSING, STAGE_TEXT, QUICK_TIP, LEVEL_TEXT, GAN_CARD, say, domainsFor, starOf, whoOf,
   WEAK_MUCH, WEAK_LACK, WEAK_WANT, WEAK_DAYUN, FIX_GIVE, COUNT_SAID, HELP_OTHER, OTHER_CLOSING, YOU_CLOSING, YOU_LINE, GIVE_TIP, KID_NAME, KID_TIP,
   KID_GIVE, KID_HELP,
 } from './people-texts.js';
@@ -40,7 +40,7 @@ const WX5 = ['木', '火', '土', '金', '水'];
 const groupOf = (ss) => Object.keys(SHISHEN_GROUPS).find((g) => SHISHEN_GROUPS[g].members.includes(ss));
 
 /**
- * 這個人今年是哪一段年紀（people-texts.js 的 lifeAt：未滿 18 歲 young、六十歲以上 old，其他 work；和貴人專題、綜合解讀同一條線）：
+ * 這個人今年是哪一段年紀（age.js 的 lifeAt：未滿 18 歲 young、六十歲以上 old，其他 work；和貴人專題、綜合解讀同一條線）：
  * 看孩子不叫他跑客戶、帶新人，看爸媽不叫他跟主管要目標
  */
 export const lifeOf = (bazi, year) => lifeAt(bazi.birthYear, year);

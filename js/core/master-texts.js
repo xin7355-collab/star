@@ -318,6 +318,27 @@ export const TAISUI_FIX = {
   害太歲: { plain: '害太歲：防誤會、防小人扯後腿', steps: ['重要的事留紀錄（Email、訊息），口頭答應的事再用文字確認。', '少說別人閒話，人際上多付出一點。'] },
   破太歲: { plain: '破太歲：防計畫被打亂、防破財', steps: ['時間和預算各多留兩成緩衝。', '不借錢給人，大額消費緩一緩。'] },
 };
+/**
+ * 犯太歲的孩子版（未滿 18 歲）、長輩版（六十歲以上）：主什麼、怎麼做照年紀講，沒寫的照大人版。
+ * 2026-12-17 人生時間軸看六歲的小寶（虛構）：「大事（換工作、買房、結婚）照樣能做」「合約看清楚，不作保」。
+ */
+const TAISUI_FIX_LIFE = {
+  young: {
+    值太歲: { plain: '值太歲：本命年主變動、心情起伏', steps: ['新環境、新挑戰照樣能去，先準備、多和家人商量。', '心情起伏時有人陪著聊，作息顧好。'] },
+    沖太歲: { plain: '沖太歲：主環境變動（搬家、轉學、家裡的變化）', steps: ['有變動先說清楚、給時間適應，家人多陪伴。', '上下學、運動、出遠門注意安全。'] },
+    刑太歲: { plain: '刑太歲：防口角、摩擦和小傷', steps: ['和同學有摩擦先跟家人或老師說，不在網路上和人吵。', '運動、玩耍注意安全，定期健檢。'] },
+    害太歲: { plain: '害太歲：防誤會、防被說閒話', steps: ['答應的事、交代的事講清楚，有委屈先跟家人說。', '少說別人閒話，對朋友多付出一點。'] },
+    破太歲: { plain: '破太歲：防計畫被打亂、防東西弄丟', steps: ['時間多留緩衝，功課、考試早點準備。', '零用錢有計畫地花，自己的東西收好。'] },
+  },
+  old: {
+    值太歲: { plain: '值太歲：本命年主變動、心情起伏', steps: ['大事（搬家、大筆花費）照樣能做，先準備、多和家人商量，不衝動拍板。', '每個月留時間和親友聚聚，把心情照顧好。'] },
+    沖太歲: { plain: '沖太歲：主環境變動（搬家、家裡的變化）', steps: ['與其被動地變，不如主動規劃：今年先整理、準備，自己決定怎麼變。', '出門、上下樓梯、開車注意安全。'] },
+    刑太歲: { plain: '刑太歲：防口舌、文件糾紛和小傷', steps: ['文件看清楚，不作保、不簽看不懂的東西。', '說話留餘地，不在網路上和人吵；定期健檢。'] },
+    害太歲: { plain: '害太歲：防誤會、防小人扯後腿', steps: ['重要的事留紀錄（訊息、紙本），口頭答應的事再寫下來確認。', '少說別人閒話，留意詐騙電話。'] },
+  },
+};
+/** 那一種太歲照年紀怎麼講 */
+const taisuiFix = (t, life) => (TAISUI_FIX_LIFE[life] && TAISUI_FIX_LIFE[life][t]) || TAISUI_FIX[t];
 /** 那一年的太歲和你的生肖是什麼關係：mine＝你的生肖地支，sui＝太歲（流年地支）；不知道你的地支時講生肖 */
 const TAISUI_REL = {
   值太歲: (mine, sui) => `生肖和太歲同為${sui}，叫值太歲（也就是本命年）`,
@@ -334,19 +355,63 @@ const YEAR_LEVEL = {
   注意: { tone: 'bad', claim: '今年變動、壓力多，宜守成', why: '壓力多於助力', so: '守成為主：借貸、作保、衝動投資都避開。' },
   小心: { tone: 'bad', claim: '今年多重壓力疊加，宜守成', why: '好幾個壓力疊在一起，壓力明顯多於助力', so: '守成為主：借貸、作保、衝動投資都避開。' },
 };
+// 今年等級的孩子版、長輩版（等級照人生時間軸算好的，只換結論和做法）：六歲的小寶（虛構）以前寫「換跑道、談加薪、進修，排在今年」
+const YEAR_LEVEL_LIFE = {
+  young: {
+    順: { claim: '今年運勢順，宜主動嘗試', so: '學才藝、參加比賽、交新朋友，排在今年。' },
+    小順: { claim: '今年小順，宜主動嘗試', so: '學才藝、參加比賽、交新朋友，排在今年。' },
+    注意: { claim: '今年變動、壓力多，宜求穩', so: '作息顧好、注意安全，搬家、轉學這類大事先緩一緩。' },
+    小心: { claim: '今年多重壓力疊加，宜求穩', so: '作息顧好、注意安全，搬家、轉學這類大事先緩一緩。' },
+  },
+  old: {
+    順: { claim: '今年運勢順，宜做想做的事', so: '出門走走、學新東西、和親友聚聚，排在今年。' },
+    小順: { claim: '今年小順，宜做想做的事', so: '出門走走、學新東西、和親友聚聚，排在今年。' },
+    平: { claim: '今年平穩，宜照自己的節奏', so: '照自己的節奏過日子，作息和身體顧好。' },
+    注意: { so: '守成為主：大筆的錢不借人、不作保，留意詐騙。' },
+    小心: { so: '守成為主：大筆的錢不借人、不作保，留意詐騙。' },
+  },
+};
+// 月份、年份、12 年一輪、化解、叮嚀的做法照年紀講（哪幾個月、哪幾年怎麼挑不變）
+const YEAR_DO = {
+  work: {
+    hardMonths: (span) => `重要的決定、簽約避開${span}；避不開就提早準備。`,
+    goodMonths: '面試、簽約、提案、看房，排在這段。',
+    goodYears: (span) => `換跑道、買房、創業這類大事，排在${span}。`,
+    cycle: '那一年換工作、買房、結婚照樣能做：先準備、多問人，不衝動拍板。',
+    remedy: ['健康檢查、保險先做好，把緩衝準備好。', '大決定前找一個信任的人聽聽意見，不一個人扛。'],
+    calm: '今年穩穩走，把本事練好，機會來了接得住。',
+  },
+  young: {
+    hardMonths: (span) => `出遠門、搬家這類安排避開${span}；避不開就提早準備。`,
+    goodMonths: '比賽、考試、才藝發表，排在這段。',
+    goodYears: (span) => `升學、比賽、學新本事這類大事，排在${span}。`,
+    cycle: '那一年照常上學、生活：心情起伏時多陪伴，大的變動先和家人商量。',
+    remedy: ['健康檢查按時做，生病早點看醫生。', '有變動先說清楚、給時間適應，家人多陪伴。'],
+    calm: '今年穩穩走，把本事練好，機會來了接得住。',
+  },
+  old: {
+    hardMonths: (span) => `重要的決定、簽約避開${span}；避不開就提早準備。`,
+    goodMonths: '出遊、聚會、辦重要的事，排在這段。',
+    goodYears: (span) => `出遊、搬家、整理家裡這類大事，排在${span}。`,
+    cycle: '那一年搬家、大筆花費照樣能做：先準備、多和家人商量，不衝動拍板。',
+    remedy: ['健康檢查按時做，留一筆預備金當緩衝。', '大決定前找家人商量，不一個人扛。'],
+    calm: '今年穩穩走，想做的事慢慢做，不用急。',
+  },
+};
 
 /**
  * 一整年的化解（人生時間軸）。
  * @param {{name?:string, year:number, animal:string, zodiacZhi:string, taisui:string[], level:string, watchYears?:number[], goodYears?:number[],
- *   hardMonths?:string[], birthYear?:number|null}} o year：立春年（人生時間軸的第一年）；hardMonths：接下來 12 個流月裡「小心」的那幾段；
- *   birthYear：國曆出生年（bazi.birthYear），有給才在年份後面括號實歲
+ *   hardMonths?:string[], birthYear?:number|null, life?:string}} o year：立春年（人生時間軸的第一年）；hardMonths：接下來 12 個流月裡「小心」的那幾段；
+ *   birthYear：國曆出生年（bazi.birthYear），有給才在年份後面括號實歲；life：今年的年紀（age.js 的 lifeAt），做法照年紀講
  */
-export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [], level, watchYears = [], goodYears = [], hardMonths = [], goodMonths = [], birthYear = null }) {
+export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [], level, watchYears = [], goodYears = [], hardMonths = [], goodMonths = [], birthYear = null, life = 'work' }) {
   const W = who(name);
   const ya = animalOfYear(year);
   const gz = yearGz(year);
   const yg = yearWithGz(year, birthYear);
-  const L = YEAR_LEVEL[level] || YEAR_LEVEL.平;
+  const L = { ...(YEAR_LEVEL[level] || YEAR_LEVEL.平), ...((YEAR_LEVEL_LIFE[life] && YEAR_LEVEL_LIFE[life][level]) || {}) };
+  const D = YEAR_DO[life] || YEAR_DO.work;
   // 今年整體的好壞就是斷語（順風年、平穩年、要用心的一年），三行結論不再列一次（inVerdict）；完整解讀照樣列
   const points = [{
     tone: L.tone, claim: L.claim, inVerdict: true,
@@ -357,7 +422,8 @@ export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [],
   const kinds = taisui.filter((t) => TAISUI_FIX[t]);
   const sui = gz[1];
   for (const t of kinds) {
-    points.push({ tone: 'bad', claim: `今年${TAISUI_FIX[t].plain.replace('：', '，')}`, because: `今年${gz}，太歲在${sui}（屬${ya}）；${W}屬${animal}，${TAISUI_REL[t](zodiacZhi, sui)}。`, so: TAISUI_FIX[t].steps.join('') });
+    const fix = taisuiFix(t, life);
+    points.push({ tone: 'bad', claim: `今年${fix.plain.replace('：', '，')}`, because: `今年${gz}，太歲在${sui}（屬${ya}）；${W}屬${animal}，${TAISUI_REL[t](zodiacZhi, sui)}。`, so: fix.steps.join('') });
   }
   if (!kinds.length && animal) {
     points.push({ tone: 'good', claim: '今年不犯太歲', because: `今年${gz}，太歲在${sui}（屬${ya}），和${W}的生肖（屬${animal}）不沖、不刑、不害、不破，也不是本命年。`, so: '不用特別安太歲，照自己的計畫走。' });
@@ -370,7 +436,7 @@ export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [],
     });
   }
   if (level === '注意' || level === '小心') {
-    remedies.push({ title: `化解：${level}的年份`, steps: ['健康檢查、保險先做好，把緩衝準備好。', '大決定前找一個信任的人聽聽意見，不一個人扛。'] });
+    remedies.push({ title: `化解：${level}的年份`, steps: D.remedy });
   }
   if (hardMonths.length) {
     const one = hardMonths.length === 1;
@@ -378,7 +444,7 @@ export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [],
     points.push({
       tone: 'bad', claim: `接下來 12 個月有 ${hardMonths.length} 個月要小心`,
       because: `${hardMonths.join('、')}：${one ? '這個' : `這 ${hardMonths.length} 個`}流月（以節氣換月的每個月干支）對${W}的八字壓力最重。`,
-      so: `重要的決定、簽約避開${one ? '這段' : '這幾段'}；避不開就提早準備。`,
+      so: D.hardMonths(one ? '這段' : '這幾段'),
     });
   }
   // 最順的月份（口吻範本：講國曆幾月幾日到幾月幾日，比「下半年」具體）。和要小心的月份同一份流月等級
@@ -387,7 +453,7 @@ export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [],
     points.push({
       tone: 'good', claim: `最順：國曆 ${goodMonths.join('、')}`,
       because: `${goodMonths.join('、')}：${one ? '這個' : `這 ${goodMonths.length} 個`}流月（以節氣換月的每個月干支）對${W}的八字助力最多。`,
-      so: '面試、簽約、提案、看房，排在這段。',
+      so: D.goodMonths,
     });
   }
   if (goodYears.length) {
@@ -395,7 +461,7 @@ export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [],
     points.push({
       tone: 'good', claim: `運勢最旺：${yearsAge(ys, birthYear)}${Number.isInteger(birthYear) ? '' : ' 年'}`,
       because: `未來十年的流年裡，${ys.length === 1 ? '這一年' : '這幾年'}干支助力最多、壓力最少。`,
-      so: `換跑道、買房、創業這類大事，排在${ys.length === 1 ? '這一年' : '這幾年'}。`,
+      so: D.goodYears(ys.length === 1 ? '這一年' : '這幾年'),
     });
   }
   // 好記的規律（口吻範本）：沖太歲、值太歲每 12 年各輪到一次，講成「逢鼠年、馬年要多準備」，附下一次是哪一年
@@ -406,7 +472,7 @@ export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [],
     points.push({
       tone: 'info', claim: `每 12 年一輪：逢${SHENGXIAO[(zi + 6) % 12]}年、${animal}年要多準備`,
       because: `${W}屬${animal}（${zodiacZhi}）：逢${SHENGXIAO[(zi + 6) % 12]}年${pairOf(zodiacZhi, chong)}相沖，叫沖太歲；逢${animal}年是本命年，叫值太歲。下一次沖太歲是 ${yearIn(nextOf(chong), birthYear)}，下一次本命年是 ${yearIn(nextOf(zodiacZhi), birthYear)}。`,
-      so: '那一年換工作、買房、結婚照樣能做：先準備、多問人，不衝動拍板。',
+      so: D.cycle,
     });
   }
   // 老師叮嚀：今年怎麼過、下一個好年在哪（口吻範本的收尾：壞的照講，叮嚀講什麼時候轉）。
@@ -415,7 +481,7 @@ export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [],
   const closing = level === '順' || level === '小順'
     ? '今年拼一下就有成果：想做的事別再拖。'
     : level === '平'
-      ? (nextGood ? `${yearIn(nextGood, birthYear)}起放手做：今年穩穩走，不用急。` : '今年穩穩走，把本事練好，機會來了接得住。')
+      ? (nextGood ? `${yearIn(nextGood, birthYear)}起放手做：今年穩穩走，不用急。` : D.calm)
       : (nextGood ? `今年穩住就是贏，${yearIn(nextGood, birthYear)}起再放手做。` : '今年穩住就是贏：大事多準備、多問人，不一個人扛。');
   const verdict = level === '順' || level === '小順'
     ? `${yg}是${W}的順風年：主動爭取，努力會有回報。`
@@ -465,7 +531,7 @@ export const ROLE_NEED = {
  * 「怎麼補」的走法（how）和兩件做得到的事（act）照年紀換：看六歲的孩子不寫「接案、副業、每月固定投資」
  * 「進制度清楚的組織」，看八十一歲的阿嬤不寫「進修、考證照」「加入同業公會」（2026-12-17 用虛構的小寶、阿嬤重現）。
  * 需要的是什麼（what，斷語用）不分年紀：講的是命盤缺什麼，不是叫人去做什麼。
- * young＝未滿 18 歲、old＝六十歲以上（people-texts.js 的 lifeAt）；上班年紀照 ROLE_NEED
+ * young＝未滿 18 歲、old＝六十歲以上（age.js 的 lifeAt）；上班年紀照 ROLE_NEED
  */
 const ROLE_NEED_LIFE = {
   young: {
@@ -490,7 +556,7 @@ export const ROLE_TOO_MUCH = {
   財: '為錢操勞、投資貪多', 官殺: '壓力太大、被管太多、責任扛不完',
 };
 /**
- * 孩子版的「太多主…」（未滿 18 歲，people-texts.js 的 lifeAt）：看六歲小孩不寫「合夥糾紛、投資貪多、責任扛不完」
+ * 孩子版的「太多主…」（未滿 18 歲，age.js 的 lifeAt）：看六歲小孩不寫「合夥糾紛、投資貪多、責任扛不完」
  * （12/15 展開「我需要的人」老師卡時抓到）。食傷（話太多、太衝）不分年紀；上班年紀、六十歲以上照上面那一句
  */
 const ROLE_TOO_MUCH_YOUNG = {
@@ -781,7 +847,7 @@ const REMEDY_LIFE = {
  *   ys：yongShen；gejuStatus：geju 的狀態（成格、破格…）；dayun：目前大運和它對你的喜忌（ganzhiTone）；
  *   dm、image、dom、geju、nextYun：有給就逐點讀盤（日主強弱、喜用是哪一種十神、十神最多的是幫手還是負擔、格局主軸、換運）；
  *   birthYear：國曆出生年（bazi.birthYear），有給才在換運的年份後面括號實歲；
- *   life：被看的人今年的年紀段（people-texts.js 的 lifeAt）。young、old 的「怎麼補」、化解、這十年怎麼走、叮嚀
+ *   life：被看的人今年的年紀段（age.js 的 lifeAt）。young、old 的「怎麼補」、化解、這十年怎麼走、叮嚀
  *   換成孩子、長輩做得到的事（ROLE_NEED_LIFE、REMEDY_LIFE、YUN_DO_LIFE、kidClosing），判斷（喜用、強弱、格局、運的好壞）不變
  */
 export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, dm = null, image = '', dom = null, geju = null, nextYun = null, year = null, birthYear = null, yunList = null, life = 'work' }) {
@@ -920,7 +986,7 @@ export const JI_FIX = {
 };
 
 const PALACE_DOMAIN_SHORT = { 命宮: '自己的狀態', 兄弟: '兄弟和夥伴', 夫妻: '感情', 子女: '子女和晚輩', 財帛: '錢', 疾厄: '身體', 遷移: '出外發展', 僕役: '朋友和人脈', 交友: '朋友和人脈', 官祿: '事業', 田宅: '家和不動產', 福德: '心情和興趣', 父母: '長輩和上司' };
-// 看孩子（未滿 18 歲，people-texts.js 的 lifeAt）：宮管的事和做法講孩子現在做得到的。2026-12-17 用虛構的六歲小寶重現：
+// 看孩子（未滿 18 歲，age.js 的 lifeAt）：宮管的事和做法講孩子現在做得到的。2026-12-17 用虛構的六歲小寶重現：
 // 「錢是福氣，出外發展是功課／多投入在錢」「2026 年（6 歲）家和不動產要多花心力／買房、裝修多比較、多看合約」。
 // 判斷（哪一宮、福氣或功課、今年要多花心力）不變；命宮、疾厄、福德的做法孩子也適用，照原句
 const PALACE_DOMAIN_SHORT_YOUNG = { 兄弟: '手足和同學', 夫妻: '將來的感情', 子女: '晚輩和創作', 財帛: '金錢觀念', 遷移: '出外', 僕役: '朋友和同學', 交友: '朋友和同學', 官祿: '讀書', 田宅: '家裡的事', 父母: '父母和師長' };
@@ -1011,7 +1077,7 @@ function shortClause(t) {
  *   summary：ziweiSummary 的結果；有給就逐點讀盤（命宮主星、三方四正和格局、生年祿忌、強弱宮、現在的大限、今年的化忌）；
  *   year：國曆年（流年化忌那一年）；birthYear：國曆出生年（bazi.birthYear），有給才在年份後面括號實歲。
  *   大限的歲數照紫微的排法是虛歲，結論裡標「虛歲」，和年份後面的實歲分開。
- *   life：被看的人今年的年紀段（people-texts.js 的 lifeAt）；孩子（young）的宮管的事、做法、叮嚀講孩子做得到的，
+ *   life：被看的人今年的年紀段（age.js 的 lifeAt）；孩子（young）的宮管的事、做法、叮嚀講孩子做得到的，
  *   今年的化忌落在夫妻宮（感情）不列；判斷不變。summary 要用同一個 life 算（ziweiSummary 的 life）
  */
 export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year = null, summary = null, mingTone = null, pattern = null, birthYear = null, life = 'work' }) {
@@ -1197,7 +1263,7 @@ const CAREER_WHY = { young: '將來可以做的工作、現在先練什麼', old
 /**
  * @param {{name?:string, lp:object, grid:object, py:number, meanings:object, missingText:object, manyText:object, pyText:object, detail:object, life?:string}} o
  *   lp：lifePath；grid：grid；py：流年數；其他是 numerology.js、reading.js、reading-texts.js 的文字表（由畫面傳進來，這裡不載入）；
- *   life：今年的年紀段（people-texts.js 的 lifeAt：young、work、old），流年做法和工作的說法跟著換；pyText 要傳同一個年紀的說法
+ *   life：今年的年紀段（age.js 的 lifeAt：young、work、old），流年做法和工作的說法跟著換；pyText 要傳同一個年紀的說法
  */
 export function numerologyMaster({ name = '你', lp, grid, py, meanings, missingText, manyText, pyText, detail, life = 'work' }) {
   const W = who(name);

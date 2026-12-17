@@ -17,7 +17,7 @@ import { baziMaster, yunClosing } from '../js/core/master-texts.js';
 import { dominantShishen } from '../js/core/reading.js';
 import { DAYMASTER } from '../js/core/reading-texts.js';
 import { geju } from '../js/core/geju.js';
-import { lifeAt } from '../js/core/people-texts.js';
+import { lifeAt } from '../js/core/age.js';
 import { YOUNG_LIUNIAN } from '../js/core/age.js';
 import { pickTop } from '../js/core/master-pick.js';
 import { lintMaster } from './helpers/copy-lint.js';

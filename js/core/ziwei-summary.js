@@ -40,7 +40,7 @@ const MUTAGEN_ROLE = { 化祿: '福氣與財源', 化權: '主導權與執行力
 
 /**
  * @param z buildZiwei 的結果（多胞胎時傳借宮後的盤）
- * @param {{maxAge?:number, life?:string}} [opts] life：被看的人今年的年紀段（people-texts.js 的 lifeAt）。
+ * @param {{maxAge?:number, life?:string}} [opts] life：被看的人今年的年紀段（age.js 的 lifeAt）。
  *   孩子（young）的四化、今年流年講孩子會碰到的事（「零用錢與金錢觀念」不是「賺錢與花錢的方式」）；
  *   大限照那一步開始的歲數換講法（decadeFocus），和年紀段無關：大人回頭看自己小時候那步也講孩子的事
  */

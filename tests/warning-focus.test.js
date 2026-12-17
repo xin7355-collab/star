@@ -139,7 +139,11 @@ test('60 個虛構生日 × 12 年：每一項都有標籤、做法、依據，�
 test('人生時間軸每一年都帶這份歸納，和那一年的預警算出來的一樣（今日頁也用 yearWarnings → focusAreas）', () => {
   const L = buildLifeline({ bazi: RAT, natal: null, birth: { y: 1972, m: 3, d: 1 }, today: TODAY, gender: '男' });
   assert.equal(L.years[0].year, 2026);
-  for (const y of L.years) assert.deepEqual(y.focus, focusAreas(y.warnings), String(y.year));
+  // 2026-12-17 起時間軸照每一年的年紀講：1972 年生的人 2032 年滿 60 歲，那年起名稱和做法用長輩的講法
+  // （哪些領域、依據不變）；之前的年份和以前一字不差
+  assert.deepEqual(L.years.map((y) => y.life), L.years.map((y) => (y.year - 1972 >= 60 ? 'old' : 'work')));
+  for (const y of L.years) assert.deepEqual(y.focus, focusAreas(y.warnings, 'year', y.life), String(y.year));
+  for (const y of L.years.filter((x) => x.life === 'work')) assert.deepEqual(y.focus, focusAreas(y.warnings), String(y.year));
   for (const y of L.years) assert.deepEqual(y.taisui, taisuiOf(y.warnings), `${y.year} 的太歲`);
   assert.equal(L.years[0].focus[0].label, '意外與出門安全');
   assert.deepEqual(L.years.slice(0, 4).map((y) => y.taisui), [['沖太歲'], ['害太歲'], [], ['破太歲']]);

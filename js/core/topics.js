@@ -12,7 +12,7 @@ import { natalWealth, ziweiWealth } from './windfall.js';
 import { baziWealthStore, ziweiWealthStore } from './fengshui.js';
 import { dominantShishen } from './reading.js';
 import { roleOf, WX_BOOST, tooMuchOf } from './master-texts.js';
-import { ROLE_PEOPLE, ROLE_BRIEF, CROWDED_PEOPLE, say, lifeAt, starOf } from './people-texts.js';
+import { ROLE_PEOPLE, ROLE_BRIEF, CROWDED_PEOPLE, say, starOf } from './people-texts.js';
 import { sanFang } from './ziwei-pattern.js';
 import { SHENGXIAO, ZHI } from './calendar.js';
 import { ZIWEI_STARS, SIGN_DETAIL, TAGS, SHISHEN_GROUPS } from './reading-texts.js';
@@ -20,7 +20,7 @@ import { SIGNS } from './zodiac.js';
 import { MONEY_TYPE, CHANNELS, KEEP_TIPS, ELEMENT_CARE, TOPIC_LIST, HELPER_LIFE, YOUNG_TOPIC } from './topics-texts.js';
 import { yearWarnings, toneSumOf } from './warnings.js';
 import { warningsFor } from './warning-focus.js';
-import { yearAge, ADULT } from './age.js';
+import { yearAge, ADULT, lifeAt } from './age.js';
 
 const GAN = '甲乙丙丁戊己庚辛壬癸';
 const ZHI_STR = '子丑寅卯辰巳午未申酉戌亥';
@@ -54,7 +54,7 @@ export function topicContext({ bazi = null, ziwei = null, natal = null, reading 
   const y0 = liChunYear(today);
   const years = Array.from({ length: 10 }, (_, i) => y0 + i);
   const lns = ok ? liunian(bazi, years) : [];
-  // 年紀三段（未滿 18 歲、上班年紀、六十歲以上）：每個專題的講法跟著換（people-texts.js 的 lifeAt）
+  // 年紀三段（未滿 18 歲、上班年紀、六十歲以上）：每個專題的講法跟著換（age.js 的 lifeAt）
   const life = lifeAt(ok ? bazi.birthYear : null, y0);
   const starAt = new Map();
   if (ziwei) for (const p of ziwei.palaces) for (const s of [...p.major, ...p.minor]) starAt.set(s.name, p.name);

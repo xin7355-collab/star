@@ -17,7 +17,7 @@ import { jumpNav } from '../ui/jump-nav.js';
 import { processFold, splitProcess, asProcess } from '../ui/fold.js';
 import { scrollToSection } from '../ui/scroll-to.js';
 import { GUESS_BY } from '../core/hour-windows.js';
-import { yearAge, spanAge, ageToday, QUIZ_AGE } from '../core/age.js';
+import { yearAge, spanAge, ageToday, QUIZ_AGE, lifeAt, liunianWords } from '../core/age.js';
 import { baziMaster, ziweiMaster, yearMaster, numerologyMaster } from '../core/master-texts.js';
 import { MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS } from '../core/schools.js';
 import { failureText, STALE_TEXT } from '../ui/stale-module.js';
@@ -457,7 +457,7 @@ export function mountDestiny(root, ctx) {
   }
 
   async function drawBazi(p, input, opts) {
-    const [{ buildBazi, WUXING, yongShen, ganzhiTone, shensha }, { dominantShishen }, { DAYMASTER, SHISHEN_GROUPS }, { geju }, { shishenChart }, { tiaohou }, { lifeAt }] = await Promise.all([import('../core/bazi.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/geju.js'), import('../ui/shishen-chart.js'), import('../core/tiaohou.js'), import('../core/people-texts.js')]);
+    const [{ buildBazi, WUXING, yongShen, ganzhiTone, shensha }, { dominantShishen }, { DAYMASTER, SHISHEN_GROUPS }, { geju }, { shishenChart }, { tiaohou }] = await Promise.all([import('../core/bazi.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/geju.js'), import('../ui/shishen-chart.js'), import('../core/tiaohou.js')]);
     const b = buildBazi(input, opts);
     if (!b.ok) return warnCard(b.error, true);
     const dom = dominantShishen(b);
@@ -671,7 +671,7 @@ export function mountDestiny(root, ctx) {
 
   // ── 流年・大運・太歲
   async function drawLiunian(p, input, opts) {
-    const [{ buildBazi, liunian, taiSuiList, ZHI, liChunYear, yearGanZhi }, { buildLifeline, monthsAhead, WARN_TAGS, GOOD_TAGS }, { LEVEL_TEXT, LIFELINE_NOTE }, { baiHu }, { SHENGXIAO }] = await Promise.all([
+    const [{ buildBazi, liunian, taiSuiList, ZHI, liChunYear, yearGanZhi }, { buildLifeline, monthsAhead, WARN_TAGS, GOOD_TAGS }, { levelText, shishenTextOf, warnTextOf, toneText, ASPECTS, LIFELINE_NOTE }, { baiHu }, { SHENGXIAO }] = await Promise.all([
       import('../core/bazi.js'), import('../core/lifeline.js'), import('../core/lifeline-texts.js'), import('../core/shensha-rules.js'), import('../core/calendar.js')]);
     const b = buildBazi(input, opts);
     if (!b.ok) return warnCard(b.error, true);
@@ -685,22 +685,25 @@ export function mountDestiny(root, ctx) {
     const M = monthsAhead({ bazi: b, today: opts.today });
     // 年份都帶實歲（使用者：「年份會發生的事情，都括弧幾歲」）；歲數用國曆出生年（1 月出生的人八字年柱是前一年）
     const ya = (y) => yearAge(y, input.date.y);
+    // 點開一年看到的面向照年紀（孩子學習、相處，長輩生活、財務、家人）；十年裡跨過 18 歲或 60 歲的人不列，免得講錯
+    const lifes = [...new Set(L.years.map((y) => y.life))];
+    const aspects = lifes.length === 1 ? `（${ASPECTS[lifes[0]].map(([label]) => label).join('、')}）` : '';
     const timeline = h('section', { class: 'card feature' },
       cardHead(h, 'calendar', `${p.name}的人生時間軸`, `未來 10 年（${spanAge(L.years[0].year, L.years[L.years.length - 1].year, input.date.y)}）每年的重點`),
       // 要注意的年份順便講最要注意哪一方面（最多兩項），不用點開就知道要防什麼
       h('p', {}, h('b', { text: '最需要注意：' }), h('span', { text: L.watch.length ? `${L.watch.map((y) => `${ya(y.year)}${why(y, WARN_TAGS)}${y.focus.length ? `，留意${y.focus.slice(0, 2).map((a) => a.label).join('、')}` : ''}`).join('；')}。` : '未來 10 年沒有特別需要小心的年份。' })),
       L.good.length ? h('p', {}, h('b', { text: '比較順：' }), h('span', { text: `${L.good.map((y) => `${ya(y.year)}${why(y, GOOD_TAGS)}`).join('；')}。` })) : null,
-      h('p', { class: 'muted small', text: '點年份看那一年可能遇到的事（工作、財務、感情）和建議。' }),
+      h('p', { class: 'muted small', text: `點年份看那一年可能遇到的事${aspects}和建議。` }),
       h('div', { class: 'lifeline' }, L.years.map((y) => h('details', { class: 'ly' },
         h('summary', {},
           h('span', { class: 'ly-year' }, h('b', { text: String(y.year) }), h('small', { class: 'muted', text: `（${y.age} 歲）` })),
           h('span', { class: `ly-bar ${LV[y.level]}`, style: { '--w': `${barPct(y.score)}%` }, 'aria-hidden': 'true' }),
           h('span', { class: `ly-level ${LV[y.level]}`, text: y.level }),
           h('span', { class: 'ly-tags muted small', text: y.tags.slice(0, 4).join('・') })),
-        h('p', { class: 'ly-advice', text: LEVEL_TEXT[y.level] }),
+        h('p', { class: 'ly-advice', text: levelText(y.level, y.life) }),
         focusBlock(y.focus, y.level, y.taisui),
         h('ul', { class: 'reasons' }, y.events.map((e) => h('li', { class: `tone-${e.tone}` }, h('span', { class: `sys sys-${e.system}`, text: e.system }), h('span', { text: e.text })))),
-        extraWarnings(y.warnings)))),
+        extraWarnings(y.warnings.map((w) => warnTextOf(w, y.life)))))),
       h('p', { class: 'hint', text: `${LIFELINE_NOTE}八字流年從立春（約 2/4）起算，流年印記從生日起算，年齡是當年生日過後的實歲。` }));
     // ── 接下來 12 個月（以節氣換月）
     // 12 個月全部攤開要 4.5 屏（12/8 介面盤點）：只攤開這個月，其他收成一行（日期、干支月、等級看得到），點了才展開
@@ -713,9 +716,11 @@ export function mountDestiny(root, ctx) {
             h('span', { class: 'muted small', text: `${m.ganzhi}月${m.shishen ? `・${m.shishen}` : ''}` }),
             h('span', { class: `ly-level ${LV[m.level]}`, text: m.level })),
           m.notes.length ? h('ul', { class: 'reasons small' }, m.notes.map((n) => h('li', { class: `tone-${n.tone}`, text: n.text }))) : null,
-          extraWarnings(m.warnings))))),
-      h('p', { class: 'hint', text: '點月份看那個月要注意什麼。流月以節氣換月（例如 12/7 大雪起是子月），和國曆、農曆的月份不一樣。「注意」「小心」的月份，重要的決定和簽約可以避開或多準備。' }));
-    const years = liunian(b, [y0, y0 + 1, y0 + 2, y0 + 3, y0 + 4]);
+          extraWarnings(m.warnings.map((w) => warnTextOf(w, m.life))))))),
+      h('p', { class: 'hint', text: `點月份看那個月要注意什麼。流月以節氣換月（例如 12/7 大雪起是子月），和國曆、農曆的月份不一樣。「注意」「小心」的月份，${M.every((m) => m.life === 'young') ? '出遠門、搬家這類安排' : '重要的決定和簽約'}可以避開或多準備。` }));
+    // 近 5 年的流年細節照每一年的年紀講（和人生時間軸同一套）：沖哪一柱照算，各柱管的事、十神那一句換成孩子或長輩的
+    const lifeOfYear = (y) => lifeAt(input.date.y, y);
+    const years = [y0, y0 + 1, y0 + 2, y0 + 3, y0 + 4].map((y) => liunian(b, [y], liunianWords(lifeOfYear(y)))[0]);
     const current = b.yun ? b.yun.list.find((d) => d.current) : null;
     // 5 年全部攤開要 3.6 屏（12/8 介面盤點）：今年攤開，後面 4 年收成一行（年份、十神、喜忌、太歲徽章看得到）
     const yearCard = h(
@@ -731,8 +736,8 @@ export function mountDestiny(root, ctx) {
           {},
           h('details', { open: i === 0 },
             h('summary', { class: 'ln-head' }, h('b', { text: `${ya(ln.year)}${ln.ganzhi}（${ln.animal}）年` }), h('span', { class: 'badge', text: ln.shishen }), ln.tone ? h('span', { class: 'badge alt', text: `干${ln.tone.gan}・支${ln.tone.zhi}` }) : null, ln.taisui.map((t) => h('span', { class: 'badge danger', text: t })), ln.triggers.map((t) => h('span', { class: 'badge danger', text: t.type }))),
-            ln.tone ? h('p', { class: toneCls(ln.tone), text: `天干${ln.tone.ganWx}、地支${ln.tone.zhiWx}，對你：${ln.tone.text}` }) : null,
-            h('p', { text: ln.shishenText }),
+            ln.tone ? h('p', { class: toneCls(ln.tone), text: `天干${ln.tone.ganWx}、地支${ln.tone.zhiWx}，對你：${toneText(ln.tone, lifeOfYear(ln.year))}` }) : null,
+            h('p', { text: shishenTextOf(ln.shishen, lifeOfYear(ln.year)) || ln.shishenText }),
             ln.triggers.length ? h('ul', { class: 'reasons' }, ln.triggers.map((t) => h('li', { class: 'tone-bad', text: t.text }))) : null,
             ln.relations.length ? h('ul', { class: 'plain small' }, ln.relations.map((r) => h('li', { text: r.text }))) : null,
             shaLine(L.years.find((x) => x.year === ln.year)),
@@ -777,6 +782,8 @@ export function mountDestiny(root, ctx) {
       // 最順的月份：有「順」的月就講「順」的，沒有才退一級講「小順」；最多兩段，結論才放得下
       goodMonths: (M.some((m) => m.level === '順') ? M.filter((m) => m.level === '順') : M.filter((m) => m.level === '小順')).slice(0, 2).map((m) => `${m.start.m}/${m.start.d}～${m.end.m}/${m.end.d}`),
       birthYear: b.birthYear,
+      // 做法照今年的年紀講（孩子不寫「換跑道、談加薪」，長輩不寫「面試、提案」）
+      life: L.years[0].life,
     });
     // 老師怎麼看放最上面、講哪幾年衝哪幾年守；逐年的時間軸、接下來 12 個月、今年細節、太歲收進「看每一年、每個月的細節」
     // 加到行事曆、存到紀錄是對老師結論的動作：放老師卡底下，不用打開細節就按得到
@@ -792,7 +799,7 @@ export function mountDestiny(root, ctx) {
 
   // ── 紫微命盤
   async function drawZiwei(p, input, opts) {
-    const [{ buildZiwei, STAR_TEXT, flowMonthRange, flowYearRange }, { rotateZiwei, twinsInfo }, { palaceText, ZIWEI_STARS, palaceDomain, BRIGHTNESS_TEXT, mutagenIn }, { pairText, sanFang, mingPatterns }, { ziweiSummary }, F, { lifeAt }] = await Promise.all([import('../core/ziwei.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/ziwei-pattern.js'), import('../core/ziwei-summary.js'), import('../core/ziwei-flow.js'), import('../core/people-texts.js')]);
+    const [{ buildZiwei, STAR_TEXT, flowMonthRange, flowYearRange }, { rotateZiwei, twinsInfo }, { palaceText, ZIWEI_STARS, palaceDomain, BRIGHTNESS_TEXT, mutagenIn }, { pairText, sanFang, mingPatterns }, { ziweiSummary }, F] = await Promise.all([import('../core/ziwei.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/ziwei-pattern.js'), import('../core/ziwei-summary.js'), import('../core/ziwei-flow.js')]);
     // 看孩子（未滿 18 歲）：宮管的事、生年四化、大限、流年、流月流日、老師卡講孩子會碰到的事；判斷不變（12/17）
     const life = lifeAt(input.date.y, opts.today.y);
     // 孩子的夫妻宮講的是長大以後的感情：今年、這個月走到這一宮時不叫孩子去看
@@ -1376,7 +1383,7 @@ export function mountDestiny(root, ctx) {
 
   // ── 生命靈數
   async function drawNumerology(p, input, opts) {
-    const [{ lifePath, grid, gridWithTalent, MEANINGS, MISSING_TEXT, MANY_TEXT }, { LIFEPATH_DETAIL }, { personalYearNumber, personalYearText }, { lifeAt }] = await Promise.all([import('../core/numerology.js'), import('../core/reading-texts.js'), import('../core/reading.js'), import('../core/people-texts.js')]);
+    const [{ lifePath, grid, gridWithTalent, MEANINGS, MISSING_TEXT, MANY_TEXT }, { LIFEPATH_DETAIL }, { personalYearNumber, personalYearText }] = await Promise.all([import('../core/numerology.js'), import('../core/reading-texts.js'), import('../core/reading.js')]);
     const lp = lifePath(input.date);
     const g = grid(input.date);
     const alt = gridWithTalent(input.date);

@@ -17,9 +17,8 @@
 import { TAGS } from './reading-texts.js';
 import { verdictOf, TAG_CHECKS } from './trait-check.js';
 import { RIASEC, RIASEC_ORDER } from './quiz.js';
-import { yearAge, spanAge } from './age.js';
+import { yearAge, spanAge, lifeAt } from './age.js';
 import { pickTop } from './master-pick.js';
-import { lifeAt } from './people-texts.js';
 import { TRAIT_TEXT, TENSIONS, RIASEC_TAG, YEAR_VERDICT, THEME_FIX, THEME_USE, YOUNG_SYN, OLD_SYN } from './synthesis-texts.js';
 
 const TAG_ORDER = Object.keys(TAGS);

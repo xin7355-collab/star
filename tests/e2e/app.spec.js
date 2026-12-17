@@ -1724,6 +1724,90 @@ test('看孩子第七輪（12/17）：家人關係裡大人和孩子之間講大
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('看孩子第八輪（12/17）：人生時間軸、接下來 12 個月、八字流年細節、流年老師卡、今日的今年要注意照每一年的年紀講——6 歲的小寶講學習和相處、不叫他開車，81 歲的阿嬤講生活和家人；上班年紀照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-17T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-17T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：小寶（2020/5/5，6 歲）、小豆（2023/8/22，3 歲）、阿嬤（1945/2/2，81 歲）。
+  // 改以前：小寶的時間軸每年寫「工作：適合學新技術…」「感情：…」，意外與出門安全「開車、騎車放慢」，
+  // 流年老師卡「換跑道、談加薪、進修，排在今年」；阿嬤寫「工作：業務、接案、兼職機會多」「多關心家中長輩」；
+  // 今日的今年要注意對三歲的小豆寫「感情與伴侶」
+  const BAO = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  const DOU = { id: 'p-99999999999999cc', name: '小豆', gender: '男', relation: 'child', createdAt: at, raw: raw(2023, 8, 22, '01:00') };
+  const GRAN = { id: 'p-99999999999999bb', name: '阿嬤', gender: '女', relation: 'elder', createdAt: at, raw: raw(1945, 2, 2, '07:00') };
+  await seed(page, [ME, BAO, DOU, GRAN]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  // 今日：今年要注意的領域照今年的年紀叫名字（三歲的小豆是「心情」，不是「感情與伴侶」），依據照算
+  await who.selectOption(DOU.id);
+  await openFold(page, 'today');
+  const todayCard = page.locator('#view-today section.card', { has: page.getByRole('heading', { name: '今天要注意' }) });
+  await expect(todayCard.locator('ul.reasons > li', { hasText: '今年（丙午年）' })).toHaveText('今年（丙午年）破太歲，最要注意意外與出門安全，其次是身體健康、心情（依據：流年逢災煞、天剋地沖（日支）、沖日支等）。');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  await who.selectOption(BAO.id);
+  await tool.selectOption('liunian');
+  // 流年老師卡（textContent 連收起來的完整解讀一起比；斷語前面有等級徽章）：判斷照算（沖太歲、要用心），做法是六歲孩子的事
+  const master = dv.locator('section.card.master').first();
+  await expect(master.locator('.master-verdict')).toContainText('2026（6 歲）丙午年沖太歲，是小寶要用心的一年：提早準備、穩住不冒進，就能平安過。');
+  await expect(master).toContainText('作息顧好、注意安全，搬家、轉學這類大事先緩一緩。');
+  await expect(master).toContainText('比賽、考試、才藝發表，排在這段。');
+  await expect(master).not.toContainText(/換跑道|談加薪|進修|面試|簽約|提案|看房|買房|結婚|換工作/);
+  await openFold(page, 'liunian');
+  const life = dv.locator('section.card.feature', { hasText: '小寶的人生時間軸' });
+  await expect(life.locator('p.muted.small', { hasText: '點年份看' })).toHaveText('點年份看那一年可能遇到的事（學習、相處）和建議。');
+  const y2026 = life.locator('details.ly').first();
+  await y2026.locator(':scope > summary').click();
+  await expect(y2026.locator('.ly-advice')).toHaveText('最要小心：家人多陪伴、多照應，注意安全和健康。');
+  await expect(y2026.locator('ul.reasons > li', { hasText: '學習：' })).toContainText('學習：適合學新東西、鑽研有興趣的題目；想法多，成績不一定馬上看得到。');
+  await expect(y2026.locator('ul.reasons > li', { hasText: '相處：' })).toContainText('相處：想獨處、話變少，家人多陪伴、多聊天。');
+  await expect(y2026.locator('.ly-focus li').first()).toContainText('意外與出門安全：上下學、過馬路、騎腳踏車多留意，大人多陪同；運動、爬高、玩耍多留意。');
+  await expect(y2026.locator('.ly-focus .focus-note')).toContainText('提醒上下學、過馬路留意是現代生活的套用');
+  // 十年都是孩子：沒有工作、財務、感情三行，不叫他開車
+  await expect(life).not.toContainText(/工作：|財務：|感情：|開車|談加薪|換跑道|伴侶|家中長輩/);
+  // 接下來 12 個月：孩子的流月、水星逆行講孩子的事；說明不叫孩子避開簽約
+  const months = dv.locator('#life-months');
+  await expect(months.locator('ol.months > li').first()).toContainText('食神月：才藝、玩樂與表達');
+  await expect(months).toContainText('作業和要帶的東西多檢查');
+  await expect(months.locator('p.hint')).toContainText('出遠門、搬家這類安排可以避開或多準備');
+  await expect(months).not.toContainText(/合約|簽約|伴侶|感情/);
+  // 八字流年細節（近 5 年）：十神那一句、各柱管的事、干支喜忌那一句是孩子的
+  const ln = dv.locator('#life-liunian');
+  await expect(ln.locator('ol.liunian > li').first()).toContainText('想像力豐富、愛鑽研，適合學新東西；留意想太多或孤單感。');
+  await expect(ln.locator('ol.liunian > li').first()).toContainText('家庭長輩與大環境方面變動與拉扯');
+  await expect(ln.locator('ol.liunian > li').first()).toContainText('天干、地支都是忌神：壓力大的一段，作息顧好、注意安全，家人多陪伴。');
+  // 只看各年的內容：卡片底下的名詞白話是名詞本身的定義（劫財「代表競爭者、合夥人」），不是對孩子的建議
+  await expect(ln.locator('ol.liunian')).not.toContainText(/工作|伴侶|投資|合夥/);
+  // 阿嬤（81 歲）：生活、財務、家人；天剋地沖叫她和家人商量；老師卡講長輩做得到的事
+  await who.selectOption(GRAN.id);
+  await expect(master.locator('.master-verdict')).toContainText('2026（81 歲）丙午年是阿嬤要用心的一年：提早準備、穩住不冒進，就能平安過。');
+  await expect(master).toContainText('出遊、聚會、辦重要的事，排在這段。');
+  await expect(master).not.toContainText(/換跑道|談加薪|面試|提案|換工作/);
+  await openFold(page, 'liunian');
+  const glife = dv.locator('section.card.feature', { hasText: '阿嬤的人生時間軸' });
+  await expect(glife.locator('p.muted.small', { hasText: '點年份看' })).toHaveText('點年份看那一年可能遇到的事（生活、財務、家人）和建議。');
+  const g2026 = glife.locator('details.ly').first();
+  await g2026.locator(':scope > summary').click();
+  await expect(g2026.locator('.ly-advice')).toHaveText('要注意：變動或壓力比較多，重大決定和家人商量，健康與積蓄留點緩衝。');
+  await expect(g2026.locator('ul.reasons > li', { hasText: '生活：' })).toContainText('生活：朋友、聚會、活動多，人脈活絡。');
+  await expect(g2026.locator('ul.reasons > li', { hasText: '家人：' })).toContainText('家人：社交活躍，和家人、朋友來往熱絡。');
+  await expect(glife.locator('details.ly').nth(4)).toContainText('子女晚輩與規劃方面變動大，重大決定和家人商量。');
+  await expect(glife).not.toContainText(/工作：|感情：|業務|接案|談加薪|換跑道|家中長輩/);
+  // 看自己（36 歲）照原本的說法
+  await who.selectOption(ME.id);
+  await openFold(page, 'liunian');
+  const mlife = dv.locator('section.card.feature', { hasText: '的人生時間軸' });
+  await expect(mlife.locator('p.muted.small', { hasText: '點年份看' })).toHaveText('點年份看那一年可能遇到的事（工作、財務、感情）和建議。');
+  await expect(mlife.locator('details.ly').first()).toContainText('工作：');
+  await expect(dv.locator('#life-months p.hint')).toContainText('重要的決定和簽約可以避開或多準備');
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒填時間時晚上 11 點會換一類有註明；適量就好不貼在人身上；不存名單、不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
   const requests = [];

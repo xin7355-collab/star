@@ -12,7 +12,7 @@ import { mingPatterns, sanFang } from '../js/core/ziwei-pattern.js';
 import { ziweiMaster, decadeClosing } from '../js/core/master-texts.js';
 import { flowReading } from '../js/core/ziwei-flow.js';
 import { PALACE_TEXT, PALACE_DOMAIN, DECADE_FOCUS, palaceDomain, palaceText, decadeFocus } from '../js/core/reading-texts.js';
-import { lifeAt } from '../js/core/people-texts.js';
+import { lifeAt } from '../js/core/age.js';
 import { buildCareer } from '../js/core/career.js';
 import { voiceProblems } from '../scripts/copy-rules.mjs';
 import { lintMaster } from './helpers/copy-lint.js';

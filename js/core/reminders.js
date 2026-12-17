@@ -2,7 +2,8 @@
 // 內容只寫提醒和原因，不寫生日；別人的提醒在標題加名字，方便在行事曆裡分辨。純函式，可在 Node 測試。
 
 import { buildLifeline, monthsAhead, WARN_TAGS } from './lifeline.js';
-import { LEVEL_TEXT, SHISHEN_YEAR } from './lifeline-texts.js';
+import { levelText, yearOf, MONTH_NOTE } from './lifeline-texts.js';
+import { lifeAt } from './age.js';
 import { retrogradePeriods, eclipsesBetween, monthChangesBetween } from './timing.js';
 import { mayaKin, nextKinDate } from './maya-kin.js';
 import { addDays, isoDate } from './date.js';
@@ -43,6 +44,9 @@ export function reminderEvents({ bazi = null, natal = null, birth, today, gender
     if (isoDate(date) < todayIso) return;
     out.push({ id: `${personId}-${kind}-${isoDate(date)}`, kind, date, ...ev, title: youTo(ev.title, W), desc: youTo(ev.desc, W) });
   };
+  // 提醒的做法照那一年的年紀講（孩子不寫「談加薪、簽約」，lifeline-texts.js）；年份以立春換年，和人生時間軸同一年
+  const lifeOf = (year) => lifeAt(birth ? birth.y : null, year);
+  const lifeOn = (d) => lifeOf(isoDate(d) < isoDate(lichunOf(d.y)) ? d.y - 1 : d.y);
 
   if (want.has('months') && bazi) {
     for (const m of months || monthsAhead({ bazi, today })) {
@@ -55,7 +59,8 @@ export function reminderEvents({ bazi = null, natal = null, birth, today, gender
   if (want.has('mercury')) {
     for (const p of retrogradePeriods('Mercury', today, 370)) {
       const start = isoDate(p.start) < todayIso ? today : p.start;
-      add('mercury', start, { end: p.end, title: '水星逆行', desc: `${md(p.start)}～${md(p.end)}：溝通、合約、交通、3C 容易出包，重要文件多檢查、簽約多看一次。`, alarm: 'dayBefore' });
+      const what = lifeOn(p.start) === 'young' ? MONTH_NOTE.young.水逆 : '溝通、合約、交通、3C 容易出包，重要文件多檢查、簽約多看一次。';
+      add('mercury', start, { end: p.end, title: '水星逆行', desc: `${md(p.start)}～${md(p.end)}：${what}`, alarm: 'dayBefore' });
     }
   }
   if (want.has('eclipse')) {
@@ -78,7 +83,7 @@ export function reminderEvents({ bazi = null, natal = null, birth, today, gender
     for (const y of L.years) {
       if (y.level !== '注意' && y.level !== '小心') continue;
       const why = WARN_TAGS.filter((t) => y.tags.includes(t)).slice(0, 3).join('、') || y.tags[0] || '';
-      add('years', lichunOf(y.year), { title: `${y.year} 年${y.level}${who}${why ? `：${why}` : ''}`, desc: `${LEVEL_TEXT[y.level]}細節在「人生時間軸」的 ${y.year} 年。`, alarm: 'morning' });
+      add('years', lichunOf(y.year), { title: `${y.year} 年${y.level}${who}${why ? `：${why}` : ''}`, desc: `${levelText(y.level, lifeOf(y.year))}細節在「人生時間軸」的 ${y.year} 年。`, alarm: 'morning' });
     }
     // 交大運：出生日加上起運的年月日是第一步，之後每 10 年一步（和萬年曆函式庫的起運年核對過）
     if (bazi.yun && bazi.yun.start) {
@@ -87,7 +92,7 @@ export function reminderEvents({ bazi = null, natal = null, birth, today, gender
         const t = new Date(Date.UTC(birth.y + s.years + i * 10, birth.m - 1 + s.months, birth.d + s.days));
         const date = { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() };
         if (date.y > today.y + 10) return;
-        add('years', date, { title: `交大運${who}：${d.ganzhi}（${d.shishen}）`, desc: `接下來十年的重心是「${SHISHEN_YEAR[d.shishen].core}」，生活重心會轉換。`, alarm: 'dayBefore' });
+        add('years', date, { title: `交大運${who}：${d.ganzhi}（${d.shishen}）`, desc: `接下來十年的重心是「${yearOf(d.shishen, lifeOf(d.startYear)).core}」，生活重心會轉換。`, alarm: 'dayBefore' });
       });
     }
   }

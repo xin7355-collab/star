@@ -12,7 +12,8 @@ import { addDays, isoDate } from './date.js';
 import { personalYearNumber, personalYearText } from './reading.js';
 import { yearKin } from './maya-kin.js';
 import { SEAL_TEXT } from './maya-texts.js';
-import { SHISHEN_YEAR, SPOUSE_NOTE, TAISUI_TEXT, RETURN_TEXT } from './lifeline-texts.js';
+import { yearOf, ASPECTS, spouseNoteOf, taisuiText, toneText, returnText, MONTH_NOTE } from './lifeline-texts.js';
+import { lifeAt, liunianWords } from './age.js';
 
 // 太歲、伏吟、天剋地沖、沖柱、合日支的分數與去重在 warnings.js（同一個沖只扣一次）
 const DAY_MS = 86400000;
@@ -84,17 +85,21 @@ export function buildLifeline({ bazi = null, natal = null, birth, today, gender 
   // 八字的一年從立春算：1 月到立春前，第一列是上一個立春年（以前用國曆年，這五週「今年」會是下一年的干支）
   const y0 = from ?? liChunYear(today);
   const list = Array.from({ length: years }, (_, i) => y0 + i);
-  const lns = bazi ? liunian(bazi, list) : [];
+  // 每一年照那一年的年紀講（lifeline-texts.js 開頭）：十五歲的人前三年講讀書、滿 18 歲那年起講工作。
+  // 流年沖剋的說明（哪一柱管什麼事）也跟著換，所以逐年排；沖哪一柱、喜忌照算，分數、等級、標籤不受影響
+  const lifes = list.map((year) => lifeAt(birth.y, year));
+  const lns = bazi ? list.map((year, i) => liunian(bazi, [year], liunianWords(lifes[i]))[0]) : [];
   const slow = natalSlow(natal);
   const out = list.map((year, i) => {
     const ln = lns[i] || null;
+    const life = lifes[i];
     let score = 0;
     const tags = [];
     const events = [];
     let warnings = [];
     const add = (system, tone, text) => events.push({ system, tone, text });
     if (ln) {
-      const sy = SHISHEN_YEAR[ln.shishen];
+      const sy = yearOf(ln.shishen, life);
       const toneSum = toneSumOf(ln);
       score += toneSum;
       tags.push(`${ln.shishen}年`);
@@ -107,12 +112,10 @@ export function buildLifeline({ bazi = null, natal = null, birth, today, gender 
         if (ln.tone.zhi === '忌') tags.push('地支是忌神');
       }
       add('八字', 'info', `${ln.ganzhi}年是你的「${ln.shishen}」年：${sy.theme}。`);
-      if (ln.tone) add('八字', toneSum > 0 ? 'good' : toneSum < 0 ? 'bad' : 'info', `喜忌：${ln.tone.text}`);
-      add('八字', 'info', `工作：${sy.work}`);
-      add('八字', 'info', `財務：${sy.money}`);
-      add('八字', 'info', `感情：${sy.love}`);
-      const sn = SPOUSE_NOTE[gender];
-      if (sn && sn.stars.includes(ln.shishen)) add('八字', 'info', sn.text);
+      if (ln.tone) add('八字', toneSum > 0 ? 'good' : toneSum < 0 ? 'bad' : 'info', `喜忌：${toneText(ln.tone, life)}`);
+      for (const [label, key] of ASPECTS[life]) add('八字', 'info', `${label}：${sy[key]}`);
+      const sn = spouseNoteOf(gender, ln.shishen, life);
+      if (sn) add('八字', 'info', sn);
       // 分數全部從結構化預警加總（去重後：同一個沖只扣一次）；標籤與說明照舊，行事曆提醒和「最需要注意」都用這些標籤
       warnings = yearWarnings(bazi, ln, { toneSum });
       for (const w of warnings) score += w.score;
@@ -122,7 +125,7 @@ export function buildLifeline({ bazi = null, natal = null, birth, today, gender 
       }
       for (const ts of ln.taisui) {
         tags.push(ts);
-        add('八字', 'bad', TAISUI_TEXT[ts]);
+        add('八字', 'bad', taisuiText(ts, life));
       }
       for (const w of warnings) {
         if (w.category !== 'branch') continue;
@@ -138,7 +141,7 @@ export function buildLifeline({ bazi = null, natal = null, birth, today, gender 
       const yun = bazi.yun ? bazi.yun.list.find((d) => d.startYear === year) : null;
       if (yun) {
         tags.push('交大運');
-        add('八字', 'info', `交大運：這一年起換成 ${yun.ganzhi}（${yun.shishen}）大運，接下來十年的重心是「${SHISHEN_YEAR[yun.shishen].core}」，生活重心會轉換。`);
+        add('八字', 'info', `交大運：這一年起換成 ${yun.ganzhi}（${yun.shishen}）大運，接下來十年的重心是「${yearOf(yun.shishen, life).core}」，生活重心會轉換。`);
       }
       add('八字', 'bad', `要注意：${sy.watch}`);
     }
@@ -147,17 +150,17 @@ export function buildLifeline({ bazi = null, natal = null, birth, today, gender 
       if (r.saturn) {
         score -= 1;
         tags.push('土星回歸');
-        add('占星', 'bad', RETURN_TEXT.saturn);
+        add('占星', 'bad', returnText('saturn', life));
       }
       if (r.jupiter) {
         score += 1;
         tags.push('木星回歸');
-        add('占星', 'good', RETURN_TEXT.jupiter);
+        add('占星', 'good', returnText('jupiter', life));
       }
       if (r.uranus) {
         score -= 0.5;
         tags.push('天王星對分');
-        add('占星', 'bad', RETURN_TEXT.uranus);
+        add('占星', 'bad', returnText('uranus', life));
       }
     }
     const py = personalYearNumber(birth, year);
@@ -170,7 +173,8 @@ export function buildLifeline({ bazi = null, natal = null, birth, today, gender 
     const level = levelOf(score);
     // focus：這一年的預警歸納成「要注意哪方面、怎麼做」（使用者要的明確說法），分數和等級不受影響；
     // taisui：碰到的太歲另外列，畫面上先講太歲再講領域（傳統上太歲是那一年的第一句話）
-    return { year, age: year - birth.y, ganzhi: ln ? ln.ganzhi : null, shishen: ln ? ln.shishen : null, score, level, tags, events, focus: focusAreas(warnings), taisui: taisuiOf(warnings), warnings: markCaution(warnings, level === '小心') };
+    // life：這一年用哪個年紀的講法，畫面上的等級說明、「其他傳統說法」跟著用
+    return { year, age: year - birth.y, life, ganzhi: ln ? ln.ganzhi : null, shishen: ln ? ln.shishen : null, score, level, tags, events, focus: focusAreas(warnings, 'year', life), taisui: taisuiOf(warnings), warnings: markCaution(warnings, level === '小心') };
   });
   const watch = out.filter((y) => y.level === '注意' || y.level === '小心').sort((a, b) => a.score - b.score || a.year - b.year).slice(0, 3);
   const good = out.filter((y) => y.level === '順' || y.level === '小順').sort((a, b) => b.score - a.score || a.year - b.year).slice(0, 3);
@@ -184,6 +188,7 @@ const md = (d) => `${d.m}/${d.d}`;
  * @returns {Array<{start,end,ganzhi,shishen,score,level,notes:Array<{tone,text}>}>}
  */
 export function monthsAhead({ bazi = null, today, months = 12 }) {
+  const birthYear = bazi ? bazi.birthYear : null;
   const span = months * 31 + 40;
   const changes = monthChangesBetween(addDays(today, -40), span + 40);
   const todayIso = isoDate(today);
@@ -199,24 +204,26 @@ export function monthsAhead({ bazi = null, today, months = 12 }) {
     let score = 0;
     let shishen = null;
     let warnings = [];
+    // 這個月所在的流年（以立春換年；寅月從立春那天開始），年紀照那一年算（和人生時間軸同一套）
+    const y = liChunYear(addDays(start, 1));
+    const life = lifeAt(birthYear, y);
     if (bazi) {
       shishen = shiShen(bazi.dayMaster.gan, gz[0]);
-      notes.push({ tone: 'info', text: `${shishen}月：${SHISHEN_YEAR[shishen].core}` });
+      notes.push({ tone: 'info', text: `${shishen}月：${yearOf(shishen, life).core}` });
       const tone = ganzhiTone(bazi, gz);
       if (tone) {
         const t = toneSumOf({ tone });
         score += t;
         if (t !== 0) notes.push({ tone: t > 0 ? 'good' : 'bad', text: t > 0 ? `干支對你是助力（干${tone.gan}・支${tone.zhi}）。` : `干支對你是壓力（干${tone.gan}・支${tone.zhi}）。` });
       }
-      // 這個月所在的流年（以立春換年；寅月從立春那天開始）和大運：流月沖流年、沖大運只提醒
-      const y = liChunYear(addDays(start, 1));
+      // 這個月所在的流年和大運：流月沖流年、沖大運只提醒
       const dayun = bazi.yun ? bazi.yun.list.find((d) => y >= d.startYear && y <= d.endYear) || null : null;
       warnings = monthWarnings(bazi, { ganzhi: gz, start }, { yearGz: yearGanZhi(y), dayun });
       for (const w of warnings) score += w.score;
       const has = (pillar, type) => warnings.some((w) => w.pillar === pillar && w.trigger.type === type);
       // 會影響等級的原因照舊寫進說明（文字不變，行事曆提醒也用這幾句）
-      if (has('日柱', '六沖')) notes.push({ tone: 'bad', text: '沖日支：自己與伴侶方面的事有變動，情緒容易起伏，重要的事先溝通。' });
-      else if (has('日柱', '六合')) notes.push({ tone: 'good', text: '合日支：人緣、感情、合作比較順。' });
+      if (has('日柱', '六沖')) notes.push({ tone: 'bad', text: MONTH_NOTE[life].沖日支 });
+      else if (has('日柱', '六合')) notes.push({ tone: 'good', text: MONTH_NOTE[life].合日支 });
       if (has('生肖', '六沖')) notes.push({ tone: 'bad', text: '沖生肖：家庭、長輩、居住方面容易有變化。' });
     }
     const sIso = isoDate(start);
@@ -224,7 +231,7 @@ export function monthsAhead({ bazi = null, today, months = 12 }) {
     for (const p of mercury) {
       if (isoDate(p.start) <= eIso && isoDate(p.end) >= sIso) {
         score -= 0.5;
-        notes.push({ tone: 'bad', text: `水星逆行 ${md(p.start)}～${md(p.end)}：溝通、合約、交通、3C 容易出包，重要文件多檢查。` });
+        notes.push({ tone: 'bad', text: `水星逆行 ${md(p.start)}～${md(p.end)}：${MONTH_NOTE[life].水逆}` });
       }
     }
     for (const e of eclipses) {
@@ -233,7 +240,7 @@ export function monthsAhead({ bazi = null, today, months = 12 }) {
     }
     score = Math.round(score * 10) / 10;
     const level = levelOf(score);
-    out.push({ start, end, ganzhi: gz, shishen, score, level, notes, warnings: markCaution(warnings, level === '小心') });
+    out.push({ start, end, ganzhi: gz, shishen, score, level, life, notes, warnings: markCaution(warnings, level === '小心') });
   }
   return out;
 }

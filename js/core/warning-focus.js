@@ -7,6 +7,7 @@
 // 受傷，沒有特指交通；屬鼠碰午年，傳統第一句講的是沖太歲。所以改名「意外與出門安全」、寫出處，碰到太歲先講太歲。
 
 import { PILLAR_THEME } from './warning-texts.js';
+import { lifeAt } from './age.js';
 
 /**
  * 「今年要注意」的生活領域（代號和交叉分析的主題相同；整體狀態、學業沒有預警會對到，不列）。
@@ -28,6 +29,41 @@ export const FOCUS = {
   career: { label: '工作', advice: '工作上的變動和摩擦比較多，重要的事留文字紀錄；想換工作先找好下一份。' },
   change: { label: '生活變動', advice: '換工作、搬家這類大決定先評估、留退路，不要一次到位。' },
 };
+/**
+ * 孩子（未滿 18 歲）、長輩（六十歲以上）那一年的講法：哪些預警算進哪個領域照舊，只換名稱、做法、出處說明（沒寫的照大人版）。
+ * 2026-12-17 人生時間軸看六歲的小寶（虛構）寫「開車、騎車放慢」「感情與伴侶：和另一半有摩擦」「想換工作先找好下一份」；
+ * 八十一歲的阿嬤寫「多關心家中長輩」。日柱在孩子是自己的生活與心情、月柱是讀書與同學（age.js 的 YOUNG_LIUNIAN），
+ * 所以孩子的感情改「心情」、工作改「學業與同學」。
+ */
+export const FOCUS_LIFE = {
+  young: {
+    travel: {
+      advice: '上下學、過馬路、騎腳踏車多留意，大人多陪同；運動、爬高、玩耍多留意。',
+      note: '出處：災煞古書又名白虎煞，主突發的意外；羊刃是剛強衝動、容易和人起衝突或受傷。古書沒有特指交通，提醒上下學、過馬路留意是現代生活的套用。',
+    },
+    family: { advice: '家裡有變動（搬家、轉學）先說清楚，給時間適應；家人多陪伴、多照應。' },
+    money: { label: '零用錢', advice: '零用錢記帳、有計畫地花，不借錢給同學、不亂買。' },
+    love: { label: '心情', advice: '心情起伏比較大，累了先休息，有心事跟家人或老師說。' },
+    career: { label: '學業與同學', advice: '功課和同學相處容易有變動、摩擦，多關心學校的事，有狀況早點和老師溝通。' },
+    change: { advice: '搬家、轉學這類大事先說清楚，給時間適應，不要一次到位。' },
+  },
+  old: {
+    travel: {
+      advice: '出門、上下樓梯、洗澡防滑多留意；開車、騎車放慢，夜間少出門。',
+      note: '出處：災煞古書又名白虎煞，主突發的意外；羊刃是剛強衝動、容易和人起衝突或受傷。古書沒有特指交通，提醒出門、上下樓梯留意是現代生活的套用。',
+    },
+    health: { advice: '作息正常，走路、上下樓梯多留意；身體不舒服早點看醫生，定期檢查不要拖。' },
+    family: { advice: '家人多聯絡、多照應；搬家、裝修先評估好再動。' },
+    money: { advice: '大筆的錢不借人、不作保，留意詐騙，留一筆預備金。' },
+    love: { label: '伴侶與家人', advice: '和另一半、家人有摩擦先冷靜再談，重要的事當面講清楚。' },
+    career: { label: '手上的事', advice: '手上的事和朋友來往容易有變動、摩擦，重要的事留文字紀錄，不急著做大改變。' },
+    change: { advice: '搬家、大筆花費這類大決定先和家人商量、留退路，不要一次到位。' },
+  },
+};
+
+/** 某個領域照年紀的講法（label、advice、note）：孩子、長輩蓋在大人版上面 */
+export const focusWords = (topic, life = 'work') => ({ ...FOCUS[topic], ...((FOCUS_LIFE[life] && FOCUS_LIFE[life][topic]) || {}) });
+
 /** 安全的排前面：出事的代價最大、預防最便宜；其他照影響生活的範圍排 */
 export const FOCUS_ORDER = ['travel', 'health', 'family', 'money', 'love', 'career', 'change'];
 
@@ -67,16 +103,26 @@ const counts = (w) => (w.category === 'branch' ? w.trigger.type === '六沖' : t
 /**
  * 一段期間的預警歸納成要注意的生活領域：安全的排前面（出事的代價最大、預防最便宜），每一項附依據（預警的名稱）。
  * @param warnings yearWarnings／monthWarnings 的結果
+ * @param life 那一年的年紀（age.js 的 lifeAt）：哪些領域、依據不變，名稱和做法照年紀講
  * @returns {Array<{topic:string,label:string,advice:string,basis:string[]}>}
  */
-export function focusAreas(warnings, type = 'year') {
+export function focusAreas(warnings, type = 'year', life = 'work') {
   const basis = new Map();
   for (const t of FOCUS_ORDER) {
     const titles = [...new Set(warningsFor(warnings, t, type).map((w) => w.title))];
     if (titles.length) basis.set(t, titles);
   }
-  return FOCUS_ORDER.filter((t) => basis.has(t)).map((t) => ({ topic: t, label: FOCUS[t].label, advice: FOCUS[t].advice, basis: basis.get(t), note: FOCUS[t].note || null }));
+  return FOCUS_ORDER.filter((t) => basis.has(t)).map((t) => {
+    const f = focusWords(t, life);
+    return { topic: t, label: f.label, advice: f.advice, basis: basis.get(t), note: f.note || null };
+  });
 }
+
+/**
+ * 今日頁的「今年要注意」：照出生年算今年幾歲再歸納，和人生時間軸今年那一列同一套講法。
+ * 放這裡不放 today.js：今日頁是第一次打開就下載的檔，多 import 一個 age.js 會超過首次開啟預算。
+ */
+export const yearFocus = (warnings, birthYear, year) => focusAreas(warnings, 'year', lifeAt(birthYear, year));
 
 /**
  * 一段期間裡算進某個生活領域的預警（照原本的順序）。focusAreas 和人生專題的「健康」共用：

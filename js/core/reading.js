@@ -20,7 +20,8 @@ import { sanFang } from './ziwei-pattern.js';
 import { GEJU_TAGS, PALACE_THEME, PILLAR_THEME, SHISHEN_YEAR, PERSONAL_YEAR_SIGNAL } from './synthesis-texts.js';
 import { SEAL_TEXT, TONE_TEXT } from './maya-texts.js';
 import { roleOf } from './master-texts.js';
-import { ROLE_PEOPLE, CROWDED_PEOPLE, say, lifeAt } from './people-texts.js';
+import { ROLE_PEOPLE, CROWDED_PEOPLE, say } from './people-texts.js';
+import { lifeAt } from './age.js';
 import { CHENGGU_PLAIN, DAYMASTER, LIFEPATH_DETAIL, MAYA_KEYWORD_TEXT, MOON_SIGN_TEXT, SEAL_TAGS, SHISHEN_GROUPS, SIGN_DETAIL, TAGS, WUXING_HEALTH, ZIWEI_STARS, STAR_KEYWORDS, palaceDomain, RISING_TEXT, mutagenIn } from './reading-texts.js';
 
 const signName = (i) => SIGNS[i].name;
@@ -125,7 +126,7 @@ export const PERSONAL_YEAR = {
 };
 
 /**
- * 流年數的說法照那一年的年紀換（people-texts.js 的 lifeAt：未滿 18 歲、六十歲以上）：幾號、好壞不變，只換講法。
+ * 流年數的說法照那一年的年紀換（age.js 的 lifeAt：未滿 18 歲、六十歲以上）：幾號、好壞不變，只換講法。
  * 以前看六歲的小寶（虛構）寫「合作與耐心的一年：感情與夥伴關係是重點」、八十幾歲的人寫「也是升遷加薪的機會」（2026-12-16）。
  * 生命靈數工具、綜合解讀的原始資料、人生時間軸、交叉分析共用，同一個人同一年在各處講法一樣。
  */
