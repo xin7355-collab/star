@@ -1648,6 +1648,82 @@ test('看孩子第六輪（12/17）：名單上的「我」15 歲，大人卡片
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('看孩子第七輪（12/17）：家人關係裡大人和孩子之間講大人做得到的相處（孩子有主見、搬家轉學先說清楚、先退一步），今年家裡要注意孩子寫家人多陪伴；八字老師卡看 6 歲的小寶、81 歲的阿嬤講他們做得到的事；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-17T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-17T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：「我」王小明（壬水、屬馬）的三個孩子小寶（2020/5/5，6 歲，戊土、屬鼠）、小安（2011/9/9，15 歲，丁火）、
+  // 小豆（2023/8/22，3 歲，壬水），還有阿嬤（1945/2/2，81 歲）。
+  // 改以前家人關係寫「小寶的土剋你的水：小寶比較強勢、主導，你容易覺得被管」「小寶說話放軟、多問你的想法」
+  // 「生肖相沖：買房、換工作這類大事先商量」，三歲的小豆今年「自己與伴侶方面變動大，重大決定多想一步」；
+  // 八字老師卡叫六歲的小寶「接案、副業或爭取績效獎金」「出差、找工作優先往北方」，叫阿嬤「進修、考證照」
+  const BAO = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  const AN = { id: 'p-99999999999999aa', name: '小安', gender: '女', relation: 'child', createdAt: at, raw: raw(2011, 9, 9, '08:00') };
+  const DOU = { id: 'p-99999999999999cc', name: '小豆', gender: '男', relation: 'child', createdAt: at, raw: raw(2023, 8, 22, '01:00') };
+  const GRAN = { id: 'p-99999999999999bb', name: '阿嬤', gender: '女', relation: 'elder', createdAt: at, raw: raw(1945, 2, 2, '07:00') };
+  await seed(page, [ME, BAO, AN, DOU, GRAN]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  await tool.selectOption('family');
+  // 你和每位家人：互相影響（第一個清單）、怎麼相處更好（ol.plan）；「從你的命盤看子女」另外一段，不在這裡比
+  const pairOf = (name) => dv.locator('details.fam-pair').filter({ has: page.locator('.fam-who', { hasText: new RegExp(`^${name}（`) }) });
+  const notes = (d) => d.locator('ul.reasons').first().locator('li');
+  const ADULT_PAIR = /買房|換工作|伴侶|互相吸引|重大決定|多問.{1,3}的想法|有不同意見要早點說|主動分擔|不必無限付出|你容易覺得被管/;
+  const bao = pairOf('小寶');
+  await bao.locator('summary').click();
+  await expect(notes(bao).first()).toHaveText('小寶的土剋你的水：小寶很有主見，你容易拗不過小寶。');
+  await expect(bao.locator('ol.plan li', { hasText: '小寶有主見' })).toHaveText('小寶有主見：你把規矩和理由先講清楚，該堅持的溫和堅持，不要硬碰硬。');
+  await expect(bao.locator('ol.plan li', { hasText: '生肖相沖' })).toHaveText('生肖相沖：搬家、轉學這類大事，先跟小寶說清楚，不要突然宣布。');
+  const an = pairOf('小安');
+  await an.locator('summary').click();
+  await expect(notes(an).first()).toHaveText('你的水剋小安的火：你比較強勢、主導，小安容易覺得被管。');
+  await expect(an.locator('ol.plan li', { hasText: '說話放軟' })).toHaveText('你說話放軟、多聽小安說；小安鬧脾氣或不說話時，先問原因，不要只下命令。');
+  await expect(notes(an).filter({ hasText: '相合' })).toHaveText('日主壬、丁相合：彼此有默契、很投緣。');
+  const dou = pairOf('小豆');
+  await dou.locator('summary').click();
+  await expect(notes(dou).first()).toHaveText('你和小豆的日主都屬水：個性很像，脾氣一來容易互不相讓。');
+  await expect(dou.locator('ol.plan li', { hasText: '同一型的人' })).toHaveText('同一型的人：你先退一步，等小豆冷靜下來再講道理。');
+  for (const d of [bao, an, dou]) {
+    for (const t of [...await notes(d).allTextContents(), ...await d.locator('ol.plan li').allTextContents()]) expect(t).not.toMatch(ADULT_PAIR);
+  }
+  // 兩個孩子之間照兄弟姊妹的講法（誰比較強勢、有意見早點說）
+  const kids = dv.locator('details.fam-pair').filter({ has: page.locator('.fam-who', { hasText: /^小寶 ↔ 小豆$/ }) });
+  await expect(kids.locator('ul.reasons li').first()).toHaveText('小寶的土剋小豆的水：小寶比較強勢、主導，小豆容易覺得被管。');
+  // 今年家裡要注意：孩子寫家人多陪伴，不寫伴侶、重大決定；大人照原本的說法
+  const watch = dv.locator('section.card').filter({ has: page.getByRole('heading', { name: '2026 年家裡要注意' }) });
+  const watchOf = (name) => watch.locator('ul.reasons > li').filter({ has: page.locator('b', { hasText: new RegExp(`^${name}（`) }) });
+  await expect(watchOf('你')).toContainText('重大決定緩一緩，家人多互相照應');
+  await expect(watchOf('小寶')).toHaveText('小寶（6 歲）：今年沖太歲：家人多陪伴、多照應；民俗可以安太歲。');
+  await expect(watchOf('小豆')).toContainText('流年丙午和日柱壬子天剋地沖（反吟）：自己的生活與心情方面變動大，家人多陪伴、多照應。');
+  for (const name of ['小寶', '小安', '小豆']) await expect(watchOf(name)).not.toContainText(/伴侶|重大決定|子女/);
+  // 八字老師卡看小寶：怎麼補、化解、叮嚀都是六歲孩子做得到的事；判斷（喜用「水」）照算（textContent 連收起來的完整解讀一起比）
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  await who.selectOption(BAO.id);
+  await tool.selectOption('bazi');
+  const master = dv.locator('section.card.master').first();
+  await expect(master.locator('.master-verdict')).toContainText('最需要「水」');
+  await expect(master).toContainText('學了就做出東西：作品、比賽、幫家裡做事都是成果。從小學管零用錢：記帳，先存一半再花。');
+  await expect(master).toContainText('方位：書桌、床頭朝北方。');
+  await expect(master.locator('.master-close')).toHaveText('老師叮嚀2050–2069（30–49 歲）這 20 年走順運：現在先打底，不用急。');
+  await expect(master).not.toContainText(/接案|副業|績效|理財計畫|出差|找工作|辦公桌|進修|考證照/);
+  // 阿嬤（81 歲）：做法是長輩做得到的
+  await who.selectOption(GRAN.id);
+  await expect(master.locator('.master-verdict')).toContainText('最需要「金」');
+  await expect(master).toContainText('遇到不懂的事先問家人或信得過的人，不要自己硬撐。學一樣新東西：書法、樂器、用手機都好，腦筋越用越靈活。');
+  await expect(master).toContainText('方位：床頭、常坐的位子朝西方。');
+  await expect(master).not.toContainText(/接案|副業|績效|理財計畫|出差|找工作|辦公桌|進修|考證照|創業|換跑道/);
+  // 看自己（36 歲）照原本的說法
+  await who.selectOption(ME.id);
+  await expect(master).toContainText('把專長變成收入：接案、副業或爭取績效獎金。');
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒填時間時晚上 11 點會換一類有註明；適量就好不貼在人身上；不存名單、不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
   const requests = [];

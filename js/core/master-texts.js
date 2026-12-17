@@ -20,6 +20,7 @@ import { SHENGXIAO, ZHI } from './calendar.js';
 import { WEIGHTS } from './fortune-weights.js';
 import { RELATION } from './warning-texts.js';
 import { yearAge, yearsAge, spanAge, ageAt } from './age.js';
+import { pickTop } from './master-pick.js';
 
 /** 地支六合：民俗化解「沖」常用和自己六合的生肖 */
 export const LIUHE = { 子: '丑', 丑: '子', 寅: '亥', 亥: '寅', 卯: '戌', 戌: '卯', 辰: '酉', 酉: '辰', 巳: '申', 申: '巳', 午: '未', 未: '午' };
@@ -460,6 +461,29 @@ export const ROLE_NEED = {
   財: { what: '資源、金錢和實際成果', how: '把能力變現、務實累積', act: ['把專長變成收入：接案、副業或爭取績效獎金。', '訂好理財計畫，每月固定存、固定投資。'] },
   官殺: { what: '目標、規範和責任', how: '給自己明確的目標和制度，反而發揮得最好', act: ['替自己訂期限和目標，寫下來、找人監督。', '進制度清楚的組織，或爭取扛責任的位置。'] },
 };
+/**
+ * 「怎麼補」的走法（how）和兩件做得到的事（act）照年紀換：看六歲的孩子不寫「接案、副業、每月固定投資」
+ * 「進制度清楚的組織」，看八十一歲的阿嬤不寫「進修、考證照」「加入同業公會」（2026-12-17 用虛構的小寶、阿嬤重現）。
+ * 需要的是什麼（what，斷語用）不分年紀：講的是命盤缺什麼，不是叫人去做什麼。
+ * young＝未滿 18 歲、old＝六十歲以上（people-texts.js 的 lifeAt）；上班年紀照 ROLE_NEED
+ */
+const ROLE_NEED_LIFE = {
+  young: {
+    印: { how: '多學、多問，爸媽和老師是靠山', act: ['遇到不會的先問爸媽、老師，不要自己悶著。', '把書讀好、把一項才藝學紮實：學到的本事是你的護身符。'] },
+    比劫: { how: '和朋友一起做，不一個人硬撐', act: ['多交朋友，參加社團、球隊，和同學一起完成一件事。', '多運動、練體力：身體是你的本錢。'] },
+    食傷: { how: '把本事亮出來，靠作品說話', act: ['找一個展現才華的出口：畫畫、寫作、音樂、做手工都好。', '在學校多舉手發言、上台表演，讓人看見你的能力。'] },
+    財: { how: '學了就用、做出成果', act: ['學了就做出東西：作品、比賽、幫家裡做事都是成果。', '從小學管零用錢：記帳，先存一半再花。'] },
+    官殺: { how: '給自己明確的目標和規矩，反而發揮得最好', act: ['替自己訂讀書計畫和期限，寫下來、請家人幫忙盯。', '在學校爭取當幹部、負責一件事，練習扛責任。'] },
+  },
+  old: {
+    印: { how: '多請教、多學新東西，日子越過越順', act: ['遇到不懂的事先問家人或信得過的人，不要自己硬撐。', '學一樣新東西：書法、樂器、用手機都好，腦筋越用越靈活。'] },
+    比劫: { how: '多和朋友走動，不一個人悶著', act: ['多參加社區活動、老朋友的聚會，有伴一起做事。', '多運動、練體力：身體是你的本錢。'] },
+    食傷: { how: '把拿手的分享出去，日子就有滋味', act: ['把拿手的手藝、經驗教給晚輩，或寫下來、錄下來。', '參加社團、當志工，多說出自己的想法。'] },
+    財: { how: '把手邊的資源顧好、務實過日子', act: ['手邊的錢管好：大額支出先和家人商量，不借出、不作保。', '把累積的經驗用出來：幫忙家裡、當志工都是成果。'] },
+    官殺: { how: '給自己固定的作息和目標，反而過得最好', act: ['替自己排好每天的作息：運動、散步、休息都定時。', '在家裡、社區負責一件事，讓日子有重心。'] },
+  },
+};
+const needOf = (role, life) => ({ ...ROLE_NEED[role], ...((ROLE_NEED_LIFE[life] || {})[role] || {}) });
 /** 十神最多的偏偏是忌神時，太多會變成什麼負擔（接在「主」後面） */
 export const ROLE_TOO_MUCH = {
   印: '想太多、依賴別人、光學不做', 比劫: '朋友借錢、合夥糾紛、和人硬碰硬', 食傷: '話太多、太衝、得罪人',
@@ -482,6 +506,12 @@ const ROLE_TOO_MUCH_FIX = {
   財: '投資不貪多、只用閒錢；賺錢也要留休息的時間。',
   官殺: '把壓力拆小、學會說不，給自己固定的休息時間。',
 };
+// 孩子不講借錢作保、合夥、投資；六十歲以上不講「賺錢也要留休息的時間」。印、食傷、官殺的做法不分年紀
+const ROLE_TOO_MUCH_FIX_LIFE = {
+  young: { 比劫: '東西借人先講好怎麼還；朋友起鬨時先停一下再決定。', 財: '一次專心做好一件事；零用錢先存再花。' },
+  old: { 財: '大額的錢不借出、不碰沒把握的投資；花大錢前和家人商量。' },
+};
+const tooMuchFix = (role, life) => ((ROLE_TOO_MUCH_FIX_LIFE[life] || {})[role]) || ROLE_TOO_MUCH_FIX[role];
 /** 每一類十神是什麼（白話，放在括號裡；以日主為主詞，看家人的盤時才不會寫成「你剋的」） */
 const ROLE_GLOSS = {
   印: '生日主的五行，代表貴人、學習',
@@ -493,6 +523,9 @@ const ROLE_GLOSS = {
 // 十神最多的正好是喜用時「當成武器」的東西：和斷語的「最需要什麼」（ROLE_NEED.what）用不同的字，
 // 斷語講需要什麼、這一點講手上已經有什麼（2026-12-15：印「長輩的支持」、食傷「才華和作品」兩邊同一串字）
 const ROLE_ASSET = { 印: '學歷、證照和前輩的提攜', 比劫: '朋友和夥伴', 食傷: '一技之長和表達力', 財: '理財和務實的眼光', 官殺: '紀律和責任感' };
+// 孩子還沒有學歷、證照，講讀書的底子，朋友講同學（「夥伴」是工作上的）；六十歲以上講累積的經驗（其餘不分年紀）
+const ROLE_ASSET_LIFE = { young: { 印: '讀書的底子和長輩的提攜', 比劫: '朋友和同學', 財: '務實的眼光' }, old: { 印: '累積的經驗和身邊的貴人' } };
+const assetOf = (role, life) => ((ROLE_ASSET_LIFE[life] || {})[role]) || ROLE_ASSET[role];
 /** 十神最多的那一種，結論用白話講（十神名稱留在為什麼）：是助力時講好在哪，是負擔時講防什麼 */
 const DOM_PLAIN = {
   印: { good: '貴人、長輩緣好，正好是助力', bad: '想得多、做得少，反成負擔' },
@@ -501,6 +534,12 @@ const DOM_PLAIN = {
   財: { good: '賺錢的眼光好，正好是助力', bad: '錢的事太多，反而守不住' },
   官殺: { good: '責任心強，正好是助力', bad: '壓力太重，防累垮' },
 };
+// 孩子：比劫、財講的是同學之間、想要的東西，不講錢被分走、賺錢的眼光（是助力還是負擔照算）
+const DOM_PLAIN_YOUNG = {
+  比劫: { good: '朋友、同學多，正好是助力', bad: '身邊競爭多，容易被拿來比較' },
+  財: { good: '做事務實、看得到成果，正好是助力', bad: '想要的東西太多，心思容易分散' },
+};
+const domPlain = (role, life) => (life === 'young' && DOM_PLAIN_YOUNG[role]) || DOM_PLAIN[role];
 // 2026-12-13 口吻範本（teacher-voice.md「口吻範本」）：同一個特質講好聽、講難聽兩面，缺點就不刺耳。
 // 身強主有主見、身弱主隨和要人幫，是強弱本來的斷法（以前寫「防固執」「要有人支援」），只是換成兩面講；中和沒有偏，不硬湊缺點
 const STRENGTH = {
@@ -508,6 +547,12 @@ const STRENGTH = {
   身弱: { claim: '能量偏弱，要有人支援', so: '講好聽是隨和、會配合，講難聽是容易被人牽著走：先顧好體力和專業、找可靠的夥伴，不要一個人硬撐。' },
   中和: { claim: '能量不強不弱', so: '彈性大：順著最需要的五行走，事半功倍。' },
 };
+// 身弱的做法「顧好體力和專業、找可靠的夥伴」：孩子講功課和朋友，六十歲以上講家人朋友（兩面講的前半句不變）
+const WEAK_SO_LIFE = {
+  young: '講好聽是隨和、會配合，講難聽是容易被人牽著走：先顧好體力和功課、找可靠的朋友，不要一個人硬撐。',
+  old: '講好聽是隨和、會配合，講難聽是容易被人牽著走：先顧好體力，有事找可靠的家人朋友商量，不要一個人硬撐。',
+};
+const strengthSo = (st, strength, life) => (strength === '身弱' && WEAK_SO_LIFE[life]) || st.so;
 /**
  * 十天干的象，接著講「所以適合站哪個位置」（口吻範本：比喻之後講位置，比只講個性好記）。
  * 和 reading-texts.js 的 DAYMASTER 同一組比喻（甲大樹、乙藤蔓…），喜用、強弱、格局照原本的計算；
@@ -525,6 +570,12 @@ export const DM_ROLE = {
   壬: '大江要流動，適合變化多、格局大的舞台',
   癸: '雨露滋養萬物，適合在背後支援、出主意',
 };
+// 孩子還沒有「專業」、也不「經營」：比喻照用，位置講孩子做得到的；六十歲以上講把拿手的事做深（其餘不分年紀）
+const DM_ROLE_LIFE = {
+  young: { 丁: '燭光照近不照遠，把一樣本事學精就會發光', 己: '田園要用心耕，適合照顧人，把事情慢慢養大' },
+  old: { 丁: '燭光照近不照遠，把拿手的事做深就會發光' },
+};
+const dmRole = (gan, life) => ((DM_ROLE_LIFE[life] || {})[gan]) || DM_ROLE[gan];
 /** 斷語開頭的總評：只用格局成不成（geju.js 算好的）下評語，平常格不評，不是每個人都說好命 */
 const OPENING = { 成格: '底子不錯', 敗中有救: '底子不錯', 成中帶忌: '大方向不錯', 破格: '要靠後天補' };
 /** 斷語裡的強弱（身強、身弱是術語，講成能量足不足；完整的講法在第 1 點的為什麼） */
@@ -542,6 +593,28 @@ const YUN_DO = {
   bad: '守成、學習、存錢：這十年打的底，是下一步大運的本錢。',
   mixed: '順的時段要把握，難的時段多存糧、多準備。',
   neutral: '照計畫穩穩走，把本事練好。',
+};
+// 這十年怎麼走，照年紀換做法（順、逆、參半照算）：孩子不講創業、置產、存錢，六十歲以上不講換跑道、下一步大運的本錢
+const YUN_DO_LIFE = {
+  young: {
+    good: '想學的、想試的趁這十年多做，底子越紮實越好。',
+    bad: '顧好身體、把書讀紮實：這十年打的底，是下一步大運的本錢。',
+    mixed: '順的時段多學多試，難的時段放慢腳步、多準備。',
+  },
+  old: {
+    good: '想做的事趁這十年去做：旅行、學新東西、和老朋友多聚。',
+    bad: '顧好身體、守住積蓄：這十年穩穩過就好。',
+    mixed: '順的時段多走動、多學，難的時段放慢腳步、顧好身體。',
+    neutral: '照自己的步調過，把身體和興趣顧好。',
+  },
+};
+const yunDo = (w, life) => ((YUN_DO_LIFE[life] || {})[w]) || YUN_DO[w];
+// 五年內換運的那一句（接在換運年份後面）：孩子不講「存糧」，六十歲以上不講「就能衝」。
+// 存字串不存函式：用 obj[key](…) 呼叫會被程式碼掃描當成動態方法呼叫（WARNING 有上限）
+const YUN_CHANGE_LIFE = {
+  young: { bad: '前先把底子打好。', good: '起就能衝，現在先準備。' },
+  old: { bad: '前先把身體和積蓄顧好。', good: '起更順，想做的事先準備。' },
+  work: { bad: '前先存糧、打底。', good: '起就能衝，現在先準備。' },
 };
 /** 干支喜忌 → 好壞（同 reading.js）：有喜有忌是好壞參半，喜加平算順、忌加平算逆 */
 function gzWord(t) {
@@ -565,29 +638,76 @@ const mergeSpans = (list) => list.reduce((out, d) => {
  * spans 第一段是現在這段；label(sp)＝「2028–2037（38–47 歲）這 10 年」／「虛歲 44–53 歲這 10 年」，startOf(sp)＝那段開始的年歲；
  * young：還年輕才講「先打底」（六十幾歲的人聽到「先打底」不對）。
  * 現在就在壓力段時講「哪一年起鬆」，不講遠在後面的好段：人在低潮時最想知道的是什麼時候過去
+ * told（八字才有，見 yunClosing）：said、endOf 是「大運那一點已經講過的轉運年」，flat 是大運起伏不大時的那一句
  */
-function luckClosing(spans, label, startOf, young) {
+function luckClosing(spans, label, startOf, young, told = {}) {
   if (!spans.length) return '';
+  const { said = null, endOf = null, flat = FLAT.work } = told;
   const [cur, after] = spans;
   if (cur.w === 'good') return `${label(cur)}走順運：想做的大事趁現在做，拼一下就有成果。`;
   if (cur.w === 'bad') {
     return after
-      ? `${label(cur)}壓力多一點：守住就是贏，${startOf(after)}起${after.w === 'good' ? '轉順' : '就鬆一口氣'}。`
+      ? `${label(cur)}壓力多一點：守住就是贏，${turnAfter(after, startOf, endOf, said)}。`
       : `${label(cur)}壓力多一點：顧好身體和存款，守住就是贏。`;
   }
   const good = spans.find((sp) => sp.w === 'good');
-  if (good) return `${label(good)}走順運：現在${young ? '先打底' : '穩穩走'}，不用急。`;
+  if (good) return `${goodHead(good, label, endOf, said)}：現在${young ? '先打底' : '穩穩走'}，不用急。`;
   const bad = spans.find((sp) => sp.w === 'bad');
-  if (bad) return `${label(bad)}壓力多一點：趁現在多存糧，到時守住就是贏。`;
-  return '大運起伏不大：不靠衝刺靠累積，把一兩個強項做深，到老都穩。';
+  if (bad) return `${badHead(bad, label, endOf, said)}：趁現在多存糧，到時守住就是贏。`;
+  return flat;
+}
+// 大運那一點（三行結論看得到）已經講了「2027 年（51 歲）轉為順風運」，叮嚀又講「2027 年（51 歲）起轉順」＝同一件事連看兩遍
+// （2026-12-17 掃 1536 張盤，約 4% 踩到，各年紀都有）。那一年不再講，改講那段運走到哪一年（新的話）；
+// 段落只有那一年（實際上大運一步十年，不會發生）就只講做法
+const toldSpan = (sp, said) => said !== null && sp.from === said;
+const goodHead = (sp, label, endOf, said) => (!toldSpan(sp, said) ? `${label(sp)}走順運` : endOf && sp.to > said ? `接下來的順運走到 ${endOf(sp)}` : '轉運以後就順');
+const badHead = (sp, label, endOf, said) => (!toldSpan(sp, said) ? `${label(sp)}壓力多一點` : endOf && sp.to > said ? `接下來的壓力到 ${endOf(sp)}為止` : '轉運那一年壓力多一點');
+function turnAfter(after, startOf, endOf, said) {
+  if (!toldSpan(after, said)) return `${startOf(after)}起${after.w === 'good' ? '轉順' : '就鬆一口氣'}`;
+  if (after.w === 'good' && endOf && after.to > said) return `後面順到 ${endOf(after)}`;
+  return after.w === 'good' ? '撐過去就轉順' : '撐過去就鬆一口氣';
+}
+// 大運起伏不大的那一句：格局那一點已經叫人「先把一兩個強項做深」時不再講一次（deep，也是 12/17 掃盤抓到的重講）；
+// 長輩不講「把強項做深、到老都穩」（八十幾歲的人聽了不對）
+const FLAT = {
+  work: '大運起伏不大：不靠衝刺靠累積，把一兩個強項做深，到老都穩。',
+  workDeep: '大運起伏不大：不靠衝刺靠累積，到老都穩。',
+  young: '大運起伏不大：不靠衝刺靠累積，把一兩個強項做深。',
+  youngDeep: '大運起伏不大：不靠衝刺靠累積，一步一步來。',
+  old: '大運起伏不大：身體顧好，日子就過得安穩。',
+};
+
+/**
+ * 孩子（未滿 18 歲）的八字叮嚀：好壞的段落照算，做法不講「大事趁現在做」「顧好存款」「多存糧」（和紫微的 TURN_YOUNG 同一套口吻）。
+ * 還沒起運時第一段大運在將來（2026 年看六歲的小寶，第一步大運 2030 年才開始），不能講成「趁現在做」：從後面的段落找。
+ * 字數：段落最長「2026–2042（14–30 歲）這 17 年」24 字、轉運年「2043 年（31 歲）」12 字，做法超過 10 字整句就超過 60 字
+ */
+function kidClosing(spans, label, startOf, year, told = {}) {
+  const { said = null, endOf = null, flat = FLAT.young } = told;
+  const [cur, after] = spans;
+  const started = cur.from <= year;
+  if (started && cur.w === 'good') return `${label(cur)}走順運：多試、多學，興趣就是本錢。`;
+  if (started && cur.w === 'bad') {
+    return after
+      ? `${label(cur)}壓力多一點：顧好身體和功課，${turnAfter(after, startOf, endOf, said)}。`
+      : `${label(cur)}壓力多一點：顧好身體和作息，一步一步來。`;
+  }
+  // 現在平平，或還沒起運（第一步大運在將來，有好壞就講最近的這一段）：講後面的好段或壓力段要怎麼準備
+  const next = !started && (cur.w === 'good' || cur.w === 'bad') ? cur : spans.find((sp) => sp.w === 'good') || spans.find((sp) => sp.w === 'bad');
+  if (!next) return flat;
+  return next.w === 'good'
+    ? `${goodHead(next, label, endOf, said)}：現在先打底，不用急。`
+    : `${badHead(next, label, endOf, said)}：現在把身體和讀書的底子打好，到時穩得住。`;
 }
 
 /**
  * 老師叮嚀（八字）：現在起的大運接成段，年份帶實歲（spanAge），和斷語、時間軸同一種歲數。
  * list：[{startYear, endYear, w}]（w＝gzWord），照時間排。
- * 現在這段一定講；後面的只看 75 歲以前開始的（沒有出生年就只看 40 年內）：「88–97 歲走順運，現在先打底」對人沒有用
+ * 現在這段一定講；後面的只看 75 歲以前開始的（沒有出生年就只看 40 年內）：「88–97 歲走順運，現在先打底」對人沒有用。
+ * life：young 用孩子的做法（kidClosing）；old 現在走順運時不講「大事趁現在做，拼一下」（六十四歲的人聽了不對），講把身體顧好。
+ * said：大運那一點已經講了這一年轉運（五年內換運），叮嚀不再講那一年；deep：格局那一點已經叫人「先把一兩個強項做深」
  */
-export function yunClosing(list, year, birthYear) {
+export function yunClosing(list, year, birthYear, life = 'work', { said = null, deep = false } = {}) {
   const spans = mergeSpans((list || []).filter((d) => d.endYear >= year).map((d) => ({ w: d.w, from: Math.max(d.startYear, year), to: d.endYear })))
     .filter((sp, k) => { if (k === 0) return true; const a = ageAt(sp.from, birthYear); return a === null ? sp.from - year <= 40 : a <= 75; });
   const now = ageAt(year, birthYear);
@@ -598,7 +718,14 @@ export function yunClosing(list, year, birthYear) {
     const t = spanAge(sp.from, sp.to, birthYear);
     return `${t}${t.endsWith('）') ? '' : ' '}這 ${sp.to - sp.from + 1} 年`;
   };
-  return luckClosing(spans, label, (sp) => yearIn(sp.from, birthYear), now === null || now < 50);
+  const startOf = (sp) => yearIn(sp.from, birthYear);
+  const endOf = (sp) => yearIn(sp.to, birthYear);
+  const flat = life === 'old' ? FLAT.old : life === 'young' ? (deep ? FLAT.youngDeep : FLAT.young) : deep ? FLAT.workDeep : FLAT.work;
+  const told = { said, endOf, flat };
+  if (!spans.length) return '';
+  if (life === 'young') return kidClosing(spans, label, startOf, year, told);
+  if (life === 'old' && spans[0].w === 'good') return `${label(spans[0])}走順運：身體顧好，好運才用得上。`;
+  return luckClosing(spans, label, startOf, now === null || now < 50, told);
 }
 
 /** 日主強弱的證據（從 yongShen 的理由取出生月和幫身比例，講成得令、失令；取不到就照原句） */
@@ -614,26 +741,63 @@ function strengthWhy(W, dm, ys) {
 }
 
 /**
+ * 八字老師卡的化解和「搭配看」照年紀換地方和用品：孩子講書包、房間和書桌，不講出差、找工作、辦公桌、擔保和投資；
+ * 六十歲以上講家裡和常坐的位子。補哪個五行、少碰哪個照算（2026-12-17 用虛構的小寶、阿嬤重現）
+ */
+const REMEDY_LIFE = {
+  work: {
+    wear: '衣服、手機殼、錢包',
+    dir: (d) => `方位：書桌、床頭朝${d}；出差、找工作優先往${d}。`,
+    place: '家裡和辦公桌',
+    gap: '後天補：選和喜用五行相關的工作、環境（到「工作與未來方向」看適合的行業）。',
+    headwind: '不做超出能力的擔保和投資，重大決定多問人。',
+    careerWhy: '用對你有幫助的五行挑行業和工作環境',
+    fengshuiWhy: '家裡、辦公桌照對你有幫助的五行擺',
+  },
+  young: {
+    wear: '衣服、書包、文具',
+    dir: (d) => `方位：書桌、床頭朝${d}。`,
+    place: '房間和書桌',
+    gap: '後天補：多接觸和喜用五行相關的興趣、才藝和環境（到「工作與未來方向」看將來適合的方向）。',
+    headwind: '功課、才藝不要一次排太滿，遇到難題多問爸媽、老師。',
+    careerWhy: '用對你有幫助的五行，看將來適合的方向',
+    fengshuiWhy: '房間、書桌照對你有幫助的五行擺',
+  },
+  old: {
+    wear: '衣服、手機殼、錢包',
+    dir: (d) => `方位：床頭、常坐的位子朝${d}。`,
+    place: '家裡',
+    gap: '後天補：生活環境、興趣多接觸喜用五行。',
+    headwind: '不幫人作保、不碰沒把握的投資，重大決定和家人商量。',
+    careerWhy: '用對你有幫助的五行，看擅長的事、想找點事做時參考',
+    fengshuiWhy: '家裡照對你有幫助的五行擺',
+  },
+};
+
+/**
  * @param {{name?:string, ys:object, gejuStatus?:string|null, dayun?:{ganzhi:string, tone:object|null}|null,
  *   dm?:{gan:string, wx:string}|null, image?:string, dom?:{group:string}|null, geju?:object|null,
  *   nextYun?:{ganzhi:string, startYear:number, tone:object|null}|null, year?:number|null, birthYear?:number|null}} o
  *   ys：yongShen；gejuStatus：geju 的狀態（成格、破格…）；dayun：目前大運和它對你的喜忌（ganzhiTone）；
  *   dm、image、dom、geju、nextYun：有給就逐點讀盤（日主強弱、喜用是哪一種十神、十神最多的是幫手還是負擔、格局主軸、換運）；
- *   birthYear：國曆出生年（bazi.birthYear），有給才在換運的年份後面括號實歲
+ *   birthYear：國曆出生年（bazi.birthYear），有給才在換運的年份後面括號實歲；
+ *   life：被看的人今年的年紀段（people-texts.js 的 lifeAt）。young、old 的「怎麼補」、化解、這十年怎麼走、叮嚀
+ *   換成孩子、長輩做得到的事（ROLE_NEED_LIFE、REMEDY_LIFE、YUN_DO_LIFE、kidClosing），判斷（喜用、強弱、格局、運的好壞）不變
  */
-export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, dm = null, image = '', dom = null, geju = null, nextYun = null, year = null, birthYear = null, yunList = null }) {
+export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, dm = null, image = '', dom = null, geju = null, nextYun = null, year = null, birthYear = null, yunList = null, life = 'work' }) {
   const W = who(name);
   const p = ys.primary;
   const b = WX_BOOST[p];
   const b2 = WX_BOOST[ys.secondary];
   const sec = ys.secondary !== p ? `，其次是「${ys.secondary}」` : '';
   const points = [];
+  const R = REMEDY_LIFE[life] || REMEDY_LIFE.work;
   const remedies = [{
     title: `補運：多接觸「${p}」，其次是「${ys.secondary}」`,
     steps: [
-      `顏色：衣服、手機殼、錢包用${b.color}${b2 && ys.secondary !== p ? `，其次${b2.color}` : ''}。`,
-      `方位：書桌、床頭朝${b.dir}；出差、找工作優先往${b.dir}。`,
-      `家裡和辦公桌：多放${b.items}。`,
+      `顏色：${R.wear}用${b.color}${b2 && ys.secondary !== p ? `，其次${b2.color}` : ''}。`,
+      R.dir(b.dir),
+      `${R.place}：多放${b.items}。`,
       `生活：${b.act}；${b.habit}。`,
     ],
     note: '這是傳統「補喜用」的做法：讓命盤的五行平衡一點。效果是提醒自己往順的方向走，不是換了顏色運就會變。',
@@ -642,11 +806,11 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
   if (avoid) remedies.push({ title: `少碰：${ys.avoid.join('、')}`, steps: [`忌神的顏色、環境少用：${avoid}。`, '不必避到極端：大面積、天天用的東西（衣服、房間主色）避開就好。'] });
   const st = STRENGTH[ys.strength] || STRENGTH.中和;
   const need = dm ? roleOf(dm.wx, p) : null;
-  const N = need ? ROLE_NEED[need] : null;
+  const N = need ? needOf(need, life) : null;
   // 1. 日主像什麼、適合站哪個位置（結論），強弱的證據（為什麼），強弱兩面講（怎麼做）。
   // 「能量足、扛得住」這種強弱的結論已經在斷語裡，這一點的結論改講比喻代表的位置。
   // 斷語已經用了比喻（「壬水像大江大海」）時不再講一次：12/13 截圖總結和第一點開頭同一句；DM_ROLE 每句都從比喻的主體講起，單獨讀得通
-  if (dm) points.push({ tone: 'info', claim: image && DM_ROLE[dm.gan] ? DM_ROLE[dm.gan] : `${dm.gan}${dm.wx}${image || ''}：${DM_ROLE[dm.gan] || st.claim}`, because: strengthWhy(W, dm, ys), so: st.so });
+  if (dm) points.push({ tone: 'info', claim: image && DM_ROLE[dm.gan] ? dmRole(dm.gan, life) : `${dm.gan}${dm.wx}${image || ''}：${dmRole(dm.gan, life) || st.claim}`, because: strengthWhy(W, dm, ys), so: strengthSo(st, ys.strength, life) });
   // 2. 喜用：換成十神講白話，做法是兩件做得到的事。「最需要什麼」斷語已經講了（總評），這一點講怎麼補
   // （2026-12-15：斷語「最需要「火」——資源、金錢和實際成果」下面第一行又是「最需要「火」：資源、金錢和實際成果」）
   if (N) {
@@ -666,40 +830,46 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
   if (dm && dom && dom.group) {
     const domWx = WX_OF_ROLE(dm.wx, dom.group);
     if (dom.group === need || domWx === ys.secondary) {
-      points.push({ tone: 'good', claim: DOM_PLAIN[dom.group].good, because: `八字十神裡${dom.group}（${ROLE_GLOSS[dom.group]}）最多，五行屬「${domWx}」，正是${domWx === p ? '喜用' : '次要的喜用'}：天生的資源站在${W}這邊。`, so: `把${ROLE_ASSET[dom.group]}當成主要的武器。` });
+      points.push({ tone: 'good', claim: domPlain(dom.group, life).good, because: `八字十神裡${dom.group}（${ROLE_GLOSS[dom.group]}）最多，五行屬「${domWx}」，正是${domWx === p ? '喜用' : '次要的喜用'}：天生的資源站在${W}這邊。`, so: `把${assetOf(dom.group, life)}當成主要的武器。` });
     } else if (ys.avoid.includes(domWx)) {
-      points.push({ tone: 'bad', claim: DOM_PLAIN[dom.group].bad, because: `八字十神裡${dom.group}（${ROLE_GLOSS[dom.group]}）最多，五行屬「${domWx}」，是忌神（對${W}不利的五行）；${dom.group}太多，主${ROLE_TOO_MUCH[dom.group]}。`, so: ROLE_TOO_MUCH_FIX[dom.group] });
+      points.push({ tone: 'bad', claim: domPlain(dom.group, life).bad, because: `八字十神裡${dom.group}（${ROLE_GLOSS[dom.group]}）最多，五行屬「${domWx}」，是忌神（對${W}不利的五行）；${dom.group}太多，主${tooMuchOf(dom.group, life)}。`, so: tooMuchFix(dom.group, life) });
     }
   }
   // 4. 格局：主軸和成敗（因為看的是出生月份那個字）
   const status = geju ? geju.status : gejuStatus;
+  let gapPoint = null;
   if (status) {
     const core = geju && geju.info ? geju.info.core : '';
     const look = `以月令（出生月份那個字）的十神定格${geju ? `，格局是${geju.name}` : ''}`;
     if (status === '成格') {
       points.push({ tone: 'good', claim: core ? `主軸是${core}，先天條件好` : '格局成格，先天條件好', because: `${look}，命盤裡沒有破壞它的字（成格）。`, so: core ? `往「${core}」的方向發展，最順手。` : '順著先天的優勢走。' });
     } else if (status === '破格' || status === '成中帶忌') {
-      points.push({ tone: 'bad', claim: core ? `主軸是${core}，但有缺口` : '格局有缺口，要靠後天補', because: `${look}，但命盤裡有破壞它的字（${status}），先天的優勢打了折扣。`, so: '先把一兩個強項做深，再用後天的環境補缺口。' });
-      remedies.push({ title: '化解：格局有缺口', steps: ['後天補：選和喜用五行相關的工作、環境（到「工作與未來方向」看適合的行業）。', '大運走到喜用的十年是發揮期，提早準備；走到忌神的十年以守成、學習為主。', '專心經營一兩個強項，比到處補洞有效。'] });
+      gapPoint = { tone: 'bad', claim: core ? `主軸是${core}，但有缺口` : '格局有缺口，要靠後天補', because: `${look}，但命盤裡有破壞它的字（${status}），先天的優勢打了折扣。`, so: '先把一兩個強項做深，再用後天的環境補缺口。' };
+      points.push(gapPoint);
+      remedies.push({ title: '化解：格局有缺口', steps: [R.gap, '大運走到喜用的十年是發揮期，提早準備；走到忌神的十年以守成、學習為主。', '專心經營一兩個強項，比到處補洞有效。'] });
     } else if (core) {
       // 敗中有救是「有破壞的字、也有化解的字」：以前和平常一起寫成「沒有特別幫它或破壞它的字」，講反了
       const why = status === '敗中有救' ? `${look}；命盤裡有破壞它的字，也有把它化解的字（敗中有救），結果還是成局。` : `${look}；命盤裡沒有特別幫它或破壞它的字（${status}）。`;
       points.push({ tone: 'info', claim: `一生的主軸：${core}`, because: why, so: `順著「${core}」的方向發展。` });
     }
   }
-  // 5. 現在的大運，五年內換運就一起講
+  // 5. 現在的大運，五年內換運就一起講（講了哪一年轉運記在 turnYear，叮嚀用得到）
+  let yunPoint = null;
+  let turnYear = null;
   if (dayun && dayun.tone) {
     const w = gzWord(dayun.tone);
     const change = nextYun && year && nextYun.startYear > year && nextYun.startYear - year <= 5 && gzWord(nextYun.tone) !== w;
+    if (change) turnYear = nextYun.startYear;
     const nw = change ? gzWord(nextYun.tone) : null;
     const ny = change ? yearIn(nextYun.startYear, birthYear) : '';
-    points.push({
+    yunPoint = {
       tone: w === 'good' ? 'good' : w === 'bad' ? 'bad' : 'info',
       claim: `現在這十年是${YUN_WORD[w]}${change ? `，${ny}轉為${YUN_WORD[nw]}` : ''}`,
       because: `大運（每 10 年換一次的運勢）現在走${dayun.ganzhi}運，${dayun.tone.text || YUN_PLAIN[w]}${change ? `${ny}交${nextYun.ganzhi}運，${(nextYun.tone && nextYun.tone.text) || YUN_PLAIN[nw]}` : ''}`,
-      so: `${YUN_DO[w]}${change ? (nw === 'bad' ? `${ny}前先存糧、打底。` : nw === 'good' ? `${ny}起就能衝，現在先準備。` : '') : ''}`,
-    });
-    if (dayun.tone.gan === '忌' && dayun.tone.zhi === '忌') remedies.push({ title: '化解：逆風的大運', steps: ['不做超出能力的擔保和投資，重大決定多問人。', '多接觸喜用五行（顏色、方位、環境），把能量補回來。'] });
+      so: `${yunDo(w, life)}${change && (nw === 'bad' || nw === 'good') ? `${ny}${(YUN_CHANGE_LIFE[life] || YUN_CHANGE_LIFE.work)[nw]}` : ''}`,
+    };
+    points.push(yunPoint);
+    if (dayun.tone.gan === '忌' && dayun.tone.zhi === '忌') remedies.push({ title: '化解：逆風的大運', steps: [R.headwind, '多接觸喜用五行（顏色、方位、環境），把能量補回來。'] });
   }
   // 細節：取用的理由（重點已經講了強弱和喜用，這裡放「為什麼取這個五行」的原句和派別差異）
   const why = (ys.reasons || []).slice(2).map((text) => ({ tone: 'info', text }));
@@ -708,8 +878,14 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
   const verdict = dm
     ? `${open ? `${W}的命${open}：` : `${W}是`}${dm.gan}${dm.wx}${image || ''}${STRENGTH_WORD[ys.strength] || ''}，最需要「${p}」——${N.what}。`
     : `${W}的八字最需要「${p}」${sec}：缺的補得到，往順的方向走，事半功倍。`;
-  // 老師叮嚀：大運接成一段一段（沒給整串大運時不講，不硬湊）
-  const closing = yunList && year ? yunClosing(yunList.map((d) => ({ startYear: d.startYear, endYear: d.endYear, w: gzWord(d.tone) })), year, birthYear) : '';
+  // 老師叮嚀：大運接成一段一段（沒給整串大運時不講，不硬湊）。
+  // 大運那一點（「2028 年（38 歲）轉為逆風運」）、格局缺口那一點（「先把一兩個強項做深」）進了三行結論時，
+  // 叮嚀和它們一起看得到：不再報那一年（said）、不再叫人把強項做深（deep）。只在完整解讀裡時照舊講——
+  // 收起來只看得到三行和叮嚀，叮嚀不講轉運年就看不出壓力從哪年開始（寧可重複不漏講，同 synthesis.js 換大運那一點）
+  const shown = pickTop(points.slice(0, 6));
+  const said = turnYear !== null && shown.includes(yunPoint) ? turnYear : null;
+  const deep = gapPoint !== null && shown.includes(gapPoint);
+  const closing = yunList && year ? yunClosing(yunList.map((d) => ({ startYear: d.startYear, endYear: d.endYear, w: gzWord(d.tone) })), year, birthYear, life, { said, deep }) : '';
   return {
     badge: `喜${p}`,
     verdict,
@@ -719,8 +895,8 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
     remedies: remedies.slice(0, 5),
     boosts: [],
     combos: [
-      { label: '工作與未來方向', why: '用對你有幫助的五行挑行業和工作環境', go: ['destiny', { tool: 'career' }] },
-      { label: '開運佈置', why: '家裡、辦公桌照對你有幫助的五行擺', go: ['destiny', { tool: 'fengshui' }] },
+      { label: '工作與未來方向', why: R.careerWhy, go: ['destiny', { tool: 'career' }] },
+      { label: '開運佈置', why: R.fengshuiWhy, go: ['destiny', { tool: 'fengshui' }] },
       { label: '人生時間軸', why: '哪幾年順、哪幾年要守', go: ['destiny', { tool: 'liunian' }] },
     ],
   };

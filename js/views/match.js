@@ -337,7 +337,7 @@ export function mountMatch(root, ctx) {
       const ms = people.map((p, i) => {
         const bz = B.buildBazi(p.input, { gender: p.gender || null, sect: settings.sect, solarTime: settings.solarTime, today });
         if (!bz.ok) return null;
-        return FM.memberOf({ id: String(i), name: p.name, gender: p.gender || '', bazi: bz, ys: B.yongShen(bz), kua: p.gender ? F.personalDirections(p.input.date, p.gender) : null });
+        return FM.memberOf({ id: String(i), name: p.name, gender: p.gender || '', bazi: bz, ys: B.yongShen(bz), kua: p.gender ? F.personalDirections(p.input.date, p.gender) : null, year: today.y });
       });
       if (!ms.every(Boolean)) throw new Error('生日資料不完整');
       bazi = { pair: FM.pairOf(ms[0], ms[1], names[0], names[1]), a: ms[0], b: ms[1] };

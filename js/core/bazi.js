@@ -738,8 +738,9 @@ export function ganzhiTone(bazi, gz) {
  * 流年：日主看流年天干的十神，流年地支與命盤四柱地支的關係，加上犯太歲。
  * @param bazi buildBazi 的結果
  * @param {number[]} years 西元年
+ * @param {{scope?:object, careful?:string}} [opt] 看孩子時換各柱管的事和提醒（age.js 的 YOUNG_LIUNIAN），判斷不變
  */
-export function liunian(bazi, years) {
+export function liunian(bazi, years, { scope = RELATION_SCOPE, careful = '重大決定多想一步' } = {}) {
   const dayGan = bazi.dayMaster.gan;
   const personZhi = ZHI[bazi.zodiac.index];
   return years.map((year) => {
@@ -750,21 +751,21 @@ export function liunian(bazi, years) {
     for (const p of bazi.pillars.filter(Boolean)) {
       for (const r of branchRelations(p.zhi, zhi)) {
         if (r === '同支') continue;
-        relations.push({ pillar: p.label, type: r, text: `流年${zhi}與${p.label}${p.zhi}${r}：${RELATION_SCOPE[p.label]}方面${RELATION_TEXT[r]}。` });
+        relations.push({ pillar: p.label, type: r, text: `流年${zhi}與${p.label}${p.zhi}${r}：${scope[p.label]}方面${RELATION_TEXT[r]}。` });
       }
     }
     const dayun = bazi.yun ? bazi.yun.list.find((d) => year >= d.startYear && year <= d.endYear) || null : null;
     // 台灣命理最常提醒的四種：伏吟、天剋地沖（反吟）、歲運並臨、流年沖大運
     const triggers = [];
     for (const p of bazi.pillars.filter(Boolean)) {
-      if (p.gan === gz[0] && p.zhi === zhi) triggers.push({ type: '伏吟', pillar: p.label, text: `流年${gz}和${p.label}一模一樣（伏吟）：${RELATION_SCOPE[p.label]}方面的事容易重複、反覆，宜靜不宜動。` });
-      else if (has(GAN_CHONG, p.gan, gz[0]) && has(LIU_CHONG, p.zhi, zhi)) triggers.push({ type: '天剋地沖', pillar: p.label, text: `流年${gz}和${p.label}${p.gan}${p.zhi}天剋地沖（反吟）：${RELATION_SCOPE[p.label]}方面變動大，重大決定多想一步。` });
+      if (p.gan === gz[0] && p.zhi === zhi) triggers.push({ type: '伏吟', pillar: p.label, text: `流年${gz}和${p.label}一模一樣（伏吟）：${scope[p.label]}方面的事容易重複、反覆，宜靜不宜動。` });
+      else if (has(GAN_CHONG, p.gan, gz[0]) && has(LIU_CHONG, p.zhi, zhi)) triggers.push({ type: '天剋地沖', pillar: p.label, text: `流年${gz}和${p.label}${p.gan}${p.zhi}天剋地沖（反吟）：${scope[p.label]}方面變動大，${careful}。` });
     }
     if (dayun && dayun.ganzhi === gz) triggers.push({ type: '歲運並臨', pillar: '大運', text: `流年和大運都是${gz}（歲運並臨）：這一年大運的影響加倍，好的更好、壞的更明顯。` });
     else if (dayun && has(LIU_CHONG, dayun.ganzhi[1], zhi)) {
       const both = has(GAN_CHONG, dayun.ganzhi[0], gz[0]);
       triggers.push({ type: '沖大運', pillar: '大運', both, text: both
-        ? `流年${gz}和大運${dayun.ganzhi}天剋地沖（天干、地支都相沖）：這十年的運勢在這一年轉折更明顯，重大決定多想一步。`
+        ? `流年${gz}和大運${dayun.ganzhi}天剋地沖（天干、地支都相沖）：這十年的運勢在這一年轉折更明顯，${careful}。`
         : `流年${zhi}沖大運${dayun.ganzhi}的${dayun.ganzhi[1]}：這十年的運勢在這一年有轉折或變動。` });
     }
     return {

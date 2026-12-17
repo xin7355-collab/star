@@ -13,6 +13,16 @@ export const ADULT = 18;
  */
 export const QUIZ_AGE = 12;
 
+/**
+ * 流年沖剋的孩子講法（bazi.js liunian 的第三個參數）：各柱管的事、「重大決定多想一步」換成孩子的，沖哪一柱、哪一種照算。
+ * 放這裡不放 bazi.js：bazi.js 第一次打開就要下載（首次開啟有預算），這張表只有看孩子時用得到。
+ * 2026-12-17 家人關係看三歲的小豆：「自己與伴侶方面變動大，重大決定多想一步」
+ */
+export const YOUNG_LIUNIAN = {
+  scope: { 年柱: '家庭長輩與大環境', 月柱: '讀書與兄弟、同學', 日柱: '自己的生活與心情', 時柱: '將來的規劃' },
+  careful: '家人多陪伴、多照應',
+};
+
 /** 今天的實歲：今年生日還沒過少一歲（ageAt 是那一年生日過後的歲數）；還沒出生、資料不完整回傳 null */
 export function ageToday(birth, today) {
   if (!birth || !today || ![birth.y, birth.m, birth.d, today.y, today.m, today.d].every(Number.isInteger)) return null;

@@ -72,7 +72,8 @@ export async function drawFamily(p, input, opts, { ctx, actions }) {
       skipped.push(x.name);
       continue;
     }
-    const m = FM.memberOf({ id: x.id, name: x.name, relation: x.relation || '', gender: x.gender || '', self: x.self, bazi, ys: B.yongShen(bazi), kua: F.personalDirections(inp.date, x.gender || null) });
+    // year：今年未滿 18 歲的人，和大人之間的相處、今年要注意的講法換成孩子的（family.js 的 KID_PAIR）
+    const m = FM.memberOf({ id: x.id, name: x.name, relation: x.relation || '', gender: x.gender || '', self: x.self, bazi, ys: B.yongShen(bazi), kua: F.personalDirections(inp.date, x.gender || null), year });
     // 圖上與句子裡的稱呼：自己用「你」，其他人用名字（太長就截短）；有填關係的加在名字後面
     m.short = x.id === p.id && p.self ? '你' : x.name.slice(0, 4);
     m.call = x.id === p.id && p.self ? '你' : x.name;

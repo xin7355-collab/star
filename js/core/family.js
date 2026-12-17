@@ -11,6 +11,7 @@
 import { branchRelations, ganRelation, taiSui, liunian, yearGanZhi, avoidReason } from './bazi.js';
 import { SHENGXIAO, ZHI } from './calendar.js';
 import { STAR_KEYWORDS } from './reading-texts.js';
+import { ageAt, ADULT, YOUNG_LIUNIAN } from './age.js';
 
 const WX = ['木', '火', '土', '金', '水'];
 const SHENG = { 木: '火', 火: '土', 土: '金', 金: '水', 水: '木' };
@@ -38,9 +39,14 @@ const ZODIAC_NOTE = {
   相破: ['bad', '生肖相破：計畫容易被對方打亂，事情先講好再做。'],
 };
 
-/** 準備一個人的資料（view 先用 buildBazi、yongShen、personalDirections 算好再交進來） */
-export function memberOf({ id, name, relation = '', gender = '', self = false, bazi, ys = null, kua = null }) {
+/**
+ * 準備一個人的資料（view 先用 buildBazi、yongShen、personalDirections 算好再交進來）。
+ * year：今年（西元）；有給才知道誰未滿 18 歲（young），孩子和大人之間的相處講法跟著換（pairOf、familyOverview）。
+ * 沒給年份時當大人，講法和以前一樣
+ */
+export function memberOf({ id, name, relation = '', gender = '', self = false, bazi, ys = null, kua = null, year = null }) {
   const day = bazi.pillars[2];
+  const age = ageAt(year, bazi.birthYear);
   return {
     id, name, relation, gender, self, bazi, ys, kua,
     dm: bazi.dayMaster.wx,
@@ -48,6 +54,7 @@ export function memberOf({ id, name, relation = '', gender = '', self = false, b
     dayZhi: day.zhi,
     zodiacZhi: ZHI[bazi.zodiac.index],
     animal: SHENGXIAO[bazi.zodiac.index],
+    young: age !== null && age < ADULT,
   };
 }
 
@@ -55,7 +62,27 @@ const needs = (m, wx) => !!m.ys && (m.ys.primary === wx || m.ys.secondary === wx
 const dislikes = (m, wx) => !!m.ys && m.ys.avoid.includes(wx);
 
 /**
+ * 一個未滿 18 歲、一個是大人（爸媽、阿嬤和孩子）時的講法。誰生誰、誰剋誰照算，只換講法：
+ * 做法講給大人聽（六歲的孩子做不到「說話放軟、多問你的想法」「多表達感謝、也主動分擔」），
+ * 孩子生大人講成開心果、孩子剋大人講成有主見。2026-12-17 用虛構的小寶（6 歲）、小安（15 歲）、小豆（3 歲）重現：
+ * 「小寶的土剋你的水：小寶比較強勢、主導，你容易覺得被管」「小寶說話放軟、多問你的想法」
+ * 「生肖相沖：買房、換工作這類大事先商量」「小豆付出比較多：小美多表達感謝、也主動分擔」。
+ * 兩個都是孩子（兄弟姊妹）照原本的講法，只有生肖相沖的做法換成孩子之間的
+ */
+const KID_PAIR = {
+  same: (adult, kid, wx, X, Y) => ({ note: `${X}和${Y}的日主都屬${wx}：個性很像，脾氣一來容易互不相讓。`, tip: `同一型的人：${adult}先退一步，等${kid}冷靜下來再講道理。` }),
+  // 大人生孩子：照顧孩子是本分，做法講照顧之餘也顧自己、教孩子自己來
+  adultGives: (G, R) => `${G}照顧${R}之餘，也要照顧自己；教${R}說謝謝、自己的事自己做。`,
+  kidGives: (G, R, gw, rw) => ({ note: `${G}的${gw}生${R}的${rw}：${G}是${R}的開心果，常給${R}力氣。`, tip: `${R}多陪${G}、多謝謝${G}的貼心，關係會更穩。` }),
+  adultRules: (X, Y) => `${X}說話放軟、多聽${Y}說；${Y}鬧脾氣或不說話時，先問原因，不要只下命令。`,
+  kidRules: (X, Y, xw, yw) => ({ note: `${X}的${xw}剋${Y}的${yw}：${X}很有主見，${Y}容易拗不過${X}。`, tip: `${X}有主見：${Y}把規矩和理由先講清楚，該堅持的溫和堅持，不要硬碰硬。` }),
+  clash: (kid) => `生肖相沖：搬家、轉學這類大事，先跟${kid}說清楚，不要突然宣布。`,
+};
+const SIBLING_CLASH = '生肖相沖：東西先講好怎麼分、怎麼輪流，吵起來先分開冷靜。';
+
+/**
  * 兩個人之間的互相影響。A、B 的稱呼由呼叫端給（例如「你」「媽媽」），文字照著用。
+ * a、b 有 young（memberOf 給了年份）時，孩子和大人之間的講法用 KID_PAIR；結論（label、tone、分數）不變
  * @returns {{tone:'good'|'mid'|'care', label:string, notes:{tone:string,text:string}[], tips:string[], bridge:string|null}}
  */
 export function pairOf(a, b, A = a.name, B = b.name) {
@@ -65,26 +92,34 @@ export function pairOf(a, b, A = a.name, B = b.name) {
   let minus = 0;
   const da = a.dm;
   const db = b.dm;
+  const mixed = Boolean(a.young) !== Boolean(b.young);
+  const anyKid = Boolean(a.young || b.young);
+  const [adult, kid] = a.young ? [B, A] : [A, B];
 
   // 1. 日主五行：誰生誰、誰剋誰
   let attacker = null;
   if (da === db) {
-    notes.push({ tone: 'info', text: `${A}和${B}的日主都屬${da}：像戰友，想法相近、互相打氣，也容易較勁。` });
-    tips.push('同一型的人：分工合作、各自負責一塊，不要搶主導。');
+    const k = mixed ? KID_PAIR.same(adult, kid, da, A, B) : null;
+    notes.push({ tone: 'info', text: k ? k.note : `${A}和${B}的日主都屬${da}：像戰友，想法相近、互相打氣，也容易較勁。` });
+    tips.push(k ? k.tip : '同一型的人：分工合作、各自負責一塊，不要搶主導。');
   } else if (SHENG[da] === db) {
-    notes.push({ tone: 'info', text: `${A}的${da}生${B}的${db}：${A}比較會照顧、付出給${B}。` });
-    tips.push(`${A}記得也照顧自己，不必無限付出；${B}多說謝謝，讓${A}知道付出被看見。`);
+    const k = mixed && a.young ? KID_PAIR.kidGives(A, B, da, db) : null;
+    notes.push({ tone: 'info', text: k ? k.note : `${A}的${da}生${B}的${db}：${A}比較會照顧、付出給${B}。` });
+    tips.push(k ? k.tip : mixed ? KID_PAIR.adultGives(A, B) : `${A}記得也照顧自己，不必無限付出；${B}多說謝謝，讓${A}知道付出被看見。`);
   } else if (SHENG[db] === da) {
-    notes.push({ tone: 'info', text: `${B}的${db}生${A}的${da}：${B}是會照顧、支持${A}的那一方。` });
-    tips.push(`${B}付出比較多：${A}多表達感謝、也主動分擔，關係會更穩。`);
+    const k = mixed && b.young ? KID_PAIR.kidGives(B, A, db, da) : null;
+    notes.push({ tone: 'info', text: k ? k.note : `${B}的${db}生${A}的${da}：${B}是會照顧、支持${A}的那一方。` });
+    tips.push(k ? k.tip : mixed ? KID_PAIR.adultGives(B, A) : `${B}付出比較多：${A}多表達感謝、也主動分擔，關係會更穩。`);
   } else if (KE[da] === db) {
     attacker = 'a';
-    notes.push({ tone: 'info', text: `${A}的${da}剋${B}的${db}：${A}比較強勢、主導，${B}容易覺得被管。` });
-    tips.push(`${A}說話放軟、多問${B}的想法；${B}有不同意見要早點說，不要悶著。`);
+    const k = mixed && a.young ? KID_PAIR.kidRules(A, B, da, db) : null;
+    notes.push({ tone: 'info', text: k ? k.note : `${A}的${da}剋${B}的${db}：${A}比較強勢、主導，${B}容易覺得被管。` });
+    tips.push(k ? k.tip : mixed ? KID_PAIR.adultRules(A, B) : `${A}說話放軟、多問${B}的想法；${B}有不同意見要早點說，不要悶著。`);
   } else {
     attacker = 'b';
-    notes.push({ tone: 'info', text: `${B}的${db}剋${A}的${da}：${B}比較強勢、主導，${A}容易覺得被管。` });
-    tips.push(`${B}說話放軟、多問${A}的想法；${A}有不同意見要早點說，不要悶著。`);
+    const k = mixed && b.young ? KID_PAIR.kidRules(B, A, db, da) : null;
+    notes.push({ tone: 'info', text: k ? k.note : `${B}的${db}剋${A}的${da}：${B}比較強勢、主導，${A}容易覺得被管。` });
+    tips.push(k ? k.tip : mixed ? KID_PAIR.adultRules(B, A) : `${B}說話放軟、多問${A}的想法；${A}有不同意見要早點說，不要悶著。`);
   }
 
   // 2. 喜用互補：對方的日主是不是我需要的五行
@@ -117,7 +152,7 @@ export function pairOf(a, b, A = a.name, B = b.name) {
     if (r === '拱合') plus += 0.5;
     if (r === '六沖') {
       minus += 1;
-      tips.push('生肖相沖：買房、換工作這類大事先商量，不要突然宣布。');
+      tips.push(mixed ? KID_PAIR.clash(kid) : anyKid ? SIBLING_CLASH : '生肖相沖：買房、換工作這類大事先商量，不要突然宣布。');
     }
     if (r === '相刑' || r === '相害' || r === '相破') minus += 0.5;
   }
@@ -125,13 +160,14 @@ export function pairOf(a, b, A = a.name, B = b.name) {
   // 4. 日柱（伴侶最看這個）
   const gr = ganRelation(a.dayGan, b.dayGan);
   const dr = branchRelations(a.dayZhi, b.dayZhi);
+  // 有孩子時不講「互相吸引（伴侶之間最明顯）」「重大決定一定先溝通」：判斷（相合、天剋地沖）照算
   if (gr === '五合') {
     plus += 1;
-    notes.push({ tone: 'good', text: `日主${a.dayGan}、${b.dayGan}相合：彼此有默契、互相吸引（伴侶之間最明顯）。` });
+    notes.push({ tone: 'good', text: `日主${a.dayGan}、${b.dayGan}相合：彼此有默契、${anyKid ? '很投緣' : '互相吸引（伴侶之間最明顯）'}。` });
   }
   if (gr === '相沖' && dr.includes('六沖')) {
     minus += 1.5;
-    notes.push({ tone: 'bad', text: `日柱${a.dayGan}${a.dayZhi}和${b.dayGan}${b.dayZhi}天剋地沖：觀念差很多，重大決定一定先溝通。` });
+    notes.push({ tone: 'bad', text: `日柱${a.dayGan}${a.dayZhi}和${b.dayGan}${b.dayZhi}天剋地沖：觀念差很多，${anyKid ? '多聽對方說，有事先講清楚再做' : '重大決定一定先溝通'}。` });
   } else if (dr.includes('六沖')) {
     minus += 0.5;
     notes.push({ tone: 'bad', text: '日支相沖：生活作息、習慣容易衝突，各自保留一點空間。' });
@@ -297,12 +333,13 @@ export function familyOverview(members, year) {
   const watch = [];
   for (const m of members) {
     const ts = taiSui(m.zodiacZhi, yz);
-    const trig = liunian(m.bazi, [year])[0].triggers;
+    // 孩子（memberOf 給了年份才知道）：流年沖剋講孩子的事（不寫「自己與伴侶方面」「重大決定多想一步」）
+    const trig = liunian(m.bazi, [year], m.young ? YOUNG_LIUNIAN : undefined)[0].triggers;
     if (ts.length || trig.length) {
       watch.push({
         name: m.name,
         items: [
-          ...(ts.length ? [`今年${ts.join('、')}：重大決定緩一緩，家人多互相照應；民俗可以安太歲。`] : []),
+          ...(ts.length ? [`今年${ts.join('、')}：${m.young ? '家人多陪伴、多照應' : '重大決定緩一緩，家人多互相照應'}；民俗可以安太歲。`] : []),
           ...trig.map((t) => t.text),
         ],
       });
