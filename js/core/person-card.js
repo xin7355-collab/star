@@ -5,12 +5,13 @@
 // 喜好筆記是使用者自己寫的，存在名單（records.js 的 note），這裡不碰。
 // 哪一種人、什麼時候找他只用八字（日主五行生剋、喜用、貴人生肖、生肖合沖）和民俗曆法；說話方式、幫得上哪些事是 App 整理，畫面要標明。
 // 卡片一律是「我」看名單上的人：看的人是「你」，對方用他、她（沒填性別用他）。
+// 「我」未滿 18 歲、對方已經成年（12/17 第六輪）：「反過來」用孩子的名字、不標等級，做法是孩子做得到的事（KID_GIVE）。
 
 import { roleOf } from './master-texts.js';
 import { yearGanZhi, liChunYear, taiSui } from './bazi.js';
 import { solarToLunar, lunarToSolar, lunarMonthDays, SHENGXIAO, ZHI } from './calendar.js';
 import { needLevels, roleName } from './people-need.js';
-import { LEVEL_TEXT, GIVE_TIP, say } from './people-texts.js';
+import { LEVEL_TEXT, GIVE_TIP, KID_NAME, KID_GIVE, say } from './people-texts.js';
 import { yearAge } from './age.js';
 
 /** 反過來：我對他是哪一類（我的五行對他的日主）、他多需要這一類（照他的喜用） */
@@ -24,10 +25,14 @@ export function backOf(me, other, ys) {
  * 「來往」對家人不自然，12/15 看媽媽的卡片）。
  * 名字和叮嚀照「他」的年紀（life：people-need.js 的 lifeOf）：看孩子是「照顧他、教他的人」，看媽媽是「陪她作伴的人」，
  * 以前一律是上班年紀的「跟她並肩打拚的人」
+ * kid：你未滿 18 歲、他已經成年（people-need.js 的 kidOf(你的年紀, 他的年紀)）。孩子不是大人的幫手：以前 15 歲的孩子打開
+ * 媽媽的卡片，寫「你是媽媽的「帶資源和機會給她的人」」、標「也需要」、叫孩子「有機會、有資源時，先想到她」（12/17 重現）。
+ * 名字用 KID_NAME（和大人打開孩子的卡片同一句：這個孩子帶給大人什麼），不標等級，做法是孩子做得到的（KID_GIVE）
  * @param {{role:string, level:string}} b backOf 的結果
- * @param {{name:string, other?:string, life?:'work'|'old'|'young'}} o name：他的名字；other：他的代名詞；life：他的年紀
+ * @param {{name:string, other?:string, life?:'work'|'old'|'young', kid?:boolean}} o name：他的名字；other：他的代名詞；life：他的年紀
  */
-export function backText(b, { name, other = '他', life = 'work' }) {
+export function backText(b, { name, other = '他', life = 'work', kid = false }) {
+  if (kid) return { title: `對${name}來說，你是「${say(KID_NAME, b.role, other)}」`, badge: null, tip: say(KID_GIVE, b.role, other) };
   const give = say(GIVE_TIP, b.role, other, life);
   const lead = { need: `${name}最需要的就是這種人：`, also: `${name}也需要這種人：`, normal: '' };
   return {
@@ -39,22 +44,26 @@ export function backText(b, { name, other = '他', life = 'work' }) {
 
 // 註明用的分組：最需要、也需要分開講；平常和適量就好合成一組（都是「照平常相處」，也不在註明裡替人貼「適量就好」）
 const GROUP = { need: 'need', also: 'also', normal: 'plain', enough: 'plain' };
-/** 反過來那一段在一張盤上的結果代碼（沒填他的出生時間時，十二個時辰各排一張，用這個比一不一樣） */
-export const backKey = (b) => `${b.role}|${GROUP[b.level]}`;
+/**
+ * 反過來那一段在一張盤上的結果代碼（沒填他的出生時間時，十二個時辰各排一張，用這個比一不一樣）。
+ * kid（你未滿 18 歲、他已經成年）：畫面不標等級，同一類就是同一個結果，只比類別
+ */
+export const backKey = (b, kid = false) => (kid ? b.role : `${b.role}|${GROUP[b.level]}`);
 
 /**
  * 沒填他的出生時間（或時辰是推測的）時，反過來那一段穩不穩：看得到的一行註明（使用者 12/15 規格「會因時辰改變的地方要註明」）。
  * 寫法和「我需要的人」的 shareNote 同一套：word 是 birth-variants 的 shareWord，一整組加起來不會超過十成。
- * @param {{same:{all?:boolean, none?:boolean, word?:string}, others:{key:string, word:string}[], name:string, other?:string, life?:'work'|'old'|'young', guess?:boolean, window?:boolean}} o
+ * @param {{same:{all?:boolean, none?:boolean, word?:string}, others:{key:string, word:string}[], name:string, other?:string, life?:'work'|'old'|'young', guess?:boolean, window?:boolean, kid?:boolean}} o
  *   same：和畫面上同一個結果的比例；none：沒有一個時辰排出畫面上的結果（沒時辰時畫面照三柱看，四柱全部換掉也是有的）；
- *   life：他的年紀（名字和 backText 同一套）
+ *   life：他的年紀（名字和 backText 同一套）；kid：你未滿 18 歲、他已經成年（key 只有類別，名字用孩子的、不寫最需要也需要）
  */
-export function backNote({ same, others = [], name, other = '他', life = 'work', guess = false, window = false }) {
+export function backNote({ same, others = [], name, other = '他', life = 'work', guess = false, window = false, kid = false }) {
   const head = guess ? `${name}的時辰是推測的：` : `沒填${name}的出生時間：`;
   const scan = `${window ? '記得的時段裡' : '十二個'}時辰逐一排過`;
   if (same.all || !others.length) return `${head}${scan}，結果都一樣。`;
   const list = others.map((o) => {
     const [role, g] = o.key.split('|');
+    if (kid) return `「${say(KID_NAME, role, other)}」（${o.word}）`;
     const who = g === 'need' ? `${other}最需要的` : g === 'also' ? `${other}也需要的` : '';
     return `${who}「${roleName(role, other, life)}」（${o.word}）`;
   }).join('、');
@@ -127,11 +136,14 @@ export function taisuiAhead(zhi, today) {
   }).filter((x) => x.types.length);
 }
 
-/** 犯太歲那一行：2026（36 歲）馬年是他的本命年，也刑太歲：這一年多關心他，大事陪他商量。（不嚇人，只講做法） */
-export function taisuiText(t, { birthYear, other = '他' }) {
+/**
+ * 犯太歲那一行：2026（36 歲）馬年是他的本命年，也刑太歲：這一年多關心他，大事陪他商量。（不嚇人，只講做法）
+ * young：你或他未滿 18 歲——大人陪 6 歲的孩子「商量大事」、15 歲的孩子陪爸爸「商量大事」都不像話（12/17 重現），只講關心、陪伴
+ */
+export function taisuiText(t, { birthYear, other = '他', young = false }) {
   const rest = t.types.filter((x) => x !== '值太歲');
   const what = t.types.includes('值太歲') ? `是${other}的本命年${rest.length ? `，也${rest.join('、')}` : ''}` : `${other}${rest.join('、')}`;
-  return `${yearAge(t.year, birthYear)}${t.animal}年${what}：這一年多關心${other}，大事陪${other}商量。`;
+  return `${yearAge(t.year, birthYear)}${t.animal}年${what}：這一年多關心${other}${young ? `、多陪${other}` : `，大事陪${other}商量`}。`;
 }
 
 /** 兩人都順的日子（couple.js 的 sharedDays）那一行：照日期排、不照分數排，看的人要的是「哪幾天」 */
@@ -144,13 +156,14 @@ export function daysText(days, span) {
  * 推算過程（收在摺疊裡，術語放這裡）：五行生剋怎麼分、喜用怎麼定重要度、天乙貴人、生肖、太歲和日子怎麼挑。
  * 適量就好寫成「這一類」對誰怎樣，不寫成「他」怎樣：推算過程也不替人貼標籤。
  * kid：他是孩子、你已經成年（people-need 的 kidOf）。第一段不標貴人生肖，這裡照實寫查到了、為什麼不標——
- * 只寫「貴人在卯…（屬兔…）」卻沒有記號，看的人會以為漏算
+ * 只寫「貴人在卯…（屬兔…）」卻沒有記號，看的人會以為漏算。
+ * up：你未滿 18 歲、他已經成年（反過來那一段用孩子的講法）：等級照實寫，再說畫面上為什麼不標
  */
-export function cardWhy({ me, other, myYs, hisYs, fwd, back, tianyi, name, kid = false }) {
+export function cardWhy({ me, other, myYs, hisYs, fwd, back, tianyi, name, kid = false, up = false }) {
   const lv = (ys, level) => `${LEVEL_TEXT[level]}（${level === 'need' ? `第一喜用「${ys.primary}」` : level === 'also' ? `第二喜用「${ys.secondary}」` : level === 'enough' ? `忌神「${ys.avoid.join('、')}」` : '不是喜用也不是忌神'}）`;
   return [
     `${name}出生那天的天干是${other.dayGan}（五行屬${other.dm}），對你的日主${me.dayGan}${me.dm}是「${fwd.role}」；這一類對你是${lv(myYs, fwd.level)}。`,
-    hisYs ? `反過來：你的日主五行${me.dm}對${name}是「${back.role}」；這一類對${name}是${lv(hisYs, back.level)}。` : null,
+    hisYs ? `反過來：你的日主五行${me.dm}對${name}是「${back.role}」；這一類對${name}是${lv(hisYs, back.level)}${up ? '；你未滿 18 歲，畫面上用孩子的講法、不標這一級' : ''}。` : null,
     `天乙貴人：你的日干${me.dayGan}、年干${me.yearGan}查表，貴人在${tianyi.zhis.join('、')}（屬${tianyi.animals.join('、')}）${!fwd.tianyi ? '' : kid ? `，${name}屬${other.animal}也在表上；貴人講的是幫得上你的人，看孩子不標` : `，${name}屬${other.animal}是貴人生肖`}。生肖：你屬${me.animal}、${name}屬${other.animal}${fwd.he ? `，兩人${fwd.he}` : ''}。`,
     '優點、說話方式看出生那天的天干，比喻和八字卡同一組（甲大樹、乙藤蔓…）。犯太歲照農曆生肖對每一年的地支，立春換年。',
     '兩人都順的日子：兩人各自照擇日的「見面、找人商量」排，挑兩人都沒碰到傳統要避開的日子、也都順的那幾天。',

@@ -1569,6 +1569,85 @@ test('看孩子第五輪（12/17）：6 歲的小寶工作方向不推基層工�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('看孩子第六輪（12/17）：名單上的「我」15 歲，大人卡片的「反過來」和看大人的「我需要的人」用孩子的講法（不叫孩子介紹人脈、回報、大事陪他商量），名單註記寫「你」；兩個孩子之間照五種人；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-17T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-17T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：名單上的「我」是 15 歲的林小安（2011/9/9，丁火）。媽媽（壬水）、爸爸（1975/4/4，庚金、屬兔，2026 破太歲）、
+  // 阿傑（1988/3/3 沒填時間，丁火）都成年了；小寶（2020/5/5，6 歲）和「我」一樣未滿 18 歲。
+  // 改以前「反過來」寫「你是媽媽的「帶資源和機會給她的人」」標也需要，看爸爸的頁面叫 15 歲的孩子「幫他介紹人脈」、「大事陪他商量」
+  const TEEN = { id: 'p-99999999999999aa', name: '我', fullName: '林小安', gender: '女', self: true, createdAt: at, raw: raw(2011, 9, 9, '08:00') };
+  const DAD = { id: 'p-99999999999999dd', name: '爸爸', fullName: '林大明', gender: '男', relation: 'parent', createdAt: at, raw: raw(1975, 4, 4, '07:00') };
+  const AJ = { id: 'p-5555555555555555', name: '阿傑', gender: '男', createdAt: at, raw: raw(1988, 3, 3) };
+  const KID = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'sibling', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  await seed(page, [TEEN, { ...MOM, relation: 'parent' }, DAD, AJ, KID]);
+  await page.goto('/');
+  await tab(page, 'me');
+  const me = page.locator('#view-me');
+  const rowOf = (name) => me.locator('ul.people > li').filter({ has: page.locator('.people-main > b', { hasText: new RegExp(`^${name}$`) }) });
+  const backOf = (card) => card.locator('.pcard-sec').filter({ has: page.locator('h3', { hasText: /^反過來：/ }) });
+  // 媽媽的卡片：「反過來」是孩子帶給她什麼、不標等級；說話方式不叫孩子「給她彈性，不要管太細」
+  await rowOf('媽媽').getByRole('button', { name: '她的卡片' }).click();
+  const momCard = rowOf('媽媽').locator('.pcard');
+  const momBack = backOf(momCard);
+  await expect(momBack.locator('h3')).toHaveText('反過來：對媽媽來說，你是「讓她有成就感的孩子」');
+  await expect(momBack.locator('.need-role-head .badge')).toHaveCount(0);
+  await expect(momBack.locator(':scope > p')).toHaveText(['有進步、有好消息，記得告訴她。']);
+  await expect(momBack).not.toContainText(/也需要|帶資源/);
+  const momTalk = momCard.locator('.pcard-sec').filter({ has: page.getByRole('heading', { name: '怎麼跟她說話' }) });
+  await expect(momTalk).toContainText('她有自己的步調，別一直催。');
+  await expect(momTalk).not.toContainText('不要管太細');
+  // 爸爸：反過來「讓他更有責任感的孩子」；他今年破太歲，15 歲的孩子不寫「大事陪他商量」
+  await rowOf('爸爸').getByRole('button', { name: '他的卡片' }).click();
+  const dadCard = rowOf('爸爸').locator('.pcard');
+  await expect(backOf(dadCard).locator('h3')).toHaveText('反過來：對爸爸來說，你是「讓他更有責任感的孩子」');
+  await expect(backOf(dadCard).locator(':scope > p')).toHaveText(['自己的事自己做好，讓他少操心。']);
+  await expect(dadCard.locator('.pcard-sec p', { hasText: '馬年他破太歲' })).toHaveText('2026（51 歲）馬年他破太歲：這一年多關心他、多陪他。');
+  await expect(dadCard).not.toContainText(/大事陪他商量|給他目標|管得住他/);
+  // 阿傑沒填出生時間：各時辰只比是哪一種孩子（不比等級）；第一段不叫孩子「回報」
+  await rowOf('阿傑').getByRole('button', { name: '他的卡片' }).click();
+  const ajCard = rowOf('阿傑').locator('.pcard');
+  await expect(ajCard.locator('.pcard-sec').first()).toContainText('有事找他一起商量、一起做；他幫了你，記得說謝謝。');
+  await expect(backOf(ajCard).locator('h3')).toHaveText('反過來：對阿傑來說，你是「跟他個性相近、像朋友的孩子」');
+  await expect(ajCard.locator('.pcard-back-note')).toHaveText('沒填阿傑的出生時間：十二個時辰逐一排過，九成以上的出生時間一樣；其他時辰你是「讓他安心、給他力氣的孩子」（不到一成）。');
+  await expect(ajCard).not.toContainText(/回報|並肩打拚/);
+  // 小寶也未滿 18 歲：兩個孩子之間照五種人（既有的決定）；他今年沖太歲，一樣不寫「大事陪他商量」
+  await rowOf('小寶').getByRole('button', { name: '他的卡片' }).click();
+  const kidCard = rowOf('小寶').locator('.pcard');
+  await expect(backOf(kidCard).locator('h3')).toHaveText('反過來：你是小寶的「照顧他、教他的人」');
+  await expect(kidCard.locator('.pcard-sec p', { hasText: '馬年他沖太歲' })).toHaveText('2026（6 歲）馬年他沖太歲：這一年多關心他、多陪他。');
+  await expect(kidCard).not.toContainText('大事陪他商量');
+  // 命盤→我需要的人，看媽媽的頁面：最上面一行、怎麼做、叮嚀都是 15 歲做得到的事；名單註記寫「你」，不把「我」當成孩子的名字
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('people');
+  await who.selectOption(MOM.id);
+  const pm = dv.locator('#people-master');
+  // 對孩子說的話：最上面一行、三行結論和完整解讀的「怎麼做」、老師叮嚀（五種人的名字和「為什麼」講的是媽媽，不在這裡）
+  const told = async () => (await pm.locator('.need-you, .sum-do, .master-close, ol.points .pt-line:has(.so)').allTextContents()).join('\n');
+  const ADULT = /介紹|牽線|人脈|案子|生意|夥伴|帶新人|教學生|回診|訂好作息|回報/;
+  await expect(pm.getByRole('heading', { name: '媽媽需要哪些人' })).toBeVisible();
+  await expect(pm.locator('.need-you')).toHaveText('對她來說，你是「讓她有成就感的孩子」。');
+  await expect(pm.locator('.master-close')).toHaveText('老師叮嚀有進步、有好消息，記得告訴她。');
+  await expect(pm.locator('.master-sum .sum-do').nth(0)).toContainText('提醒她按時吃飯、早點休息。');
+  await expect(pm.locator('.master-sum .sum-do').nth(1)).toHaveText('怎麼做她想試新的事時，替她打氣。');
+  expect(await told()).not.toMatch(ADULT);
+  await expect(dv.locator('#people-kids')).toHaveText('你和小寶未滿 18 歲，不列進這五種人。');
+  // 看爸爸的頁面
+  await who.selectOption(DAD.id);
+  await expect(pm.getByRole('heading', { name: '爸爸需要哪些人' })).toBeVisible();
+  await expect(pm.locator('.need-you')).toHaveText('對他來說，你是「讓他更有責任感的孩子」。');
+  await expect(pm.locator('.master-close')).toHaveText('老師叮嚀自己的事自己做好，讓他少操心。');
+  expect(await told()).not.toMatch(ADULT);
+  await expect(dv.locator('#people-kids')).toHaveText('你和小寶未滿 18 歲，不列進這五種人。');
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒填時間時晚上 11 點會換一類有註明；適量就好不貼在人身上；不存名單、不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
   const requests = [];

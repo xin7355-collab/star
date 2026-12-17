@@ -3,6 +3,7 @@
 // 用到才載入：me.js 是第一次打開 App 就下載的（首次開啟有 360KB 的預算），卡片的計算、文字表和這支畫面都等按了才下載。
 // 計算在 core/person-card.js、core/people-need.js，全部在手機上算；喜好筆記只存在這支手機（records.js 的 note），不送出任何東西。
 // 看的人一律是名單上的「我」：卡片回答的是「這個人對我是哪一種人」，和頁首正在查看誰無關。
+// 「我」未滿 18 歲、他已經成年（12/17 第六輪）：「反過來」用孩子的講法、不標等級（core 的 backText kid）。
 
 import { h, fill } from '../ui/dom.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
@@ -67,15 +68,18 @@ export async function drawPersonCard(el, given, ctx, { onClose = null, inRole = 
     const t = N.quickText(q, { pron: '你', other: O, name, lateGood: st.late, life: myLife, otherLife: hisLife });
     helps = !inRole && Boolean(t.helps);
     const back = C.backOf(me, other, hisYs);
+    // 你未滿 18 歲、他已經成年：孩子不是大人的幫手，「反過來」寫「對媽媽來說，你是「讓她有成就感的孩子」」、不標等級
+    // （以前寫「你是媽媽的「帶資源和機會給她的人」」也需要，12/17 用 15 歲的小安重現）
+    const up = N.kidOf(myLife, hisLife);
     // 反過來那一段講的是他需要誰：名字照他的年紀（看孩子是「照顧他、教他的人」，看媽媽是「陪她作伴的人」）
-    const bt = C.backText(back, { name, other: O, life: hisLife });
+    const bt = C.backText(back, { name, other: O, life: hisLife, kid: up });
     // 你的出生時間沒填（或是推測的）：最需要哪一類照年、月、日三柱（或推測的時辰）看，各時辰的比較在「我需要的人」
     const myNote = myIn.timeGuess ? '你的時辰是推測的：你最需要哪一類照推測的時辰看，補上出生時間才準。'
       : !myIn.time ? '你的出生時間沒填：你最需要哪一類照年、月、日三柱看，補上出生時間才準。' : null;
 
     const daysOut = h('p', { class: 'muted small', text: '兩人都順的日子計算中…' });
     const backOut = h('div', { class: 'pcard-back-note' });
-    const whyList = h('ul', { class: 'plain small' }, [...C.cardWhy({ me, other, myYs, hisYs, fwd: q, back, tianyi, name, kid: N.kidOf(hisLife, myLife) }), st.why].map((s) => h('li', { text: s })));
+    const whyList = h('ul', { class: 'plain small' }, [...C.cardWhy({ me, other, myYs, hisYs, fwd: q, back, tianyi, name, kid: N.kidOf(hisLife, myLife), up }), st.why].map((s) => h('li', { text: s })));
     why = h('details', { class: 'more' }, h('summary', { text: '看推算過程' }), whyList);
 
     let when = [];
@@ -83,7 +87,9 @@ export async function drawPersonCard(el, given, ctx, { onClose = null, inRole = 
       const b = C.birthdays(hisIn.date, today);
       when = C.birthdayLines(b, today, { lunarFirst: p.raw.calendar === 'lunar' });
       const ts = C.taisuiAhead(other.zodiacZhi, today);
-      when.push(...(ts.length ? ts.map((x) => C.taisuiText(x, { birthYear: his.birthYear, other: O })) : ['今年和明年都沒有犯太歲。']));
+      // 你或他未滿 18 歲：不寫「大事陪他商量」（大人陪 6 歲的孩子、15 歲的孩子陪爸爸商量大事都不像話）
+      const young = myLife === 'young' || hisLife === 'young';
+      when.push(...(ts.length ? ts.map((x) => C.taisuiText(x, { birthYear: his.birthYear, other: O, young })) : ['今年和明年都沒有犯太歲。']));
     } catch {
       when = ['生日倒數和太歲這次沒算出來（日期超出農曆換算的範圍）；其他照常看。'];
     }
@@ -129,11 +135,12 @@ export async function drawPersonCard(el, given, ctx, { onClose = null, inRole = 
         const raw = { ...hisIn, time: null };
         delete raw.timeGuess;
         const vs = BV.birthVariants(raw, { gender: null, sect: settings.sect, today, window: p.hourWindow || '' });
-        const share = BV.shareOf(vs, (v) => [C.backKey(C.backOf(me, N.personOf(v.bazi), B.yongShen(v.bazi)))]);
-        const key = C.backKey(back);
+        // 孩子看大人不標等級：同一類就是同一個結果（backKey 的 kid 只比類別）
+        const share = BV.shareOf(vs, (v) => [C.backKey(C.backOf(me, N.personOf(v.bazi), B.yongShen(v.bazi)), up)]);
+        const key = C.backKey(back, up);
         const x = share.get(key) || 0;
         const others = [...share].filter(([k]) => k !== key).sort((a, b) => b[1] - a[1]).map(([k, w]) => ({ key: k, word: BV.shareWord(w) }));
-        fill(backOut, h('p', { class: 'hint', text: C.backNote({ same: { all: x >= 0.995, none: x === 0, word: BV.shareWord(x) }, others, name, other: O, life: hisLife, guess: !!hisIn.timeGuess, window: !!vs.window }) }));
+        fill(backOut, h('p', { class: 'hint', text: C.backNote({ same: { all: x >= 0.995, none: x === 0, word: BV.shareWord(x) }, others, name, other: O, life: hisLife, guess: !!hisIn.timeGuess, window: !!vs.window, kid: up }) }));
       } catch {
         fill(backOut, warn('各時辰的比較這次沒算出來；上面照常看，重新打開卡片再試一次。'));
       }

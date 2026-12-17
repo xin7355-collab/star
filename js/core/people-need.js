@@ -29,6 +29,7 @@ import { yearAge, spanAge } from './age.js';
 import {
   ROLE_PEOPLE, ROLE_NAME, ROLE_BRIEF, ROLE_GIVE, ENOUGH_PEOPLE, NEED_CLOSING, STAGE_TEXT, QUICK_TIP, LEVEL_TEXT, GAN_CARD, say, lifeAt, domainsFor, starOf, whoOf,
   WEAK_MUCH, WEAK_LACK, WEAK_WANT, WEAK_DAYUN, FIX_GIVE, COUNT_SAID, HELP_OTHER, OTHER_CLOSING, YOU_CLOSING, YOU_LINE, GIVE_TIP, KID_NAME, KID_TIP,
+  KID_GIVE, KID_HELP,
 } from './people-texts.js';
 
 /** 五種人的固定順序（重要度一樣時照這個排） */
@@ -51,6 +52,8 @@ export const roleName = (role, P, life = 'work') => say(ROLE_NAME[role], life, P
  * 對方未滿 18 歲、被幫的那個人已經成年：孩子不是大人的幫手（12/15 使用者回報）。
  * 每個人的卡片第一段、剛認識的人改用孩子的講法（people-texts.js 的 KID_NAME、KID_TIP），「我需要的人」的名單對照不列他。
  * 兩個都未滿 18 歲（青少年看同學、弟妹）照原本的五種人：同年紀的朋友、同學本來就互相幫忙。
+ * 反過來用（kidOf(看的人, 對方)）：App 主人自己未滿 18 歲、看的是大人——卡片「反過來」、看大人的頁面最上面一行、
+ * 怎麼做和叮嚀也用孩子的講法（12/17 第六輪）。
  * @param {'work'|'old'|'young'} otherLife 對方的年紀（lifeOf）
  * @param {'work'|'old'|'young'} life 被幫的那個人的年紀
  */
@@ -125,9 +128,13 @@ function ganCard(gan) {
 }
 
 /** 天干的比喻、八字一家看的優點、說話方式兩句（O 是對方的代名詞：他、她、對方） */
-export function traitsOf(gan, O = '對方') {
+/**
+ * up：看的人未滿 18 歲、對方已經成年（kidOf(看的人, 對方)）：說話方式裡叫人「不要管太細」的那種，換成孩子做得到的
+ * （GAN_CARD 的 talk 第二個參數）
+ */
+export function traitsOf(gan, O = '對方', { up = false } = {}) {
   const g = ganCard(gan);
-  return { image: g.image, good: `${O}像${g.image}：${g.good.join('、')}。`, talk: g.talk.map((f) => f(O)) };
+  return { image: g.image, good: `${O}像${g.image}：${g.good.join('、')}。`, talk: g.talk.map((f) => f(O, up)) };
 }
 
 /**
@@ -234,7 +241,8 @@ export function quickText(q, { pron = '你', other = '對方', name = '', lateGo
   const P = pron;
   const kid = kidOf(otherLife, life);
   const enough = q.level === 'enough';
-  const t = traitsOf(q.gan, other);
+  // 反過來：看的人未滿 18 歲、對方已經成年。名字、等級、幫得上照五種人（大人是孩子的幫手），說話方式和做法用孩子的講法
+  const t = traitsOf(q.gan, other, { up: kidOf(life, otherLife) });
   const good = lateGood ? `，優點${goodChange(lateGood)}` : '';
   const nameOf = (role) => (kid ? say(KID_NAME, role, P) : roleName(role, P, life));
   return {
@@ -244,7 +252,7 @@ export function quickText(q, { pron = '你', other = '對方', name = '', lateGo
     marks: [q.tianyi && !kid ? ['貴人生肖', 'good'] : null, q.he ? [`生肖${q.he}`, 'alt'] : null].filter(Boolean),
     helps: kid ? '' : helpLine(q.role, life),
     // 「來往」對家人不自然（12/15 看媽媽的頁面），一律寫相處
-    tip: kid ? say(KID_TIP, q.role, P, other) : enough ? '照平常相處就好。' : say(QUICK_TIP, q.role, P, other),
+    tip: kid ? say(KID_TIP, q.role, P, other) : enough ? '照平常相處就好。' : say(QUICK_TIP, q.role, P, other, life),
     talk: t.talk,
     late: q.late ? `晚上 11 點以後出生的話，${name || '對方'}是「${nameOf(q.late.role)}」，說話方式也換一型${good}：問到出生時間再查一次。`
       : q.lateGan ? `晚上 11 點以後出生的話，說話方式換成像${ganCard(q.lateGan).image}的那一型${good}：問到出生時間再查一次。` : null,
@@ -369,10 +377,11 @@ function muchWhy(s, life) {
  * 「怎麼做」前面接哪一段大運遇得到（dayunWhen）。命理依據放在為什麼。判斷（誰最需要哪一類）和以前一樣。
  * 看別人的頁面：名字只在斷語出現一次（以前一張卡名字出現 6 次），其餘用代名詞；「怎麼做」對看的人說（HELP_OTHER），
  * 「我」正是他需要的那一類時，那一點改成「你自己就能做的」（GIVE_TIP）。
- * @param {{name?:string, pron?:string, year:number, youDm?:string|null}} o name：稱呼（看自己是「你」，看別人是名字）；
- *   pron：代名詞（你、她、他）；youDm：看別人的頁面時「我」的日主五行（名單上沒有「我」、或「我」沒填生日時不給）
+ * @param {{name?:string, pron?:string, year:number, youDm?:string|null, youLife?:'work'|'old'|'young'|null}} o name：稱呼（看自己是「你」，看別人是名字）；
+ *   pron：代名詞（你、她、他）；youDm：看別人的頁面時「我」的日主五行（名單上沒有「我」、或「我」沒填生日時不給）；
+ *   youLife：「我」今年是哪一段年紀（lifeOf）。「我」未滿 18 歲、這一頁的人已經成年時，最上面一行、怎麼做、叮嚀用孩子的講法
  */
-export function peopleMaster(bazi, ys, { name = '你', pron = name === '你' ? '你' : '他', year, youDm = null } = {}) {
+export function peopleMaster(bazi, ys, { name = '你', pron = name === '你' ? '你' : '他', year, youDm = null, youLife = null } = {}) {
   const W = name;
   const P = pron;
   const self = P === '你';
@@ -390,6 +399,10 @@ export function peopleMaster(bazi, ys, { name = '你', pron = name === '你' ? '
   // 「我」是他的哪一種人：和每個人的卡片「反過來」同一個算法（我的日主五行對他是哪一類）
   const youRole = !self && youDm ? roleOf(dm, youDm) : null;
   const you = youRole ? { role: youRole, level: levels[youRole] } : null;
+  // 看的人（「我」）未滿 18 歲、這一頁的人已經成年：孩子不是大人的幫手（kidOf 反過來用）。以前 15 歲的孩子看爸爸的頁面，
+  // 最上面寫「你是他的「給他目標、管得住他的人」」，怎麼做叫孩子「他接案子、談生意時，幫他介紹人脈」（12/17 重現）。
+  // 最上面一行用孩子的名字（KID_NAME，和大人打開孩子的卡片同一句）、不標等級；怎麼做（KID_HELP）、叮嚀（KID_GIVE）寫孩子做得到的事
+  const up = Boolean(you) && kidOf(youLife, life);
   const used = new Set(); // 同一個盲點在看得到的字裡只講一次
   // 命盤裡這一類有多少：天干算 1、地支藏的算 0.5，不到 1.5 算少（和弱點要誰補同一個門檻）
   const countWhy = (r) => (g[r] >= FEW ? `命盤裡有 ${g[r]}，身邊本來就有這種人` : `命盤裡${g[r] ? `只有 ${g[r]}（不到 1.5）` : '沒有'}，這種人不會自己上門`);
@@ -406,7 +419,7 @@ export function peopleMaster(bazi, ys, { name = '你', pron = name === '你' ? '
     if (when && when.when === 'none') noneSaid = true;
     // 自己的頁面：正走到這一類、或身邊本來就有的，講怎麼相處；要等、要自己找的，講去哪裡找。
     // 看別人的頁面：講你能替他做什麼；你正是這一類的話，講你自己就能做的
-    const act = !self ? (youRole === r ? say(GIVE_TIP, r, P, life) : say(HELP_OTHER[r], life, P))
+    const act = up ? say(KID_HELP, r, P) : !self ? (youRole === r ? say(GIVE_TIP, r, P, life) : say(HELP_OTHER[r], life, P))
       : (when && when.when === 'now') || g[r] >= FEW ? say(ROLE_PEOPLE[r].close, life, P) : say(ROLE_PEOPLE[r].find, life, P);
     const dy = !when ? '' : when.st ? `；大運 ${spanAge(when.st.startYear, when.st.endYear, by)}走${when.st.parts.map((x) => x.shishen).join('、')}，正是這一類`
       : `；接下來${stages.length > 1 ? '兩段' : '這段'}大運都沒走到這一類`;
@@ -460,14 +473,16 @@ export function peopleMaster(bazi, ys, { name = '你', pron = name === '你' ? '
     life,
     you,
     // 看別人的頁面最上面一行：你是他的哪一種人（斷語上面，masterCard 的 lead）
-    lead: you ? say(YOU_LINE, you.level, P, nm(you.role)) : null,
+    lead: up ? `對${P}來說，你是「${say(KID_NAME, you.role, P)}」。` : you ? say(YOU_LINE, you.level, P, nm(you.role)) : null,
     badge: ROLE_PEOPLE[need].badge[life],
     // 忌神至少一類（身強、身弱各兩類，中和一類，都不會和喜用重疊），「適量就好」這半句一定有
     verdict: `${W}最需要${brief(need)}，其次是${brief(also)}；${enough.map(brief).join('和')}適量就好。屬${ty.animals.join('、')}的人特別幫得上${P}。`,
     points: [first, second, ...rest],
     // 叮嚀：自己的頁面照最需要的那一類；看別人的頁面對你說——你是他平常的那一類，講你能做的；
-    // 你正是他需要的（做法已經寫在那一點），講常來往；名單上沒有你、或你是他適量就好的那一類，講幫他牽線
+    // 你正是他需要的（做法已經寫在那一點），講常來往；名單上沒有你、或你是他適量就好的那一類，講幫他牽線。
+    // 你未滿 18 歲、他已經成年：照你是他的哪一種孩子講你做得到的（五種說法，和卡片「反過來」同一句）
     closing: self ? say(NEED_CLOSING, need, P, life)
+      : up ? say(KID_GIVE, you.role, P)
       : !you || you.level === 'enough' ? say(OTHER_CLOSING, life, P)
         : you.level === 'normal' ? say(GIVE_TIP, you.role, P, life) : say(YOU_CLOSING, life, P),
     why,

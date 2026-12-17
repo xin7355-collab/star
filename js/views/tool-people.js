@@ -9,6 +9,8 @@
 // 弱點要誰補（#285）：最明顯的兩個盲點 → 要找哪種個性（App 整理）→ 名單上誰是（第二輪逐人算優點，先出畫面）。
 // 這一頁的人已經成年時，名單上未滿 18 歲的孩子不列進名單對照（孩子不是幫手，12/15 使用者回報；core 的 kidOf），
 // 卡片底下寫出不列的是誰；剛認識的人輸入的是孩子，也改用孩子的講法。
+// 「我」未滿 18 歲、看的是大人的頁面（12/17 第六輪）：最上面一行、怎麼做、叮嚀用孩子的講法（core 的 peopleMaster youLife），
+// 名單註記寫「你」，不把「我」當成孩子的名字列出來。
 
 import { h, fill } from '../ui/dom.js';
 import { cardHead } from '../ui/icons.js';
@@ -39,15 +41,19 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
   const P = p.self ? '你' : p.gender === '女' ? '她' : '他';
   const settings = ctx.getSettings();
   // 看別人的頁面：名單上的「我」是他的哪一種人（我的日主五行對他是哪一類，和每個人的卡片「反過來」同一個算法）。
-  // 名單上沒有「我」、或「我」的生日排不出來，就不寫那一行
+  // 名單上沒有「我」、或「我」的生日排不出來，就不寫那一行。「我」的年紀也帶進去：未滿 18 歲看大人用孩子的講法
   let youDm = null;
+  let youLife = null;
   if (!p.self) {
     const mine = ctx.getPeople().find((x) => x.self);
     const myIn = mine ? ctx.inputOf(mine) : null;
     const mb = myIn ? B.buildBazi(myIn, { gender: null, sect: settings.sect, solarTime: settings.solarTime, today: opts.today }) : null;
-    if (mb && mb.ok) youDm = mb.dayMaster.wx;
+    if (mb && mb.ok) {
+      youDm = mb.dayMaster.wx;
+      youLife = N.lifeOf(mb, year);
+    }
   }
-  const m = N.peopleMaster(bazi, ys, { name: W, pron: P, year, youDm });
+  const m = N.peopleMaster(bazi, ys, { name: W, pron: P, year, youDm, youLife });
   const { levels, life } = m;
   const me = N.personOf(bazi);
   const tianyi = N.tianyiOf(me);
@@ -277,6 +283,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     const tyNames = [];
     const skipped = [];
     const kids = []; // 未滿 18 歲、這一頁的人已經成年：孩子不是幫手，不列進五種人、貴人生肖、弱點和卡關的名單（core 的 kidOf）
+    let youKid = false; // 「我」自己也是那樣的孩子：註記寫「你」，不把「我」當成孩子的名字（以前寫「…不列進這五種人：我、小寶」）
     const valid = []; // 第二輪逐人算優點用（名字旁邊、弱點要誰補）
     for (let i = 0; i < others.length; i++) {
       if (i && i % BATCH === 0) await yieldFrame();
@@ -290,7 +297,8 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
         continue;
       }
       if (N.kidOf(N.lifeOf(b, year), life)) {
-        kids.push(x.name);
+        if (x.self) youKid = true;
+        else kids.push(x.name);
         continue;
       }
       const r = N.matchPerson(me, N.personOf(b), levels, tianyi);
@@ -321,7 +329,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
         h('p', { class: 'hint', text: `名單上只有${p.self ? '你自己' : p.name}：到「我的」新增家人朋友（填生日），這裡就會標出誰是哪一種人。` }),
         h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small', text: '去新增', onclick: () => ctx.go('me') })),
       ] : null,
-      kids.length ? h('p', { class: 'muted small', id: 'people-kids', text: T.KID_SKIP(kids, p.self) }) : null,
+      kids.length || youKid ? h('p', { class: 'muted small', id: 'people-kids', text: T.KID_SKIP(kids, p.self, youKid) }) : null,
       skipped.length ? h('p', { class: 'muted small', text: `沒有列入：${skipped.join('、')}（生日資料不完整，到「我的」補上）。` }) : null);
     paintStuck();
     await fillPeople(valid);
