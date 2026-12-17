@@ -3,7 +3,7 @@
 // 原本的命盤是「點一宮看細節」，沒有總結，看完不知道重點在哪。文字由本 App 撰寫。純函式，可在 Node 測試。
 
 import { sanFang } from './ziwei-pattern.js';
-import { mutagenIn, ZIWEI_STARS, PALACE_DOMAIN, DECADE_FOCUS } from './reading-texts.js';
+import { mutagenIn, ZIWEI_STARS, palaceDomain, decadeFocus } from './reading-texts.js';
 
 /** 身宮只會落在命、夫妻、財帛、遷移、官祿、福德六宮：代表後天（中年以後）的重心 */
 export const BODY_PALACE_TEXT = {
@@ -40,9 +40,11 @@ const MUTAGEN_ROLE = { 化祿: '福氣與財源', 化權: '主導權與執行力
 
 /**
  * @param z buildZiwei 的結果（多胞胎時傳借宮後的盤）
- * @param {{maxAge?:number}} [opts]
+ * @param {{maxAge?:number, life?:string}} [opts] life：被看的人今年的年紀段（people-texts.js 的 lifeAt）。
+ *   孩子（young）的四化、今年流年講孩子會碰到的事（「零用錢與金錢觀念」不是「賺錢與花錢的方式」）；
+ *   大限照那一步開始的歲數換講法（decadeFocus），和年紀段無關：大人回頭看自己小時候那步也講孩子的事
  */
-export function ziweiSummary(z, { maxAge = 95 } = {}) {
+export function ziweiSummary(z, { maxAge = 95, life = 'work' } = {}) {
   const find = (name) => z.palaces.find((p) => p.name === name);
   const ming = find('命宮');
   const opp = (pal) => z.palaces.find((q) => q.index === (pal.index + 6) % 12);
@@ -53,7 +55,7 @@ export function ziweiSummary(z, { maxAge = 95 } = {}) {
   const mutagens = [];
   for (const pal of z.palaces) {
     for (const st of [...pal.major, ...pal.minor]) {
-      if (MUTAGENS.includes(st.mutagen)) mutagens.push({ mutagen: st.mutagen, star: st.name, palace: pal.name, role: MUTAGEN_ROLE[st.mutagen], text: `${st.name}${mutagenIn(st.mutagen, pal.name)}` });
+      if (MUTAGENS.includes(st.mutagen)) mutagens.push({ mutagen: st.mutagen, star: st.name, palace: pal.name, role: MUTAGEN_ROLE[st.mutagen], text: `${st.name}${mutagenIn(st.mutagen, pal.name, life)}` });
     }
   }
   mutagens.sort((a, b) => MUTAGENS.indexOf(a.mutagen) - MUTAGENS.indexOf(b.mutagen));
@@ -61,11 +63,15 @@ export function ziweiSummary(z, { maxAge = 95 } = {}) {
   const tones = z.palaces.map((pal) => ({ palace: pal.name, ...pick(sanFang(z, pal)) }));
   const strong = tones.filter((t) => t.tone === 'good').map((t) => t.palace);
   const weak = tones.filter((t) => t.tone === 'bad').map((t) => t.palace);
-  // 大限走勢：依起始歲數排，標出現在這一步
+  // 大限走勢：依起始歲數排，標出現在這一步。
+  // 歲數要落在那一步裡面才算現在：還沒走第一步大限時（虛歲小於五行局數，紫微叫童限），iztro 的 decadalIndex 是童限那一宮
+  // （四歲看夫妻宮），2026-12-17 掃到三歲的孩子被寫成「現在這十年（虛歲 26–35 歲）」
   const hs = z.horoscope;
+  const age = hs && Number.isInteger(hs.age) ? hs.age : null;
+  const isNow = (p) => !!hs && p.index === hs.decadalIndex && (age === null || (age >= p.decadal[0] && age <= p.decadal[1]));
   const decades = z.palaces
     .filter((p) => p.decadal && p.decadal[0] <= maxAge)
-    .map((p) => ({ palace: p.name, from: p.decadal[0], to: p.decadal[1], focus: DECADE_FOCUS[p.name] || '', tone: tones.find((t) => t.palace === p.name).tone, current: !!hs && p.index === hs.decadalIndex }))
+    .map((p) => ({ palace: p.name, from: p.decadal[0], to: p.decadal[1], focus: decadeFocus(p.name, p.decadal[0]), tone: tones.find((t) => t.palace === p.name).tone, current: isNow(p) }))
     .sort((a, b) => a.from - b.from);
   let year = null;
   if (hs) {
@@ -74,7 +80,7 @@ export function ziweiSummary(z, { maxAge = 95 } = {}) {
     const [lu, quan, ke, ji] = hs.yearlyMutagen || [];
     year = {
       palace: yp ? yp.name : null,
-      domain: yp ? PALACE_DOMAIN[yp.name] : '',
+      domain: yp ? palaceDomain(yp.name, life) : '',
       mutagens: [['化祿', lu], ['化權', quan], ['化科', ke], ['化忌', ji]].filter(([, s]) => s).map(([m, s]) => ({ mutagen: m, star: s, palace: where(s) })),
     };
   }
@@ -87,6 +93,8 @@ export function ziweiSummary(z, { maxAge = 95 } = {}) {
     strong,
     weak,
     decades,
+    // 還沒走第一步大限（童限）：{ age：今年虛歲, first：第一步大限從虛歲幾歲起 }
+    preDecade: age !== null && decades.length && age < decades[0].from ? { age, first: decades[0].from } : null,
     year,
   };
 }

@@ -11,12 +11,12 @@
 
 import { SIGNS } from './zodiac.js';
 import { NATURES, GO_TAGS } from './jobs.js';
-import { emergingFit, AI_ADVICE } from './emerging.js';
+import { emergingFit, AI_ADVICE, AI_ADVICE_YOUNG } from './emerging.js';
 import { positionsAt } from './astro.js';
 import { liunian, yongShen, ganzhiTone, liChunYear } from './bazi.js';
 import { geju } from './geju.js';
-import { dominantShishen, personalYearNumber, PERSONAL_YEAR } from './reading.js';
-import { SHISHEN_GROUPS, ZIWEI_STARS, LIFEPATH_DETAIL, SIGN_DETAIL, DECADE_FOCUS } from './reading-texts.js';
+import { dominantShishen, personalYearNumber, personalYearText } from './reading.js';
+import { SHISHEN_GROUPS, ZIWEI_STARS, LIFEPATH_DETAIL, SIGN_DETAIL, decadeFocus } from './reading-texts.js';
 import { BLOOD } from './blood.js';
 
 // 工作性質的定義搬到 jobs.js（工作選單也要用；jobs.js 不能依賴這個比較重的模組，名單存檔會用到它）
@@ -90,12 +90,13 @@ function transitHouses(natal, year) {
 }
 
 /**
- * @param {{natal?:object, bazi?:object, ziwei?:object, birth:{y,m,d}, bloodType?:string, today:{y,m,d}, lifePathNumber:number, from?:number|null}} input
+ * @param {{natal?:object, bazi?:object, ziwei?:object, birth:{y,m,d}, bloodType?:string, today:{y,m,d}, lifePathNumber:number, from?:number|null, young?:boolean}} input
  *   from：工作運前三年的細節從哪一年起（不給是今年；看孩子是 18 歲那年，和工作時間軸同一組年份）
+ *   young：未滿 18 歲，新興產業的「怎麼開始」和 AI 時代的建議用孩子版
  *   ziwei 由呼叫端先處理好多胞胎借宮（和綜合解讀用同一張盤）
  */
 // who：看自己是「你」，看別人是名字（2026-12-16：看媽媽時「你日主身強」「是你的偏財年」會把媽媽的盤講成看的人的）
-export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bloodType = '', today, lifePathNumber, from = null, who = '你' }) {
+export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bloodType = '', today, lifePathNumber, from = null, who = '你', young = false }) {
   const votes = {};
   const points = [];
   const vote = (keys, source) => {
@@ -150,8 +151,9 @@ export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bl
     : null;
 
   // 新興產業（AI、半導體、資安、綠能、長照……）：工作性質票數＋喜用五行；AI 時代的建議看票數最多的工作性質
-  const emerging = emergingFit({ ranked, ys, who });
-  const aiAdvice = ranked[0] ? { nature: ranked[0].label, text: AI_ADVICE[ranked[0].key] } : null;
+  // 看孩子（young）：判斷一樣，「怎麼開始」和 AI 時代的建議改講現在可以做的
+  const emerging = emergingFit({ ranked, ys, who, young });
+  const aiAdvice = ranked[0] ? { nature: ranked[0].label, text: (young ? AI_ADVICE_YOUNG : AI_ADVICE)[ranked[0].key] } : null;
   return { natures, ranked, consensus: consensus.length > 0, points, industries, emerging, aiAdvice, future: buildFuture({ natal, bazi, ziwei, birth, today, ys, from, who }) };
 }
 
@@ -178,9 +180,11 @@ function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null, who = 
       const toneText = y.tone ? `天干${y.tone.ganWx}（${y.tone.gan}）、地支${y.tone.zhiWx}（${y.tone.zhi}）：${y.tone.text}` : `天干屬${wx}`;
       pts.push({ system: '八字', text: `${y.ganzhi}年是${who}的「${y.shishen}」年。${toneText}${y.shishenText}` });
     }
+    // 流年數照那一年的年紀講（和生命靈數工具、人生時間軸同一句）：以前看八十幾歲的人也寫「換跑道」「轉職」「升遷加薪」
     const py = personalYearNumber(birth, year);
-    pts.push({ system: '生命靈數', text: `流年數 ${py}：${PERSONAL_YEAR[py]}` });
-    if (!headline) headline = PERSONAL_YEAR[py].split('：')[0];
+    const pyText = personalYearText(py, birth.y, year);
+    pts.push({ system: '生命靈數', text: `流年數 ${py}：${pyText}` });
+    if (!headline) headline = pyText.split('：')[0];
     const tr = transitHouses(natal, year);
     if (tr) {
       pts.push({ system: '占星', text: `木星（機會）走到第 ${tr.jupiter.house} 宮${SIGNS[tr.jupiter.sign].name}：${HOUSE_AREA[tr.jupiter.house - 1]}方面容易有好機會；土星（考驗）在第 ${tr.saturn.house} 宮${SIGNS[tr.saturn.sign].name}：${HOUSE_AREA[tr.saturn.house - 1]}需要負責與打基礎${tr.solar ? '（沒有出生時間，以太陽星座推算宮位）' : ''}。` });
@@ -200,9 +204,14 @@ function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null, who = 
 
   let decade = null;
   if (ziwei && ziwei.ok && ziwei.horoscope) {
-    const cur = ziwei.palaces.find((p) => p.index === ziwei.horoscope.decadalIndex);
-    const next = cur ? ziwei.palaces.find((p) => p.decadal && p.decadal[0] === cur.decadal[1] + 1) : null;
-    const describe = (p) => p && { palace: p.name, ages: `虛歲 ${p.decadal[0]}–${p.decadal[1]} 歲`, focus: DECADE_FOCUS[p.name] || '' };
+    // 起運前（童限）iztro 的 decadalIndex 是童限那一宮，那一宮的大限歲數對不上現在的年紀：當成還沒進大限，下一步是第一步大限
+    // （和紫微工具 ziweiSummary 同一個判斷，12/17）
+    const age = Number.isInteger(ziwei.horoscope.age) ? ziwei.horoscope.age : null;
+    const inRange = (p) => p.decadal && (age === null || (age >= p.decadal[0] && age <= p.decadal[1]));
+    const cur = ziwei.palaces.find((p) => p.index === ziwei.horoscope.decadalIndex && inRange(p)) || null;
+    const first = ziwei.palaces.filter((p) => p.decadal).sort((x, y) => x.decadal[0] - y.decadal[0])[0];
+    const next = cur ? ziwei.palaces.find((p) => p.decadal && p.decadal[0] === cur.decadal[1] + 1) : first && age !== null && age < first.decadal[0] ? first : null;
+    const describe = (p) => p && { palace: p.name, ages: `虛歲 ${p.decadal[0]}–${p.decadal[1]} 歲`, focus: decadeFocus(p.name, p.decadal[0]) };
     decade = { current: describe(cur), next: describe(next) };
   }
   return { years: out, dayun, decade };

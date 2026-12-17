@@ -143,6 +143,35 @@ test('適合什麼工作（看未滿 18 歲的孩子）：本錢、做法、怎�
   }
 });
 
+test('沒做測驗、未滿 12 歲：不叫孩子做測驗（題目給 12 歲以上的人自己作答），改講現在怎麼觀察喜好；12 歲起請本人做；做過的結果照常對照', () => {
+  // 2026-12-17 用虛構的小寶（6 歲）重現：「做測驗，確認小寶現在喜不喜歡」「做「興趣與性格測驗」（約 6 分鐘）」
+  const pool = poolOf(null);
+  const textOf = (m) => m.points.flatMap((p) => [p.claim, p.because, p.so]);
+  for (const age of [0, 6, 11]) {
+    const kid = workFitReport({ career: CAREER, quiz: null, pool, name: '小寶', young: true, age });
+    const t = textOf(kid).join('\n');
+    assert.doesNotMatch(t, /做測驗|約 6 分鐘|做「興趣與性格測驗」/, `${age}`);
+    assert.match(t, /先觀察小寶喜歡做什麼/);
+    assert.match(t, /12 歲/);
+    assert.deepEqual(lintMaster(kid), [], `${age}`);
+  }
+  for (const age of [12, 17]) {
+    const teen = workFitReport({ career: CAREER, quiz: null, pool, name: '小安', young: true, age });
+    const p = teen.points.find((x) => x.claim === '做測驗，確認小安現在喜不喜歡');
+    assert.ok(p, `${age}`);
+    // 看別人：題目問的是本人平常的樣子，請本人做
+    assert.match(p.so, /^請小安自己做「興趣與性格測驗」/);
+    assert.deepEqual(lintMaster(teen), [], `${age}`);
+  }
+  // 看自己、不知道年紀的照舊
+  const self = workFitReport({ career: CAREER, quiz: null, pool, name: '你' });
+  assert.match(self.points.find((x) => x.claim.startsWith('做測驗')).so, /^做「興趣與性格測驗」/);
+  assert.ok(workFitReport({ career: CAREER, quiz: null, pool, name: '小寶', young: true }).points.some((x) => x.claim.startsWith('做測驗')));
+  // 做過測驗（例如以前做的）：照常對照，不因為年紀小就不看
+  const withQuiz = workFitReport({ career: CAREER, quiz: QUIZ, pool: poolOf(QUIZ), name: '小寶', young: true, age: 6 });
+  assert.ok(withQuiz.points.some((x) => /^測驗/.test(x.claim)));
+});
+
 test('看別人時講的是對方：天賦與行業、新興產業、未來時機、綜合推薦的原因、適合什麼工作都用名字，不把對方寫成「你」；「老師幫你排怎麼轉」是對看的人說，保留', () => {
   const MOM = { date: { y: 1962, m: 11, d: 20 }, time: { h: 9, mi: 0 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
   const today = { y: 2026, m: 12, d: 16 };

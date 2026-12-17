@@ -1,7 +1,7 @@
 // 年份括號歲數（2026-12-12 使用者：「年份會發生的事情，都括弧幾歲」）。離線可跑。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ageAt, yearAge, yearsAge, spanAge } from '../js/core/age.js';
+import { ageAt, yearAge, yearsAge, spanAge, ageToday, QUIZ_AGE, ADULT } from '../js/core/age.js';
 import { buildBazi } from '../js/core/bazi.js';
 import { yearsWithoutAge } from '../scripts/copy-rules.mjs';
 
@@ -37,4 +37,17 @@ test('文案檢查認得每一種寫法：單一年份、「年」、區間開�
   assert.deepEqual(yearsWithoutAge('2030–2039 走正官運', 1988), ['2030', '2039']);
   assert.deepEqual(yearsWithoutAge('1975 年的老歌、月薪 2500 元', 1988), []);
   assert.deepEqual(yearsWithoutAge('2028 要守財', null), [], '不知道出生年就不檢查');
+});
+
+test('今天的實歲：今年生日還沒過少一歲；還沒出生、資料不完整回傳 null。興趣與性格測驗自己作答的年紀是 12 歲（國中）', () => {
+  const b = { y: 2014, m: 9, d: 9 };
+  assert.equal(ageToday(b, { y: 2026, m: 9, d: 8 }), 11);
+  assert.equal(ageToday(b, { y: 2026, m: 9, d: 9 }), 12);
+  assert.equal(ageToday(b, { y: 2026, m: 12, d: 17 }), 12);
+  assert.equal(ageToday({ y: 2026, m: 1, d: 1 }, { y: 2026, m: 1, d: 1 }), 0);
+  assert.equal(ageToday({ y: 2026, m: 12, d: 18 }, { y: 2026, m: 12, d: 17 }), null);
+  assert.equal(ageToday(null, { y: 2026, m: 1, d: 1 }), null);
+  assert.equal(ageToday({ y: 2000 }, { y: 2026, m: 1, d: 1 }), null);
+  assert.equal(QUIZ_AGE, 12);
+  assert.ok(QUIZ_AGE < ADULT);
 });

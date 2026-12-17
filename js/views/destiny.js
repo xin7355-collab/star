@@ -17,7 +17,7 @@ import { jumpNav } from '../ui/jump-nav.js';
 import { processFold, splitProcess, asProcess } from '../ui/fold.js';
 import { scrollToSection } from '../ui/scroll-to.js';
 import { GUESS_BY } from '../core/hour-windows.js';
-import { yearAge, spanAge } from '../core/age.js';
+import { yearAge, spanAge, ageToday, QUIZ_AGE } from '../core/age.js';
 import { baziMaster, ziweiMaster, yearMaster, numerologyMaster } from '../core/master-texts.js';
 import { MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS } from '../core/schools.js';
 import { failureText, STALE_TEXT } from '../ui/stale-module.js';
@@ -61,6 +61,8 @@ const FOLD_LABEL = { liunian: '看每一年、每個月的細節', reading: '看
 const PALACE_FIELD = { 命宮: 'ming', 官祿: 'career', 夫妻: 'love', 財帛: 'wealth' };
 // 12 宮各管什麼的地圖用的短說法（格子裡放得下、手機上 13px 以上讀得到）
 const PALACE_SHORT = { 命宮: '你自己', 兄弟: '手足、同事', 夫妻: '感情婚姻', 子女: '子女晚輩', 財帛: '賺錢花錢', 疾厄: '身體', 遷移: '出外', 僕役: '朋友人脈', 官祿: '工作', 田宅: '家和房子', 福德: '心情享受', 父母: '長輩上司' };
+// 看孩子（未滿 18 歲）的地圖：宮一樣，講孩子會碰到的事（12/17：六歲的小寶地圖寫「賺錢花錢」「工作」「長輩上司」）
+const PALACE_SHORT_YOUNG = { 兄弟: '手足、同學', 夫妻: '將來感情', 子女: '晚輩創作', 財帛: '零用錢', 僕役: '朋友同學', 官祿: '讀書', 田宅: '家庭', 父母: '父母師長' };
 const WX_CLASS = { 木: 'wx-wood', 火: 'wx-fire', 土: 'wx-earth', 金: 'wx-metal', 水: 'wx-water' };
 const MUTAGEN_CLASS = { 化祿: 'mg-lu', 化權: 'mg-quan', 化科: 'mg-ke', 化忌: 'mg-ji' };
 const FLOW_VIEWS = [{ value: 'day', label: '今天' }, { value: 'month', label: '這個流月' }, { value: 'year', label: '今年' }];
@@ -788,7 +790,11 @@ export function mountDestiny(root, ctx) {
 
   // ── 紫微命盤
   async function drawZiwei(p, input, opts) {
-    const [{ buildZiwei, STAR_TEXT, flowMonthRange, flowYearRange }, { rotateZiwei, twinsInfo }, { PALACE_TEXT, ZIWEI_STARS, PALACE_DOMAIN, BRIGHTNESS_TEXT, mutagenIn }, { pairText, sanFang, mingPatterns }, { ziweiSummary }, F] = await Promise.all([import('../core/ziwei.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/ziwei-pattern.js'), import('../core/ziwei-summary.js'), import('../core/ziwei-flow.js')]);
+    const [{ buildZiwei, STAR_TEXT, flowMonthRange, flowYearRange }, { rotateZiwei, twinsInfo }, { palaceText, ZIWEI_STARS, palaceDomain, BRIGHTNESS_TEXT, mutagenIn }, { pairText, sanFang, mingPatterns }, { ziweiSummary }, F, { lifeAt }] = await Promise.all([import('../core/ziwei.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/ziwei-pattern.js'), import('../core/ziwei-summary.js'), import('../core/ziwei-flow.js'), import('../core/people-texts.js')]);
+    // 看孩子（未滿 18 歲）：宮管的事、生年四化、大限、流年、流月流日、老師卡講孩子會碰到的事；判斷不變（12/17）
+    const life = lifeAt(input.date.y, opts.today.y);
+    // 孩子的夫妻宮講的是長大以後的感情：今年、這個月走到這一宮時不叫孩子去看
+    const later = (palace) => life === 'young' && palace === '夫妻';
     const zopts = { gender: p.gender, solarTime: opts.solarTime, at: opts.today, sect: opts.sect, school: opts.ziweiSchool, yearDivide: opts.ziweiYear };
     // 排盤時順便排這個流月（今天也在裡面）：多算的時間很少；「今年」要排整年，切過去才算
     const z0 = buildZiwei(input, { ...zopts, flows: flowMonthRange(opts.today) });
@@ -876,27 +882,27 @@ export function mountDestiny(root, ctx) {
       drawLines();
       // 命宮、官祿、夫妻、財帛有專屬文案；其他宮用「星的特質表現在這一宮管的事上」，不套命宮的個性
       const field = PALACE_FIELD[pal.name];
-      const starText = (st) => (field && ZIWEI_STARS[st.name]?.[field]) || `${STAR_TEXT[st.name] || ''}落在${pal.name}，這些特質會表現在${PALACE_DOMAIN[pal.name] || '這一宮的事'}上。`;
+      const starText = (st) => (field && ZIWEI_STARS[st.name]?.[field]) || `${STAR_TEXT[st.name] || ''}落在${pal.name}，這些特質會表現在${palaceDomain(pal.name, life) || '這一宮的事'}上。`;
       // 借對宮的星：星的特質看這一宮的事，但四化留在它真正所在的對宮（不能寫成「化忌在福德」）
       const starLi = (st, mutPalace = pal.name) => h('li', {},
         h('b', { text: `${st.name}${st.brightness ? `（${st.brightness}）` : ''}${st.mutagen ? ` ${st.mutagen}` : ''}` }),
         h('span', { text: `：${starText(st)}` }),
         st.brightness && BRIGHTNESS_TEXT[st.brightness] ? h('div', { class: 'muted small', text: `亮度${BRIGHTNESS_TEXT[st.brightness]}。` }) : null,
-        st.mutagen ? h('div', { class: 'muted small', text: `${mutagenIn(st.mutagen, mutPalace)}${mutPalace !== pal.name ? `（四化在對宮${mutPalace}，這裡是借來看）` : ''}` }) : null);
+        st.mutagen ? h('div', { class: 'muted small', text: `${mutagenIn(st.mutagen, mutPalace, life)}${mutPalace !== pal.name ? `（四化在對宮${mutPalace}，這裡是借來看）` : ''}` }) : null);
       const opp = z.palaces.find((q) => q.index === (pal.index + 6) % 12);
       const pair = pairText(pal.major.length ? pal.major : opp.major);
       const sf = sanFang(z, pal);
       fill(detail,
         h('h3', { text: `${pal.name}（${pal.stem}${pal.branch}）${pal.isBody ? '・身宮' : ''}${pal.originalName ? `・原本的${pal.originalName}` : ''}` }),
-        h('p', { class: 'muted', text: PALACE_TEXT[pal.name] || '' }),
+        h('p', { class: 'muted', text: palaceText(pal.name, life) || '' }),
         h('p', { class: 'muted small', text: `大限 ${pal.decadal[0]}–${pal.decadal[1]} 歲（虛歲）` }),
         pal.major.length
           ? h('ul', { class: 'plain' }, pal.major.map((st) => starLi(st)))
           : [h('p', { text: `空宮：沒有主星，借對宮（${opp.name}）的${opp.major.length ? opp.major.map((x) => x.name).join('、') : '星曜'}來看，這一宮的事比較受環境影響。` }), opp.major.length ? h('ul', { class: 'plain' }, opp.major.map((st) => starLi(st, opp.name))) : null],
         pal.minor.length ? h('p', { text: `輔星：${pal.minor.map((st) => st.name + (st.mutagen ? `（${st.mutagen}）` : '')).join('、')}` }) : null,
-        pal.minor.filter((st) => st.mutagen).map((st) => h('p', { class: 'muted small', text: mutagenIn(st.mutagen, pal.name) })),
+        pal.minor.filter((st) => st.mutagen).map((st) => h('p', { class: 'muted small', text: mutagenIn(st.mutagen, pal.name, life) })),
         pal.adjective.length ? h('p', { class: 'muted small', text: `雜曜：${pal.adjective.join('、')}` }) : null,
-        pair ? h('p', {}, h('b', { text: '雙星組合：' }), pal.name === '命宮' ? pair : `${pair}這組特質會表現在${PALACE_DOMAIN[pal.name] || '這一宮的事'}上。`) : null,
+        pair ? h('p', {}, h('b', { text: '雙星組合：' }), pal.name === '命宮' ? pair : `${pair}這組特質會表現在${palaceDomain(pal.name, life) || '這一宮的事'}上。`) : null,
         h('h4', { text: '三方四正（命盤上的連線）' }),
         h('ul', { class: 'plain sf-list' }, sf.list.map((x) => h('li', {}, h('b', { text: `${x.role}・${x.palace.name}` }), `：${x.stars.length ? x.stars.map((st) => st.name).join('、') : '沒有主星'}${x.borrowed && x.stars.length ? '（空宮，借對宮）' : ''}`))),
         h('p', {}, h('b', { text: '四化：' }), sf.mutagens.length ? sf.mutagens.map((m) => `${m.star}${m.mutagen}（${m.palace}）`).join('、') : '三方四正沒有生年四化'),
@@ -922,7 +928,7 @@ export function mountDestiny(root, ctx) {
     // 一打開就先看命宮（不捲動畫面）：連線、雙星與三方四正都先示範一次
     showPalace(z.palaces.find((q) => q.name === '命宮') || z.palaces[0], { scroll: false });
     // 紫微重點：先給一頁看得懂的總結（命宮、身宮、四化、強弱宮），再點命盤看細節
-    const S = ziweiSummary(z);
+    const S = ziweiSummary(z, { life });
     const TONE_CLS = { good: 'lv-high', mid: 'lv-flat', bad: 'lv-poor' };
     const TONE_WORD = { good: '順', mid: '平', bad: '辛苦' };
     const summaryCard = h('section', { class: 'card feature' },
@@ -940,14 +946,15 @@ export function mountDestiny(root, ctx) {
     // 大限和今年流年自己一張（12/8 介面盤點：放在紫微重點裡一張 3.1 屏，「跳到」也找不到大限）
     const decadesCard = h('section', { class: 'card', id: 'ziwei-decades' },
       cardHead(h, 'calendar', S.year ? '大限與流年' : '大限', S.year ? '十年一步的走勢，和今年走到哪一宮' : '十年一步的走勢'),
+      S.preDecade ? h('p', { class: 'small', text: `虛歲 ${S.preDecade.first} 歲才走第一步大限：現在（虛歲 ${S.preDecade.age} 歲）還在童限，下面從第一步開始列。` }) : null,
       h('ol', { class: 'decades' }, S.decades.map((d) => h('li', { class: d.current ? 'now' : '' },
         h('div', { class: 'dc-head' }, h('b', { text: `${d.from}–${d.to} 歲` }), h('span', { text: `${d.palace}大限` }), d.current ? h('span', { class: 'badge', text: '現在' }) : null, h('span', { class: `ly-level ${TONE_CLS[d.tone]}`, text: TONE_WORD[d.tone] })),
         h('div', { class: 'muted small', text: d.focus })))),
       h('p', { class: 'muted small', text: '歲數是虛歲；順或辛苦看那一宮的三方四正。更細的逐年重點在「人生時間軸」。' }),
       S.year ? [
         h('h3', { text: `${opts.today.y} 年的紫微流年` }),
-        h('p', { text: `流年命宮走到「${S.year.palace}」：今年最受影響的是${S.year.domain}。` }),
-        h('ul', { class: 'reasons' }, S.year.mutagens.map((m) => h('li', { class: m.mutagen === '化忌' ? 'tone-bad' : 'tone-good', text: `流年${m.mutagen}（${m.star}）在${m.palace || '盤外'}：${m.mutagen === '化忌' ? '這方面今年要多花心力。' : m.mutagen === '化祿' ? '這方面今年有收穫、比較順。' : m.mutagen === '化權' ? '這方面今年你比較有主導權。' : '這方面今年有好名聲、遇得到貴人。'}` }))),
+        h('p', { text: `流年命宮走到「${S.year.palace}」：${later(S.year.palace) ? '這一宮講長大以後的感情，今年先不用看。' : `今年最受影響的是${S.year.domain}。`}` }),
+        h('ul', { class: 'reasons' }, S.year.mutagens.map((m) => h('li', { class: m.mutagen === '化忌' ? 'tone-bad' : 'tone-good', text: `流年${m.mutagen}（${m.star}）在${m.palace || '盤外'}：${later(m.palace) ? '這一宮講長大以後的感情，今年先不用看。' : m.mutagen === '化忌' ? '這方面今年要多花心力。' : m.mutagen === '化祿' ? '這方面今年有收穫、比較順。' : m.mutagen === '化權' ? '這方面今年你比較有主導權。' : '這方面今年有好名聲、遇得到貴人。'}` }))),
       ] : null);
 
     const palaceKey = (x) => (x && x !== '命宮' ? x.replace(/宮$/, '') : x);
@@ -960,7 +967,7 @@ export function mountDestiny(root, ctx) {
     const zm = ziweiMaster({
       name: p.self ? '你' : p.name, natalJi: jiOf(S.mutagens), yearJi: S.year ? jiOf(S.year.mutagens) : null, year: opts.today.y,
       summary: S, mingTone: sanFang(z, z.palaces.find((q) => q.name === '命宮')).tone, pattern: pats[0] || null,
-      birthYear: input.date.y,
+      birthYear: input.date.y, life,
     });
     // 命宮格局放在命盤後面自己一張（12/8 介面盤點：在命盤卡最底下，命盤卡 3.2 屏、「跳到」找不到）
     const patternCard = h('section', { class: 'card', id: 'ziwei-pattern' },
@@ -970,7 +977,7 @@ export function mountDestiny(root, ctx) {
         : h('p', { text: '命宮沒有符合常見的特殊格局：照主星與三方四正的吉凶看即可，一般格局反而少大起大落。' }),
       h('p', { class: 'hint', text: '格局取各派共通、條件明確的說法；同一張盤常同時有吉格和凶格，兩邊都要看。' }));
     // 外面只留老師怎麼看；命盤摘要、大限、流月流日、12 宮命盤、格局收進「看推算過程」
-    return [masterOf(zm, { tail: actions(p, 'ziwei', '紫微命盤', `命宮${z.soulBranch}・${z.fiveElementsClass}・命主${z.soul}`) }), ...[summaryCard, decadesCard, ziweiFlowCard(p, z, { today: opts.today, yearChart, F }), h(
+    return [masterOf(zm, { tail: actions(p, 'ziwei', '紫微命盤', `命宮${z.soulBranch}・${z.fiveElementsClass}・命主${z.soul}`) }), ...[summaryCard, decadesCard, ziweiFlowCard(p, z, { today: opts.today, yearChart, F, life }), h(
       'section',
       { class: 'card' },
       h('h2', { text: `${p.name}的紫微命盤` }),
@@ -986,9 +993,9 @@ export function mountDestiny(root, ctx) {
             return h('button', {
               type: 'button', class: `pal-map-cell${pal.name === '命宮' ? ' soul' : ''}`,
               style: { gridRow: String(pal.grid[0] + 1), gridColumn: String(pal.grid[1] + 1) },
-              'aria-label': `${pal.name}：管${PALACE_DOMAIN[pal.name] || PALACE_SHORT[pal.name] || ''}${muts.length ? `，有${muts.join('、')}` : ''}，點了看放大說明`,
+              'aria-label': `${pal.name}：管${palaceDomain(pal.name, life) || PALACE_SHORT[pal.name] || ''}${muts.length ? `，有${muts.join('、')}` : ''}，點了看放大說明`,
               onclick: () => showPalace(pal),
-            }, h('b', { text: pal.name }), h('span', { text: PALACE_SHORT[pal.name] || '' }),
+            }, h('b', { text: pal.name }), h('span', { text: (life === 'young' && PALACE_SHORT_YOUNG[pal.name]) || PALACE_SHORT[pal.name] || '' }),
             muts.length ? h('span', { class: 'pal-map-mg' }, muts.map((m) => h('span', { class: `mg ${MUTAGEN_CLASS[m]}`, text: m.slice(1) }))) : null);
           }),
           h('div', { class: 'pal-map-center', 'aria-hidden': 'true' }, h('b', { text: '12 宮' }), h('span', { text: '每一宮管人生的一件事；點一宮看放大說明' })))),
@@ -1002,7 +1009,7 @@ export function mountDestiny(root, ctx) {
   }
 
   // ── 紫微流月流日：今天／這個流月／今年三段，切換只重畫這張卡，不重排整張命盤
-  function ziweiFlowCard(p, z, { today, yearChart, F }) {
+  function ziweiFlowCard(p, z, { today, yearChart, F, life = 'work' }) {
     let view = load('ziweiFlowView', 'month');
     if (!FLOW_VIEWS.some((v) => v.value === view)) view = 'month';
     const body = h('div', { class: 'zflow', 'aria-live': 'polite' });
@@ -1011,9 +1018,9 @@ export function mountDestiny(root, ctx) {
     const mdw = (d) => `${md(d)}（${WEEKDAY[isoWeekday(d) - 1]}）`;
     const num = (d) => Date.UTC(d.y, d.m - 1, d.d);
     const reading = (zz, flow, unit, lead) => {
-      const r = F.flowReading(zz, flow, { unit });
+      const r = F.flowReading(zz, flow, { unit, life });
       return [
-        h('p', { text: `${lead}走到本命${F.palaceLabel(r.palace)}：${r.domain}的事比較有感。` }),
+        h('p', { text: `${lead}走到本命${F.palaceLabel(r.palace)}：${r.focus}` }),
         h('p', { class: `sf-verdict ${FLOW_TONE[r.tone].verdict}`, text: r.reason }),
         h('ul', { class: 'reasons' }, r.mutagens.map((m) => h('li', { class: m.mutagen === '化忌' ? 'tone-bad' : 'tone-good', text: m.text }))),
       ];
@@ -1057,13 +1064,13 @@ export function mountDestiny(root, ctx) {
         fill(body,
           h('h3', { text: `${ms[0].yearly.stemBranch}年的流月（${ymd(ms[0].from)}–${ymd(ms[ms.length - 1].to)}）` }),
           h('ol', { class: 'decades zflow-year' }, ms.map((m) => {
-            const r = F.flowReading(yz, m, { unit: '這個月' });
+            const r = F.flowReading(yz, m, { unit: '這個月', life });
             const now = num(m.from) <= num(today) && num(today) <= num(m.to);
             return h('li', { class: now ? 'now' : '' },
               h('div', { class: 'dc-head' }, h('b', { text: m.label }), h('span', { class: 'muted small', text: `${md(m.from)}–${md(m.to)}` }),
                 h('span', { text: `走到${F.palaceLabel(r.palace)}` }), now ? h('span', { class: 'badge', text: '現在' }) : null,
                 h('span', { class: `ly-level ${FLOW_TONE[r.tone].lv}`, text: FLOW_TONE[r.tone].word })),
-              h('div', { class: 'muted small', text: r.tone === 'mid' ? `${r.domain}的事比較有感；化祿、化忌都沒有進命宮，照平常安排。` : r.reason }),
+              h('div', { class: 'muted small', text: r.tone === 'mid' ? `${r.focus.replace(/。$/, '')}；化祿、化忌都沒有進命宮，照平常安排。` : r.reason }),
               m.leapAlt ? h('div', { class: 'muted small', text: `閏月上半月（${md(m.leapAlt.from)}–${md(m.leapAlt.to)}）照《全書》算下個月，兩派不同。` }) : null);
           })),
           h('p', { class: 'hint', text: '順、要小心只看化祿、化忌有沒有進到命宮（這個月的命宮或本命命宮），不是分數；點「這個流月」看這個月逐日的記號。' }));
@@ -1468,7 +1475,7 @@ export function mountDestiny(root, ctx) {
   // 只記同一個人的：換人還沿用，對方的同一項會一打開就是開的，一點反而收起來（E2E 抓到）
   const openDiff = new Set();
   let openDiffFor = null;
-  function traitCheckCard(p, r, TC, QA, QE, { circular = false } = {}) {
+  function traitCheckCard(p, r, TC, QA, QE, { circular = false, quizLater = false } = {}) {
     if (openDiffFor !== p.id) {
       openDiff.clear();
       openDiffFor = p.id;
@@ -1476,6 +1483,11 @@ export function mountDestiny(root, ctx) {
     // 看別人時主詞用名字（「八字說媽媽「穩重踏實」」）：寫「你」會把媽媽的個性講成看的人的
     const who = p.self ? '你' : p.name;
     const head = cardHead(h, 'sparkle', '說中與不像', `各系統說${who}的個性，和測驗逐句對照`);
+    // 未滿 12 歲不叫人去做測驗：題目給國中以上的人自己作答（age.js 的 QUIZ_AGE）
+    if (!p.quiz && quizLater) {
+      return h('section', { class: 'card', id: 'trait-check' }, head,
+        h('p', { text: `「興趣與性格測驗」的題目是給國中以上的人自己作答的；${who}滿 ${QUIZ_AGE} 歲（上國中）以後自己做了，這裡會逐句對照各系統說${who}的個性。` }));
+    }
     if (!p.quiz) {
       return h('section', { class: 'card', id: 'trait-check' }, head,
         h('p', { text: `做了「興趣與性格測驗」（56 題、約 6 分鐘）之後，這裡會逐句對照各系統說${who}的個性：哪幾句和測驗一樣、哪幾句不像。` }),
@@ -1525,6 +1537,8 @@ export function mountDestiny(root, ctx) {
     const who = p.self ? '你' : p.name;
     // 時辰是用測驗推出來的：上升、紫微命宮照測驗挑的，不能再拿來和測驗互相證明
     const circular = !!(input.timeGuess && input.timeGuess.by.includes('quiz'));
+    const age = ageToday(input.date, opts.today);
+    const quizLater = Number.isInteger(age) && age < QUIZ_AGE;
     // 老師解盤：只採用兩個以上系統一致的說法；有測驗就用測驗當裁判（使用者回饋「綜合解讀只是各別加起來」）
     const syn = SY.synthesize(r, { quiz: p.quiz || null, name: who, year: opts.today.y, circular, birthYear: input.date.y });
     const areas = r.areas.map((a) => h(
@@ -1566,7 +1580,8 @@ export function mountDestiny(root, ctx) {
           p.quiz ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small ghost', text: '看測驗哪幾題不一樣', onclick: () => scrollToSection('tc-diff') })) : null] : null,
         syn.singles.length ? h('details', { class: 'more', id: 'syn-singles' }, h('summary', { text: `只有一家提到的（${syn.singles.length} 項，沒寫進結論）` }),
           h('ul', { class: 'plain small' }, syn.singles.map((x) => h('li', {}, h('b', { text: `${x.label}：` }), h('span', { text: x.text }))))) : null,
-        !p.quiz ? h('div', { class: 'actions' }, h('span', { class: 'muted small', text: `做了興趣與性格測驗，這裡會用測驗當裁判：命盤說${who}有、測驗說不像的，不寫成${who}的特質。` }), h('button', { type: 'button', class: 'btn small ghost', text: '去做測驗', onclick: () => switchTool('career', 'quiz-card') })) : null,
+        !p.quiz ? h('div', { class: 'actions' }, h('span', { class: 'muted small', text: `做了興趣與性格測驗${quizLater ? `（${QUIZ_AGE} 歲以後本人作答）` : ''}，這裡會用測驗當裁判：命盤說${who}有、測驗說不像的，不寫成${who}的特質。` }),
+          quizLater ? null : h('button', { type: 'button', class: 'btn small ghost', text: '去做測驗', onclick: () => switchTool('career', 'quiz-card') })) : null,
         h('details', { class: 'more', id: 'syn-how' }, h('summary', { text: '老師解盤怎麼整合的' }),
           h('ul', { class: 'plain small' },
             h('li', { text: `參與的系統：${syn.systems.join('、')}。每個系統依${who}的盤面說${p.self ? '你' : ''}有哪些特質、今年哪些事順、哪些要小心。` }),
@@ -1590,7 +1605,7 @@ export function mountDestiny(root, ctx) {
     // 外面只留老師解盤；說中與不像、各系統原文、多胞胎怎麼看是依據，收起來
     const cards = [
       master,
-      asProcess(traitCheckCard(p, r, TC, QA, QE, { circular })),
+      asProcess(traitCheckCard(p, r, TC, QA, QE, { circular, quizLater })),
       asProcess(h('section', { class: 'card', id: 'reading-systems' }, cardHead(h, 'star', '各系統怎麼說（原始資料）', '老師解盤的依據：點開看每個系統的原文'), areas,
         h('p', { class: 'hint', text: '解讀文字由本 App 撰寫，命理與星座僅供參考；健康相關請以醫師意見為準。' }))),
     ];

@@ -7,7 +7,7 @@
 
 import { h, fill } from '../ui/dom.js';
 import { cardHead } from '../ui/icons.js';
-import { yearAge } from '../core/age.js';
+import { yearAge, ageToday, QUIZ_AGE } from '../core/age.js';
 
 const isoDate = (t) => `${t.y}-${String(t.m).padStart(2, '0')}-${String(t.d).padStart(2, '0')}`;
 const METER_TONE = { strong: 'tone-good', weak: 'tone-info', none: 'tone-bad' };
@@ -38,6 +38,8 @@ export async function drawHours(p, guessedInput, opts, { ctx, focus = () => {}, 
   const known = H.knownSlot(input, { solarTime: opts.solarTime });
   const guess = !known && p.hourGuess ? p.hourGuess : null;
   const who = p.self ? '你' : p.name;
+  const age = ageToday(input.date, opts.today);
+  const quizLater = Number.isInteger(age) && age < QUIZ_AGE;
   const risingOf = H.HOUR_FIELDS.find((f) => f.key === 'rising').get;
   const saveP = (patch, msg, id = 'hours-guess') => {
     focus(id);
@@ -159,8 +161,10 @@ export async function drawHours(p, guessedInput, opts, { ctx, focus = () => {}, 
     h('h3', { text: '線索一：個性（興趣與性格測驗）' }),
     p.quiz
       ? h('p', { class: 'small', text: `用${p.quiz.at ? ` ${p.quiz.at} ` : ''}做的測驗：每個時辰的上升星座、紫微命宮說的個性，和測驗逐句比。` })
-      : h('div', { class: 'actions' }, h('span', { class: 'muted small', text: '還沒做測驗（56 題、約 6 分鐘）。' }),
-        onTool ? h('button', { type: 'button', class: 'btn small ghost', text: '去做測驗', onclick: () => onTool('career', 'quiz-card') }) : null),
+      // 未滿 12 歲不叫人去做：測驗的題目給國中以上的人自己作答（age.js 的 QUIZ_AGE）
+      : quizLater ? h('p', { class: 'muted small', text: `還沒做測驗：題目給國中以上的人自己作答，${QUIZ_AGE} 歲以後再做。` })
+        : h('div', { class: 'actions' }, h('span', { class: 'muted small', text: '還沒做測驗（56 題、約 6 分鐘）。' }),
+          onTool ? h('button', { type: 'button', class: 'btn small ghost', text: '去做測驗', onclick: () => onTool('career', 'quiz-card') }) : null),
     !hasSources ? h('p', { class: 'muted small', text: '要有性別（紫微命宮）或出生地（上升星座）才比得了個性。' }) : null,
     h('h3', { text: '線索二：人生大事' }),
     h('p', { class: 'small', text: `填確定的年份就好（西元 ${birthY}～${todayY}）：結婚、生小孩、換工作、搬家、重病開刀、家中長輩離世…越多越準，至少 3 件。只存在這支手機。` }),

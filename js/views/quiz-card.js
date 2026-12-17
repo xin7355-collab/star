@@ -11,6 +11,7 @@ import {
   scoreQuiz, hollandCode, big5Level, eiOf, mbtiOf,
 } from '../core/quiz.js';
 import { allAnswers, saveAnswer } from './quiz-edit.js';
+import { QUIZ_AGE, ADULT } from '../core/age.js';
 
 const DRAFT_KEY = 'quiz-draft';
 const isAnswer = (a) => Number.isInteger(a) && a >= 1 && a <= 5;
@@ -19,11 +20,14 @@ let editOpen = false;
 const isoDate = (t) => `${t.y}-${String(t.m).padStart(2, '0')}-${String(t.d).padStart(2, '0')}`;
 
 /**
- * @param {{p:object, who:string, ctx:object, today:{y:number,m:number,d:number}, pendingCareer?:()=>object|null, focus?:(id:string)=>void}} o
+ * @param {{p:object, who:string, ctx:object, today:{y:number,m:number,d:number}, age?:number|null, pendingCareer?:()=>object|null, focus?:(id:string)=>void}} o
+ *   age：今天的實歲。未滿 12 歲（QUIZ_AGE）不給開始測驗，改講怎麼觀察；以前做過的結果照常顯示（2026-12-17）
  *   pendingCareer：工作表單有沒存的變更就回傳它（存測驗會讓整頁重畫，一起存才不會把剛選的工作洗掉）
  *   focus：存檔整頁重畫後捲回這個區塊
  */
-export function quizCard({ p, who, ctx, today, pendingCareer = () => null, focus = () => {} }) {
+export function quizCard({ p, who, ctx, today, age = null, pendingCareer = () => null, focus = () => {} }) {
+  const later = Number.isInteger(age) && age < QUIZ_AGE;
+  const young = Number.isInteger(age) && age < ADULT;
   const body = h('div', { class: 'quiz-body' });
   const card = h('section', { class: 'card', id: 'quiz-card' },
     cardHead(h, 'sparkle', `${who}的興趣與性格`, '測驗：職業興趣（何倫六型）＋五大性格'), body);
@@ -41,10 +45,26 @@ export function quizCard({ p, who, ctx, today, pendingCareer = () => null, focus
       h('ol', { class: 'plan' },
         h('li', { text: `職業興趣 ${INTEREST_ITEMS.length} 題：喜不喜歡這些活動 → 何倫六型（實作、研究、藝術、社會、企業、事務）。` }),
         h('li', { text: '性格 20 題：像不像你 → 五大性格（外向、親和、盡責、情緒穩定、開放）。' })),
+      // 看別人：題目問的是本人平常的樣子，別人代答量到的是代答的人的印象
+      p.self ? null : h('p', { class: 'small', text: `請${who}自己作答：題目問的是${who}平常的樣子，別人代答，量到的是代答的人的印象。` }),
       h('p', { class: 'muted small', text: '照「平常的你」直覺回答，沒有對錯。做到一半可以停，下次接著做。' }),
       h('div', { class: 'actions' },
         h('button', { type: 'button', class: 'btn primary', text: resume ? `繼續作答（第 ${answers.length + 1} 題）` : '開始測驗', onclick: () => ask(resume ? answers.length : 0) }),
         resume ? h('button', { type: 'button', class: 'btn ghost', text: '重新開始', onclick: () => { answers = []; keep(); ask(0); } }) : null),
+      note());
+  }
+
+  // 未滿 12 歲：題目是給國中以上的人自己作答的（「處理公文、表單和行政事務」「在聚會裡，我常是炒熱氣氛的人」），
+  // 不給開始測驗，改講現在怎麼觀察。2026-12-17 用虛構的小寶（6 歲）重現：六歲小孩也有「開始測驗」、要照「平常的你」回答
+  function notYet() {
+    fill(body,
+      h('p', { text: `這份測驗的題目是給國中以上的人自己作答的（例如「處理公文、表單和行政事務」「在聚會裡，我常是炒熱氣氛的人」）；${who}還不到 ${QUIZ_AGE} 歲，題目不合用，大人代答量到的是大人的印象。` }),
+      h('p', { text: '現在先觀察：' }),
+      h('ul', { class: 'reasons' },
+        h('li', { class: 'tone-good', text: '多接觸不同的活動：運動、畫畫、音樂、積木、閱讀、自然觀察，各試一段時間。' }),
+        h('li', { class: 'tone-good', text: `記下${who}做得最起勁、會主動一做再做的是哪一類，那就是興趣的線索。` }),
+        h('li', { class: 'tone-good', text: '不急著定方向：這個年紀興趣常常換，多試是好事。' })),
+      h('p', { class: 'muted small', text: `${QUIZ_AGE} 歲（上國中）以後，這裡會出現「開始測驗」，再讓${who}自己作答。` }),
       note());
   }
 
@@ -100,7 +120,9 @@ export function quizCard({ p, who, ctx, today, pendingCareer = () => null, focus
     const top = RIASEC_ORDER.map((t) => ({ t, n: r.riasec[t] })).sort((a, b) => b.n - a.n);
     fill(body,
       h('p', { class: 'master-verdict' },
-        code ? `興趣代碼 ${code}：${code.split('').map((t) => RIASEC[t].name).join('、')}。` : `六種興趣都不算特別高：代表還在摸索，或對「工作」本身的興趣普通，那就更要看收入、穩定、生活平衡哪個對${who}重要。`,
+        code ? `興趣代碼 ${code}：${code.split('').map((t) => RIASEC[t].name).join('、')}。`
+          : young ? '六種興趣都不算特別高：這個年紀興趣還在成形，多接觸不同的活動，過一兩年再做一次比比看。'
+            : `六種興趣都不算特別高：代表還在摸索，或對「工作」本身的興趣普通，那就更要看收入、穩定、生活平衡哪個對${who}重要。`,
         r.at ? h('small', { class: 'muted', text: `（${r.at} 測）` }) : null),
       h('h3', { text: '職業興趣（何倫六型）' }),
       h('div', { class: 'quiz-bars' }, top.map(({ t, n }) => bar(`${RIASEC[t].name} ${t}`, n))),
@@ -119,7 +141,8 @@ export function quizCard({ p, who, ctx, today, pendingCareer = () => null, focus
       h('div', { class: 'actions' },
         // 綜合解讀的「說中與不像」：各系統說的個性和這份結果逐句對照
         h('button', { type: 'button', class: 'btn small', text: '看各系統說中幾句', onclick: () => ctx.go('destiny', { tool: 'reading', focus: 'trait-check' }) }),
-        h('button', { type: 'button', class: 'btn small ghost', text: '重新測驗', onclick: () => { answers = []; keep(); ask(0); } })),
+        later ? null : h('button', { type: 'button', class: 'btn small ghost', text: '重新測驗', onclick: () => { answers = []; keep(); ask(0); } })),
+      later ? h('p', { class: 'hint', text: `這份是 ${QUIZ_AGE} 歲以前做的：題目給國中以上的人作答，結果只當參考；上國中以後，讓${who}自己重新做一次。` }) : null,
       editBlock(r),
       note());
   }
@@ -166,7 +189,8 @@ export function quizCard({ p, who, ctx, today, pendingCareer = () => null, focus
     h('p', { class: 'small', text: '性格：五大性格用 Mini-IPIP 的 20 題（Donnellan 等人，2006；國際性格題庫 IPIP 的公開題目），中文由本 App 翻譯。' }),
     h('p', { class: 'small', text: '測驗不是診斷，也不決定能做什麼；分數和每一題的答案都只存在這支手機，可以回頭逐題改。' }));
 
-  if (p.quiz && !(answers.length && answers.length < QUESTIONS.length)) showResult(p.quiz);
+  if (p.quiz && (later || !(answers.length && answers.length < QUESTIONS.length))) showResult(p.quiz);
+  else if (later) notYet();
   else intro();
   return card;
 }

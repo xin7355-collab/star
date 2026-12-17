@@ -1479,6 +1479,96 @@ test('看別人第四輪（12/17）：看媽媽時今日、時運、命盤上的
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('看孩子第五輪（12/17）：6 歲的小寶工作方向不推基層工作、新興產業講將來和現在做得到的、測驗等 12 歲本人作答；紫微老師卡、大限、地圖、流年講孩子的事，還沒走第一步大限的孩子不標「現在」；15 歲的小安自己做測驗；自己的盤照大人講法；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-16T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-16T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：小寶（2020/5/5，6 歲）、小安（2011/9/9，15 歲）、小豆（2023/8/22 01:00，3 歲：紫微火六局，虛歲 6 歲才走第一步大限）
+  const KID = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  const TEEN = { id: 'p-99999999999999aa', name: '小安', gender: '女', relation: 'child', createdAt: at, raw: raw(2011, 9, 9, '08:00') };
+  const TODDLER = { id: 'p-99999999999999cc', name: '小豆', gender: '男', relation: 'child', createdAt: at, raw: raw(2023, 8, 22, '01:00') };
+  await seed(page, [ME, KID, TEEN, TODDLER]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const openAll = async (view) => {
+    await page.evaluate((s) => document.querySelectorAll(`${s} details`).forEach((d) => { d.open = true; }), `#view-${view}`);
+    await settled(page, view);
+  };
+  await who.selectOption(KID.id);
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  // 工作與未來方向：綜合推薦不推基層工作（官方大類 9）；AI 時代講現在練得到的（以前「用 AI 處理行銷、客服、記帳」）；
+  // 新興產業的角色標明是將來，怎麼開始改講現在做得到的
+  await tool.selectOption('career');
+  await expect(dv.locator('#job-recommend')).toBeVisible();
+  await openAll('destiny');
+  await expect(dv.locator('#job-recommend')).not.toContainText(/官方分類 9\d{3}/);
+  await expect(dv.locator('.ai-box')).toContainText('AI 時代，小寶可以這樣做：');
+  await expect(dv.locator('.ai-box')).not.toContainText('行銷、客服、記帳');
+  await expect(dv).toContainText('將來可以做的角色：');
+  await expect(dv).toContainText('現在可以做的：');
+  await expect(dv).not.toContainText('怎麼開始：');
+  // 測驗題目給國中以上的人自己作答：6 歲先觀察，不出現「開始測驗」（以前大人代答，量到的是大人的印象）
+  const quiz = dv.locator('#quiz-card');
+  await expect(quiz).toContainText('小寶還不到 12 歲');
+  await expect(quiz.getByRole('button', { name: '開始測驗' })).toHaveCount(0);
+  // 綜合解讀的說中與不像：不叫 6 歲的孩子「去做測驗」
+  await tool.selectOption('reading');
+  await expect(dv.getByRole('heading', { name: '小寶的老師解盤' })).toBeVisible();
+  await openAll('destiny');
+  await expect(dv).toContainText('（12 歲以後本人作答）');
+  await expect(dv.getByRole('button', { name: '去做測驗' })).toHaveCount(0);
+  // 紫微老師卡：以前「2026 年（6 歲）家和不動產要多花心力／買房、裝修多比較、多看合約」「錢是福氣…多投入在錢」
+  await tool.selectOption('ziwei');
+  const zm = dv.locator('section.card.master', { has: page.getByRole('heading', { name: '老師怎麼看' }) });
+  await expect(zm).toContainText('2026 年（6 歲）家裡的事要多花心力');
+  await openAll('destiny');
+  await expect(zm).toContainText('從小學管零用錢、存錢');
+  // 看得到的字（名詞白話是名詞本來的定義，例如「父母宮：管父母、長輩、上司和文書的宮」，收著不算）
+  await expect(zm).not.toContainText(/買房|裝修|合約|事業|上司|個人品牌/, { useInnerText: true });
+  // 大限：小時候那兩步講孩子的事（以前「6–15 歲…建立個人品牌」「16–25 歲…和主管與制度打交道」），長大以後那幾步照原本
+  const decades = dv.locator('#ziwei-decades');
+  await expect(decades.locator('ol.decades li.now')).toContainText('6–15 歲');
+  await expect(decades.locator('ol.decades li.now')).toContainText('自己的個性和習慣');
+  await expect(decades).not.toContainText(/個人品牌|和主管與制度打交道/);
+  await expect(decades).toContainText('事業衝刺：升遷、創業、專業成就是主軸。');
+  // 流年化權在夫妻宮：不對 6 歲的孩子講感情
+  await expect(decades).toContainText('流年化權（天機）在夫妻：這一宮講長大以後的感情，今年先不用看。');
+  // 12 宮地圖和放大說明：零用錢、讀書（以前「賺錢花錢」「工作」「長輩上司」）
+  const map = dv.locator('.pal-map');
+  await expect(map).toContainText('零用錢');
+  await expect(map).not.toContainText(/賺錢花錢|長輩上司/);
+  await map.getByRole('button', { name: /^財帛：管零用錢與金錢觀念/ }).click();
+  await expect(dv.locator('.palace-detail')).toContainText('零用錢和金錢觀念：怎麼用錢、存不存得住。');
+  // 流月：宮管的事講孩子會碰到的
+  await expect(dv.locator('#ziwei-flow')).toContainText(/這個流月的命宮走到本命.+宮：/);
+  await expect(dv.locator('#ziwei-flow')).not.toContainText(/賺錢|上司|工作/, { useInnerText: true });
+  // 3 歲的小豆還沒走第一步大限：不把童限那一宮標成「現在這十年」（以前標「現在 26–35 歲」）
+  await who.selectOption(TODDLER.id);
+  await expect(decades).toContainText('虛歲 6 歲才走第一步大限：現在（虛歲 4 歲）還在童限，下面從第一步開始列。');
+  await expect(decades.locator('ol.decades li.now')).toHaveCount(0);
+  await openAll('destiny');
+  await expect(zm).not.toContainText('現在這十年', { useInnerText: true });
+  // 15 歲的小安：題目合用，請她自己作答
+  await who.selectOption(TEEN.id);
+  await tool.selectOption('career');
+  await expect(quiz.getByRole('button', { name: '開始測驗' })).toBeVisible();
+  await expect(quiz).toContainText('請小安自己作答');
+  // 自己（36 歲）：現在這步大限照大人的講法，測驗不用請別人作答
+  await who.selectOption(ME.id);
+  await expect(quiz.getByRole('button', { name: '開始測驗' })).toBeVisible();
+  await expect(quiz).not.toContainText('自己作答：');
+  await tool.selectOption('ziwei');
+  await expect(decades.locator('ol.decades li.now')).toContainText('家庭與資產：買房置產、家庭責任、累積財庫。');
+  await expect(map).toContainText('賺錢花錢');
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒填時間時晚上 11 點會換一類有註明；適量就好不貼在人身上；不存名單、不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
   const requests = [];

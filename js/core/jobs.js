@@ -572,8 +572,11 @@ export const familyOf = (x) => (x.soc ? x.soc.slice(0, 3) : x.group);
 /** 一張推薦卡看得到的東西：工作性質、綜合分數、每一項分數、收入。這幾樣都一樣，兩張卡就只差名字 */
 const lookOf = (s) => [[...s.job.natures].sort().join(), s.overall.score, s.overall.parts.map((x) => `${x.key}${x.value}`).join(), wageText(s.job)].join('|');
 export function recommendJobs({ ranked = [], ys = null, quiz = null, prof = {}, priority = null, exclude = [], age = null, service = '', n = 10, who = '你' }) {
+  // 未滿 18 歲不推官方大類 9（基層技術工及勞力工）：給孩子的是要花時間學、練的方向，這一類不需要從小準備。
+  // 2026-12-17 用虛構的小寶（6 歲）、小安（15 歲）重現：推薦裡有街頭服務工、家庭清潔工、廢棄物收集工。技職類（大類 7、8）照推
+  const young = Number.isInteger(age) && age < ADULT;
   const all = [...CURATED, ...OFFICIAL]
-    .filter((x) => !x.status && !x.like && !REFINE[x.id] && !exclude.includes(x.id) && !tooLate(x, age, service))
+    .filter((x) => !x.status && !x.like && !REFINE[x.id] && !exclude.includes(x.id) && !tooLate(x, age, service) && !(young && x.tier === 1))
     .map((x) => {
       const fit = jobFit(x, { ranked, ys, who });
       const readiness = readinessOf(x, prof);

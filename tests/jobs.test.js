@@ -13,6 +13,7 @@ import { EMERGING } from '../js/core/emerging.js';
 import { sanitizePerson } from '../js/core/records.js';
 import { buildBazi, yongShen } from '../js/core/bazi.js';
 import { buildLifeline } from '../js/core/lifeline.js';
+import { personalYearText, PERSONAL_YEAR } from '../js/core/reading.js';
 
 const WX = ['木', '火', '土', '金', '水'];
 // 一個「專業技術、研究分析」最強、喜用火木的人
@@ -542,6 +543,63 @@ test('工作方向（未滿 18 歲）：只講天賦和將來的方向——不�
   const at18 = careerPlan({ ...base, age: 18 });
   assert.deepEqual([at18.young, !!at18.from, !!at18.path], [false, true, true]);
   assert.deepEqual([careerPlan({ ...base, age: 17 }).path, careerPlan({ ...base, age: null }).young], [null, false]);
+});
+
+test('綜合推薦（未滿 18 歲）：不推官方大類 9「基層技術工及勞力工」——這類工作不用從小準備；18 歲起照推', () => {
+  // 2026-12-17 用虛構的小寶（6 歲）、小安（15 歲）重現：孩子的綜合推薦有「街頭服務工」「家庭清潔工及幫工」
+  // 「廢棄物收集工及回收資源分類工」。給孩子的是要花時間學、練的方向；技職類（大類 7、8）照推
+  const keys = Object.keys(NATURES);
+  const YSS = [null, { primary: '土', secondary: '金', avoid: ['木', '水'] }, { primary: '水', secondary: '木', avoid: ['火', '土'] }];
+  const t1 = (list) => list.filter((s) => s.job.tier === 1).map((s) => s.job.name);
+  let adult = 0;
+  let at18 = 0;
+  let trade = 0;
+  for (let i = 0; i < keys.length; i += 1) {
+    for (const j of [(i + 1) % keys.length, (i + 4) % keys.length]) {
+      const ranked = [keys[i], keys[j]].map((k, n) => ({ key: k, label: NATURES[k].label, count: 3 - n }));
+      const ys = YSS[(i + j) % 3];
+      for (const age of [0, 6, 17]) {
+        const pool = recommendJobs({ ranked, ys, age, n: 120 });
+        assert.ok(pool.length >= 100, `${age} 歲 ${keys[i]}/${keys[j]}：${pool.length}`);
+        assert.deepEqual(t1(pool), [], `${age} 歲 ${keys[i]}/${keys[j]}`);
+        trade += pool.filter((s) => s.job.soc && /^[78]/.test(s.job.soc)).length;
+      }
+      adult += t1(recommendJobs({ ranked, ys, age: 36, n: 120 })).length;
+      at18 += t1(recommendJobs({ ranked, ys, age: 18, n: 120 })).length;
+      // 工作方向的綜合推薦、深入說明挑具體工作的 pool 都走同一個排除
+      const plan = careerPlan({ ranked, ys, years: [], name: '小寶', age: 6, birthYear: 2020 });
+      assert.deepEqual([...t1(plan.recommend), ...t1(plan.pool)], [], `${keys[i]}/${keys[j]}`);
+    }
+  }
+  assert.ok(adult > 0 && at18 > 0, `大人照推（${adult}、${at18}）：這樣才測得到孩子被排除`);
+  assert.ok(trade > 0, '技職類照推');
+  // 不知道年紀的照大人
+  const any = [{ key: 'stable', label: NATURES.stable.label, count: 3 }, { key: 'care', label: NATURES.care.label, count: 2 }];
+  assert.ok(t1(recommendJobs({ ranked: any, ys: YSS[1], n: 120 })).length > 0);
+});
+
+test('工作運的流年數照那一年的年紀講（和生命靈數工具、人生時間軸同一句）：長輩不寫換跑道、轉職、升遷加薪', () => {
+  // 2026-12-17 看 81 歲的阿嬤（虛構）：工作運「流年數 8：收成與財務的一年：…也是升遷加薪的機會」
+  const birth = { y: 1945, m: 2, d: 2 };
+  const seen = new Set();
+  for (let k = 0; k < 9; k += 1) {
+    const today = { y: 2026 + k, m: 6, d: 1 };
+    const r = buildCareer({ birth, today, lifePathNumber: 7 });
+    for (const y of r.future.years) {
+      const line = y.points.find((x) => x.system === '生命靈數').text;
+      const py = Number(line.match(/^流年數 (\d)/)[1]);
+      seen.add(py);
+      assert.equal(line, `流年數 ${py}：${personalYearText(py, birth.y, y.year)}`, `${y.year}`);
+      assert.doesNotMatch(line, /換跑道|轉職|升遷|加薪|踏實工作/, `${y.year}`);
+    }
+  }
+  assert.equal(seen.size, 9, '九個流年數都走到');
+  // 大人照舊
+  const adult = buildCareer({ birth: { y: 1990, m: 8, d: 15 }, today: { y: 2026, m: 6, d: 1 }, lifePathNumber: 5 });
+  for (const y of adult.future.years) {
+    const py = Number(y.points.find((x) => x.system === '生命靈數').text.match(/^流年數 (\d)/)[1]);
+    assert.equal(y.points.find((x) => x.system === '生命靈數').text, `流年數 ${py}：${PERSONAL_YEAR[py]}`);
+  }
 });
 
 test('看別人時講的是對方：工作計畫和工作方向老師卡用名字或不寫主詞，不把對方寫成「你」；「老師幫你比」這類是對看的人說，保留；自己看照舊對你說', () => {

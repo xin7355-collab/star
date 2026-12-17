@@ -20,12 +20,12 @@ import { h, fill, scoreBar } from '../ui/dom.js';
 import { cardHead } from '../ui/icons.js';
 import { partsList } from '../ui/widgets.js';
 import { masterCard } from '../ui/master.js';
-import { yearAge, spanAge, ADULT } from '../core/age.js';
+import { yearAge, spanAge, ageToday, ADULT, QUIZ_AGE } from '../core/age.js';
 import { loadProfile } from './profile.js';
 import { jobPicker } from './job-picker.js';
 import { multiPicker } from './multi-picker.js';
 import { quizCard } from './quiz-card.js';
-import { EMERGING, EMERGING_NOTE } from '../core/emerging.js';
+import { EMERGING, EMERGING_NOTE, EMERGING_NOTE_YOUNG } from '../core/emerging.js';
 import { workFitReport } from '../core/work-fit.js';
 import {
   TENURES, PRIORITIES, RUNWAYS, MAX_TARGETS, TRAIT_KEYS, TRAIT_LEVEL,
@@ -55,12 +55,14 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
   const [prof, C, { buildLifeline }, { yongShen }, BV] = await Promise.all([
     loadProfile(ctx, p, input, opts, { mayaTime, withName: false }), import('../core/career.js'), import('../core/lifeline.js'), import('../core/bazi.js'),
     noTime ? import('../core/birth-variants.js') : null]);
-  const age = opts.today.y - input.date.y - (opts.today.m < input.date.m || (opts.today.m === input.date.m && opts.today.d < input.date.d) ? 1 : 0);
-  const young = age < ADULT;
+  const age = ageToday(input.date, opts.today);
+  const young = Number.isInteger(age) && age < ADULT;
+  // 興趣與性格測驗的題目給國中以上的人自己作答（age.js 的 QUIZ_AGE）：還不到就不叫人去做
+  const quizLater = Number.isInteger(age) && age < QUIZ_AGE;
   // 孩子的工作運從 18 歲那年排起（和人生專題財運、感情、置產同一條線）
   const from = young ? input.date.y + ADULT : null;
   const who = p.self ? '你' : p.name;
-  const r = C.buildCareer({ natal: prof.natal, bazi: prof.bazi, ziwei: prof.ziwei, birth: input.date, bloodType: p.bloodType || '', today: opts.today, lifePathNumber: prof.lifePathNumber, from, who });
+  const r = C.buildCareer({ natal: prof.natal, bazi: prof.bazi, ziwei: prof.ziwei, birth: input.date, bloodType: p.bloodType || '', today: opts.today, lifePathNumber: prof.lifePathNumber, from, who, young });
   const ys = prof.bazi && prof.bazi.ok ? yongShen(prof.bazi) : null;
   // 工作時間軸排 30 年：下一個升官年常常在 10 年外（使用者問「沒有就要等到哪一年」）。
   // 建議路線、老師總評照舊只看前 10 年（前 10 年和只排 10 年的結果一樣，tests/career-promo.test.js）
@@ -319,7 +321,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       addTarget(s.job.id));
     // 還沒算進來的指標：講清楚去哪裡補（「做適合自己的事」不對應工作傾向，選了就不算缺）
     const missing = [
-      !p.quiz ? '興趣、性格（做下面的測驗）' : null,
+      !p.quiz ? (quizLater ? `興趣、性格（${QUIZ_AGE} 歲以後自己做下面的測驗）` : '興趣、性格（做下面的測驗）') : null,
       !res.filled ? '準備度（在「讓分析更準」選技能、證照、學歷）' : null,
       !res.priority ? `${who}在意的（選「${who}最在意的」）` : null,
     ].filter(Boolean);
@@ -334,7 +336,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       res.recommend.length > 5 ? h('details', { class: 'more', id: 'job-rec-more' }, h('summary', { text: `再看 ${res.recommend.length - 5} 個` }), h('ul', { class: 'reasons' }, res.recommend.slice(5).map(recItem))) : null,
       h('details', { class: 'more' }, h('summary', { text: '分數怎麼算' }),
         h('ul', { class: 'reasons' }, Object.entries(OVERALL_PARTS).map(([k, x]) => h('li', { class: 'tone-info' }, h('b', { text: `${k === 'priority' ? `${who}在意的` : x.label}（${Math.round(x.w * 100)}%）：` }), h('span', { text: x.desc })))),
-        h('p', { class: 'small', text: '沒有的項目不算 0 分，權重按比例分給有的項目。30 歲以上不推要從頭讀科系、考國考的工作。同一類工作只推 1 個、同一大類最多 3 個；同類的，還有工作性質、分數、收入都一樣的，寫在留下來那一個的「同一類還有」，不另外佔位置。' }),
+        h('p', { class: 'small', text: `沒有的項目不算 0 分，權重按比例分給有的項目。${young ? '未滿 18 歲不推官方分類「基層技術工及勞力工」這一大類：這類工作不需要從小準備，推薦留給要花時間學、練的方向。' : '30 歲以上不推要從頭讀科系、考國考的工作。'}同一類工作只推 1 個、同一大類最多 3 個；同類的，還有工作性質、分數、收入都一樣的，寫在留下來那一個的「同一類還有」，不另外佔位置。` }),
         h('p', { class: 'hint', text: `收入：${WAGE_SOURCE}。擺攤用${STALL_SOURCE}（利潤是扣掉進貨、攤租等成本後的，還沒扣自己的工錢）。軍職、公職、公立學校老師、自己接案的不在調查裡，照實寫，不拿別的職類硬套。` }))) : null);
 
     // 你的本事能去哪裡：軍警專長對應的民間工作、轉換管道；用現有技能證照就搆得到的工作
@@ -404,10 +406,11 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     h('summary', {}, h('b', { text: e.name }), h('span', { class: `em-level ${EM_FIT[e.level]}`, text: e.level })),
     h('p', { class: 'muted small', text: e.desc }),
     h('ul', { class: 'reasons' }, e.why.map((w) => h('li', { class: e.level === '要多花力氣' ? 'tone-info' : 'tone-good', text: w }))),
-    h('p', {}, h('b', { text: `${who}可以做的角色：` }), h('span', { text: e.role })),
-    h('p', {}, h('b', { text: '怎麼開始：' }), h('span', { text: e.entry })))));
+    // 看孩子：角色是長大以後的事，怎麼開始改講現在可以做的（emerging.js 的 kid）
+    h('p', {}, h('b', { text: young ? '將來可以做的角色：' : `${who}可以做的角色：` }), h('span', { text: e.role })),
+    h('p', {}, h('b', { text: young ? '現在可以做的：' : '怎麼開始：' }), h('span', { text: e.entry })))));
   function fitCard(res) {
-    const m = workFitReport({ career: r, quiz: p.quiz || null, pool: res.pool, name: who, young });
+    const m = workFitReport({ career: r, quiz: p.quiz || null, pool: res.pool, name: who, young, age });
     if (!m) return h('section', { class: 'card', id: 'job-talent' }, h('h2', { text: `${who}適合什麼工作（深入說明）` }), h('p', { class: 'warn', text: '這個人的生日資料不夠排盤：到「我的」補上生日後重新儲存。' }));
     return masterCard({
       title: `${who}適合什麼工作（深入說明）`,
@@ -423,7 +426,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
         h('details', { class: 'more', id: 'job-votes' }, h('summary', { text: `全部工作性質的票數（${r.ranked.length} 型）` }), voteList,
           h('p', { class: 'hint', text: '八字（格局）、紫微（官祿宮）、占星（天頂、太陽）、生命靈數、血型各投兩型；兩個以上系統都投的才算天賦。測驗不在這裡投票，另外和每個工作比。' })),
         r.aiAdvice ? h('p', { class: 'ai-box' }, h('b', { text: `AI 時代，${who}可以這樣做：` }), h('span', { text: r.aiAdvice.text })) : null,
-        h('details', { class: 'more' }, h('summary', { text: `新興產業適不適合${who}（${r.emerging.length} 個）` }), emList, h('p', { class: 'hint', text: EMERGING_NOTE })),
+        h('details', { class: 'more' }, h('summary', { text: `新興產業適不適合${who}（${r.emerging.length} 個）` }), emList, h('p', { class: 'hint', text: young ? EMERGING_NOTE_YOUNG : EMERGING_NOTE })),
       ],
       // 缺資料的提醒留在「看完整解讀」外面：它影響的是上面的結論
       notice: prof.missing.length ? [h('p', { class: 'warn', text: `補上這些資料會更準：${prof.missing.join('、')}。` })] : [],
@@ -493,7 +496,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     actions(p, 'career', '工作與方向', summary));
 
   // 興趣與性格測驗：做完自動存；工作表單有沒存的變更就一起存（存檔會整頁重畫）
-  const quizEl = quizCard({ p, who, ctx, today: opts.today, focus, pendingCareer: () => (JSON.stringify(clean()) !== JSON.stringify(savedOf()) ? sanitizeCareer(state) : null) });
+  const quizEl = quizCard({ p, who, ctx, today: opts.today, age, focus, pendingCareer: () => (JSON.stringify(clean()) !== JSON.stringify(savedOf()) ? sanitizeCareer(state) : null) });
 
   paintTargets();
   paintService();

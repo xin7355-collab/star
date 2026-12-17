@@ -14,6 +14,7 @@ import { hongLuan } from './shensha-rules.js';
 import { yearWarnings, monthWarnings, dayWarnings } from './warnings.js';
 import { personalDay, monthChangesBetween, retrogradePeriods, eclipsesBetween } from './timing.js';
 import { flowReading, palaceLabel } from './ziwei-flow.js';
+import { lifeAt } from './people-texts.js';
 import { natalTransits, FAST_BODIES, SLOW_BODIES } from './natal-transits.js';
 import { returnYear, buildSolarReturn, srSignals } from './solar-return.js';
 import { kinOf, mayaKin, yearKin, dayRelation } from './maya-kin.js';
@@ -187,7 +188,7 @@ function baziSystem({ type, date, bazi, gender, data }) {
 /** 宮 → 主題（綜合解讀的宮位主題；遷移宮另外算交通：流月流日卡寫「出門、在外面的表現」）。命宮另外看忌入命、祿入命 */
 const palaceTopics = (name) => (name === '命宮' ? [] : [...(THEME_TOPIC[PALACE_THEME[name]] || []), ...(name === '遷移' ? ['travel'] : [])]);
 
-function ziweiSystem({ type, date, ziwei, ziweiError, hasTime, gender, data }) {
+function ziweiSystem({ type, date, ziwei, ziweiError, hasTime, gender, data, life = 'work' }) {
   const base = { id: 'ziwei', name: '紫微', method: '斗數（流年、斗君流月、流日）', personal: true, data };
   if (!ziwei) {
     if (!hasTime) return off(base, '沒有出生時間：紫微要知道出生的時辰', [{ topics: ALL, fix: '出生時間', what: '紫微' }]);
@@ -212,14 +213,14 @@ function ziweiSystem({ type, date, ziwei, ziweiError, hasTime, gender, data }) {
     const r = ziwei.yearRange;
     base.period = { type, start: r.from, end: r.to, edge: '農曆正月初一換年', label: `${flow.stemBranch}年（${range(r.from, r.to)}）` };
   }
-  const r = flowReading(z, flow, { unit });
+  const r = flowReading(z, flow, { unit, life });
   const signals = [];
   // 1. 整體：照流月流日卡，化忌進命宮（這段時間的命宮或本命命宮）要小心、化祿進去比較順，兩個都進就是好壞都有
   const into = (m) => m.palace === r.palace || m.palace === '命宮';
   const [lu, , , ji] = r.mutagens;
   signals.push({ topic: 'overall', dir: into(ji) && into(lu) ? 'mixed' : into(ji) ? 'bad' : into(lu) ? 'good' : 'info', rule: '化祿、化忌進命宮', source: '紫微流月流日', text: r.reason });
   // 2. 這段時間的命宮走到哪一宮：那一宮管的事比較有感（不分好壞）
-  for (const topic of palaceTopics(r.palace)) signals.push({ topic, dir: 'info', rule: '命宮走到哪一宮', source: '紫微流月流日', text: `${unit}的命宮走到本命${palaceLabel(r.palace)}：${r.domain}的事比較有感。` });
+  for (const topic of palaceTopics(r.palace)) signals.push({ topic, dir: 'info', rule: '命宮走到哪一宮', source: '紫微流月流日', text: `${unit}的命宮走到本命${palaceLabel(r.palace)}：${r.focus}` });
   // 3. 四化落在哪一宮：祿權科算順、忌算要小心（綜合解讀）；化科進命宮、官祿、父母，化忌進父母照人生專題的考試看法
   for (const m of r.mutagens) {
     const d = m.mutagen === '化忌' ? 'bad' : 'good';
@@ -483,7 +484,8 @@ export function analyzePeriod(I) {
   const mayaCount = I.mayaCount || 'dreamspell';
   const systems = [
     baziSystem({ type, date, bazi: I.bazi, gender: I.gender, data: hourData }),
-    ziweiSystem({ type, date, ziwei: I.ziwei, ziweiError: I.ziweiError, hasTime: I.hasTime, gender: I.gender, data: hourData }),
+    // 看孩子時紫微的宮管的事講孩子會碰到的（和紫微工具的流月流日卡同一句，12/17）
+    ziweiSystem({ type, date, ziwei: I.ziwei, ziweiError: I.ziweiError, hasTime: I.hasTime, gender: I.gender, data: hourData, life: lifeAt(I.birth && I.birth.y, date.y) }),
     transitSystem({ type, date, natal: I.natal, tz: I.tz, data: natalData, srPlace: I.srPlace || null, timeGuess: !!I.timeGuess }),
     numerologySystem({ type, date, birth: I.birth }),
     mayaSystem({ type, date, birth: I.birth, mayaCount }),

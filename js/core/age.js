@@ -6,6 +6,20 @@
 /** 台灣民法 18 歲成年：未滿 18 歲用孩子的講法（我需要的人、人生專題、工作方向共用） */
 export const ADULT = 18;
 
+/**
+ * 興趣與性格測驗自己作答的年紀：題目是寫給國中以上的人的（「處理公文、表單和行政事務」「在聚會裡，我常是炒熱氣氛的人」），
+ * 要本人作答；大人代答，量到的是大人的印象。台灣國中的生涯輔導才開始做興趣量表，所以 12 歲（上國中）起讓本人做。
+ * 2026-12-17 用虛構的小寶（6 歲）重現：工作方向叫六歲小孩「做「興趣與性格測驗」（約 6 分鐘）」
+ */
+export const QUIZ_AGE = 12;
+
+/** 今天的實歲：今年生日還沒過少一歲（ageAt 是那一年生日過後的歲數）；還沒出生、資料不完整回傳 null */
+export function ageToday(birth, today) {
+  if (!birth || !today || ![birth.y, birth.m, birth.d, today.y, today.m, today.d].every(Number.isInteger)) return null;
+  const a = today.y - birth.y - (today.m < birth.m || (today.m === birth.m && today.d < birth.d) ? 1 : 0);
+  return a >= 0 ? a : null;
+}
+
 /** 那一年的實歲；出生年不是整數、或年份在出生前，回傳 null */
 export const ageAt = (year, birthYear) => (Number.isInteger(birthYear) && Number.isInteger(year) && year >= birthYear ? year - birthYear : null);
 

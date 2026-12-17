@@ -19,7 +19,17 @@ const MUTAGEN_TEXT = {
   化忌: '容易卡住、多花心力，凡事多確認、別硬來',
 };
 
-const domainOf = (name) => FLOW_DOMAIN[name] || name;
+// 看孩子（未滿 18 歲，people-texts.js 的 lifeAt）：宮管的事講孩子這段時間會碰到的（2026-12-17 看六歲的小寶，流月寫
+// 「工作和事業這方面你比較有主導權，適合拍板、出手」「收入和花錢」「長輩、上司和文件」）。夫妻宮講的是感情，
+// 孩子這段時間不用看，句子講明是長大以後的事，不寫「感情和伴侶這方面容易卡住」
+const FLOW_DOMAIN_YOUNG = {
+  兄弟: '兄弟姊妹和同學', 子女: '晚輩和創作', 財帛: '零用錢和花錢', 僕役: '朋友和同學',
+  官祿: '讀書和功課', 田宅: '家裡', 父母: '父母和師長',
+};
+const MUTAGEN_TEXT_YOUNG = { ...MUTAGEN_TEXT, 化權: '你比較有主見，適合自己拿主意' };
+const LATER = '這一宮講長大以後的感情';
+
+const domainOf = (name, life = 'work') => (life === 'young' && FLOW_DOMAIN_YOUNG[name]) || FLOW_DOMAIN[name] || name;
 /** 畫面上的宮名：iztro 只有命宮帶「宮」字，其他補上，讀起來才不會變成「在子女：」 */
 export const palaceLabel = (name) => (name.endsWith('宮') ? name : `${name}宮`);
 /** 星在本命盤的哪一宮。四化星（十四主星與昌曲左右）一定排在盤上：找不到代表資料壞了，直接報錯，不默默少講一化 */
@@ -32,15 +42,19 @@ function palaceOfStar(z, star) {
 /**
  * @param z buildZiwei 的結果
  * @param flow 流月或流日：{index, stemBranch, mutagen:[祿,權,科,忌的星]}
- * @param {{unit?:string}} o 句子裡怎麼稱呼這段時間（流日用「這一天」，讀起來才不會像在講一整個月）
- * @returns {{palace, domain, stemBranch, mutagens:{mutagen,star,palace,text}[], tone:'good'|'mid'|'care', reason:string}}
+ * @param {{unit?:string, life?:string}} o unit：句子裡怎麼稱呼這段時間（流日用「這一天」，讀起來才不會像在講一整個月）；
+ *   life：被看的人這一年的年紀段（young／work／old），孩子換講法，順不順、走到哪一宮不變
+ * @returns {{palace, domain, focus:string, later:boolean, stemBranch, mutagens:{mutagen,star,palace,text}[], tone:'good'|'mid'|'care', reason:string}}
+ *   focus：「命宮走到這一宮」之後接的那一句；later：孩子的命宮走到夫妻宮（講長大以後的感情）
  */
-export function flowReading(z, flow, { unit = '這段時間' } = {}) {
+export function flowReading(z, flow, { unit = '這段時間', life = 'work' } = {}) {
   const pal = z.palaces.find((p) => p.index === flow.index);
+  const young = life === 'young';
   const mutagens = MUTAGENS.map((m, i) => {
     const star = flow.mutagen[i];
     const at = palaceOfStar(z, star);
-    return { mutagen: m, star, palace: at.name, text: `${m}（${star}）在${palaceLabel(at.name)}：${domainOf(at.name)}這方面${MUTAGEN_TEXT[m]}。` };
+    const what = young && at.name === '夫妻' ? `${LATER}，現在先不用看` : `${domainOf(at.name, life)}這方面${(young ? MUTAGEN_TEXT_YOUNG : MUTAGEN_TEXT)[m]}`;
+    return { mutagen: m, star, palace: at.name, text: `${m}（${star}）在${palaceLabel(at.name)}：${what}。` };
   });
   // 進到「這段時間的命宮」或「本命命宮」才算進命；兩個是同一宮時只講一次
   const into = (m) => {
@@ -65,7 +79,10 @@ export function flowReading(z, flow, { unit = '這段時間' } = {}) {
     tone = 'good';
     reason = `化祿（${lu.star}）進到${luIn}：${unit}事情比較順、容易有收穫，適合主動爭取。`;
   }
-  return { palace: pal.name, domain: domainOf(pal.name), stemBranch: flow.stemBranch, mutagens, tone, reason };
+  const domain = domainOf(pal.name, life);
+  const later = young && pal.name === '夫妻';
+  const focus = later ? `${LATER}，現在先不用看。` : `${domain}的事比較有感。`;
+  return { palace: pal.name, domain, focus, later, stemBranch: flow.stemBranch, mutagens, tone, reason };
 }
 
 /** 一段期間裡比較卡（忌入命）和比較順（祿入命）的日子，照日期排 */

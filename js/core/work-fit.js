@@ -10,6 +10,7 @@
 import { NATURES, familyOf } from './jobs.js';
 import { RIASEC, interestFit } from './quiz.js';
 import { INDUSTRY } from './career.js';
+import { QUIZ_AGE } from './age.js';
 
 /**
  * 每一型工作性質每天在做的事、需要的環境；cope：剛好是你比較吃力的那一型、又非做不可時怎麼辦。
@@ -81,7 +82,7 @@ const BIG5_NAME = { E: '外向性', O: '開放性', C: '盡責性' };
  *   （2026-12-15 用虛構的六歲小孩重現：「面試、談升遷時舉具體的例子講」「用週末或下班時間試做：兼職…」）
  * @returns 老師解盤格式 { badge, verdict, points, why, remedies, style, weak, groups } 或 null（沒有任何系統投票）
  */
-export function workFitReport({ career, quiz = null, pool = [], name = '你', young = false }) {
+export function workFitReport({ career, quiz = null, pool = [], name = '你', young = false, age = null }) {
   const ranked = (career && career.ranked) || [];
   if (!ranked.length) return null;
   const W = name;
@@ -178,12 +179,21 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
       because: `${W}的興趣以「${best.join('、')}」最強。${line}。命盤看的是長期的潛力，測驗是${W}現在的喜好，兩者不一樣很常見。`,
       so: '選工作內容以測驗為準（每天要做的事得自己喜歡）；行業、時機和還沒發現的本錢，看命盤。',
     });
+  } else if (Number.isInteger(age) && age < QUIZ_AGE) {
+    // 未滿 12 歲：測驗的題目給國中以上的人自己作答，不叫孩子現在做，改講怎麼觀察（age.js 的 QUIZ_AGE）
+    points.push({
+      tone: 'info',
+      claim: `先觀察${W}喜歡做什麼`,
+      because: `命盤看的是潛力，看不出${W}現在對哪些事有興趣；興趣與性格測驗的題目是給國中以上的人自己作答的，${W}現在還小。`,
+      so: `多接觸不同的活動，記下${W}做得最起勁、會主動一做再做的是哪一類；${QUIZ_AGE} 歲（上國中）以後，再讓${W}自己來做這份測驗。`,
+    });
   } else {
+    // 看別人：題目問的是本人平常的樣子，請本人做（別人代答量到的是代答的人的印象）
     points.push({
       tone: 'info',
       claim: `做測驗，確認${W}現在喜不喜歡`,
       because: `命盤看的是潛力，看不出${W}現在對這些工作有沒有興趣；同一型工作，有人做得起勁、有人做得很累。`,
-      so: '做「興趣與性格測驗」（約 6 分鐘），做完自動對照哪些工作命盤和測驗都支持。',
+      so: `${W === '你' ? '' : `請${W}自己`}做「興趣與性格測驗」（約 6 分鐘），做完自動對照哪些工作命盤和測驗都支持。`,
     });
   }
 

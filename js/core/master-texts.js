@@ -744,11 +744,38 @@ export const JI_FIX = {
 };
 
 const PALACE_DOMAIN_SHORT = { 命宮: '自己的狀態', 兄弟: '兄弟和夥伴', 夫妻: '感情', 子女: '子女和晚輩', 財帛: '錢', 疾厄: '身體', 遷移: '出外發展', 僕役: '朋友和人脈', 交友: '朋友和人脈', 官祿: '事業', 田宅: '家和不動產', 福德: '心情和興趣', 父母: '長輩和上司' };
-const dom = (p) => PALACE_DOMAIN_SHORT[bare(p)] || p;
+// 看孩子（未滿 18 歲，people-texts.js 的 lifeAt）：宮管的事和做法講孩子現在做得到的。2026-12-17 用虛構的六歲小寶重現：
+// 「錢是福氣，出外發展是功課／多投入在錢」「2026 年（6 歲）家和不動產要多花心力／買房、裝修多比較、多看合約」。
+// 判斷（哪一宮、福氣或功課、今年要多花心力）不變；命宮、疾厄、福德的做法孩子也適用，照原句
+const PALACE_DOMAIN_SHORT_YOUNG = { 兄弟: '手足和同學', 夫妻: '將來的感情', 子女: '晚輩和創作', 財帛: '金錢觀念', 遷移: '出外', 僕役: '朋友和同學', 交友: '朋友和同學', 官祿: '讀書', 田宅: '家裡的事', 父母: '父母和師長' };
+const FRIENDS_YOUNG = '同學、朋友的事不要一肩扛：交朋友多看一看，遇到不開心的事跟家人、老師說。';
+const JI_FIX_YOUNG = {
+  兄弟: '兄弟姊妹、同學之間：東西和責任分清楚，有話好好說，不翻舊帳。',
+  夫妻: '感情是長大以後的事：現在先學會把感受說出口，不悶在心裡。',
+  子女: '和比自己小的孩子相處：多一點耐心，先聽他說，不搶著管。',
+  財帛: '零用錢來得快也去得快：從小記帳，先存一半再花。',
+  遷移: '出門、校外活動多準備：行程先跟家人說好，交通注意安全。',
+  僕役: FRIENDS_YOUNG,
+  交友: FRIENDS_YOUNG,
+  官祿: '讀書容易卡關、壓力大：按部就班、每天複習一點，卡住就問老師。',
+  田宅: '家裡的事多留心：家裡有變動時多留時間適應，有心事跟家人說。',
+  父母: '和爸媽、老師的溝通多一點耐心：先聽完再回應，有事當面說。',
+};
+// 化祿那一宮怎麼用（大人是「多投入在錢」這種）：孩子講現在做得到的事
+const LU_DO_YOUNG = {
+  命宮: '多培養自己的長處和興趣', 兄弟: '多和兄弟姊妹、同學一起做事', 夫妻: '多練習體貼身邊的人', 子女: '多創作、多動手做東西',
+  財帛: '從小學管零用錢、存錢', 疾厄: '多運動，把身體底子打好', 遷移: '多出門、參加校外活動', 僕役: '多交朋友、參加團體活動',
+  交友: '多交朋友、參加團體活動', 官祿: '多投入在讀書和才藝', 田宅: '多和家人相處', 福德: '多培養讓自己專心的興趣', 父母: '多向父母、師長請教',
+};
+const dom = (p, life = 'work') => (life === 'young' && PALACE_DOMAIN_SHORT_YOUNG[bare(p)]) || PALACE_DOMAIN_SHORT[bare(p)] || p;
 const bare = (p) => (p && p !== '命宮' ? p.replace(/宮$/, '') : p);
 const pal = (p) => (bare(p) === '命宮' ? '命宮' : `${bare(p)}宮`);
 /** 化忌那一宮的做法（冒號後面那段；命宮、子女這類沒有冒號的照原句） */
-const jiDo = (p) => (JI_FIX[bare(p)] ? afterColon(JI_FIX[bare(p)]) : '這方面多花心思、多留緩衝。');
+const jiDo = (p, life = 'work') => {
+  const t = (life === 'young' && JI_FIX_YOUNG[bare(p)]) || JI_FIX[bare(p)];
+  return t ? afterColon(t) : '這方面多花心思、多留緩衝。';
+};
+const luDo = (p, life = 'work') => (life === 'young' && LU_DO_YOUNG[bare(p)]) || `多投入在${dom(p, life)}`;
 const TONE_PLAIN = { good: '吉星多', bad: '煞星（帶來壓力的星）偏多', mid: '吉星、煞星差不多' };
 const JI_PLAIN = '化忌不是壞，主「執著」：在那件事上多花心思，成就也往往在那裡。';
 /**
@@ -763,16 +790,35 @@ const TURN = {
   bad: (cur, nx) => (!nx ? '這段運要穩著走：顧好身體和存款，守住就是贏。'
     : nx.w === 'good' ? `現在守住就是贏：虛歲 ${nx.from} 歲起轉順，到時放手做。` : `現在顧好身體和存款：虛歲 ${nx.from} 歲起就鬆一口氣。`),
 };
+// 孩子（未滿 18 歲）的叮嚀：不講「大事趁…做完」「顧好存款」「多存糧」，講把身體、讀書的底子打好（2026-12-17）
+const TURN_YOUNG = {
+  good: (cur, nx) => (nx ? `趁虛歲 ${cur.to} 歲前把基本功練紮實：${nx.from} 歲起${nx.w === 'bad' ? '壓力多一點，底子好就撐得住' : '運勢轉平'}。`
+    : `好運一路走到虛歲 ${cur.to} 歲：多試、多學，興趣就是本錢。`),
+  bad: (cur, nx) => (!nx ? '這段運要穩著走：顧好身體和作息，一步一步來。'
+    : `現在把身體和讀書的底子顧好：虛歲 ${nx.from} 歲起${nx.w === 'good' ? '轉順，到時放手做' : '就鬆一口氣'}。`),
+  mid: (spans) => {
+    const label = (sp) => `虛歲 ${sp.from}–${sp.to} 歲這 ${sp.to - sp.from + 1} 年`;
+    const good = spans.find((sp) => sp.w === 'good');
+    if (good) return `${label(good)}走順運：現在先打底，不用急。`;
+    const bad = spans.find((sp) => sp.w === 'bad');
+    if (bad) return `${label(bad)}壓力多一點：現在把身體和讀書的底子打好，到時穩得住。`;
+    return '大運起伏不大：不靠衝刺靠累積，把一兩個強項做深。';
+  },
+};
 /**
  * 老師叮嚀（紫微）：現在起的大限接成段。大限照紫微的排法是虛歲，標「虛歲」；看得到的字寫「大運」不寫「大限」（術語）。
  * decades：ziweiSummary 的 decades（from、to、tone、current），照起始歲數排；後面的段只看虛歲 75 歲以前開始的。
  * 現在好或壞時用 TURN（講轉折，不重講現在這十年）；現在平平時和八字共用 luckClosing（找後面的好運或壓力段，本來就不重講現在）
+ * young：被看的人未滿 18 歲，用 TURN_YOUNG（同樣的轉折，做法換成孩子的）
  */
-export function decadeClosing(decades) {
+export function decadeClosing(decades, { young = false } = {}) {
   const i = (decades || []).findIndex((d) => d.current);
-  if (i < 0) return '';
-  const spans = mergeSpans(decades.slice(i).map((d) => ({ w: d.tone, from: d.from, to: d.to }))).filter((sp, k) => k === 0 || sp.from <= 75);
+  // 孩子還沒走第一步大限（童限）：從第一步講起，沒有「現在這十年」可講
+  if (i < 0 && !(young && decades && decades.length)) return '';
+  const spans = mergeSpans(decades.slice(Math.max(i, 0)).map((d) => ({ w: d.tone, from: d.from, to: d.to }))).filter((sp, k) => k === 0 || sp.from <= 75);
+  if (i < 0) return TURN_YOUNG.mid(spans);
   const [cur, after] = spans;
+  if (young) return cur.w === 'good' ? TURN_YOUNG.good(cur, after) : cur.w === 'bad' ? TURN_YOUNG.bad(cur, after) : TURN_YOUNG.mid(spans);
   if (TURN[cur.w]) return TURN[cur.w](cur, after);
   return luckClosing(spans, (sp) => `虛歲 ${sp.from}–${sp.to} 歲這 ${sp.to - sp.from + 1} 年`, (sp) => `虛歲 ${sp.from} 歲`, cur.to <= 50);
 }
@@ -788,10 +834,15 @@ function shortClause(t) {
  *   summary?:object|null, mingTone?:'good'|'mid'|'bad'|null, pattern?:{name:string, tone:string}|null, birthYear?:number|null}} o
  *   summary：ziweiSummary 的結果；有給就逐點讀盤（命宮主星、三方四正和格局、生年祿忌、強弱宮、現在的大限、今年的化忌）；
  *   year：國曆年（流年化忌那一年）；birthYear：國曆出生年（bazi.birthYear），有給才在年份後面括號實歲。
- *   大限的歲數照紫微的排法是虛歲，結論裡標「虛歲」，和年份後面的實歲分開
+ *   大限的歲數照紫微的排法是虛歲，結論裡標「虛歲」，和年份後面的實歲分開。
+ *   life：被看的人今年的年紀段（people-texts.js 的 lifeAt）；孩子（young）的宮管的事、做法、叮嚀講孩子做得到的，
+ *   今年的化忌落在夫妻宮（感情）不列；判斷不變。summary 要用同一個 life 算（ziweiSummary 的 life）
  */
-export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year = null, summary = null, mingTone = null, pattern = null, birthYear = null }) {
+export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year = null, summary = null, mingTone = null, pattern = null, birthYear = null, life = 'work' }) {
   const W = who(name);
+  const young = life === 'young';
+  const D = (p) => dom(p, life);
+  const J = (p) => jiDo(p, life);
   const points = [];
   const why = [];
   // 流年只寫國曆年和歲數、不寫干支：year 是國曆年，一月還沒過立春時紫微的流年還是上一年的干支，寫了會對不上
@@ -830,7 +881,7 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
     const ji = S.mutagens.find((m) => m.mutagen === '化忌');
     if (lu && ji) {
       const same = bare(lu.palace) === bare(ji.palace);
-      const luji = same ? `${dom(lu.palace)}是最大的福氣，也是最放不下的地方` : `${dom(lu.palace)}是福氣，${dom(ji.palace)}是功課`;
+      const luji = same ? `${D(lu.palace)}是最大的福氣，也是最放不下的地方` : `${D(lu.palace)}是福氣，${D(ji.palace)}是功課`;
       const cross = [
         S.weak.includes(lu.palace) ? `不過${pal(lu.palace)}的三方四正偏弱：機會會來，要把握、不揮霍` : '',
         S.strong.includes(ji.palace) ? `${pal(ji.palace)}的三方四正夠強：壓力大，也做得出成績` : '',
@@ -838,20 +889,22 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
       points.push({
         tone: 'info', claim: luji,
         because: `生年四化（出生年的天干讓四顆星起變化）：化祿（好運、順利的記號）落在${pal(lu.palace)}，化忌（卡關、放不下的記號）落在${pal(ji.palace)}${cross.length ? `；${cross.join('；')}` : ''}。${JI_PLAIN}`,
-        so: same ? `多投入在${dom(lu.palace)}，同時${jiDo(ji.palace)}` : `多投入在${dom(lu.palace)}；${dom(ji.palace)}方面，${jiDo(ji.palace)}`,
+        so: same ? `${luDo(lu.palace, life)}，同時${J(ji.palace)}` : `${luDo(lu.palace, life)}；${D(ji.palace)}方面，${J(ji.palace)}`,
       });
     } else if (ji || natalJi) {
       const j = ji || natalJi;
-      points.push({ tone: 'bad', claim: `${dom(j.palace)}是最要用心的功課`, because: `出生年的化忌（卡關、放不下的記號）落在${pal(j.palace)}。${JI_PLAIN}`, so: jiDo(j.palace) });
+      points.push({ tone: 'bad', claim: `${D(j.palace)}是最要用心的功課`, because: `出生年的化忌（卡關、放不下的記號）落在${pal(j.palace)}。${JI_PLAIN}`, so: J(j.palace) });
     } else if (lu) {
-      points.push({ tone: 'good', claim: `${dom(lu.palace)}是福氣`, because: `出生年的化祿（好運、順利的記號）落在${pal(lu.palace)}。`, so: `多投入在${dom(lu.palace)}。` });
+      points.push({ tone: 'good', claim: `${D(lu.palace)}是福氣`, because: `出生年的化祿（好運、順利的記號）落在${pal(lu.palace)}。`, so: `${luDo(lu.palace, life)}。` });
     }
     // 4. 強弱宮：每一宮的三方四正吉星多（強）或煞星多（弱）
     if (S.strong.length) {
+      // 孩子的弱宮是夫妻宮（感情）時不叫他「多準備」，改看下一個弱宮
+      const weakDo = young ? S.weak.find((p) => bare(p) !== '夫妻') : S.weak[0];
       points.push({
-        tone: 'info', claim: `強項：${S.strong.slice(0, 3).map(dom).join('、')}`,
+        tone: 'info', claim: `強項：${S.strong.slice(0, 3).map(D).join('、')}`,
         because: `${S.strong.slice(0, 3).map(pal).join('、')}的三方四正吉星多${S.weak.length ? `；${S.weak.slice(0, 3).map(pal).join('、')}煞星偏多，要多花心力` : ''}。`,
-        so: `重要的事多借助強項${S.weak.length ? `；${dom(S.weak[0])}方面多準備、不硬撐` : ''}。`,
+        so: `重要的事多借助強項${weakDo ? `；${D(weakDo)}方面多準備、不硬撐` : ''}。`,
       });
     }
     // 5. 現在的大限（歲數是虛歲）
@@ -868,29 +921,32 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
     if (S.body) why.push({ tone: 'info', text: S.body.text });
     for (const m of S.mutagens.filter((x) => x.mutagen === '化權' || x.mutagen === '化科')) if (m.text) why.push({ tone: 'info', text: m.text });
     // 福氣和功課（第 3 點）留給三行結論講，連做法一起；斷語只講總評和個性
-    const seat = stars ? `命宮${S.ming.borrowed ? '沒有主星，借對宮的' : '坐'}${stars}` : '';
+    // 七殺在八字是十神的名稱（看得到的字不用術語）：斷語不點這顆星的名字，星名留在「為什麼」。
+    // 2026-12-17 掃 2009～2024 年出生的盤才抓到：命宮坐七殺的人斷語寫「命宮坐七殺」，以前的測試盤剛好都沒有
+    const named = stars && !/七殺/.test(stars);
+    const seat = named ? `命宮${S.ming.borrowed ? '沒有主星，借對宮的' : '坐'}${stars}` : stars ? '命宮主星' : '';
     verdict = open
-      ? `${W}的命${open}：${seat ? `${seat}，` : ''}${firstClause}。`
+      ? `${W}的命${open}：${named ? `${seat}，` : ''}${firstClause}。`
       : `${seat ? `${W}的${seat}：` : ''}${firstClause}。`;
-    closing = decadeClosing(S.decades);
+    closing = decadeClosing(S.decades, { young });
     badge = S.ming.stars.length ? `命宮${S.ming.stars.join('')}` : null;
   } else {
     // 沒有命盤摘要時斷語只講得出化忌這一點：斷語連做法一起講，這一點不再進三行結論
     if (natalJi && natalJi.palace) {
-      points.push({ tone: 'bad', inVerdict: true, claim: `${dom(natalJi.palace)}是這一生最要用心的功課`, because: `出生年的天干讓${natalJi.star}化忌（卡關、放不下的記號），落在${pal(natalJi.palace)}。${JI_PLAIN}`, so: jiDo(natalJi.palace) });
+      points.push({ tone: 'bad', inVerdict: true, claim: `${D(natalJi.palace)}是這一生最要用心的功課`, because: `出生年的天干讓${natalJi.star}化忌（卡關、放不下的記號），落在${pal(natalJi.palace)}。${JI_PLAIN}`, so: J(natalJi.palace) });
     }
     verdict = natalJi && natalJi.palace
-      ? `${dom(natalJi.palace)}是${W}一生的功課，也是修練場：${jiDo(natalJi.palace)}`
+      ? `${D(natalJi.palace)}是${W}一生的功課，也是修練場：${J(natalJi.palace)}`
       : `${W}的四化分布平均，沒有特別卡的地方：照命宮主星的個性去發揮。`;
   }
-  // 6. 今年的化忌
-  if (yearJi && yearJi.palace) {
+  // 6. 今年的化忌（孩子今年的化忌在夫妻宮講的是感情，這一年不列）
+  if (yearJi && yearJi.palace && !(young && bare(yearJi.palace) === '夫妻')) {
     const same = natalJi && bare(natalJi.palace) === bare(yearJi.palace);
     points.push({
-      tone: 'bad', claim: `${yearLabel}${dom(yearJi.palace)}要多花心力`,
+      tone: 'bad', claim: `${yearLabel}${D(yearJi.palace)}要多花心力`,
       because: `${yearLabel}的流年化忌（卡關的記號）是${yearJi.star}，落在${W}的${pal(yearJi.palace)}${same ? '，和出生的化忌同一宮，今年更明顯' : ''}。`,
       // 和出生的化忌同一宮時，那一宮的做法已經看得到（斷語或福氣和功課那一點），這裡不再講一次
-      so: same ? '和一生的功課是同一件事：今年加倍用心，重要的決定多留緩衝。' : jiDo(yearJi.palace),
+      so: same ? '和一生的功課是同一件事：今年加倍用心，重要的決定多留緩衝。' : J(yearJi.palace),
     });
   }
   return {
