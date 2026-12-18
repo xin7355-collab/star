@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildReading, rotateZiwei, twinsInfo, dominantShishen, PALACE_SEQ } from '../js/core/reading.js';
-import { buildBazi } from '../js/core/bazi.js';
+import { buildBazi, liunian } from '../js/core/bazi.js';
 import { buildZiwei } from '../js/core/ziwei.js';
 import { buildNatal } from '../js/core/natal.js';
 import { computeMaya } from '../js/core/maya.js';
@@ -172,4 +172,81 @@ test('20 個圖騰都對到兩個存在的特質；多胞胎說明寫明銀河�
   const lines = twinsInfo({ birthOrder: 1 }).lines.join('');
   assert.match(lines, /稱骨、瑪雅銀河印記通常完全一樣/);
   assert.match(lines, /瑪雅密碼（另一套算法）會把出生的時與分加進去計算/);
+});
+
+// ── 看孩子、看長輩時「各系統怎麼說」的事業、財運、感情、人際、今年（2026-12-18 第十五輪）
+// 以前看六歲的小寶（虛構）寫「適合的方向：業務、公關…」「正財型：穩定收入、專業加值與長期理財最適合你」
+// 「貴人常出現在你願意主動交流、分享專業的場合」「沖太歲：…重大變動先規劃」；十五歲的小安寫「投資、副業這類機會比一般人多」
+// 「留意衝動消費、借貸與合夥的金錢往來」；八十一歲的阿嬤寫「主要還是靠正職與累積」「責任、考核與升遷相關的事變多」
+// 「工作與兄弟同儕方面小人或誤會」「投資理財記得設停損」「在感情裡：人緣好、選擇多，專一是功課」。
+// 解惑選這個人時，命盤那一段引的就是這裡的第一行和前幾點。判斷不變（哪幾個特質、正財或偏財、十神、沖哪一柱），只換講法。
+const AT = { y: 2026, m: 12, d: 24 };
+const readingOf = (date, time, gender, at = AT) => {
+  const input = { date, time, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
+  return buildReading({ natal: buildNatal(input), bazi: buildBazi(input, { gender, today: at }), ziwei: buildZiwei(input, { gender, at }), birth: date, maya: computeMaya(date), today: at, gender });
+};
+const areaOf = (r, id) => r.areas.find((a) => a.id === id);
+const pointOf = (r, id, re) => areaOf(r, id).points.find((p) => re.test(p.text))?.text;
+const seen = (r) => ['career', 'wealth', 'love', 'social', 'year'].flatMap((id) => [areaOf(r, id).summary, ...areaOf(r, id).points.map((p) => p.text)]).join('\n');
+
+test('看孩子（6 歲的小寶、15 歲的小安）：事業、財運、感情標明是長大以後，人際、今年講讀書與家人（第十五輪）', () => {
+  const bao = readingOf({ y: 2020, m: 5, d: 5 }, { h: 10, mi: 0 }, '男');
+  const an = readingOf({ y: 2011, m: 9, d: 9 }, { h: 8, mi: 0 }, '女');
+  // 哪幾類工作、正財或偏財：判斷照舊，只標明是將來的事
+  assert.equal(areaOf(bao, 'career').summary, '將來適合的工作方向：業務、公關、服務、需要人脈的工作；穩定、能長期累積的領域（財務、行政、工程）；教育、醫療、照顧、人資這類助人的工作。');
+  assert.equal(areaOf(bao, 'wealth').summary, '長大後的財運：正財型，穩定收入、專業加值與長期累積最適合；現在先把存錢的習慣養好。');
+  assert.equal(areaOf(an, 'wealth').summary, '長大後的財運：偏財有緣，本業以外的機會（獎金、副業、投資）比一般人多；現在先從零用錢學存錢、不亂花。');
+  assert.equal(areaOf(bao, 'love').summary, '長大後的感情：人緣好、選擇多，專一是功課；慢熱但重承諾，一旦認定就很穩；很會照顧人，也別忘了讓自己被照顧。');
+  assert.equal(areaOf(bao, 'social').summary, '貴人常出現在你願意主動交流、分享所學的場合（班上、社團、營隊）。');
+  // 今年：十神、太歲、沖哪一柱照算，講法和人生時間軸的流年細節同一套
+  assert.equal(pointOf(bao, 'year', /^2026 流年/), '2026 流年 丙午 是你的「偏印」年：想像力豐富、愛鑽研，適合學新東西；留意想太多或孤單感。');
+  assert.equal(pointOf(bao, 'year', /太歲/), '今年沖太歲：民俗上會安太歲；重點是凡事多一分謹慎，家人多陪伴、多照應。');
+  assert.equal(pointOf(an, 'year', /^2026 流年/), '2026 流年 丙午 是你的「劫財」年：好勝心強，和同學、兄弟姊妹容易比較、競爭；零用錢容易亂花。');
+  assert.equal(pointOf(an, 'year', /日柱/), '流年午與日柱卯相破：自己的生活與心情方面計畫容易被打亂，重要事多確認。');
+  // 這十年的大運也照年紀講
+  assert.equal(pointOf(an, 'career', /^目前大運/), '目前大運 戊戌（2021–2030）是「傷官」運：想表現、點子多，有利創作和上台；說話比較直，面對老師和規定時多留一分餘地。');
+  for (const r of [bao, an]) assert.doesNotMatch(seen(r), /升遷|借貸|合夥|停損|重大變動先規劃|分享專業|工作與兄弟同儕|自己與伴侶|長期理財最適合你/);
+});
+
+test('看長輩（64 歲的媽媽、81 歲的阿嬤）：事業講擅長的領域、錢講積蓄、感情不假設有沒有伴，今年不講工作同儕和停損（第十五輪）', () => {
+  const mom = readingOf({ y: 1962, m: 11, d: 20 }, { h: 9, mi: 0 }, '女');
+  const ama = readingOf({ y: 1945, m: 2, d: 2 }, { h: 7, mi: 0 }, '女');
+  assert.equal(areaOf(ama, 'career').summary, '擅長的領域：業務、公關、服務、需要人脈的工作；創意、設計、內容、表演這類表達型工作；有變化、能移動的工作（業務、旅遊、新創）。想找點事做（兼差、志工、幫家裡的忙），挑這一類最順手。');
+  assert.equal(pointOf(ama, 'career', /^目前大運/), '目前大運 己巳（2024–2033）是「正官」運：在家裡、社區被倚重，受人敬重；按部就班最順。');
+  assert.equal(areaOf(ama, 'wealth').summary, '正財型：退休金、存款這類穩定、可預期的錢最適合，守穩比投機好。');
+  // 命盤財運那一句和今日偏財的依據同一張換字表（age.js）
+  assert.equal(pointOf(ama, 'wealth', /^命盤裡/), '命盤裡有偏財星，但不算多：偏財偶爾有，主要還是靠積蓄與穩定的收入。日主「壬水」偏弱：錢的事量力而為，先把身體顧好，機會來了才接得住。');
+  assert.equal(pointOf(mom, 'wealth', /^命盤裡/), '命盤裡有偏財星，但不算多：偏財偶爾有，主要還是靠積蓄與穩定的收入。日主「壬水」身強，撐得起財星，屬於「身能擔財」：機會來時接得住。');
+  // 感情：特質照舊，不講挑對象（和老師卡同一套）
+  assert.equal(areaOf(ama, 'love').summary, '感情裡：「人緣好、善交際」「有創意、愛表達」「愛冒險、求變化」。常和另一半一起出門走走、聊聊心情；一個人的，多和老朋友來往。');
+  assert.equal(areaOf(ama, 'social').summary, '貴人常出現在你願意主動交流、分享經驗的場合。');
+  assert.equal(pointOf(mom, 'year', /^2026 流年/), '2026 流年 丙午 是你的「偏財」年：人緣好、活動多，意外之財來得快也去得快；不熟的投資、借貸不碰。');
+  assert.equal(pointOf(mom, 'year', /年柱/), '流年午與年柱寅半合：家族與大環境方面同氣相助，容易得到支持。');
+  assert.equal(pointOf(ama, 'year', /月柱/), '流年午與月柱丑相害：兄弟朋友與手上的事方面小人或誤會，溝通要清楚。');
+  for (const r of [mom, ama]) assert.doesNotMatch(seen(r), /正職|升遷|停損|工作與兄弟同儕|分享專業|專一是功課|求財前|長期理財最適合你|機會財與人脈帶來收入/);
+});
+
+test('上班年紀（36 歲的王小明）照原句：第十五輪只換孩子、長輩的講法', () => {
+  const r = buildReading({ natal, bazi, ziwei, birth: INPUT.date, maya: computeMaya(INPUT.date), today: AT, gender: '男' });
+  assert.match(areaOf(r, 'career').summary, /^適合的方向：/);
+  assert.match(areaOf(r, 'wealth').summary, /^(偏財有緣：除了本業|正財型：穩定收入、專業加值與長期理財最適合你)/);
+  assert.match(areaOf(r, 'love').summary, /^在感情裡：/);
+  assert.equal(areaOf(r, 'social').summary, '貴人常出現在你願意主動交流、分享專業的場合。');
+  assert.match(pointOf(r, 'year', /太歲/), /^今年值太歲、刑太歲：民俗上會安太歲；重點是凡事多一分謹慎，重大變動先規劃。$/);
+  const [ln] = liunian(bazi, [2026]);
+  assert.equal(pointOf(r, 'year', /^2026 流年/), `2026 流年 ${ln.ganzhi} 是你的「${ln.shishen}」年：${ln.shishenText}`);
+});
+
+test('立春前看的是上一年的流年：「今年」那幾句照那一年的年紀講，和人生時間軸同一句；其他面向照今年幾歲（第十五輪）', () => {
+  const at = { y: 2026, m: 1, d: 20 };
+  // 虛構：2008/3/3 生，今年 18 歲（事業照大人講），但立春前看的是 2025 流年，那一年 17 歲 → 柱位講讀書與同學
+  const teen = readingOf({ y: 2008, m: 3, d: 3 }, { h: 10, mi: 0 }, '女', at);
+  assert.match(areaOf(teen, 'career').summary, /^適合的方向：/);
+  assert.equal(pointOf(teen, 'year', /^流年巳與月柱寅相刑/), '流年巳與月柱寅相刑：讀書與兄弟、同學方面摩擦與規範壓力，留意健康與法規。');
+  assert.equal(pointOf(teen, 'year', /^2025 流年/), '2025 流年 乙巳 是你的「傷官」年：想表現、點子多，有利創作和上台；說話比較直，面對老師和規定時多留一分餘地。');
+  // 虛構：1966/6/6 生，今年 60 歲（事業照長輩講），2025 那一年 59 歲 → 流年照大人講
+  const sixty = readingOf({ y: 1966, m: 6, d: 6 }, { h: 9, mi: 0 }, '男', at);
+  assert.match(areaOf(sixty, 'career').summary, /^擅長的領域：/);
+  assert.equal(pointOf(sixty, 'year', /^2025 流年/), '2025 流年 乙巳 是你的「正印」年：貴人、長輩與學習運較佳，適合考證照、充電與照顧身心。');
+  assert.equal(pointOf(sixty, 'year', /^流年巳與日柱申六合/), '流年巳與日柱申六合：自己與伴侶方面和合，人際與合作的助力。');
 });

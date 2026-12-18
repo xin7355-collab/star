@@ -12,7 +12,7 @@
 // 原句（timing.js 的 TIME_LABEL、HOUSE_THEME、行星主題，daily.js 的十神白話，warning-texts.js 的 RELATION）一改，
 // tests/timing-life.test.js 會抓到這裡對不上。
 
-import { lifeAt } from './age.js';
+import { lifeAt, NATAL_WEALTH_OLD } from './age.js';
 import { SHISHEN_TEXT } from './bazi.js';
 import { RELATION } from './warning-texts.js';
 import { HOUSE_THEME, hourSummary, attentionSummary } from './timing.js';
@@ -38,7 +38,8 @@ export const WINDFALL_OLD = new Map([
 ]);
 // 偏財的依據（windfall.js 的 SHISHEN_LINE、WEAK_LINE、natalWealth）也是上班族的講法：第十四輪起長輩一起換，
 // 十神、分數、等級不變。以前看 64 歲的媽媽（虛構）寫「意外之財、投資與副業的機會變多」，81 歲的阿嬤寫「先顧好本業」
-// 「合作的帳要算清楚」，兩人都寫「主要還是靠正職與累積」。偏財那一句和流月的長輩版（SHISHEN_LIFE.old）同一個講法
+// 「合作的帳要算清楚」，兩人都寫「主要還是靠正職與累積」。偏財那一句和流月的長輩版（SHISHEN_LIFE.old）同一個講法。
+// 本命那一句（八字本命）和綜合解讀的財運區共用 age.js 的 NATAL_WEALTH_OLD（第十五輪搬過去）
 const WINDFALL_PARTS_OLD = [
   ['意外之財、投資與副業的機會變多', '意外之財的機會變多，來得快也去得快；不熟的投資、借貸不碰'],
   ['正規收入與穩健理財有利', '固定收入與穩健理財有利'],
@@ -47,9 +48,7 @@ const WINDFALL_PARTS_OLD = [
   ['容易衝動花錢、借錢或合夥出問題', '容易衝動花錢，留意被借錢、被推銷'],
   ['借錢、合夥仍要小心', '借錢、作保仍要小心'],
   ['合作的帳要算清楚', '借錢、分攤的帳要算清楚'],
-  ['天生和意外之財、投資、副業比較有緣', '天生和意外之財比較有緣'],
-  ['主要還是靠正職與累積', '主要還是靠積蓄與穩定的收入'],
-  ['你的錢比較適合靠專業與穩定累積', '你的錢比較適合穩穩守住、慢慢累積'],
+  ...NATAL_WEALTH_OLD,
 ];
 // 近期的日子：換掉簽約、合約、醫美、閃婚、結束一份工作這類講法；沒列的（日食、火星逆行、生日…）照原句
 export const SOON_LIFE = {

@@ -4,6 +4,7 @@
 // 1. 每個系統依你的盤面給出「特質標籤」（例：太陽獅子座 → 有主見、有創意；日主丙火 → 有主見、有創意）。
 // 2. 統計標籤：兩個以上系統都提到的特質，就是「共同點」，可信度比單一系統高。
 // 3. 依個性、事業、財運、感情、健康、人際、今年七個面向，列出每個系統的看法與依據，最後用共同點寫一句總結。
+//    看孩子、六十歲以上的長輩時（age.js 的 lifeAt），各面向的第一行、大運、流年和長輩的財運句照年紀講，判斷照算（2026-12-18 第十五輪）。
 // 4. 多胞胎：說明哪些系統算出來一樣、哪些會不同，並套用紫微「借宮」的傳統看法（兩派都列出）。
 // 5. 另外整理成結構化的訊號（signals）：老師解盤（synthesis.js）用它挑「好幾個系統都指向同一件事」的結論，不用再拆文字。
 // 全部在手機上計算；解讀文字由本 App 撰寫，僅供參考。
@@ -17,14 +18,16 @@ import { geju } from './geju.js';
 import { BLOOD } from './blood.js';
 import { mayaKin, yearKin, kinInfo, dayRelation } from './maya-kin.js';
 import { sanFang } from './ziwei-pattern.js';
-import { GEJU_TAGS, PALACE_THEME, PILLAR_THEME, SHISHEN_YEAR, PERSONAL_YEAR_SIGNAL } from './synthesis-texts.js';
+import { GEJU_TAGS, PALACE_THEME, PILLAR_THEME, SHISHEN_YEAR, PERSONAL_YEAR_SIGNAL, YOUNG_SYN, OLD_SYN } from './synthesis-texts.js';
 import { SEAL_TEXT, TONE_TEXT } from './maya-texts.js';
 import { roleOf } from './master-texts.js';
 import { ROLE_PEOPLE, CROWDED_PEOPLE, say } from './people-texts.js';
-import { lifeAt } from './age.js';
+import { lifeAt, liunianWords, NATAL_WEALTH_OLD } from './age.js';
+import { shishenTextOf } from './lifeline-texts.js';
 import { CHENGGU_PLAIN, DAYMASTER, LIFEPATH_DETAIL, MAYA_KEYWORD_TEXT, MOON_SIGN_TEXT, SEAL_TAGS, SHISHEN_GROUPS, SIGN_DETAIL, TAGS, WUXING_HEALTH, ZIWEI_STARS, STAR_KEYWORDS, palaceDomain, RISING_TEXT, mutagenIn } from './reading-texts.js';
 
 const signName = (i) => SIGNS[i].name;
+const swapWords = (text, pairs) => pairs.reduce((t, [from, to]) => t.split(from).join(to), text);
 
 export const PALACE_SEQ = ['命宮', '兄弟', '夫妻', '子女', '財帛', '疾厄', '遷移', '僕役', '官祿', '田宅', '福德', '父母'];
 
@@ -206,6 +209,11 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
 
   const areas = [];
   const add = (id, title, summary, points) => areas.push({ id, title, summary, points: points.filter((p) => p && p.text) });
+  // 看孩子、長輩時的講法：年紀和老師解盤（synthesis.js）、人際區同一條線，用今年幾歲。以前看六歲的小寶（虛構）寫
+  // 「適合的方向：業務、公關…」「正財型：…長期理財最適合你」，八十一歲的阿嬤寫「主要還是靠正職與累積」「升遷」（第十五輪）。
+  // 解惑選這個人時，命盤那一段引的就是各面向的第一行和前幾點。各系統逐條的「適合…的工作」不換：講的是長大以後、這一型的人
+  const life = lifeAt(birth.y, today.y);
+  const AGE = life === 'young' ? YOUNG_SYN : life === 'old' ? OLD_SYN : null;
 
   // ── 2. 個性
   const moon = natal ? bodySign(natal, 'Moon') : null;
@@ -231,12 +239,15 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   const mc = natal && natal.angles ? Math.floor(natal.angles.MC / 30) : null;
   const curYun = bazi && bazi.yun ? bazi.yun.list.find((d) => d.current) : null;
   const ge = bazi && bazi.ok ? geju(bazi) : null;
-  add('career', '事業', `適合的方向：${top.map((t) => TAGS[t.tag].career).join('；')}。`, [
+  const careers = top.map((t) => TAGS[t.tag].career).join('；');
+  // 孩子講將來；長輩講擅長的領域、想找點事做時挑哪一類（和老師解盤的工作那一點同一套）
+  add('career', '事業', life === 'young' ? `${AGE.career.lead}${careers}。` : life === 'old' ? `${AGE.career.lead}${careers}。${AGE.career.so}` : `適合的方向：${careers}。`, [
     sun !== null && { system: '占星', text: `太陽${signName(sun)}：${SIGN_DETAIL[sun].career}。` },
     mc !== null && { system: '占星', text: `天頂（社會角色）在${signName(mc)}：${SIGN_DETAIL[mc].career}。` },
     ge && { system: '八字', text: `格局是${ge.name}${ge.use ? `（${ge.use}）` : ''}、${ge.status}：一生的主軸在「${ge.info.core}」，適合${ge.info.work}` },
     dom && { system: '八字', text: `${dom.group}較多：${SHISHEN_GROUPS[dom.group].career}` },
-    curYun && { system: '八字', text: `目前大運 ${curYun.ganzhi}（${curYun.startYear}–${curYun.endYear}）是「${curYun.shishen}」運：${SHISHEN_TEXT[curYun.shishen]}` },
+    // 這十年的十神照年紀講（和人生時間軸的流年細節同一套）：八十一歲的人不寫「責任、考核與升遷相關的事變多」
+    curYun && { system: '八字', text: `目前大運 ${curYun.ganzhi}（${curYun.startYear}–${curYun.endYear}）是「${curYun.shishen}」運：${shishenTextOf(curYun.shishen, life) || SHISHEN_TEXT[curYun.shishen]}` },
     zw && { system: '紫微', text: starLine(zw, '官祿', 'career') },
     { system: '生命靈數', text: LIFEPATH_DETAIL[lp].career },
     kin && { system: '瑪雅', text: `${kin.seal.name}的天賦：${SEAL_TEXT[kin.seal.n].gift}` },
@@ -249,10 +260,11 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   const zwW = zw ? ziweiWealth(zw) : null;
   const second = houseSign(natal, 2);
   const pianLean = (nw && nw.pian >= 1.5) || (zwW && zwW.lines[0] && zwW.lines[0].includes('偏財型'));
-  add('wealth', '財運（正財與偏財）', pianLean
+  add('wealth', '財運（正財與偏財）', AGE ? AGE.area.wealth[pianLean ? 'pian' : 'zheng'] : pianLean
     ? '偏財有緣：除了本業，投資、副業、獎金這類機會比一般人多；記得設停損、別把全部押在運氣上。'
     : '正財型：穩定收入、專業加值與長期理財最適合你，投機的報酬率不如踏實累積。', [
-    nw && { system: '八字', text: nw.lines.join('') },
+    // 長輩不講正職、副業、求財（和今日偏財的依據同一張換字表）；孩子照講，第一行已經標明是長大後的財運
+    nw && { system: '八字', text: life === 'old' ? swapWords(nw.lines.join(''), NATAL_WEALTH_OLD) : nw.lines.join('') },
     zwW && { system: '紫微', text: zwW.lines.join('') },
     second !== null && { system: '占星', text: `第二宮（金錢）在${signName(second)}：賺錢方式偏向「${SIGN_DETAIL[second].career}」。` },
     lp === 8 && { system: '生命靈數', text: '生命靈數 8 是和金錢最有緣的數字，懂得管理與累積。' },
@@ -262,7 +274,9 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   // ── 5. 感情
   const venus = bodySign(natal, 'Venus');
   const desc = houseSign(natal, 7);
-  add('love', '感情', `在感情裡：${top.map((t) => TAGS[t.tag].love).join('；')}。`, [
+  const loves = top.map((t) => TAGS[t.tag].love).join('；');
+  // 孩子：感情是長大以後的事；長輩：不假設有沒有伴、不講挑對象（「專一是功課」「選擇時多看人品」），特質照列（和老師解盤同一套）
+  add('love', '感情', life === 'young' ? `${AGE.love.lead}${loves}。` : life === 'old' ? `感情裡：「${top.map((t) => t.label).join('」「')}」。${AGE.love.so}` : `在感情裡：${loves}。`, [
     venus !== null && { system: '占星', text: `金星${signName(venus)}（愛的方式）：${SIGN_DETAIL[venus].love}。` },
     desc !== null && { system: '占星', text: `第七宮（伴侶）在${signName(desc)}：容易被「${SIGN_DETAIL[desc].personality}」的人吸引。` },
     bazi && bazi.ok && { system: '八字', text: spouseLine(bazi, gender) },
@@ -281,11 +295,11 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
 
   // ── 7. 人際與貴人
   const jup = bodySign(natal, 'Jupiter');
-  add('social', '人際與貴人', '貴人常出現在你願意主動交流、分享專業的場合。', [
+  add('social', '人際與貴人', AGE ? AGE.area.social : '貴人常出現在你願意主動交流、分享專業的場合。', [
     jup !== null && { system: '占星', text: `木星（幸運與貴人）在${signName(jup)}：好運常來自「${SIGN_DETAIL[jup].career}」相關的人與機會。` },
     bazi && bazi.ok && { system: '八字', text: socialLine(bazi, today.y) },
     // 交友宮管的人照年紀換字，和八字那一句（socialLine）同一條年紀線：看孩子不寫「部屬」
-    zw && { system: '紫微', text: starLine(zw, '僕役', null, lifeAt(birth.y, today.y))?.replace('僕役', '交友（僕役）宮') },
+    zw && { system: '紫微', text: starLine(zw, '僕役', null, life)?.replace('僕役', '交友（僕役）宮') },
     zw && { system: '紫微', text: starLine(zw, '遷移') },
     kin && { system: '瑪雅', text: oracleLine(kin) },
   ]);
@@ -305,10 +319,14 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
     if (reason) sig.reasons[theme] = sig.reasons[theme] ? `${sig.reasons[theme]}、${reason}` : reason;
   };
   if (bazi && bazi.ok) {
-    // 八字的「今年」以立春換年：1 月到立春前還是上一年的流年
-    const [ln] = liunian(bazi, [liChunYear(today)]);
-    yearPoints.push({ system: '八字', text: `${ln.year} 流年 ${ln.ganzhi} 是你的「${ln.shishen}」年：${ln.shishenText}` });
-    if (ln.taisui.length) yearPoints.push({ system: '八字', text: `今年${ln.taisui.join('、')}：民俗上會安太歲；重點是凡事多一分謹慎，重大變動先規劃。` });
+    // 八字的「今年」以立春換年：1 月到立春前還是上一年的流年。講法照那一年的年紀（和人生時間軸的流年細節同一句）：
+    // 六歲的孩子不寫「重大變動先規劃」，八十一歲的人不寫「工作與兄弟同儕」「投資理財記得設停損」；十神、沖哪一柱照算
+    const lnYear = liChunYear(today);
+    const lnLife = lifeAt(birth.y, lnYear);
+    const words = liunianWords(lnLife);
+    const [ln] = liunian(bazi, [lnYear], words);
+    yearPoints.push({ system: '八字', text: `${ln.year} 流年 ${ln.ganzhi} 是你的「${ln.shishen}」年：${shishenTextOf(ln.shishen, lnLife) || ln.shishenText}` });
+    if (ln.taisui.length) yearPoints.push({ system: '八字', text: `今年${ln.taisui.join('、')}：民俗上會安太歲；重點是凡事多一分謹慎，${words ? words.careful : '重大變動先規劃'}。` });
     for (const t of ln.triggers) yearPoints.push({ system: '八字', text: t.text });
     for (const r of ln.relations.slice(0, 2)) yearPoints.push({ system: '八字', text: r.text });
     // 好壞：流年干支對你的喜忌；主題：流年十神（喜忌不明顯時看十神本身）、沖到哪一柱、犯太歲

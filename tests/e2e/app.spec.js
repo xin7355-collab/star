@@ -2230,7 +2230,8 @@ test('解惑看別人（第十四輪，2026/12/24）：命盤那幾段寫頁首�
   await expect(jv.getByRole('heading', { name: '媽媽的命盤怎麼看這件事' })).toBeVisible();
   await expect(jv.getByRole('heading', { name: '你的命盤怎麼看這件事' })).toHaveCount(0);
   const chart = jv.locator('section.card', { has: page.getByRole('heading', { name: '媽媽的命盤怎麼看這件事' }) });
-  await expect(chart.locator('p.gold')).toHaveText('貴人常出現在媽媽願意主動交流、分享專業的場合。');
+  // 第十五輪：64 歲用長輩的講法（分享經驗，不是分享專業）
+  await expect(chart.locator('p.gold')).toHaveText('貴人常出現在媽媽願意主動交流、分享經驗的場合。');
   const timeCard = jv.locator('section.card', { has: page.getByRole('heading', { name: '什麼時候比較順' }) });
   // 只看卡裡的清單：卡頭的「名詞白話」解釋（例如正印「證照和文書」、沖太歲「和你的生肖正對面」）是通用的名詞說明
   await expect(timeCard.locator('.card-head')).toContainText(/2026 年（64 歲）：[^：]+的一年/);
@@ -2260,6 +2261,84 @@ test('解惑看別人（第十四輪，2026/12/24）：命盤那幾段寫頁首�
   await jv.getByRole('button', { name: '起卦' }).click();
   await expect(para('你的命盤')).toHaveCount(1);
   await expect(para('開運')).toContainText(/^開運對你有幫助的五行是「/);
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
+test('綜合解讀「各系統怎麼說」看孩子與長輩（第十五輪，2026/12/24）：事業、財運、感情、人際、今年照年紀講——6 歲的小寶標明長大後、不寫重大變動先規劃，81 歲的阿嬤不寫升遷、正職、工作與兄弟同儕；解惑命盤那一段跟著換；自己照原句；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-24T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-22T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：小寶（2020/5/5 10:00，6 歲）、阿嬤（1945/2/2 07:00，81 歲）。改以前各面向的第一行照上班族寫：
+  // 小寶「適合的方向：…」「正財型：…長期理財最適合你」「在感情裡：…」「分享專業的場合」「沖太歲…重大變動先規劃」；
+  // 阿嬤「大運…責任、考核與升遷」「主要還是靠正職與累積」「求財前先把自己顧好（體力、專業、人脈）」「工作與兄弟同儕方面」
+  const BAO = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  const GRAN = { id: 'p-99999999999999bb', name: '阿嬤', gender: '女', relation: 'elder', createdAt: at, raw: raw(1945, 2, 2, '07:00') };
+  await seed(page, [ME, BAO, GRAN]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const systems = dv.locator('#reading-systems');
+  // 七個面向的標題固定：事業、財運（正財與偏財）、感情、人際與貴人、2026 年重點
+  const area = (title) => systems.locator('details.area', { has: page.locator(':scope > summary', { hasText: title }) });
+  const gold = (title) => area(title).locator('p.gold');
+  const reading = async (name) => {
+    await tab(page, 'destiny');
+    await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('reading');
+    await expect(dv.getByRole('heading', { name: `${name}的老師解盤` })).toBeVisible();
+    await openFold(page, 'reading');
+  };
+
+  await who.selectOption(BAO.id);
+  await reading('小寶');
+  await expect(gold('事業')).toHaveText('將來適合的工作方向：業務、公關、服務、需要人脈的工作；穩定、能長期累積的領域（財務、行政、工程）；教育、醫療、照顧、人資這類助人的工作。');
+  await expect(gold('財運')).toHaveText('長大後的財運：正財型，穩定收入、專業加值與長期累積最適合；現在先把存錢的習慣養好。');
+  await expect(gold('感情')).toHaveText(/^長大後的感情：人緣好、選擇多，專一是功課；/);
+  await expect(gold('人際與貴人')).toHaveText('貴人常出現在小寶願意主動交流、分享所學的場合（班上、社團、營隊）。');
+  await expect(area('年重點')).toContainText('2026 流年 丙午 是小寶的「偏印」年：想像力豐富、愛鑽研，適合學新東西；留意想太多或孤單感。');
+  await expect(area('年重點')).toContainText('今年沖太歲：民俗上會安太歲；重點是凡事多一分謹慎，家人多陪伴、多照應。');
+  await expect(systems).not.toContainText(/升遷|借貸|合夥|停損|重大變動先規劃|分享專業|工作與兄弟同儕|自己與伴侶|長期理財最適合/);
+
+  await who.selectOption(GRAN.id);
+  await reading('阿嬤');
+  await expect(gold('事業')).toHaveText('擅長的領域：業務、公關、服務、需要人脈的工作；創意、設計、內容、表演這類表達型工作；有變化、能移動的工作（業務、旅遊、新創）。想找點事做（兼差、志工、幫家裡的忙），挑這一類最順手。');
+  await expect(area('事業')).toContainText('目前大運 己巳（2024–2033）是「正官」運：在家裡、社區被倚重，受人敬重；按部就班最順。');
+  await expect(gold('財運')).toHaveText('正財型：退休金、存款這類穩定、可預期的錢最適合，守穩比投機好。');
+  await expect(area('財運')).toContainText('偏財偶爾有，主要還是靠積蓄與穩定的收入。日主「壬水」偏弱：錢的事量力而為，先把身體顧好，機會來了才接得住。');
+  await expect(gold('感情')).toHaveText('感情裡：「人緣好、善交際」「有創意、愛表達」「愛冒險、求變化」。常和另一半一起出門走走、聊聊心情；一個人的，多和老朋友來往。');
+  await expect(gold('人際與貴人')).toHaveText('貴人常出現在阿嬤願意主動交流、分享經驗的場合。');
+  await expect(area('年重點')).toContainText('流年午與月柱丑相害：兄弟朋友與手上的事方面小人或誤會，溝通要清楚。');
+  await expect(systems).not.toContainText(/正職|升遷|停損|工作與兄弟同儕|分享專業|專一是功課|求財前|長期理財最適合|機會財與人脈帶來收入/);
+
+  // 解惑選這個人時，命盤那一段引的就是這幾行：阿嬤問錢、小寶問考試
+  await oracle(page, '解惑');
+  const jv = page.locator('#oracle-jiehuo');
+  const story = jv.locator('#jh-story');
+  const para = (k) => story.locator('p.story-p', { has: page.locator('b.story-k', { hasText: new RegExp(`^${k}$`) }) });
+  const chartOf = (name) => jv.locator('section.card', { has: page.getByRole('heading', { name: `${name}的命盤怎麼看這件事` }) });
+  await jv.getByRole('combobox', { name: '困擾的類型' }).selectOption('money');
+  await jv.getByRole('button', { name: '起卦' }).click();
+  await expect(para('阿嬤的命盤')).toContainText('正財型：退休金、存款這類穩定、可預期的錢最適合，守穩比投機好。');
+  await openFold(page, 'jiehuo');
+  await expect(chartOf('阿嬤').locator('p.gold')).toHaveText('正財型：退休金、存款這類穩定、可預期的錢最適合，守穩比投機好。');
+  await expect(chartOf('阿嬤')).toContainText('主要還是靠積蓄與穩定的收入');
+  await expect(chartOf('阿嬤')).not.toContainText(/正職|求財前|長期理財|停損/);
+  await who.selectOption(BAO.id);
+  await jv.getByRole('combobox', { name: '困擾的類型' }).selectOption('study');
+  await jv.getByRole('button', { name: '起卦' }).click();
+  await expect(para('小寶的命盤')).toContainText('將來適合的工作方向：業務、公關、服務、需要人脈的工作；');
+  await openFold(page, 'jiehuo');
+  await expect(chartOf('小寶').locator('p.gold')).toHaveText(/^將來適合的工作方向：/);
+
+  // 自己（36 歲）照原句
+  await who.selectOption(ME.id);
+  await reading('我');
+  await expect(gold('事業')).toHaveText(/^適合的方向：/);
+  await expect(gold('人際與貴人')).toHaveText('貴人常出現在你願意主動交流、分享專業的場合。');
+  await expect(area('年重點')).toContainText('今年值太歲、刑太歲：民俗上會安太歲；重點是凡事多一分謹慎，重大變動先規劃。');
   const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
   expect(foreign, '不可連到其他網站').toEqual([]);
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);

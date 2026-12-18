@@ -49,6 +49,20 @@ export const OLD_LIUNIAN = {
 /** 那一年的年紀用哪一套流年講法（liunian 的第三個參數）：大人用 bazi.js 的預設，回 undefined */
 export const liunianWords = (life) => (life === 'young' ? YOUNG_LIUNIAN : life === 'old' ? OLD_LIUNIAN : undefined);
 
+/**
+ * 命盤財運那幾句（windfall.js natalWealth 的 lines）的長輩講法：六十歲以上不講正職、副業、求財，偏財星幾個、身強身弱照算。
+ * 今日偏財的依據（timing-life.js，只用第一句）和綜合解讀的財運區（reading.js，整段）共用，同一個人兩處講法一樣。
+ * 放這裡不放 windfall.js：windfall.js 第一次打開就要下載（首次開啟有預算）。
+ * 孩子不換：綜合解讀財運區的第一行已經寫「長大後的財運」，這幾句講的就是長大以後（工作與未來方向的各系統說法也是這樣）。
+ */
+export const NATAL_WEALTH_OLD = [
+  ['天生和意外之財、投資、副業比較有緣', '天生和意外之財比較有緣'],
+  ['主要還是靠正職與累積', '主要還是靠積蓄與穩定的收入'],
+  ['你的錢比較適合靠專業與穩定累積', '你的錢比較適合穩穩守住、慢慢累積'],
+  ['賺錢要靠刻意規劃，而不是等機會', '錢的事要靠刻意規劃，而不是等機會'],
+  ['求財前先把自己顧好（體力、專業、人脈）', '錢的事量力而為，先把身體顧好'],
+];
+
 /** 今天的實歲：今年生日還沒過少一歲（ageAt 是那一年生日過後的歲數）；還沒出生、資料不完整回傳 null */
 export function ageToday(birth, today) {
   if (!birth || !today || ![birth.y, birth.m, birth.d, today.y, today.m, today.d].every(Number.isInteger)) return null;
