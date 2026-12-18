@@ -29,7 +29,7 @@ import { EMERGING, EMERGING_NOTE, EMERGING_NOTE_YOUNG } from '../core/emerging.j
 import { workFitReport } from '../core/work-fit.js';
 import {
   TENURES, PRIORITIES, RUNWAYS, MAX_TARGETS, TRAIT_KEYS, TRAIT_LEVEL,
-  sanitizeCareer, careerPlan, careerMaster, jobOf, jobMeta, aiNoteOf, wageText, refineOf, DISTANCE, OVERALL_PARTS, WAGE_SOURCE, STALL_SOURCE,
+  sanitizeCareer, careerPlan, careerMaster, jobOf, jobMeta, aiNoteOf, wageText, refineOf, DISTANCE, OVERALL_PARTS, WAGE_SOURCE, STALL_SOURCE, sourceList,
 } from '../core/jobs.js';
 import {
   MODES, SERVICES, MIL_ORGS, RANKS, YEARS, EDUS, MAJORS, STUDY_TIMES, WHENS, SKILL_GROUPS, CERT_GROUPS, MAX_SKILLS, MAX_CERTS,
@@ -401,7 +401,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
   // ── 3. 適合什麼工作（深入說明）：老師解盤格式，畫在總評下面（refresh 裡 fill(fitBox)，選了現在的工作、最在意的會跟著變）。
   // 原本天賦卡的全部工作性質票數、AI 建議、新興產業收在同一張卡的摺疊裡
   const voteList = h('ul', { class: 'reasons' }, r.ranked.map((n) => h('li', { class: n.count >= 2 ? 'tone-good' : 'tone-info' },
-    h('b', { text: `${n.label}：` }), h('span', { class: 'count', text: `${n.count} 個系統` }), h('span', { class: 'muted small', text: `（${n.sources.join('、')}）` }))));
+    h('b', { text: `${n.label}：` }), h('span', { class: 'count', text: `${n.count} 個系統` }), h('span', { class: 'muted small', text: `（${sourceList(n.sources)}）` }))));
   const emList = h('div', { class: 'em-list' }, r.emerging.map((e) => h('details', { class: 'em' },
     h('summary', {}, h('b', { text: e.name }), h('span', { class: `em-level ${EM_FIT[e.level]}`, text: e.level })),
     h('p', { class: 'muted small', text: e.desc }),
@@ -423,8 +423,9 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       remedies: m.remedies,
       remedyTitle: young ? '怎麼確認喜不喜歡' : '怎麼確認真的適合',
       extra: [
+        // 說明照第二十七輪的算法：每一處依據投兩型，同一個系統投到同一型只算一票（以前寫「各投兩型」，紫微兩顆星、占星兩處其實投到四型）
         h('details', { class: 'more', id: 'job-votes' }, h('summary', { text: `全部工作性質的票數（${r.ranked.length} 型）` }), voteList,
-          h('p', { class: 'hint', text: '八字（格局）、紫微（官祿宮）、占星（天頂、太陽）、生命靈數、血型各投兩型；兩個以上系統都投的才算天賦。測驗不在這裡投票，另外和每個工作比。' })),
+          h('p', { class: 'hint', text: '八字（格局）、紫微（官祿宮的星）、占星（天頂、太陽）、生命靈數、血型，每一處各投兩型；紫微兩顆星、占星天頂和太陽投到同一型時，只算一票。兩個以上系統都投的才算天賦。測驗不在這裡投票，另外和每個工作比。' })),
         r.aiAdvice ? h('p', { class: 'ai-box' }, h('b', { text: `AI 時代，${who}可以這樣做：` }), h('span', { text: r.aiAdvice.text })) : null,
         h('details', { class: 'more' }, h('summary', { text: `新興產業適不適合${who}（${r.emerging.length} 個）` }), emList, h('p', { class: 'hint', text: young ? EMERGING_NOTE_YOUNG : EMERGING_NOTE })),
       ],

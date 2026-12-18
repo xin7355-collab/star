@@ -1319,7 +1319,8 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
     // 1. 命宮：個性（結論）← 命宮坐什麼主星（證據）
     points.push({
       tone: 'info', inVerdict: true, claim: firstClause,
-      because: `命宮（紫微 12 宮裡代表「${W}這個人」的宮）坐的是${stars}${S.ming.borrowed ? '（命宮沒有主星，借對宮的星來看）' : ''}。${rest.length ? `這組星也主：${rest.join('')}` : ''}`,
+      // 命宮沒有主星時不說「坐的是」：命盤上命宮是空的，借對宮的星來看（第二十七輪）
+      because: `命宮（紫微 12 宮裡代表「${W}這個人」的宮）${S.ming.borrowed ? `沒有主星，借對宮的${stars}來看` : `坐的是${stars}`}。${rest.length ? `這組星也主：${rest.join('')}` : ''}`,
     });
     // 2. 先天條件：三方四正和格局一起講（吉格配上煞星多，是「底子好、過程要磨」，不是單純的好或壞）
     const pg = pattern && pattern.tone === 'good';
@@ -1388,7 +1389,8 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
       ? `${W}的命${open}：${named ? `${seat}，` : ''}${firstClause}。`
       : `${seat ? `${W}的${seat}：` : ''}${firstClause}。`;
     closing = decadeClosing(S.decades, { young, old });
-    badge = S.ming.stars.length ? `命宮${S.ming.stars.join('')}` : null;
+    // 徽章緊接著斷語「命宮沒有主星，借對宮的…」：借來的星標「借」，不寫成命宮自己坐的星（第二十七輪）
+    badge = S.ming.stars.length ? `命宮${S.ming.borrowed ? '借' : ''}${S.ming.stars.join('')}` : null;
   } else {
     // 沒有命盤摘要時斷語只講得出化忌這一點：斷語連做法一起講，這一點不再進三行結論
     if (natalJi && natalJi.palace) {

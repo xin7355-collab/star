@@ -3140,6 +3140,72 @@ test('第二十五輪（2026/12/18）：化權句先斷句再接名字、長輩�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第二十七輪（2026/12/18）：工作頁「幾個系統」同一個系統只算一次、依據標出借對宮、同一宮名只寫一次、系統之間用「；」；數字後面空一格；紫微老師卡借來的命宮主星標「借」；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：自己（王小明，36 歲，O 型；官祿宮沒有主星，借對宮的太陽、巨門）、小寶（2020/5/5 10:00 男，6 歲；命宮、官祿宮都沒有主星）、
+  // 小安（2011/9/9 08:00 女，15 歲；主命數 4）。改以前：工作頁「公眾溝通型：4 個系統（紫微：官祿宮太陽、紫微：官祿宮巨門、
+  // 占星：天頂雙子座、占星：太陽獅子座）」、深入說明「…，4 個依據都指向這一型」；小寶的綜合解讀「紫微（命宮天同）」、
+  // 紫微老師卡徽章「命宮天同太陰」、「坐的是天同、太陰（命宮沒有主星，借對宮的星來看）」；小安「生命靈數 4都說到這一點」
+  const BAO = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  const AN = { id: 'p-99999999999999aa', name: '小安', gender: '女', relation: 'child', createdAt: at, raw: raw(2011, 9, 9, '08:00') };
+  await seed(page, [{ ...ME, bloodType: 'O' }, BAO, AN]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  const syn = (name) => dv.locator('section.card.master', { has: page.getByRole('heading', { name: `${name}的老師解盤` }) });
+  const reading = async (name) => {
+    await tool.selectOption('reading');
+    await expect(dv.getByRole('heading', { name: `${name}的老師解盤` })).toBeVisible();
+  };
+
+  // 自己的工作頁：公眾溝通型是紫微、占星兩個系統（以前數成 4 個），借對宮的星標出來，系統之間用「；」
+  await tab(page, 'destiny');
+  await tool.selectOption('career');
+  const fit = dv.locator('#job-talent');
+  await fit.locator('details.master-full > summary').click();
+  const votes = fit.locator('#job-votes ul.reasons > li');
+  await expect(votes.first().locator('b')).toHaveText('公眾溝通型：');
+  await expect(votes.first().locator('.count')).toHaveText('2 個系統');
+  await expect(votes.first()).toContainText('（紫微：官祿宮借對宮太陽、巨門；占星：天頂雙子座、太陽獅子座）');
+  await expect(votes.filter({ hasText: '研究分析型：' })).toContainText('2 個系統（八字：偏印格、紫微：官祿宮借對宮巨門）');
+  // 票數下面的說明照新的算法講（以前寫「各投兩型」）
+  await expect(fit.locator('#job-votes p.hint')).toContainText('紫微兩顆星、占星天頂和太陽投到同一型時，只算一票。');
+  await expect(fit.locator('ol.points > li').first()).toContainText('紫微：官祿宮借對宮太陽、巨門；占星：天頂雙子座、太陽獅子座，都指向這一型。');
+  // 「紫微：官祿宮」後面要嘛接「借對宮」（票數、天賦），要嘛接「（無主星，借對宮）」（各系統逐條的依據），不能直接接星名
+  await expect(fit).not.toContainText(/\d 個依據|紫微：官祿宮(?!借對宮|（無主星，借對宮）)/);
+
+  // 小寶：工作頁研究分析型是官祿宮借對宮的兩顆星，算一個系統；綜合解讀、紫微老師卡的命宮標出借對宮
+  await who.selectOption(BAO.id);
+  await tool.selectOption('career');
+  await expect(dv.locator('#job-votes ul.reasons > li', { hasText: '研究分析型：' })).toContainText('1 個系統（紫微：官祿宮借對宮天機、天梁）');
+  await reading('小寶');
+  await expect(syn('小寶')).toContainText('紫微（命宮借對宮天同）');
+  await expect(syn('小寶')).not.toContainText('紫微（命宮天同');
+  await tool.selectOption('ziwei');
+  const zm = dv.locator('section.master');
+  await expect(zm.locator('.master-verdict .badge')).toHaveText('命宮借天同太陰');
+  await expect(zm).toContainText('沒有主星，借對宮的天同、太陰來看。');
+  await expect(zm).not.toContainText('坐的是天同');
+
+  // 小安：愛的方式最後一個依據是生命靈數，數字後面空一格再接中文
+  await who.selectOption(AN.id);
+  await reading('小安');
+  await expect(syn('小安')).toContainText('生命靈數 4 都說到這一點');
+  // 逐行看（最內層的每個 li、p 自己的字）：整張卡的字會把相鄰兩行黏在一起（「穩重踏實：生命靈數 4」接下一行「細膩敏感…」），
+  // 那不是畫面上看到的樣子
+  const anLines = await syn('小安').locator('li, p').evaluateAll((els) => els.filter((e) => !e.querySelector('li, p')).map((e) => e.textContent));
+  expect(anLines.filter((t) => /生命靈數 \d[\u4e00-\u9fff]/.test(t))).toEqual([]);
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test.describe('我需要的人：名單比對跑完前標忙碌中、出錯時說清楚（2026-12-18 wide-people-1440）', () => {
   // service worker 會先接手請求，page.route 就攔不到；這組測試關掉 service worker
   test.use({ serviceWorkers: 'block' });
@@ -6487,9 +6553,9 @@ test('命盤：工作與方向、開運佈置（財庫、財位、九宮飛星�
   const dv = page.locator('#view-destiny');
   const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
   await tool.selectOption('career');
-  // 適合什麼工作（深入說明）：天賦第一名寫出是哪幾個系統投的
+  // 適合什麼工作（深入說明）：天賦第一名寫出是哪幾個依據指向的（第二十七輪起同一個系統合成一條、不寫「幾個依據」）
   await expect(dv.locator('#job-talent .pt-claim').first()).toHaveText(/^天賦第一名：/);
-  await expect(dv.locator('#job-talent ol.points > li').first()).toContainText(/[2-9] 個依據/);
+  await expect(dv.locator('#job-talent ol.points > li').first()).toContainText('紫微：官祿宮借對宮太陽、巨門；占星：天頂雙子座、太陽獅子座，都指向這一型。');
   // 工作運：一條時間軸（以前分成未來三年、十年兩張卡），前 10 年攤開、後 20 年收起
   await expect(dv.locator('ol.career-years').first().locator(':scope > .cy')).toHaveCount(10);
   await expect(dv.locator('.career-years .cy').first()).toContainText('2026（36 歲）');

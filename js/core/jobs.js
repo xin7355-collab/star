@@ -40,6 +40,20 @@ export const NATURES = {
   public: { label: '公眾溝通型', desc: '面對群眾、建立形象。', jobs: ['公關', '媒體', '主持', '講師', '品牌經營'], edge: '表達力強、有舞台魅力', trap: '太在意別人的評價' },
 };
 
+/**
+ * 工作性質的依據列成一句：平常用「、」；同一個系統有兩處（「紫微：官祿宮太陽、巨門」）時系統之間改用「；」，
+ * 不然「…太陽、巨門、占星：天頂…」分不出哪幾個是同一個系統的（第二十七輪）
+ */
+export const sourceList = (sources) => sources.join(sources.some((s) => s.includes('、')) ? '；' : '、');
+/**
+ * 「…都指向這一型。」（第二十七輪）：依據最後是數字（「生命靈數 8」）時空一格再接中文，不寫成「生命靈數 8都指向」；
+ * 「都」看有幾處依據（bases）：同一個系統兩處會合成一條，條數是 1 也要說「都」；自己組的資料沒有這欄時一條算一處
+ */
+const pointsTo = (top) => {
+  const list = sourceList(top.sources);
+  return `${/[0-9A-Za-z]$/.test(list) ? `${list} ` : list}${(top.bases ?? top.sources.length) > 1 ? '都' : ''}指向這一型。`;
+};
+
 /** AI 影響：0＝低（靠人際、體力、現場判斷），1＝中（工作方式會被改變），2＝高（例行的部分容易被自動化） */
 export const AI_LEVEL = ['低', '中', '高'];
 const AI_NOTE = [
@@ -1137,7 +1151,7 @@ function kidMaster(plan, natures) {
       tone: 'good',
       inVerdict: verdict.includes(`天賦屬${top.label}`),
       claim: `天賦：${top.label}`,
-      because: `${top.sources && top.sources.length ? `${top.sources.join('、')}${top.sources.length > 1 ? '都' : ''}指向這一型。` : '命理看工作性質偏這一型：'}${top.desc}`,
+      because: `${top.sources && top.sources.length ? pointsTo(top) : '命理看工作性質偏這一型：'}${top.desc}`,
       so: `現在多做用得到「${top.edge}」的事：社團、比賽、專題都是練習。`,
     });
   }
@@ -1251,7 +1265,7 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
       tone: 'good',
       inVerdict: saidTalent,
       claim: `天賦：${top.label}`,
-      because: `${top.sources && top.sources.length ? `${top.sources.join('、')}${top.sources.length > 1 ? '都' : ''}指向這一型。` : `命理看${W}的工作性質偏這一型：`}${top.desc}`,
+      because: `${top.sources && top.sources.length ? pointsTo(top) : `命理看${W}的工作性質偏這一型：`}${top.desc}`,
       so: `面試、寫履歷、談升遷時，把「${top.edge}」講具體。`,
     });
   }

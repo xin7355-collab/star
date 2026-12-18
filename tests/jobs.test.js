@@ -144,7 +144,8 @@ test('會計想轉 AI 工程師（跨很大）：先經過跳板工作（資料�
   assert.equal(m.closing, '2027 年再轉「AI 工程師」：這之前補能力、存生活費；沒成，「硬體研發工程師」也走得通。', '備案：綜合推薦裡不是目標、也不是現在工作的第一個');
   assert.equal(m.badge, '準備好再換');
   assert.equal(m.points[0].claim, '天賦：專業技術型');
-  assert.match(m.points[0].because, /^八字：正印格、生命靈數 7都指向這一型。把一門技術做深。$/);
+  // 依據最後是數字時空一格再接中文（第二十七輪：以前是「生命靈數 7都指向」）
+  assert.match(m.points[0].because, /^八字：正印格、生命靈數 7 都指向這一型。把一門技術做深。$/);
   assert.match(careerMaster(r, [{ label: '專業技術型', desc: '把一門技術做深。', edge: '專精', trap: '', sources: ['八字：偏印格'] }]).points[0].because, /^八字：偏印格指向這一型/); // 只有一個依據不說「都」
   const cur = m.points.find((p) => /^現在的「會計」：綜合 \d+$/.test(p.claim));
   assert.equal(cur.tone, 'bad'); // 命理看要多花力氣

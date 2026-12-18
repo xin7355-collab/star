@@ -16,7 +16,7 @@ import { positionsAt } from './astro.js';
 import { liunian, yongShen, ganzhiTone, liChunYear } from './bazi.js';
 import { geju } from './geju.js';
 import { dominantShishen, personalYearNumber, personalYearText } from './reading.js';
-import { SHISHEN_GROUPS, ZIWEI_STARS, LIFEPATH_DETAIL, SIGN_DETAIL, decadeFocus } from './reading-texts.js';
+import { SHISHEN_GROUPS, ZIWEI_STARS, LIFEPATH_DETAIL, SIGN_DETAIL, decadeFocus, joinParts } from './reading-texts.js';
 import { BLOOD } from './blood.js';
 import { lifeAt, liunianWords } from './age.js';
 import { yearOf } from './lifeline-texts.js';
@@ -101,13 +101,15 @@ function transitHouses(natal, year) {
 export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bloodType = '', today, lifePathNumber, from = null, who = '你', young = false, byAge = false }) {
   const votes = {};
   const points = [];
-  const vote = (keys, source) => {
-    for (const k of keys) (votes[k] ||= []).push(source);
+  // 每一票記是哪個系統投的：「幾個系統」算系統不算票。以前紫微官祿宮兩顆星、占星天頂和太陽投到同一種，
+  // 會寫成「2 個系統（紫微：官祿宮太陽、紫微：官祿宮巨門）」，還被當成兩家同斷排到前面（第二十七輪，240 位虛構的人 109 位）
+  const vote = (keys, source, system) => {
+    for (const k of keys) (votes[k] ||= []).push({ system, source });
   };
 
   if (bazi && bazi.ok) {
     const g = geju(bazi);
-    vote(BY_GEJU[g.kind], `八字：${g.name}`);
+    vote(BY_GEJU[g.kind], `八字：${g.name}`, '八字');
     points.push({ system: '八字', text: `格局是${g.name}${g.use ? `（${g.use}）` : ''}、${g.status}：適合${g.info.work}` });
     const dom = dominantShishen(bazi);
     points.push({ system: '八字', text: `${dom.group}較多（${SHISHEN_GROUPS[dom.group].members.join('、')}）：${SHISHEN_GROUPS[dom.group].career}` });
@@ -116,33 +118,41 @@ export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bl
     const { stars, borrowed } = mainStars(ziwei, '官祿');
     for (const s of stars) {
       if (!BY_STAR[s.name]) continue;
-      vote(BY_STAR[s.name], `紫微：官祿宮${s.name}`);
+      // 官祿宮沒有主星借對宮的星：依據寫「官祿宮借對宮…」，不寫成官祿宮自己有（第二十七輪）
+      vote(BY_STAR[s.name], `紫微：官祿宮${borrowed ? '借對宮' : ''}${s.name}`, '紫微');
       points.push({ system: '紫微', text: `官祿宮${borrowed ? '（無主星，借對宮）' : ''}${s.name}${s.mutagen ? `${s.mutagen}` : ''}：${ZIWEI_STARS[s.name].career}` });
     }
   }
   const mc = natal && natal.angles ? Math.floor(natal.angles.MC / 30) : null;
   if (mc !== null) {
-    vote(BY_SIGN[mc], `占星：天頂${SIGNS[mc].name}`);
+    vote(BY_SIGN[mc], `占星：天頂${SIGNS[mc].name}`, '占星');
     points.push({ system: '占星', text: `天頂（社會角色）在${SIGNS[mc].name}：${SIGN_DETAIL[mc].career}。` });
   }
   const sun = natal && natal.sun && natal.sun.certain !== false ? natal.sun.sign : null;
   if (sun !== null) {
-    vote(BY_SIGN[sun], `占星：太陽${SIGNS[sun].name}`);
+    vote(BY_SIGN[sun], `占星：太陽${SIGNS[sun].name}`, '占星');
     points.push({ system: '占星', text: `太陽${SIGNS[sun].name}：${SIGN_DETAIL[sun].career}。` });
   }
   if (BY_LIFEPATH[lifePathNumber]) {
-    vote(BY_LIFEPATH[lifePathNumber], `生命靈數 ${lifePathNumber}`);
+    vote(BY_LIFEPATH[lifePathNumber], `生命靈數 ${lifePathNumber}`, '生命靈數');
     points.push({ system: '生命靈數', text: LIFEPATH_DETAIL[lifePathNumber].career });
   }
   const blood = BLOOD[bloodType] || null;
   if (blood) {
-    vote(BY_BLOOD[bloodType], `血型 ${bloodType} 型（流行文化）`);
+    vote(BY_BLOOD[bloodType], `血型 ${bloodType} 型（流行文化）`, '血型');
     points.push({ system: '血型', text: `${blood.work}常見適合：${blood.jobs.join('、')}。` });
   }
 
+  // 同一個系統的依據合成一條（「紫微：官祿宮太陽、巨門」「占星：天頂金牛座、太陽金牛座」）；
+  // 系統一樣多時，依據多的排前面（同一個系統兩處都指向它，比只有一處明顯）
+  const sourcesOf = (list) => [...new Set(list.map((x) => x.system))].map((sys) => {
+    const items = list.filter((x) => x.system === sys).map((x) => x.source);
+    const head = `${sys}：`;
+    return items.length > 1 && items.every((s) => s.startsWith(head)) ? `${head}${joinParts(items.map((s) => s.slice(head.length)))}` : items.join('、');
+  });
   const ranked = Object.entries(votes)
-    .map(([key, sources]) => ({ key, ...NATURES[key], count: sources.length, sources }))
-    .sort((a, b) => b.count - a.count);
+    .map(([key, list]) => ({ key, ...NATURES[key], count: new Set(list.map((x) => x.system)).size, bases: list.length, sources: sourcesOf(list) }))
+    .sort((a, b) => b.count - a.count || b.bases - a.bases);
   const consensus = ranked.filter((n) => n.count >= 2).slice(0, 3);
   const natures = consensus.length ? consensus : ranked.slice(0, 2);
 

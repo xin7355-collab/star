@@ -61,6 +61,19 @@ export const TAG_STRESS = {
 };
 export const tagStress = (tag, life = 'work') => TAG_LIFE[life]?.[tag]?.stress || TAG_STRESS[tag];
 
+// 依據裡同一宮的星只寫一次宮名：「命宮天同、太陰」「官祿宮借對宮太陽、巨門」（第二十七輪）。
+// 以前一顆星一條依據，合起來是「命宮天同、命宮太陰」；宮名後面的「借對宮」也算宮名的一部分
+const PALACE_AT = /^(?:命宮|[^\s：、；（）]{2}宮)(?:借對宮)?/;
+export function joinParts(parts) {
+  let last = null;
+  return parts.map((p) => {
+    const at = (PALACE_AT.exec(p) || [null])[0];
+    const out = at && at === last ? p.slice(at.length) : p;
+    last = at;
+    return out;
+  }).join('、');
+}
+
 // ── 瑪雅曆 20 圖騰對到上面的特質（依 maya-texts.js 每個圖騰的性格與天賦挑兩個），讓銀河印記也參加「共同點」統計
 export const SEAL_TAGS = {
   1: ['caring', 'lead'], 2: ['creative', 'sensitive'], 3: ['sensitive', 'wealth'], 4: ['steady', 'disciplined'], 5: ['adventurous', 'romance'],

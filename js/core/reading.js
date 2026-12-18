@@ -198,8 +198,9 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
     if (dom.value >= 1.5) vote('八字', SHISHEN_GROUPS[dom.group].tags, `八字：${dom.group}較多`);
   }
   if (zw) {
-    const { stars } = palaceStars(zw, '命宮');
-    for (const s of stars) if (ZIWEI_STARS[s.name]) vote('紫微', ZIWEI_STARS[s.name].tags, `紫微：命宮${s.name}`, true);
+    // 命宮沒有主星借對宮的星：依據寫「命宮借對宮天機」，不寫成命宮自己有（第二十七輪；命盤上命宮是空的）
+    const { stars, borrowed } = palaceStars(zw, '命宮');
+    for (const s of stars) if (ZIWEI_STARS[s.name]) vote('紫微', ZIWEI_STARS[s.name].tags, `紫微：命宮${borrowed ? '借對宮' : ''}${s.name}`, true);
   }
   vote('生命靈數', LIFEPATH_DETAIL[lp].tags, `生命靈數 ${lp}`);
   if (kin) vote('瑪雅', SEAL_TAGS[kin.seal.n], `瑪雅：銀河印記${kin.title}`);
@@ -405,12 +406,14 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
 
   // ── 9. 結構化的訊號（老師解盤用）：事業、感情、財運、這十年
   const career = [];
-  if (zw) for (const s of palaceStars(zw, '官祿').stars) if (ZIWEI_STARS[s.name]) career.push({ system: '紫微', source: `紫微：官祿宮${s.name}`, tags: ZIWEI_STARS[s.name].tags });
+  // 官祿、夫妻宮借對宮時依據一樣標出來（第二十七輪）
+  const zwAt = (name) => { const r = palaceStars(zw, name); return { stars: r.stars, at: `${name}宮${r.borrowed ? '借對宮' : ''}` }; };
+  if (zw) { const g = zwAt('官祿'); for (const s of g.stars) if (ZIWEI_STARS[s.name]) career.push({ system: '紫微', source: `紫微：${g.at}${s.name}`, tags: ZIWEI_STARS[s.name].tags }); }
   if (mc !== null) career.push({ system: '占星', source: `占星：天頂${signName(mc)}`, tags: SIGN_DETAIL[mc].tags });
   if (ge && GEJU_TAGS[ge.kind]) career.push({ system: '八字', source: `八字：${ge.name}`, tags: GEJU_TAGS[ge.kind] });
   const loveStyle = [];
   if (venus !== null) loveStyle.push({ system: '占星', source: `占星：金星${signName(venus)}`, tags: SIGN_DETAIL[venus].tags });
-  if (zw) for (const s of palaceStars(zw, '夫妻').stars) if (ZIWEI_STARS[s.name]) loveStyle.push({ system: '紫微', source: `紫微：夫妻宮${s.name}`, tags: ZIWEI_STARS[s.name].tags });
+  if (zw) { const g = zwAt('夫妻'); for (const s of g.stars) if (ZIWEI_STARS[s.name]) loveStyle.push({ system: '紫微', source: `紫微：${g.at}${s.name}`, tags: ZIWEI_STARS[s.name].tags }); }
   // 緣分的多寡：八字的配偶星（沒有性別就不判斷，男女看的星不同）、紫微夫妻宮的三方四正
   const loveFate = [];
   if (bazi && bazi.ok && (gender === '男' || gender === '女')) {

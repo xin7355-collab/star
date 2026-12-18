@@ -5,9 +5,11 @@
 //   → 行業（喜用五行）→ 比較吃力的工作型態 → 測驗和命盤一致或不同 → 具體工作（照天賦分）→ 一個月內確認真的適合。
 // 純函式（可在 Node 測試）；只用 buildCareer、測驗、綜合推薦已經算好的結果，不另外算命。文字為本 App 撰寫，命理是參考。
 // 口吻照 docs/specs/teacher-voice.md（2026-12-12）：斷語直接講這個人，不寫「幾個系統投票」「分數」這類 App 腔，
-// 投票改講「幾個依據都指向這一型」（依據＝八字格局、紫微官祿宮、星座、生命靈數、血型）。
+// 投票改講「…都指向這一型」（依據＝八字格局、紫微官祿宮、星座、生命靈數、血型）。
+// 第二十七輪起不寫「幾個依據」：同一個系統兩處指向（官祿宮兩顆星、天頂和太陽）以前被數成兩個，寫「4 個依據」像四家同斷；
+// 「幾個系統」又是 App 腔，所以只列出依據、說都指向這一型，只有一個依據時才講明。
 
-import { NATURES, familyOf } from './jobs.js';
+import { NATURES, familyOf, sourceList } from './jobs.js';
 import { RIASEC, interestFit } from './quiz.js';
 import { INDUSTRY } from './career.js';
 import { QUIZ_AGE } from './age.js';
@@ -44,7 +46,7 @@ const AXIS_WORDS = [
 // 測驗（五大性格）也算進工作方式：外向性看跟人或專心、開放性看變化、盡責性看穩定（分數 60 以上、40 以下才算）
 const BIG5_AXIS = [['E', 0, 1], ['O', 1, 1], ['C', 1, -1]];
 
-/** 依投票數（前 4 名）加權算三個方向，再加上測驗；回傳每個方向的值（約 −1～1）和用到的依據 */
+/** 依幾個系統指向（前 4 名，同一個系統只算一次）加權算三個方向，再加上測驗；回傳每個方向的值（約 −1～1）和用到的依據 */
 export function workStyle(ranked = [], quiz = null) {
   const top = ranked.slice(0, 4);
   const total = top.reduce((a, n) => a + n.count, 0) || 1;
@@ -97,8 +99,10 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
   const sameAsFirst = (n) => n !== tops[0] && n.sources.length === tops[0].sources.length && n.sources.every((x) => tops[0].sources.includes(x));
   tops.forEach((n, i) => {
     const d = NATURE_DAY[n.key];
-    const who = sameAsFirst(n) ? `和第一名一樣，是這 ${n.count} 個依據指向的`
-      : `${n.sources.join('、')}，${n.count > 1 ? `${n.count} 個依據都指向這一型` : '只有這一個依據指向這一型'}`;
+    // bases：幾處依據（同一個系統的會合成一條，條數不等於處數）；自己組的 ranked 沒有這欄時一條算一處
+    const many = (n.bases ?? n.sources.length) > 1;
+    const who = sameAsFirst(n) ? '和第一名一樣，是同一批依據指向的'
+      : `${sourceList(n.sources)}，${many ? '都指向這一型' : '只有這一個依據指向這一型'}`;
     // 斷語講了天賦是哪兩型、本錢是什麼（總評），這兩點不再進三行結論（inVerdict）；完整解讀照樣列
     points.push({
       tone: 'good',

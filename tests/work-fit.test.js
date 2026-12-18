@@ -36,7 +36,9 @@ test('範例命盤（沒做測驗）：天賦前兩名寫出誰投的、每天�
   assert.equal(m.badge, '公眾溝通型');
   const [p1, p2] = m.points;
   assert.equal(p1.claim, '天賦第一名：公眾溝通型');
-  assert.match(p1.because, /^紫微：官祿宮太陽、.+，4 個依據都指向這一型。這一型每天做的是面對很多人、上台、說明、建立形象，在有舞台、有群眾的地方最能發揮。$/);
+  // 第二十七輪：官祿宮沒有主星、借對宮的太陽巨門要標出來；同一個系統的依據合成一條、系統之間用「；」，
+  // 不寫「4 個依據」（以前同一個系統兩處指向被數成兩個，像四家同斷）
+  assert.equal(p1.because, '紫微：官祿宮借對宮太陽、巨門；占星：天頂雙子座、太陽獅子座，都指向這一型。這一型每天做的是面對很多人、上台、說明、建立形象，在有舞台、有群眾的地方最能發揮。');
   assert.match(p1.so, /^本錢是「表達力強、有舞台魅力」/);
   assert.equal(p2.claim, '天賦第二名：研究分析型');
   // 工作方式：照投票算，三個方向裡最明顯的寫在結論
@@ -119,8 +121,8 @@ test('資料很少（只有一個系統投票、沒有八字）：照樣寫得�
   const src = ['八字：偏印格', '生命靈數 7'];
   const twin = [{ key: 'expert', ...NATURES.expert, count: 2, sources: src }, { key: 'research', ...NATURES.research, count: 2, sources: [...src].reverse() }];
   const tw = workFitReport({ career: { ranked: twin, natures: twin, industries: null, points: [] }, pool: [] });
-  assert.equal(tw.points[0].because.split('。')[0], '八字：偏印格、生命靈數 7，2 個依據都指向這一型');
-  assert.equal(tw.points[1].because.split('。')[0], '和第一名一樣，是這 2 個依據指向的');
+  assert.equal(tw.points[0].because.split('。')[0], '八字：偏印格、生命靈數 7，都指向這一型');
+  assert.equal(tw.points[1].because.split('。')[0], '和第一名一樣，是同一批依據指向的');
   // 工作方式的原因用短說法，不會切出「練到別人取代不了：解決難題」這種半句
   assert.ok(!tw.points.find((p) => p.claim.startsWith('適合')).because.includes('：'));
   assert.deepEqual(lintMaster(tw), []);

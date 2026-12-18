@@ -14,7 +14,7 @@
 // 年份後面括號實歲（使用者：「年份會發生的事情，都括弧幾歲」）：birthYear 是國曆出生年，沒給就只寫年份、不猜歲數。
 // 看未滿 18 歲的孩子（2026-12-16）：判斷照舊，講法換成孩子的（synthesis-texts.js 的 YOUNG_SYN）。
 
-import { TAGS, tagLabel, tagLove } from './reading-texts.js';
+import { TAGS, tagLabel, tagLove, joinParts } from './reading-texts.js';
 import { verdictOf, TAG_CHECKS } from './trait-check.js';
 import { RIASEC, RIASEC_ORDER } from './quiz.js';
 import { yearAge, spanAge, lifeAt } from './age.js';
@@ -37,6 +37,8 @@ const TONE_WORD = { good: '順', bad: '辛苦', mixed: '好壞參半', neutral: 
 const NUM = ['', '一', '兩', '三', '四', '五', '六', '七', '八', '九'];
 /** 「三家同斷」：老師的講法。以前寫「3 個系統各自算」，使用者覺得像在講程式（2026-12-12） */
 export const agree = (n) => `${NUM[n] || n}家同斷`;
+// 依據最後是數字（「生命靈數 4」）又直接接中文時空一格：「生命靈數 4 都說到這一點」，不是「生命靈數 4都說到」（第二十七輪）
+const spaceAfter = (t) => (/[0-9A-Za-z]$/.test(t) ? `${t} ` : t);
 /** 「戊子大運」：signals 給的是「大運戊子」，老師習慣把干支放前面 */
 const yunName = (source) => (/^大運./.test(source) ? `${source.slice(2)}大運` : source);
 
@@ -62,8 +64,8 @@ function sourcesText(sources, inner = false) {
     if (!groups.has(key)) groups.set(key, []);
     if (rest.length) groups.get(key).push(rest.join('：'));
   }
-  if (inner) return [...groups].map(([k, v]) => (v.length ? `${k}：${v.join('、')}` : k)).join('；');
-  return [...groups].map(([k, v]) => (v.length ? `${k}（${v.join('、')}）` : k)).join('、');
+  if (inner) return [...groups].map(([k, v]) => (v.length ? `${k}：${joinParts(v)}` : k)).join('；');
+  return [...groups].map(([k, v]) => (v.length ? `${k}（${joinParts(v)}）` : k)).join('、');
 }
 
 /** 測驗對這個特質的結果（一句話） */
@@ -338,7 +340,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
       tone: 'info',
       claim: `${AGE ? AGE.career.lead : '適合的工作方向：'}${TAGS[c.tag].career}`,
       // 「都指向這一類」不寫成「三家同斷」：事業的票可能有興趣測驗，測驗不是命理的一家
-      because: `${sourcesText(c.sources)}都指向這一類${c2 ? `；其次是「${TAGS[c2.tag].career}」（${c2.systems.join('、')}）` : ''}。`,
+      because: `${spaceAfter(sourcesText(c.sources))}都指向這一類${c2 ? `；其次是「${TAGS[c2.tag].career}」（${c2.systems.join('、')}）` : ''}。`,
       so: AGE ? AGE.career.so : '具體的職業、真實薪資和準備度，看「工作與未來方向」。',
     });
   } else {
@@ -373,7 +375,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     points.push({
       tone: fate && fate.level === 'low' ? 'info' : 'good',
       claim: style && fate ? `${lead2}${style}，${FATE_CLAIM[fate.level]}` : style ? `${lead2}${style}` : `${kid ? YOUNG_SYN.love.lead : '感情：'}${FATE_CLAIM[fate.level]}`,
-      because: `${[loveTop && `愛的方式：${sourcesText(loveTop.sources)}都說到這一點`, fate && `緣分：${fate.by.map((f) => `${f.system}${f.source}`).join('、')}，${agree(fate.by.length)}`].filter(Boolean).join('；')}。`,
+      because: `${[loveTop && `愛的方式：${spaceAfter(sourcesText(loveTop.sources))}都說到這一點`, fate && `緣分：${fate.by.map((f) => `${f.system}${f.source}`).join('、')}，${agree(fate.by.length)}`].filter(Boolean).join('；')}。`,
       so: AGE ? AGE.love.so : `${todo.join('；')}。`,
     });
   }
