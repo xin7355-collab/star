@@ -3344,6 +3344,102 @@ test('第二十九輪（2026/12/18）：工作頁沒有一型兩家同斷時不�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第三十輪（2026/12/18）：人生專題看六十歲以上照長輩講——姑婆的財運、置產、考試與進修、健康不寫加薪、副業創業、買房強迫儲蓄、報考證照、保險先安排、過勞；判斷照算、大人照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：姑婆（1948/3/12 10:00 女，78 歲，B 型）、自己（王小明，36 歲）。改以前姑婆的財運寫「偏財旺，本業以外的財路多」
+  // 「最適合：副業、專業接案、創業」「加薪、換工作、投資自己、置產排在這幾年」，連到工作頁寫「適合的工作和真實薪資」；
+  // 置產寫「命無財庫，買房就是最好的強迫儲蓄」「買房、搬家多聽長輩的意見」；考試寫「讀書考試順」「報考證照、進修、申請學校排在這幾年」
+  // 「技能證照、學歷與準備度」；健康寫「保險先安排好，作息正常、不過勞」「別過勞」
+  const GUPO = { id: 'p-3030303030303030', name: '姑婆', gender: '女', relation: 'elder', bloodType: 'B', createdAt: at, raw: raw(1948, 3, 12, '10:00') };
+  await seed(page, [ME, GUPO]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const pick = dv.getByRole('combobox', { name: '選擇專題' });
+  const BAD = /加薪|換工作|真實薪資|本業|接案|創業|副業|升等|證照|申請學校|補習|大考|考古題|房貸|頭期款|強迫儲蓄|看房|多聽長輩|保險先安排|過勞|拼一下/;
+  const m = page.locator('#topic-master');
+  const verdict = m.locator('.master-verdict');
+  const sum = m.locator('ol.master-sum > li');
+  const close = m.locator('.master-close');
+  const combos = m.locator('ul.combos');
+  const pts = m.locator('ol.points > li');
+  // 查老師的話（斷語、三行結論、叮嚀、完整解讀、搭配看）；標題旁的「名詞白話」是名詞定義、不分年紀（偏財的例子有「副業」），不在這裡查
+  const noBad = async () => {
+    for (const part of [verdict, m.locator('ol.master-sum'), close, m.locator('details.master-full'), combos]) await expect(part).not.toContainText(BAD);
+  };
+  const openFull = async () => {
+    const full = m.locator('details.master-full');
+    if (!(await full.evaluate((d) => d.open))) await full.locator(':scope > summary').click();
+    await expect(full).toHaveAttribute('open', '');
+  };
+
+  await who.selectOption(GUPO.id);
+  await tab(page, 'destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('topics');
+
+  // 財運：哪一型、最適合的賺錢方式、財運旺的年份怎麼做、叮嚀、比一比的名稱與註記、連到工作頁的說明
+  await pick.selectOption('money');
+  await expect(verdict).toContainText('姑婆偏財旺，固定收入以外的進帳多；財來接得住。');
+  await expect(sum.filter({ hasText: '最適合：兼差、專長變現、做生意' })).toHaveCount(1);
+  await expect(sum.filter({ hasText: '財運旺：2030（82 歲）、2031（83 歲）' })).toContainText('資產安排、大筆的錢要動，排在這幾年。');
+  await expect(close).toContainText('現在先守住存款：財運到了自然接得住，不用急。');
+  await expect(combos).toContainText('擅長的事、想找點事做時參考');
+  await openFull();
+  const ch = m.locator('#topic-channels');
+  await ch.locator(':scope > summary').click();
+  await expect(ch).toHaveAttribute('open', '');
+  await expect(ch).toContainText('固定收入（薪水、退休金、租金）');
+  await expect(ch.locator('li', { hasText: '做生意、開店' })).toContainText('先小規模試，養老的錢不拿去投入。');
+  await noBad();
+
+  // 置產與居家：有沒有財庫的講法、宜整修搬家的年份、和家人商量、叮嚀
+  await pick.selectOption('home');
+  await expect(verdict).toContainText('姑婆命無財庫，房子、存款要靠規矩守。');
+  await expect(sum.filter({ hasText: '宜整修、搬家：2026（78 歲）、2027（79 歲）最好' })).toContainText('整修、換屋、房子的安排，排在這幾年。');
+  await expect(close).toContainText('要整修、換屋的，資金先備好、家人先商量好就動手。');
+  await openFull();
+  await expect(pts.filter({ hasText: '和房子、家人有緣' })).toContainText('房子的事多和家人商量，家人是姑婆的助力。');
+  await noBad();
+
+  // 考試與進修：文昌、宜進修的年份、叮嚀、連到工作頁的說明
+  await pick.selectOption('study');
+  await expect(verdict).toContainText('姑婆命帶文昌，學新東西快。');
+  await expect(sum.filter({ hasText: '宜進修：2028（80 歲）、2034（86 歲）、2035（87 歲）最好' })).toContainText('想學的課、想培養的興趣，排在這幾年開始。');
+  await expect(close).toContainText('想學的先列出來，慢慢準備：學東西不分年紀。');
+  await expect(combos).toContainText('擅長的事、想找點事做時參考');
+  await openFull();
+  await noBad();
+
+  // 健康：要多照顧的年份怎麼做（三行結論是短版）、水的保養
+  await pick.selectOption('health');
+  await expect(sum.filter({ hasText: '身體要多照顧：2026（78 歲）、2027（79 歲）' })).toContainText('作息正常、量力而為，起身、上下樓慢一點。');
+  await openFull();
+  await expect(pts.filter({ hasText: '身體要多照顧：' })).toContainText('這幾年健康檢查按時做，作息正常、量力而為。');
+  await expect(pts.filter({ hasText: '「水」太旺也是負擔' })).toContainText('別憋尿、多喝水、別累過頭，腰部保暖。');
+  await noBad();
+
+  // 自己（36 歲）：大人照舊
+  await who.selectOption(ME.id);
+  await expect(sum.filter({ hasText: '身體要多照顧：2026（36 歲）、2032（42 歲）' })).toContainText('保險先安排好，作息正常、不過勞。');
+  await pick.selectOption('money');
+  await expect(verdict).toContainText('是正財命，錢靠本業穩穩累積；財來接得住。');
+  await expect(sum.filter({ hasText: '財運旺：2026（36 歲）最旺' })).toContainText('加薪、換工作、投資自己、置產排在這幾年。');
+  await expect(combos).toContainText('適合的工作和真實薪資');
+  await pick.selectOption('home');
+  await expect(verdict).toContainText('命無財庫，買房就是最好的強迫儲蓄。');
+  await pick.selectOption('study');
+  await expect(sum.filter({ hasText: '考運旺：2027（37 歲）' })).toContainText('報考證照、進修、申請學校排在這幾年。');
+  await expect(combos).toContainText('技能證照、學歷與準備度');
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test.describe('我需要的人：名單比對跑完前標忙碌中、出錯時說清楚（2026-12-18 wide-people-1440）', () => {
   // service worker 會先接手請求，page.route 就攔不到；這組測試關掉 service worker
   test.use({ serviceWorkers: 'block' });
