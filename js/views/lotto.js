@@ -11,6 +11,7 @@ import { revealResult } from '../ui/reveal.js';
 import { ballsRow, partsList } from '../ui/widgets.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 import { mainSunSign } from '../core/zodiac.js';
+import { lifeAt } from '../core/age.js';
 
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 
@@ -24,18 +25,24 @@ export function mountLotto(root, ctx) {
     root.append(h('section', { class: 'card' }, h('div', { class: 'skeleton', style: { height: '90px' } })));
     let mods;
     try {
-      mods = await Promise.all([import('../core/bazi.js'), import('../core/windfall.js'), import('../core/numerology.js')]);
+      mods = await Promise.all([import('../core/bazi.js'), import('../core/windfall.js'), import('../core/numerology.js'), import('../core/timing-life.js')]);
     } catch {
       if (my === token) fill(root, h('section', { class: 'card' }, h('p', { class: 'warn', text: '選號元件載入失敗，請確認網路後重新開啟 App。' })));
       return;
     }
     if (my !== token) return;
-    const [{ buildBazi }, W, NUM] = mods;
+    const [{ buildBazi }, W, NUM, TL] = mods;
     const person = ctx.getActive();
     const natal = ctx.getNatal();
     const input = person ? ctx.inputOf(person) : null;
     const settings = ctx.getSettings();
     const today = zoneToday(DEFAULT_TZ);
+    const life = lifeAt(input ? input.date.y : null, today.y);
+    // 頁首選的是孩子：不算偏財走勢、不給號碼（今日頁第十二輪起也不放孩子的偏財卡），只說為什麼、給一顆換回自己的按鈕
+    if (life === 'young') {
+      fill(root, ...reveal([youngCard(person, today), oddsCard(W)]));
+      return;
+    }
     let bazi = null;
     if (input) {
       const b = buildBazi(input, { gender: person.gender || null, sect: settings.sect, solarTime: settings.solarTime, today });
@@ -45,7 +52,25 @@ export function mountLotto(root, ctx) {
     const birth = input ? input.date : null;
     const profile = W.luckyProfile({ bazi, birth, lifePathNumber: birth ? NUM.lifePath(birth).number : null });
     const outlook = W.windfallOutlook(today, 7, { bazi, signIndex, birth });
-    fill(root, ...reveal([outlookCard(outlook), pickCard(W, person, today, profile), oddsCard(W)]));
+    // 長輩的建議不講「副業、投資機會」「本業與正財」（和今日頁同一份 WINDFALL_OLD）；等級、分數不變
+    const best = TL.windfallFor(outlook.best, life);
+    fill(root, ...reveal([outlookCard({ list: outlook.list, best }), pickCard(W, person, today, profile), oddsCard(W)]));
+  }
+
+  // 為什麼孩子不給號碼（第十三輪）：以前選到 6 歲的小寶（虛構），這裡照大人的講法寫「可以留意獎金、副業、投資機會」，
+  // 還給一組「小寶的今日號碼」。零用錢不是偏財，彩券未滿 18 歲不能買；財運專題看孩子時也不列彩券。
+  // 頁首選著孩子來這裡，多半是剛看完孩子的今日、想看自己的號碼：自己滿 18 歲就給一顆按鈕換回自己（和頁首選單一樣，全 App 一起換）
+  function youngCard(person, today) {
+    const me = ctx.getPeople().find((p) => p.self && p !== person);
+    const meInput = me ? ctx.inputOf(me) : null;
+    const canSwitch = meInput && lifeAt(meInput.date.y, today.y) !== 'young';
+    return h(
+      'section',
+      { class: 'card', id: 'lotto-young' },
+      cardHead(h, 'balls', '幸運號碼', '滿 18 歲才看'),
+      h('p', { class: 'summary', text: `${person.self ? '' : person.name}未滿 18 歲，不看偏財走勢、不選幸運號碼：零用錢不是偏財，彩券也要滿 18 歲才能買。` }),
+      canSwitch ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn primary', text: '看我的號碼', onclick: () => ctx.setActive(me.id) })) : null,
+    );
   }
 
   function outlookCard({ list, best }) {

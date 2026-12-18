@@ -309,7 +309,7 @@ const ctx = {
 $('#app-ver').textContent = `星命玄境　版本 ${APP_VER}`;
 // 每張卡用到的術語自動列出白話（要在畫第一張卡之前就開始盯）
 watchGlossary($('#main'));
-// 看別人的盤時，今日、時運、命盤畫面上的「你」換成對方的名字（ui/you-watch.js）；占卜、我的講的是看的人，不換。
+// 看別人的盤時，今日、時運、命盤畫面上的「你」換成對方的名字（ui/you-watch.js）；占卜（樂透除外）、我的講的是看的人，不換。
 // 被看的是誰和各分頁一樣：今日、時運看頁首選的人，命盤沒選人時看名單第一個
 const whoOf = (p) => (p && !p.self && p.name ? p.name : '你');
 watchYou($('#view-today'), () => whoOf(activePerson()));

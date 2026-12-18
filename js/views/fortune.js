@@ -346,10 +346,16 @@ export function mountFortune(root, ctx) {
           bazi ? null : h('p', { class: 'hint', text: '填上生日後，會加入換流月對你的意義與沖到你生肖的日子。' }),
         );
         if (!T.ACTIVITIES.some((a) => a.id === activity)) activity = 'money';
-        const sel = h('select', { 'aria-label': '想做的事', onchange: (e) => { activity = e.target.value; save('pickActivity', activity); render(); } }, T.ACTIVITIES.map((a) => h('option', { value: a.id, text: a.label })));
-        sel.value = activity;
+        // 選項照查看的人的年紀給（timing-life.js：孩子沒有投資、簽約、面試、約會，長輩沒有面試、約會）。
+        // 存的那一項這個年紀沒有時先顯示第一項，不改存的值：看完孩子換回自己，還是自己上次選的
+        const life = activeLife();
+        const acts = TL.activitiesFor(T.ACTIVITIES, life);
+        const act = acts.some((a) => a.id === activity) ? activity : acts[0].id;
+        const sel = h('select', { 'aria-label': '想做的事', onchange: (e) => { activity = e.target.value; save('pickActivity', activity); render(); } }, acts.map((a) => h('option', { value: a.id, text: a.label })));
+        sel.value = act;
         const sign = defaultSign() ?? selected;
-        const r = T.chooseDays(activity, { from: today, days: 30, bazi, signIndex: sign, gender: person ? person.gender : null, tz: tz() });
+        const r = T.chooseDays(act, { from: today, days: 30, bazi, signIndex: sign, gender: person ? person.gender : null, tz: tz() });
+        const fix = TL.fixedDateFor(FIXED_DATE_FIX, life);
         const detail = h('div', { class: 'hour-detail', 'aria-live': 'polite' }, h('p', { class: 'muted small', text: '點日期看理由。' }));
         const pick = (d) => fill(detail, 
           h('h3', { text: `${d.label}・${d.ganzhi}日・${d.score} 分` }),
@@ -363,7 +369,7 @@ export function mountFortune(root, ctx) {
           heatGrid(r.days, pick),
           detail,
           // 日子不能挑的時候（開刀、考試、對方指定的日子）也要有做法，不能只說「能改期就改期」
-          h('details', { class: 'more' }, h('summary', { text: FIXED_DATE_FIX.title }), h('ol', { class: 'plan' }, FIXED_DATE_FIX.steps.map((t) => h('li', { text: t })))),
+          h('details', { class: 'more' }, h('summary', { text: fix.title }), h('ol', { class: 'plan' }, fix.steps.map((t) => h('li', { text: t })))),
           h('p', { class: 'hint', text: '分數＝農民曆宜忌＋這天和你八字的沖合與十神＋當天星座分數；歲破、月破、四離四絕日另外排除或扣分。同分時取日期較早的。傳統與占星的推算規則，重要的事仍以實際狀況為準。' }),
         );
       })

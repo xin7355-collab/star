@@ -7,8 +7,9 @@
 // 吉凶、時段、日期、分數都不變，只換講法；上班年紀的人一字不差。離線可跑。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hoursFor, itemsFor, windfallFor, partsFor, todayForLife, actsFor, ACT_LIFE } from '../js/core/timing-life.js';
-import { hourGuide, hourSummary, upcoming, attentionSummary } from '../js/core/timing.js';
+import { hoursFor, itemsFor, windfallFor, partsFor, todayForLife, actsFor, ACT_LIFE, HOUR_HARMONY, activitiesFor, fixedDateFor } from '../js/core/timing-life.js';
+import { hourGuide, hourSummary, upcoming, attentionSummary, ACTIVITIES, chooseDays } from '../js/core/timing.js';
+import { FIXED_DATE_FIX } from '../js/core/master-texts.js';
 import { buildBazi, SHISHEN_TEXT } from '../js/core/bazi.js';
 import { windfallDay } from '../js/core/windfall.js';
 import { dailyIndex } from '../js/core/daily.js';
@@ -265,4 +266,89 @@ test('換過的字再換一次不會變：老師卡、老師說今天拿換過�
   // actsFor：孩子拿掉的事不留空字串、不重複
   assert.deepEqual(actsFor(['談錢、求財', '出門、出差', '出門、出差'], 'young'), ['出門']);
   assert.equal(ACT_LIFE.work, undefined);
+});
+
+// ── 第十三輪（2026-12-18）：擇日工具的選項、日子改不了怎麼辦、和日支相合的那一句
+// 重現（虛構人物）：6 歲的小寶打開時運的擇日，第一個選項是「求財、投資理財」，後面有簽約開業、面試、約會告白、訂婚結婚；
+// 「日子改不了怎麼辦」寫「最關鍵的那一步（簽名、出發、開幕、遞件）」「文件再看一次」；吉時表和日支相合的時辰寫
+// 「這個時辰和你的日支相合，談事情更順」（12/18 起 90 天有 57 天），分數依據寫「相合，談事情、找人幫忙比較順」（37 天）。
+
+test('第十三輪：和日支相合的吉時、分數依據的相合句，孩子不寫「談事情」；長輩、上班年紀照原句；原句改了會抓到', () => {
+  let hours = 0;
+  let noAct = 0;
+  let parts = 0;
+  for (const who of ['小寶', '小安']) {
+    for (const today of days(90)) {
+      const bazi = baziOf(who, today);
+      const raw = hourGuide(today, bazi);
+      hoursFor(raw, 'young').forEach((x, i) => {
+        assert.doesNotMatch(x.advice, /談事情/, `${who} ${today.m}/${today.d} ${x.start}：${x.advice}`);
+        if (!raw[i].advice.includes(HOUR_HARMONY)) return;
+        hours += 1;
+        assert.ok(x.advice.endsWith('這個時辰和你的日支相合，跟人相處比較順。'), x.advice);
+        // 宜的事全是大人的（或本來就沒有宜的事）的吉時：以前 hoursFor 碰到沒有宜的事的時段直接原樣回傳，相合句就漏換
+        if (!x.friendly.length) noAct += 1;
+      });
+      const daily = dailyIndex({ date: today, bazi, signIndex: PEOPLE[who].sign, birth: PEOPLE[who].date });
+      const before = daily.parts.find((p) => p.system === '八字').text;
+      const after = partsFor(daily.parts, 'young').find((p) => p.system === '八字').text;
+      assert.doesNotMatch(after, /談事情/, `${who} ${today.m}/${today.d}：${after}`);
+      // 相合句後面還可能接相刑、相害，不一定在結尾：比出現次數，原本有幾句就換掉幾句
+      const was = before.split('相合，談事情、找人幫忙比較順。').length - 1;
+      if (was) {
+        parts += 1;
+        assert.equal(after.split('相合，跟人相處、找人幫忙比較順。').length - 1, was, after);
+      }
+    }
+  }
+  assert.ok(hours > 80, `孩子碰到相合時辰的次數太少（${hours}）`);
+  assert.ok(noAct > 10, `沒有宜的事的相合吉時太少（${noAct}）`);
+  assert.ok(parts > 30, `分數依據有相合句的天數太少（${parts}）`);
+  // 長輩、上班年紀照原句（長輩也會談事情）
+  let kept = 0;
+  for (const who of ['阿嬤', '王小明']) {
+    for (const today of days(30)) {
+      const raw = hourGuide(today, baziOf(who, today));
+      const life = lifeAt(PEOPLE[who].date.y, today.y);
+      hoursFor(raw, life).forEach((x, i) => {
+        if (!raw[i].advice.includes(HOUR_HARMONY)) return;
+        kept += 1;
+        assert.ok(x.advice.endsWith(HOUR_HARMONY), x.advice);
+      });
+    }
+  }
+  assert.ok(kept > 20, `長輩、大人碰到相合時辰的次數太少（${kept}）`);
+});
+
+test('第十三輪：擇日的選項照年紀給——孩子只列孩子的事、長輩拿掉面試約會；id 和計分設定照原本的；上班年紀原樣', () => {
+  assert.equal(activitiesFor(ACTIVITIES, 'work'), ACTIVITIES);
+  const kid = activitiesFor(ACTIVITIES, 'young');
+  assert.deepEqual(kid.map((a) => a.label), ['考試、入學、學才藝', '出遊、遠行', '見朋友、拜訪親友', '剪頭髮', '看醫生、手術', '搬家、入厝', '拜拜、祈福']);
+  assert.doesNotMatch(kid.map((a) => a.label).join('、'), /投資|理財|簽約|開業|面試|主管|客戶|約會|告白|訂婚|結婚|進修|出差|裝修|美容/);
+  const old = activitiesFor(ACTIVITIES, 'old');
+  assert.deepEqual(old.map((a) => a.id), ['money', 'deal', 'meet', 'wedding', 'move', 'travel', 'study', 'health', 'renovate', 'beauty', 'pray']);
+  assert.deepEqual(old.filter((a) => a.label !== ACTIVITIES.find((x) => x.id === a.id).label).map((a) => a.label), ['處理錢的事、理財', '簽約、辦手續', '出遊、旅行', '上課、學新東西']);
+  assert.doesNotMatch(old.map((a) => a.label).join('、'), /面試|主管|客戶|約會|告白|進修|出差|開業|投資/);
+  // 只換名稱：農民曆的宜、十神、星座領域都照原本的，挑出來的日子和分數一樣
+  for (const a of [...kid, ...old]) {
+    const orig = ACTIVITIES.find((x) => x.id === a.id);
+    assert.deepEqual({ ...a, label: orig.label }, orig, a.id);
+  }
+  const bazi = baziOf('小寶', START);
+  const r = chooseDays(kid[0].id, { from: START, days: 30, bazi, signIndex: 1, gender: '男', tz: TZ });
+  assert.equal(r.activity.id, 'study');
+  assert.equal(r.best.length, 5);
+});
+
+test('第十三輪：日子改不了怎麼辦——孩子講出發、報到和要帶的東西，長輩不寫開幕；標題、步數不變；原句改了會抓到', () => {
+  const kid = fixedDateFor(FIXED_DATE_FIX, 'young');
+  assert.equal(kid.title, FIXED_DATE_FIX.title);
+  assert.equal(kid.steps.length, FIXED_DATE_FIX.steps.length);
+  assert.equal(kid.steps[0], '最關鍵的那一步（出發、報到、搬進去）挑當天的吉時辦：到「今日」的吉時表看，避開沖你生肖的時段。');
+  assert.equal(kid.steps[2], '能控制的事先做好：要帶的東西前一晚準備好、行程多留時間、睡飽。');
+  assert.doesNotMatch(kid.steps.join(''), /簽名|開幕|遞件|文件/);
+  const old = fixedDateFor(FIXED_DATE_FIX, 'old');
+  assert.match(old.steps[0], /（簽名、出發、辦手續）/);
+  assert.doesNotMatch(old.steps.join(''), /開幕/);
+  assert.equal(fixedDateFor(FIXED_DATE_FIX, 'work'), FIXED_DATE_FIX);
 });

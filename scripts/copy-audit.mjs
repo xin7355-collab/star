@@ -52,6 +52,8 @@ const PEOPLE = [
 
 async function server() {
   const proc = spawn(process.execPath, [`${ROOT}scripts/serve.mjs`, '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  // 稽核中途當掉（例如等某個畫面逾時）也要關掉伺服器：以前它留著、佔住輸出，接在後面的 `| tail` 一直等不到結束
+  process.on('exit', () => proc.kill());
   const url = await new Promise((resolve) => proc.stdout.on('data', (d) => { const m = String(d).match(/http:\/\/127\.0\.0\.1:\d+\//); if (m) resolve(m[0]); }));
   return { url, stop: () => proc.kill() };
 }
@@ -265,8 +267,14 @@ async function crawl() {
   await page.waitForSelector('#oracle-tarot ol.tarot-list li');
   await take('占卜｜塔羅', 'oracle');
   await page.locator('#view-oracle .seg label', { hasText: '樂透' }).click();
+  // 這時頁首選的是最後一個人小寶（6 歲）：樂透不給號碼，只有說明和「看我的號碼」（2026-12-18 起）。以前在這裡等號碼球，
+  // 等不到就整個稽核逾時。說明卡抓完按下去，換成「我」的號碼再抓一次；抓完換回小寶，後面「我的」和卡片照原本的畫面
+  await page.waitForSelector('#lotto-young');
+  await take('占卜｜樂透｜小寶', 'oracle');
+  await page.locator('#lotto-young').getByRole('button', { name: '看我的號碼' }).click();
   await page.waitForSelector('#oracle-lotto .balls');
   await take('占卜｜樂透', 'oracle');
+  await page.locator('#who').selectOption(PEOPLE[PEOPLE.length - 1].id);
   await tab('me');
   await take('我的', 'me');
   // 每個人的卡片（#284）：有出生時間的姊姊、沒填時間的爸爸。兩人都順的日子和十二個時辰的比較是畫面出來以後才補上的，

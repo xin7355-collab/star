@@ -2084,6 +2084,101 @@ test('看孩子第十二輪（2027/1/30）：今日的推算過程和時運的�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('看孩子第十三輪（2026/12/24）：擇日的選項、日子改不了、和日支相合的那一句照年紀講；占卜樂透看孩子不給號碼、看別人寫名字——6 歲的小寶挑考試入學、相合講跟人相處，81 歲的阿嬤沒有面試約會、偏財講穩；上班年紀照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-24T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-22T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：小寶（2020/5/5 10:00，6 歲）、阿嬤（1945/2/2 07:00，81 歲）、媽媽（1962/11/20，64 歲）。
+  // 改以前小寶的擇日第一個選項是「求財、投資理財」，還列簽約開業、面試、約會告白、訂婚結婚；「日子改不了怎麼辦」寫
+  // 「最關鍵的那一步（簽名、出發、開幕、遞件）」「文件再看一次」；07:00 那格寫「這個時辰和小寶的日支相合，談事情更順」；
+  // 占卜的樂透給小寶一組今日號碼、偏財走勢；看阿嬤、媽媽時寫「這是你今天固定的幸運號碼」「你的喜用五行是…」
+  const BAO = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  const GRAN = { id: 'p-99999999999999bb', name: '阿嬤', gender: '女', relation: 'elder', createdAt: at, raw: raw(1945, 2, 2, '07:00') };
+  await seed(page, [ME, BAO, GRAN, MOM]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const hero = page.locator('#today-hero');
+  const hours = page.locator('#today-hours');
+  const slotSays = (root, start, text) => expect(async () => {
+    await root.locator(`button.hour[aria-label^="${start} 到 "]`).click();
+    await expect(root.locator('.hour-detail p').first()).toHaveText(text, { timeout: 1000 });
+  }).toPass();
+  await who.selectOption(BAO.id);
+  await expect(hero.locator('h2')).toHaveText('小寶的今天');
+  await openFold(page, 'today');
+  // 和日支相合的吉時：宜的事全是大人的（07:00）或本來就有孩子的事（09:00），後面那一句都講跟人相處
+  await slotSays(hours, '07:00', '吉時，適合處理重要的事。這個時辰和小寶的日支相合，跟人相處比較順。');
+  await slotSays(hours, '09:00', '適合出門。這個時辰和小寶的日支相合，跟人相處比較順。');
+  const baziLine = hero.locator('li', { has: page.locator('span.sys', { hasText: /^八字$/ }) });
+  await expect(baziLine).toContainText('這天的申日和小寶的生肖相合，跟人相處、找人幫忙比較順。');
+  await expect(baziLine).not.toContainText('談事情');
+  // 時運的擇日：孩子只列孩子的事，預設第一項（存的「求財」不改，換回自己還是原本選的）；日子改不了講出發、報到和要帶的東西
+  await tab(page, 'fortune');
+  await openFold(page, 'fortune-tools');
+  const choose = page.locator('#choose-day');
+  const what = choose.getByRole('combobox', { name: '想做的事' });
+  const steps = choose.locator('ol.plan li');
+  await expect(what.locator('option')).toHaveText(['考試、入學、學才藝', '出遊、遠行', '見朋友、拜訪親友', '剪頭髮', '看醫生、手術', '搬家、入厝', '拜拜、祈福']);
+  await expect(what).toHaveValue('study');
+  await expect(choose.locator('ol.pairs li')).toHaveCount(5);
+  await expect(choose.locator('ol.pairs li').first()).toContainText('1/1（五）・農民曆宜「入學」、這天和小寶的生肖、日支相合');
+  await expect(steps.nth(0)).toHaveText('最關鍵的那一步（出發、報到、搬進去）挑當天的吉時辦：到「今日」的吉時表看，避開沖小寶生肖的時段。');
+  await expect(steps.nth(2)).toHaveText('能控制的事先做好：要帶的東西前一晚準備好、行程多留時間、睡飽。');
+  await expect(choose.locator('ol.plan')).not.toContainText(/簽名|開幕|遞件|文件/);
+  // 阿嬤：沒有面試、約會，錢的事講處理錢、簽約講辦手續；日子改不了不寫開幕
+  await who.selectOption(GRAN.id);
+  await openFold(page, 'fortune-tools');
+  await expect(what.locator('option')).toHaveText(['處理錢的事、理財', '簽約、辦手續', '見面、找人商量', '訂婚、結婚', '搬家、入厝', '出遊、旅行', '上課、學新東西', '看醫生、手術', '裝修、動工', '剪髮、美容', '拜拜、祈福']);
+  await expect(what).toHaveValue('money');
+  await expect(steps.nth(0)).toContainText('（簽名、出發、辦手續）');
+  await expect(choose.locator('ol.plan')).not.toContainText('開幕');
+  // 看自己（36 歲）照原本的 13 項和原句
+  await who.selectOption(ME.id);
+  await openFold(page, 'fortune-tools');
+  await expect(what.locator('option')).toHaveCount(13);
+  await expect(what).toHaveValue('money');
+  await expect(what.locator('option:checked')).toHaveText('求財、投資理財');
+  await expect(steps.nth(0)).toContainText('（簽名、出發、開幕、遞件）');
+  await tab(page, 'today');
+  await openFold(page, 'today');
+  await slotSays(hours, '07:00', '適合談錢、求財、開張、簽約、交易、買賣。這個時辰和你的日支相合，談事情更順。');
+  // 占卜的樂透看孩子：不算偏財走勢、不給號碼，說為什麼；按「看我的號碼」全 App 換回自己
+  await who.selectOption(BAO.id);
+  await oracle(page, '樂透');
+  const lv = page.locator('#oracle-lotto');
+  const young = lv.locator('#lotto-young');
+  // 號碼依據（號碼卡）；偏財走勢的「…的依據」也是 ul.reasons
+  const numWhy = lv.locator('section.feature ul.reasons');
+  await expect(young.locator('p.summary')).toHaveText('小寶未滿 18 歲，不看偏財走勢、不選幸運號碼：零用錢不是偏財，彩券也要滿 18 歲才能買。');
+  await expect(lv.locator('.balls')).toHaveCount(0);
+  await expect(lv.locator('ol.days')).toHaveCount(0);
+  await expect(lv).not.toContainText(/副業、投資機會|今日號碼/);
+  await young.getByRole('button', { name: '看我的號碼' }).click();
+  await expect(who).toHaveValue(ME.id);
+  await expect(young).toHaveCount(0);
+  await expect(lv.locator('.balls')).toHaveCount(1);
+  await expect(lv).toContainText('這是你今天固定的幸運號碼，重新整理也不會變。');
+  await expect(numWhy).toContainText('你的喜用五行是「火」');
+  // 看阿嬤、媽媽：號碼和依據是她們的命盤，「你」換成名字；阿嬤的偏財建議不講本業與正財
+  await who.selectOption(GRAN.id);
+  await expect(lv.locator('p.summary').first()).toHaveText('偏財普通，錢放在穩的地方就好。');
+  await expect(lv).toContainText('這是阿嬤今天固定的幸運號碼，重新整理也不會變。');
+  await expect(numWhy).toContainText('阿嬤的喜用五行是「金」');
+  await expect(lv).toContainText('依阿嬤的幸運五行');
+  await who.selectOption(MOM.id);
+  await expect(lv).toContainText('這是媽媽今天固定的幸運號碼，重新整理也不會變。');
+  await expect(numWhy).toContainText('媽媽的喜用五行是「土」');
+  // 解惑的「你」是拿手機的人，不換
+  await page.locator('#view-oracle .seg label', { hasText: '解惑' }).click();
+  await expect(page.locator('#oracle-jiehuo')).toContainText('你');
+  await expect(page.locator('#oracle-jiehuo')).not.toContainText('媽媽');
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒填時間時晚上 11 點會換一類有註明；適量就好不貼在人身上；不存名單、不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
   const requests = [];

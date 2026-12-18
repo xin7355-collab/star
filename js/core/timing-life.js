@@ -89,15 +89,32 @@ const PLAIN_LIFE = {
   young: { 正官: '守規矩、適合把該做的事做好', 正財: '踏實、適合按部就班把事做完', 偏財: '興趣多、人緣好', 比肩: '朋友同學多，適合一起做事', 劫財: '零用錢容易亂花，也容易起爭執' },
   old: { 正財: '務實、適合處理錢的事', 比肩: '親友來往多，適合一起做事' },
 };
-// 分數依據八字那一行後面的沖、刑、害：原句 → 這個年紀的講法（相刑、相害的孩子版和人生時間軸 lifeline-texts.js 的 WARN_LIFE 同一句）
+// 分數依據八字那一行後面的沖、合、刑、害：原句 → 這個年紀的講法（相刑、相害的孩子版和人生時間軸 lifeline-texts.js 的 WARN_LIFE 同一句）。
+// 相合那一句（timing.js personalDay 的「談事情、找人幫忙比較順」）第十三輪加：6 歲的孩子不「談事情」，長輩照原句
 const NOTE_LIFE = {
   young: [
     ['重要決定與簽約能緩就緩', SOON_LIFE.young.get('clash')],
     ['（自己與伴侶的位置），情緒與感情容易起波動。', '（自己的位置），心情容易起伏，家人多陪伴。'],
     [RELATION.相刑.advice, '有摩擦先跟家人或老師說，說話保留三分。'],
     [RELATION.相害.advice, '話說清楚，有委屈跟家人說。'],
+    ['相合，談事情、找人幫忙比較順。', '相合，跟人相處、找人幫忙比較順。'],
   ],
   old: [['重要決定與簽約能緩就緩', SOON_LIFE.old.get('clash')]],
+};
+// 吉時表裡和日支相合的時辰（timing.js hourGuide 加在建議後面的那一句）：孩子換講法，長輩照原句
+export const HOUR_HARMONY = '這個時辰和你的日支相合，談事情更順。';
+const HOUR_HARMONY_LIFE = { young: '這個時辰和你的日支相合，跟人相處比較順。' };
+// 擇日工具（時運「擇日：想做的事挑哪天」）的選項照年紀給（第十三輪）。id 和計分照 timing.js 的 ACTIVITIES，只換列哪些、叫什麼：
+// 6 歲的小寶（虛構）以前第一個選項是「求財、投資理財」，後面還有簽約開業、面試、約會告白、訂婚結婚。
+// 孩子只列孩子會做、或大人幫孩子挑日子的事；長輩拿掉面試、約會（和吉時表的 ACT_LIFE 一樣），上班族的講法換掉；沒寫名稱的照原名
+const CHOOSE_LIFE = {
+  young: [['study', '考試、入學、學才藝'], ['travel', '出遊、遠行'], ['meet', '見朋友、拜訪親友'], ['beauty', '剪頭髮'], ['health'], ['move'], ['pray']],
+  old: [['money', '處理錢的事、理財'], ['deal', '簽約、辦手續'], ['meet'], ['wedding'], ['move'], ['travel', '出遊、旅行'], ['study', '上課、學新東西'], ['health'], ['renovate'], ['beauty'], ['pray']],
+};
+// 日子改不了怎麼辦（master-texts.js 的 FIXED_DATE_FIX）：孩子沒有簽名、開幕、遞件，要準備的是書包和要帶的東西；長輩不開幕
+const FIX_LIFE = {
+  young: [['（簽名、出發、開幕、遞件）', '（出發、報到、搬進去）'], ['文件再看一次、行程多留時間、身體睡飽', '要帶的東西前一晚準備好、行程多留時間、睡飽']],
+  old: [['（簽名、出發、開幕、遞件）', '（簽名、出發、辦手續）']],
 };
 // 「今天是丙寅日，對你是「偏印」，日干屬火是你的忌神（…）：想法多、適合研究，別鑽牛角尖。 這天…」：抓十神和它的白話
 const BAZI_LINE = /^(今天是..日，對你是「(..)」[^：]*：)([^。]*)。/;
@@ -113,20 +130,44 @@ export function actsFor(friendly, life) {
 
 /**
  * 吉時表每個時段的「適合做什麼」照年紀換（吉凶、沖不沖、時間不變）。宜的事全是這個年紀不做的，
- * 照吉時沒有宜的事那一句講（hourGuide 原本就有），好時段也不挑它（和老師說今天一樣）。上班年紀回原陣列
+ * 照吉時沒有宜的事那一句講（hourGuide 原本就有），好時段也不挑它（和老師說今天一樣）。
+ * 和日支相合的時辰後面那一句也照年紀換（沒有宜的事的吉時也會有這一句）。上班年紀回原陣列
  */
 export function hoursFor(hours, life) {
   if (!ACT_LIFE[life] || !hours) return hours;
+  const harmony = HOUR_HARMONY_LIFE[life];
   return hours.map((x) => {
-    if (!x.friendly.length) return x;
-    const next = actsFor(x.friendly, life);
-    const ok = `適合${x.friendly.join('、')}。`;
-    const low = `黑道時段，宜低調；若要做，以${x.friendly[0]}這類事較適合。`;
-    let { advice } = x;
-    if (advice.startsWith(ok)) advice = (next.length ? `適合${next.join('、')}。` : '吉時，適合處理重要的事。') + advice.slice(ok.length);
-    else if (advice.startsWith(low)) advice = (next.length ? `黑道時段，宜低調；若要做，以${next[0]}這類事較適合。` : '黑道時段，宜低調、處理例行事務。') + advice.slice(low.length);
-    return { ...x, friendly: next, advice };
+    let { advice, friendly } = x;
+    if (friendly.length) {
+      const next = actsFor(friendly, life);
+      const ok = `適合${friendly.join('、')}。`;
+      const low = `黑道時段，宜低調；若要做，以${friendly[0]}這類事較適合。`;
+      if (advice.startsWith(ok)) advice = (next.length ? `適合${next.join('、')}。` : '吉時，適合處理重要的事。') + advice.slice(ok.length);
+      else if (advice.startsWith(low)) advice = (next.length ? `黑道時段，宜低調；若要做，以${next[0]}這類事較適合。` : '黑道時段，宜低調、處理例行事務。') + advice.slice(low.length);
+      friendly = next;
+    }
+    if (harmony) advice = swap(advice, [[HOUR_HARMONY, harmony]]);
+    return advice === x.advice && friendly === x.friendly ? x : { ...x, friendly, advice };
   });
+}
+
+/**
+ * 擇日工具的選項（timing.js 的 ACTIVITIES）照年紀給：孩子只列孩子的事，長輩拿掉面試、約會。
+ * 回傳的每一項還是原本的 id 和計分設定（chooseDays 照算），只換 label；上班年紀回原陣列
+ */
+export function activitiesFor(acts, life) {
+  const list = CHOOSE_LIFE[life];
+  if (!list) return acts;
+  return list.map(([id, label]) => {
+    const a = acts.find((x) => x.id === id);
+    return a && label ? { ...a, label } : a;
+  }).filter(Boolean);
+}
+
+/** 日子改不了怎麼辦的步驟照年紀換講法（標題不變）；上班年紀回原物件 */
+export function fixedDateFor(fix, life) {
+  const pairs = FIX_LIFE[life];
+  return pairs ? { ...fix, steps: fix.steps.map((t) => swap(t, pairs)) } : fix;
 }
 
 /** 一則近期提醒照那一則的年份的年紀換講法；沒換回原物件 */
