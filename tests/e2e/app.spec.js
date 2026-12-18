@@ -3546,6 +3546,107 @@ test('第三十一輪（2026/12/18）：工作與未來方向看六十歲以上�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第三十二輪（2026/12/18）：大人的工作時間軸排到 60 歲以後——那幾年講成動、穩、守，不標升官年，「要等到哪一年」只算 60 歲前；大運、前三年的做法照那一年的年紀；準備度提示寫名字；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：大舅（1971/5/17 20:00 男，55 歲，「讓分析更準」只填了學歷）、二伯（1967/1/1 12:00 男，59 歲）、自己（王小明，36 歲）。
+  // 改以前大舅的工作運寫「近 5 年沒有升官年，要等到 2039（68 歲）正官年。」「之後的升官年：2048（77 歲）七殺年。」，
+  // 60 歲以後的年份照樣標衝、寫「機會與副業」「穩定收入」；2035 年起的大運寫「可以提早準備：跑業務、開發客戶、經營副業」；
+  // 「本事能去哪裡」原樣印出「再補幾項${who}會的」。二伯寫「近 5 年就有升官年：2030（63 歲）正官年。」，
+  // 2027（60 歲）「這一年做什麼」寫「做作品、經營個人品牌、享受工作」。
+  const DAJIU = { id: 'p-323232323232323b', name: '大舅', gender: '男', createdAt: at, raw: raw(1971, 5, 17, '20:00'), career: { edu: 'hs' } };
+  const ERBO = { id: 'p-323232323232323c', name: '二伯', gender: '男', createdAt: at, raw: raw(1967, 1, 1, '12:00') };
+  // 小舅：和大舅同一天生、沒填出生時間（各時辰的比例）；三叔：1966/12/25 10:00 男，今天 59 歲、今年就滿 60（整條時間軸都在 60 歲以後）
+  const XIAOJIU = { id: 'p-323232323232323e', name: '小舅', gender: '男', createdAt: at, raw: raw(1971, 5, 17, '') };
+  const SANSHU = { id: 'p-323232323232323d', name: '三叔', gender: '男', createdAt: at, raw: raw(1966, 12, 25, '10:00') };
+  await seed(page, [ME, DAJIU, ERBO, XIAOJIU, SANSHU]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  const tl = dv.locator('#job-timeline');
+  // 每一年：歲數、衝穩守（60 歲起是動穩守）、有沒有升官的標籤、那一年的重點
+  const rows = () => tl.locator('ol.career-years > li').evaluateAll((lis) => lis.map((li) => ({
+    age: Number(li.querySelector('.cy-head small').textContent.match(/\d+/)[0]),
+    mode: li.querySelector('.cy-head .badge').textContent,
+    promo: Boolean(li.querySelector('.cy-promo')),
+    focus: li.querySelector('.cy-focus').textContent,
+    share: li.querySelector('.cy-share') ? li.querySelector('.cy-share').textContent : '',
+  })));
+  const LEGEND = '升官＝正官年：官星到位，主升遷、名分；扛責升＝七殺年：權責加重，扛得住就升（只算 60 歲前衝的年份）。60 歲起：動＝適合開始新的事：學東西、出門走走、接下想做的事；穩＝照自己的步調過，維持就好；守＝量力而為：新的事先緩，顧好身體和積蓄。';
+
+  await tab(page, 'destiny');
+  await who.selectOption(DAJIU.id);
+  await tool.selectOption('career');
+  await expect(tl.locator('.card-head h2')).toHaveText('工作運：未來 30 年');
+  // 60 歲前（2026–2030）沒有官星年，也沒有衝的年份；68、77 歲那兩年不再標升官
+  await expect(tl.locator('#job-promo')).toHaveText('60 歲前沒有升官年，也沒有衝的年份：以累積實力、守住位子為主。');
+  await expect(tl.locator('.cy-promo')).toHaveCount(0);
+  const r1 = await rows();
+  expect(r1).toHaveLength(30);
+  expect(r1.filter((y) => y.age < 60).map((y) => y.mode).filter((m) => !/^(衝|穩|守)$/.test(m))).toEqual([]);
+  expect(r1.filter((y) => y.age >= 60).map((y) => y.mode).filter((m) => !/^(動|穩|守)$/.test(m))).toEqual([]);
+  expect(r1.find((y) => y.age === 68)).toEqual({ age: 68, mode: '動', promo: false, focus: '名聲與責任', share: '' });
+  expect(r1.find((y) => y.age === 77)).toEqual({ age: 77, mode: '動', promo: false, focus: '壓力與挑戰', share: '' });
+  await expect(tl.locator('p.muted.small', { hasText: '升官＝' })).toContainText(LEGEND);
+  // 大運：2035 年起（虛歲 65 歲）那一步照長輩講
+  const nextYun = tl.locator('ul.reasons > li', { hasText: '起換「偏財」大運' });
+  await expect(nextYun).toContainText('2035 年（虛歲 65 歲）起換「偏財」大運 丙戌：重點轉為人脈與活動，朋友、聚會、活動多，人脈活絡。');
+  await expect(nextYun).not.toContainText('可以提早準備');
+  // 只填學歷：還沒有準備度到 60 的工作，提示寫大舅（以前原樣印出「${who}」）
+  const hint = dv.locator('#job-ability p.muted', { hasText: '目前選的技能、證照' });
+  await expect(hint).toHaveText('目前選的技能、證照還沒有準備度到 60 的工作：再補幾項大舅會的（軍中、興趣學的都算），或看想做的工作「可以考的證照」。');
+  await expect(dv.locator('#job-ability')).not.toContainText('${');
+
+  // 二伯（59 歲）：60 歲前只剩今年；60、61 歲那兩年「這一年做什麼」照長輩講，59 歲那年照舊
+  await who.selectOption(ERBO.id);
+  await expect(tl.locator('#job-promo')).toHaveText('60 歲前沒有升官年，也沒有衝的年份：以累積實力、守住位子為主。');
+  await expect(tl.locator('.cy-promo')).toHaveCount(0);
+  const r2 = await rows();
+  expect(r2.slice(0, 3).map((y) => [y.age, y.mode])).toEqual([[59, '守'], [60, '守'], [61, '動']]);
+  const first3 = tl.locator('ol.career-years').first().locator(':scope > li');
+  await expect(first3.nth(0).locator('details.more').first()).toContainText('轉職、創業、提出新做法');
+  await expect(first3.nth(1).locator('details.more').first()).toContainText('適合培養興趣、出門走走，日子過得輕鬆');
+  await expect(first3.nth(1)).not.toContainText('做作品、經營個人品牌');
+  await expect(first3.nth(2).locator('details.more').first()).toContainText('日子安穩，適合把作息和家裡的事打理好');
+  await expect(tl.locator('ul.reasons > li', { hasText: '起換「食神」大運' })).toContainText('2028 年（虛歲 62 歲）起換「食神」大運 丁未：重點轉為享受生活與興趣，適合培養興趣、出門走走，日子過得輕鬆。');
+
+  // 小舅（沒填出生時間）：各時辰的比例 60 歲起寫「是動」、不寫升官年；第一個升官年只看 60 歲前
+  await who.selectOption(XIAOJIU.id);
+  await expect(tl.locator('#job-promo')).toContainText('60 歲前沒有升官年，也沒有衝的年份：以累積實力、守住位子為主。');
+  await expect(tl.locator('#job-promo')).toContainText('沒填出生時間，第一個升官年看時辰：2028（57 歲）占不到一成、60 歲前都沒有的占九成以上。');
+  const r4 = await rows();
+  const oldShares = r4.filter((y) => y.age >= 60 && y.share).map((y) => y.share);
+  expect(oldShares.length).toBeGreaterThan(0);
+  expect(oldShares.filter((t) => !/^出生時間：\S+是動$/.test(t))).toEqual([]);
+  expect(r4.filter((y) => y.age < 60 && y.share).map((y) => y.share).filter((t) => !/是衝/.test(t))).toEqual([]);
+
+  // 三叔（今天 59 歲、今年滿 60）：整條時間軸都在 60 歲以後，和長輩一樣只排 10 年、講哪幾年適合開始新的事
+  await who.selectOption(SANSHU.id);
+  await expect(tl.locator('.card-head h2')).toHaveText('做事的時機：未來 10 年');
+  await expect(tl.locator('#job-go')).toHaveText('未來 10 年適合開始新的事：2031（65 歲）。');
+  await expect(tl.locator('#job-promo')).toHaveCount(0);
+  const r5 = await rows();
+  expect(r5.map((y) => y.age)).toEqual([60, 61, 62, 63, 64, 65, 66, 67, 68, 69]);
+  expect(r5.map((y) => y.mode).filter((m) => !/^(動|穩|守)$/.test(m))).toEqual([]);
+  await expect(tl.locator('p.muted.small').last()).toHaveText('動＝適合開始新的事：學東西、出門走走、接下想做的事；穩＝照自己的步調過，維持就好；守＝量力而為：新的事先緩，顧好身體和積蓄。');
+
+  // 自己（36 歲）：59 歲那年（2049）的升官年照算；60 歲起（2050–2055）講成動穩守，前面照舊
+  await who.selectOption(ME.id);
+  await expect(tl.locator('#job-promo .gold')).toHaveText('近 5 年沒有升官年，要等到 2049（59 歲）正官年。');
+  const r3 = await rows();
+  expect(r3.filter((y) => y.promo).map((y) => y.age)).toEqual([59]);
+  expect(r3.filter((y) => y.age >= 60).map((y) => y.mode)).toEqual(['守', '守', '守', '守', '動', '穩']);
+  expect(r3.filter((y) => y.age < 60).map((y) => y.mode).filter((m) => !/^(衝|穩|守)$/.test(m))).toEqual([]);
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test.describe('我需要的人：名單比對跑完前標忙碌中、出錯時說清楚（2026-12-18 wide-people-1440）', () => {
   // service worker 會先接手請求，page.route 就攔不到；這組測試關掉 service worker
   test.use({ serviceWorkers: 'block' });
@@ -5620,10 +5721,11 @@ test('工作與未來：照問題排——你的狀況（含最在意的、能�
   await expect(tl.locator('ol.career-years').first().locator(':scope > .cy')).toHaveCount(10);
   await expect(tl.locator('#job-years-later .cy')).toHaveCount(20);
   await expect(tl.locator('#job-years-later > summary')).toHaveText(/^再看後面 20 年：\d{4}–\d{4}（\d+–\d+ 歲）$/);
-  await expect(tl.locator('.cy .badge', { hasText: /^(衝|穩|守)$/ })).toHaveCount(30);
+  // 60 歲起的年份講成動、穩、守（第三十二輪）
+  await expect(tl.locator('.cy .badge', { hasText: /^(衝|穩|守|動)$/ })).toHaveCount(30);
   await expect(tl.locator('.cy-head small').first()).toHaveText(/^（\d+ 歲）$/);
   await expect(tl.locator('.badge', { hasText: '建議轉換' })).toHaveCount(1);
-  await expect(tl.locator('#job-promo .gold')).toHaveText(/^(近 5 年就有升官年：\d{4}（\d+ 歲）(正官|七殺)年|近 5 年沒有升官年，要等到 \d{4}（\d+ 歲）(正官|七殺)年。|未來 30 年沒有升官年)/);
+  await expect(tl.locator('#job-promo .gold')).toHaveText(/^(近 5 年就有升官年：\d{4}（\d+ 歲）(正官|七殺)年|近 5 年沒有升官年，要等到 \d{4}（\d+ 歲）(正官|七殺)年。|60 歲前沒有升官年)/);
   // 有出生時間：不用算各時辰的比例
   await expect(tl.locator('.cy-share')).toHaveCount(0);
   // 存檔：重新整理還在；到「我的」編輯、儲存不會洗掉
@@ -5679,8 +5781,9 @@ test('沒填出生時間：工作運每一年標「幾成的出生時間」是�
   for (let i = 0; i < await goRows.count(); i += 1) await expect(goRows.nth(i).locator('.cy-share')).toContainText('是衝');
   // 升官年：一句話回答；有升官年時，第一個升官年也照時辰分開講
   const head = tl.locator('#job-promo .gold');
-  await expect(head).toHaveText(/^(近 5 年就有升官年|近 5 年沒有升官年，要等到 |未來 30 年沒有升官年)/);
-  if (!/未來 30 年沒有升官年/.test(await head.innerText())) await expect(tl.locator('#job-promo')).toContainText(/第一個升官年(看時辰：|都是)/);
+  // 30 年排到 60 歲（2055）：升官年只算 60 歲前（第三十二輪起不會再寫「未來 30 年沒有升官年」）
+  await expect(head).toHaveText(/^(近 5 年就有升官年|近 5 年沒有升官年，要等到 |60 歲前沒有升官年)/);
+  if (!/60 歲前沒有升官年/.test(await head.innerText())) await expect(tl.locator('#job-promo')).toContainText(/第一個升官年(看時辰：|都是)/);
   // 人生專題 → 感情：感情年份各有幾成的出生時間一樣
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('topics');
   await dv.getByRole('combobox', { name: '選擇專題' }).selectOption('love');

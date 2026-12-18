@@ -194,7 +194,9 @@ const SATURN_10 = {
  * 未來三年（工作頁的工作運、解惑的「今年」）。
  * byAge：照每一年的年紀換講法（age.js 的 lifeAt；用人生時間軸同一套 lifeline-texts.js 的 yearOf），十神、吉凶、太歲照算。
  * 解惑才傳：2026-12-18 頁首選 64 歲的媽媽（虛構）起卦，寫「今年是「機會與副業的一年」：跑業務、開發客戶、經營副業」，
- * 6 歲的孩子也拿到「爭取升遷、考公職或證照」。工作頁本來就是看工作（孩子從 18 歲排起），不傳、照舊。
+ * 6 歲的孩子也拿到「爭取升遷、考公職或證照」。
+ * 工作頁第三十二輪起也傳：孩子從 18 歲排起、上班年紀照舊是大人版；只有快 60 歲的人前三年排到 60 歲以後的那幾年換長輩講
+ * （以前 59 歲的人第二年寫「做作品、經營個人品牌、享受工作」，和同一頁的時間軸講法不一樣）。
  * 太歲句和伏吟、天剋地沖、沖大運也照那一年的年紀講（第十六輪）：以前 6 歲的孩子寫「沖太歲：重大變動前多規劃」、
  * 8 歲那年日柱伏吟寫「自己與伴侶方面的事容易重複」。liunian 每一年各自算，逐年傳那一年的柱位和做法，
  * 太歲、伏吟這些判斷不變，只換冒號後面的講法。
@@ -253,9 +255,11 @@ function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null, who = 
   if (bazi && bazi.ok && bazi.yun) {
     const list = bazi.yun.list;
     const idx = list.findIndex((d) => d.current);
-    // 長輩：focus 是長輩那一年的重點（core），life、watch 照長輩講；沒有 do（不寫「適合跑業務」這類工作上的事）
-    const wordsOf = (ss) => (old ? (({ core, life, watch }) => ({ focus: core, life, watch }))(yearOf(ss, 'old')) : SHISHEN_CAREER[ss]);
-    const describe = (d) => d && { ganzhi: d.ganzhi, startYear: d.startYear, endYear: d.endYear, shishen: d.shishen, ...wordsOf(d.shishen), good: ys ? toneFromGz(ganzhiTone(bazi, d.ganzhi)) === 'good' : null };
+    // 長輩：focus 是長輩那一年的重點（core），life、watch 照長輩講；沒有 do（不寫「適合跑業務」這類工作上的事）。
+    // 大人的大運從 60 歲以後才開始的，也照長輩講（第三十二輪：以前 59 歲的人寫「2030 年起換大運：可以提早準備：找夥伴、組團隊」）
+    const oldAt = (d) => old || lifeAt(birth.y, d.startYear) === 'old';
+    const wordsOf = (ss, o) => (o ? (({ core, life, watch }) => ({ focus: core, life, watch }))(yearOf(ss, 'old')) : SHISHEN_CAREER[ss]);
+    const describe = (d) => d && { ganzhi: d.ganzhi, startYear: d.startYear, endYear: d.endYear, shishen: d.shishen, old: oldAt(d), ...wordsOf(d.shishen, oldAt(d)), good: ys ? toneFromGz(ganzhiTone(bazi, d.ganzhi)) === 'good' : null };
     dayun = { current: describe(list[idx]), next: describe(list[idx + 1]) };
   }
 
@@ -296,6 +300,9 @@ function toneOf(y) {
  * 重點照那一年的流年十神（正官＝升遷與責任、傷官＝改變與表現……）。前三年接上 buildFuture 的做什麼、小心什麼與依據。
  * old（今天 60 歲以上，第三十一輪）：衝、穩、守照算（畫面用 TIMELINE_MODE_OLD 講成動、穩、守），
  * 重點換長輩那一年的重點（yearOf 的 core），不標升官年（以前 78 歲的人寫「近 5 年沒有升官年，要等到 2043（95 歲）」）。
+ * 大人的 30 年也排到 60 歲以後（第三十二輪）：那幾年照那一年的年紀（lifeline 的 life，和人生時間軸同一套）一樣講成長輩版、
+ * 不標升官年，每一年帶 old 讓畫面換標籤。以前 55 歲的人寫「要等到 2039（68 歲）正官年」「之後的升官年：2048（77 歲）」，
+ * 70 幾歲那幾年還寫「找夥伴、組團隊、獨立接案」。
  * @param lifeYears lifeline.buildLifeline(...).years；future：buildCareer(...).future
  */
 export function careerTimeline(lifeYears = [], future = null, { old = false } = {}) {
@@ -306,16 +313,18 @@ export function careerTimeline(lifeYears = [], future = null, { old = false } = 
     const sc = shishen ? SHISHEN_CAREER[shishen] : null;
     const go = (y.level === '順' || y.level === '小順') && y.tags.some((t) => GO_TAGS.includes(t));
     const hold = y.level === '注意' || y.level === '小心';
+    const isOld = old || y.life === 'old';
     return {
       year: y.year,
       age: y.age,
       level: y.level,
+      old: isOld,
       mode: go ? 'go' : hold ? 'hold' : 'steady',
       shishen,
       // 升官年：衝的年份裡，流年是正官（官星：升遷、名分）或七殺（扛下更重的責任才升）。
       // 不是衝的正官年不算：官星來了但干支是忌神或壓力疊在一起，傳統說「官來壓身」，升了也辛苦
-      promo: go && !old ? PROMO_OF[shishen] || null : null,
-      ...(old ? oldWords(shishen) : { focus: sc ? sc.focus : '', do: sc ? sc.do : '', watch: sc ? sc.watch : '' }),
+      promo: go && !isOld ? PROMO_OF[shishen] || null : null,
+      ...(isOld ? oldWords(shishen) : { focus: sc ? sc.focus : '', do: sc ? sc.do : '', watch: sc ? sc.watch : '' }),
       detail: detail.get(y.year) || null,
     };
   });
@@ -348,12 +357,15 @@ export const PROMO_KIND = {
  * 升官年要等到哪一年（使用者問「升官運在哪一年，沒有就要等到哪一年」）。
  * 近 soon 年（含今年）有升官年就列出來；沒有就給第一個升官年；整條時間軸都沒有，回報沒有，
  * 並給第一個「衝」的年份當退而求其次（衝也包含加薪、轉換）。
+ * 60 歲以後的年份（careerTimeline 的 old）不算：升官年、退而求其次的衝年、「近幾年」都只看 60 歲前（第三十二輪）。
+ * workYears＝60 歲前有幾年；untilOld＝時間軸排到 60 歲以後（畫面上的範圍改講「60 歲前」）。
  * @param timeline careerTimeline 的結果（建議 30 年）
- * @returns {{all:object[], soon:object[], first:object|null, waitUntil:object|null, fallback:object|null, span:number, soonYears:number}}
+ * @returns {{all:object[], soon:object[], first:object|null, waitUntil:object|null, fallback:object|null, span:number, soonYears:number, workYears:number, untilOld:boolean}}
  */
 export function promotionOutlook(timeline = [], { soon = 5 } = {}) {
-  const all = timeline.filter((y) => y.promo);
-  const head = timeline.slice(0, soon);
+  const work = timeline.filter((y) => !y.old);
+  const all = work.filter((y) => y.promo);
+  const head = work.slice(0, soon);
   const near = all.filter((y) => head.includes(y));
   const first = all[0] || null;
   return {
@@ -362,8 +374,10 @@ export function promotionOutlook(timeline = [], { soon = 5 } = {}) {
     first,
     // 近幾年沒有，才需要「等到哪一年」
     waitUntil: near.length ? null : first,
-    fallback: first ? null : timeline.find((y) => y.mode === 'go') || null,
+    fallback: first ? null : work.find((y) => y.mode === 'go') || null,
     span: timeline.length,
-    soonYears: Math.min(soon, timeline.length),
+    soonYears: Math.min(soon, work.length),
+    workYears: work.length,
+    untilOld: work.length < timeline.length,
   };
 }

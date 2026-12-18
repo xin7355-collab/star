@@ -213,11 +213,13 @@ test('大人（王小明，36 歲）照舊：有推薦、新興產業、30 年�
   assert.ok(p.career.emerging.length > 0);
   assert.ok(p.career.aiAdvice);
   assert.ok(p.timeline.length > 10);
-  // 大運、時間軸是工作字（有「適合做…」），不是長輩字
+  // 大運、時間軸是工作字（有「適合做…」），不是長輩字；時間軸排到 60 歲以後的年份（2050 起）照長輩講
+  // （第三十二輪，tests/career-timeline-old.test.js）
   const cur = p.career.future.dayun.current;
   assert.ok(cur.do, JSON.stringify(cur));
   assert.notEqual(cur.focus, yearOf(cur.shishen, 'old').core);
-  for (const y of p.timeline.filter((x) => x.shishen)) assert.notEqual(y.focus, yearOf(y.shishen, 'old').core, `${y.year}`);
+  for (const y of p.timeline.filter((x) => x.shishen && x.age < OLD_AGE)) assert.notEqual(y.focus, yearOf(y.shishen, 'old').core, `${y.year}`);
+  assert.deepEqual(p.timeline.filter((x) => x.age >= OLD_AGE).map((x) => [x.year, x.old]), [2050, 2051, 2052, 2053, 2054, 2055].map((x) => [x, true]));
   const m = careerMaster(plan, p.career.natures);
   assert.doesNotMatch(m.verdict, /想找點事做/);
   assert.ok(p.fit(recommendJobs({ ranked: p.career.ranked, ys: p.ys, n: 60, age: p.age })).points.some((x) => /^具體的工作/.test(x.claim)));
