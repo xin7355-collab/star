@@ -35,6 +35,7 @@ function loadModules() {
     import('../core/warnings.js'),
     import('../core/warning-focus.js'),
     import('../core/today-story.js'),
+    import('../core/timing-life.js'),
   ]);
 }
 
@@ -61,7 +62,7 @@ export function mountToday(root, ctx) {
       return;
     }
     if (my !== token) return;
-    const [{ buildBazi, liunian, liChunYear }, T, W, D, CAL, NUM, MK, MT, MG, MS, WR, WF, TS] = mods;
+    const [{ buildBazi, liunian, liChunYear }, T, W, D, CAL, NUM, MK, MT, MG, MS, WR, WF, TS, TL] = mods;
     const person = ctx.getActive();
     const natal = ctx.getNatal();
     const input = person ? ctx.inputOf(person) : null;
@@ -88,6 +89,7 @@ export function mountToday(root, ctx) {
       items: T.upcoming({ from: today, days: 30, bazi, birth, signIndex }),
       signIndex,
     };
+    Object.assign(data, TL.todayForLife(data));
     // 今年最要注意哪方面（2026-12-08 使用者要「說詞確定一點」）：以立春換年、和人生時間軸同一份預警
     // （yearWarnings → focusAreas），兩邊不會一個說要注意意外、另一個沒提；碰到太歲先講太歲（focusLine 說明）；照今年的年紀講
     let year = null;
@@ -99,8 +101,6 @@ export function mountToday(root, ctx) {
         data.yearLine = WF.focusLine(year.areas, ln.ganzhi, { taisui: year.taisui });
       }
     }
-    data.hourLines = T.hourSummary(data.hours);
-    data.attention = T.attentionSummary(data.items, today);
     // 老師卡和「老師說今天」用同一份 dailyMaster：白話段落裡的結論就是老師卡的結論，打開推算過程不會看到兩種說法
     const name = person && !person.self ? person.name : '你';
     data.master = person && bazi ? MS.dailyMaster(data.daily, { name, lucky: data.lucky, hours: data.hours, dayGz: alm.ganzhi.day, birth, today }) : null;
@@ -118,7 +118,7 @@ export function mountToday(root, ctx) {
       data.master ? masterOfDay(data) : null,
       attentionCard(data),
       hoursCard(data),
-      luckCard(data, W),
+      data.windfall && luckCard(data, W),
       luckyCard(data),
       mayaCard(data, MK, MT, MG),
       upcomingCard(data),

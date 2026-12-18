@@ -8,7 +8,7 @@
 // 發佈新版時 VERSION 要跟 js/version.js 的 APP_VER、version.json 一致（tests/pwa.test.js 會檢查），
 // 舊快取會在新版啟用時清除。
 
-const VERSION = '2026.12.18-03';
+const VERSION = '2026.12.18-04';
 
 const ASSETS = [
   './',
@@ -135,6 +135,7 @@ const ASSETS = [
   './js/core/palm.js',
   './js/core/palm-fields.js',
   './js/core/today-story.js',
+  './js/core/timing-life.js',
   './js/core/period-story.js',
   './js/core/undo.js',
   './js/core/palm-texts.js',

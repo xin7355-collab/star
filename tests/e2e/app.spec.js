@@ -2001,6 +2001,89 @@ test('看孩子第十一輪（2027/1/9）：時運的老師說照年紀講——
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('看孩子第十二輪（2027/1/30）：今日的推算過程和時運的近期提醒、農民曆時辰照年紀講——6 歲的小寶吉時見老師長輩、不放偏財卡、提醒講學業和零用錢，81 歲的阿嬤吉時講處理錢的事、財運講穩；上班年紀照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2027-01-30T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-22T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：小寶（2020/5/5 10:00，6 歲，屬鼠）、阿嬤（1945/2/2 07:00，81 歲，屬猴）。
+  // 改以前小寶的吉時表寫「好時段：13:00–14:59（談錢、求財）」、13:00 那格「適合談錢、求財、見重要的人（面試、客戶、主管）、談感情、婚事」，
+  // 偏財卡「不適合賭運氣：大額投資、借貸、博弈都先緩一緩」，分數依據「容易衝動花錢或起爭執」，近期重點「金星管感情、人緣、美感與花錢」
+  // 「對你是「偏財」月：機會財與人脈帶來收入的機會增加，投資理財記得設停損」；阿嬤也是「（談錢、求財）」「把力氣放在本業與正財上」
+  // 「同儕與朋友的力量變強，適合合作…權責要先講清楚」
+  const BAO = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  const GRAN = { id: 'p-99999999999999bb', name: '阿嬤', gender: '女', relation: 'elder', createdAt: at, raw: raw(1945, 2, 2, '07:00') };
+  await seed(page, [ME, BAO, GRAN]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const hero = page.locator('#today-hero');
+  const card = (title) => page.locator('#view-today section.card', { has: page.locator('h2', { hasText: new RegExp(`^${title}$`) }) });
+  const hours = page.locator('#today-hours');
+  const soon = card('近期重點');
+  const attention = card('今天要注意');
+  // 點一個時段看「適合做什麼」；換人後整頁重畫，點到舊的格子就重點一次
+  const slotSays = (root, start, text) => expect(async () => {
+    await root.locator(`button.hour[aria-label^="${start} 到 "]`).click();
+    await expect(root.locator('.hour-detail p').first()).toHaveText(text, { timeout: 1000 });
+  }).toPass();
+  await who.selectOption(BAO.id);
+  await expect(hero.locator('h2')).toHaveText('小寶的今天');
+  await openFold(page, 'today');
+  await expect(hours.locator('ul.reasons li')).toHaveText(['好時段：13:00–14:59（見老師、長輩）、17:00–18:59（見老師、長輩）。', '避開：11:00–12:59（沖小寶的生肖）。']);
+  await slotSays(hours, '13:00', '適合見老師、長輩。');
+  // 零用錢不是偏財，彩券未滿 18 歲也不能買：孩子不放偏財卡
+  await expect(page.locator('#today-luck')).toHaveCount(0);
+  // 「這個分數怎麼來的」和今天要注意是同一句（textContent 連收起來的一起比）
+  await expect(hero.locator('li', { has: page.locator('span.sys', { hasText: /^八字$/ }) })).toContainText('零用錢容易亂花，也容易起爭執。');
+  await expect(attention).toContainText('零用錢容易亂花，也容易起爭執。');
+  await expect(soon).toContainText('水星管溝通、學習與交通。接下來它在小寶的第 11 宮');
+  await expect(soon).toContainText('金星管人緣、喜好、美感與零用錢。接下來它在小寶的第 9 宮，遠行、學習、信念這方面的事會比較有動靜。');
+  await expect(soon).toContainText('對小寶是「偏財」月：興趣和活動變多，人緣好；什麼都想試，挑一兩樣專心學。');
+  // 格子下面的「傳統宜：見貴、求財…」、今天要注意的「農民曆宜」是農民曆原文，標題旁的名詞白話是共用解釋，都不換，所以只比提醒本身
+  const ADULT = /談錢|求財|簽約|投資|本業與正財|花錢|文件與交通|面試|客戶|主管|婚事|進修/;
+  for (const c of [hours.locator('ul.reasons'), soon.locator('ol.timeline')]) await expect(c).not.toContainText(ADULT);
+  await expect(attention).not.toContainText(/容易衝動花錢|本業與正財|投資理財|事業、名聲/);
+  // 時運的近期提醒和農民曆的時辰：同一套孩子的講法（農民曆宜忌和「傳統宜」是原文，不換）
+  await tab(page, 'fortune');
+  await openFold(page, 'fortune-tools');
+  const remind = page.locator('#reminders');
+  const almanac = page.locator('#almanac');
+  await expect(remind).toContainText('金星管人緣、喜好、美感與零用錢。');
+  await expect(remind).toContainText('對小寶是「偏財」月：興趣和活動變多，人緣好；什麼都想試，挑一兩樣專心學。');
+  await expect(remind.locator('ol.timeline')).not.toContainText(ADULT);
+  await slotSays(almanac, '13:00', '適合見老師、長輩。');
+  // 阿嬤（81 歲）：流月講親友來往，時辰講處理錢的事、拜訪親友
+  await who.selectOption(GRAN.id);
+  await openFold(page, 'fortune-tools');
+  await expect(remind).toContainText('對阿嬤是「比肩」月：親友之間的來往變多，各有主見，借錢、分攤的事先講清楚。');
+  await expect(remind).not.toContainText('同儕與朋友的力量變強');
+  await slotSays(almanac, '13:00', '適合處理錢的事、見重要的人、拜訪親友、辦喜事。');
+  // 看自己（36 歲）照原本的說法
+  await who.selectOption(ME.id);
+  await openFold(page, 'fortune-tools');
+  await expect(remind).toContainText('水星管溝通、學習、文件與交通。接下來它在你的第 8 宮');
+  await expect(remind).toContainText('對你是「比肩」月：同儕與朋友的力量變強，適合合作，但各有主見，權責要先講清楚。');
+  await slotSays(almanac, '13:00', '適合談錢、求財、見重要的人（面試、客戶、主管）、談感情、婚事。');
+  await tab(page, 'today');
+  await openFold(page, 'today');
+  await expect(hours.locator('ul.reasons li')).toHaveText(['好時段：11:00–12:59（談錢、求財）、13:00–14:59（談錢、求財）、17:00–18:59（談錢、求財）。']);
+  await expect(page.locator('#today-luck p.summary')).toHaveText('偏財普通，把力氣放在本業與正財上比較划算。');
+  await expect(soon).toContainText('金星管感情、人緣、美感與花錢。接下來它在你的第 6 宮，工作、健康這方面的事會比較有動靜。');
+  await expect(soon).toContainText('這天沖你的生肖（屬馬），重要決定與簽約能緩就緩。');
+  // 阿嬤的今日：吉時、偏財、今天要注意
+  await who.selectOption(GRAN.id);
+  await expect(hero.locator('h2')).toHaveText('阿嬤的今天');
+  await openFold(page, 'today');
+  await expect(hours.locator('ul.reasons li')).toHaveText(['好時段：11:00–12:59（處理錢的事）、13:00–14:59（處理錢的事）、17:00–18:59（處理錢的事）。']);
+  await expect(page.locator('#today-luck p.summary')).toHaveText('偏財普通，錢放在穩的地方就好。');
+  await expect(attention).toContainText('對阿嬤是「比肩」月：親友之間的來往變多，各有主見，借錢、分攤的事先講清楚。');
+  await expect(attention).not.toContainText(/談錢|求財|同儕與朋友的力量變強/);
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒填時間時晚上 11 點會換一類有註明；適量就好不貼在人身上；不存名單、不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
   const requests = [];

@@ -1,0 +1,268 @@
+// 今日「看推算過程」與時運「近期提醒」照年紀講（看孩子第十二輪，2026-12-18）：吉時表每個時段的「適合做什麼」、好時段、
+// 近期重點與今天要注意、偏財卡、分數依據八字那一行（timing-life.js）。
+// 重現（生日都是虛構的）：從 12/18 起每天跑、跑 120 天，6 歲的小寶吉時表寫「適合談錢、求財、開張、簽約」「好時段：07:00–08:59（開張、簽約）」，
+// 近期重點寫「對你是「偏財」月：機會財與人脈帶來收入的機會增加，投資理財記得設停損」「滿月落在天秤座（你的第 6 宮：工作、健康）」
+// 「重要決定與簽約能緩就緩」，偏財卡寫「把力氣放在本業與正財上」，分數依據寫「（自己與伴侶的位置），情緒與感情容易起波動」
+// （大人字眼的句型小寶 163 種、15 歲的小安 157 種）；81 歲的阿嬤也寫「戀愛、創作、子女」「伴侶、合作」「本業與正財」。
+// 吉凶、時段、日期、分數都不變，只換講法；上班年紀的人一字不差。離線可跑。
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { hoursFor, itemsFor, windfallFor, partsFor, todayForLife, actsFor, ACT_LIFE } from '../js/core/timing-life.js';
+import { hourGuide, hourSummary, upcoming, attentionSummary } from '../js/core/timing.js';
+import { buildBazi, SHISHEN_TEXT } from '../js/core/bazi.js';
+import { windfallDay } from '../js/core/windfall.js';
+import { dailyIndex } from '../js/core/daily.js';
+import { RELATION } from '../js/core/warning-texts.js';
+import { shishenTextOf, warnTextOf } from '../js/core/lifeline-texts.js';
+import { todayStory } from '../js/core/today-story.js';
+import { lifeAt } from '../js/core/age.js';
+import { addDays } from '../js/core/date.js';
+
+const TZ = 'Asia/Taipei';
+// 虛構的人（和其他測試同一組）：王小明 36 歲照上班年紀；小寶 6 歲、小安 15 歲；媽媽 64 歲、阿嬤 81 歲
+const PEOPLE = {
+  王小明: { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, gender: '男', sign: 4 },
+  小寶: { date: { y: 2020, m: 5, d: 5 }, time: { h: 10, mi: 0 }, gender: '男', sign: 1 },
+  小安: { date: { y: 2011, m: 9, d: 9 }, time: { h: 8, mi: 0 }, gender: '女', sign: 5 },
+  媽媽: { date: { y: 1962, m: 11, d: 20 }, time: { h: 9, mi: 0 }, gender: '女', sign: 7 },
+  阿嬤: { date: { y: 1945, m: 2, d: 2 }, time: { h: 7, mi: 0 }, gender: '女', sign: 10 },
+};
+const START = { y: 2026, m: 12, d: 18 };
+const baziOf = (who, today) => {
+  const p = PEOPLE[who];
+  const b = buildBazi({ date: p.date, time: p.time, tz: TZ, place: { lat: 25.04, lon: 121.5 } }, { gender: p.gender, today });
+  return b.ok ? b : null;
+};
+const days = (n, step = 1) => Array.from({ length: Math.ceil(n / step) }, (_, i) => addDays(START, i * step));
+// 近期提醒（時運 45 天）每 6 天取一次，120 天內碰得到水星逆行、月食、新月滿月、行星換座、換流月、沖生肖日
+const itemsOf = (who, today, n = 45) => upcoming({ from: today, days: n, bazi: baziOf(who, today), birth: PEOPLE[who].date, signIndex: PEOPLE[who].sign, tz: TZ });
+
+// 吉時的事：孩子不做生意、不談婚事、不面試；長輩不面試、不招人、不進貨
+const KID_ACT = /談錢|求財|開張|簽約|交易|買賣|面試|客戶|主管|出差|婚事|約會|提親|求子|招募|進貨|盤點|糾紛|裝修|動工/;
+const OLD_ACT = /面試|客戶|主管|出差|約會|提親|求子|招募|進貨|盤點|談錢、求財|開張/;
+// 近期提醒：孩子沒有投資、事業、伴侶、子女、合約；長輩不談戀愛、不進修、不講事業和結束一份工作
+const KID_ITEM = /投資|停損|理財|事業|工作|伴侶|戀愛|子女|醫美|閃婚|簽約|合約|升遷|正職|收入|進修|文件|花錢/;
+const OLD_ITEM = /戀愛|伴侶、合作|事業、名聲|進修|醫美|閃婚|一份工作|設停損|正職收入|升遷/;
+
+test('上班年紀原樣：吉時、近期提醒、偏財、分數依據一字不差（回同一個物件）', () => {
+  for (const today of days(30, 3)) {
+    const bazi = baziOf('王小明', today);
+    const hours = hourGuide(today, bazi);
+    assert.equal(hoursFor(hours, 'work'), hours);
+    const items = itemsOf('王小明', today, 30);
+    const out = itemsFor(items, 1990);
+    out.forEach((x, i) => assert.equal(x, items[i]));
+    const w = windfallDay(today, { bazi, signIndex: 4, birth: PEOPLE.王小明.date });
+    assert.equal(windfallFor(w, 'work'), w);
+    const daily = dailyIndex({ date: today, bazi, signIndex: 4, birth: PEOPLE.王小明.date });
+    assert.equal(partsFor(daily.parts, 'work'), daily.parts);
+    // 今日頁一次換好的那包：上班年紀和以前今日頁自己算的一樣
+    const t = todayForLife({ hours, items, windfall: w, daily, birth: PEOPLE.王小明.date, today });
+    assert.deepEqual(t.hourLines, hourSummary(hours));
+    assert.deepEqual(t.attention, attentionSummary(items, today));
+    assert.equal(t.windfall, w);
+    assert.equal(t.daily.parts, daily.parts);
+    assert.equal(t.daily.score, daily.score);
+  }
+  // 沒有生日（訪客）也照大人的講
+  const hours = hourGuide(START, null);
+  const t = todayForLife({ hours, items: [], windfall: null, daily: { parts: [] }, birth: null, today: START });
+  assert.equal(t.hours, hours);
+});
+
+test('孩子：吉時表每個時段不寫大人的事，吉凶、時段、沖不沖不變；好時段挑的是孩子做的事', () => {
+  let changed = 0;
+  let emptied = 0;
+  for (const who of ['小寶', '小安']) {
+    for (const today of days(120)) {
+      const raw = hourGuide(today, baziOf(who, today));
+      const kid = hoursFor(raw, 'young');
+      assert.equal(kid.length, raw.length);
+      kid.forEach((x, i) => {
+        const r = raw[i];
+        for (const k of ['start', 'end', 'good', 'luck', 'clashMe', 'harmonyMe', 'tianShen', 'yi', 'ji']) assert.deepEqual(x[k], r[k], `${who} ${today.m}/${today.d} ${r.start} ${k}`);
+        assert.doesNotMatch(x.advice, KID_ACT, `${who} ${today.m}/${today.d} ${r.start}：${x.advice}`);
+        assert.doesNotMatch(x.friendly.join('、'), KID_ACT);
+        if (x.advice !== r.advice) changed += 1;
+        // 宜的事全是大人的：照「吉時沒有宜的事」那一句講，不留「適合。」這種空話
+        if (r.good && r.friendly.length && !x.friendly.length) {
+          emptied += 1;
+          assert.match(x.advice, /^吉時，適合處理重要的事。/);
+        }
+        assert.doesNotMatch(x.advice, /^適合。|以(undefined)?這類事|undefined/);
+      });
+      for (const line of hourSummary(kid)) assert.doesNotMatch(line, KID_ACT, `${who} ${today.m}/${today.d}：${line}`);
+    }
+  }
+  assert.ok(changed > 300, `孩子換掉的時段太少（${changed}），測不到`);
+  assert.ok(emptied > 20, `宜的事全是大人的時段太少（${emptied}）`);
+});
+
+test('長輩：吉時講處理錢的事、拜訪親友，不寫面試、招人、進貨；吉凶不變', () => {
+  for (const who of ['媽媽', '阿嬤']) {
+    for (const today of days(120, 2)) {
+      const raw = hourGuide(today, baziOf(who, today));
+      const old = hoursFor(raw, 'old');
+      old.forEach((x, i) => {
+        assert.equal(x.good, raw[i].good);
+        assert.doesNotMatch(x.advice, OLD_ACT, `${who} ${today.m}/${today.d} ${x.start}：${x.advice}`);
+      });
+      for (const line of hourSummary(old)) assert.doesNotMatch(line, OLD_ACT);
+    }
+  }
+  const [x] = hoursFor([{ start: '09:00', end: '10:59', good: true, friendly: ['談錢、求財', '見重要的人（面試、客戶、主管）'], advice: '適合談錢、求財、見重要的人（面試、客戶、主管）。這個時辰和你的日支相合，談事情更順。' }], 'old');
+  assert.equal(x.advice, '適合處理錢的事、見重要的人、拜訪親友。這個時辰和你的日支相合，談事情更順。');
+  const [y] = hoursFor([{ start: '13:00', end: '14:59', good: false, friendly: ['報到、面試', '出門、出差'], advice: '黑道時段，宜低調；若要做，以報到、面試這類事較適合。' }], 'old');
+  assert.equal(y.advice, '黑道時段，宜低調；若要做，以出門這類事較適合。');
+  const [z] = hoursFor([{ start: '13:00', end: '14:59', good: false, friendly: ['招募新人'], advice: '黑道時段，宜低調；若要做，以招募新人這類事較適合。' }], 'old');
+  assert.equal(z.advice, '黑道時段，宜低調、處理例行事務。');
+});
+
+test('孩子：近期重點和時運近期提醒不寫投資、事業、伴侶、子女、合約；日期、標題、等級、依據不變', () => {
+  const kinds = new Set();
+  let changed = 0;
+  for (const who of ['小寶', '小安']) {
+    for (const today of days(120, 6)) {
+      const raw = itemsOf(who, today);
+      const kid = itemsFor(raw, PEOPLE[who].date.y);
+      kid.forEach((x, i) => {
+        const r = raw[i];
+        for (const k of ['date', 'end', 'kind', 'level', 'title', 'basis']) assert.deepEqual(x[k], r[k]);
+        assert.doesNotMatch(x.text, KID_ITEM, `${who} ${today.m}/${today.d} ${r.title}：${x.text}`);
+        if (x.text !== r.text) {
+          changed += 1;
+          kinds.add(r.kind);
+        }
+      });
+      for (const line of attentionSummary(kid, today)) assert.doesNotMatch(line.split('：').slice(1).join('：'), KID_ITEM);
+    }
+  }
+  assert.ok(changed > 40, `換掉的提醒太少（${changed}）`);
+  // 這幾種都真的碰到、真的換了（日期挑得到：2027 年 2 月水星逆行、月半影食）
+  for (const k of ['retro', 'eclipse', 'moon', 'ingress', 'month', 'clash']) assert.ok(kinds.has(k), `沒測到 ${k}`);
+});
+
+test('長輩：近期提醒不寫戀愛、伴侶合作、事業、進修、醫美閃婚、設停損；合約、簽名前多確認照講', () => {
+  for (const who of ['媽媽', '阿嬤']) {
+    for (const today of days(120, 6)) {
+      const raw = itemsOf(who, today);
+      const old = itemsFor(raw, PEOPLE[who].date.y);
+      old.forEach((x, i) => {
+        assert.equal(x.title, raw[i].title);
+        assert.doesNotMatch(x.text, OLD_ITEM, `${who} ${today.m}/${today.d} ${x.title}：${x.text}`);
+      });
+    }
+  }
+});
+
+test('近期提醒每一則照那一則的年份算年紀：12 月看到的 1 月提醒，滿 18 歲就照大人講', () => {
+  const clash = (y, m, d) => ({ date: { y, m, d }, kind: 'clash', level: 'warn', title: `沖生肖日・${m}/${d}（一）`, text: '這天沖你的生肖（屬牛），重要決定與簽約能緩就緩。', basis: '' });
+  // 2009 年生：2026 年 17 歲、2027 年 18 歲
+  const [dec, jan] = itemsFor([clash(2026, 12, 30), clash(2027, 1, 5)], 2009);
+  assert.equal(dec.text, '這天沖你的生肖（屬牛），出遠門、新的安排能緩就緩。');
+  assert.equal(jan.text, '這天沖你的生肖（屬牛），重要決定與簽約能緩就緩。');
+  // 1967 年生：2026 年 59 歲照大人，2027 年 60 歲照長輩
+  const [d59, d60] = itemsFor([clash(2026, 12, 30), clash(2027, 1, 5)], 1967);
+  assert.equal(d59.text, '這天沖你的生肖（屬牛），重要決定與簽約能緩就緩。');
+  assert.equal(d60.text, '這天沖你的生肖（屬牛），出遠門、辦大事能緩就緩。');
+  // 換大運照那一年的年紀（接下來十年從那一年開始）
+  const dayun = (ss) => ({ date: { y: 2027, m: 1, d: 1 }, kind: 'dayun', level: 'info', title: '2027 年（虛歲 8 歲）起換大運：甲子', text: `接下來十年的主題是「${ss}」：${SHISHEN_TEXT[ss]}`, basis: '' });
+  assert.equal(itemsFor([dayun('偏財')], 2020)[0].text, `接下來十年的主題是「偏財」：${shishenTextOf('偏財', 'young')}`);
+  assert.equal(itemsFor([dayun('偏財')], 1990)[0].text, `接下來十年的主題是「偏財」：${SHISHEN_TEXT.偏財}`);
+  // 金星逆行（2026–2027 碰不到，用構造的）：孩子講想買的東西先等一等，長輩不講醫美、閃婚
+  const venus = { date: START, kind: 'retro', level: 'warn', title: '金星逆行中・10/3–11/13', text: '感情與花錢容易反覆，防舊人舊物回頭擾亂。大筆消費、醫美、閃婚先緩一緩。', basis: '' };
+  assert.match(itemsFor([venus], 2020)[0].text, /^花錢、交朋友容易反覆：想買的東西先等一等/);
+  assert.doesNotMatch(itemsFor([venus], 1945)[0].text, /醫美|閃婚/);
+  // 日食照原句（不分年紀）
+  const solar = { date: START, kind: 'eclipse', level: 'warn', title: '日環食・2/6（六）', text: '占星上象徵新的開始與轉折，前後幾天不急著做重大決定，先觀察再行動。（台灣不一定看得到）', basis: '' };
+  assert.equal(itemsFor([solar], 2020)[0], solar);
+});
+
+test('和其他地方同一套字：流月十神和人生時間軸一字不差，刑害的做法和人生時間軸一樣；原句改了會抓到', () => {
+  // 流月、換大運的十神：孩子 10 種、長輩 8 種和 lifeline-texts.js 的 SHISHEN_TEXT_LIFE 一字不差；長輩的食神、傷官照大人版
+  for (const life of ['young', 'old']) {
+    for (const ss of Object.keys(SHISHEN_TEXT)) {
+      const item = { date: START, kind: 'month', level: 'info', title: '立春換流月・2/4（三）', text: `進入壬寅月。對你是「${ss}」月：${SHISHEN_TEXT[ss]}`, basis: '' };
+      const [x] = itemsFor([item], life === 'young' ? 2020 : 1945);
+      assert.equal(x.text, `進入壬寅月。對你是「${ss}」月：${shishenTextOf(ss, life) || SHISHEN_TEXT[ss]}`, `${life} ${ss}`);
+    }
+  }
+  // 分數依據的相刑、相害：孩子版和人生時間軸（warnTextOf）同一句
+  for (const type of ['相刑', '相害']) {
+    const kid = warnTextOf({ trigger: { type }, pillar: '日柱', explanation: '', advice: RELATION[type].advice }, 'young').advice;
+    assert.notEqual(kid, RELATION[type].advice);
+    const [p] = partsFor([{ system: '八字', delta: 0, text: `今天是甲子日，對你是「正印」：有貴人、適合學習與求助。 今天的子日和你的日支卯${type}：${RELATION[type].advice}` }], 'young');
+    assert.ok(p.text.endsWith(`${type}：${kid}`), p.text);
+  }
+  // 原句（timing.js、daily.js）真的長這樣：換字是照原句比對的，原句一改這裡就紅
+  const raw = [];
+  for (const who of ['小寶', '小安', '阿嬤']) for (const today of days(120, 6)) raw.push(...itemsOf(who, today).map((x) => x.text));
+  const all = raw.join('\n');
+  for (const s of ['金星管感情、人緣、美感與花錢', '水星管溝通、學習、文件與交通', '重要決定與簽約能緩就緩', '（你的第 7 宮：伴侶、合作）']) assert.ok(all.includes(s), `原句找不到：${s}`);
+  const parts = days(120).map((d) => dailyIndex({ date: d, bazi: baziOf('小寶', d), signIndex: 1, birth: PEOPLE.小寶.date }).parts.find((p) => p.system === '八字').text).join('\n');
+  for (const s of ['（自己與伴侶的位置），情緒與感情容易起波動。', '務實、適合處理錢與工作', '有意外機會、人脈活絡', RELATION.相刑.advice]) assert.ok(parts.includes(s), `原句找不到：${s}`);
+});
+
+test('分數依據：孩子的八字那一行換掉十神白話、簽約、伴侶；長輩換掉簽約；分數、其他行不變', () => {
+  let swapped = 0;
+  for (const who of ['小寶', '小安']) {
+    for (const today of days(120)) {
+      const daily = dailyIndex({ date: today, bazi: baziOf(who, today), signIndex: PEOPLE[who].sign, birth: PEOPLE[who].date });
+      const kid = partsFor(daily.parts, 'young');
+      kid.forEach((p, i) => {
+        const r = daily.parts[i];
+        assert.equal(p.delta, r.delta);
+        if (p.system !== '八字') return assert.equal(p, r);
+        assert.doesNotMatch(p.text, /處理錢與工作|人脈活絡|簽約|伴侶|感情容易|重要決定|適合合作/, `${who} ${today.m}/${today.d}：${p.text}`);
+        // 十神、干支、喜忌照原句（推算過程本來就寫這些）
+        assert.equal(p.text.split('：')[0], r.text.split('：')[0]);
+        if (p.text !== r.text) swapped += 1;
+        return null;
+      });
+    }
+  }
+  assert.ok(swapped > 80, `換掉的天數太少（${swapped}）`);
+  for (const today of days(120)) {
+    const daily = dailyIndex({ date: today, bazi: baziOf('阿嬤', today), signIndex: 10, birth: PEOPLE.阿嬤.date });
+    const bz = partsFor(daily.parts, 'old').find((p) => p.system === '八字');
+    assert.doesNotMatch(bz.text, /簽約能緩就緩|處理錢與工作|同儕/);
+  }
+});
+
+test('偏財：孩子不看（偏財卡不放），長輩換掉副業、本業的講法，等級和分數不變', () => {
+  const w = (level, advice) => ({ score: 50, level, advice, parts: [], caiPosition: '正東' });
+  for (const level of ['偏財旺', '小有偏財', '平穩', '保守為宜']) assert.equal(windfallFor(w(level, 'x'), 'young'), null);
+  assert.equal(windfallFor(null, 'old'), null);
+  const rich = windfallFor(w('偏財旺', '機會比較多的一天：可以留意獎金、副業、投資機會，但仍要量力而為。'), 'old');
+  assert.equal(rich.level, '偏財旺');
+  assert.equal(rich.score, 50);
+  assert.doesNotMatch(rich.advice, /副業/);
+  assert.equal(windfallFor(w('平穩', '偏財普通，把力氣放在本業與正財上比較划算。'), 'old').advice, '偏財普通，錢放在穩的地方就好。');
+  const keep = w('小有偏財', '有小確幸的機會，適合小額嘗試，見好就收。');
+  assert.equal(windfallFor(keep, 'old'), keep);
+});
+
+test('換過的字再換一次不會變：老師卡、老師說今天拿換過的吉時和提醒，結果和以前一樣', () => {
+  for (const who of ['小寶', '阿嬤']) {
+    const life = lifeAt(PEOPLE[who].date.y, START.y);
+    for (const today of days(60, 3)) {
+      const bazi = baziOf(who, today);
+      const raw = hourGuide(today, bazi);
+      const once = hoursFor(raw, life);
+      assert.deepEqual(hoursFor(once, life), once);
+      const items = itemsFor(itemsOf(who, today, 30), PEOPLE[who].date.y);
+      assert.deepEqual(itemsFor(items, PEOPLE[who].date.y), items);
+      const daily = dailyIndex({ date: today, bazi, signIndex: PEOPLE[who].sign, birth: PEOPLE[who].date });
+      const parts = partsFor(daily.parts, life);
+      assert.deepEqual(partsFor(parts, life), parts);
+      // 老師說今天的「幾點做什麼」：給原始的或換過的吉時表，講的一樣（today-story.js 的 ACT_LIFE 是同一份）
+      const master = { life, points: [], verdict: '' };
+      const a = todayStory({ daily, master, hours: raw, today, name: who });
+      const b = todayStory({ daily, master, hours: once, today, name: who });
+      assert.deepEqual(b.paras.find((p) => p.k === '幾點做什麼'), a.paras.find((p) => p.k === '幾點做什麼'));
+    }
+  }
+  // actsFor：孩子拿掉的事不留空字串、不重複
+  assert.deepEqual(actsFor(['談錢、求財', '出門、出差', '出門、出差'], 'young'), ['出門']);
+  assert.equal(ACT_LIFE.work, undefined);
+});

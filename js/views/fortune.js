@@ -330,14 +330,15 @@ export function mountFortune(root, ctx) {
     const chooseBody = h('div', {}, h('div', { class: 'skeleton', style: { height: '120px' } }));
     const remind = h('section', { class: 'card', id: 'reminders' }, cardHead(h, 'bell', '近期提醒', '未來 45 天：天象、換流月、沖到你的日子'), remindBody);
     const choose = h('section', { class: 'card', id: 'choose-day' }, cardHead(h, 'calendar', '擇日：想做的事挑哪天', '未來 30 天，越綠越適合'), chooseBody);
-    Promise.all([import('../core/timing.js'), import('../core/bazi.js')])
-      .then(([T, B]) => {
+    Promise.all([import('../core/timing.js'), import('../core/bazi.js'), import('../core/timing-life.js')])
+      .then(([T, B, TL]) => {
         if (token !== renderToken) return;
         const person = ctx.getActive();
         const input = person ? ctx.inputOf(person) : null;
         const bazi = activeBazi(B.buildBazi);
         const today = zoneToday(tz());
-        const items = T.upcoming({ from: today, days: 45, bazi, birth: input ? input.date : null, signIndex: defaultSign(), tz: tz() });
+        // 孩子、長輩照那一則的年份的年紀講（timing-life.js：不寫投資理財、伴侶合作、簽約）；看別的星座時也是查看的人自己的提醒
+        const items = TL.itemsFor(T.upcoming({ from: today, days: 45, bazi, birth: input ? input.date : null, signIndex: defaultSign(), tz: tz() }), input ? input.date.y : null);
         const shown = showAllReminders ? items : items.slice(0, 6);
         fill(remindBody, 
           items.length ? timelineList(shown, { withBasis: true }) : h('p', { class: 'muted', text: '最近沒有特別需要注意的天象或沖煞。' }),
@@ -429,13 +430,15 @@ export function mountFortune(root, ctx) {
     // 要有標題才列得進「跳到」（以前只有裡面的小標題「時辰吉凶」，盤點時列成「沒有標題的卡」）
     const card = h('section', { class: 'card almanac', id: 'almanac' }, cardHead(h, 'book', '農民曆與時辰吉凶', '宜忌、沖煞、這天幾點做什麼'), body);
     const day = addDays(zoneToday(tz()), almanacOffset);
-    Promise.all([import('../core/calendar.js'), import('../core/timing.js'), import('../core/bazi.js')])
-      .then(([{ almanac, folkZodiac }, T, B]) => {
+    Promise.all([import('../core/calendar.js'), import('../core/timing.js'), import('../core/bazi.js'), import('../core/timing-life.js')])
+      .then(([{ almanac, folkZodiac }, T, B, TL]) => {
         if (token !== renderToken) return;
         const a = almanac(day);
-        const hours = T.hourGuide(day, activeBazi(B.buildBazi));
         const natal = ctx.getNatal();
         const person = ctx.getActive();
+        const input = person ? ctx.inputOf(person) : null;
+        // 時辰的「適合做什麼」照查看的人那一天的年紀講（孩子不寫談錢、簽約）；上面的宜忌是農民曆原文，不換
+        const hours = TL.hoursFor(T.hourGuide(day, activeBazi(B.buildBazi)), lifeAt(input ? input.date.y : null, day.y));
         const myZodiac = natal ? folkZodiac(natal.date).name : null;
         const clash = myZodiac && a.chongShengXiao === myZodiac;
         fill(body, 
