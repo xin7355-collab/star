@@ -1866,6 +1866,66 @@ test('看孩子第九輪（12/17）：八字格局照年紀講——6 歲的小�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('看孩子第十輪（12/22）：今日的老師說今天和老師卡照年紀講——6 歲的小寶沖生肖講出遠門改期、吉時見老師長輩、不講財運，81 歲的阿嬤吉時講處理錢的事、財運講穩；上班年紀照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-22T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-22T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：小寶（2020/5/5 10:00，6 歲，屬鼠：12/22 庚午日沖他的生肖）、阿嬤（1945/2/2 07:00，81 歲，屬猴）。
+  // 改以前小寶的老師說今天寫「簽約、提案、告白能改期就改期」「談事情、見客戶往西北（喜神方）去」「偏財普通，把力氣放在本業與正財上」
+  // 「重要決定與簽約能緩就緩」，老師卡「出門前把行程再確認一次，開車騎車放慢」「聚餐、創作排今天」「送件、簽約、拜訪排今天」；
+  // 阿嬤也是「宜談錢、求財」「本業與正財」「談事情、見客戶」「約人、談合作」
+  const BAO = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  const GRAN = { id: 'p-99999999999999bb', name: '阿嬤', gender: '女', relation: 'elder', createdAt: at, raw: raw(1945, 2, 2, '07:00') };
+  await seed(page, [ME, BAO, GRAN]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const hero = page.locator('#today-hero');
+  const story = hero.locator('.story-body');
+  const para = (k) => story.locator('p.story-p', { has: page.locator('b.story-k', { hasText: new RegExp(`^${k}$`) }) }).locator('span');
+  const master = page.locator('#view-today section.card.master');
+  await who.selectOption(BAO.id);
+  await expect(hero.locator('h2')).toHaveText('小寶的今天');
+  await expect(story.locator('.story-lead')).toHaveText('小寶今天小吉，照計畫走就順：大事穩穩推，不貪快。');
+  await expect(para('要小心')).toHaveText('沖生肖，大事宜緩不宜急。出遠門、新的安排能改期就改期；改不了，挑今天的吉時 15:00–16:59、17:00–18:59 辦。');
+  await expect(para('幾點做什麼')).toHaveText('15:00–16:59 宜見老師、長輩。11:00–12:59 沖小寶的生肖，重要的事避開。');
+  await expect(para('開運')).toHaveText('幸運色藍色、黑色，幸運數字 1、6，出門、出遊往西北（喜神方）去。');
+  await expect(para('接下來')).toHaveText('1/3（日）沖生肖日：這天沖小寶的生肖（屬鼠），出遠門、新的安排能緩就緩。');
+  // 零用錢不是偏財：孩子不講財運
+  await expect(para('財運')).toHaveCount(0);
+  await expect(story).not.toContainText(/簽約|提案|告白|談事情、見客戶|本業與正財|談錢|開車/);
+  // 老師卡收在「看推算過程」裡（textContent 連收起來的為什麼一起比）：好壞照算，化解和做法是孩子做得到的事
+  await openFold(page, 'today');
+  await expect(master).toContainText('出門前把東西再確認一次，上下學、過馬路多留意，大人多陪同。');
+  await expect(master).toContainText('畫畫、唱歌、做手作排今天，想法說出來。');
+  await expect(master).toContainText('報名、出遊、拜訪親友排今天。');
+  await expect(master).toContainText('今天喜神在西北、財神在正東：出門、出遊往這兩個方位去（民俗說法）。');
+  await expect(master).not.toContainText(/簽約|提案|告白|開車騎車|聚餐|送件|談事情、見客戶/);
+  // 阿嬤（81 歲）：吉時講處理錢的事，財運講穩，方位講出門走走、拜訪親友
+  await who.selectOption(GRAN.id);
+  await expect(hero.locator('h2')).toHaveText('阿嬤的今天');
+  await expect(para('幾點做什麼')).toHaveText('11:00–12:59 宜處理錢的事；15:00–18:59 宜處理錢的事。');
+  await expect(para('財運')).toHaveText('偏財普通，錢放在穩的地方就好。財神在正東。');
+  await expect(para('開運')).toHaveText('幸運色白色、金色，幸運數字 4、9，出門走走、拜訪親友往西北（喜神方）去。');
+  await expect(para('接下來')).toHaveText('12/30（三）沖生肖日：這天沖阿嬤的生肖（屬猴），出遠門、辦大事能緩就緩。');
+  await expect(master).toContainText('約朋友、請人幫忙，排今天。');
+  await expect(master).toContainText('辦手續、拜訪親友排今天。');
+  await expect(master).toContainText('今天喜神在西北、財神在正東：出門走走、拜訪親友往這兩個方位去（民俗說法）。');
+  await expect(story).not.toContainText(/談錢、求財|本業與正財|談事情、見客戶/);
+  await expect(master).not.toContainText(/送件|談合作|談事情、見客戶/);
+  // 看自己（36 歲）照原本的說法
+  await who.selectOption(ME.id);
+  await expect(para('幾點做什麼')).toHaveText('11:00–12:59 宜談錢、求財；15:00–18:59 宜談錢、求財。');
+  await expect(para('財運')).toHaveText('偏財普通，把力氣放在本業與正財上比較划算。財神在正東。');
+  await expect(para('開運')).toHaveText('幸運色紅色、紫色，幸運數字 2、7，談事情、見客戶往西北（喜神方）去。');
+  await expect(para('接下來')).toHaveText('12/28（一）沖生肖日：這天沖你的生肖（屬馬），重要決定與簽約能緩就緩。');
+  await expect(master).toContainText('送件、簽約、拜訪排今天。');
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒填時間時晚上 11 點會換一類有註明；適量就好不貼在人身上；不存名單、不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
   const requests = [];

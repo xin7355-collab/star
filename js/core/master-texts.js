@@ -19,7 +19,7 @@
 import { SHENGXIAO, ZHI } from './calendar.js';
 import { WEIGHTS } from './fortune-weights.js';
 import { RELATION } from './warning-texts.js';
-import { yearAge, yearsAge, spanAge, ageAt } from './age.js';
+import { yearAge, yearsAge, spanAge, ageAt, lifeAt } from './age.js';
 import { pickTop } from './master-pick.js';
 
 /** 地支六合：民俗化解「沖」常用和自己六合的生肖 */
@@ -81,6 +81,56 @@ const DAY_SHISHEN = {
   比肩: { tone: 'info', claim: '宜找朋友、同儕一起做', role: '和日主同五行的字，代表朋友和同儕', so: '找人一起做，比一個人硬撐順；分工先講清楚。' },
   劫財: { tone: 'bad', claim: '防破財、防爭執', role: '和日主同五行、會搶資源的字，代表競爭和花錢', so: '不借錢、不作保；想買的東西先放購物車，明天再結帳。' },
 };
+// 看孩子、長輩時換掉的講法（2026-12-18 第十輪：看 6 歲的孩子寫「送件、開會、見長官排今天」「下班運動半小時」，
+// 看 81 歲的長輩也一樣）。只換結論的字、怎麼做，孩子的正官、財、劫財另外換「代表什麼」（「代表制度和長官」對六歲的孩子不對）；
+// 好壞（tone）和十神是哪一種字（剋日主、生日主…）不變。沒列的照上班年紀講（例如長輩的偏印「查資料、做規劃」本來就適用）
+const DAY_SHISHEN_LIFE = {
+  young: {
+    正印: { claim: '貴人到，宜請教、學習', so: '不懂的地方今天問老師或爸媽；讀書、練習排今天。' },
+    偏印: { so: '看書、做手作、自己研究；想太多時先動手做一小步。' },
+    正官: { claim: '宜守規矩，把該做的做好', role: '剋日主但有規矩的字，代表規矩和師長', so: '該做的功課、練習今天做完，照老師的安排走。' },
+    七殺: { so: '做得到的先答應，做不到的說清楚；出去跑跳半小時，把壓力排掉。' },
+    正財: { claim: '宜把正事做完', role: '日主剋的字，代表穩定的資源和該做的正事', so: '把拖著的功課做完，書包、房間收整齊。' },
+    偏財: { claim: '人緣好，宜多和人來往', role: '日主剋的字，代表人緣和機會', so: '和同學、朋友多玩在一起，參加活動。' },
+    食神: { so: '畫畫、唱歌、做手作排今天，想法說出來。' },
+    傷官: { so: '話說七分，生氣時先停十秒再開口。' },
+    比肩: { claim: '宜找同學、朋友一起做', so: '找同學一起做、一起玩，輪流和分工先講好。' },
+    劫財: { claim: '防丟東西、防爭執', role: '和日主同五行、會搶資源的字，代表競爭和花費', so: '自己的東西收好，借出去記得拿回來；想買的東西先等一天。' },
+  },
+  old: {
+    正印: { so: '想弄懂的事今天問家人或朋友；上課、看書排今天。' },
+    正官: { so: '要辦的手續、申請排今天，照流程走。' },
+    七殺: { so: '做得到的先答應，做不到的講清楚；出門走走半小時，把壓力排掉。' },
+    正財: { so: '繳費、對帳，把拖著的正事辦完。' },
+    偏財: { claim: '宜多走動、找朋友', so: '多和朋友、鄰居聊，回覆聚會的邀約。' },
+    比肩: { claim: '宜找朋友一起做', so: '找人一起做，比一個人硬撐順。' },
+    劫財: { so: '不借錢、不作保；要匯錢的電話、訊息，先問過家人。' },
+  },
+};
+/** 今天的講法照年紀換：沖生肖時改期的事、出門的叮嚀、日支（上班年紀講「自己和另一半」）、逢合、黃道日、方位拿來做什麼、刑害 */
+const DAY_LIFE = {
+  work: {
+    clashDo: '簽約、提案、告白能改期就改期', clashStep: '出門前把行程再確認一次，開車騎車放慢。',
+    dayZhi: '自己和另一半的位置', dayZhiMain: '感情、情緒', dayZhiSo: '和另一半、家人說話放軟，不翻舊帳；心浮氣躁先停十秒再回話。',
+    harmonySo: '約人、談合作、請人幫忙，排今天。', goodDaySo: '送件、簽約、拜訪排今天。', dirUse: '談事情、見客戶',
+    minor: {},
+  },
+  young: {
+    clashDo: '出遠門、新的安排能改期就改期', clashStep: '出門前把東西再確認一次，上下學、過馬路多留意，大人多陪同。',
+    dayZhi: '自己的位置', dayZhiMain: '情緒', dayZhiSo: '和家人、同學說話放軟，不翻舊帳；心浮氣躁先停十秒再回話。',
+    harmonySo: '約同學、請人幫忙，排今天。', goodDaySo: '報名、出遊、拜訪親友排今天。', dirUse: '出門、出遊',
+    // 刑、害的解讀和建議和人生時間軸孩子那幾年同一句（lifeline-texts.js 的 WARN_LIFE.young，單元測試比對）；
+    // 不 import 那個檔：它 25KB，這裡會被今日頁載入
+    minor: {
+      相刑: { claim: '防口舌是非、和人起摩擦', explanation: '傳統說「刑」是摩擦與規範壓力：和同學、朋友容易起摩擦，規定上的要求也多。', advice: '有摩擦先跟家人或老師說，說話保留三分。' },
+      相害: { explanation: '傳統說「害」是暗中的阻礙：容易被誤會、被說閒話，說好的事被拖延。', advice: '話說清楚，有委屈跟家人說。' },
+    },
+  },
+  old: {
+    clashDo: '出遠門、辦大事能改期就改期', clashStep: '出門前把行程再確認一次；走路、上下樓梯、開車騎車都放慢。',
+    harmonySo: '約朋友、請人幫忙，排今天。', goodDaySo: '辦手續、拜訪親友排今天。', dirUse: '出門走走、拜訪親友',
+  },
+};
 
 /** 好的時辰（醒著的時段、黃道吉時、不沖生肖），最多兩個，例如「09:00–10:59、13:00–14:59」 */
 function goodHours(hours) {
@@ -95,11 +145,13 @@ const MINOR_CLAIM = { 相刑: '防口舌是非、文書卡關', 自刑: '對自�
  * @param daily dailyIndex 的結果（要有 factors）
  * @param {{name?:string, lucky?:object|null, hours?:object[]|null, dayGz?:string|null}} o lucky：luckyItems；hours：hourGuide；
  *   dayGz：今天的日干支（例如「丙午」，農民曆的 almanac().ganzhi.day）。沒給時從 factors.warnings 的期間取（有沖合刑害破的日子才有），
- *   再沒有就不寫干支，不猜
+ *   再沒有就不寫干支，不猜；birth、today：出生日和今天，照今年的年紀換講法（孩子、長輩），沒給照上班年紀講
  */
-export function dailyMaster(daily, { name = '你', lucky = null, hours = null, dayGz = null } = {}) {
+export function dailyMaster(daily, { name = '你', lucky = null, hours = null, dayGz = null, birth = null, today = null } = {}) {
   const f = daily.factors || {};
   const W = who(name);
+  const life = birth && today ? lifeAt(birth.y, today.y) : 'work';
+  const L = { ...DAY_LIFE.work, ...DAY_LIFE[life] };
   const points = [];
   const remedies = [];
   const boosts = [];
@@ -115,12 +167,12 @@ export function dailyMaster(daily, { name = '你', lucky = null, hours = null, d
     points.push({
       tone: 'bad', claim: '沖生肖，大事宜緩不宜急',
       because: `今天${dayIs}沖${W}的生肖（屬${f.animal}）：沖是兩個地支站在正對面互相衝撞，主變動，計畫容易被打亂。`,
-      so: hrs ? `簽約、提案、告白能改期就改期；改不了，挑今天的吉時 ${hrs} 辦。` : '簽約、提案、告白能改期就改期；改不了，挑吉時表標「吉」的時段辦。',
+      so: `${L.clashDo}；改不了，挑${hrs ? `今天的吉時 ${hrs} ` : '吉時表標「吉」的時段'}辦。`,
     });
     remedies.push({
       title: `化解：沖生肖（屬${f.animal}）`,
       steps: [
-        '出門前把行程再確認一次，開車騎車放慢。',
+        L.clashStep,
         zhi ? `民俗做法：身上帶一個屬${liuheAnimal(zhi)}的小物（和屬${f.animal}六合），取「合」來緩和「沖」。` : null,
       ].filter(Boolean),
     });
@@ -149,26 +201,27 @@ export function dailyMaster(daily, { name = '你', lucky = null, hours = null, d
       so: '想推的事今天推，想談的事今天談。',
     });
   }
-  const ss = DAY_SHISHEN[f.shishen];
+  const ss = DAY_SHISHEN[f.shishen] && { ...DAY_SHISHEN[f.shishen], ...((DAY_SHISHEN_LIFE[life] || {})[f.shishen] || {}) };
   if (ss) {
     points.push({ tone: ss.tone, claim: ss.claim, because: `今天日干${gan}對${W}的日主（八字裡代表${W}自己的字）是${f.shishen}（${ss.role}）。`, so: ss.so });
   }
   if (f.clash && f.clash.includes('日支')) {
     points.push({
       tone: 'bad', claim: '防情緒起伏、和親近的人拌嘴',
-      because: `今天${dayIs}沖${W}的日支（八字裡代表自己和另一半的位置），主感情、情緒起波動。`,
-      so: '和另一半、家人說話放軟，不翻舊帳；心浮氣躁先停十秒再回話。',
+      because: `今天${dayIs}沖${W}的日支（八字裡代表${L.dayZhi}），主${L.dayZhiMain}起波動。`,
+      so: L.dayZhiSo,
     });
   }
   // 刑、害、破（比沖輕）：一天只講一條，和今日指數只扣一次一致
   if (f.minor && f.minor.length) {
     const m = f.minor[0];
-    const pos = m.pillar === '日柱' ? '日支（自己和另一半的位置）' : `生肖（屬${f.animal}）`;
-    points.push({ tone: 'bad', claim: MINOR_CLAIM[m.type], because: `今天${dayIs}和${W}的${pos}${m.type}。${RELATION[m.type].explanation}`, so: RELATION[m.type].advice });
+    const pos = m.pillar === '日柱' ? `日支（${L.dayZhi}）` : `生肖（屬${f.animal}）`;
+    const mt = { claim: MINOR_CLAIM[m.type], ...RELATION[m.type], ...(L.minor[m.type] || {}) };
+    points.push({ tone: 'bad', claim: mt.claim, because: `今天${dayIs}和${W}的${pos}${m.type}。${mt.explanation}`, so: mt.advice });
   }
   if (f.harmony && f.harmony.length) {
-    const what = f.harmony.map((x) => (x === '日支' ? '日支（自己和另一半的位置）' : x)).join('、');
-    points.push({ tone: 'good', claim: '逢合，談事、求人都順', because: `今天${dayIs}和${W}的${what}相合（互相吸引的組合），人和事都好說話。`, so: '約人、談合作、請人幫忙，排今天。' });
+    const what = f.harmony.map((x) => (x === '日支' ? `日支（${L.dayZhi}）` : x)).join('、');
+    points.push({ tone: 'good', claim: '逢合，談事、求人都順', because: `今天${dayIs}和${W}的${what}相合（互相吸引的組合），人和事都好說話。`, so: L.harmonySo });
   }
   if (f.black) {
     points.push({
@@ -177,14 +230,16 @@ export function dailyMaster(daily, { name = '你', lucky = null, hours = null, d
       so: hrs ? `大事挑今天的吉時（${hrs}）辦，動手前先寫下步驟。` : '大事挑吉時表標「吉」的時段辦，動手前先寫下步驟。',
     });
   } else if (f.tianShen) {
-    points.push({ tone: 'good', claim: '黃道吉日，宜辦事', because: `今天是${f.tianShen}黃道吉日（農民曆上諸事順的日子）。`, so: '送件、簽約、拜訪排今天。' });
+    points.push({ tone: 'good', claim: '黃道吉日，宜辦事', because: `今天是${f.tianShen}黃道吉日（農民曆上諸事順的日子）。`, so: L.goodDaySo });
   }
   // 好日子的方位（忌神日已經寫在化解裡，不重複）
   if (lucky && !f.avoid && (f.favor || daily.level === '大吉' || daily.level === '小吉')) {
-    boosts.push(`今天喜神在${lucky.xi}、財神在${lucky.cai}：談事情、見客戶往這兩個方位去（民俗說法）。`);
+    boosts.push(`今天喜神在${lucky.xi}、財神在${lucky.cai}：${L.dirUse}往這兩個方位去（民俗說法）。`);
   }
   const head = DAY_HEAD[daily.level] || DAY_HEAD.平;
   return {
+    life,
+    dirUse: L.dirUse,
     badge: daily.level,
     verdict: `${lead(name)}今天${head}`,
     points: points.slice(0, 6),
