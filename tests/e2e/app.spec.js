@@ -3206,6 +3206,80 @@ test('第二十七輪（2026/12/18）：工作頁「幾個系統」同一個系�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第二十八輪（2026/12/18）：血型只算半家——工作頁票數寫「1 個系統＋血型」「只有血型」、靠血型湊的不算天賦；個性區、人生專題的「同斷」不靠血型湊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：自己（王小明，O 型）、舅公（1950/5/19 09:00 男，O 型）、阿傑（1988/3/3 08:00 男，B 型）、小安（2011/9/9 08:00 女，AB 型）。
+  // 改以前：自己的工作頁「業務開拓型：2 個系統（占星：天頂雙子座、血型 O 型（流行文化））」、個性區多一項「有主見、能帶頭」（占星＋血型）、
+  // 感情「占星、紫微、個性同斷」；舅公天賦第一名「管理決策型」（八字七殺格＋血型 O）、考試「紫微、生命靈數、血型同斷」；
+  // 阿傑「創意表達型：3 個系統」、依據寫「…、血型 B 型（流行文化），都指向這一型」；小安考試「占星、血型同斷」
+  const JIU = { id: 'p-99999999999999ff', name: '舅公', gender: '男', relation: 'elder', bloodType: 'O', createdAt: at, raw: raw(1950, 5, 19, '09:00') };
+  const AJ = { id: 'p-5555555555555555', name: '阿傑', gender: '男', bloodType: 'B', createdAt: at, raw: raw(1988, 3, 3, '08:00') };
+  const AN = { id: 'p-99999999999999aa', name: '小安', gender: '女', relation: 'child', bloodType: 'AB', createdAt: at, raw: raw(2011, 9, 9, '08:00') };
+  await seed(page, [{ ...ME, bloodType: 'O' }, JIU, AJ, AN]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  const topic = async (id) => {
+    await tool.selectOption('topics');
+    await dv.getByRole('combobox', { name: '選擇專題' }).selectOption(id);
+    return dv.locator('#topic-master');
+  };
+  const vote = (label) => dv.locator('#job-votes ul.reasons > li', { has: page.locator('b', { hasText: new RegExp(`^${label}：$`) }) });
+
+  // 自己的工作頁：占星和血型投的業務開拓型、管理決策型是「1 個系統＋血型」，不算天賦（不是綠色）；票數下面說明血型只算半個
+  await tab(page, 'destiny');
+  await tool.selectOption('career');
+  await expect(vote('業務開拓型').locator('.count')).toHaveText('1 個系統＋血型');
+  await expect(vote('業務開拓型')).toContainText('（占星：天頂雙子座、血型 O 型（流行文化））');
+  await expect(vote('業務開拓型')).toHaveClass(/tone-info/);
+  await expect(vote('管理決策型')).toContainText('1 個系統＋血型（占星：太陽獅子座、血型 O 型（流行文化））');
+  await expect(dv.locator('#job-votes ul.reasons > li.tone-good')).toHaveCount(3);
+  await expect(dv.locator('#job-votes p.hint')).toContainText('血型是流行文化，也投兩型，但只算半個：靠血型湊成兩個的不算天賦。');
+  // 個性區：「有主見、能帶頭」只有占星和血型說，不寫成至少兩個系統一致
+  await tool.selectOption('reading');
+  await expect(dv.getByRole('heading', { name: '我的老師解盤' })).toBeVisible();
+  await expect(dv.locator('details.area', { has: page.locator('summary', { hasText: /^個性$/ }) }).locator('p.gold'))
+    .toHaveText('好幾個系統都說你「愛思考、會分析」「會照顧人、重家庭」（每一項至少兩個系統一致），這是你最明顯、最值得參考的特質。');
+  // 感情：愛的方式是占星、紫微同斷，不再多一個血型湊出來的「個性」
+  const love = await topic('love');
+  await expect(love).toContainText('占星、紫微同斷：你習慣主導，記得留空間給對方。');
+  await expect(love).not.toContainText('個性同斷');
+
+  // 舅公：管理決策型是八字七殺格加血型，天賦改成理財經營型＋穩定制度型；只有血型投的業務開拓型寫「只有血型」
+  await who.selectOption(JIU.id);
+  await tool.selectOption('career');
+  await expect(dv.locator('#job-talent .master-verdict')).toContainText('舅公天賦屬理財經營型＋穩定制度型');
+  await expect(vote('管理決策型')).toContainText('1 個系統＋血型（八字：七殺格、血型 O 型（流行文化））');
+  await expect(vote('業務開拓型').locator('.count')).toHaveText('只有血型');
+  await expect(vote('業務開拓型')).toContainText('（流行文化）');
+  const jiuStudy = await topic('study');
+  await expect(jiuStudy).toContainText('紫微、生命靈數同斷舅公「人緣好、善交際」');
+  await expect(jiuStudy).not.toContainText('血型同斷');
+
+  // 阿傑：創意表達型是紫微、占星兩個系統，血型放在後面講
+  await who.selectOption(AJ.id);
+  await tool.selectOption('career');
+  await expect(vote('創意表達型').locator('.count')).toHaveText('2 個系統＋血型');
+  const fit = dv.locator('#job-talent');
+  await fit.locator('details.master-full > summary').click();
+  await expect(fit.locator('ol.points > li').first()).toContainText('紫微：官祿宮借對宮太陰、占星：太陽雙魚座，都指向這一型，血型也這樣說。');
+
+  // 小安：考試的讀書方法照占星、紫微同斷的個性，不寫「占星、血型同斷」
+  await who.selectOption(AN.id);
+  const anStudy = await topic('study');
+  await expect(anStudy).toContainText('占星、紫微同斷小安「人緣好、善交際」');
+  await expect(anStudy).not.toContainText('血型同斷');
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test.describe('我需要的人：名單比對跑完前標忙碌中、出錯時說清楚（2026-12-18 wide-people-1440）', () => {
   // service worker 會先接手請求，page.route 就攔不到；這組測試關掉 service worker
   test.use({ serviceWorkers: 'block' });

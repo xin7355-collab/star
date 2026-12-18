@@ -498,6 +498,8 @@ function nextLoveYear(C, span = 20) {
   return [...yp.all].filter((y) => y.score >= yp.goodAt).sort((a, b) => a.year - b.year)[0] || null;
 }
 
+/** 愛的方式只有一家說到時，照哪一家看（金星、夫妻宮的星、個性） */
+const LOVE_BY = { 占星: '金星', 紫微: '夫妻宮的星', 個性: '個性' };
 function loveTopic(C) {
   const W = who(C.name);
   // 孩子：年份從 18 歲起（grownCtx），怎麼做加「長大後」，叮嚀講現在怎麼交朋友
@@ -521,7 +523,10 @@ function loveTopic(C) {
   // inVerdict：斷語講了是哪一型，這一點不再進三行結論
   if (style) {
     const love = tagLove(style.tag, life);
-    points.push({ inVerdict: true, tone: 'info', claim: `${W}是「${styleOf(style.tag).label}」：${love.split('，')[0]}`, because: `${venusWhy}${style.systems.join('、')}同斷：${W}${love}。`, so: styleOf(style.tag).fix });
+    // 只有一家說到時不寫「同斷」（「占星同斷」讀不通），寫照哪一家看。第二十八輪個性區不再靠血型湊兩家，
+    // 「占星、個性同斷」裡的個性常是血型湊的，改完只剩金星說到的從 240 位虛構的人裡 18 位變 34 位
+    const by = style.n > 1 ? `${style.systems.join('、')}同斷：` : `照${LOVE_BY[style.systems[0]]}看，`;
+    points.push({ inVerdict: true, tone: 'info', claim: `${W}是「${styleOf(style.tag).label}」：${love.split('，')[0]}`, because: `${venusWhy}${by}${W}${love}。`, so: styleOf(style.tag).fix });
   } else if (venusWhy) {
     points.push({ inVerdict: true, tone: 'info', claim: '愛的方式沒有一致的斷法', because: `${venusWhy}八字、紫微沒有斷到同一種愛的方式，這點不下斷語。`, so: '想知道兩個人合不合，用「占卜 → 配對」把對方一起排進來看。' });
   }

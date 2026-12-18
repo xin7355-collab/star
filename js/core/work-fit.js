@@ -46,12 +46,16 @@ const AXIS_WORDS = [
 // 測驗（五大性格）也算進工作方式：外向性看跟人或專心、開放性看變化、盡責性看穩定（分數 60 以上、40 以下才算）
 const BIG5_AXIS = [['E', 0, 1], ['O', 1, 1], ['C', 1, -1]];
 
-/** 依幾個系統指向（前 4 名，同一個系統只算一次）加權算三個方向，再加上測驗；回傳每個方向的值（約 −1～1）和用到的依據 */
+/**
+ * 依幾個系統指向（前 4 名，同一個系統只算一次）加權算三個方向，再加上測驗；回傳每個方向的值（約 −1～1）和用到的依據。
+ * 權重用 weight（血型只算半個，第二十八輪）；自己組的資料沒有這欄時用系統數
+ */
 export function workStyle(ranked = [], quiz = null) {
   const top = ranked.slice(0, 4);
-  const total = top.reduce((a, n) => a + n.count, 0) || 1;
+  const wt = (n) => n.weight ?? n.count;
+  const total = top.reduce((a, n) => a + wt(n), 0) || 1;
   const v = [0, 0, 0];
-  for (const n of top) AXES[n.key].forEach((x, i) => { v[i] += (x * n.count) / total; });
+  for (const n of top) AXES[n.key].forEach((x, i) => { v[i] += (x * wt(n)) / total; });
   const notes = [];
   if (quiz && quiz.big5) {
     for (const [trait, axis, sign] of BIG5_AXIS) {
@@ -96,13 +100,16 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
 
   // 1、2. 天賦前兩名：哪幾個依據指向、每天做什麼、本錢和要防的。
   // 每個依據指向兩型，第一、二名常是同一批依據：第二名就不再把同一串來源唸一次
-  const sameAsFirst = (n) => n !== tops[0] && n.sources.length === tops[0].sources.length && n.sources.every((x) => tops[0].sources.includes(x));
+  const sameAsFirst = (n) => n !== tops[0] && !n.blood === !tops[0].blood && n.sources.length === tops[0].sources.length && n.sources.every((x) => tops[0].sources.includes(x));
   tops.forEach((n, i) => {
     const d = NATURE_DAY[n.key];
-    // bases：幾處依據（同一個系統的會合成一條，條數不等於處數）；自己組的 ranked 沒有這欄時一條算一處
+    // bases：幾處依據（同一個系統的會合成一條，條數不等於處數）；自己組的 ranked 沒有這欄時一條算一處。
+    // 血型（n.blood）是流行文化、只算半家，不和命理的依據並列，後面講「血型也這樣說」（第二十八輪）；
+    // 命理只有一個依據又有血型時寫「命理只有這一個依據」，不然「只有這一個依據…血型也這樣說」前後矛盾
     const many = (n.bases ?? n.sources.length) > 1;
     const who = sameAsFirst(n) ? '和第一名一樣，是同一批依據指向的'
-      : `${sourceList(n.sources)}，${many ? '都指向這一型' : '只有這一個依據指向這一型'}`;
+      : !n.sources.length ? '只有血型這樣說（流行文化，只當參考）'
+        : `${sourceList(n.sources)}，${many ? '都指向這一型' : `${n.blood ? '命理' : ''}只有這一個依據指向這一型`}${n.blood ? '，血型也這樣說' : ''}`;
     // 斷語講了天賦是哪兩型、本錢是什麼（總評），這兩點不再進三行結論（inVerdict）；完整解讀照樣列
     points.push({
       tone: 'good',

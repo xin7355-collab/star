@@ -47,11 +47,12 @@ export const NATURES = {
 export const sourceList = (sources) => sources.join(sources.some((s) => s.includes('、')) ? '；' : '、');
 /**
  * 「…都指向這一型。」（第二十七輪）：依據最後是數字（「生命靈數 8」）時空一格再接中文，不寫成「生命靈數 8都指向」；
- * 「都」看有幾處依據（bases）：同一個系統兩處會合成一條，條數是 1 也要說「都」；自己組的資料沒有這欄時一條算一處
+ * 「都」看有幾處依據（bases）：同一個系統兩處會合成一條，條數是 1 也要說「都」；自己組的資料沒有這欄時一條算一處。
+ * 血型（top.blood）是流行文化、只算半家，不和命理的依據並列：放在後面講「血型也這樣說」（第二十八輪）
  */
 const pointsTo = (top) => {
   const list = sourceList(top.sources);
-  return `${/[0-9A-Za-z]$/.test(list) ? `${list} ` : list}${(top.bases ?? top.sources.length) > 1 ? '都' : ''}指向這一型。`;
+  return `${/[0-9A-Za-z]$/.test(list) ? `${list} ` : list}${(top.bases ?? top.sources.length) > 1 ? '都' : ''}指向這一型${top.blood ? '，血型也這樣說' : ''}。`;
 };
 
 /** AI 影響：0＝低（靠人際、體力、現場判斷），1＝中（工作方式會被改變），2＝高（例行的部分容易被自動化） */

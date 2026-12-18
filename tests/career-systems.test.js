@@ -61,8 +61,9 @@ test('王小明：官祿宮借對宮的太陽、巨門和占星的天頂、太�
   assert.ok(empty(p.z, '官祿'), '王小明的官祿宮沒有主星');
   assert.deepEqual(brief(nature(p, 'public')), { count: 2, bases: 4, sources: ['紫微：官祿宮借對宮太陽、巨門', '占星：天頂雙子座、太陽獅子座'] });
   assert.deepEqual(brief(nature(p, 'research')), { count: 2, bases: 2, sources: ['八字：偏印格', '紫微：官祿宮借對宮巨門'] });
-  // 前四名都是兩個系統：四處依據的公眾溝通型排第一
-  assert.deepEqual(p.career.ranked.slice(0, 4).map((n) => [n.key, n.count]), [['public', 2], ['research', 2], ['care', 2], ['sales', 2]]);
+  // 前三名都是兩個系統：四處依據的公眾溝通型排第一。業務開拓型是占星天頂＋血型 O：第二十八輪起血型只算半個，
+  // 是「1 個系統＋血型」（以前算 2 個系統、和前三名並列天賦），排第四
+  assert.deepEqual(p.career.ranked.slice(0, 4).map((n) => [n.key, n.count, n.blood]), [['public', 2, null], ['research', 2, null], ['care', 2, null], ['sales', 1, '血型 O 型（流行文化）']]);
   // 工作頁老師卡：只列依據、說都指向這一型，不寫「4 個依據」
   const m = workFitReport({ career: p.career, pool: [], name: '王小明' });
   assert.equal(m.points[0].because.split('。')[0], '紫微：官祿宮借對宮太陽、巨門；占星：天頂雙子座、太陽獅子座，都指向這一型');
@@ -74,7 +75,9 @@ test('小寶、阿傑：官祿宮借對宮的星標「借對宮」；同一個�
   assert.deepEqual(brief(nature(kid, 'research')), { count: 1, bases: 2, sources: ['紫微：官祿宮借對宮天機、天梁'] });
   const jay = person(mk(1988, 3, 3, 8), '男', 'B');
   assert.ok(empty(jay.z, '官祿'));
-  assert.deepEqual(brief(nature(jay, 'create')), { count: 3, bases: 3, sources: ['紫微：官祿宮借對宮太陰', '占星：太陽雙魚座', '血型 B 型（流行文化）'] });
+  // 第二十八輪：血型只算半個，不算進系統數和依據，另外記在 blood（以前是 3 個系統、依據裡有血型）
+  assert.deepEqual(brief(nature(jay, 'create')), { count: 2, bases: 2, sources: ['紫微：官祿宮借對宮太陰', '占星：太陽雙魚座'] });
+  assert.equal(nature(jay, 'create').blood, '血型 B 型（流行文化）');
   assert.ok(textsOf(synthOf(jay, '阿傑')).some((t) => t.includes('紫微（官祿宮借對宮太陰）')));
   // 工作頁深入說明（careerMaster）：合成一條的依據是兩處，說「都指向」；最後是數字的空一格
   const plan = careerPlan({ current: 'accountant', tenure: '5-10', targets: ['ai_eng'], ranked: jay.career.ranked, ys: null, years: [], age: 38 });
@@ -124,9 +127,12 @@ test('隨機 60 位虛構的人（長輩、大人、孩子）：幾個系統就�
         assert.equal(new Set(systems).size, n.sources.length, `${who} ${n.label}：同一個系統合成一條 ${n.sources}`);
         assert.equal(n.count, n.sources.length, `${who} ${n.label}：幾個系統 ${n.sources}`);
         assert.ok(n.bases >= n.count, who);
+        // 第二十八輪：血型不進依據、不算系統數，排序看 weight（系統數，血型也投的加 0.5）
+        assert.ok(!systems.includes('血型'), `${who} ${n.label}：血型不算進依據 ${n.sources}`);
+        assert.equal(n.weight, n.count + (n.blood ? 0.5 : 0), `${who} ${n.label}`);
       }
       for (let k = 1; k < R.length; k++) {
-        assert.ok(R[k - 1].count > R[k].count || (R[k - 1].count === R[k].count && R[k - 1].bases >= R[k].bases), `${who}：排序 ${R[k - 1].label}、${R[k].label}`);
+        assert.ok(R[k - 1].weight > R[k].weight || (R[k - 1].weight === R[k].weight && R[k - 1].bases >= R[k].bases), `${who}：排序 ${R[k - 1].label}、${R[k].label}`);
       }
       const guan = R.flatMap((n) => n.sources).filter((s) => s.startsWith('紫微：官祿宮'));
       for (const s of guan) assert.equal(s.startsWith('紫微：官祿宮借對宮'), empty(p.z, '官祿'), `${who}：${s}`);

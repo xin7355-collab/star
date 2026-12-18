@@ -16,7 +16,8 @@ import { pickTop } from '../js/ui/master.js';
 const INPUT = { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
 const TODAY = { y: 2026, m: 11, d: 30 };
 const BAZI = buildBazi(INPUT, { gender: '男', today: TODAY });
-const CAREER = buildCareer({ natal: buildNatal(INPUT), bazi: BAZI, ziwei: buildZiwei(INPUT, { gender: '男', at: TODAY }), birth: INPUT.date, bloodType: 'O', today: TODAY, lifePathNumber: 6 });
+const careerOf = (bloodType) => buildCareer({ natal: buildNatal(INPUT), bazi: BAZI, ziwei: buildZiwei(INPUT, { gender: '男', at: TODAY }), birth: INPUT.date, bloodType, today: TODAY, lifePathNumber: 6 });
+const CAREER = careerOf('O');
 const YS = yongShen(BAZI);
 const QUIZ = { riasec: { R: 30, I: 40, A: 75, S: 60, E: 80, C: 20 }, big5: { E: 72, A: 55, C: 35, S: 50, O: 70 } };
 const poolOf = (quiz) => recommendJobs({ ranked: CAREER.ranked, ys: YS, quiz, n: 120, age: 36 });
@@ -48,11 +49,17 @@ test('範例命盤（沒做測驗）：天賦前兩名寫出誰投的、每天�
   assert.equal(ind.so, '例如餐飲、能源電力、電子科技、傳媒廣告、教育、出版文創、服飾紡織；同一個職位，放在這些行業做得更順。');
   // 原因先講命理依據：日主強弱、喜用神、忌神（術語接白話）
   assert.match(ind.because, /^你日主(身強|身弱|中和)，喜用神（對你有利的五行）取火、次取木：屬火、木的行業做來順手；.+是忌神，那類行業做得來，但要多花力氣。$/);
-  // 比較吃力：沒有系統投、而且最不像你的那一型；你在那個方向是中間值時不硬說「剛好相反」
+  // 比較吃力：沒有系統投、而且最不像你的那一型。第二十八輪血型只算半個：業務開拓型（占星天頂＋血型 O）從 2 個系統變
+  // 1 個系統＋血型，工作方式「跟人打交道」0.47、「變化」0.2；以前穩定制度型和自由獨立型同分（−0.25）照順序挑了穩定制度型，
+  // 現在自由獨立型（−0.27）比穩定制度型（−0.2）更不像你，而且「跟人打交道」很明顯，照實說剛好相反
   const weak = m.points.find((p) => p.tone === 'bad');
-  assert.equal(weak.claim, '比較吃力：穩定制度型的工作');
-  assert.match(weak.because, /也不是你命盤裡排得上的類型/);
+  assert.equal(weak.claim, '比較吃力：自由獨立型的工作');
+  assert.match(weak.because, /和你偏「常跟人打交道」的方式剛好相反/);
   assert.match(weak.so, /^非做不可時：/);
+  // 你在那個方向是中間值時不硬說「剛好相反」：同一張盤 B 型（三個方向都在 ±0.3 內）
+  const mid = workFitReport({ career: careerOf('B'), pool: [], name: '你' }).points.find((p) => p.tone === 'bad');
+  assert.equal(mid.claim, '比較吃力：穩定制度型的工作');
+  assert.match(mid.because, /也不是你命盤裡排得上的類型/);
   assert.ok(m.points.some((p) => p.claim === '做測驗，確認你現在喜不喜歡'));
   // 具體工作：照天賦分，每一型最多 3 個、不重複，30 歲以上不推要從頭讀研究所、考國考的
   const jobs = m.groups.flatMap((g) => g.jobs.map((s) => s.job));
@@ -73,7 +80,8 @@ test('範例命盤（沒做測驗）：天賦前兩名寫出誰投的、每天�
 
 test('三行結論（#231）：斷語已經講了天賦和本錢，三行是挑工作先問的三件事、行業、比較吃力的型態（天賦前兩名留在完整解讀）', () => {
   const m = workFitReport({ career: CAREER, pool: poolOf(null), name: '你' });
-  assert.deepEqual(pickTop(m.points).map((p) => p.claim), ['適合常跟人打交道、穩定中帶一點變化的工作', '行業挑屬火、木的', '比較吃力：穩定制度型的工作']);
+  // 比較吃力的型態第二十八輪起是自由獨立型（血型只算半個，見上一條）
+  assert.deepEqual(pickTop(m.points).map((p) => p.claim), ['適合常跟人打交道、穩定中帶一點變化的工作', '行業挑屬火、木的', '比較吃力：自由獨立型的工作']);
   assert.deepEqual(m.points.slice(0, 2).map((p) => p.inVerdict), [true, true]);
 });
 

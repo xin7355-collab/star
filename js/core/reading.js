@@ -207,11 +207,15 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   // 血型的句子照年紀講（bloodFor：長輩的感情不寫「會主動追」）
   const blood = bloodFor(bloodType, life);
   if (blood) vote('血型', blood.tags, `血型 ${bloodType} 型（流行文化）`);
-  // 算「幾個系統」而不是「幾句話」：同一個系統的兩句（例如太陽和上升都說有主見）只算一個系統，不能說成好幾個系統一致
+  // 算「幾個系統」而不是「幾句話」：同一個系統的兩句（例如太陽和上升都說有主見）只算一個系統，不能說成好幾個系統一致。
+  // 血型是流行文化、只算半家（第二十八輪，和綜合解讀、我需要的人同一條）：count、systems 不算血型，blood 記血型有沒有也這樣說，
+  // 排序看 weight（血型加 0.5）。以前血型和一個系統說到同一點就算「兩個系統一致」，寫進個性區、人生專題（240 位虛構的人裡 144 位有這種項目）
   const ranked = Object.entries(votes).map(([tag, sources]) => {
-    const systems = [...new Set(said.filter((x) => x.tags.includes(tag)).map((x) => x.system))];
-    return { tag, label: tagLabel(tag, life), count: systems.length, systems, sources };
-  }).sort((a, b) => b.count - a.count);
+    const all = [...new Set(said.filter((x) => x.tags.includes(tag)).map((x) => x.system))];
+    const systems = all.filter((s) => s !== '血型');
+    const blood = systems.length < all.length;
+    return { tag, label: tagLabel(tag, life), count: systems.length, weight: systems.length + (blood ? 0.5 : 0), systems, blood, sources };
+  }).sort((a, b) => b.weight - a.weight);
   const consensus = ranked.filter((t) => t.count >= 2).slice(0, 3);
   const top = consensus.length ? consensus : ranked.slice(0, 2);
 

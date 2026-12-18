@@ -150,9 +150,15 @@ export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bl
     const head = `${sys}：`;
     return items.length > 1 && items.every((s) => s.startsWith(head)) ? `${head}${joinParts(items.map((s) => s.slice(head.length)))}` : items.join('、');
   });
-  const ranked = Object.entries(votes)
-    .map(([key, list]) => ({ key, ...NATURES[key], count: new Set(list.map((x) => x.system)).size, bases: list.length, sources: sourcesOf(list) }))
-    .sort((a, b) => b.count - a.count || b.bases - a.bases);
+  // 血型是流行文化、只算半家（第二十八輪；和綜合解讀、個性區、我需要的人同一條）：count、bases、sources 只算命理的系統，
+  // 血型那一票放在 blood（「血型 O 型（流行文化）」），排序看 weight（血型加 0.5）。以前血型和一個系統投到同一型就算
+  // 「2 個系統」、當成天賦（240 位虛構的人 118 位）
+  const ranked = Object.entries(votes).map(([key, list]) => {
+    const main = list.filter((x) => x.system !== '血型');
+    const blood = (list.find((x) => x.system === '血型') || {}).source || null;
+    const count = new Set(main.map((x) => x.system)).size;
+    return { key, ...NATURES[key], count, weight: count + (blood ? 0.5 : 0), bases: main.length, sources: sourcesOf(main), blood };
+  }).sort((a, b) => b.weight - a.weight || b.bases - a.bases);
   const consensus = ranked.filter((n) => n.count >= 2).slice(0, 3);
   const natures = consensus.length ? consensus : ranked.slice(0, 2);
 
