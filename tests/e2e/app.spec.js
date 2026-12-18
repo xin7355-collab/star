@@ -873,6 +873,34 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(page.locator('#view-me summary', { hasText: '查詢紀錄（1）' })).toBeVisible();
 });
 
+// 2026-12-18 第二十四輪寫 E2E 時發現：生日加總是 10、20、30、40（1930–2025 年約一成的生日）時，天賦數那一行拿 0 去查數字的意思，
+// 整個生命靈數工具只剩「計算失敗：Cannot read properties of undefined (reading 'title')」（7e51dc5 加天賦數起就這樣）
+test('生命靈數：生日加總 30（天賦數有 0）照常算得出來；天賦數只列 3，另一派圈進九宮格也不寫 0；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的舅公：1950/5/19（1+9+5+0+0+5+1+9 = 30 → 3）
+  const JIU = { id: 'p-99999999999999ff', name: '舅公', gender: '男', relation: 'elder', createdAt: at, raw: raw(1950, 5, 19, '09:00') };
+  await seed(page, [ME, JIU]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(JIU.id);
+  const dv = page.locator('#view-destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('numerology');
+  await expect(dv.locator('section.master .master-verdict')).toContainText('主命數 3「表達者」');
+  await expect(dv.locator('section.master')).toContainText('天賦是「表達者」的能力');
+  await openFold(page, 'numerology');
+  await expect(dv.getByText('生日數字加總：30／3')).toBeVisible();
+  await expect(dv.getByText(/^天賦數 30（3 表達者）：/)).toBeVisible();
+  await expect(dv.getByText(/有些老師會把天賦數 3 和生命數 3 也圈進九宮格/)).toHaveCount(1);
+  await expect(dv).not.toContainText('計算失敗');
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('擇日排除歲破月破、農民曆吉神與胎神、八字記號、流年天剋地沖、本月飛星（固定 2026-11-24）', async ({ page }) => {
   // 流年、月份飛星跟日期有關：把時鐘固定住，明年跑也是同一組答案
   await page.clock.setFixedTime(new Date('2026-11-24T10:00:00+08:00'));

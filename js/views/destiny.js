@@ -1397,6 +1397,7 @@ export function mountDestiny(root, ctx) {
   async function drawNumerology(p, input, opts) {
     const [{ lifePath, grid, gridWithTalent, MEANINGS, MISSING_TEXT, MANY_TEXT }, { LIFEPATH_DETAIL }, { personalYearNumber, personalYearText }] = await Promise.all([import('../core/numerology.js'), import('../core/reading-texts.js'), import('../core/reading.js')]);
     const lp = lifePath(input.date);
+    const talentNums = lp.talent.filter((n) => MEANINGS[n]);
     const g = grid(input.date);
     const alt = gridWithTalent(input.date);
     const year = opts.today.y;
@@ -1423,7 +1424,9 @@ export function mountDestiny(root, ctx) {
       h('ul', { class: 'reasons' },
         h('li', { class: 'tone-info', text: `${life === 'young' ? '將來的工作' : '事業'}：${LIFEPATH_DETAIL[lp.number].career}` }),
         h('li', { class: 'tone-info', text: `${life === 'young' ? '長大後的感情' : '感情'}：${LIFEPATH_DETAIL[lp.number].love}` }),
-        lp.talent.length ? h('li', { class: 'tone-good', text: `天賦數 ${lp.total}（${lp.talent.map((n) => `${n} ${MEANINGS[n].title}`).join('、')}）：生日加總的兩位數，代表天生帶來、比較不費力的能力。` }) : null,
+        // 天賦數的 0 沒有 1～9 的意思（加總 10、20、30、40，1930–2025 年約一成的生日）：只列 1～9。
+        // 以前拿 0 去查意思，整個生命靈數工具顯示「計算失敗」（老師解盤、九宮格本來就略過 0）
+        lp.talent.length ? h('li', { class: 'tone-good', text: `天賦數 ${lp.total}（${talentNums.map((n) => `${n} ${MEANINGS[n].title}`).join('、')}）：生日加總的兩位數，代表天生帶來、比較不費力的能力。` }) : null,
         h('li', { class: 'tone-info', text: `${yearAge(year, input.date.y, ' 年')}的流年數是 ${py}：${pyLine}` })),
       h('h3', { text: '九宮格' }),
       playWhenVisible(h('div', { class: 'nine-wrap' }, lines,
@@ -1438,7 +1441,7 @@ export function mountDestiny(root, ctx) {
       lp.talent.length
         ? h('details', { class: 'more' },
           h('summary', { text: '另一派：天賦數、生命數也圈進去' }),
-          h('p', { text: `有些老師會把天賦數 ${lp.talent.join('、')} 和生命數 ${lp.number} 也圈進九宮格。這樣算的話：${extraLines.length ? `多了${extraLines.map((l) => l.name).join('、')}` : '連線沒有變多'}；空缺數${alt.missing.length ? `剩 ${alt.missing.join('、')}` : '全部補齊'}。` }),
+          h('p', { text: `有些老師會把天賦數 ${talentNums.join('、')} 和生命數 ${lp.number} 也圈進九宮格。這樣算的話：${extraLines.length ? `多了${extraLines.map((l) => l.name).join('、')}` : '連線沒有變多'}；空缺數${alt.missing.length ? `剩 ${alt.missing.join('、')}` : '全部補齊'}。` }),
           h('p', { class: 'hint', text: '兩種圈法各有老師採用，沒有定論；App 以只圈生日數字為主，這裡列出來對照。' }))
         : null,
       h('p', { class: 'hint', text: '以西元生日計算；連線名稱為台灣常見說法，各派略有不同。解說為本 App 撰寫，僅供參考。' }),
