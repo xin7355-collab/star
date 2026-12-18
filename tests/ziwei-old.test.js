@@ -44,13 +44,14 @@ test('年紀段：六十歲（實歲）起算長輩，和 lifeAt 同一條線', 
   assert.equal(lifeAt(1967, 2026), 'work');
 });
 
-test('宮管的事、宮位說明看長輩：子女、財帛、官祿、父母換講法，不寫上司、部屬、桃花、證照、學業、賺錢；其他宮和大人一樣', () => {
-  const CHANGED = ['兄弟', '子女', '財帛', '僕役', '官祿', '父母'];
+test('宮管的事、宮位說明看長輩：子女、財帛、官祿、父母換講法，不寫上司、部屬、桃花、證照、學業、賺錢、挑對象；其他宮和大人一樣', () => {
+  // 夫妻宮的說明第二十三輪起也換（不講「喜歡什麼樣的人」，見 love-old.test.js）
+  const CHANGED = ['兄弟', '夫妻', '子女', '財帛', '僕役', '官祿', '父母'];
   for (const p of Object.keys(PALACE_DOMAIN)) {
     const d = palaceDomain(p, 'old');
     const t = palaceText(p, 'old');
     assert.doesNotMatch(d, WORK, `${p}：${d}`);
-    assert.doesNotMatch(t, /上司|部屬|下屬|同事|合作夥伴|桃花|證照|學業|學生|賺錢|事業/, `${p}：${t}`);
+    assert.doesNotMatch(t, /上司|部屬|下屬|同事|合作夥伴|桃花|證照|學業|學生|賺錢|事業|喜歡什麼樣的人/, `${p}：${t}`);
     assert.deepEqual(voiceProblems(t), [], t);
     if (CHANGED.includes(p)) assert.notEqual(t, PALACE_TEXT[p], `${p} 宮位說明要換`);
     else assert.equal(t, PALACE_TEXT[p], `${p} 宮位說明照大人`);

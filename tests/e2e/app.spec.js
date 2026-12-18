@@ -2842,6 +2842,86 @@ test('第二十二輪（2026/12/18）：特質名稱照年紀講——孩子不�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第二十三輪（2026/12/18）：長輩的感情照長輩講——阿公的人生專題感情、綜合解讀感情區、紫微夫妻宮不寫想認識人、談婚嫁、挑對象的話；判斷照算、大人照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：阿公（1948/6/6 14:00 男，78 歲）、自己（王小明，36 歲）。改以前阿公的人生專題感情寫「配偶星是阿公的忌神…選對人比早結婚重要」
+  // 「配偶宮…是忌神，相處要多磨合，找個性互補的人」「天機：…需要聊得來的對象」「想認識人、告白、談婚嫁排在這幾年」，
+  // 叮嚀「別等人來找：單身的多出去走走，有伴的把下一步談定。」；綜合解讀感情區、紫微夫妻宮的放大說明也是「需要聊得來的對象」，
+  // 夫妻宮的宮位說明寫「感情與婚姻，也看阿公喜歡什麼樣的人。」
+  const GONG = { id: 'p-99999999999999ee', name: '阿公', gender: '男', relation: 'elder', createdAt: at, raw: raw(1948, 6, 6, '14:00') };
+  await seed(page, [ME, GONG]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  const BAD = /想認識人|告白|談婚嫁|選對人比早結婚|找個性互補|聊得來的對象|單身的|下一步談定|定下來|喜歡什麼樣的人/;
+  // 12 宮地圖在「看推算過程」裡面：打開兩輪，第一輪打開時地圖還沒畫出來
+  const openAll = async () => {
+    for (let i = 0; i < 2; i += 1) {
+      await page.evaluate(() => document.querySelectorAll('#view-destiny details').forEach((d) => { d.open = true; }));
+      await settled(page, 'destiny');
+    }
+  };
+  const map = dv.locator('.pal-map');
+  const detail = dv.locator('.palace-detail');
+  const m = page.locator('#topic-master');
+  const openFull = async () => {
+    const full = m.locator('details.master-full');
+    if (!(await full.evaluate((d) => d.open))) await full.locator(':scope > summary').click();
+    await expect(full).toHaveAttribute('open', '');
+  };
+  const pts = m.locator('ol.points > li');
+
+  // 紫微工具：夫妻宮（沒有主星，借對宮的天機、太陰）的放大說明
+  await who.selectOption(GONG.id);
+  await tab(page, 'destiny');
+  await tool.selectOption('ziwei');
+  await openAll();
+  await map.getByRole('button', { name: /^夫妻：/ }).click();
+  await expect(detail).toContainText('感情與婚姻，也看阿公和另一半怎麼相處。');
+  await expect(detail).toContainText('感情裡愛分析，變化多，兩個人要常聊天、多溝通。');
+  await expect(detail).not.toContainText(BAD);
+
+  // 綜合解讀感情區：紫微那一行同一句，四化講長輩宮管的事
+  await tool.selectOption('reading');
+  await expect(dv.getByRole('heading', { name: '阿公的老師解盤' })).toBeVisible();
+  await openFold(page, 'reading');
+  const love = dv.locator('#reading-systems details.area', { has: page.locator(':scope > summary', { hasText: '感情' }) });
+  await expect(love).toContainText('夫妻（無主星，借對宮）有天機（化忌）、太陰（化權）：感情裡愛分析，變化多，兩個人要常聊天、多溝通。浪漫重情調，需要細心呵護。');
+  await expect(love).toContainText('化忌在官祿：手上的工作與活動容易牽掛、執著或卡關');
+  await expect(love).not.toContainText(BAD);
+
+  // 人生專題感情：配偶星、配偶宮是忌神的講法、夫妻宮的星、好年份怎麼做、叮嚀
+  await tool.selectOption('topics');
+  await dv.getByRole('combobox', { name: '選擇專題' }).selectOption('love');
+  await expect(m.locator('.master-verdict')).toContainText('阿公是「照顧付出型」：很會照顧人，也別忘了讓自己被照顧。');
+  await openFull();
+  await expect(pts.filter({ hasText: '緣分自然，感情能順順發展' })).toContainText('感情容易帶來壓力，相處多互相體諒；配偶宮（日支戌，代表婚姻生活的位置）是忌神，相處要多磨合，多體諒對方的個性。');
+  await expect(pts.filter({ hasText: '感情要多經營、多溝通' })).toContainText('主星是天機、太陰：感情裡愛分析，變化多，兩個人要常聊天、多溝通。');
+  await expect(pts.filter({ hasText: '感情運旺：' })).toContainText('和另一半出遊、一起完成想做的事，排在這幾年；一個人的，多參加聚會、認識新朋友。');
+  await expect(m.locator('.master-close')).toContainText('別等人來找：有伴的多一起出門走走，一個人的多和老朋友聚聚。');
+  await expect(m).not.toContainText(BAD);
+
+  // 自己（36 歲）：大人照舊（人生專題的好年份、紫微夫妻宮太陽）
+  await who.selectOption(ME.id);
+  await expect(m.locator('.master-verdict')).toContainText('「主動熱烈型」');
+  await openFull();
+  await expect(pts.filter({ hasText: '感情運旺：' })).toContainText('想認識人、告白、談婚嫁排在這幾年。');
+  await tool.selectOption('ziwei');
+  await openAll();
+  await map.getByRole('button', { name: /^夫妻：/ }).click();
+  await expect(detail).toContainText('感情與婚姻，也看你喜歡什麼樣的人。');
+  await expect(detail).toContainText('對伴侶付出多，男生通常照顧家，女生容易遇到強勢的另一半。');
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test.describe('我需要的人：名單比對跑完前標忙碌中、出錯時說清楚（2026-12-18 wide-people-1440）', () => {
   // service worker 會先接手請求，page.route 就攔不到；這組測試關掉 service worker
   test.use({ serviceWorkers: 'block' });

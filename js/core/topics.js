@@ -15,9 +15,9 @@ import { roleOf, WX_BOOST, tooMuchOf } from './master-texts.js';
 import { ROLE_PEOPLE, ROLE_BRIEF, CROWDED_PEOPLE, say, starOf } from './people-texts.js';
 import { sanFang } from './ziwei-pattern.js';
 import { SHENGXIAO, ZHI } from './calendar.js';
-import { ZIWEI_STARS, SIGN_DETAIL, TAGS, SHISHEN_GROUPS } from './reading-texts.js';
+import { SIGN_DETAIL, TAGS, SHISHEN_GROUPS, tagLove, zwStar } from './reading-texts.js';
 import { SIGNS } from './zodiac.js';
-import { MONEY_TYPE, CHANNELS, KEEP_TIPS, ELEMENT_CARE, TOPIC_LIST, HELPER_LIFE, YOUNG_TOPIC } from './topics-texts.js';
+import { MONEY_TYPE, CHANNELS, KEEP_TIPS, ELEMENT_CARE, TOPIC_LIST, HELPER_LIFE, YOUNG_TOPIC, OLD_TOPIC } from './topics-texts.js';
 import { yearWarnings, toneSumOf } from './warnings.js';
 import { warningsFor } from './warning-focus.js';
 import { yearAge, ADULT, lifeAt } from './age.js';
@@ -502,6 +502,10 @@ function loveTopic(C) {
   const W = who(C.name);
   // 孩子：年份從 18 歲起（grownCtx），怎麼做加「長大後」，叮嚀講現在怎麼交朋友
   const Y = C.grown ? YOUNG_TOPIC.love : null;
+  // 長輩：感情就是現在，不講認識人、告白、談婚嫁、單身的（OLD_TOPIC.love，判斷照算）
+  const O = isOld(C) ? OLD_TOPIC.love : null;
+  const life = O ? 'old' : 'work';
+  const styleOf = (tag) => ({ ...LOVE_STYLE[tag], ...(O && O.style[tag]) });
   const sig = C.reading ? C.reading.signals : null;
   const points = [];
   // 愛的方式：金星、夫妻宮主星、個性的共同點，一起投票
@@ -515,7 +519,8 @@ function loveTopic(C) {
   const venusWhy = venus !== null && venus !== undefined ? `金星（代表愛情和品味的行星）在${SIGNS[venus].name}：${SIGN_DETAIL[venus].love}。` : '';
   // inVerdict：斷語講了是哪一型，這一點不再進三行結論
   if (style) {
-    points.push({ inVerdict: true, tone: 'info', claim: `${W}是「${LOVE_STYLE[style.tag].label}」：${TAGS[style.tag].love.split('，')[0]}`, because: `${venusWhy}${style.systems.join('、')}同斷：${W}${TAGS[style.tag].love}。`, so: LOVE_STYLE[style.tag].fix });
+    const love = tagLove(style.tag, life);
+    points.push({ inVerdict: true, tone: 'info', claim: `${W}是「${styleOf(style.tag).label}」：${love.split('，')[0]}`, because: `${venusWhy}${style.systems.join('、')}同斷：${W}${love}。`, so: styleOf(style.tag).fix });
   } else if (venusWhy) {
     points.push({ inVerdict: true, tone: 'info', claim: '愛的方式沒有一致的斷法', because: `${venusWhy}八字、紫微沒有斷到同一種愛的方式，這點不下斷語。`, so: '想知道兩個人合不合，用「占卜 → 配對」把對方一起排進來看。' });
   }
@@ -536,17 +541,17 @@ function loveTopic(C) {
     const peach = C.ss.find((x) => x.name === '桃花');
     const extra = [
       st === '喜' && `配偶星又是${W}的喜用（對${W}有幫助的五行），另一半是${W}的助力`,
-      st === '忌' && `配偶星是${W}的忌神（對${W}不利的五行），感情容易帶來壓力，選對人比早結婚重要`,
+      st === '忌' && `配偶星是${W}的忌神（對${W}不利的五行），${O ? O.starBad : '感情容易帶來壓力，選對人比早結婚重要'}`,
       dt === '喜' && `配偶宮（日支${day.zhi}，代表婚姻生活的位置）是喜用，另一半能幫${W}`,
-      dt === '忌' && `配偶宮（日支${day.zhi}，代表婚姻生活的位置）是忌神，相處要多磨合，找個性互補的人`,
+      dt === '忌' && `配偶宮（日支${day.zhi}，代表婚姻生活的位置）是忌神，${O ? O.dayBad : '相處要多磨合，找個性互補的人'}`,
       clashed.length && `日支被${clashed.map((p) => p.label).join('、')}沖（位置正對面互相衝撞），感情、婚姻變動多`,
       peach && `命帶桃花（${peach.at.join('、')}，主人緣和吸引力）`,
     ].filter(Boolean);
     points.push({
       tone: amount === 'mid' ? 'good' : 'info',
-      claim: AMOUNT_CLAIM[amount],
+      claim: (O && O.amountClaim[amount]) || AMOUNT_CLAIM[amount],
       because: end(`${C.gender === '女' ? '女命以官殺為夫星' : '男命以財星為妻星'}（配偶星，代表伴侶的字），${W}命中有 ${n} 個${extra.length ? `；${extra.join('；')}` : ''}`),
-      so: `${Y ? Y.amountSo[amount] : AMOUNT_SO[amount]}${clashed.length ? '晚一點定下來、多溝通，變動就少。' : ''}`,
+      so: `${Y ? Y.amountSo[amount] : O ? O.amountSo[amount] : AMOUNT_SO[amount]}${clashed.length ? (O ? O.clashSo : '晚一點定下來、多溝通，變動就少。') : ''}`,
     });
   }
   // 紫微夫妻宮
@@ -556,7 +561,7 @@ function loveTopic(C) {
     const sf = sanFang(C.ziwei, wife);
     wifeTone = sf.tone;
     const stars = wife.major.length ? wife.major : (C.ziwei.palaces.find((q) => q.index === (wife.index + 6) % 12) || { major: [] }).major;
-    const text = stars.map((s) => (ZIWEI_STARS[s.name] ? ZIWEI_STARS[s.name].love : '')).filter(Boolean).join('');
+    const text = stars.map((s) => zwStar(s.name, 'love', life)).filter(Boolean).join('');
     const all = [...wife.major, ...wife.minor];
     const lu = all.some((s) => s.mutagen === '化祿');
     const ji = all.some((s) => s.mutagen === '化忌');
@@ -572,7 +577,7 @@ function loveTopic(C) {
         `連同三方四正（相關的三個宮）一起看，${sf.tone === 'good' ? '吉星多' : sf.tone === 'bad' ? '煞星多' : '吉煞平均'}`,
         lu && '夫妻宮有化祿（好運、順利的記號），感情帶福氣',
         ji && '夫妻宮有化忌（卡關、放不下的記號），容易牽掛、計較',
-        xi && '命宮或夫妻宮見紅鸞、天喜（喜事、桃花的星），主有好消息',
+        xi && `命宮或夫妻宮見紅鸞、天喜（${O ? O.xi : '喜事、桃花的星'}），主有好消息`,
       ].filter(Boolean).join('；')),
       so: Y ? Y.wifeSo[ji ? 'ji' : bad ? 'bad' : 'ok'] : ji ? '把期待說出口，不要等對方猜；吵架不過夜。' : bad ? '固定安排兩人的時間，小摩擦當下講開。' : '照現在的方式經營，重要的決定一起商量。',
     });
@@ -581,24 +586,24 @@ function loveTopic(C) {
   const fateAgree = amount && wifeTone ? ((amount === 'low' && wifeTone === 'bad') ? 'late' : (amount !== 'low' && wifeTone === 'good') ? 'good' : null) : null;
   const yp = loveYears(C);
   points.push(...yearPoints(C, yp, {
-    good: { label: '感情運旺', so: '想認識人、告白、談婚嫁排在這幾年。' },
+    good: { label: '感情運旺', so: O ? O.good : '想認識人、告白、談婚嫁排在這幾年。' },
     care: { label: '感情要多溝通', so: '這幾年吵架不過夜，大決定多談幾次。' },
     none: { claim: Y ? Y.none : '未來 10 年感情平穩，沒有大起大落', because: `這十年的流年沒有逢${C.gender ? '配偶星、' : ''}紅鸞天喜，也沒有沖合日支（婚姻的位置），紫微四化沒有集中進夫妻宮。`, so: '照自己的步調，重要的事多溝通。' },
   }));
   // 使用者問「哪一年會結婚，沒有就要等到哪一年」：10 年內沒有感情運旺的年份，往後找到 30 年
   const next = yp.good.length ? null : nextLoveYear(C);
-  if (next) points.push({ top: true, tone: 'info', claim: `下一個感情運旺的年份：${ya(C, next.year)}`, because: end(yearsWhy(C, [next])), so: '這之前照自己的步調經營；到那一年主動一點，想認識人、談婚嫁就排在那時。' });
-  const label = style ? LOVE_STYLE[style.tag].label : '說法分散';
+  if (next) points.push({ top: true, tone: 'info', claim: `下一個感情運旺的年份：${ya(C, next.year)}`, because: end(yearsWhy(C, [next])), so: O ? O.next : '這之前照自己的步調經營；到那一年主動一點，想認識人、談婚嫁就排在那時。' });
+  const label = style ? styleOf(style.tag).label : '說法分散';
   const fateShort = fateAgree === 'good' ? '；緣分不錯（八字、紫微同斷）' : fateAgree === 'late' ? '；感情要主動經營（八字、紫微同斷）' : '';
   return {
     id: 'love', badge: label, lead: leadOf(C, 'love'), grown: C.grown || null,
     // 斷語講是哪一型（連同要提醒的那一面）和緣分的總評；感情運旺的年份（10 年內沒有就是下一個）是三行結論的細節，
     // 斷語不再講（2026-12-15）。是哪一型那一點不進三行結論，它的提醒就寫在斷語裡，不打開完整解讀也看得到
-    verdict: style ? `${W}是「${label}」：${TAGS[style.tag].love}${fateShort}。` : `${W}愛的方式沒有一致的斷法${fateShort}。`,
+    verdict: style ? `${W}是「${label}」：${tagLove(style.tag, life)}${fateShort}。` : `${W}愛的方式沒有一致的斷法${fateShort}。`,
     // 感情運旺的年份（10 年內沒有就是下一個）已經寫在三行結論，叮嚀只講現在怎麼做；
     // 也不重講三行結論的「怎麼做」（想認識人、主動一點、重要的事多溝通、吵架不過夜都已經在上面）
     // 孩子的年份從 18 歲起，「單身的、有伴的」都還早：叮嚀講現在怎麼學交朋友
-    closing: Y ? Y.closing(W) : whenClosing(C, yp.good.length ? yp.good : [next].filter(Boolean), {
+    closing: Y ? Y.closing(W) : whenClosing(C, yp.good.length ? yp.good : [next].filter(Boolean), O ? { ...O.closing, later: () => O.closing.later } : {
       now: '別等人來找：單身的多出去走走，有伴的把下一步談定。',
       later: () => '感情不用急：先把自己照顧好，生活圈多走動。',
       none: '感情靠經營不靠運氣：有伴的多花時間相處，單身的多認識新朋友。',

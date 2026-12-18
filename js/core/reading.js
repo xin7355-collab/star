@@ -281,8 +281,10 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   add('love', '感情', life === 'young' ? `${AGE.love.lead}${loves}。` : life === 'old' ? `感情裡：「${top.map((t) => t.label).join('」「')}」。${AGE.love.so}` : `在感情裡：${loves}。`, [
     venus !== null && { system: '占星', text: `金星${signName(venus)}（愛的方式）：${SIGN_DETAIL[venus].love}。` },
     desc !== null && { system: '占星', text: `第七宮（伴侶）在${signName(desc)}：容易被「${SIGN_DETAIL[desc].personality}」的人吸引。` },
-    bazi && bazi.ok && { system: '八字', text: spouseLine(bazi, gender) },
-    zw && { system: '紫微', text: starLine(zw, '夫妻', 'love') },
+    // 長輩的配偶星、夫妻宮的星照長輩講（第二十三輪：不寫「來得比較晚」「選擇多」「女生容易遇到強勢的另一半」）；
+    // 孩子的感情是長大以後的事，照大人的原句
+    bazi && bazi.ok && { system: '八字', text: spouseLine(bazi, gender, life) },
+    zw && { system: '紫微', text: starLine(zw, '夫妻', 'love', life === 'old' ? 'old' : 'work') },
     { system: '生命靈數', text: LIFEPATH_DETAIL[lp].love },
     blood && { system: '血型', text: blood.love },
   ]);
@@ -467,13 +469,19 @@ function spouseStars(bazi, gender) {
   return n;
 }
 
-function spouseLine(bazi, gender) {
+// 配偶星多寡的講法：長輩的感情就是現在，不講「來得比較晚」「選擇多」（多寡照算，只換講法）
+const SPOUSE_AMOUNT = {
+  work: { low: '不明顯，感情通常來得比較晚或要主動經營', high: '很多，異性緣好、選擇多，也要小心感情複雜' },
+  old: { low: '不明顯，感情要主動經營', high: '很多，異性緣好，來往要有分寸' },
+};
+function spouseLine(bazi, gender, life = 'work') {
   const label = gender === '女' ? '官殺（女命看夫星）' : '財星（男命看妻星）';
   const n = spouseStars(bazi, gender);
   const dayZhi = bazi.pillars[2].zhi;
   // 沒有性別時只看了財星：以前寫「財星與官星一起看」，實際上沒有算官星
   const base = !gender ? '（沒有性別資料，先用財星看）' : '';
-  const amount = n === 0 ? '不明顯，感情通常來得比較晚或要主動經營' : n >= 3 ? '很多，異性緣好、選擇多，也要小心感情複雜' : '適中，感情能自然發展';
+  const say = SPOUSE_AMOUNT[life] || SPOUSE_AMOUNT.work;
+  const amount = n === 0 ? say.low : n >= 3 ? say.high : '適中，感情能自然發展';
   return `${label}${base}在命盤裡${amount}。日支（配偶宮）是「${dayZhi}」，代表你心裡伴侶的位置。`;
 }
 

@@ -285,7 +285,8 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   // 真正的原因要到依據裡才看得到。現在斷語只講結論，原因寫在每一點底下，依據只放細節。
   const yearLabel = year ? yearAge(year, birthYear, ' 年') : '今年';
   const yearWord = YEAR_VERDICT[overall];
-  const jobs = (careerTop.length ? careerTop : lead).map((e) => TRAIT_TEXT[e.tag].job);
+  // 長輩的魅力特質不寫「靠個人魅力的事」（第二十三輪，OLD_SYN.trait 的 job）
+  const jobs = (careerTop.length ? careerTop : lead).map((e) => traitOf(e.tag).job);
   // 孩子的工作是將來的事（以前看六歲小孩寫「宜做跟人打交道的工作」）；長輩講平常做的事（判斷同一組）
   const fit = old ? `平常宜多做${jobs.join('，或')}的事` : `${kid ? '將來' : ''}宜做${jobs.join('，或')}的工作`;
   let head;

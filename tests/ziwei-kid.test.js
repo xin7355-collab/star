@@ -41,8 +41,8 @@ const kidOk = (m, label) => {
 };
 
 test('宮管的事、宮位說明：孩子版不寫大人的事（感情講明是長大以後）；上班年紀照原本的說法（長輩見 ziwei-old.test.js）', () => {
-  // 第十九輪長輩的兄弟、子女、財帛、交友、官祿、父母也換了講法，其他宮長輩照原本的說法
-  const OLD_CHANGED = ['兄弟', '子女', '財帛', '僕役', '官祿', '父母'];
+  // 第十九輪長輩的兄弟、子女、財帛、交友、官祿、父母也換了講法，第二十三輪加夫妻；其他宮長輩照原本的說法
+  const OLD_CHANGED = ['兄弟', '夫妻', '子女', '財帛', '僕役', '官祿', '父母'];
   for (const p of Object.keys(PALACE_DOMAIN)) {
     assert.equal(palaceText(p), PALACE_TEXT[p], `${p} 預設`);
     assert.equal(palaceText(p, 'work'), PALACE_TEXT[p], `${p} 上班年紀`);
