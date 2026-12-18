@@ -10,7 +10,7 @@
 
 import { branchRelations, ganRelation, taiSui, liunian, yearGanZhi, avoidReason } from './bazi.js';
 import { SHENGXIAO, ZHI } from './calendar.js';
-import { STAR_KEYWORDS } from './reading-texts.js';
+import { starKeywords } from './reading-texts.js';
 import { ageAt, ADULT, YOUNG_LIUNIAN } from './age.js';
 
 const WX = ['木', '火', '土', '金', '水'];
@@ -255,9 +255,10 @@ const MUTAGEN_NOTE = {
 
 /**
  * 從「我」的命盤看這位家人：六親星、宮位（含今年流年有沒有沖到）、紫微對應宮。
- * @param me memberOf(我)；relation、gender 是這位家人的；ziwei 是我的紫微盤（可為 null）
+ * @param me memberOf(我)；relation、gender 是這位家人的；ziwei 是我的紫微盤（可為 null）；
+ *   young：這位家人未滿 18 歲（memberOf 的 young），紫微那一行星的白話用孩子的講法
  */
-export function seenFromMe(me, relation, gender, { myGender = me.gender, ziwei = null, year }) {
+export function seenFromMe(me, relation, gender, { myGender = me.gender, ziwei = null, year, young = false }) {
   const role = roleOf(relation, gender, myGender);
   if (!role) return null;
   const lines = [];
@@ -300,7 +301,8 @@ export function seenFromMe(me, relation, gender, { myGender = me.gender, ziwei =
     if (pal) {
       const borrowed = !pal.major.length;
       const majors = borrowed ? (ziwei.palaces.find((x) => x.index === (pal.index + 6) % 12) || { major: [] }).major : pal.major;
-      const traits = majors.map((s) => STAR_KEYWORDS[s.name]).filter(Boolean);
+      // 星的白話照這位家人的年紀講（第二十四輪：以前看六歲的小寶、十五歲的小安（虛構），子女宮貪狼都寫「慾望強」）
+      const traits = majors.map((s) => starKeywords(s.name, young ? 'young' : 'work')).filter(Boolean);
       if (majors.length) {
         const fallen = majors.some((s) => s.brightness === '陷');
         lines.push({ tone: 'info', text: `紫微${role.zw}宮${borrowed ? '（無主星，借對宮）' : ''}是${majors.map((s) => `${s.name}${s.brightness ? `（${s.brightness}）` : ''}`).join('、')}：你眼中的${role.who}${traits.join('，')}。${fallen ? '有星曜落陷：這些特質比較容易變成缺點，多一點包容。' : ''}` });

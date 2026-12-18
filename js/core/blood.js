@@ -56,6 +56,19 @@ export const BLOOD = {
   },
 };
 
+// 照年紀換講法（第二十四輪）：只換句子，特質不變。
+// 孩子：O 型的建議以前寫「學會授權」，是帶人做事的講法，換成在學校分組做得到的「分工」；
+// 長輩：感情不假設有沒有伴、不講追求，O 型以前寫「會主動追」（160 位虛構長輩裡 43 位是 O 型）
+const BLOOD_LIFE = {
+  young: { O: { advice: '學會分工和傾聽，會讓你走得更遠。' } },
+  old: { O: { love: '熱情、保護慾強，對在乎的人會主動付出；也要留空間讓對方表達意見。' } },
+};
+/** 某個血型的解讀，照年紀換講法（life：young／work／old）；不是 A、B、O、AB 就回傳 null */
+export function bloodFor(type, life = 'work') {
+  if (!isBloodType(type)) return null;
+  return { ...BLOOD[type], ...BLOOD_LIFE[life]?.[type] };
+}
+
 // 兩種血型的相處（順序不影響結果）
 const PAIR_TEXT = {
   'A-A': '默契好、價值觀接近，但兩個人都習慣悶著不說；約好「有事當天講開」。',

@@ -15,7 +15,7 @@ import { roleOf, WX_BOOST, tooMuchOf } from './master-texts.js';
 import { ROLE_PEOPLE, ROLE_BRIEF, CROWDED_PEOPLE, say, starOf } from './people-texts.js';
 import { sanFang } from './ziwei-pattern.js';
 import { SHENGXIAO, ZHI } from './calendar.js';
-import { SIGN_DETAIL, TAGS, SHISHEN_GROUPS, tagLove, zwStar } from './reading-texts.js';
+import { SIGN_DETAIL, TAGS, SHISHEN_GROUPS, tagLove, zwStar, signLove } from './reading-texts.js';
 import { SIGNS } from './zodiac.js';
 import { MONEY_TYPE, CHANNELS, KEEP_TIPS, ELEMENT_CARE, TOPIC_LIST, HELPER_LIFE, YOUNG_TOPIC, OLD_TOPIC } from './topics-texts.js';
 import { yearWarnings, toneSumOf } from './warnings.js';
@@ -516,7 +516,8 @@ function loveTopic(C) {
   const style = [...votes].map(([tag, s]) => ({ tag, n: s.size, systems: [...s] })).filter((x) => LOVE_STYLE[x.tag]).sort((a, b) => b.n - a.n)[0] || null;
   // 沒有出生時間時，金星當天沒換星座才算得準（同 reading.js bodySign）
   const venus = !C.natal ? null : C.natal.mode === 'timed' ? C.natal.positions.Venus.sign : (C.natal.ranges?.Venus?.signs?.length === 1 ? C.natal.ranges.Venus.signs[0] : null);
-  const venusWhy = venus !== null && venus !== undefined ? `金星（代表愛情和品味的行星）在${SIGNS[venus].name}：${SIGN_DETAIL[venus].love}。` : '';
+  // 長輩的金星不寫「追求時很主動」「需要聊得來的伴侶」（signLove，第二十四輪）
+  const venusWhy = venus !== null && venus !== undefined ? `金星（代表愛情和品味的行星）在${SIGNS[venus].name}：${signLove(venus, life)}。` : '';
   // inVerdict：斷語講了是哪一型，這一點不再進三行結論
   if (style) {
     const love = tagLove(style.tag, life);

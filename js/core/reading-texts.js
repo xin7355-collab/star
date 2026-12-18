@@ -64,6 +64,16 @@ export const SIGN_DETAIL = [
   { tags: ['independent', 'creative'], personality: '有獨特想法、重視自由與理想', career: '適合科技、創新、公益與團隊合作的工作', field: '科技、創新、公益、團隊合作', love: '先當朋友再當情人，需要彼此保有空間', body: '小腿、腳踝、血液循環' },
   { tags: ['sensitive', 'caring'], personality: '溫柔有同理心、想像力豐富', career: '適合藝術、療癒、宗教與助人的工作', field: '藝術、療癒、宗教、助人', love: '浪漫、願意為愛付出，要小心付出過頭', body: '腳部、免疫與睡眠' },
 ];
+// 長輩的金星（愛的方式）不寫追求、找伴侶（第二十四輪：以前看 160 位虛構長輩，金星牡羊寫「追求時很主動」、雙子「需要聊得來的伴侶」、
+// 獅子「對伴侶很大方」、水瓶「先當朋友再當情人」，共 67 位）；特質不變，不假設有沒有伴。孩子的感情是長大以後的事，照原句
+const SIGN_LOVE_OLD = {
+  0: '喜歡直接、熱烈的感情，對在乎的人很主動',
+  2: '重視心靈交流，聊得來比什麼都重要',
+  4: '感情熱烈、需要被欣賞，對在乎的人很大方',
+  10: '重視像朋友一樣的相處，需要彼此保有空間',
+};
+/** 星座的愛的方式（金星），照年紀換講法（life：young／work／old） */
+export const signLove = (sign, life = 'work') => (life === 'old' && SIGN_LOVE_OLD[sign]) || SIGN_DETAIL[sign].love;
 
 // 月亮星座（內在情緒、需要什麼才安心）：以前只按火土風水分四句，同一元素的三個星座讀起來一樣
 export const MOON_SIGN_TEXT = [
@@ -277,6 +287,13 @@ export const LIFEPATH_DETAIL = {
   8: { tags: ['wealth', 'lead'], career: '適合經營、管理、財務，目標導向。', love: '重視實際與承諾，感情裡別只談條件。' },
   9: { tags: ['caring', 'learning'], career: '適合公益、教育、藝術與需要理想的工作。', love: '大愛、包容，要記得愛自己。' },
 };
+// 長輩（六十歲以上）的感情不假設有沒有伴、不講找對象（第二十四輪：以前看 160 位虛構長輩，主命數 3 的 21 位寫「需要能一起玩的伴侶」）；
+// 特質不變（浪漫有趣、愛玩）。孩子的感情是長大以後的事，照原句
+const LIFEPATH_LOVE_OLD = { 3: '浪漫有趣，喜歡生活裡有人一起玩、一起找樂子。' };
+/** 生命靈數的事業與感情，照年紀換講法（life：young／work／old；只有長輩的感情有換的句子） */
+export const lifepathDetail = (life = 'work') => (life === 'old'
+  ? Object.fromEntries(Object.entries(LIFEPATH_DETAIL).map(([n, d]) => [n, LIFEPATH_LOVE_OLD[n] ? { ...d, love: LIFEPATH_LOVE_OLD[n] } : d]))
+  : LIFEPATH_DETAIL);
 
 // ── 五行與健康（傳統對應，不能取代醫療）
 export const WUXING_HEALTH = {

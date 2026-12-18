@@ -3,11 +3,13 @@
 
 import { h, fill } from '../ui/dom.js';
 import { cardHead } from '../ui/icons.js';
-import { BLOOD, BLOOD_TYPES, bloodMatch } from '../core/blood.js';
+import { BLOOD_TYPES, bloodFor, bloodMatch } from '../core/blood.js';
 
 const chips = (list) => h('div', { class: 'chips' }, list.map((t) => h('span', { class: 'chip', text: t })));
 
-export function drawBlood(p, { ctx, actions }) {
+// life：今年的年紀（young／work／old，destiny.js 用 lifeAt 算）。孩子的工作是將來的事、感情是長大以後的事（和生命靈數工具同一套標法），
+// 句子照年紀換（bloodFor：孩子的建議不寫「授權」，長輩的感情不寫「會主動追」）
+export function drawBlood(p, { ctx, actions, life = 'work' }) {
   let type = p.bloodType || '';
   const box = h('div', { 'aria-live': 'polite' });
   const sel = h('select', { 'aria-label': '血型', onchange: (e) => { type = e.target.value; paint(); } }, h('option', { value: '', text: '選擇血型' }), BLOOD_TYPES.map((t) => h('option', { value: t, text: `${t} 型` })));
@@ -18,15 +20,15 @@ export function drawBlood(p, { ctx, actions }) {
       fill(box, h('p', { class: 'muted', text: '選一個血型看看。在「我的」→ 編輯 →「進階」填了血型，綜合解讀、工作方向、解惑與配對也會一起參考。' }));
       return;
     }
-    const b = BLOOD[type];
+    const b = bloodFor(type, life);
     const others = ctx.getPeople().filter((x) => x.id !== p.id && x.bloodType);
     fill(
       box,
       h('ul', { class: 'reasons' }, h('li', { class: 'tone-info', text: `個性：${b.personality}` }), h('li', { class: 'tone-good', text: `優點：${b.strengths}` }), h('li', { class: 'tone-bad', text: `要注意：${b.watch}` })),
-      h('h3', { text: '工作' }),
+      h('h3', { text: life === 'young' ? '將來的工作' : '工作' }),
       h('p', { text: b.work }),
       chips(b.jobs),
-      h('h3', { text: '感情' }),
+      h('h3', { text: life === 'young' ? '長大後的感情' : '感情' }),
       h('p', { text: b.love }),
       h('h3', { text: '遇到困境時' }),
       h('p', { text: b.stress }),

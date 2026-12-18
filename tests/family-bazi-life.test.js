@@ -12,7 +12,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBazi, yongShen, ganzhiTone, liunian } from '../js/core/bazi.js';
 import { personalDirections } from '../js/core/fengshui.js';
-import { memberOf, pairOf, familyOverview } from '../js/core/family.js';
+import { memberOf, pairOf, familyOverview, seenFromMe } from '../js/core/family.js';
+import { buildZiwei } from '../js/core/ziwei.js';
 import { baziMaster, yunClosing } from '../js/core/master-texts.js';
 import { dominantShishen } from '../js/core/reading.js';
 import { DAYMASTER } from '../js/core/reading-texts.js';
@@ -318,4 +319,23 @@ test('八字叮嚀：還沒起運的孩子，第一步大運在將來，不講�
   assert.equal(yunClosing([{ startYear: 2024, endYear: 2033, w: 'good' }], 2026, 1962, 'old'), '2026–2033（64–71 歲）這 8 年走順運：身體顧好，好運才用得上。');
   // 上班年紀照原本的說法
   assert.equal(yunClosing([{ startYear: 2024, endYear: 2033, w: 'good' }], 2026, 1990), '2026–2033（36–43 歲）這 8 年走順運：想做的大事趁現在做，拼一下就有成果。');
+});
+
+// 第二十四輪：「從你的命盤看子女」的紫微那一行，星的白話照這位家人的年紀講。
+// 2026-12-18 重現：你（1990/8/15 06:20 男）的子女宮是武曲、貪狼，看六歲的小寶、十五歲的小安都寫「多才多藝、交際廣、慾望強」
+test('從你的命盤看子女：紫微子女宮的星照這位家人的年紀講（小寶 6 歲、小安 15 歲不寫「慾望強」）；大人照原句，其他行一字不差', () => {
+  const zw = buildZiwei(at({ y: 1990, m: 8, d: 15 }, { h: 6, mi: 20 }), { gender: '男', at: TODAY });
+  const seen = (o, young) => seenFromMe(M.你, 'child', o.gender, { myGender: '男', ziwei: zw, year: YEAR, young }).lines.map((l) => l.text);
+  const zwLine = (lines) => lines.find((t) => t.startsWith('紫微子女宮'));
+  for (const n of ['小寶', '小安']) {
+    assert.equal(M[n].young, true, n);
+    const kid = seen(M[n], M[n].young);
+    const adult = seen(M[n], false);
+    assert.equal(zwLine(kid), '紫微子女宮是武曲（廟）、貪狼（廟）：你眼中的子女務實、直接、重承諾，多才多藝、交際廣、想要的東西多。');
+    assert.equal(zwLine(adult), '紫微子女宮是武曲（廟）、貪狼（廟）：你眼中的子女務實、直接、重承諾，多才多藝、交際廣、慾望強。');
+    // 只換星的白話：子女星、時柱、四化那幾行和大人版一樣
+    assert.deepEqual(kid.filter((t) => t !== zwLine(kid)), adult.filter((t) => t !== zwLine(adult)), n);
+  }
+  // 沒給 young（以前的呼叫方式、大人）照原句
+  assert.match(zwLine(seenFromMe(M.你, 'child', '女', { myGender: '男', ziwei: zw, year: YEAR }).lines.map((l) => l.text)), /慾望強/);
 });

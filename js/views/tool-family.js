@@ -132,7 +132,7 @@ export async function drawFamily(p, input, opts, { ctx, actions }) {
     h('ol', { class: 'plan' }, o.pair.tips.map((t) => h('li', { text: t }))),
     (() => {
       if (!p.self || !o.relation) return null;
-      const seen = FM.seenFromMe(center, o.relation, o.gender, { myGender: p.gender, ziwei: myZiwei, year });
+      const seen = FM.seenFromMe(center, o.relation, o.gender, { myGender: p.gender, ziwei: myZiwei, year, young: o.young });
       if (!seen || !seen.lines.length) return null;
       return [h('h3', { text: `從你的命盤看${seen.who}` }), h('ul', { class: 'reasons' }, seen.lines.map((n) => h('li', { class: TONE_LI[n.tone], text: n.text })))];
     })(),

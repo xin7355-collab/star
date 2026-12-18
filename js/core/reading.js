@@ -15,7 +15,7 @@ import { MEANINGS } from './numerology.js';
 import { SHISHEN_TEXT, liunian, WUXING, yongShen, ganzhiTone, liChunYear, wuxingExtremes } from './bazi.js';
 import { natalWealth, ziweiWealth } from './windfall.js';
 import { geju } from './geju.js';
-import { BLOOD } from './blood.js';
+import { bloodFor } from './blood.js';
 import { mayaKin, yearKin, kinInfo, dayRelation } from './maya-kin.js';
 import { sanFang } from './ziwei-pattern.js';
 import { GEJU_TAGS, PALACE_THEME, PILLAR_THEME, SHISHEN_YEAR, PERSONAL_YEAR_SIGNAL, YOUNG_SYN, OLD_SYN } from './synthesis-texts.js';
@@ -24,7 +24,7 @@ import { roleOf } from './master-texts.js';
 import { ROLE_PEOPLE, CROWDED_PEOPLE, say } from './people-texts.js';
 import { lifeAt, liunianWords, NATAL_WEALTH_OLD } from './age.js';
 import { shishenTextOf } from './lifeline-texts.js';
-import { CHENGGU_PLAIN, DAYMASTER, LIFEPATH_DETAIL, MAYA_KEYWORD_TEXT, MOON_SIGN_TEXT, SEAL_TAGS, SHISHEN_GROUPS, SIGN_DETAIL, TAGS, tagLabel, WUXING_HEALTH, ZIWEI_STARS, zwStar, starKeywords, onDomain, RISING_TEXT, mutagenIn } from './reading-texts.js';
+import { CHENGGU_PLAIN, DAYMASTER, LIFEPATH_DETAIL, MAYA_KEYWORD_TEXT, MOON_SIGN_TEXT, SEAL_TAGS, SHISHEN_GROUPS, SIGN_DETAIL, TAGS, tagLabel, WUXING_HEALTH, ZIWEI_STARS, zwStar, starKeywords, onDomain, RISING_TEXT, mutagenIn, signLove, lifepathDetail } from './reading-texts.js';
 
 const signName = (i) => SIGNS[i].name;
 const swapWords = (text, pairs) => pairs.reduce((t, [from, to]) => t.split(from).join(to), text);
@@ -203,7 +203,8 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   }
   vote('生命靈數', LIFEPATH_DETAIL[lp].tags, `生命靈數 ${lp}`);
   if (kin) vote('瑪雅', SEAL_TAGS[kin.seal.n], `瑪雅：銀河印記${kin.title}`);
-  const blood = BLOOD[bloodType] || null;
+  // 血型的句子照年紀講（bloodFor：長輩的感情不寫「會主動追」）
+  const blood = bloodFor(bloodType, life);
   if (blood) vote('血型', blood.tags, `血型 ${bloodType} 型（流行文化）`);
   // 算「幾個系統」而不是「幾句話」：同一個系統的兩句（例如太陽和上升都說有主見）只算一個系統，不能說成好幾個系統一致
   const ranked = Object.entries(votes).map(([tag, sources]) => {
@@ -250,7 +251,9 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
     dom && { system: '八字', text: `${dom.group}較多：${SHISHEN_GROUPS[dom.group].career}` },
     // 這十年的十神照年紀講（和人生時間軸的流年細節同一套）：八十一歲的人不寫「責任、考核與升遷相關的事變多」
     curYun && { system: '八字', text: `目前大運 ${curYun.ganzhi}（${curYun.startYear}–${curYun.endYear}）是「${curYun.shishen}」運：${shishenTextOf(curYun.shishen, life) || SHISHEN_TEXT[curYun.shishen]}` },
-    zw && { system: '紫微', text: starLine(zw, '官祿', 'career') },
+    // 長輩的四化講「手上的工作與活動」（和感情區、紫微工具同一條年紀線）；星的白話是各系統的原話，照列。
+    // 孩子這一區講將來的工作，照大人的原句
+    zw && { system: '紫微', text: starLine(zw, '官祿', 'career', life === 'old' ? 'old' : 'work') },
     { system: '生命靈數', text: LIFEPATH_DETAIL[lp].career },
     kin && { system: '瑪雅', text: `${kin.seal.name}的天賦：${SEAL_TEXT[kin.seal.n].gift}` },
     name && name.ok && { system: '姓名', text: `總格 ${name.grids.總格.value}（${name.grids.總格.title}，${name.grids.總格.gradeText}）看中年以後的成就：${name.grids.總格.text}` },
@@ -279,13 +282,14 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   const loves = top.map((t) => TAGS[t.tag].love).join('；');
   // 孩子：感情是長大以後的事；長輩：不假設有沒有伴、不講挑對象（「專一是功課」「選擇時多看人品」），特質照列（和老師解盤同一套）
   add('love', '感情', life === 'young' ? `${AGE.love.lead}${loves}。` : life === 'old' ? `感情裡：「${top.map((t) => t.label).join('」「')}」。${AGE.love.so}` : `在感情裡：${loves}。`, [
-    venus !== null && { system: '占星', text: `金星${signName(venus)}（愛的方式）：${SIGN_DETAIL[venus].love}。` },
-    desc !== null && { system: '占星', text: `第七宮（伴侶）在${signName(desc)}：容易被「${SIGN_DETAIL[desc].personality}」的人吸引。` },
+    // 長輩的愛的方式不寫追求、找伴侶（signLove、lifepathDetail、bloodFor；第二十四輪），第七宮講合得來的人，不講被誰吸引
+    venus !== null && { system: '占星', text: `金星${signName(venus)}（愛的方式）：${signLove(venus, life)}。` },
+    desc !== null && { system: '占星', text: life === 'old' ? `第七宮（伴侶）在${signName(desc)}：和「${SIGN_DETAIL[desc].personality}」的人最合得來。` : `第七宮（伴侶）在${signName(desc)}：容易被「${SIGN_DETAIL[desc].personality}」的人吸引。` },
     // 長輩的配偶星、夫妻宮的星照長輩講（第二十三輪：不寫「來得比較晚」「選擇多」「女生容易遇到強勢的另一半」）；
     // 孩子的感情是長大以後的事，照大人的原句
     bazi && bazi.ok && { system: '八字', text: spouseLine(bazi, gender, life) },
     zw && { system: '紫微', text: starLine(zw, '夫妻', 'love', life === 'old' ? 'old' : 'work') },
-    { system: '生命靈數', text: LIFEPATH_DETAIL[lp].love },
+    { system: '生命靈數', text: lifepathDetail(life)[lp].love },
     blood && { system: '血型', text: blood.love },
   ]);
 

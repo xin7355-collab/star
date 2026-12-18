@@ -363,7 +363,8 @@ export function mountDestiny(root, ctx) {
       qimen: () => import('./tool-qimen.js').then((m) => m.drawQimen(p, input, opts)),
       family: () => import('./tool-family.js').then((m) => m.drawFamily(p, input, opts, kit)),
       people: () => import('./tool-people.js').then((m) => m.drawPeople(p, input, opts, kit)),
-      blood: () => import('./tool-blood.js').then((m) => m.drawBlood(p, kit)),
+      // 血型的工作、感情照今年的年紀換講法（第二十四輪：以前看六歲的孩子也寫「工作」「感情：會主動追」）
+      blood: () => import('./tool-blood.js').then((m) => m.drawBlood(p, { ...kit, life: lifeAt(input.date.y, opts.today.y) })),
       palm: () => import('./tool-palm.js').then((m) => m.drawPalm(p, kit)),
       hours: () => import('./tool-hours.js').then((m) => m.drawHours(p, input, opts, kit)),
       name: () => drawName(p, input, opts),
@@ -1395,7 +1396,7 @@ export function mountDestiny(root, ctx) {
 
   // ── 生命靈數
   async function drawNumerology(p, input, opts) {
-    const [{ lifePath, grid, gridWithTalent, MEANINGS, MISSING_TEXT, MANY_TEXT }, { LIFEPATH_DETAIL }, { personalYearNumber, personalYearText }] = await Promise.all([import('../core/numerology.js'), import('../core/reading-texts.js'), import('../core/reading.js')]);
+    const [{ lifePath, grid, gridWithTalent, MEANINGS, MISSING_TEXT, MANY_TEXT }, { lifepathDetail }, { personalYearNumber, personalYearText }] = await Promise.all([import('../core/numerology.js'), import('../core/reading-texts.js'), import('../core/reading.js')]);
     const lp = lifePath(input.date);
     const talentNums = lp.talent.filter((n) => MEANINGS[n]);
     const g = grid(input.date);
@@ -1405,6 +1406,8 @@ export function mountDestiny(root, ctx) {
     // 流年和事業、感情的說法照今年的年紀換（看六歲的孩子不寫「感情與夥伴關係是重點」）
     const life = lifeAt(input.date.y, year);
     const pyLine = personalYearText(py, input.date.y, year);
+    // 長輩的感情不寫「需要能一起玩的伴侶」（第二十四輪；事業照原句）
+    const LIFEPATH_DETAIL = lifepathDetail(life);
     const LAYOUT = [3, 6, 9, 2, 5, 8, 1, 4, 7];
     // 連線疊在九宮格後面：格子 64px、間距 8px，第 i 格的中心在 (32 + 72×欄, 32 + 72×列)
     const POS = Object.fromEntries(LAYOUT.map((n, i) => [n, [32 + (i % 3) * 72, 32 + Math.floor(i / 3) * 72]]));

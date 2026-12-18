@@ -2950,6 +2950,108 @@ test('第二十三輪（2026/12/18）：長輩的感情照長輩講——阿公�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第二十四輪（2026/12/18）：家人關係看孩子不寫「慾望強」、血型照年紀講、長輩的愛的方式不寫追求、長輩事業區紫微講手上的工作與活動；判斷照算、大人照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：自己（王小明，36 歲，O 型）、小寶（6 歲，O 型）、舅公（1950/5/19 09:00 男，76 歲，O 型）、阿公（1948/6/6 14:00 男，78 歲）。
+  // 改以前「從你的命盤看子女」看小寶寫「多才多藝、交際廣、慾望強」；小寶的血型寫「工作」「感情」、建議「學會授權」；
+  // 舅公的綜合解讀感情區寫「追求時很主動」「容易被「…」的人吸引」「需要能一起玩的伴侶」「會主動追」，血型工具也是「會主動追」；
+  // 阿公的事業區紫微寫「化忌在官祿：事業與工作容易牽掛」（同一頁的感情區已經講「手上的工作與活動」）
+  const BAO = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', bloodType: 'O', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  const JIU = { id: 'p-99999999999999ff', name: '舅公', gender: '男', relation: 'elder', bloodType: 'O', createdAt: at, raw: raw(1950, 5, 19, '09:00') };
+  const GONG = { id: 'p-99999999999999ee', name: '阿公', gender: '男', relation: 'elder', createdAt: at, raw: raw(1948, 6, 6, '14:00') };
+  await seed(page, [{ ...ME, bloodType: 'O' }, BAO, JIU, GONG]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  const PURSUE = /追求時很主動|需要聊得來的伴侶|先當朋友再當情人|對伴侶很大方|的人吸引|需要能一起玩的伴侶|會主動追/;
+  const openAll = async () => {
+    for (let i = 0; i < 2; i += 1) {
+      await page.evaluate(() => document.querySelectorAll('#view-destiny details').forEach((d) => { d.open = true; }));
+      await settled(page, 'destiny');
+    }
+  };
+  const area = (name) => dv.locator('#reading-systems details.area', { has: page.locator(':scope > summary', { hasText: name }) });
+  const blood = dv.locator('section.card', { has: page.getByRole('combobox', { name: '血型' }) });
+
+  // 家人關係（看的是自己）：從你的命盤看子女，星的白話照小寶的年紀講
+  await tab(page, 'destiny');
+  await tool.selectOption('family');
+  const bao = dv.locator('details.fam-pair').filter({ has: page.locator('.fam-who', { hasText: /^小寶（/ }) });
+  await bao.locator('summary').click();
+  await expect(bao.getByRole('heading', { name: '從你的命盤看子女' })).toBeVisible();
+  await expect(bao).toContainText('紫微子女宮是武曲（廟）、貪狼（廟）：你眼中的子女務實、直接、重承諾，多才多藝、交際廣、想要的東西多。');
+  await expect(bao).not.toContainText('慾望');
+
+  // 血型：小寶的工作是將來的事、感情是長大以後的事，建議講分工
+  await who.selectOption(BAO.id);
+  await tool.selectOption('blood');
+  await expect(blood.getByRole('heading', { name: '將來的工作' })).toBeVisible();
+  await expect(blood.getByRole('heading', { name: '長大後的感情' })).toBeVisible();
+  await expect(blood.getByRole('heading', { name: '工作', exact: true })).toHaveCount(0);
+  await expect(blood).toContainText('學會分工和傾聽');
+  await expect(blood).not.toContainText('授權');
+
+  // 血型：舅公（長輩）的感情不寫追求
+  await who.selectOption(JIU.id);
+  await expect(blood.getByRole('heading', { name: '感情', exact: true })).toBeVisible();
+  await expect(blood).toContainText('熱情、保護慾強，對在乎的人會主動付出；也要留空間讓對方表達意見。');
+  await expect(blood).not.toContainText(PURSUE);
+
+  // 綜合解讀感情區：金星、第七宮、主命數、血型都照長輩講
+  await tool.selectOption('reading');
+  await expect(dv.getByRole('heading', { name: '舅公的老師解盤' })).toBeVisible();
+  await openFold(page, 'reading');
+  const love = area('感情');
+  await expect(love).toContainText('金星牡羊座（愛的方式）：喜歡直接、熱烈的感情，對在乎的人很主動。');
+  await expect(love).toContainText('第七宮（伴侶）在摩羯座：和「有責任感、目標明確，越老越有成就」的人最合得來。');
+  await expect(love).toContainText('浪漫有趣，喜歡生活裡有人一起玩、一起找樂子。');
+  await expect(love).toContainText('熱情、保護慾強，對在乎的人會主動付出；也要留空間讓對方表達意見。');
+  await expect(love).not.toContainText(PURSUE);
+
+  // 生命靈數工具：感情那一行和老師解盤照長輩講
+  await tool.selectOption('numerology');
+  await openAll();
+  await expect(dv.getByText('感情：浪漫有趣，喜歡生活裡有人一起玩、一起找樂子。', { exact: true })).toBeVisible();
+  await expect(dv.locator('section.master')).toContainText('感情：浪漫有趣，喜歡生活裡有人一起玩、一起找樂子。');
+  await expect(dv).not.toContainText(PURSUE);
+
+  // 人生專題感情：金星那一句
+  await tool.selectOption('topics');
+  await dv.getByRole('combobox', { name: '選擇專題' }).selectOption('love');
+  await openAll();
+  await expect(page.locator('#topic-master')).toContainText('金星（代表愛情和品味的行星）在牡羊座：喜歡直接、熱烈的感情，對在乎的人很主動。');
+  await expect(page.locator('#topic-master')).not.toContainText(PURSUE);
+
+  // 阿公：綜合解讀事業區紫微的四化講長輩手上的事，和感情區同一句
+  await who.selectOption(GONG.id);
+  await tool.selectOption('reading');
+  await expect(dv.getByRole('heading', { name: '阿公的老師解盤' })).toBeVisible();
+  await openFold(page, 'reading');
+  const career = area('事業');
+  await expect(career).toContainText('官祿有天機（化忌）、太陰（化權）：適合企劃、幕僚、技術與需要動腦的工作。');
+  await expect(career).toContainText('化忌在官祿：手上的工作與活動容易牽掛、執著或卡關');
+  await expect(career).not.toContainText('事業與工作');
+
+  // 自己（36 歲）：大人照舊（第七宮講被誰吸引、血型會主動追、血型工具標題是工作、感情）
+  await who.selectOption(ME.id);
+  await expect(dv.getByRole('heading', { name: '我的老師解盤' })).toBeVisible();
+  await openFold(page, 'reading');
+  await expect(area('感情')).toContainText('的人吸引。');
+  await expect(area('感情')).toContainText('熱情、保護慾強、會主動追；也要留空間讓對方表達意見。');
+  await tool.selectOption('blood');
+  await expect(blood.getByRole('heading', { name: '工作', exact: true })).toBeVisible();
+  await expect(blood).toContainText('學會授權和傾聽');
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test.describe('我需要的人：名單比對跑完前標忙碌中、出錯時說清楚（2026-12-18 wide-people-1440）', () => {
   // service worker 會先接手請求，page.route 就攔不到；這組測試關掉 service worker
   test.use({ serviceWorkers: 'block' });
