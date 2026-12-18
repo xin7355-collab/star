@@ -848,7 +848,7 @@ const mergeSpans = (list) => list.reduce((out, d) => {
  */
 function luckClosing(spans, label, startOf, young, told = {}) {
   if (!spans.length) return '';
-  const { said = null, endOf = null, flat = FLAT.work } = told;
+  const { said = null, endOf = null, flat = FLAT.work, prep = PREP.work } = told;
   const [cur, after] = spans;
   if (cur.w === 'good') return `${label(cur)}走順運：想做的大事趁現在做，拼一下就有成果。`;
   if (cur.w === 'bad') {
@@ -859,7 +859,7 @@ function luckClosing(spans, label, startOf, young, told = {}) {
   const good = spans.find((sp) => sp.w === 'good');
   if (good) return `${goodHead(good, label, endOf, said)}：現在${young ? '先打底' : '穩穩走'}，不用急。`;
   const bad = spans.find((sp) => sp.w === 'bad');
-  if (bad) return `${badHead(bad, label, endOf, said)}：趁現在多存糧，到時守住就是贏。`;
+  if (bad) return `${badHead(bad, label, endOf, said)}：${prep}，到時守住就是贏。`;
   return flat;
 }
 // 大運那一點（三行結論看得到）已經講了「2027 年（51 歲）轉為順風運」，叮嚀又講「2027 年（51 歲）起轉順」＝同一件事連看兩遍
@@ -882,6 +882,9 @@ const FLAT = {
   youngDeep: '大運起伏不大：不靠衝刺靠累積，一步一步來。',
   old: '大運起伏不大：身體顧好，日子就過得安穩。',
 };
+// 後面有壓力段、現在平平時的準備：長輩不講「多存糧」（綜合解讀第十五輪已經不對長輩講，八字、紫微的叮嚀跟著換，2026-12-18 第十九輪）。
+// 不寫「把身體和積蓄顧好」：八字長輩五年內換壞運時，大運那一點已經講「…前先把身體和積蓄顧好」，叮嚀再講一次就重複
+const PREP = { work: '趁現在多存糧', old: '現在養好身體、花用有計畫' };
 
 /**
  * 孩子（未滿 18 歲）的八字叮嚀：好壞的段落照算，做法不講「大事趁現在做」「顧好存款」「多存糧」（和紫微的 TURN_YOUNG 同一套口吻）。
@@ -927,7 +930,7 @@ export function yunClosing(list, year, birthYear, life = 'work', { said = null, 
   const startOf = (sp) => yearIn(sp.from, birthYear);
   const endOf = (sp) => yearIn(sp.to, birthYear);
   const flat = life === 'old' ? FLAT.old : life === 'young' ? (deep ? FLAT.youngDeep : FLAT.young) : deep ? FLAT.workDeep : FLAT.work;
-  const told = { said, endOf, flat };
+  const told = { said, endOf, flat, prep: life === 'old' ? PREP.old : PREP.work };
   if (!spans.length) return '';
   if (life === 'young') return kidClosing(spans, label, startOf, year, told);
   if (life === 'old' && spans[0].w === 'good') return `${label(spans[0])}走順運：身體顧好，好運才用得上。`;
@@ -1186,15 +1189,40 @@ const LU_DO_YOUNG = {
   財帛: '從小學管零用錢、存錢', 疾厄: '多運動，把身體底子打好', 遷移: '多出門、參加校外活動', 僕役: '多交朋友、參加團體活動',
   交友: '多交朋友、參加團體活動', 官祿: '多投入在讀書和才藝', 田宅: '多和家人相處', 福德: '多培養讓自己專心的興趣', 父母: '多向父母、師長請教',
 };
-const dom = (p, life = 'work') => (life === 'young' && PALACE_DOMAIN_SHORT_YOUNG[bare(p)]) || PALACE_DOMAIN_SHORT[bare(p)] || p;
+// 看長輩（六十歲以上）：2026-12-18 第十九輪用虛構的阿嬤（81 歲）、媽媽（64 歲）重現：「長輩和上司是福氣，出外發展是功課」
+// 「兄弟和夥伴要多花心力／口頭的約定寫下來」「家和不動產方面，買房、裝修多比較」「換工作前先找好下一步」。
+// 判斷不變；做法講長輩碰得到的：出門的安全、錢不借不保、大事和家人商量。命宮、夫妻、疾厄、福德的做法長輩也適用，照原句
+const PALACE_DOMAIN_SHORT_OLD = { 兄弟: '兄弟姊妹和朋友', 遷移: '出外', 官祿: '手上的事', 父母: '長輩和文件' };
+const FRIENDS_OLD = '朋友的事不要一肩扛：不借大錢、不做擔保，推銷和投資的邀約先和家人商量。';
+const JI_FIX_OLD = {
+  兄弟: '兄弟姊妹、老朋友之間：錢和責任分清楚，不借大錢、不作保。',
+  子女: '對子女、孫子別操心太多：說一次就好，放手讓他們自己決定。',
+  財帛: '錢來得快也去得快：照計畫花用、記帳，不借錢、不作保，大筆支出先和家人商量。',
+  遷移: '出外、旅遊多準備：行程確認兩次，交通注意安全，有人同行更好。',
+  僕役: FRIENDS_OLD,
+  交友: FRIENDS_OLD,
+  官祿: '手上的事容易卡關、壓力大：按部就班、留紀錄，量力而為，不一次攬太多。',
+  田宅: '房子、家裡的事多謹慎：修繕、買賣多比較、多看合約，先和家人商量。',
+  父母: '長輩、文件手續的事多一點耐心：先聽完再回應，文件多看一次再簽。',
+};
+const LU_DO_OLD = {
+  兄弟: '多和兄弟姊妹、老朋友來往', 子女: '多和子女、孫子相處', 財帛: '好好規劃積蓄和花用', 疾厄: '多運動、把身體顧好',
+  遷移: '多出門走走、旅遊', 僕役: '多和朋友來往', 交友: '多和朋友來往', 田宅: '多花時間把家裡打理好', 父母: '多和長輩、親戚來往',
+};
+const DOMAIN_SHORT_LIFE = { young: PALACE_DOMAIN_SHORT_YOUNG, old: PALACE_DOMAIN_SHORT_OLD };
+const JI_FIX_LIFE = { young: JI_FIX_YOUNG, old: JI_FIX_OLD };
+const LU_DO_LIFE = { young: LU_DO_YOUNG, old: LU_DO_OLD };
+/** 年紀段的表裡有沒有這一宮（work 沒有表，回 undefined 照大人） */
+const byLife = (tables, life, p) => tables[life] && tables[life][bare(p)];
+const dom = (p, life = 'work') => byLife(DOMAIN_SHORT_LIFE, life, p) || PALACE_DOMAIN_SHORT[bare(p)] || p;
 const bare = (p) => (p && p !== '命宮' ? p.replace(/宮$/, '') : p);
 const pal = (p) => (bare(p) === '命宮' ? '命宮' : `${bare(p)}宮`);
 /** 化忌那一宮的做法（冒號後面那段；命宮、子女這類沒有冒號的照原句） */
 const jiDo = (p, life = 'work') => {
-  const t = (life === 'young' && JI_FIX_YOUNG[bare(p)]) || JI_FIX[bare(p)];
+  const t = byLife(JI_FIX_LIFE, life, p) || JI_FIX[bare(p)];
   return t ? afterColon(t) : '這方面多花心思、多留緩衝。';
 };
-const luDo = (p, life = 'work') => (life === 'young' && LU_DO_YOUNG[bare(p)]) || `多投入在${dom(p, life)}`;
+const luDo = (p, life = 'work') => byLife(LU_DO_LIFE, life, p) || `多投入在${dom(p, life)}`;
 const TONE_PLAIN = { good: '吉星多', bad: '煞星（帶來壓力的星）偏多', mid: '吉星、煞星差不多' };
 const JI_PLAIN = '化忌不是壞，主「執著」：在那件事上多花心思，成就也往往在那裡。';
 /**
@@ -1224,13 +1252,22 @@ const TURN_YOUNG = {
     return '大運起伏不大：不靠衝刺靠累積，把一兩個強項做深。';
   },
 };
+// 長輩（六十歲以上）的叮嚀：不講「大事趁…做完」「拼一下就有成果」「顧好存款」，講身體、積蓄和想做的安排
+// （2026-12-18 第十九輪：八十一歲的阿嬤（虛構）「這步好運走得長：想做的大事趁現在做，拼一下就有成果」）。
+// 好壞的段落、轉運的歲數照算；現在平平時和八字長輩同一套（luckClosing 傳 FLAT.old、PREP.old）
+const TURN_OLD = {
+  good: (cur, nx) => (nx ? `想去的地方、想見的人，趁虛歲 ${cur.to} 歲前安排：${nx.from} 歲起${nx.w === 'bad' ? '壓力多一點，身體顧好就守得住' : '運勢轉平'}。`
+    : `${cur.to <= 80 ? `好運一路走到虛歲 ${cur.to} 歲` : '這步好運走得長'}：身體顧好，好運才用得上。`),
+  bad: (cur, nx) => (!nx ? '這段運要穩著走：顧好身體和積蓄，守住就是贏。'
+    : nx.w === 'good' ? `現在守住就是贏：虛歲 ${nx.from} 歲起轉順，日子輕鬆一點。` : `現在顧好身體和積蓄：虛歲 ${nx.from} 歲起就鬆一口氣。`),
+};
 /**
  * 老師叮嚀（紫微）：現在起的大限接成段。大限照紫微的排法是虛歲，標「虛歲」；看得到的字寫「大運」不寫「大限」（術語）。
  * decades：ziweiSummary 的 decades（from、to、tone、current），照起始歲數排；後面的段只看虛歲 75 歲以前開始的。
  * 現在好或壞時用 TURN（講轉折，不重講現在這十年）；現在平平時和八字共用 luckClosing（找後面的好運或壓力段，本來就不重講現在）
- * young：被看的人未滿 18 歲，用 TURN_YOUNG（同樣的轉折，做法換成孩子的）
+ * young：被看的人未滿 18 歲，用 TURN_YOUNG（同樣的轉折，做法換成孩子的）；old：六十歲以上，用 TURN_OLD
  */
-export function decadeClosing(decades, { young = false } = {}) {
+export function decadeClosing(decades, { young = false, old = false } = {}) {
   const i = (decades || []).findIndex((d) => d.current);
   // 孩子還沒走第一步大限（童限）：從第一步講起，沒有「現在這十年」可講
   if (i < 0 && !(young && decades && decades.length)) return '';
@@ -1238,8 +1275,9 @@ export function decadeClosing(decades, { young = false } = {}) {
   if (i < 0) return TURN_YOUNG.mid(spans);
   const [cur, after] = spans;
   if (young) return cur.w === 'good' ? TURN_YOUNG.good(cur, after) : cur.w === 'bad' ? TURN_YOUNG.bad(cur, after) : TURN_YOUNG.mid(spans);
-  if (TURN[cur.w]) return TURN[cur.w](cur, after);
-  return luckClosing(spans, (sp) => `虛歲 ${sp.from}–${sp.to} 歲這 ${sp.to - sp.from + 1} 年`, (sp) => `虛歲 ${sp.from} 歲`, cur.to <= 50);
+  const turn = old ? TURN_OLD : TURN;
+  if (turn[cur.w]) return turn[cur.w](cur, after);
+  return luckClosing(spans, (sp) => `虛歲 ${sp.from}–${sp.to} 歲這 ${sp.to - sp.from + 1} 年`, (sp) => `虛歲 ${sp.from} 歲`, cur.to <= 50, old ? { flat: FLAT.old, prep: PREP.old } : {});
 }
 /** 結論要短（40 字內）：太長就在 36 字前最後一個頓號切開 */
 function shortClause(t) {
@@ -1260,6 +1298,7 @@ function shortClause(t) {
 export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year = null, summary = null, mingTone = null, pattern = null, birthYear = null, life = 'work' }) {
   const W = who(name);
   const young = life === 'young';
+  const old = life === 'old';
   const D = (p) => dom(p, life);
   const J = (p) => jiDo(p, life);
   const points = [];
@@ -1290,10 +1329,11 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
     // 斷語先總評（口吻範本）：命宮三方四正的吉煞和格局是算好的，平平的不評，不是每個人都說好命。有總評時第 2 點就是斷語講的那句
     const open = mingTone === 'good' ? (pb ? '條件好' : '底子好') : mingTone === 'bad' ? (pg ? '底子好、過程多磨' : '先苦後甘') : '';
     const inV = !!open;
-    if (mingTone === 'bad' && pg) points.push({ tone: 'info', inVerdict: inV, claim: '底子好，過程多磨練', because: `${sanfang}${pat}`, so: '遇到挫折當磨練，不急著換方向；把一兩件擅長的事做深。' });
+    // 長輩不講「把擅長的事做深」「比到處試有效」（八十一歲的阿嬤（虛構），第十九輪）：判斷一樣，做法講身體和步調
+    if (mingTone === 'bad' && pg) points.push({ tone: 'info', inVerdict: inV, claim: '底子好，過程多磨練', because: `${sanfang}${pat}`, so: old ? '遇到不順當磨練，不急著改變，一件一件慢慢來。' : '遇到挫折當磨練，不急著換方向；把一兩件擅長的事做深。' });
     else if (mingTone === 'good' && pb) points.push({ tone: 'info', inVerdict: inV, claim: `條件好，但防${pattern.name}`, because: `${sanfang}${pat}`, so: '條件好更要選對方向，不在老地方跌倒。' });
     else if (mingTone === 'good') points.push({ tone: 'good', inVerdict: inV, claim: '先天條件好', because: `${sanfang}${pat}`, so: '順著命宮主星的個性去發揮，事半功倍。' });
-    else if (mingTone === 'bad') points.push({ tone: 'bad', inVerdict: inV, claim: '先天較辛苦，靠後天越走越好', because: `${sanfang}${pat}`, so: '先把基本功和身體顧好，穩穩累積，比到處試有效。' });
+    else if (mingTone === 'bad') points.push({ tone: 'bad', inVerdict: inV, claim: '先天較辛苦，靠後天越走越好', because: `${sanfang}${pat}`, so: old ? '先把身體顧好，凡事慢慢來、穩穩過。' : '先把基本功和身體顧好，穩穩累積，比到處試有效。' });
     else if (pattern) points.push({ tone: pg ? 'good' : pb ? 'bad' : 'info', claim: `命宮格局：${pattern.name}`, because: `${sanfang}${pattern.text ? `；${pattern.text}` : '。'}` });
     // 3. 生年化祿、化忌：福氣和功課
     const lu = S.mutagens.find((m) => m.mutagen === '化祿');
@@ -1347,7 +1387,7 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
     verdict = open
       ? `${W}的命${open}：${named ? `${seat}，` : ''}${firstClause}。`
       : `${seat ? `${W}的${seat}：` : ''}${firstClause}。`;
-    closing = decadeClosing(S.decades, { young });
+    closing = decadeClosing(S.decades, { young, old });
     badge = S.ming.stars.length ? `命宮${S.ming.stars.join('')}` : null;
   } else {
     // 沒有命盤摘要時斷語只講得出化忌這一點：斷語連做法一起講，這一點不再進三行結論
@@ -1364,8 +1404,9 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
     points.push({
       tone: 'bad', claim: `${yearLabel}${D(yearJi.palace)}要多花心力`,
       because: `${yearLabel}的流年化忌（卡關的記號）是${yearJi.star}，落在${W}的${pal(yearJi.palace)}${same ? '，和出生的化忌同一宮，今年更明顯' : ''}。`,
-      // 和出生的化忌同一宮時，那一宮的做法已經看得到（斷語或福氣和功課那一點），這裡不再講一次
-      so: same ? '和一生的功課是同一件事：今年加倍用心，重要的決定多留緩衝。' : J(yearJi.palace),
+      // 和出生的化忌同一宮時，那一宮的做法已經看得到（斷語或福氣和功課那一點），這裡不再講一次。
+      // 孩子不講「重要的決定」（第十九輪掃 2009 年出生的盤），長輩的大事和家人商量（和流年沖剋的長輩講法同一句）
+      so: same ? `和一生的功課是同一件事：今年加倍用心，${young ? '卡住就找家人、老師商量' : old ? '重要的決定和家人商量' : '重要的決定多留緩衝'}。` : J(yearJi.palace),
     });
   }
   return {

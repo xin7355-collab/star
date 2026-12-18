@@ -1,7 +1,7 @@
 // 綜合解讀用的白話內容（全部由本 App 撰寫）。每一段都標上「特質標籤」，
 // reading.js 用標籤找出「好幾個系統都這樣說」的共同點，讓解讀不是各說各話。
 
-import { ADULT } from './age.js';
+import { ADULT, OLD_AGE } from './age.js';
 
 // ── 特質標籤：在個性、事業、感情三個面向各有一句白話
 export const TAGS = {
@@ -129,8 +129,20 @@ const PALACE_TEXT_YOUNG = {
   田宅: '家庭和居住環境。',
   父母: '父母、師長和長輩，也看文書與考試。',
 };
-/** 宮位說明（life：young／work／old，只有孩子換講法） */
-export const palaceText = (palace, life = 'work') => (life === 'young' && PALACE_TEXT_YOUNG[palace]) || PALACE_TEXT[palace];
+// 看長輩（六十歲以上）：不寫同事、部屬、上司、證照、學業、桃花、賺錢（2026-12-18 第十九輪用虛構的阿嬤（81 歲）重現：
+// 「朋友、部屬與人脈」「事業、工作與學業」「父母長輩、上司，也看文書與證照」「子女、晚輩、學生，也看創作與桃花」）。
+// 官祿宮還有人在工作，講「手上的事」把工作、志工、社團都包進來
+const PALACE_TEXT_OLD = {
+  兄弟: '兄弟姊妹和老朋友。',
+  子女: '子女、孫子和晚輩，也看創作。',
+  財帛: '積蓄和理財態度：錢怎麼花、守不守得住。',
+  僕役: '朋友、晚輩與人脈（也叫交友宮）。',
+  官祿: '手上的事：還在做的工作、志工、社團或學習。',
+  父母: '長輩，也看文書與手續。',
+};
+const PALACE_TEXT_LIFE = { young: PALACE_TEXT_YOUNG, old: PALACE_TEXT_OLD };
+/** 宮位說明（life：young／work／old；上班年紀照 PALACE_TEXT） */
+export const palaceText = (palace, life = 'work') => (PALACE_TEXT_LIFE[life] && PALACE_TEXT_LIFE[life][palace]) || PALACE_TEXT[palace];
 
 // 上升星座：別人第一眼看到的你（以前直接套太陽星座的個性文案）
 export const RISING_TEXT = [
@@ -159,16 +171,17 @@ export const PALACE_DOMAIN = {
 // 交友（僕役）、兄弟宮管的人照被看的那個人今年的年紀換字（age.js 的 lifeAt）：看六歲小孩、八十歲的阿嬤不寫
 // 「部屬」「同事」（12/15 使用者回報綜合解讀的人際那一句）。和人生專題「貴人」紫微那一點（topics-texts.js 的 zwRoles）同一組人。
 // 孩子的財帛、官祿、田宅、父母、子女、夫妻也換（12/17 紫微工具看小寶：「賺錢與花錢的方式」「事業與工作」「不動產」「上司」）；
+// 長輩的子女、財帛、官祿、父母也換（12/18 第十九輪紫微工具看阿嬤：「子女、晚輩、創作與桃花」「賺錢與花錢的方式」「事業與工作」「上司」）；
 // 其他宮、上班年紀照 PALACE_DOMAIN
 const PALACE_DOMAIN_LIFE = {
   僕役: { young: '同學、朋友與人緣', old: '朋友、晚輩與人脈' },
   兄弟: { young: '兄弟姊妹、同學之間', old: '兄弟姊妹、老朋友之間' },
   夫妻: { young: '將來的感情' },
-  子女: { young: '學弟妹、創作與才藝' },
-  財帛: { young: '零用錢與金錢觀念' },
-  官祿: { young: '讀書與學業' },
+  子女: { young: '學弟妹、創作與才藝', old: '子女、孫子與晚輩' },
+  財帛: { young: '零用錢與金錢觀念', old: '積蓄與花錢的方式' },
+  官祿: { young: '讀書與學業', old: '手上的工作與活動' },
   田宅: { young: '家庭與居住環境' },
-  父母: { young: '父母、師長與長輩' },
+  父母: { young: '父母、師長與長輩', old: '長輩、文書與手續' },
 };
 /** 這一宮管的事（life：young／work／old，沒給照上班年紀） */
 export const palaceDomain = (palace, life = 'work') => (PALACE_DOMAIN_LIFE[palace] && PALACE_DOMAIN_LIFE[palace][life]) || PALACE_DOMAIN[palace];
@@ -329,5 +342,29 @@ const DECADE_FOCUS_YOUNG = {
   福德: '興趣和心情：培養讓自己專心的興趣，情緒有出口。',
   父母: '父母和師長：和爸媽、老師的相處是這十年的重點。',
 };
-/** 某一步大限的重點；from 是這步大限開始的虛歲（實歲 18 歲以前開始的講孩子的事） */
-export const decadeFocus = (palace, from) => (Number.isInteger(from) && from - 1 < ADULT && DECADE_FOCUS_YOUNG[palace]) || DECADE_FOCUS[palace] || '';
+// 實歲 60 歲以後才開始的大限（和 age.js 的 OLD_AGE 同一條線）講長輩的事：以前八十一歲的阿嬤（虛構）74–83 歲那步寫
+// 「朋友、客戶、下屬的品質決定成果」、84–93 歲「事業衝刺：升遷、創業」、64–73 歲「出差、外派、換跑道」（2026-12-18 第十九輪）。
+// 順不順照算出來的，只換講法；福德宮大人的講法長輩也適用，不另寫
+const DECADE_FOCUS_OLD = {
+  命宮: '自己的狀態：身體、心情和生活步調是這十年的主軸。',
+  兄弟: '兄弟姊妹與老朋友：彼此照應、來往最多。',
+  夫妻: '伴侶與相處：兩個人互相照顧是重點。',
+  子女: '子女、孫子與晚輩：家裡小一輩的事影響最大。',
+  財帛: '積蓄與花用：錢守得住、花得安心是主題。',
+  疾厄: '身體與保養：作息、運動和定期檢查是重點。',
+  遷移: '出外與環境變動：旅遊、搬家、到外地住的機會多。',
+  僕役: '朋友與人脈：身邊來往的朋友影響最大。',
+  官祿: '手上的事：還在做的工作、志工、社團是主軸。',
+  田宅: '家庭與房子：家裡的事、修繕、和誰同住的安排。',
+  父母: '長輩與文書：長輩的事、文件和手續的事。',
+};
+/**
+ * 某一步大限的重點；from 是這步大限開始的虛歲（實歲 18 歲以前開始的講孩子的事，60 歲以後開始的講長輩的事）。
+ * life：只給「現在這一步」，是被看的人今年的年紀段：已經六十歲以上就講長輩的事——那一步可能五十幾歲就開始，
+ * 六十一歲的人照開始的歲數會拿到「朋友、客戶、下屬的品質決定成果」（第十九輪掃盤）
+ */
+export function decadeFocus(palace, from, life = 'work') {
+  if (!Number.isInteger(from)) return DECADE_FOCUS[palace] || '';
+  const table = from - 1 < ADULT ? DECADE_FOCUS_YOUNG : from - 1 >= OLD_AGE || life === 'old' ? DECADE_FOCUS_OLD : null;
+  return (table && table[palace]) || DECADE_FOCUS[palace] || '';
+}

@@ -59,10 +59,18 @@ const TOOLS = [
 const FOLD_LABEL = { liunian: '看每一年、每個月的細節', reading: '看各系統的原文和說中與不像', cross: '看各主題每個系統怎麼說', maya: '看印記、神諭和瑪雅密碼', fengshui: '看羅盤方位、今年飛星和宅盤', people: '看五種人怎麼分' };
 // 紫微某一宮要看星曜的哪一段白話
 const PALACE_FIELD = { 命宮: 'ming', 官祿: 'career', 夫妻: 'love', 財帛: 'wealth' };
+// 官祿、財帛那段白話講的是大人的工作和賺錢（「適合管理與領導職」「越努力越有錢」）：孩子和長輩的官祿、財帛
+// 改講「星的特質表現在這一宮管的事上」（讀書與學業、零用錢、手上的工作與活動、積蓄與花錢的方式）。2026-12-18 第十九輪：
+// 長輩的財帛宮說明講積蓄，星的白話卻寫「靠腦袋賺錢」「越努力越有錢」，同一格前後兩種年紀
+const FIELD_SKIP = { young: ['官祿', '財帛'], old: ['官祿', '財帛'] };
 // 12 宮各管什麼的地圖用的短說法（格子裡放得下、手機上 13px 以上讀得到）
 const PALACE_SHORT = { 命宮: '你自己', 兄弟: '手足、同事', 夫妻: '感情婚姻', 子女: '子女晚輩', 財帛: '賺錢花錢', 疾厄: '身體', 遷移: '出外', 僕役: '朋友人脈', 官祿: '工作', 田宅: '家和房子', 福德: '心情享受', 父母: '長輩上司' };
-// 看孩子（未滿 18 歲）的地圖：宮一樣，講孩子會碰到的事（12/17：六歲的小寶地圖寫「賺錢花錢」「工作」「長輩上司」）
-const PALACE_SHORT_YOUNG = { 兄弟: '手足、同學', 夫妻: '將來感情', 子女: '晚輩創作', 財帛: '零用錢', 僕役: '朋友同學', 官祿: '讀書', 田宅: '家庭', 父母: '父母師長' };
+// 看孩子（未滿 18 歲）的地圖：宮一樣，講孩子會碰到的事（12/17：六歲的小寶地圖寫「賺錢花錢」「工作」「長輩上司」）。
+// 子女和宮管的事同一組人（學弟妹、才藝，第十八輪）；看長輩（六十歲以上）不寫「同事」「工作」「上司」「賺錢」（第十九輪）
+const PALACE_SHORT_LIFE = {
+  young: { 兄弟: '手足、同學', 夫妻: '將來感情', 子女: '學弟妹才藝', 財帛: '零用錢', 僕役: '朋友同學', 官祿: '讀書', 田宅: '家庭', 父母: '父母師長' },
+  old: { 兄弟: '手足、老友', 子女: '子孫晚輩', 財帛: '積蓄花用', 官祿: '手上的事', 父母: '長輩文書' },
+};
 const WX_CLASS = { 木: 'wx-wood', 火: 'wx-fire', 土: 'wx-earth', 金: 'wx-metal', 水: 'wx-water' };
 const MUTAGEN_CLASS = { 化祿: 'mg-lu', 化權: 'mg-quan', 化科: 'mg-ke', 化忌: 'mg-ji' };
 const FLOW_VIEWS = [{ value: 'day', label: '今天' }, { value: 'month', label: '這個流月' }, { value: 'year', label: '今年' }];
@@ -892,7 +900,7 @@ export function mountDestiny(root, ctx) {
       }
       drawLines();
       // 命宮、官祿、夫妻、財帛有專屬文案；其他宮用「星的特質表現在這一宮管的事上」，不套命宮的個性
-      const field = PALACE_FIELD[pal.name];
+      const field = (FIELD_SKIP[life] || []).includes(pal.name) ? null : PALACE_FIELD[pal.name];
       const starText = (st) => (field && ZIWEI_STARS[st.name]?.[field]) || `${STAR_TEXT[st.name] || ''}落在${pal.name}，這些特質會表現在${palaceDomain(pal.name, life) || '這一宮的事'}上。`;
       // 借對宮的星：星的特質看這一宮的事，但四化留在它真正所在的對宮（不能寫成「化忌在福德」）
       const starLi = (st, mutPalace = pal.name) => h('li', {},
@@ -946,7 +954,8 @@ export function mountDestiny(root, ctx) {
       cardHead(h, 'star', `${p.name}的紫微重點`, '先看這張，再點下面命盤的宮看細節'),
       h('ul', { class: 'reasons' },
         h('li', { class: 'tone-good' }, h('b', { text: `命宮${S.ming.borrowed ? '（無主星，借對宮）' : ''}${S.ming.stars.join('、')}：` }), h('span', { text: S.ming.text })),
-        S.body ? h('li', { class: 'tone-info' }, h('b', { text: '身宮（中年以後的重心）：' }), h('span', { text: S.body.text })) : null,
+        // 孩子的身宮那句講長大以後和現在做得到的事（第十九輪），標題不寫「中年以後」
+        S.body ? h('li', { class: 'tone-info' }, h('b', { text: life === 'young' ? '身宮（將來的重心）：' : '身宮（中年以後的重心）：' }), h('span', { text: S.body.text })) : null,
         S.soul.text || S.bodyStar.text ? h('li', { class: 'tone-info' }, h('b', { text: `命主${S.soul.star}・身主${S.bodyStar.star}：` }), h('span', { text: `${S.soul.text}${S.bodyStar.text}` })) : null),
       h('h3', { text: '生年四化：一生的福氣、主導權、名聲和功課' }),
       h('ul', { class: 'reasons' }, S.mutagens.map((m) => h('li', { class: m.mutagen === '化忌' ? 'tone-bad' : 'tone-good' }, h('b', { text: `${m.role}｜` }), h('span', { text: m.text })))),
@@ -974,7 +983,7 @@ export function mountDestiny(root, ctx) {
       return m ? { star: m.star, palace: palaceKey(m.palace) } : null;
     };
     // 讀盤版：命宮、三方四正、生年祿忌、強弱宮、身宮、現在的大限合成一段
-    const pats = mingPatterns(z);
+    const pats = mingPatterns(z, { life });
     const zm = ziweiMaster({
       name: p.self ? '你' : p.name, natalJi: jiOf(S.mutagens), yearJi: S.year ? jiOf(S.year.mutagens) : null, year: opts.today.y,
       summary: S, mingTone: sanFang(z, z.palaces.find((q) => q.name === '命宮')).tone, pattern: pats[0] || null,
@@ -1006,7 +1015,7 @@ export function mountDestiny(root, ctx) {
               style: { gridRow: String(pal.grid[0] + 1), gridColumn: String(pal.grid[1] + 1) },
               'aria-label': `${pal.name}：管${palaceDomain(pal.name, life) || PALACE_SHORT[pal.name] || ''}${muts.length ? `，有${muts.join('、')}` : ''}，點了看放大說明`,
               onclick: () => showPalace(pal),
-            }, h('b', { text: pal.name }), h('span', { text: (life === 'young' && PALACE_SHORT_YOUNG[pal.name]) || PALACE_SHORT[pal.name] || '' }),
+            }, h('b', { text: pal.name }), h('span', { text: (PALACE_SHORT_LIFE[life] && PALACE_SHORT_LIFE[life][pal.name]) || PALACE_SHORT[pal.name] || '' }),
             muts.length ? h('span', { class: 'pal-map-mg' }, muts.map((m) => h('span', { class: `mg ${MUTAGEN_CLASS[m]}`, text: m.slice(1) }))) : null);
           }),
           h('div', { class: 'pal-map-center', 'aria-hidden': 'true' }, h('b', { text: '12 宮' }), h('span', { text: '每一宮管人生的一件事；點一宮看放大說明' })))),

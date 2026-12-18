@@ -245,8 +245,9 @@ function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null, who = 
     const cur = ziwei.palaces.find((p) => p.index === ziwei.horoscope.decadalIndex && inRange(p)) || null;
     const first = ziwei.palaces.filter((p) => p.decadal).sort((x, y) => x.decadal[0] - y.decadal[0])[0];
     const next = cur ? ziwei.palaces.find((p) => p.decadal && p.decadal[0] === cur.decadal[1] + 1) : first && age !== null && age < first.decadal[0] ? first : null;
-    const describe = (p) => p && { palace: p.name, ages: `虛歲 ${p.decadal[0]}–${p.decadal[1]} 歲`, focus: decadeFocus(p.name, p.decadal[0]) };
-    decade = { current: describe(cur), next: describe(next) };
+    // 現在這一步照今年的年紀講（和紫微工具 ziweiSummary 同一句：長輩那一步可能五十幾歲就開始）
+    const describe = (p, life) => p && { palace: p.name, ages: `虛歲 ${p.decadal[0]}–${p.decadal[1]} 歲`, focus: decadeFocus(p.name, p.decadal[0], life) };
+    decade = { current: describe(cur, lifeAt(birth.y, today.y)), next: describe(next) };
   }
   return { years: out, dayun, decade };
 }

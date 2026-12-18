@@ -14,6 +14,25 @@ export const BODY_PALACE_TEXT = {
   官祿: '身宮在官祿宮：事業心重，工作是你的重心，成就感多半來自事業。',
   福德: '身宮在福德宮：重視精神生活和興趣，懂得享受，也容易想太多。',
 };
+// 身宮講的是後天的重心：孩子不寫「中年以後」「事業心重，工作是你的重心」，長輩不寫「賺錢」「適合外地發展」
+// （2026-12-18 第十九輪：六歲的小寶、八十一歲的阿嬤（都是虛構的）都寫「中年以後的重心在賺錢和理財」）。
+// 身宮在哪一宮照算；命宮、福德兩句各年紀都適用，照原句
+const BODY_PALACE_LIFE = {
+  young: {
+    夫妻: '身宮在夫妻宮：長大以後很重視伴侶和合作關係；現在先學會和身邊的人好好相處。',
+    財帛: '身宮在財帛宮：長大以後的重心在賺錢和理財；現在先從管好零用錢做起。',
+    遷移: '身宮在遷移宮：越大越喜歡往外跑、適應力好；現在多出門、參加活動，機會比待在家裡多。',
+    官祿: '身宮在官祿宮：越大越看重把事做好，讀書和學業是重心，成就感來自做出成績。',
+  },
+  old: {
+    夫妻: '身宮在夫妻宮：很重視伴侶，兩個人互相照顧，感情對你的影響特別大。',
+    財帛: '身宮在財帛宮：重心在守住積蓄、理財，安全感來自財務穩定。',
+    遷移: '身宮在遷移宮：閒不住、喜歡往外跑，多出門走走、和人來往，心情和運氣都好。',
+    官祿: '身宮在官祿宮：閒不下來，手上有事做最踏實，成就感來自把事做好。',
+  },
+};
+/** 身宮那一句（life：young／work／old） */
+const bodyText = (palace, life) => (BODY_PALACE_LIFE[life] && BODY_PALACE_LIFE[life][palace]) || BODY_PALACE_TEXT[palace] || '';
 
 /** 命主（依命宮地支）：一生的動力；身主（依出生年地支）：後天的課題 */
 export const SOUL_STAR_TEXT = {
@@ -41,8 +60,8 @@ const MUTAGEN_ROLE = { 化祿: '福氣與財源', 化權: '主導權與執行力
 /**
  * @param z buildZiwei 的結果（多胞胎時傳借宮後的盤）
  * @param {{maxAge?:number, life?:string}} [opts] life：被看的人今年的年紀段（age.js 的 lifeAt）。
- *   孩子（young）的四化、今年流年講孩子會碰到的事（「零用錢與金錢觀念」不是「賺錢與花錢的方式」）；
- *   大限照那一步開始的歲數換講法（decadeFocus），和年紀段無關：大人回頭看自己小時候那步也講孩子的事
+ *   孩子（young）的四化、今年流年、身宮講孩子會碰到的事（「零用錢與金錢觀念」不是「賺錢與花錢的方式」），長輩（old）一樣換；
+ *   大限照那一步開始的歲數換講法（decadeFocus）：大人回頭看自己小時候那步也講孩子的事；現在這一步長輩照今年的年紀講
  */
 export function ziweiSummary(z, { maxAge = 95, life = 'work' } = {}) {
   const find = (name) => z.palaces.find((p) => p.name === name);
@@ -71,7 +90,8 @@ export function ziweiSummary(z, { maxAge = 95, life = 'work' } = {}) {
   const isNow = (p) => !!hs && p.index === hs.decadalIndex && (age === null || (age >= p.decadal[0] && age <= p.decadal[1]));
   const decades = z.palaces
     .filter((p) => p.decadal && p.decadal[0] <= maxAge)
-    .map((p) => ({ palace: p.name, from: p.decadal[0], to: p.decadal[1], focus: decadeFocus(p.name, p.decadal[0]), tone: tones.find((t) => t.palace === p.name).tone, current: isNow(p) }))
+    // 現在這一步照被看的人今年的年紀講（長輩那一步可能五十幾歲就開始），其他步照開始的歲數
+    .map((p) => ({ palace: p.name, from: p.decadal[0], to: p.decadal[1], focus: decadeFocus(p.name, p.decadal[0], isNow(p) ? life : 'work'), tone: tones.find((t) => t.palace === p.name).tone, current: isNow(p) }))
     .sort((a, b) => a.from - b.from);
   let year = null;
   if (hs) {
@@ -86,7 +106,7 @@ export function ziweiSummary(z, { maxAge = 95, life = 'work' } = {}) {
   }
   return {
     ming: { stars: mingStars.map((s) => s.name), borrowed: !ming.major.length, text: mingText },
-    body: bodyPal ? { palace: bodyPal.name, text: BODY_PALACE_TEXT[bodyPal.name] || '' } : null,
+    body: bodyPal ? { palace: bodyPal.name, text: bodyText(bodyPal.name, life) } : null,
     soul: { star: z.soul, text: SOUL_STAR_TEXT[z.soul] || '' },
     bodyStar: { star: z.body, text: BODY_STAR_TEXT[z.body] || '' },
     mutagens,

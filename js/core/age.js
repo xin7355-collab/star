@@ -7,6 +7,12 @@
 export const ADULT = 18;
 
 /**
+ * 六十歲（實歲）起用長輩的講法：lifeAt 的年紀段，和紫微大限「那一步開始時幾歲」用同一條線
+ * （紫微 decadeFocus：實歲 60 歲以後才開始的那步講長輩的事，大人回頭看、往後看那步都一樣）
+ */
+export const OLD_AGE = 60;
+
+/**
  * 年紀分三段，講法跟著換：young（未滿 18 歲）講讀書、才藝、交朋友；work（18–59 歲）講工作；
  * old（六十歲以上）講生活上的做法，不叫七、八十歲的人跑客戶、跟主管要目標，也不說「長輩、老師是最大的助力」。
  * 以前只分 work 和 old，看六歲小孩也寫「有晚輩、學生聽他說」「多跑客戶、多接案子」「長輩的意見聽完，自己拍板」
@@ -17,7 +23,7 @@ export const ADULT = 18;
 export const lifeAt = (birthYear, year) => {
   if (!Number.isInteger(birthYear)) return 'work';
   const age = year - birthYear;
-  return age < ADULT ? 'young' : age >= 60 ? 'old' : 'work';
+  return age < ADULT ? 'young' : age >= OLD_AGE ? 'old' : 'work';
 };
 
 /**

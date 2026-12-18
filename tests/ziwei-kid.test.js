@@ -19,7 +19,7 @@ import { lintMaster } from './helpers/copy-lint.js';
 
 const TODAY = { y: 2026, m: 12, d: 16 };
 // 孩子不會碰到的大人的事（宮管的事、做法、大限重點都不能出現）
-const ADULT = /買房|裝修|合約|事業|上司|主管|借錢|作保|擔保|換工作|個人品牌|存款|存糧|不動產|下屬|部屬|同事|合作對象|合夥|升遷|創業|投資|出差|外派|客戶|賺錢|收入|伴侶|婚姻|桃花|現金流|財庫|置產|大事/;
+const ADULT = /重要的決定|買房|裝修|合約|事業|上司|主管|借錢|作保|擔保|換工作|個人品牌|存款|存糧|不動產|下屬|部屬|同事|合作對象|合夥|升遷|創業|投資|出差|外派|客戶|賺錢|收入|伴侶|婚姻|桃花|現金流|財庫|置產|大事/;
 // 「為什麼」和細節引的是格局、星曜本來的意思（「適合公職…比冒險創業更有利」「賺錢與守財能力都強」講的是一輩子的特質），
 // 不算叫孩子去做；只擋大人的做法和處境
 const ADULT_DO = /買房|裝修|合約|上司|主管|借錢|作保|擔保|換工作|個人品牌|存款|存糧|不動產|下屬|部屬|同事|合作對象|升遷|客戶|現金流|財庫|置產/;
@@ -28,23 +28,25 @@ const jiOf = (list) => { const x = (list || []).find((m) => m.mutagen === '化�
 /** 畫面上的紫微老師卡（destiny.js drawZiwei 同一套參數） */
 const masterOf = (z, S, birthYear, life) => ziweiMaster({
   name: '小寶', natalJi: jiOf(S.mutagens), yearJi: S.year ? jiOf(S.year.mutagens) : null, year: TODAY.y, summary: S,
-  mingTone: sanFang(z, z.palaces.find((q) => q.name === '命宮')).tone, pattern: mingPatterns(z)[0] || null, birthYear, life,
+  mingTone: sanFang(z, z.palaces.find((q) => q.name === '命宮')).tone, pattern: mingPatterns(z, { life })[0] || null, birthYear, life,
 });
 /** 不打開就看得到的字和做法（斷語、結論、怎麼做、叮嚀） */
 const visible = (m) => [m.verdict, m.closing, ...m.points.flatMap((p) => [p.claim, p.so])].filter(Boolean);
-/** 打開「看完整解讀」才看到的為什麼和細節；身宮那句講的是中年以後，照原本的說法 */
-const reasons = (m) => [...m.points.map((p) => p.because), ...m.why.map((w) => w.text).filter((t) => !t.startsWith('身宮'))].filter(Boolean);
+/** 打開「看完整解讀」才看到的為什麼和細節（身宮那句第十九輪也換成孩子的講法，一起檢查） */
+const reasons = (m) => [...m.points.map((p) => p.because), ...m.why.map((w) => w.text)].filter(Boolean);
 /** 孩子版：看得到的不寫大人的事，為什麼裡不寫大人的做法 */
 const kidOk = (m, label) => {
   for (const t of visible(m)) assert.doesNotMatch(t, ADULT, `${label}：${t}`);
   for (const t of reasons(m)) assert.doesNotMatch(t, ADULT_DO, `${label}：${t}`);
 };
 
-test('宮管的事、宮位說明：孩子版不寫大人的事（感情講明是長大以後）；上班年紀、長輩照原本的說法', () => {
+test('宮管的事、宮位說明：孩子版不寫大人的事（感情講明是長大以後）；上班年紀照原本的說法（長輩見 ziwei-old.test.js）', () => {
+  // 第十九輪長輩的兄弟、子女、財帛、交友、官祿、父母也換了講法，其他宮長輩照原本的說法
+  const OLD_CHANGED = ['兄弟', '子女', '財帛', '僕役', '官祿', '父母'];
   for (const p of Object.keys(PALACE_DOMAIN)) {
     assert.equal(palaceText(p), PALACE_TEXT[p], `${p} 預設`);
     assert.equal(palaceText(p, 'work'), PALACE_TEXT[p], `${p} 上班年紀`);
-    assert.equal(palaceText(p, 'old'), PALACE_TEXT[p], `${p} 長輩`);
+    if (!OLD_CHANGED.includes(p)) assert.equal(palaceText(p, 'old'), PALACE_TEXT[p], `${p} 長輩`);
     const d = palaceDomain(p, 'young');
     assert.doesNotMatch(d, ADULT, `${p}：${d}`);
     const t = palaceText(p, 'young');
@@ -68,7 +70,8 @@ test('大限重點：實歲 18 歲以前開始的大限（第一、二步）講�
       assert.notEqual(f, DECADE_FOCUS[p], `${p} 虛歲 ${from} 起`);
       assert.deepEqual(voiceProblems(f), [], f);
     }
-    for (const from of [22, 26, 36, 66]) assert.equal(decadeFocus(p, from), DECADE_FOCUS[p], `${p} 虛歲 ${from} 起`);
+    // 虛歲 61 歲起（實歲 60）是長輩的講法（第十九輪，見 ziwei-old.test.js），這裡看到虛歲 60 歲起為止
+    for (const from of [22, 26, 36, 56, 60]) assert.equal(decadeFocus(p, from), DECADE_FOCUS[p], `${p} 虛歲 ${from} 起`);
   }
 });
 
@@ -250,10 +253,13 @@ test('子女宮看孩子講學弟妹和才藝，不講「晚輩」：宮管的�
   // 老師卡「晚輩和創作是這一生最要用心的功課」。「晚輩」是大人講比自己小一輩的人，六歲的孩子講學弟妹
   assert.equal(palaceDomain('子女', 'young'), '學弟妹、創作與才藝');
   assert.equal(palaceText('子女', 'young'), '學弟妹這些比自己小的孩子，也看創作與才藝；子女是長大以後的事。');
-  for (const life of [undefined, 'work', 'old']) {
+  for (const life of [undefined, 'work']) {
     assert.equal(palaceDomain('子女', life), PALACE_DOMAIN.子女, String(life));
     assert.equal(palaceText('子女', life), PALACE_TEXT.子女, String(life));
   }
+  // 長輩第十九輪換成子女、孫子（不寫學生、桃花）
+  assert.equal(palaceDomain('子女', 'old'), '子女、孫子與晚輩');
+  assert.equal(palaceText('子女', 'old'), '子女、孫子和晚輩，也看創作。');
   // 老師卡：生年、今年的化忌都在子女宮
   const ji = (life) => ziweiMaster({ name: '小寶', natalJi: { star: '太陽', palace: '子女' }, yearJi: { star: '武曲', palace: '子女' }, year: 2026, birthYear: 2020, life }).points.map((p) => p.claim);
   assert.deepEqual(ji('young'), ['學弟妹和才藝是這一生最要用心的功課', '2026 年（6 歲）學弟妹和才藝要多花心力']);
@@ -272,4 +278,33 @@ test('子女宮看孩子講學弟妹和才藝，不講「晚輩」：宮管的�
     seen += k.mutagens.filter((m) => m.palace === '子女').length;
   }
   assert.ok(seen > 0, '這個月沒有四化落在子女宮的日子');
+});
+
+test('今年和出生的化忌同一宮：孩子講卡住找家人、老師商量，長輩講和家人商量，不講「重要的決定多留緩衝」；大人照舊（第十九輪）', () => {
+  // 2026-12-18 第十九輪掃 2009～2024 年出生的盤：孩子的老師卡寫「和一生的功課是同一件事：今年加倍用心，重要的決定多留緩衝。」
+  const so = (life) => ziweiMaster({ name: '小寶', natalJi: { star: '太陽', palace: '官祿' }, yearJi: { star: '武曲', palace: '官祿' }, year: 2026, birthYear: 2020, life }).points.at(-1).so;
+  assert.equal(so('young'), '和一生的功課是同一件事：今年加倍用心，卡住就找家人、老師商量。');
+  assert.equal(so('old'), '和一生的功課是同一件事：今年加倍用心，重要的決定和家人商量。');
+  assert.equal(so('work'), '和一生的功課是同一件事：今年加倍用心，重要的決定多留緩衝。');
+  assert.equal(so(undefined), so('work'));
+  for (const life of ['young', 'old', 'work']) assert.deepEqual(voiceProblems(so(life)), [], life);
+});
+
+test('身宮看孩子：講長大以後和現在做得到的事，不寫「中年以後」「事業心重」；身宮在哪一宮不變（第十九輪）', () => {
+  // 身宮看出生的時辰：寅申在官祿、卯酉在遷移、辰戌在財帛、巳亥在夫妻（以前這四句都是大人的講法）；午時在命宮、未時在福德照舊
+  const seen = new Set();
+  for (let y = 2009; y <= 2024; y += 3) {
+    for (const h of [3, 5, 7, 9, 11, 13]) {
+      const z = chart({ y, m: 1 + (y % 12), d: 3 + (h % 25) }, h, (y + h) % 2 ? '男' : '女');
+      const K = ziweiSummary(z, { life: 'young' });
+      const A = ziweiSummary(z);
+      assert.equal(K.body.palace, A.body.palace);
+      if (['夫妻', '財帛', '遷移', '官祿'].includes(K.body.palace)) {
+        seen.add(K.body.palace);
+        assert.notEqual(K.body.text, A.body.text, K.body.palace);
+        assert.doesNotMatch(K.body.text, /中年以後|事業心|工作是|外地發展/, K.body.text);
+      } else assert.equal(K.body.text, A.body.text, K.body.palace);
+    }
+  }
+  assert.deepEqual([...seen].sort(), ['夫妻', '官祿', '財帛', '遷移'].sort());
 });

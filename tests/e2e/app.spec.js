@@ -2536,6 +2536,89 @@ test('第十八輪（2026/12/12）：交叉分析的十神被干支翻過方向�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第十九輪（2026/12/18）：紫微工具看 81 歲的阿嬤講長輩的事（12 宮地圖、宮位說明、官祿和財帛宮的星、身宮、大限、老師卡、叮嚀），看 6 歲的小寶身宮、格局、地圖子女、官祿財帛的星講孩子的事；自己照原本', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：阿嬤（1945/2/2 07:00，81 歲）、小寶（2020/5/5 10:00，6 歲）。改以前阿嬤的紫微：老師卡「長輩和上司是福氣，出外發展是功課」
+  // 「重心放在人脈與團隊：朋友、客戶、下屬的品質決定成果」「這步好運走得長：想做的大事趁現在做，拼一下就有成果」、身宮「中年以後的重心在賺錢和理財」、
+  // 大限「事業衝刺：升遷、創業」「買房置產」、地圖「長輩上司」「工作」「賺錢花錢」、官祿宮「適合服務、餐飲、福利、需要和氣的工作」、
+  // 財帛宮「靠腦袋賺錢，收入多元但起伏」；
+  // 小寶：身宮「中年以後很重視伴侶」、格局「財源不只一條，越經營越有」、官祿宮（借天機、天梁）「適合企劃、幕僚、技術」、財帛宮「先有名後有利」
+  const GRAN = { id: 'p-99999999999999bb', name: '阿嬤', gender: '女', relation: 'elder', createdAt: at, raw: raw(1945, 2, 2, '07:00') };
+  const BAO = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  await seed(page, [ME, MOM, BAO, GRAN]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  // 打開分頁裡所有摺疊（推算過程、看完整解讀、12 宮地圖），懶載的內容也畫出來再檢查。
+  // 打開兩輪：12 宮地圖在「看推算過程」裡面，第一輪打開時還沒畫出來（沒打開的地圖按鈕是隱藏的，點不到）
+  const openAll = async () => {
+    for (let i = 0; i < 2; i += 1) {
+      await page.evaluate(() => document.querySelectorAll('#view-destiny details').forEach((d) => { d.open = true; }));
+      await settled(page, 'destiny');
+    }
+  };
+
+  // 阿嬤：老師卡的福氣和功課、現在這十年、叮嚀
+  await who.selectOption(GRAN.id);
+  await tool.selectOption('ziwei');
+  await openAll();
+  const zm = dv.locator('section.card.master', { has: page.getByRole('heading', { name: '老師怎麼看' }) });
+  await expect(zm).toContainText('長輩和文件是福氣，出外是功課');
+  await expect(zm).toContainText('重心放在朋友與人脈：身邊來往的朋友影響最大。');
+  await expect(zm).toContainText('這步好運走得長：身體顧好，好運才用得上。');
+  await expect(zm).not.toContainText(/上司|客戶|下屬|拼一下|大事趁/, { useInnerText: true });
+  // 紫微重點的身宮、大限（現在這步和以後幾步講長輩的事）
+  await expect(dv.locator('section.card.feature', { hasText: '阿嬤的紫微重點' })).toContainText('身宮（中年以後的重心）：身宮在財帛宮：重心在守住積蓄、理財，安全感來自財務穩定。');
+  const decades = dv.locator('#ziwei-decades');
+  await expect(decades.locator('ol.decades li.now')).toContainText('74–83 歲');
+  await expect(decades.locator('ol.decades li.now')).toContainText('朋友與人脈：身邊來往的朋友影響最大。');
+  await expect(decades).toContainText('手上的事：還在做的工作、志工、社團是主軸。');
+  await expect(decades).not.toContainText(/出差|外派|換跑道|升遷|創業|客戶|下屬|買房置產/);
+  // 12 宮地圖和官祿宮的放大說明：星的特質講在手上的事，不寫適合什麼工作
+  const map = dv.locator('.pal-map');
+  for (const t of ['手足、老友', '子孫晚輩', '積蓄花用', '手上的事', '長輩文書']) await expect(map).toContainText(t);
+  await expect(map).not.toContainText(/長輩上司|賺錢花錢|工作|手足、同事/);
+  await map.getByRole('button', { name: /^官祿：管手上的工作與活動/ }).click();
+  const detail = dv.locator('.palace-detail');
+  await expect(detail).toContainText('手上的事：還在做的工作、志工、社團或學習。');
+  await expect(detail).toContainText('落在官祿，這些特質會表現在手上的工作與活動上。');
+  await expect(detail).not.toContainText('適合服務、餐飲、福利、需要和氣的工作');
+  // 財帛宮（天機）：宮位說明講積蓄，星的特質也講在積蓄與花錢上，不寫「靠腦袋賺錢」
+  await map.getByRole('button', { name: /^財帛：管積蓄與花錢的方式/ }).click();
+  await expect(detail).toContainText('積蓄和理財態度：錢怎麼花、守不守得住。');
+  await expect(detail).toContainText('落在財帛，這些特質會表現在積蓄與花錢的方式上。');
+  await expect(detail).not.toContainText('靠腦袋賺錢');
+
+  // 小寶：身宮、格局、地圖的子女宮、官祿和財帛的星
+  await who.selectOption(BAO.id);
+  await openAll();
+  await expect(dv.locator('section.card.feature', { hasText: '小寶的紫微重點' })).toContainText('身宮（將來的重心）：身宮在夫妻宮：長大以後很重視伴侶和合作關係；現在先學會和身邊的人好好相處。');
+  await expect(dv.locator('#ziwei-pattern')).toContainText('祿存和化祿都在三方四正：福氣厚，長大以後財源不只一條，越經營越有。');
+  await expect(map.getByRole('button', { name: /^子女：管學弟妹、創作與才藝/ })).toContainText('學弟妹才藝');
+  await map.getByRole('button', { name: /^官祿：管讀書與學業/ }).click();
+  await expect(detail).toContainText('落在官祿，這些特質會表現在讀書與學業上。');
+  await expect(detail).not.toContainText('適合企劃、幕僚、技術');
+  await map.getByRole('button', { name: /^財帛：管零用錢與金錢觀念/ }).click();
+  await expect(detail).toContainText('落在財帛，這些特質會表現在零用錢與金錢觀念上。');
+  await expect(detail).not.toContainText('先有名後有利');
+
+  // 自己（36 歲）照原本：身宮標中年以後、地圖寫長輩上司和工作
+  await who.selectOption(ME.id);
+  await openAll();
+  await expect(dv.locator('section.card.feature', { hasText: '的紫微重點' })).toContainText('身宮（中年以後的重心）：身宮在遷移宮：常在外面跑、適合外地發展');
+  await expect(map).toContainText('長輩上司');
+  await expect(map).toContainText('工作');
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test.describe('今日推算過程打開才下載（第十四輪）', () => {
   // 擋掉 Service Worker：要攔截、擋掉檔案下載（Service Worker 接手的請求 page.route 攔不到）；
   // 有 Service Worker 時離線也打得開，另一條「離線」測試會測

@@ -75,11 +75,109 @@ export function sanFang(z, pal) {
   return { list, mutagens, lucky, sha, score, tone, text };
 }
 
+// 格局的白話（本 App 撰寫）：work 是上班年紀的講法；young（未滿 18 歲）、old（六十歲以上）講那個年紀做得到、碰得到的事，
+// 沒寫的照 work。帶宮名、星名的是函式。格局成不成立、吉凶不分年紀。
+// 2026-12-18 第十九輪掃 2009～2024、1940～1960 年出生的盤：孩子的格局寫「公職、企業內勤」「業務、外勤」「自動扣款」「簽約、作保」，
+// 八十幾歲的長輩寫「適合業務、外勤…到外地發展」「利於考試、升學、證照與公職」「前程光明」
+const FIRE_TAN = {
+  work: (fire, at) => `貪狼和${fire}同在${at}：容易有突然的好機會或爆發性的收穫；來得快也去得快，賺到要守得住。`,
+  young: (fire, at) => `貪狼和${fire}同在${at}：容易有突然的好機會或好表現；來得快也去得快，表現好的時候更要穩住。`,
+  old: (fire, at) => `貪狼和${fire}同在${at}：容易有突然的好機會或意外的收穫；來得快也去得快，到手的要守得住。`,
+};
+const STEADY = '天府、天相從三方照入命宮：衣食穩定、有資源與貴人，在穩定的環境裡最能發揮。';
+export const PATTERN_TEXT = {
+  命無正曜: { work: (stars) => `命宮沒有主星，借遷移宮的${stars}來看：適應力強、受環境影響大，也容易搖擺，選對環境和身邊的人特別重要。` },
+  殺破狼: {
+    work: '命宮坐七殺、破軍或貪狼（三顆星永遠在三方四正互相照會）：一生變動多、開創性強，適合挑戰與改變，不適合一成不變；起伏大，要有長期目標穩住。',
+    old: '命宮坐七殺、破軍或貪狼（三顆星永遠在三方四正互相照會）：一生變動多、開創性強，喜歡新鮮、不愛一成不變；起伏大，凡事穩著來。',
+  },
+  機月同梁: {
+    work: '命宮三方四正由天機、太陰、天同、天梁組成：適合在制度裡穩定發展（公職、企業內勤、專業幕僚），按部就班比冒險創業更有利。',
+    young: '命宮三方四正由天機、太陰、天同、天梁組成：喜歡規律、穩定的環境，讀書、做事按部就班最有效。',
+    old: '命宮三方四正由天機、太陰、天同、天梁組成：喜歡規律、穩定的生活，按部就班比冒險更有利。',
+  },
+  府相朝垣: { work: '天府、天相從三方照入命宮：衣食穩定、有資源與貴人，適合在穩定的組織裡發揮。', young: STEADY, old: STEADY },
+  君臣慶會: { work: '紫微坐命又會左輔、右弼：帝星有臣子輔佐，領導力能真正發揮，做事有人跟、有人幫。' },
+  三奇嘉會: {
+    work: '生年化祿、化權、化科都在命宮的三方四正：名、利、權都有機會兼得，是相當好的組合。',
+    young: '生年化祿、化權、化科都在命宮的三方四正：長大以後名、利、權都有機會兼得，是相當好的組合。',
+  },
+  雙祿守命: {
+    work: '祿存和化祿都在命宮：財源不只一條，越經營越有。',
+    young: '祿存和化祿都在命宮：福氣厚，長大以後財源不只一條，越經營越有。',
+    old: '祿存和化祿都在命宮：福氣厚，衣食無缺，財源不只一條。',
+  },
+  雙祿朝垣: {
+    work: '祿存和化祿都在三方四正：財源不只一條，越經營越有。',
+    young: '祿存和化祿都在三方四正：福氣厚，長大以後財源不只一條，越經營越有。',
+    old: '祿存和化祿都在三方四正：福氣厚，衣食無缺，財源不只一條。',
+  },
+  祿馬交馳: {
+    work: (at) => `祿星和天馬同在${at}：財和「動」結合，越跑越有，適合業務、外勤、貿易、常出差或到外地發展。`,
+    young: (at) => `祿星和天馬同在${at}：好運和「動」結合，越動越有；多出門、多參加活動，機會跟著來。`,
+    old: (at) => `祿星和天馬同在${at}：好運和「動」結合；多出門走動、和人來往，好運跟著來。`,
+  },
+  天乙拱命: {
+    work: '天魁、天鉞都在三方四正：一生常遇貴人提拔，關鍵時刻有人幫。',
+    young: '天魁、天鉞都在三方四正：一生常遇貴人，老師、長輩肯拉一把，關鍵時刻有人幫。',
+    old: '天魁、天鉞都在三方四正：一生常遇貴人，關鍵時刻有人幫。',
+  },
+  左右夾命: { work: '左輔、右弼在命宮兩側：人緣與助力好，做事容易有人幫忙。' },
+  昌曲夾命: {
+    work: '文昌、文曲在命宮兩側：聰明好學、有文采，考試與文書運佳。',
+    old: '文昌、文曲在命宮兩側：聰明好學、有文采，寫字、文件手續的事都順手。',
+  },
+  陽梁昌祿: {
+    work: '太陽、天梁、文昌與祿星會在三方四正：傳統上利於考試、升學、證照與公職。',
+    young: '太陽、天梁、文昌與祿星會在三方四正：傳統上利於考試、升學，讀書運好。',
+    old: '太陽、天梁、文昌與祿星會在三方四正：傳統上主名聲好、受人敬重，文書往來順手。',
+  },
+  石中隱玉: {
+    work: '巨門在子午坐命又見祿權科：像石頭裡藏著玉，年輕時不顯，越磨越亮；宜低調累積實力。',
+    old: '巨門在子午坐命又見祿權科：像石頭裡藏著玉，年輕時不顯，越磨越亮，屬於大器晚成。',
+  },
+  日照雷門: { work: '太陽在卯宮坐命（旭日東昇）：光明積極、名聲容易打開。' },
+  月朗天門: {
+    work: '太陰在亥宮坐命（月亮最亮的位置）：細膩聰慧，財運與人緣都好。',
+    young: '太陰在亥宮坐命（月亮最亮的位置）：細膩聰慧，人緣好，長大以後財運也好。',
+  },
+  明珠出海: {
+    work: '命宮在未沒有主星，太陽在卯、太陰在亥從三方照入：日月並明，前程光明。',
+    old: '命宮在未沒有主星，太陽在卯、太陰在亥從三方照入：日月並明，一生名聲好、福氣厚。',
+  },
+  火貪格: FIRE_TAN,
+  鈴貪格: FIRE_TAN,
+  羊陀夾忌: {
+    work: '命宮有化忌又被擎羊、陀羅夾住：容易進退兩難、壓力大，凡事多一份耐心，重大決定不要急。',
+    young: '命宮有化忌又被擎羊、陀羅夾住：容易進退兩難、壓力大，凡事多一份耐心，卡住時找家人、老師商量。',
+    old: '命宮有化忌又被擎羊、陀羅夾住：容易進退兩難、壓力大，凡事多一份耐心，重大決定和家人商量。',
+  },
+  空劫夾命: {
+    work: '地空、地劫在命宮兩側：想法天馬行空、人生容易起落，理財要保守、不宜投機。',
+    young: '地空、地劫在命宮兩側：想法天馬行空、容易起落，零用錢照計畫用，不跟風亂買。',
+  },
+  刑囚夾印: {
+    work: '廉貞、天相同在命宮又遇擎羊：容易捲入是非或法律糾紛，簽約、作保要特別小心。',
+    young: '廉貞、天相同在命宮又遇擎羊：容易捲入是非、糾紛，借東西、答應別人的事要講清楚。',
+  },
+  祿逢空劫: {
+    work: (at) => `${at}的祿星遇到地空、地劫：錢容易來了又去，存錢要靠紀律與自動扣款。`,
+    young: (at) => `${at}的祿星遇到地空、地劫：零用錢容易來了又去，從小記帳，先存一半再花。`,
+    old: (at) => `${at}的祿星遇到地空、地劫：錢容易來了又去，照計畫花用，大筆支出先和家人商量。`,
+  },
+};
+function patternText(name, life, args) {
+  const t = PATTERN_TEXT[name];
+  const x = t[life] || t.work;
+  return typeof x === 'function' ? x(...args) : x;
+}
+
 /**
  * 命宮常見格局（各派共通、條件明確的二十多種）。
+ * @param {{life?:string}} [o] life：被看的人今年的年紀段（age.js 的 lifeAt），只換講法（PATTERN_TEXT）
  * @returns {{name, tone:'good'|'bad'|'mixed', text}[]}
  */
-export function mingPatterns(z) {
+export function mingPatterns(z, { life = 'work' } = {}) {
   const ming = z.palaces.find((p) => p.name === '命宮');
   if (!ming) return [];
   const sf = sanFang(z, ming);
@@ -93,42 +191,42 @@ export function mingPatterns(z) {
   const flank = (a, b) => (has(sides[0], a) && has(sides[1], b)) || (has(sides[0], b) && has(sides[1], a));
   const mut = (m) => sf.mutagens.some((x) => x.mutagen === m);
   const out = [];
-  const add = (name, tone, text) => out.push({ name, tone, text });
+  const add = (name, tone, ...args) => out.push({ name, tone, text: patternText(name, life, args) });
 
-  if (!ming.major.length) add('命無正曜', 'mixed', `命宮沒有主星，借遷移宮的${mingMajor.join('、') || '星曜'}來看：適應力強、受環境影響大，也容易搖擺，選對環境和身邊的人特別重要。`);
+  if (!ming.major.length) add('命無正曜', 'mixed', mingMajor.join('、') || '星曜');
   // 殺破狼只看命宮真正坐的星：空宮借來遷移宮的貪狼時，七殺、破軍在遷移宮的三合，不在命宮的三方四正（那時三方反而是府相）
-  if (ming.major.some((st) => ['七殺', '破軍', '貪狼'].includes(st.name))) add('殺破狼', 'mixed', '命宮坐七殺、破軍或貪狼（三顆星永遠在三方四正互相照會）：一生變動多、開創性強，適合挑戰與改變，不適合一成不變；起伏大，要有長期目標穩住。');
-  else if (['天機', '太陰', '天同', '天梁'].every((n) => majors.has(n))) add('機月同梁', 'good', '命宮三方四正由天機、太陰、天同、天梁組成：適合在制度裡穩定發展（公職、企業內勤、專業幕僚），按部就班比冒險創業更有利。');
+  if (ming.major.some((st) => ['七殺', '破軍', '貪狼'].includes(st.name))) add('殺破狼', 'mixed');
+  else if (['天機', '太陰', '天同', '天梁'].every((n) => majors.has(n))) add('機月同梁', 'good');
   const others = sf.list.slice(1).flatMap((x) => x.palace.major.map((s) => s.name));
-  if (!mingMajor.includes('天府') && !mingMajor.includes('天相') && others.includes('天府') && others.includes('天相')) add('府相朝垣', 'good', '天府、天相從三方照入命宮：衣食穩定、有資源與貴人，適合在穩定的組織裡發揮。');
-  if (mingMajor.includes('紫微') && ming.major.length && minors.has('左輔') && minors.has('右弼')) add('君臣慶會', 'good', '紫微坐命又會左輔、右弼：帝星有臣子輔佐，領導力能真正發揮，做事有人跟、有人幫。');
-  if (mut('化祿') && mut('化權') && mut('化科')) add('三奇嘉會', 'good', '生年化祿、化權、化科都在命宮的三方四正：名、利、權都有機會兼得，是相當好的組合。');
+  if (!mingMajor.includes('天府') && !mingMajor.includes('天相') && others.includes('天府') && others.includes('天相')) add('府相朝垣', 'good');
+  if (mingMajor.includes('紫微') && ming.major.length && minors.has('左輔') && minors.has('右弼')) add('君臣慶會', 'good');
+  if (mut('化祿') && mut('化權') && mut('化科')) add('三奇嘉會', 'good');
   const luInMing = has(ming, '祿存') && [...ming.major, ...ming.minor].some((st) => st.mutagen === '化祿');
-  if (luInMing) add('雙祿守命', 'good', '祿存和化祿都在命宮：財源不只一條，越經營越有。');
-  else if (minors.has('祿存') && mut('化祿')) add('雙祿朝垣', 'good', '祿存和化祿都在三方四正：財源不只一條，越經營越有。');
+  if (luInMing) add('雙祿守命', 'good');
+  else if (minors.has('祿存') && mut('化祿')) add('雙祿朝垣', 'good');
   const luMa = sf.list.find((x) => has(x.palace, '天馬') && (has(x.palace, '祿存') || [...x.palace.major, ...x.palace.minor].some((s) => s.mutagen === '化祿')));
-  if (luMa) add('祿馬交馳', 'good', `祿星和天馬同在${luMa.palace.name}：財和「動」結合，越跑越有，適合業務、外勤、貿易、常出差或到外地發展。`);
-  if (minors.has('天魁') && minors.has('天鉞')) add('天乙拱命', 'good', '天魁、天鉞都在三方四正：一生常遇貴人提拔，關鍵時刻有人幫。');
-  if (flank('左輔', '右弼')) add('左右夾命', 'good', '左輔、右弼在命宮兩側：人緣與助力好，做事容易有人幫忙。');
-  if (flank('文昌', '文曲')) add('昌曲夾命', 'good', '文昌、文曲在命宮兩側：聰明好學、有文采，考試與文書運佳。');
-  if (majors.has('太陽') && majors.has('天梁') && minors.has('文昌') && (minors.has('祿存') || mut('化祿'))) add('陽梁昌祿', 'good', '太陽、天梁、文昌與祿星會在三方四正：傳統上利於考試、升學、證照與公職。');
+  if (luMa) add('祿馬交馳', 'good', luMa.palace.name);
+  if (minors.has('天魁') && minors.has('天鉞')) add('天乙拱命', 'good');
+  if (flank('左輔', '右弼')) add('左右夾命', 'good');
+  if (flank('文昌', '文曲')) add('昌曲夾命', 'good');
+  if (majors.has('太陽') && majors.has('天梁') && minors.has('文昌') && (minors.has('祿存') || mut('化祿'))) add('陽梁昌祿', 'good');
   const juMen = ming.major.find((s) => s.name === '巨門');
   // 巨門化忌（或命宮有化忌）就不是石中隱玉：那是羊陀夾忌、是非纏身的組合，兩格不能並存
   const mingJi = [...ming.major, ...ming.minor].some((st) => st.mutagen === '化忌');
-  if (['子', '午'].includes(ming.branch) && juMen && !mingJi && (['化祿', '化權', '化科'].includes(juMen.mutagen) || has(ming, '祿存'))) add('石中隱玉', 'good', '巨門在子午坐命又見祿權科：像石頭裡藏著玉，年輕時不顯，越磨越亮；宜低調累積實力。');
-  if (ming.branch === '卯' && ming.major.some((s) => s.name === '太陽')) add('日照雷門', 'good', '太陽在卯宮坐命（旭日東昇）：光明積極、名聲容易打開。');
-  if (ming.branch === '亥' && ming.major.some((s) => s.name === '太陰')) add('月朗天門', 'good', '太陰在亥宮坐命（月亮最亮的位置）：細膩聰慧，財運與人緣都好。');
+  if (['子', '午'].includes(ming.branch) && juMen && !mingJi && (['化祿', '化權', '化科'].includes(juMen.mutagen) || has(ming, '祿存'))) add('石中隱玉', 'good');
+  if (ming.branch === '卯' && ming.major.some((s) => s.name === '太陽')) add('日照雷門', 'good');
+  if (ming.branch === '亥' && ming.major.some((s) => s.name === '太陰')) add('月朗天門', 'good');
   const sunAt = z.palaces.find((p) => p.major.some((s) => s.name === '太陽'));
   const moonAt = z.palaces.find((p) => p.major.some((s) => s.name === '太陰'));
-  if (ming.branch === '未' && !ming.major.length && sunAt?.branch === '卯' && moonAt?.branch === '亥') add('明珠出海', 'good', '命宮在未沒有主星，太陽在卯、太陰在亥從三方照入：日月並明，前程光明。');
+  if (ming.branch === '未' && !ming.major.length && sunAt?.branch === '卯' && moonAt?.branch === '亥') add('明珠出海', 'good');
   for (const [fire, label] of [['火星', '火貪格'], ['鈴星', '鈴貪格']]) {
     const hit = sf.list.find((x) => x.palace.major.some((s) => s.name === '貪狼') && has(x.palace, fire));
-    if (hit) add(label, 'mixed', `貪狼和${fire}同在${hit.palace.name}：容易有突然的好機會或爆發性的收穫；來得快也去得快，賺到要守得住。`);
+    if (hit) add(label, 'mixed', fire, hit.palace.name);
   }
-  if (has(ming, '祿存') && [...ming.major, ...ming.minor].some((s) => s.mutagen === '化忌')) add('羊陀夾忌', 'bad', '命宮有化忌又被擎羊、陀羅夾住：容易進退兩難、壓力大，凡事多一份耐心，重大決定不要急。');
-  if (flank('地空', '地劫')) add('空劫夾命', 'bad', '地空、地劫在命宮兩側：想法天馬行空、人生容易起落，理財要保守、不宜投機。');
-  if (has(ming, '廉貞') && has(ming, '天相') && has(ming, '擎羊')) add('刑囚夾印', 'bad', '廉貞、天相同在命宮又遇擎羊：容易捲入是非或法律糾紛，簽約、作保要特別小心。');
+  if (has(ming, '祿存') && [...ming.major, ...ming.minor].some((s) => s.mutagen === '化忌')) add('羊陀夾忌', 'bad');
+  if (flank('地空', '地劫')) add('空劫夾命', 'bad');
+  if (has(ming, '廉貞') && has(ming, '天相') && has(ming, '擎羊')) add('刑囚夾印', 'bad');
   const luKong = sf.list.find((x) => (has(x.palace, '祿存') || [...x.palace.major, ...x.palace.minor].some((s) => s.mutagen === '化祿')) && (has(x.palace, '地空') || has(x.palace, '地劫')));
-  if (luKong) add('祿逢空劫', 'bad', `${luKong.palace.name}的祿星遇到地空、地劫：錢容易來了又去，存錢要靠紀律與自動扣款。`);
+  if (luKong) add('祿逢空劫', 'bad', luKong.palace.name);
   return out;
 }
