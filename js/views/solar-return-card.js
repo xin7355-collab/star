@@ -8,6 +8,7 @@ import { PLACE_GROUPS } from '../core/places.js';
 import { SIGNS, formatDegree, signOfLongitude } from '../core/zodiac.js';
 import { zoneToday, formatZoneTime, wallFields } from '../core/tz.js';
 import { returnYear, buildSolarReturn, srPoints, srNote, srPlaceFor } from '../core/solar-return.js';
+import { lifeAt } from '../core/age.js';
 import { SR_BASIS, SR_PLACE_NOTE } from '../core/solar-return-texts.js';
 
 const TONE = { good: 'tone-good', bad: 'tone-bad', info: 'tone-info' };
@@ -68,7 +69,8 @@ export function fillSolarReturn(body, { person, input, natal }) {
       const at = sr.window
         ? `回歸時刻：大約 ${ymd(sr.from)}，前後可能差半天（${md(wallFields(sr.window.fromUtc, tz))} ${formatZoneTime(sr.window.fromUtc, tz)}～${md(wallFields(sr.window.toUtc, tz))} ${formatZoneTime(sr.window.toUtc, tz)}，${where}）`
         : `回歸時刻：${ymd(sr.local)} ${formatZoneTime(sr.utcMs, tz)}（${where}）`;
-      const pts = srPoints(sr);
+      // 看孩子、長輩照回歸那一年的年紀講（「這一次」「下一次」各算各的：17 歲的人看下一次就照大人講）
+      const pts = srPoints(sr, lifeAt(input.date.y, sr.year));
       const note = srNote(sr);
       fill(result,
         h('p', { class: 'sr-moment', text: at }),

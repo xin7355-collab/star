@@ -2355,6 +2355,127 @@ test('綜合解讀「各系統怎麼說」看孩子與長輩（第十五輪，20
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('交叉分析與太陽回歸盤看孩子與長輩（第十七輪，2026/12/24）：卡片標題、列名、結論、做法照選的那天的年紀講——6 歲的小寶講學校生活、零用錢、心情與人緣，15 歲的小安往後翻到滿 18 歲那年整張換回大人的、「跳到」和摺疊上的清單跟著換，81 歲的阿嬤講手上的事、學習；回歸盤講功課和朋友；自己照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-24T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-22T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：小寶（2020/5/5 10:00，6 歲）、小安（2011/9/9 08:00，2029 年滿 18）、阿嬤（1945/2/2 07:00，81 歲）。
+  // 改以前小寶的列名是「事業」「財運」「感情」，做法寫「適合提案、爭取升遷」「適合談加薪、接新案」「開車放慢」；
+  // 阿嬤寫「適合提案、爭取升遷」；回歸盤小寶寫「日常工作和健康：工作流程」「感情和合作上……談合作」
+  const BAO = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  const AN = { id: 'p-99999999999999aa', name: '小安', gender: '女', relation: 'child', createdAt: at, raw: raw(2011, 9, 9, '08:00') };
+  const GRAN = { id: 'p-99999999999999bb', name: '阿嬤', gender: '女', relation: 'elder', createdAt: at, raw: raw(1945, 2, 2, '07:00') };
+  await seed(page, [ME, BAO, AN, GRAN]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const chips = dv.locator('#fold-cross nav.jump .jump-chip');
+  const pfList = dv.locator('#fold-cross > summary .pf-list');
+  const titles = dv.locator('#cross-topics section.card h2');
+  const row = (topic) => dv.locator(`#cross-row-${topic}`);
+  const label = (topic) => row(topic).locator(':scope > .hour-head b');
+  // 列和「要注意的主題」所有的字（連收起來的「各系統怎麼說」）
+  const words = async () => (await dv.locator('#cross-topics ol.cross-rows, #cross-warn').allTextContents()).join('\n');
+  const KID_ADULT = /工作|加薪|升遷|投資|伴侶|另一半|合約|簽約|開車|騎車|約會|表白|出差|事業|收入|姻緣|財運|感情|上司|同事|客戶/;
+  const OLD_ADULT = /工作|事業|升遷|加薪|約會|表白|提案|上司|同事|接新案|職場/;
+  const YOUNG = ['整體・學校生活・零用錢', '心情與人緣・家庭・健康', '交通・學業・人生變動'];
+  const WORK = ['整體・事業・財運', '感情・家庭・健康', '交通・學業・人生變動'];
+  const cross = async () => {
+    await tab(page, 'destiny');
+    await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('cross');
+    await openFold(page, 'cross');
+  };
+  const span = (name) => dv.locator('#cross-intro').getByRole('radiogroup', { name: '看多長的一段' }).locator('label', { hasText: name });
+
+  // 小寶（6 歲）：12/24 這一天
+  await who.selectOption(BAO.id);
+  await cross();
+  await expect(chips).toHaveText(YOUNG);
+  await expect(titles).toHaveText(YOUNG);
+  await expect(pfList).toHaveText(YOUNG.join('、'));
+  await expect(label('career')).toHaveText('學校生活');
+  await expect(label('money')).toHaveText('零用錢');
+  await expect(label('love')).toHaveText('心情與人緣');
+  await expect(row('career')).toContainText('只有占星說學校的事比較順，八字、紫微沒有特別的訊號：參考就好。');
+  await expect(row('career')).toContainText('適合參加比賽、競選幹部、上台表現。');
+  // 錢那一列：流日的八字依據用講零用錢的那一句；生命靈數的流日偏財那一票孩子不列
+  await expect(row('money')).toContainText('只有八字說零用錢、花錢這方面比較順，紫微、占星沒有特別的訊號：參考就好。');
+  await expect(row('money')).toContainText('壬申是小寶的「偏財」日，干支對小寶是助力：活動和想買的東西變多，花零用錢的地方也多，先想好再花。');
+  await expect(row('money')).toContainText('零用錢可以存一部分，養成記帳的習慣。');
+  await expect(row('travel')).toContainText('上下學、過馬路多留意，出門有大人陪同。');
+  expect(await words()).not.toMatch(KID_ADULT);
+  // 一年：也是孩子的講法
+  await span('一年').click();
+  await expect(dv.locator('#cross-periods h3')).toHaveText('2026/12/24 所在的一年');
+  await expect(row('change')).toContainText('紫微說新的開始比較順，八字提醒生活上的變動比較多，要給時間適應。');
+  await expect(chips).toHaveText(YOUNG);
+  expect(await words()).not.toMatch(KID_ADULT);
+
+  // 小安（15 歲）：一年往後翻，2029 年滿 18 歲那年卡片整張換回大人的，「跳到」和摺疊上的清單跟著換；往回翻再換回來
+  await who.selectOption(AN.id);
+  await cross();
+  await span('一年').click();
+  await expect(chips).toHaveText(YOUNG);
+  const next = dv.locator('#cross-intro').getByRole('button', { name: '後一年' });
+  await next.click();
+  await next.click();
+  await expect(dv.locator('#cross-periods h3')).toHaveText('2028/12/24 所在的一年');
+  await expect(chips).toHaveText(YOUNG);
+  await expect(label('career')).toHaveText('學校生活');
+  await next.click();
+  await expect(dv.locator('#cross-periods h3')).toHaveText('2029/12/24 所在的一年');
+  await expect(chips).toHaveText(WORK);
+  await expect(titles).toHaveText(WORK);
+  await expect(pfList).toHaveText(WORK.join('、'));
+  await expect(label('career')).toHaveText('事業');
+  await expect(label('love')).toHaveText('感情');
+  await expect(dv.locator('#cross-topics li.cross-row')).toHaveCount(9);
+  await dv.locator('#cross-intro').getByRole('button', { name: '前一年' }).click();
+  await expect(chips).toHaveText(YOUNG);
+  await expect(pfList).toHaveText(YOUNG.join('、'));
+  // 換過卡以後「跳到」還點得到：點第二顆到「心情與人緣・家庭・健康」那張
+  await chips.nth(1).click();
+  await expect(dv.locator('#cross-topics-2')).toBeInViewport();
+
+  // 阿嬤（81 歲）：講手上的事、學習
+  await who.selectOption(GRAN.id);
+  await cross();
+  await span('一天').click();
+  await expect(chips).toHaveText(['整體・手上的事・財運', '感情・家庭・健康', '交通・學習・人生變動']);
+  await expect(label('career')).toHaveText('手上的事');
+  await expect(label('study')).toHaveText('學習');
+  expect(await words()).not.toMatch(OLD_ADULT);
+  await span('一年').click();
+  await expect(dv.locator('#cross-warn li', { hasText: '學習' })).toContainText('紫微、占星都提醒文件、表格要多檢查。');
+  expect(await words()).not.toMatch(OLD_ADULT);
+
+  // 自己（36 歲）照原本的
+  await who.selectOption(ME.id);
+  await cross();
+  await span('一天').click();
+  await expect(chips).toHaveText(WORK);
+  await expect(label('career')).toHaveText('事業');
+
+  // 時運→今年→回歸盤：照回歸那一年的年紀講（小寶 2026/5/5 那次）
+  await who.selectOption(BAO.id);
+  await tab(page, 'fortune');
+  await page.locator('.period-bar label', { hasText: '今年' }).click();
+  await openFold(page, 'fortune');
+  const sr = page.locator('#solar-return');
+  await expect(sr.locator('h2')).toHaveText('小寶的太陽回歸盤');
+  const pts = sr.locator('ul.sr-points > li');
+  await expect(pts.filter({ hasText: '太陽在第 6 宮' })).toContainText('這一年的重心在功課和健康：讀書的步調、作息、運動，適合調整生活習慣。');
+  await expect(pts.filter({ hasText: '金星在第 7 宮' })).toContainText('這一年在朋友和合作上比較順、氣氛好，適合交朋友、和人合作。');
+  await expect(pts.filter({ hasText: '金星在第 7 宮' })).toHaveClass(/tone-good/);
+  await expect(pts.filter({ hasText: '上升落在本命第 6 宮' })).toContainText('這一年的舞台在本命盤管功課、健康的地方');
+  await expect(sr.locator('ul.sr-points')).not.toContainText(/工作|感情|進修|共同財務|深層關係/);
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test.describe('今日推算過程打開才下載（第十四輪）', () => {
   // 擋掉 Service Worker：要攔截、擋掉檔案下載（Service Worker 接手的請求 page.route 攔不到）；
   // 有 Service Worker 時離線也打得開，另一條「離線」測試會測

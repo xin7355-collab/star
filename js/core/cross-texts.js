@@ -15,13 +15,27 @@ export const TOPICS = [
   { id: 'change', label: '人生變動' },
 ];
 
+// 看孩子（未滿 18 歲）、長輩（六十歲以上）時列名照年紀換，判斷不變（年紀用 age.js 的 lifeAt，以選的那天為準）。
+// 2026-12-18 第十七輪：看六歲的小寶（虛構）列名寫「事業」「財運」「感情」，做法寫「適合提案、爭取升遷」「適合約會、表白」
+// 「開車放慢」；看八十一歲的阿嬤（虛構）寫「適合提案、爭取升遷」「適合談加薪、接新案」。
+// 孩子的事業是學校生活、財運是零用錢（和時運「今年要注意」同一個詞）、感情是心情與人緣；長輩的事業是手上的事、學業是學習
+export const TOPIC_LABEL_LIFE = {
+  young: { career: '學校生活', money: '零用錢', love: '心情與人緣' },
+  old: { career: '手上的事', study: '學習' },
+};
+/** 某個主題在這個年紀的列名 */
+export const topicLabel = (id, life = 'work') => (TOPIC_LABEL_LIFE[life] && TOPIC_LABEL_LIFE[life][id]) || TOPICS.find((t) => t.id === id).label;
+
 // 畫面上 9 個主題分三張卡、每張 3 個（12/8 介面盤點：一張 3.3 屏，「跳到」只看得到一個「9 個主題逐一看」）。
-// 標題寫死、不拿上面的 label 組：「整體狀態」放進標題太長
+// 標題用列名組，看孩子、長輩時跟著換；「整體狀態」放進標題太長，標題只寫「整體」
 export const TOPIC_GROUPS = [
-  { title: '整體・事業・財運', ids: ['overall', 'career', 'money'] },
-  { title: '感情・家庭・健康', ids: ['love', 'family', 'health'] },
-  { title: '交通・學業・人生變動', ids: ['travel', 'study', 'change'] },
+  { ids: ['overall', 'career', 'money'] },
+  { ids: ['love', 'family', 'health'] },
+  { ids: ['travel', 'study', 'change'] },
 ];
+const TITLE_WORD = { overall: '整體' };
+/** 三張卡的標題（大人：整體・事業・財運／感情・家庭・健康／交通・學業・人生變動） */
+export const groupTitles = (life = 'work') => TOPIC_GROUPS.map((g) => g.ids.map((id) => TITLE_WORD[id] || topicLabel(id, life)).join('・'));
 
 export const PERIOD_TYPES = [
   { value: 'day', label: '一天' },
@@ -73,6 +87,74 @@ export const BAD_DO = {
   study: '報名資料、文件多檢查一次，讀書計畫拆小一點。',
   change: '重大決定預留彈性、給自己留退路，不急著一次到位。',
 };
+
+// 結論、做法的孩子版、長輩版（沒寫的照大人版）。孩子不談升遷、加薪、約會、出差、開車，自己決定不了的事（轉學、搬家）
+// 只講「先說清楚、給時間適應」；長輩不跑業務、不談加薪、不轉職，不叫他「多關心長輩」。
+// 和時運「今年要注意」（warning-focus.js 的 FOCUS_LIFE）講同一件事的地方用同一句
+const LIFE_WORDS = {
+  young: {
+    goodSay: { career: '學校的事比較順', money: '零用錢、花錢這方面比較順', love: '心情比較好、人緣不錯', change: '新的開始比較順' },
+    badSay: {
+      overall: '這段時間要多照顧、多留意', career: '學校的事要多留意', money: '零用錢要有計畫，別亂花', love: '心情起伏要多留意',
+      study: '讀書、考試要多細心', change: '生活上的變動比較多，要給時間適應',
+    },
+    goodDo: {
+      overall: '比賽、表演、新的學習可以排在這段時間，多嘗試。',
+      career: '適合參加比賽、競選幹部、上台表現。',
+      money: '零用錢可以存一部分，養成記帳的習慣。',
+      love: '適合交朋友、參加團體活動。',
+      family: '適合多陪家人，全家出遊、一起做事都好。',
+      travel: '出遊、校外活動可以排在這段時間。',
+      study: '適合準備考試、參加檢定、學才藝。',
+      change: '想學新才藝、參加新的社團或活動，可以在這段時間開始，先和家人商量好。',
+    },
+    badDo: {
+      overall: '作息規律、別排太滿，有事先跟家人說。',
+      career: '功課和同學相處多留意，有狀況早點和老師溝通。',
+      money: '零用錢記帳、有計畫地花，不借錢給同學、不亂買。',
+      love: '心情起伏比較大，累了先休息，有心事跟家人或老師說。',
+      family: '家裡有變動（搬家、轉學）先說清楚，給時間適應；家人多陪伴、多照應。',
+      health: '睡飽一點、別玩太累；身體不舒服先跟家人說、看醫生，命理只是提醒，不能取代醫療。',
+      travel: '上下學、過馬路多留意，出門有大人陪同。',
+      study: '作業和考卷多檢查一次，讀書計畫拆小一點。',
+      change: '搬家、轉學這類大事先說清楚，給時間適應，不要一次到位。',
+    },
+  },
+  old: {
+    goodSay: { career: '手上的事比較順', study: '學新東西、處理文件比較順' },
+    badSay: { career: '手上的事要多小心', study: '文件、表格要多檢查' },
+    goodDo: {
+      career: '想做的事可以排進來，當志工、幫家裡的忙、發展興趣都順。',
+      money: '適合整理財務、照計畫花用；不熟的投資、借貸不碰。',
+      love: '適合和另一半、家人出門走走，談家裡重要的事。',
+      health: '適合散步、做溫和的運動、調整作息。',
+      travel: '出門旅行、探親可以排在這段時間。',
+      study: '適合上課、學新東西、參加社團。',
+      change: '想搬家、整理家裡、開始新的生活安排，可以在這段時間推動，先和家人商量。',
+    },
+    badDo: {
+      career: '重要的事留文字紀錄、多確認一次，不急著做大改變。',
+      money: '大筆的錢不借人、不作保，留意詐騙，留一筆預備金。',
+      family: '家人多聯絡、多照應；居住、家務的變動先評估再做。',
+      health: '作息正常，走路、上下樓梯多留意；身體不舒服早點看醫生，命理只是提醒，不能取代醫療。',
+      travel: '出門、上下樓梯多留意，開車放慢，行程和票券多確認一次。',
+      study: '文件、表格多檢查一次，學新東西慢慢來。',
+      change: '搬家、大筆花費這類大決定先和家人商量、留退路，不要一次到位。',
+    },
+  },
+};
+
+/** 流日數的孩子版（windfall.js 的 DAY_NUMBER_TEXT 沒列的照原句）：8 是「財務與機會之日，適合處理錢的事」 */
+export const DAY_NUMBER_YOUNG = { 8: '機會多的日子，適合把想做的事做好' };
+
+/** 這個年紀的結論、做法（life：age.js 的 lifeAt；大人就是上面四張表） */
+export function crossWords(life = 'work') {
+  const w = LIFE_WORDS[life] || {};
+  return {
+    goodSay: { ...GOOD_SAY, ...w.goodSay }, badSay: { ...BAD_SAY, ...w.badSay },
+    goodDo: { ...GOOD_DO, ...w.goodDo }, badDo: { ...BAD_DO, ...w.badDo },
+  };
+}
 
 /** 畫面的小標：每個系統的看法是哪一種 */
 export const DIR_WORD = { good: '順', bad: '要小心', mixed: '好壞都有', info: '只提醒' };

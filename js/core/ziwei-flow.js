@@ -28,8 +28,12 @@ const FLOW_DOMAIN_YOUNG = {
 };
 const MUTAGEN_TEXT_YOUNG = { ...MUTAGEN_TEXT, 化權: '你比較有主見，適合自己拿主意' };
 const LATER = '這一宮講長大以後的感情';
+// 看長輩（六十歲以上）：不寫「工作和事業」「上司」「桃花」（2026-12-18 第十七輪：八十一歲的阿嬤（虛構）流年寫
+// 「化祿（太陽）在官祿宮：工作和事業這方面比較順」）。順不順、走到哪一宮不變
+const FLOW_DOMAIN_OLD = { 兄弟: '兄弟姊妹和朋友', 子女: '子女和晚輩', 官祿: '手上的事', 父母: '長輩和文件' };
+const FLOW_DOMAIN_LIFE = { young: FLOW_DOMAIN_YOUNG, old: FLOW_DOMAIN_OLD };
 
-const domainOf = (name, life = 'work') => (life === 'young' && FLOW_DOMAIN_YOUNG[name]) || FLOW_DOMAIN[name] || name;
+const domainOf = (name, life = 'work') => (FLOW_DOMAIN_LIFE[life] && FLOW_DOMAIN_LIFE[life][name]) || FLOW_DOMAIN[name] || name;
 /** 畫面上的宮名：iztro 只有命宮帶「宮」字，其他補上，讀起來才不會變成「在子女：」 */
 export const palaceLabel = (name) => (name.endsWith('宮') ? name : `${name}宮`);
 /** 星在本命盤的哪一宮。四化星（十四主星與昌曲左右）一定排在盤上：找不到代表資料壞了，直接報錯，不默默少講一化 */
@@ -81,7 +85,8 @@ export function flowReading(z, flow, { unit = '這段時間', life = 'work' } = 
   }
   const domain = domainOf(pal.name, life);
   const later = young && pal.name === '夫妻';
-  const focus = later ? `${LATER}，現在先不用看。` : `${domain}的事比較有感。`;
+  // 長輩官祿宮的說法本身就是「手上的事」，再接「的事」會變成「手上的事的事比較有感」（第十七輪單元測試抓到）
+  const focus = later ? `${LATER}，現在先不用看。` : `${domain}${domain.endsWith('事') ? '' : '的事'}比較有感。`;
   return { palace: pal.name, domain, focus, later, stemBranch: flow.stemBranch, mutagens, tone, reason };
 }
 

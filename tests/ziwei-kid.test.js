@@ -217,3 +217,30 @@ test('工作與未來方向的紫微大限：童限不標成現在，下一步�
   const me = future({ y: 1990, m: 8, d: 15 }, 6, '男');
   assert.equal(me.current.focus, DECADE_FOCUS[me.current.palace]);
 });
+
+test('紫微流月流日看長輩（第十七輪）：官祿宮講手上的事，不寫工作和事業、上司、桃花；順不順、走到哪一宮不變，大人照舊', () => {
+  // 虛構的阿嬤（1945/2/2 07:00 女，81 歲）：改之前流年寫「化祿（太陽）在官祿宮：工作和事業這方面比較順」
+  const z = chart({ y: 1945, m: 2, d: 2 }, 7, '女');
+  const flows = [...z.flows.months, ...z.flows.days];
+  const seen = new Set();
+  for (const f of flows) {
+    const o = flowReading(z, f, { unit: '這段時間', life: 'old' });
+    const a = flowReading(z, f, { unit: '這段時間' });
+    assert.deepEqual([o.palace, o.tone, o.reason, o.mutagens.map((m) => [m.mutagen, m.star, m.palace])], [a.palace, a.tone, a.reason, a.mutagens.map((m) => [m.mutagen, m.star, m.palace])]);
+    for (const t of [o.focus, ...o.mutagens.map((m) => m.text)]) assert.doesNotMatch(t, /工作|事業|上司|桃花|合夥|同事/, t);
+    for (const m of o.mutagens) seen.add(m.palace);
+  }
+  assert.ok(['官祿', '父母', '子女', '兄弟'].some((p) => seen.has(p)), `四化落的宮：${[...seen].join('、')}`);
+  // 這段時間的命宮走到官祿宮：長輩講手上的事，大人照原本的
+  const at = { ...flows[0], index: z.palaces.find((p) => p.name === '官祿').index };
+  // 「手上的事」後面不再接「的事」（改之前是「手上的事的事比較有感。」）
+  assert.equal(flowReading(z, at, { life: 'old' }).focus, '手上的事比較有感。');
+  assert.equal(flowReading(z, at).focus, '工作和事業的事比較有感。');
+  // 十二宮都走一次、三個年紀段都看：不會組出「的事的事」
+  for (const p of z.palaces) {
+    for (const life of ['young', 'work', 'old']) {
+      const r = flowReading(z, { ...flows[0], index: p.index }, { life });
+      assert.doesNotMatch(r.focus, /的事的事/, `${life} ${p.name}：${r.focus}`);
+    }
+  }
+});

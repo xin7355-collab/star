@@ -8,7 +8,7 @@ import { asProcess } from '../ui/fold.js';
 import { load, save } from '../ui/storage.js';
 import { DEFAULT_TZ } from '../core/tz.js';
 import { addDays, isoDate, daysInMonth, MAX_YEAR } from '../core/date.js';
-import { DIR_WORD, DATA_NOTE, LEVEL_LABEL, STEP_LABEL, LIMITS, TOPIC_GROUPS } from '../core/cross-texts.js';
+import { DIR_WORD, DATA_NOTE, LEVEL_LABEL, STEP_LABEL, LIMITS, TOPIC_GROUPS, groupTitles } from '../core/cross-texts.js';
 import { loadProfile, ziweiOpts } from './profile.js';
 
 const TONE = { good: 'tone-good', bad: 'tone-bad', mixed: 'tone-info', info: 'tone-info' };
@@ -80,6 +80,23 @@ export async function drawCross(p, input, opts, { ctx }) {
   const periods = h('div', { class: 'cross-periods' });
   const warnBody = h('div', { class: 'cross-warn-body' });
   const groupBodies = TOPIC_GROUPS.map(() => h('div', { class: 'cross-rows-body' }));
+  const rules = h('details', { class: 'more', id: 'cross-rules' }, h('summary', { text: '怎麼判斷的' }),
+    X.RULES_TEXT.map((t) => h('p', { class: 'small', text: t })),
+    h('p', { class: 'muted small', text: `${LIMITS[0]}；命理只是參考，重大決定還是看實際情況。` }));
+  const topicsBox = h('div', { id: 'cross-topics' });
+  // 三張主題卡的標題照被看的人在選的那天的年紀（孩子「整體・學校生活・零用錢」、長輩「整體・手上的事・財運」）。
+  // 跨過 18 歲、60 歲那天時整張換掉、不只改字：「跳到」和摺疊上的清單看外框換了哪些卡才重新點名（ui/jump-nav.js、ui/fold.js）
+  let shownLife = null;
+  function topicCards(life) {
+    if (life === shownLife) return;
+    shownLife = life;
+    const titles = groupTitles(life);
+    const last = TOPIC_GROUPS.length - 1;
+    fill(topicsBox, TOPIC_GROUPS.map((g, i) => h('section', { class: 'card', id: `cross-topics-${i + 1}` },
+      cardHead(h, 'book', titles[i], i === 0 ? '每個主題：幾個系統一致、誰說順、誰說要小心' : null),
+      groupBodies[i],
+      i === last ? rules : null)));
+  }
 
   function go(d) {
     date = d;
@@ -141,6 +158,7 @@ export async function drawCross(p, input, opts, { ctx }) {
       fill(periods, h('p', { class: 'warn', text: msg }));
       fill(warnBody);
       groupBodies.forEach((body) => fill(body));
+      topicCards(shownLife || 'work');
       return;
     }
     fill(periods, h('h3', { text: r.label }), h('ul', { class: 'cross-systems' }, r.systems.map(sysLine)));
@@ -150,6 +168,7 @@ export async function drawCross(p, input, opts, { ctx }) {
         h('span', { class: 'small', text: w.text }))))
       : h('p', { class: 'muted', text: '這段期間沒有系統說要小心的主題。' }));
     // 每個主題都分到一張（tests/cross-analysis.test.js 檢查），換期間時三張一起重畫
+    topicCards(r.life);
     groupBodies.forEach((body, i) => fill(body, h('ol', { class: 'cross-rows' },
       r.rows.filter((row) => TOPIC_GROUPS[i].ids.includes(row.topic)).map((row) => rowBlock(row, r.systems)))));
   }
@@ -164,15 +183,8 @@ export async function drawCross(p, input, opts, { ctx }) {
     h('details', { class: 'more', id: 'cross-periods' }, h('summary', { text: '各系統看的期間（起訖不一樣）' }), periods));
   const warnCard = h('section', { class: 'card', id: 'cross-warn' },
     cardHead(h, 'bell', '要注意的主題', '有系統說要小心的，多系統一致的排前面'), warnBody);
-  const last = TOPIC_GROUPS.length - 1;
-  const topicCards = TOPIC_GROUPS.map((g, i) => h('section', { class: 'card', id: `cross-topics-${i + 1}` },
-    cardHead(h, 'book', g.title, i === 0 ? '每個主題：幾個系統一致、誰說順、誰說要小心' : null),
-    groupBodies[i],
-    i === last ? h('details', { class: 'more', id: 'cross-rules' }, h('summary', { text: '怎麼判斷的' }),
-      X.RULES_TEXT.map((t) => h('p', { class: 'small', text: t })),
-      h('p', { class: 'muted small', text: `${LIMITS[0]}；命理只是參考，重大決定還是看實際情況。` })) : null));
   paint();
   // 三張包在一個 #cross-topics 裡：「跳到」會把裡面的三張各列一顆。
   // 外面留期間選擇和「要注意的主題」（結論）；各主題逐系統的對照是推算過程，收進命盤頁的摺疊
-  return [head, warnCard, asProcess(h('div', { id: 'cross-topics' }, topicCards))];
+  return [head, warnCard, asProcess(topicsBox)];
 }

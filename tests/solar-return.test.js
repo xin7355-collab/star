@@ -13,7 +13,11 @@ import { PLACES } from '../js/core/places.js';
 import {
   returnMoment, returnYear, buildSolarReturn, srPoints, srSignals, srNote, srPlaceFor, ascCusp, RULERS, HOUSE_TOPICS,
 } from '../js/core/solar-return.js';
-import { SR_NOTE, ANGULAR, RISING_YEAR, SUN_HOUSE_YEAR } from '../js/core/solar-return-texts.js';
+import {
+  SR_NOTE, ANGULAR, ANGULAR_AREA, RISING_YEAR, SUN_HOUSE_YEAR, RISING_YEAR_LIFE, SUN_HOUSE_YEAR_LIFE, ANGULAR_AREA_LIFE, ANGULAR_LIFE,
+} from '../js/core/solar-return-texts.js';
+import { houseThemeOf } from '../js/core/timing-life.js';
+import { HOUSE_THEME } from '../js/core/timing.js';
 
 const TZ = 'Asia/Taipei';
 const TAIPEI = { lat: 25.03, lon: 121.56, name: '臺北市' };
@@ -273,4 +277,105 @@ test('回歸盤地點：認得的代號用那個地方（含時區），不認�
     assert.deepEqual(srPlaceFor(input, bad), birth, String(bad));
   }
   assert.equal(srPlaceFor({ place: null, tz: TZ }, 'nowhere'), null);
+});
+
+// 第十七輪（2026-12-18）：看孩子、長輩時回歸盤照回歸那一年的年紀講。改之前六歲的小寶（虛構）寫「這一年的重心在日常工作和健康：
+// 工作流程…」「這一年在感情和合作上比較順、氣氛好，適合經營關係、談合作」；八十一歲的阿嬤寫「這一年在事業上機會比較多」。
+const KID_ADULT = /工作|事業|升遷|加薪|投資|伴侶|另一半|戀愛|感情|約會|談合作|進修|收入|合約|簽約|開車|結婚|子女|職場|主管|同事/;
+const OLD_ADULT = /工作|事業|升遷|加薪|戀愛|談感情|約會|職場|談合作|主管|同事/;
+
+test('照年紀換講法：孩子、長輩的回歸盤句子（上升、太陽、角宮、宮位管的事）不講不合年紀的事；大人照舊', () => {
+  for (const [life, bad] of [['young', KID_ADULT], ['old', OLD_ADULT]]) {
+    for (let s = 0; s < 12; s += 1) assert.doesNotMatch(RISING_YEAR_LIFE[life][s] || RISING_YEAR[s], bad, `${life} 上升${SIGNS[s].name}`);
+    for (let n = 1; n <= 12; n += 1) {
+      assert.doesNotMatch(SUN_HOUSE_YEAR_LIFE[life][n] || SUN_HOUSE_YEAR[n], bad, `${life} 太陽第 ${n} 宮`);
+      assert.doesNotMatch(houseThemeOf(n, life), bad, `${life} 第 ${n} 宮管的事`);
+    }
+    for (const h of [1, 4, 7, 10]) {
+      for (const b of Object.keys(ANGULAR)) {
+        const t = `${ANGULAR_AREA_LIFE[life][h] || ANGULAR_AREA[h]}上${ANGULAR_LIFE[life][b] || ANGULAR[b].text}`;
+        assert.doesNotMatch(t, bad, `${life} ${b} 在第 ${h} 宮：${t}`);
+        assert.doesNotMatch(t, BANNED, t);
+      }
+    }
+  }
+  for (let n = 1; n <= 12; n += 1) assert.equal(houseThemeOf(n), HOUSE_THEME[n]);
+});
+
+test('照年紀換講法：同一張回歸盤，孩子、長輩挑的重點、好壞、交叉分析的主題都和大人一樣，只換句子', () => {
+  const KID = natalOf({ y: 2020, m: 5, d: 5 }, { h: 10, mi: 0 }); // 虛構的小寶
+  const shape = (pts) => pts.map(({ key, tone, house, body, title }) => [key, tone, house, body, title]);
+  const sig = (sr, life) => srSignals(sr, life).map(({ topic, dir, rule }) => `${topic}/${dir}/${rule}`);
+  let changed = 0;
+  for (let y = 2020; y <= 2037; y += 1) {
+    const sr = buildSolarReturn(KID, { year: y, tz: TZ, place: TAIPEI });
+    const work = srPoints(sr);
+    assert.deepEqual(srPoints(sr, 'work'), work, `${y} 大人一字不差`);
+    for (const life of ['young', 'old']) {
+      const pts = srPoints(sr, life);
+      assert.deepEqual(shape(pts), shape(work), `${y} ${life}`);
+      assert.deepEqual(sig(sr, life), sig(sr), `${y} ${life}`);
+      for (const p of pts) assert.ok(!/undefined|NaN/.test(p.text), `${y} ${life}：${p.text}`);
+      changed += pts.filter((p, i) => p.text !== work[i].text).length;
+    }
+  }
+  assert.ok(changed > 20, `只有 ${changed} 句換了講法`);
+  // 2026 年那一次（虛構的小寶六歲）：太陽在第 6 宮講功課，第 7 宮的金星講交朋友
+  const sr = buildSolarReturn(KID, { year: 2026, tz: TZ, place: TAIPEI });
+  const text = (life, key) => srPoints(sr, life).find((p) => p.key === key).text;
+  assert.equal(sr.positions.Sun.house, 6);
+  assert.equal(text('young', 'sun'), SUN_HOUSE_YEAR_LIFE.young[6]);
+  assert.equal(text('work', 'sun'), SUN_HOUSE_YEAR[6]);
+  assert.equal(text('young', 'angular-Venus'), `這一年在朋友和合作上${ANGULAR_LIFE.young.Venus}`);
+  assert.equal(text('old', 'angular-Venus'), `這一年在另一半和親友上${ANGULAR_LIFE.old.Venus}`);
+});
+
+// 突變驗證（第十七輪）抓到前一個測試漏掉的：回歸上升、月亮、命主星、上升落本命這幾句改回大人句，十八年加起來換掉的句子還是超過 20 句，
+// 前一個測試照樣綠燈。這裡逐點對：那個年紀有自己的說法就一定要用，沒有才照大人的。
+test('照年紀換講法：回歸上升、月亮、命主星、上升落本命的宮位也照年紀講；交叉分析用的訊號同一套句子', () => {
+  const KID = natalOf({ y: 2020, m: 5, d: 5 }, { h: 10, mi: 0 }); // 虛構的小寶
+  const GRANNY = natalOf({ y: 1945, m: 2, d: 2 }, { h: 7, mi: 0 }); // 虛構的阿嬤
+  const text = (sr, life, key) => srPoints(sr, life).find((p) => p.key === key).text;
+  // 小寶 2026 年（6 歲）：上升射手座、命主星木星在第 8 宮、上升落在本命第 6 宮
+  const kid = buildSolarReturn(KID, { year: 2026, tz: TZ, place: TAIPEI });
+  assert.equal(text(kid, 'young', 'rising'), '這一年想往外走、學新東西，適合出遊、多看多學；答應別人的事別說太滿。');
+  assert.equal(text(kid, 'work', 'rising'), '這一年想往外走、學新東西，適合旅行、進修；承諾別說太滿。');
+  assert.equal(text(kid, 'young', 'ruler'), '上升射手的守護星是木星：這一年做事的力氣多半花在家人的支持、內心感受這些事上。');
+  assert.equal(text(kid, 'work', 'ruler'), '上升射手的守護星是木星：這一年做事的力氣多半花在共同財務、深層關係這些事上。');
+  assert.equal(text(kid, 'young', 'asc-natal'), '這一年的舞台在本命盤管功課、健康的地方，很多事會從這裡開始。');
+  // 阿嬤 2026 年（81 歲）：上升天秤座、命主星金星在第 5 宮、上升落在本命第 9 宮
+  const granny = buildSolarReturn(GRANNY, { year: 2026, tz: TZ, place: TAIPEI });
+  assert.equal(text(granny, 'old', 'rising'), '這一年人際和親友往來是重點，適合多聯絡、經營關係；做決定別一直拖。');
+  assert.equal(text(granny, 'old', 'ruler'), '上升天秤的守護星是金星：這一年做事的力氣多半花在興趣、創作、子孫這些事上。');
+  assert.equal(text(granny, 'old', 'asc-natal'), '這一年的舞台在本命盤管遠行、學習、信念的地方，很多事會從這裡開始。');
+  // 交叉分析拿的訊號：和卡片上同一句，不會卡片換了、交叉分析還是大人的
+  const kidSig = srSignals(kid, 'young').map((s) => s.text);
+  assert.ok(kidSig.includes(`回歸盤太陽在第 6 宮：${SUN_HOUSE_YEAR_LIFE.young[6]}`), kidSig.join('\n'));
+  assert.ok(kidSig.includes('回歸盤上升射手座：這一年想往外走、學新東西，適合出遊、多看多學；答應別人的事別說太滿。'), kidSig.join('\n'));
+  for (const t of kidSig) assert.doesNotMatch(t, KID_ADULT, t);
+  for (const t of srSignals(granny, 'old').map((s) => s.text)) assert.doesNotMatch(t, OLD_ADULT, t);
+  // 兩張盤各掃十八年：每一點都用那個年紀的說法，而且每一種點都掃到年紀版和大人不同的例子（不然這段等於沒測）
+  const hit = { rising: 0, moon: 0, ruler: 0, 'asc-natal': 0 };
+  for (const natal of [KID, GRANNY]) {
+    for (let y = 2020; y <= 2037; y += 1) {
+      const sr = buildSolarReturn(natal, { year: y, tz: TZ, place: TAIPEI });
+      for (const life of ['young', 'old']) {
+        for (const p of srPoints(sr, life)) {
+          if (p.key === 'rising') {
+            const own = RISING_YEAR_LIFE[life][sr.rising];
+            assert.equal(p.text, own || RISING_YEAR[sr.rising], `${y} ${life} 上升${SIGNS[sr.rising].name}`);
+            if (own && own !== RISING_YEAR[sr.rising]) hit.rising += 1;
+            continue;
+          }
+          if (!(p.key in hit)) continue;
+          const mine = houseThemeOf(p.house, life);
+          assert.ok(p.text.includes(mine), `${y} ${life} ${p.key}：${p.text}`);
+          if (mine === HOUSE_THEME[p.house]) continue;
+          assert.ok(!p.text.includes(HOUSE_THEME[p.house]), `${y} ${life} ${p.key} 還是大人的：${p.text}`);
+          hit[p.key] += 1;
+        }
+      }
+    }
+  }
+  for (const [k, n] of Object.entries(hit)) assert.ok(n > 0, `${k} 沒有掃到年紀版和大人不同的例子`);
 });

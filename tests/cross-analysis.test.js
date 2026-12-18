@@ -10,9 +10,11 @@ import { personalDayNumber } from '../js/core/windfall.js';
 import { addDays, isoDate } from '../js/core/date.js';
 import { analyzePeriod, compareSystems, buildWarnings, srPlaceFor, TOPICS, PERIOD_TYPES, PERIOD_NOTE, CLASS_LABEL, RULES_TEXT } from '../js/core/cross-analysis.js';
 import { returnMoment } from '../js/core/solar-return.js';
-import { TOPIC_GROUPS } from '../js/core/cross-texts.js';
+import { TOPIC_GROUPS, groupTitles, crossWords, topicLabel, DAY_NUMBER_YOUNG } from '../js/core/cross-texts.js';
 import { wallFields } from '../js/core/tz.js';
 import { GOOD_SAY, BAD_SAY, GOOD_DO, BAD_DO, PARTIAL_NOTE, NONE_DO, FEW_NOTE, LIMITS } from '../js/core/cross-texts.js';
+import { SHISHEN_YEAR as SHISHEN_PLAIN, SHISHEN_YEAR_YOUNG, SHISHEN_YEAR_OLD } from '../js/core/lifeline-texts.js';
+import { DAY_NUMBER_TEXT } from '../js/core/windfall.js';
 
 const TZ = 'Asia/Taipei';
 const TAIPEI = { lat: 25.03, lon: 121.56 };
@@ -407,22 +409,29 @@ test('生命靈數流日數：8 算財運順、4 算要小心（照偏財運的�
   assert.match(trad.method, /傳統馬雅曆/);
 });
 
-test('文字檢查：不出現定論、恐嚇、機率的字眼，也沒有斷掉的句子（多個期間、兩個人掃過一遍）', () => {
+test('文字檢查：不出現定論、恐嚇、機率的字眼，也沒有斷掉的句子（多個期間，大人、孩子、長輩都掃過一遍）', () => {
   const BANNED = /一定|必有|必定|必然|注定|血光|車禍|車關|開刀|橫死|喪命|機率|%|剋夫|剋妻|命硬|守寡|短命|早死|保證|絕對會|普通/;
   // 例外：明講「不是機率」的免責句（規格書要求每筆觀點都附）、「不一定」（保留的說法，和打包票相反）
   const ALLOWED = ['不換算機率', '不是事件發生的機率', '不一定'];
   const texts = [...LIMITS, ...Object.values(GOOD_SAY), ...Object.values(BAD_SAY), ...Object.values(GOOD_DO), ...Object.values(BAD_DO), PARTIAL_NOTE, NONE_DO, FEW_NOTE, ...RULES_TEXT, ...Object.values(PERIOD_NOTE)];
-  const people = [ME, person({ birth: at(1985, 2, 3), time: { h: 23, mi: 30 }, gender: '女' }), person({ time: null, gender: '女', birth: at(2001, 12, 31) })];
+  // 孩子版、長輩版的列名、卡片標題、結論與做法（第十七輪）
+  for (const life of ['young', 'old']) {
+    const w = crossWords(life);
+    texts.push(...groupTitles(life), ...TOPICS.map((t) => topicLabel(t.id, life)), ...[w.goodSay, w.badSay, w.goodDo, w.badDo].flatMap((o) => Object.values(o)));
+  }
+  // 虛構：六歲的孩子、八十一歲的長輩（和檔尾「照年紀換講法」用的是同一組生日）
+  const people = [ME, person({ birth: at(1985, 2, 3), time: { h: 23, mi: 30 }, gender: '女' }), person({ time: null, gender: '女', birth: at(2001, 12, 31) }),
+    person({ birth: at(2020, 5, 5), time: { h: 10, mi: 0 }, gender: '男' }), person({ birth: at(1945, 2, 2), time: { h: 7, mi: 0 }, gender: '女' })];
   for (const p of people) {
     for (const [type, start, step, n] of [['day', at(2026, 11, 20), 3, 8], ['month', at(2026, 1, 15), 45, 5], ['year', at(2024, 6, 1), 400, 3]]) {
       for (let i = 0; i < n; i += 1) {
         const r = run(p, type, addDays(start, i * step));
         texts.push(r.label, ...r.systems.flatMap((s) => [s.reason, s.period ? s.period.label : '']));
         for (const x of r.rows) {
-          texts.push(x.conclusion, x.badge, ...x.advice);
+          texts.push(x.label, x.conclusion, x.badge, ...x.advice);
           for (const v of [...x.views, ...x.env]) texts.push(v.finding, ...v.advice, ...v.evidence.flatMap((e) => [e.rule, e.source, e.detail]));
         }
-        texts.push(...r.warnings.map((w) => w.text));
+        texts.push(...r.warnings.flatMap((w) => [w.label, w.text]));
       }
     }
   }
@@ -437,5 +446,259 @@ test('文字檢查：不出現定論、恐嚇、機率的字眼，也沒有斷�
 test('9 個主題分三張卡（12/8 拆大卡）：每個主題剛好分到一張、順序和原本一樣，以後多一個主題沒分組會在這裡紅', () => {
   // 少分一個主題，那一列就從畫面上消失；分兩次會出現兩列
   assert.deepEqual(TOPIC_GROUPS.flatMap((g) => g.ids), TOPICS.map((t) => t.id));
-  assert.deepEqual(TOPIC_GROUPS.map((g) => g.title), ['整體・事業・財運', '感情・家庭・健康', '交通・學業・人生變動']);
+  assert.deepEqual(groupTitles(), ['整體・事業・財運', '感情・家庭・健康', '交通・學業・人生變動']);
+  assert.deepEqual(groupTitles('work'), groupTitles());
+});
+
+// ── 照年紀換講法（第十七輪，2026-12-18）：判斷不變，只換看得到的字 ───────────────────────────
+// 改之前看六歲的小寶（虛構）：列名寫「事業」「財運」「感情」，做法寫「適合約會、表白、談重要的事」「適合談加薪、接新案」，
+// 八字寫「這一年感情的事件比較多（交往、結婚，或是感情的考驗）」；看八十一歲的阿嬤（虛構）做法寫「適合提案、爭取升遷」。
+const KID = person({ birth: at(2020, 5, 5), time: { h: 10, mi: 0 }, gender: '男' }); // 小寶
+const TEEN = person({ birth: at(2011, 9, 9), time: { h: 8, mi: 0 }, gender: '女' }); // 小安，2029 年滿 18
+const GRANNY = person({ birth: at(1945, 2, 2), time: { h: 7, mi: 0 }, gender: '女' }); // 阿嬤
+const SIXTY = person({ birth: at(1966, 6, 6), time: { h: 9, mi: 0 }, gender: '男' }); // 2026 年滿 60
+/** 同一個盤當成大人看：只把出生年換成 1990（八字、紫微、占星用的盤都不變；生命靈數流日數只看月日） */
+const asAdult = (p) => ({ ...p, birth: { ...p.birth, y: 1990 } });
+/** 一天（隔 11 天）、一個月（隔 47 天）、一年各掃幾次 */
+const SPANS = [['day', at(2026, 12, 1), 11, 8], ['month', at(2026, 1, 20), 47, 8], ['year', at(2024, 6, 1), 365, 5]];
+const sweep = (p, fn) => SPANS.forEach(([type, start, step, n]) => { for (let i = 0; i < n; i += 1) fn(run(p, type, addDays(start, i * step))); });
+/** 畫面上看得到的字：列名、結論、做法、各系統的看法和依據、要注意的那幾條 */
+function visible(r) {
+  const out = [r.label, ...r.systems.flatMap((s) => [s.reason, s.period ? s.period.label : ''])];
+  for (const x of r.rows) {
+    out.push(x.label, x.conclusion, x.badge, ...x.advice);
+    for (const v of [...x.views, ...x.env]) out.push(v.finding, ...v.advice, ...v.evidence.flatMap((e) => [e.rule, e.detail]));
+  }
+  return [...out, ...r.warnings.map((w) => `${w.label}：${w.text}`)].filter(Boolean);
+}
+// 孩子的事不出現這些（人生時間軸測試的 KID_BAD，加上交叉分析的列名和做法用過的字）；長輩不講上班的事、不講約會表白
+const KID_ADULT = /工作|加薪|升遷|投資|伴侶|另一半|作保|合夥|合約|買房|簽約|開車|騎車|異性緣|第三者|桃花|換跑道|創業|面試|提案|看房|結婚|職位|主管|上司|同事|接案|業務|約會|表白|出差|轉職|事業|婚|收入|進修|貸款|交易|開市|嫁娶|姻緣|財運|感情|戀愛|曖昧|妻星|夫星|老闆|客戶/;
+const OLD_ADULT = /工作|事業|升遷|加薪|換工作|約會|表白|轉職|主管|同事|接新案|接案|面試|提案|業務|職位|上司|換跑道|創業|出差|職場/;
+const evOf = (r, id, topic) => { const v = sys(r, id).views.find((x) => x.topic === topic); return v ? v.evidence : []; };
+
+test('照年紀換講法：列名照選的那一天的年紀——孩子講學校生活、零用錢、心情與人緣，長輩講手上的事、學習；大人一字不差', () => {
+  const labels = (r) => r.rows.map((x) => x.label);
+  const me = run(ME, 'day', at(2026, 12, 6));
+  assert.equal(me.life, 'work');
+  assert.deepEqual(labels(me), TOPICS.map((t) => t.label));
+  assert.deepEqual(crossWords('work'), { goodSay: GOOD_SAY, badSay: BAD_SAY, goodDo: GOOD_DO, badDo: BAD_DO });
+  assert.deepEqual(crossWords(), crossWords('work'));
+  const kid = run(KID, 'year', at(2026, 12, 24));
+  assert.equal(kid.life, 'young');
+  assert.deepEqual(labels(kid), ['整體狀態', '學校生活', '零用錢', '心情與人緣', '家庭', '健康', '交通', '學業', '人生變動']);
+  const granny = run(GRANNY, 'year', at(2026, 12, 24));
+  assert.equal(granny.life, 'old');
+  assert.deepEqual(labels(granny), ['整體狀態', '手上的事', '財運', '感情', '家庭', '健康', '交通', '學習', '人生變動']);
+  // 要注意的那幾條、三張卡的標題用同一個名字
+  const warned = [kid, granny].flatMap((r) => r.warnings.map((w) => [w.label, r.rows.find((x) => x.topic === w.topic).label]));
+  assert.ok(warned.length > 0);
+  for (const [a, b] of warned) assert.equal(a, b);
+  assert.deepEqual(groupTitles('young'), ['整體・學校生活・零用錢', '心情與人緣・家庭・健康', '交通・學業・人生變動']);
+  assert.deepEqual(groupTitles('old'), ['整體・手上的事・財運', '感情・家庭・健康', '交通・學習・人生變動']);
+  assert.equal(topicLabel('career', 'young'), '學校生活');
+  assert.equal(topicLabel('health', 'old'), '健康');
+  // 邊界：用選的那一天是哪一年算（和人生時間軸一樣），不是今天幾歲
+  assert.equal(run(TEEN, 'day', at(2028, 12, 31)).life, 'young');
+  assert.equal(run(TEEN, 'day', at(2029, 1, 1)).life, 'work');
+  assert.equal(run(SIXTY, 'day', at(2025, 12, 31)).life, 'work');
+  assert.equal(run(SIXTY, 'day', at(2026, 1, 1)).life, 'old');
+});
+
+test('照年紀換講法：分類和方向不變——同一組看法，孩子、長輩、大人每一列的分類、方向、要注意的順序都一樣，只有字不同', () => {
+  const all = TOPICS.map((t) => t.id);
+  const systems = [
+    fake('a', { views: [['overall', 'good'], ['career', 'bad'], ['money', 'good'], ['love', 'good'], ['study', 'bad']], covers: all }),
+    fake('b', { views: [['overall', 'good'], ['career', 'good'], ['family', 'bad'], ['study', 'bad']], covers: all }),
+    fake('c', { views: [['money', 'mixed'], ['travel', 'bad'], ['change', 'good']], covers: all }),
+  ];
+  const shape = (rows) => rows.map((x) => [x.topic, x.cls, x.direction, x.badge]);
+  const warnShape = (ws) => ws.map((w) => [w.topic, w.level, w.cls, w.systems]);
+  const work = compareSystems(systems);
+  assert.deepEqual(new Set(work.map((x) => x.cls)), new Set(['agree', 'differ', 'partial', 'none']));
+  for (const life of ['young', 'old']) {
+    const rows = compareSystems(systems, life);
+    assert.deepEqual(shape(rows), shape(work), life);
+    assert.deepEqual(warnShape(buildWarnings(rows, life)), warnShape(buildWarnings(work)), life);
+    assert.notDeepEqual(rows.map((x) => x.advice), work.map((x) => x.advice), `${life} 的做法有換`);
+  }
+  const kidCareer = compareSystems(systems, 'young').find((x) => x.topic === 'career');
+  assert.match(kidCareer.conclusion, /學校的事比較順/);
+  assert.deepEqual(kidCareer.advice, [`順的那一邊：${crossWords('young').goodDo.career}`, `要小心的那一邊：${crossWords('young').badDo.career}`]);
+});
+
+test('照年紀換講法：判斷不變——小寶的盤當成大人看，八字、紫微、占星每個主題的依據和方向都一樣；孩子只少配偶星、紫微夫妻宮、流日數的偏財運', () => {
+  const ev = (v) => (v ? v.evidence.map((e) => `${e.rule}／${e.dir}`) : []);
+  const gone = new Set();
+  let same = 0;
+  for (const [type, start, step, n] of SPANS) {
+    for (let i = 0; i < n; i += 1) {
+      const d = addDays(start, i * step);
+      const kid = run(KID, type, d);
+      const adult = run(asAdult(KID), type, d);
+      assert.deepEqual([kid.life, adult.life], ['young', 'work']);
+      for (const id of ['bazi', 'ziwei', 'transit']) {
+        const kv = sys(kid, id).views;
+        const av = sys(adult, id).views;
+        // 孩子不會多出大人沒有的主題
+        for (const k of kv) assert.ok(av.some((a) => a.topic === k.topic), `${kid.label} ${id} 多了 ${k.topic}`);
+        for (const a of av) {
+          const k = kv.find((v) => v.topic === a.topic);
+          if (a.topic !== 'love') {
+            assert.deepEqual([k && k.direction, ev(k)], [a.direction, ev(a)], `${kid.label} ${id} ${a.topic}`);
+            same += 1;
+            continue;
+          }
+          // 心情與人緣：孩子少掉的依據只能是配偶星、紫微夫妻宮（四化落在夫妻宮、這段時間的命宮走到夫妻宮）
+          const rest = ev(a);
+          for (const e of ev(k)) {
+            const j = rest.indexOf(e);
+            assert.ok(j >= 0, `${kid.label} ${id} 孩子多了 ${e}`);
+            rest.splice(j, 1);
+          }
+          for (const e of rest) {
+            assert.match(e, /^配偶星|在夫妻宮／|^命宮走到哪一宮／/, `${kid.label} ${id} 少了 ${e}`);
+            gone.add(e.split('／')[0]);
+          }
+        }
+      }
+      // 生命靈數：流日數的偏財運那一票孩子不列，整體那一票不變
+      const kn = sys(kid, 'numerology');
+      const an = sys(adult, 'numerology');
+      if (type === 'day') {
+        assert.deepEqual([kn.covers, an.covers], [['overall'], ['overall', 'money']]);
+        assert.deepEqual(kn.views.map((v) => [v.topic, v.direction]), an.views.filter((v) => v.topic === 'overall').map((v) => [v.topic, v.direction]));
+      } else {
+        assert.deepEqual(kn.views.map((v) => [v.topic, v.direction]), an.views.map((v) => [v.topic, v.direction]));
+      }
+    }
+  }
+  assert.ok(same > 100, `比對了 ${same} 個主題`);
+  assert.ok([...gone].some((r) => r.startsWith('配偶星')), '有掃到配偶星被拿掉的例子');
+  assert.ok([...gone].some((r) => r !== '配偶星（傳統說法）'), '有掃到紫微夫妻宮被拿掉的例子');
+});
+
+test('照年紀換講法：看孩子時看得到的字不講工作、投資、感情、開車（兩個孩子，一天、一個月、一年各掃幾次）', () => {
+  let n = 0;
+  for (const p of [KID, TEEN]) {
+    sweep(p, (r) => {
+      assert.equal(r.life, 'young', r.label);
+      for (const t of visible(r)) {
+        n += 1;
+        assert.doesNotMatch(t, KID_ADULT, `${r.label}：${t}`);
+      }
+    });
+  }
+  assert.ok(n > 1000, `掃了 ${n} 段字`);
+});
+
+test('照年紀換講法：看長輩時不講升遷、加薪、換工作、約會表白（八十一歲的阿嬤、剛滿六十的人）', () => {
+  let n = 0;
+  for (const p of [GRANNY, SIXTY]) {
+    sweep(p, (r) => {
+      // 1966 年生的人 2024、2025 年還是大人的講法
+      if (r.life !== 'old') return;
+      for (const t of visible(r)) {
+        n += 1;
+        assert.doesNotMatch(t, OLD_ADULT, `${r.label}：${t}`);
+      }
+    });
+  }
+  assert.ok(n > 1000, `掃了 ${n} 段字`);
+});
+
+test('照年紀換講法：十神講錢的那一句、配偶星、紅鸞、水星逆行、農民曆、流日數的孩子版與長輩版', () => {
+  // 1. 零用錢、財運那一列的流月流日：孩子、長輩的十神重心不講錢（偏財是「人緣、新鮮事」），用講錢的那一句；大人照舊用重心
+  for (const [p, table, life] of [[KID, SHISHEN_YEAR_YOUNG, 'young'], [GRANNY, SHISHEN_YEAR_OLD, 'old'], [ME, SHISHEN_PLAIN, 'work']]) {
+    let seen = 0;
+    for (const [type, start, step, n] of SPANS.slice(0, 2)) {
+      for (let i = 0; i < n * 2; i += 1) {
+        const r = run(p, type, addDays(start, i * step));
+        for (const e of evOf(r, 'bazi', 'money').filter((x) => x.source === '十神主題（綜合解讀）')) {
+          const ss = e.rule.slice(0, 2);
+          assert.ok(e.detail.endsWith(life === 'work' ? `：${table[ss].core}。` : `：${table[ss].money}`), `${life} ${r.label}：${e.detail}`);
+          seen += 1;
+        }
+      }
+    }
+    assert.ok(seen > 0, `${life} 有掃到財星的月或日`);
+  }
+  // 2. 配偶星：長輩講「和伴侶之間的事」，不講交往、結婚；孩子不列（上一個測試）
+  let spouse = 0;
+  sweep(GRANNY, (r) => {
+    for (const e of evOf(r, 'bazi', 'love').filter((x) => x.rule === '配偶星（傳統說法）')) {
+      assert.match(e.detail, /和伴侶之間的事比較多/, `${r.label}：${e.detail}`);
+      assert.doesNotMatch(e.detail, /交往|結婚|感情的事/, `${r.label}：${e.detail}`);
+      spouse += 1;
+    }
+  });
+  assert.ok(spouse > 0, '有掃到阿嬤的配偶星');
+  // 3. 紅鸞：2035 乙卯年，小寶屬鼠、紅鸞在卯；孩子講喜事、不講姻緣，大人照舊
+  const hl = (p) => evOf(run(p, 'year', at(2035, 6, 1)), 'bazi', 'love').find((e) => e.rule === '紅鸞').detail;
+  assert.equal(hl(KID), '乙卯年走到你的紅鸞（喜事的星）：家裡、身邊容易有喜事。');
+  assert.equal(hl(asAdult(KID)), '乙卯年走到你的紅鸞（姻緣、喜事的星）：感情、喜事的機會比較多。');
+  // 4. 水星逆行（大家都一樣，不算票）：孩子講作業和要帶的東西，不講合約
+  const mercury = (p) => run(p, 'year', at(2026, 6, 1)).env.find((v) => v.system === 'sky' && v.topic === 'travel').evidence.find((e) => e.rule === '水星逆行').detail;
+  assert.match(mercury(KID), /作業和要帶的東西多檢查/);
+  assert.doesNotMatch(mercury(KID), /合約/);
+  assert.match(mercury(ME), /溝通、合約、交通、3C 容易出包，重要文件多檢查/);
+  // 5. 農民曆：孩子不把嫁娶、開市、交易放進心情與人緣、學校生活、零用錢
+  const ADULT_ONLY = ['嫁娶', '納采', '訂盟', '開市', '赴任', '交易', '立券', '納財'];
+  const days = [];
+  for (let i = 0; days.length < 3 && i < 60; i += 1) {
+    const d = addDays(at(2026, 12, 1), i);
+    const a = almanac(d);
+    if ([...a.yi, ...a.ji].some((w) => ADULT_ONLY.includes(w))) days.push(d);
+  }
+  assert.equal(days.length, 3);
+  for (const d of days) {
+    const topics = (p) => run(p, 'day', d).env.filter((v) => v.system === 'almanac').map((v) => v.topic);
+    for (const t of topics(KID)) assert.ok(['overall', 'travel', 'family', 'study', 'health'].includes(t), `${isoDate(d)} 孩子的農民曆放進了 ${t}`);
+    assert.ok(topics(ME).some((t) => ['love', 'career', 'money'].includes(t)), `${isoDate(d)} 大人照舊`);
+  }
+  // 6. 流日數 8：孩子講機會多的日子、不講錢，偏財運那一票不列；大人照舊
+  let d8 = null;
+  for (let i = 0; !d8 && i < 30; i += 1) if (personalDayNumber(KID.birth, addDays(at(2026, 12, 1), i)) === 8) d8 = addDays(at(2026, 12, 1), i);
+  const kn = sys(run(KID, 'day', d8), 'numerology');
+  assert.deepEqual(kn.views.map((v) => [v.topic, v.finding]), [['overall', `流日數 8：${DAY_NUMBER_YOUNG[8]}。`]]);
+  const an = sys(run(asAdult(KID), 'day', d8), 'numerology');
+  assert.deepEqual(an.views.map((v) => [v.topic, v.finding]), [['overall', `流日數 8：${DAY_NUMBER_TEXT[8]}。`], ['money', `流日數 8：${DAY_NUMBER_TEXT[8]}。`]]);
+});
+
+// 突變驗證（第十七輪）抓到前面的測試漏掉的：上面的 run() 沒給回歸盤地點，一年的占星沒有回歸盤那幾票，回歸盤句子改回大人的也是綠燈；
+// 交大運那句的年份也沒掃到。這裡用畫面預設的回歸盤地點（出生地），挑實際會出現的年份逐句對。
+test('照年紀換講法：一年的回歸盤依據和交大運那句也照年紀講——依據、主題、方向和大人一樣，只換句子', () => {
+  const pick = (r) => ['transit', 'bazi'].flatMap((id) => sys(r, id).views.flatMap((v) => v.evidence
+    .filter((e) => e.source === '太陽回歸盤' || e.rule === '交大運')
+    .map((e) => ({ topic: v.topic, rule: e.rule, dir: e.dir, detail: e.detail }))));
+  const cases = [
+    // 小寶（虛構）2026 年：回歸盤上升射手座、太陽第 6 宮、金星在第 7 宮
+    [KID, at(2026, 12, 24), 'young', KID_ADULT, [
+      '回歸盤上升射手座：這一年想往外走、學新東西，適合出遊、多看多學；答應別人的事別說太滿。',
+      '回歸盤太陽在第 6 宮：這一年的重心在功課和健康：讀書的步調、作息、運動，適合調整生活習慣。',
+      '回歸盤金星在第 7 宮（角宮）：這一年在朋友和合作上比較順、氣氛好，適合交朋友、和人合作。',
+    ]],
+    // 小寶 2030 年交大運（壬午，偏財）
+    [KID, at(2030, 12, 24), 'young', KID_ADULT, ['交大運：這一年起換成 壬午（偏財）大運，接下來十年的重心是「人緣、新鮮事」，生活重心會轉換。']],
+    // 阿嬤（虛構）2024 年交大運（己巳，正官），回歸盤金星、火星、水星在第 10 宮
+    [GRANNY, at(2024, 12, 24), 'old', OLD_ADULT, [
+      '交大運：這一年起換成 己巳（正官）大運，接下來十年的重心是「名聲與責任」，生活重心會轉換。',
+      '回歸盤金星在第 10 宮（角宮）：這一年在生活重心上比較順、氣氛好，適合經營關係、多和親友聚聚。',
+    ]],
+  ];
+  for (const [p, d, life, bad, want] of cases) {
+    const srPlace = srPlaceFor(p.input, null);
+    const mine = run(p, 'year', d, { srPlace });
+    const adult = run(asAdult(p), 'year', d, { srPlace });
+    assert.deepEqual([mine.life, adult.life], [life, 'work']);
+    const a = pick(mine);
+    const b = pick(adult);
+    const tag = `${p.birth.y} 年生、${d.y} 年`;
+    assert.deepEqual(a.map(({ topic, rule, dir }) => [topic, rule, dir]), b.map(({ topic, rule, dir }) => [topic, rule, dir]), tag);
+    const texts = a.map((x) => x.detail);
+    for (const w of want) assert.ok(texts.includes(w), `${tag} 少了「${w}」\n${texts.join('\n')}`);
+    for (const t of texts) assert.doesNotMatch(t, bad, `${tag}：${t}`);
+    // 換了講法的句子，大人版不會混在孩子、長輩的依據裡
+    const adultOnly = b.map((x) => x.detail).filter((t) => !texts.includes(t));
+    assert.ok(adultOnly.length >= want.length, `${tag} 只有 ${adultOnly.length} 句換了講法`);
+  }
 });

@@ -47,15 +47,21 @@ export function processFold(cards, { key, label = '看推算過程', name = '' }
   if (!list.length) return null;
   const strip = (t) => (name && t.startsWith(`${name}的`) ? t.slice(name.length + 1) : t);
   // 外框裡的卡也要列（交叉分析三個主題包在一個外框裡）：和「跳到」用同一套點名，摺疊上寫的和打開後的標籤一致
-  const what = listText(cardsIn(list).map((x) => strip(x.title)));
+  const what = () => listText(cardsIn(list).map((x) => strip(x.title)));
+  const pfList = h('span', { class: 'pf-list', text: what() });
   // 內容框也給 id：裡面的「跳到」和頁面上方的「跳到」結構一樣（div > nav > div > button），沒有 id 時
   // 量鍵盤焦點的程式往上找 4 層組出同一個代號，Tab 走到第二個就以為繞回起點而停下（12/13 design-qa 33 張 FOCUS_UNVERIFIED）
   const fold = h('details', { class: 'process-fold', id: key ? `fold-${key}` : null, open: Boolean(key && opened.get(key)) },
-    h('summary', {},
-      h('span', { class: 'pf-label', text: label }),
-      what ? h('span', { class: 'pf-list', text: what }) : null),
+    h('summary', {}, h('span', { class: 'pf-label', text: label }), pfList),
     h('div', { class: 'pf-body', id: key ? `pf-${key}` : null }, jumpNav(list, { name }), ...list));
   fold.addEventListener('toggle', () => { if (key) opened.set(key, fold.open); });
+  // 外框裡的卡整張換掉時（交叉分析往後翻到滿 18 歲那天，卡名從「學校生活」換成「事業」）清單跟著改，和「跳到」一樣
+  const boxes = list.filter((el) => !el.matches('section.card'));
+  if (boxes.length) {
+    const mo = new MutationObserver(() => { pfList.textContent = what(); pfList.hidden = !pfList.textContent; });
+    boxes.forEach((el) => mo.observe(el, { childList: true }));
+  }
+  pfList.hidden = !pfList.textContent;
   return fold;
 }
 

@@ -150,3 +150,20 @@ test('句子都完整：沒有空值、斷句；說明一句話講完', () => {
     }
   }
 });
+
+test('第十七輪：長輩的土星回歸不寫「29 到 30 歲、59 歲前後」（八十八歲前後還有一次）；相位、好壞、時間不變，大人照舊', () => {
+  // 虛構的阿嬤（1945/2/2 07:00 台北）：2032 年 87 歲碰到第三次土星回歸，改之前寫「約 29 到 30 歲、59 歲前後」
+  const gran = natalOf({ y: 1945, m: 2, d: 2 }, 7, 0);
+  const plan = transitPlan('year', { y: 2032, m: 1, d: 1 });
+  const old = natalTransits(gran, plan, { tz: TZ, life: 'old' });
+  const adult = natalTransits(gran, plan, { tz: TZ });
+  const s = find(old, '行運土星 合相 本命土星');
+  const a = find(adult, '行運土星 合相 本命土星');
+  assert.deepEqual([s.tone, s.when], [a.tone, a.when]);
+  assert.match(a.text, /29 到 30 歲、59 歲前後/);
+  assert.match(s.text, /^土星回歸（約每 29 年一次）/);
+  assert.doesNotMatch(s.text, /29 到 30 歲|59 歲/);
+  assert.deepEqual(old.aspects.map((x) => [x.title, x.tone, x.when]), adult.aspects.map((x) => [x.title, x.tone, x.when]));
+  // 孩子、上班年紀不會碰到第三次回歸，照原本的說法
+  assert.equal(find(natalTransits(gran, plan, { tz: TZ, life: 'young' }), '行運土星 合相 本命土星').text, a.text);
+});

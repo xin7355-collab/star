@@ -386,3 +386,37 @@ test('掃 1932～2026 年出生的虛構盤：孩子、長輩那幾年的時間�
   assert.ok(charts >= 250, `只掃到 ${charts} 張`);
   assert.deepEqual([...lifes].sort(), ['old', 'work', 'young']);
 });
+
+test('第十七輪：太歲、天剋地沖、沖大運的解讀和建議照年紀講（交叉分析每一筆預警都列，不只分數是 0 的）；名稱、條件、分數不變，大人原樣', () => {
+  // 改之前交叉分析看六歲的小寶（虛構）寫「沖太歲：搬家、換工作、家庭變化的機會高」「簽約前細看」「工作、居住的變動先評估」
+  const KID_W = /換工作|工作|簽約|合約/;
+  const OLD_W = /換工作|工作/;
+  const seen = new Set();
+  for (const [p, life, bad] of [[KID, 'young', KID_W], [TEEN, 'young', KID_W], [GRAN, 'old', OLD_W]]) {
+    const years = Array.from({ length: 24 }, (_, i) => 2024 + i).filter((y) => lifeAt(p.date.y, y) === life);
+    for (const ln of liunian(p.b, years)) {
+      for (const w of yearWarnings(p.b, ln).filter((x) => ['taisui', 'ganzhi', 'cycle'].includes(x.category))) {
+        const t = warnTextOf(w, life);
+        assert.deepEqual([t.id, t.title, t.condition, t.score, t.trigger], [w.id, w.title, w.condition, w.score, w.trigger]);
+        assert.doesNotMatch(`${t.explanation}${t.advice}`, bad, `${life} ${ln.year} ${w.title}：${t.explanation}${t.advice}`);
+        assert.equal(warnTextOf(w, 'work'), w, '大人原樣');
+        seen.add(`${life}/${w.trigger.type}`);
+      }
+    }
+  }
+  // 掃到的種類（孩子：沖、刑、害太歲；長輩：沖太歲、刑太歲）——少了代表這個測試沒測到東西
+  for (const k of ['young/沖太歲', 'young/刑太歲', 'young/害太歲', 'old/沖太歲', 'old/刑太歲']) assert.ok(seen.has(k), `沒掃到 ${k}（掃到 ${[...seen].join('、')}）`);
+});
+
+test('第十七輪：交叉分析零用錢那一列用的十神講錢的句子——只有財星有，孩子講零用錢', () => {
+  for (const ss of Object.keys(SHISHEN_YEAR_YOUNG)) {
+    const m = SHISHEN_YEAR_YOUNG[ss].money;
+    if (['劫財', '偏財', '正財'].includes(ss)) {
+      assert.match(m, /零用錢/, ss);
+      noBad('young', [m], ss);
+      assert.equal(yearOf(ss, 'young').money, m);
+    } else {
+      assert.equal(m, undefined, `${ss} 不是財星，交叉分析的零用錢那一列不會用到`);
+    }
+  }
+});

@@ -93,6 +93,8 @@ const RETURNS = {
   Jupiter: '木星回歸（約每 12 年一次）：新的成長循環開始，適合規劃接下來幾年的方向。',
   Saturn: '土星回歸（約 29 到 30 歲、59 歲前後）：人生階段的大考，責任和方向重新洗牌，按部就班最穩。',
 };
+// 土星約 29.5 年繞一圈，八十八歲前後還有一次：大人版寫「29 到 30 歲、59 歲前後」對八十幾歲的人講錯了（人生時間軸 lifeline-texts.js 同一個理由）
+const RETURNS_LIFE = { old: { Saturn: '土星回歸（約每 29 年一次）：人生的又一次盤點，責任和現實的事變多，適合整理生活、把重要的事安排好。' } };
 
 const norm180 = (x) => ((((x + 180) % 360) + 360) % 360) - 180;
 
@@ -201,7 +203,7 @@ export function natalTransits(natal, { from, to, bodies = [...FAST_BODIES, ...SL
             exact,
             weight: T_WEIGHT[key] * P_WEIGHT[p.key] * asp.w * (1 - (0.5 * minDev) / TRANSIT_ORB[key]),
             title: `行運${BODY_NAME[key]} ${asp.name} 本命${p.name}`,
-            text: isReturn ? RETURNS[key] : aspectText(key, p.key, asp.kind, life),
+            text: isReturn ? (RETURNS_LIFE[life] && RETURNS_LIFE[life][key]) || RETURNS[key] : aspectText(key, p.key, asp.kind, life),
             when: whenText({ exact, start, end, minDev, approaching: Math.abs(fEnd) < Math.abs(f[iStart]) }, tz, from.y),
           });
         }

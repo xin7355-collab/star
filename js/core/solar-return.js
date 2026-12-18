@@ -11,8 +11,10 @@ import { SIGNS, signOfLongitude } from './zodiac.js';
 import { wallFields } from './tz.js';
 import { PLACES } from './places.js';
 import { addDays } from './date.js';
-import { HOUSE_THEME } from './timing.js';
-import { RISING_YEAR, SUN_HOUSE_YEAR, ANGULAR, ANGULAR_AREA, SR_NOTE } from './solar-return-texts.js';
+import { houseThemeOf } from './timing-life.js';
+import {
+  RISING_YEAR, SUN_HOUSE_YEAR, ANGULAR, ANGULAR_AREA, SR_NOTE, RISING_YEAR_LIFE, SUN_HOUSE_YEAR_LIFE, ANGULAR_AREA_LIFE, ANGULAR_LIFE,
+} from './solar-return-texts.js';
 
 const DAY = 86400000;
 // 傳統守護星（牡羊到雙魚）：回歸上升的守護星是這張盤的命主星。不用現代守護星（天王、海王、冥王），
@@ -141,28 +143,34 @@ export function buildSolarReturn(natal, { year, tz, place = null, timeGuess = fa
   return sr;
 }
 
+/** 年紀版的表裡有就用，沒有照大人版 */
+const byLife = (table, life, key) => (table[life] && table[life][key]) || null;
+
 /**
  * 回歸盤的重點（卡片和交叉分析共用）：回歸上升、太陽落的宮位、月亮落的宮位、角宮的行星、命主星、回歸上升落在本命哪一宮。
  * 沒有上升（沒有出生時間、沒有地點、極圈內）就只剩資料說明。
+ * @param life 回歸那一年的年紀（age.js 的 lifeAt）：孩子、長輩換講法，挑哪幾點、好壞不變
  * @returns {{key:string, tone:'good'|'bad'|'info', title:string, text:string, house?:number, body?:string}[]}
  */
-export function srPoints(sr) {
+export function srPoints(sr, life = 'work') {
   if (!sr.houses) return [];
   const p = sr.positions;
+  const theme = (n) => houseThemeOf(n, life);
   const out = [
-    { key: 'rising', tone: 'info', title: `上升${SIGNS[sr.rising].name}`, text: RISING_YEAR[sr.rising] },
-    { key: 'sun', tone: 'info', house: p.Sun.house, title: `太陽在第 ${p.Sun.house} 宮`, text: SUN_HOUSE_YEAR[p.Sun.house] },
-    { key: 'moon', tone: 'info', house: p.Moon.house, title: `月亮在第 ${p.Moon.house} 宮`, text: `這一年心情最常繫在${HOUSE_THEME[p.Moon.house]}這些事上，情緒的起落也多半從這裡來。` },
+    { key: 'rising', tone: 'info', title: `上升${SIGNS[sr.rising].name}`, text: byLife(RISING_YEAR_LIFE, life, sr.rising) || RISING_YEAR[sr.rising] },
+    { key: 'sun', tone: 'info', house: p.Sun.house, title: `太陽在第 ${p.Sun.house} 宮`, text: byLife(SUN_HOUSE_YEAR_LIFE, life, p.Sun.house) || SUN_HOUSE_YEAR[p.Sun.house] },
+    { key: 'moon', tone: 'info', house: p.Moon.house, title: `月亮在第 ${p.Moon.house} 宮`, text: `這一年心情最常繫在${theme(p.Moon.house)}這些事上，情緒的起落也多半從這裡來。` },
   ];
   for (const key of ANGULAR_BODIES) {
     const h = p[key].house;
     if (!ANGLES.includes(h)) continue;
-    out.push({ key: `angular-${key}`, body: key, tone: ANGULAR[key].tone, house: h, title: `${BODY_NAME[key]}在第 ${h} 宮（角宮）`, text: `這一年在${ANGULAR_AREA[h]}上${ANGULAR[key].text}` });
+    const area = byLife(ANGULAR_AREA_LIFE, life, h) || ANGULAR_AREA[h];
+    out.push({ key: `angular-${key}`, body: key, tone: ANGULAR[key].tone, house: h, title: `${BODY_NAME[key]}在第 ${h} 宮（角宮）`, text: `這一年在${area}上${byLife(ANGULAR_LIFE, life, key) || ANGULAR[key].text}` });
   }
   const ruler = RULERS[sr.rising];
   const rh = p[ruler].house;
-  out.push({ key: 'ruler', tone: 'info', house: rh, body: ruler, title: `命主星${BODY_NAME[ruler]}在第 ${rh} 宮`, text: `上升${SIGNS[sr.rising].short}的守護星是${BODY_NAME[ruler]}：這一年做事的力氣多半花在${HOUSE_THEME[rh]}這些事上。` });
-  if (sr.ascInNatal) out.push({ key: 'asc-natal', tone: 'info', house: sr.ascInNatal, title: `上升落在本命第 ${sr.ascInNatal} 宮`, text: `這一年的舞台在本命盤管${HOUSE_THEME[sr.ascInNatal]}的地方，很多事會從這裡開始。` });
+  out.push({ key: 'ruler', tone: 'info', house: rh, body: ruler, title: `命主星${BODY_NAME[ruler]}在第 ${rh} 宮`, text: `上升${SIGNS[sr.rising].short}的守護星是${BODY_NAME[ruler]}：這一年做事的力氣多半花在${theme(rh)}這些事上。` });
+  if (sr.ascInNatal) out.push({ key: 'asc-natal', tone: 'info', house: sr.ascInNatal, title: `上升落在本命第 ${sr.ascInNatal} 宮`, text: `這一年的舞台在本命盤管${theme(sr.ascInNatal)}的地方，很多事會從這裡開始。` });
   return out;
 }
 
@@ -192,14 +200,15 @@ export function srNote(sr) {
 /**
  * 交叉分析用的訊號：角宮的吉星（金星、木星）算順、凶星（火星、土星）算要小心，其他只提醒（不算票）。
  * 外行星在角宮另外算進「人生變動」。回歸上升、太陽的宮位是這一年的重心，只提醒、不分好壞。
+ * @param life 同 srPoints：只換講法，主題和方向不變
  */
-export function srSignals(sr) {
+export function srSignals(sr, life = 'work') {
   const source = '太陽回歸盤';
   const signals = [];
   const add = (topics, dir, pt) => {
     for (const topic of topics) signals.push({ topic, dir, rule: `回歸盤${pt.title}`, source, text: `回歸盤${pt.title}：${pt.text}` });
   };
-  for (const pt of srPoints(sr)) {
+  for (const pt of srPoints(sr, life)) {
     if (pt.key === 'rising') add(['overall'], 'info', pt);
     if (pt.key === 'sun') add(HOUSE_TOPICS[pt.house], 'info', pt);
     if (pt.key.startsWith('angular-')) {
