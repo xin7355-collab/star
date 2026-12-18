@@ -25,6 +25,9 @@ mkdirSync(OUT, { recursive: true });
 writeFileSync(path.join(OUT, 'collect_snapshot.js'), readFileSync(path.join(SKILL, 'assets', 'collect_snapshot.js')));
 const COLLECTOR_URL = `${BASE}test-results/design-qa/collect_snapshot.js`;
 const PROPS = ['outlineStyle', 'outlineWidth', 'outlineColor', 'boxShadow', 'borderColor', 'backgroundColor', 'textDecorationLine', 'color'];
+const WAIVERS = path.join(ROOT, 'docs', 'qa', 'design-qa-waivers.csv');
+// 刻意不讓 Tab 走到的（隱藏的檔案選擇器，由旁邊的按鈕開啟；豁免清單有寫原因）：Tab 沒走到是正常的，不印捲動紀錄
+const TAB_WAIVED = new Set(readFileSync(WAIVERS, 'utf8').split('\n').map((l) => l.split(',')).filter((c) => c[1] === 'FOCUS_UNVERIFIED').map((c) => c[0]));
 
 const hex = (n) => n.toString(16).padStart(16, '0');
 const rawOf = (i) => ({ calendar: 'solar', era: 'ad', year: 1960 + (i % 40), month: (i % 12) + 1, day: (i % 27) + 1, leap: false, knowTime: i % 3 !== 0, time: `${String(i % 24).padStart(2, '0')}:15`, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
@@ -98,6 +101,87 @@ function installObscuredDiag(page) {
   });
 }
 
+/**
+ * 捲動紀錄：捲回頂端之後，快照前頁面有沒有又被捲走、被誰捲走。只在出事時印出來。
+ * 為什麼要有：2026-12-17 CI 的 long-ziwei-year-390 快照時「回到頂端」按鈕亮著（往上滑才會出現，在頂端一定收著），
+ * Tab 往下走時它又收起來，被記成「Tab 沒走到」。本機照同樣的步驟跑 50 次（含降速 4、8 倍、三組同時跑）都重現不出來，
+ * 記錄檔只有一行選擇器，看不出快照時頁面停在哪、是誰捲的。
+ * 記下每次捲動事件停在哪，和頁面上的程式呼叫 scrollTo／scrollBy／scrollIntoView／focus（沒帶 preventScroll）的位置；
+ * 函式照樣執行，只多記一行。和 installObscuredDiag 一樣整段寫死在 page.evaluate 裡、不從外面傳值。
+ */
+function installScrollLog(page) {
+  return page.evaluate(() => {
+    const old = window.designQaScroll;
+    if (old) {
+      old.log.push('（開始量下一張）');
+      // 每次都再掛一次（同一個函式重複掛不會變兩個）：自我測試換畫面用的 setContent 會清掉 window 上的監聽
+      window.addEventListener('scroll', old.onScroll, { passive: true });
+      return;
+    }
+    const rec = { log: [], t0: performance.now() };
+    window.designQaScroll = rec;
+    const note = (what) => {
+      rec.log.push(`${Math.round(performance.now() - rec.t0)}ms ${what}`);
+      if (rec.log.length > 30) rec.log.shift();
+    };
+    // 呼叫的位置：堆疊第 0 行是 Error、1 是 where、2 是下面包起來的函式，3、4 才是頁面上呼叫它的程式
+    const where = () => (new Error().stack || '').split('\n').slice(3, 5)
+      .map((x) => x.trim().replace(/^at /, '').split(`${location.origin}/`).join('')).join(' ← ');
+    const args = (a) => a.map((x) => JSON.stringify(x)).join(', ');
+    const tag = (el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}`;
+    rec.onScroll = () => note(`捲動事件，停在 ${Math.round(window.scrollY)}`);
+    window.addEventListener('scroll', rec.onScroll, { passive: true });
+    const scrollTo = window.scrollTo;
+    window.scrollTo = function (...a) { note(`scrollTo(${args(a)}) ${where()}`); return scrollTo.apply(this, a); };
+    const scrollBy = window.scrollBy;
+    window.scrollBy = function (...a) { note(`scrollBy(${args(a)}) ${where()}`); return scrollBy.apply(this, a); };
+    const intoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (...a) { note(`${tag(this)}.scrollIntoView(${args(a)}) ${where()}`); return intoView.apply(this, a); };
+    const focus = HTMLElement.prototype.focus;
+    HTMLElement.prototype.focus = function (...a) {
+      if (!(a[0] && a[0].preventScroll)) note(`${tag(this)}.focus() ${where()}`);
+      return focus.apply(this, a);
+    };
+  });
+}
+
+/** 等兩格畫面：捲動事件和跟著捲動變的東西（回到頂端按鈕在 requestAnimationFrame 裡更新）都處理完 */
+function frames2(page) {
+  return page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+}
+
+/**
+ * 快照要在頂端才拍：檢查和快照放在同一次執行裡，中間插不進別的程式。
+ * 被捲走就印出捲動紀錄、捲回頂端等停穩再拍；App 自己的捲動停了就拍得到（例如找功能的 scrollToSection 最多追 3 秒，
+ * 它只在使用者滑、點、按鍵時停，程式捲回頂端它會再捲回去）。過了 settleMs 還在捲，就是 App 一直在跟人搶捲動，
+ * 直接報錯，不拿一張停在別處的畫面充數。
+ */
+async function snapAtTop(page, label, settleMs) {
+  const t0 = Date.now();
+  const moved = [];
+  for (;;) {
+    const r = await page.evaluate(() => {
+      const rec = window.designQaScroll;
+      const log = rec.log.slice();
+      if (window.scrollY === 0) return { s: window.designQaSnapshot({ focus: false, maxText: 20000 }), log };
+      return { y: Math.round(window.scrollY), log };
+    });
+    if (r.s) {
+      if (moved.length) console.log(`  ${label}：捲回頂端 ${moved.length} 次後停穩（${Date.now() - t0}ms），從頂端量`);
+      return Object.assign(r.s, { scroll_log: r.log, scroll_moved: moved });
+    }
+    moved.push(r.y);
+    const log = r.log.join('\n    ');
+    if (Date.now() - t0 > settleMs) {
+      throw new Error(`design-qa：${label} 捲回頂端後頁面一直被捲走（${settleMs}ms 內 ${moved.length} 次，最後停在 ${r.y}），量不到同一個畫面。捲動紀錄：\n    ${log}`);
+    }
+    if (moved.length === 1) console.log(`  快照前頁面被捲走：${label}（停在 ${r.y}），捲回頂端、等停穩再量。捲動紀錄：\n    ${log}`);
+    await page.waitForTimeout(100);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await frames2(page);
+  }
+}
+
 /** 量現在有焦點的元素被誰蓋住（每次先裝量測程式：換頁、重新整理過也量得到） */
 async function obscuredDiag(page) {
   await installObscuredDiag(page);
@@ -133,8 +217,30 @@ async function selftest(browser) {
     + '.top{position:fixed;right:8px;bottom:8px;width:44px;height:44px}</style><main><button>1</button><button>2</button>'
     + '<button>3</button><button>4</button><button>5</button><button>6</button><button>7</button><button>8</button></main>'
     + '<button class="top" hidden>頂</button>';
+  // 第 2 顆一按鍵就收起來：快照裡有它，Tab 走不到
+  const VANISH = '<button>1</button><button class="gone">2</button><button>3</button>';
   const injectLocal = () => page.addScriptTag({ path: path.join(SKILL, 'assets', 'collect_snapshot.js') });
   const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  // 和 js/ui/jump-nav.js 的 mountToTop 同一套規則：滑超過兩屏後，往上滑 24px 才出現、往下滑 24px 就收起來
+  const mountTop = () => page.evaluate(() => {
+    const btn = document.querySelector('.top');
+    let anchor = window.scrollY;
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const y = window.scrollY;
+      if (y < window.innerHeight * 2) { btn.hidden = true; anchor = y; return; }
+      if (y - anchor <= -24) { btn.hidden = false; anchor = y; } else if (y - anchor >= 24) { btn.hidden = true; anchor = y; }
+    };
+    window.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(update); }, { passive: true });
+  });
+  // 捲到 1600 再往上 100：按鈕亮起來，頁面停在 1500
+  const showTop = async () => {
+    await page.evaluate(() => window.scrollTo(0, 1600));
+    await frames();
+    await page.evaluate(() => window.scrollBy(0, -100));
+    await frames();
+  };
   try {
     // 1) 一直被蓋住：固定的遮罩整個蓋住按鈕
     await page.setContent(COVERED);
@@ -178,23 +284,8 @@ async function selftest(browser) {
     //    Tab 可能已經走到（收起要等下一格畫面），結果看時間差，所以直接檢查原因：要先回到頂端再量，按鈕收著、不在快照裡。
     //    焦點停在頁面中段（像按完「完成」焦點留在「再加技能」），Tab 繞一圈 8 顆都要走到
     await page.setContent(SCROLL_UP);
-    await page.evaluate(() => {
-      // 和 js/ui/jump-nav.js 的 mountToTop 同一套規則：滑超過兩屏後，往上滑 24px 才出現、往下滑 24px 就收起來
-      const btn = document.querySelector('.top');
-      let anchor = window.scrollY;
-      let raf = 0;
-      const update = () => {
-        raf = 0;
-        const y = window.scrollY;
-        if (y < window.innerHeight * 2) { btn.hidden = true; anchor = y; return; }
-        if (y - anchor <= -24) { btn.hidden = false; anchor = y; } else if (y - anchor >= 24) { btn.hidden = true; anchor = y; }
-      };
-      window.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(update); }, { passive: true });
-    });
-    await page.evaluate(() => window.scrollTo(0, 1600));
-    await frames();
-    await page.evaluate(() => window.scrollBy(0, -100));
-    await frames();
+    await mountTop();
+    await showTop();
     await page.evaluate(() => document.querySelectorAll('main button')[5].focus({ preventScroll: true }));
     check(await page.locator('.top').isVisible(), '往上滑才出現的按鈕：測試畫面要先讓按鈕亮起來', null);
     const s6 = await measure(page, '自我測試', injectLocal);
@@ -203,10 +294,78 @@ async function selftest(browser) {
     const missed = s6.elements.filter((e) => e.focus && e.focus.how === 'not reached by Tab').map((e) => e.id);
     check(missed.length === 0 && s6.keyboard_pass.reached === 8, '往上滑才出現的按鈕：8 顆都要用 Tab 走到、不能有「Tab 沒走到」',
       { missed, reached: s6.keyboard_pass.reached });
+    // 6) 捲回頂端之後又被捲走（2026-12-17 CI long-ziwei-year-390 快照時按鈕亮著）：頁面上的程式把頁面捲回原處，
+    //    像找功能的 scrollToSection——每一格看一次，不在目標就再捲，只在使用者滑、點、按鍵時停，程式捲回頂端它不認。
+    //    同一格裡它先把頁面捲回 1500、按鈕的判斷才讀到位置，看起來沒動過，按鈕一直亮著。
+    //    要等它停了、從頂端量：按鈕收著、8 顆都走到，捲動紀錄要記到被捲走和是誰捲的（CI 再發生時查得到）
+    await page.setContent(SCROLL_UP);
+    await mountTop();
+    await showTop();
+    await page.evaluate(() => {
+      let left = -1; // 還沒被捲走時一直等；第一次被捲走之後再追 12 格就停
+      const first = document.querySelector('main button');
+      const tick = () => {
+        if (!first.isConnected) return; // 換了測試畫面就停（setContent 不換 window，這個迴圈會一直跑下去）
+        if (Math.abs(window.scrollY - 1500) > 1) {
+          window.scrollTo(0, 1500);
+          if (left < 0) left = 12;
+        }
+        if (left > 0) left -= 1;
+        if (left !== 0) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    // 焦點停在頁面中段（帶 preventScroll，不會捲動：紀錄裡不該出現）
+    await page.evaluate(() => document.querySelectorAll('main button')[5].focus({ preventScroll: true }));
+    const s7 = await measure(page, '自我測試', injectLocal);
+    check(!s7.elements.some((e) => e.name === '頂'), '快照前又被捲走：要等停穩、從頂端量（按鈕收著，不該在快照裡）',
+      s7.elements.filter((e) => e.interactive).map((e) => `${e.name}@${e.rect.y}`));
+    check(s7.keyboard_pass.reached === 8 && !s7.elements.some((e) => e.focus && e.focus.how === 'not reached by Tab'),
+      '快照前又被捲走：8 顆都要用 Tab 走到', { reached: s7.keyboard_pass.reached });
+    // 紀錄跨畫面累積（setContent 不換 window）：只看這一張開始量以後的
+    const log7 = (s7.scroll_log || []).slice((s7.scroll_log || []).lastIndexOf('（開始量下一張）') + 1);
+    check((s7.scroll_moved || []).includes(1500) && log7.some((x) => /scrollTo\(0, 1500\) tick /.test(x)) && log7.some((x) => x.endsWith('捲動事件，停在 0'))
+      && !(s7.scroll_log || []).some((x) => x.includes('.focus()')),
+      '快照前又被捲走：要記到被捲到哪、是誰捲的（呼叫的函式），捲動事件也要記；帶 preventScroll 的 focus 不記', { moved: s7.scroll_moved, log: s7.scroll_log });
+    // 7) 一直被捲走（App 一直跟人搶捲動）：不拍一張停在別處的畫面充數，要報錯，錯誤訊息帶捲動紀錄。
+    //    四種會捲動頁面的呼叫都用一次，紀錄每一種都要記到
+    await page.setContent(SCROLL_UP);
+    await page.evaluate(() => {
+      const b = document.querySelectorAll('main button');
+      const tick = () => {
+        if (!b[0].isConnected) return; // 換了測試畫面就停
+        if (window.scrollY < 100) {
+          b[5].focus();
+          b[4].scrollIntoView();
+          window.scrollBy(0, 100);
+          window.scrollTo(0, 1500);
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    const e8 = await measure(page, '自我測試', injectLocal, { settleMs: 600 }).then(() => null, (err) => err.message);
+    check(e8 && e8.includes('一直被捲走') && ['button.focus() tick', 'button.scrollIntoView() tick', 'scrollBy(0, 100) tick', 'scrollTo(0, 1500) tick'].every((x) => e8.includes(x)),
+      '一直被捲走：要報錯，錯誤訊息要帶捲動紀錄（誰用哪一種方式捲的）', e8);
+    // 8) Tab 沒走到時，記錄檔要印出是哪一個、快照前的捲動紀錄（CI 的快照附件下載不到，只能靠記錄檔查）
+    await page.setContent(VANISH);
+    await page.evaluate(() => document.addEventListener('keydown', () => { document.querySelector('.gone').hidden = true; }, { once: true }));
+    const printed = [];
+    const print = console.log;
+    console.log = (...a) => { printed.push(a.join(' ')); };
+    let s9;
+    try {
+      s9 = await measure(page, '自我測試-不見', injectLocal);
+    } finally {
+      console.log = print;
+    }
+    check(s9.elements.some((e) => e.name === '2' && e.focus && e.focus.how === 'not reached by Tab'), 'Tab 沒走到：測試畫面的第 2 顆要被記成沒走到', s9.elements.map((e) => e.focus));
+    check(printed.some((x) => x.includes('Tab 沒走到：自我測試-不見｜') && x.includes('快照前的捲動紀錄') && x.includes('scrollTo(0, 0)')),
+      'Tab 沒走到：記錄檔要印出是哪一個和快照前的捲動紀錄', printed);
   } finally {
     await page.close();
   }
-  console.log('design-qa 自我測試通過（被蓋住的細節：一直蓋住、一時的、橫向捲動列；量測代號重複；往上滑才出現的按鈕）');
+  console.log('design-qa 自我測試通過（被蓋住的細節：一直蓋住、一時的、橫向捲動列；量測代號重複；往上滑才出現的按鈕；快照前又被捲走、一直被捲走；Tab 沒走到的記錄）');
 }
 
 /**
@@ -224,24 +383,26 @@ const idClashes = [];
  * 量一張：展開所有收合區塊、回到頂端，再用真的 Tab 鍵走一遍，記下每個控制項的焦點樣式。
  * 量測程式怎麼裝由呼叫端給：App 有內容安全政策，要從同網站載入；自我測試的畫面直接注入。
  */
-async function measure(page, label, inject) {
+async function measure(page, label, inject, { settleMs = 5000 } = {}) {
   await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { if (!d.closest('[hidden]')) d.open = true; }));
+  await installScrollLog(page);
   // 從頂端開始量：「回到頂端」按鈕往上滑才出現、往下滑就收起，快照前亮不亮要看前面的步驟怎麼捲過
   // （填表、點按時 Playwright 會把元素捲進畫面；機器忙的時候取樣到的捲動不同，結果就不同）。
   // 快照時剛好亮著，Tab 一路往下走頁面跟著往下捲、它又收起來，走到文件最後已經不在，就被記成「Tab 沒走到」
   // （2026-12-07 和文案稽核同時跑時 career-mil-320 的 FOCUS_UNVERIFIED）。在頂端它一定收著，每張都從同一個狀態量。
-  // 放在展開收合之後：展開時瀏覽器的捲動錨定可能把頁面往下推，最後還是停在頂端；下面等的兩格讓捲動處理跑完
+  // 放在展開收合之後：展開時瀏覽器的捲動錨定可能把頁面往下推，最後還是停在頂端；下面等的兩格讓捲動處理跑完。
+  // 捲回頂端之後還可能被頁面上的程式捲回去（2026-12-17 CI long-ziwei-year-390），所以快照前要再確認（snapAtTop）
   await page.evaluate(() => window.scrollTo(0, 0));
   // 進場動畫的第一格是透明的：剛插入的元素要等瀏覽器畫過下一格、有限長度的動畫都播完再量，
   // 否則會量到「文字和背景一樣」的 1:1 對比（減少動態效果時動畫只有 0.01ms，但仍要等一格）
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await frames2(page);
   await page.evaluate(() => Promise.all(document.getAnimations()
     .filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity)
     .map((a) => a.finished.catch(() => null))));
   await inject();
   // maxText 預設 400 是依文件順序取：長內容時隱藏分頁（名單 50 人、紀錄 300 筆）會先佔滿，
-  // 眼前分頁的文字反而沒量到對比，所以放寬到 20000
-  const s = await page.evaluate(() => window.designQaSnapshot({ focus: false, maxText: 20000 }));
+  // 眼前分頁的文字反而沒量到對比，所以放寬到 20000（寫在 snapAtTop 裡）
+  const s = await snapAtTop(page, label, settleMs);
   const byId = new Map(s.elements.map((e) => [e.id, e]));
   const seen = new Set();
   let diagnosed = 0;
@@ -269,7 +430,11 @@ async function measure(page, label, inject) {
       console.log(`  焦點被蓋住：${label}｜${probe.id}\n${d && d.now ? describeDiag(d) : `    細節沒量到：${d ? d.error : '焦點已經不在這個元素上'}`}`);
     }
   }
-  for (const e of s.elements) if (e.interactive && !e.disabled && !e.focus) e.focus = { indicator: null, obscured: null, how: 'not reached by Tab' };
+  const missed = s.elements.filter((e) => e.interactive && !e.disabled && !e.focus);
+  for (const e of missed) e.focus = { indicator: null, obscured: null, how: 'not reached by Tab' };
+  // Tab 沒走到時把快照前的捲動紀錄印出來：CI 的快照附件下載不到，偶發的「Tab 沒走到」只能靠記錄檔查
+  const loud = missed.filter((e) => !TAB_WAIVED.has(e.id));
+  if (loud.length) console.log(`  Tab 沒走到：${label}｜${loud.map((e) => e.id).join('、')}\n    快照前的捲動紀錄：\n    ${s.scroll_log.join('\n    ')}`);
   s.keyboard_pass = { reached: seen.size };
   return s;
 }
@@ -651,7 +816,7 @@ async function capture(browser, group) {
 }
 
 function audit(file) {
-  const args = [path.join(SKILL, 'scripts', 'rendered_audit.py'), '--snapshot', file, '--waivers', path.join(ROOT, 'docs', 'qa', 'design-qa-waivers.csv')];
+  const args = [path.join(SKILL, 'scripts', 'rendered_audit.py'), '--snapshot', file, '--waivers', WAIVERS];
   try {
     return { file, ok: true, text: execFileSync('python3', args, { encoding: 'utf8' }) };
   } catch (err) {
