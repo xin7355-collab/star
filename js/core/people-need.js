@@ -17,7 +17,7 @@
 import { roleOf, tooMuchOf } from './master-texts.js';
 import { TIANYI, GAN_WX, branchRelations } from './bazi.js';
 import { ZHI, SHENGXIAO } from './calendar.js';
-import { SHISHEN_GROUPS, DAYMASTER, LIFEPATH_DETAIL, SEAL_TAGS, SIGN_DETAIL, TAGS } from './reading-texts.js';
+import { SHISHEN_GROUPS, DAYMASTER, LIFEPATH_DETAIL, SEAL_TAGS, SIGN_DETAIL, tagLabel } from './reading-texts.js';
 import { dominantShishen } from './reading.js';
 import { traitConsensus, agree } from './synthesis.js';
 import { TRAIT_TEXT } from './synthesis-texts.js';
@@ -155,12 +155,15 @@ export function strengthSaid({ gan, sun = null, date, mayaCount = 'dreamspell', 
   return said;
 }
 
-/** 兩家以上同斷的長處，最多兩個（和綜合解讀同一個門檻、同一個排法）；方向相反的兩個都上榜時帶一句兩股力量都在 */
-function pickStrengths(said, quiz) {
-  const { accepted, contested, tensions } = traitConsensus(said, quiz);
+/**
+ * 兩家以上同斷的長處，最多兩個（和綜合解讀同一個門檻、同一個排法）；方向相反的兩個都上榜時帶一句兩股力量都在。
+ * life：被看的人的年紀，只換特質名稱（孩子的優點不寫「有財運、懂理財」「有魅力、桃花多」，第二十二輪）
+ */
+function pickStrengths(said, quiz, life) {
+  const { accepted, contested, tensions } = traitConsensus(said, quiz, life);
   const top = accepted.slice(0, 2);
   const clash = tensions.find((x) => top.includes(x.a) && top.includes(x.b));
-  return { top, said, clash: clash ? clash.t.text : null, vetoed: contested.map((e) => e.label) };
+  return { top, said, life, clash: clash ? clash.t.text : null, vetoed: contested.map((e) => e.label) };
 }
 
 /** 比的是「哪幾項」，不比順序：同樣兩項只是排名對調，不算換了優點 */
@@ -182,12 +185,12 @@ function otherSun(natal) {
 }
 
 /** 推算過程：每一家說了什麼、哪幾項兩家以上同斷、為什麼只看這幾家 */
-function strengthWhy({ top, said, vetoed }) {
+function strengthWhy({ top, said, vetoed, life }) {
   const who = (src) => {
     const [sys, ...rest] = src.split('：');
     return rest.length ? `${sys}（${rest.join('：')}）` : src;
   };
-  const each = said.map((x) => `${who(x.source)}：「${x.tags.map((t) => TAGS[t].label).join('」「')}」`);
+  const each = said.map((x) => `${who(x.source)}：「${x.tags.map((t) => tagLabel(t, life)).join('」「')}」`);
   const found = top.length ? `兩家以上同斷、最明顯的是「${top.map((e) => e.label).join('」「')}」` : vetoed.length ? '' : '沒有一項兩家以上同斷';
   const veto = vetoed.length ? `${found ? '；' : ''}「${vetoed.join('」「')}」兩家以上同斷，但測驗說不像，不算` : '';
   return `優點怎麼挑：${each.join('；')}。${found}${veto}。`
@@ -199,18 +202,18 @@ function strengthWhy({ top, said, vetoed }) {
  * @param {{gan:string, lateGan?:string|null, natal?:object|null, date:{y,m,d}, mayaCount?:string, bloodType?:string, quiz?:object|null}} x
  *   lateGan：沒填出生時間時，晚上 11 點以後出生會換成的天干（quickLook 的 lateGan）；natal：拿太陽星座，換星座那天另一個也算一次；
  *   quiz：這個人做過興趣與性格測驗的話，測驗說不像的不算（和綜合解讀一樣）
- * @param {{other?:string}} o other：對方的代名詞
+ * @param {{other?:string, life?:'young'|'work'|'old'}} o other：對方的代名詞；life：對方的年紀（lifeOf），特質名稱照年紀講
  * @returns {{lines:string[], top:{tag:string,label:string}[], late:string[]|null, cusp:string|null, why:string}}
  *   top：兩家以上同斷的長處（最多兩項，弱點要誰補拿來比對個性）；
  *   late：晚上 11 點以後出生時優點換成哪幾項（沒換是 null，quickText 寫進那一句）；cusp：換星座那天、優點會換時的註明
  */
-export function strengthsOf({ gan, lateGan = null, natal = null, date, mayaCount = 'dreamspell', bloodType = '', quiz = null }, { other = '他' } = {}) {
+export function strengthsOf({ gan, lateGan = null, natal = null, date, mayaCount = 'dreamspell', bloodType = '', quiz = null }, { other = '他', life = 'work' } = {}) {
   const sun = mainSunSign(natal);
   const base = { date, mayaCount, bloodType };
-  const main = pickStrengths(strengthSaid({ ...base, gan, sun }), quiz);
-  const late = lateGan ? pickStrengths(strengthSaid({ ...base, gan: lateGan, sun }), quiz) : null;
+  const main = pickStrengths(strengthSaid({ ...base, gan, sun }), quiz, life);
+  const late = lateGan ? pickStrengths(strengthSaid({ ...base, gan: lateGan, sun }), quiz, life) : null;
   const alt = otherSun(natal);
-  const cusp = alt ? pickStrengths(strengthSaid({ ...base, gan, sun: alt.sign }), quiz) : null;
+  const cusp = alt ? pickStrengths(strengthSaid({ ...base, gan, sun: alt.sign }), quiz, life) : null;
   // 沒有一項過門檻：照實講是各家說法不一、還是測驗說不像，再給八字一家的看法當參考，不硬湊
   const lines = main.top.length
     ? main.top.map((e) => `「${e.label}」：${TRAIT_TEXT[e.tag].edge.replace(/你/g, other)}（${agreeWho(e)}）。`)

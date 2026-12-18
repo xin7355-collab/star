@@ -5,7 +5,7 @@
 // 總有一個剛好說中很多（多重比較），一個人的結果分不出是準還是運氣。畫面上也附「隨便挑也會說中多少」當對照。
 // 上升星座、紫微命宮要有出生時間才會列進來；不會反過來用測驗去挑時辰（那是循環論證，見 hours.js）。
 
-import { TAGS } from './reading-texts.js';
+import { TAGS, tagLabel } from './reading-texts.js';
 import { BIG5, RIASEC } from './quiz.js';
 
 /**
@@ -55,10 +55,11 @@ export function verdictOf(tag, quiz) {
 
 /**
  * @param said buildReading 的 said：[{ system, source, tags }]
- * @param quiz 測驗結果（sanitizeQuiz 過的）；circular：時辰是用測驗推的（跟著時辰變的說法標「不算」）
+ * @param quiz 測驗結果（sanitizeQuiz 過的）；circular：時辰是用測驗推的（跟著時辰變的說法標「不算」）；
+ *   life：被看的人的年紀（lifeAt），特質名稱照年紀講（孩子不寫「有財運、懂理財」，孩子、長輩不寫「桃花多」；判斷不變）
  * @returns {{systems, counts, base}|null} base：13 個特質裡量得到的有幾個、其中和你相符的有幾個（隨便挑也會說中的比例）
  */
-export function traitCheck(said, quiz, { circular = false } = {}) {
+export function traitCheck(said, quiz, { circular = false, life = 'work' } = {}) {
   if (!quiz || !Array.isArray(said)) return null;
   const empty = () => ({ hit: 0, half: 0, miss: 0, na: 0, circ: 0 });
   const counts = empty();
@@ -66,7 +67,7 @@ export function traitCheck(said, quiz, { circular = false } = {}) {
   for (const system of SYSTEM_ORDER) {
     const items = said.filter((x) => x.system === system).map((x) => ({
       source: x.source.includes('：') ? x.source.split('：').slice(1).join('：') : x.source,
-      tags: x.tags.map((tag) => ({ tag, label: TAGS[tag].label, ...(circular && x.hour ? { verdict: 'circ', detail: '這個時辰是照測驗挑的' } : verdictOf(tag, quiz)) })),
+      tags: x.tags.map((tag) => ({ tag, label: tagLabel(tag, life), ...(circular && x.hour ? { verdict: 'circ', detail: '這個時辰是照測驗挑的' } : verdictOf(tag, quiz)) })),
     }));
     if (!items.length) continue;
     const c = empty();

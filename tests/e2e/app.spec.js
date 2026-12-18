@@ -2748,6 +2748,100 @@ test('第二十一輪（2026/12/18）：紫微 12 宮放大說明的星白話照
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第二十二輪（2026/12/18）：特質名稱照年紀講——孩子不寫「有魅力、桃花多」「有財運、懂理財」，長輩不寫「桃花多」；個性、健康、老師卡、說中與不像、我需要的人的優點都換，大人照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：小寶（2020/5/5 10:00，6 歲）、小安（2011/9/9 08:00，15 歲，做過測驗）、小晴（2016/3/3 09:00，10 歲）、
+  // 外婆（1953/10/15 09:00，73 歲）、自己（王小明，36 歲）。改以前：小安個性第一行和說中與不像寫「有魅力、桃花多」；
+  // 小寶健康那行「有財運、懂理財…有魅力、桃花多」、卡片推算過程「占星（太陽金牛座）：「穩重踏實」「有財運、懂理財」」；
+  // 小晴斷語「最明顯的是「有財運、懂理財」」、徽章「核心：有財運」；外婆斷語、名單旁的優點、卡片都是「有魅力、桃花多」
+  const BAO = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  const AN = { id: 'p-99999999999999aa', name: '小安', gender: '女', relation: 'child', createdAt: at, raw: raw(2011, 9, 9, '08:00'), quiz: scoreQuiz(QUESTIONS.map(() => 4), '2026-11-29') };
+  const QING = { id: 'p-99999999999999cc', name: '小晴', gender: '女', relation: 'child', createdAt: at, raw: raw(2016, 3, 3, '09:00') };
+  const PO = { id: 'p-99999999999999dd', name: '外婆', gender: '女', relation: 'elder', createdAt: at, raw: raw(1953, 10, 15, '09:00') };
+  await seed(page, [ME, BAO, AN, QING, PO]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const systems = dv.locator('#reading-systems');
+  const area = (title) => systems.locator('details.area', { has: page.locator(':scope > summary', { hasText: title }) });
+  const syn = (name) => dv.locator('section.card.master', { has: page.getByRole('heading', { name: `${name}的老師解盤` }) });
+  const reading = async (name) => {
+    await tab(page, 'destiny');
+    await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('reading');
+    await expect(dv.getByRole('heading', { name: `${name}的老師解盤` })).toBeVisible();
+    await openFold(page, 'reading');
+  };
+  const KID_BAD = /桃花|有財運|懂理財/;
+
+  // 小安（15 歲）：個性第一行、說中與不像；測驗量不到的那句也照孩子講
+  await who.selectOption(AN.id);
+  await reading('小安');
+  await expect(area('個性').locator('p.gold')).toContainText('「自律負責、守規矩」「人緣好、善交際」「有魅力、受歡迎」');
+  await expect(area('個性')).not.toContainText('桃花');
+  const tc = dv.locator('#trait-check');
+  await expect(tc).toContainText('說小安「有魅力、受歡迎」：');
+  await expect(tc).toContainText('對錢的敏感、個人魅力、獨立自主這類測驗量不到，標「測不到」。');
+  await expect(tc).not.toContainText(KID_BAD);
+
+  // 小寶（6 歲）：健康那行（疾厄宮武曲、貪狼）
+  await who.selectOption(BAO.id);
+  await reading('小寶');
+  await expect(area('健康')).toContainText('疾厄宮有武曲、貪狼：壓力大時，這些星代表的個性（對錢敏感、懂得珍惜、自律負責、守規矩；人緣好、善交際、有魅力、受歡迎）');
+  await expect(area('健康')).not.toContainText(KID_BAD);
+
+  // 小晴（10 歲）：斷語、徽章；判斷照舊（還是這兩項）
+  await who.selectOption(QING.id);
+  await reading('小晴');
+  await expect(syn('小晴').locator('.master-verdict')).toContainText('小晴命中最明顯的是「對錢敏感、懂得珍惜」和「穩重踏實」');
+  await expect(syn('小晴').locator('.master-verdict .badge')).toHaveText('核心：對錢敏感');
+  await expect(syn('小晴')).not.toContainText(/有財運|懂理財/);
+
+  // 外婆（73 歲）：斷語不寫桃花；感情區照列特質名稱
+  await who.selectOption(PO.id);
+  await reading('外婆');
+  await expect(syn('外婆').locator('.master-verdict')).toContainText('外婆命中最明顯的是「愛思考、會分析」和「有魅力、受歡迎」');
+  await expect(syn('外婆')).not.toContainText('桃花');
+  await expect(area('感情').locator('p.gold')).toHaveText('感情裡：「愛思考、會分析」「有魅力、受歡迎」。常和另一半一起出門走走、聊聊心情；一個人的，多和老朋友來往。');
+
+  // 自己（36 歲）：大人照舊
+  await who.selectOption(ME.id);
+  await reading('我');
+  await expect(area('健康')).toContainText('疾厄宮有天府：壓力大時，這些星代表的個性（穩重踏實、有財運、懂理財）');
+
+  // 我需要的人：名單旁外婆的優點、剛認識的人（虛構：民國 101 年 4 月 21 日，14 歲，沒填時間）的優點都照對方的年紀
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('people');
+  const roles = dv.locator('#people-roles');
+  await expect(roles.locator('ul.need-chips > li', { has: page.locator('.need-chip', { hasText: /^外婆$/ }) }).locator('.need-good')).toHaveText('有魅力、受歡迎');
+  const quick = dv.locator('#people-quick');
+  await quick.locator('input[inputmode="numeric"]').fill('101');
+  await quick.locator('.birth-form select').nth(0).selectOption('4');
+  await quick.locator('.birth-form select').nth(1).selectOption('21');
+  await quick.getByRole('button', { name: '看是哪一種人' }).click();
+  const out = quick.locator('.need-quick-out');
+  await expect(out).toContainText('「對錢敏感、懂得珍惜」：對錢和資源敏感，看得到別人沒看到的機會（占星、瑪雅兩家同斷）。');
+  await expect(out).not.toContainText(KID_BAD);
+
+  // 「我的」打開卡片：小寶推算過程每一家說了什麼、外婆的優點
+  await tab(page, 'me');
+  const me = page.locator('#view-me');
+  const rowOf = (name) => me.locator('ul.people > li').filter({ has: page.locator('.people-main > b', { hasText: new RegExp(`^${name}$`) }) });
+  await rowOf('小寶').getByRole('button', { name: '他的卡片' }).click();
+  await rowOf('小寶').locator('.pcard details.more > summary').click();
+  await expect(rowOf('小寶').locator('.pcard details.more')).toContainText('占星（太陽金牛座）：「穩重踏實」「對錢敏感、懂得珍惜」');
+  await expect(rowOf('小寶').locator('.pcard')).not.toContainText(KID_BAD);
+  await rowOf('外婆').getByRole('button', { name: '她的卡片' }).click();
+  await expect(rowOf('外婆').locator('.pcard')).toContainText('「有魅力、受歡迎」：有魅力、容易被喜歡，人脈和機會因此比較多（占星、瑪雅兩家同斷）。');
+  await expect(rowOf('外婆').locator('.pcard')).not.toContainText('桃花');
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test.describe('今日推算過程打開才下載（第十四輪）', () => {
   // 擋掉 Service Worker：要攔截、擋掉檔案下載（Service Worker 接手的請求 page.route 攔不到）；
   // 有 Service Worker 時離線也打得開，另一條「離線」測試會測

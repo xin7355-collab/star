@@ -24,7 +24,7 @@ import { roleOf } from './master-texts.js';
 import { ROLE_PEOPLE, CROWDED_PEOPLE, say } from './people-texts.js';
 import { lifeAt, liunianWords, NATAL_WEALTH_OLD } from './age.js';
 import { shishenTextOf } from './lifeline-texts.js';
-import { CHENGGU_PLAIN, DAYMASTER, LIFEPATH_DETAIL, MAYA_KEYWORD_TEXT, MOON_SIGN_TEXT, SEAL_TAGS, SHISHEN_GROUPS, SIGN_DETAIL, TAGS, WUXING_HEALTH, ZIWEI_STARS, zwStar, starKeywords, onDomain, RISING_TEXT, mutagenIn } from './reading-texts.js';
+import { CHENGGU_PLAIN, DAYMASTER, LIFEPATH_DETAIL, MAYA_KEYWORD_TEXT, MOON_SIGN_TEXT, SEAL_TAGS, SHISHEN_GROUPS, SIGN_DETAIL, TAGS, tagLabel, WUXING_HEALTH, ZIWEI_STARS, zwStar, starKeywords, onDomain, RISING_TEXT, mutagenIn } from './reading-texts.js';
 
 const signName = (i) => SIGNS[i].name;
 const swapWords = (text, pairs) => pairs.reduce((t, [from, to]) => t.split(from).join(to), text);
@@ -173,6 +173,12 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   // 瑪雅曆銀河印記只看日期，生日一定有，所以直接在這裡算（瑪雅密碼要看多胞胎時分，由呼叫的地方傳進來）
   const kin = mayaKin(birth, mayaCount);
   const zw = ziwei && ziwei.ok ? (twins && twins.shift ? rotateZiwei(ziwei, twins.shift) : ziwei) : null;
+  // 看孩子、長輩時的講法：年紀和老師解盤（synthesis.js）、人際區同一條線，用今年幾歲。以前看六歲的小寶（虛構）寫
+  // 「適合的方向：業務、公關…」「正財型：…長期理財最適合你」，八十一歲的阿嬤寫「主要還是靠正職與累積」「升遷」（第十五輪）。
+  // 解惑選這個人時，命盤那一段引的就是各面向的第一行和前幾點。各系統逐條的「適合…的工作」不換：講的是長大以後、這一型的人。
+  // 特質名稱也照年紀（tagLabel，第二十二輪），所以在收集特質之前就要知道年紀
+  const life = lifeAt(birth.y, today.y);
+  const AGE = life === 'young' ? YOUNG_SYN : life === 'old' ? OLD_SYN : null;
 
   // ── 1. 收集特質標籤（said：每個系統說了哪些特質，「說中與不像」拿來和測驗逐句對照）
   const votes = {};
@@ -202,18 +208,13 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   // 算「幾個系統」而不是「幾句話」：同一個系統的兩句（例如太陽和上升都說有主見）只算一個系統，不能說成好幾個系統一致
   const ranked = Object.entries(votes).map(([tag, sources]) => {
     const systems = [...new Set(said.filter((x) => x.tags.includes(tag)).map((x) => x.system))];
-    return { tag, label: TAGS[tag].label, count: systems.length, systems, sources };
+    return { tag, label: tagLabel(tag, life), count: systems.length, systems, sources };
   }).sort((a, b) => b.count - a.count);
   const consensus = ranked.filter((t) => t.count >= 2).slice(0, 3);
   const top = consensus.length ? consensus : ranked.slice(0, 2);
 
   const areas = [];
   const add = (id, title, summary, points) => areas.push({ id, title, summary, points: points.filter((p) => p && p.text) });
-  // 看孩子、長輩時的講法：年紀和老師解盤（synthesis.js）、人際區同一條線，用今年幾歲。以前看六歲的小寶（虛構）寫
-  // 「適合的方向：業務、公關…」「正財型：…長期理財最適合你」，八十一歲的阿嬤寫「主要還是靠正職與累積」「升遷」（第十五輪）。
-  // 解惑選這個人時，命盤那一段引的就是各面向的第一行和前幾點。各系統逐條的「適合…的工作」不換：講的是長大以後、這一型的人
-  const life = lifeAt(birth.y, today.y);
-  const AGE = life === 'young' ? YOUNG_SYN : life === 'old' ? OLD_SYN : null;
 
   // ── 2. 個性
   const moon = natal ? bodySign(natal, 'Moon') : null;
@@ -290,7 +291,7 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   add('health', '健康', '以下是命理上的提醒，不能取代醫療；身體不舒服請看醫生。', [
     bazi && bazi.ok && { system: '八字', text: healthLine(bazi) },
     sun !== null && { system: '占星', text: `太陽${signName(sun)}對應的身體部位：${SIGN_DETAIL[sun].body}。` },
-    zw && { system: '紫微', text: (() => { const { stars } = palaceStars(zw, '疾厄'); return stars.length ? `疾厄宮有${stars.map((s) => s.name).join('、')}：壓力大時，這些星代表的個性（${stars.map((s) => ZIWEI_STARS[s.name]?.tags.map((t) => TAGS[t].label).join('、')).join('；')}）容易反映在身體上，記得適度放鬆。` : null; })() },
+    zw && { system: '紫微', text: (() => { const { stars } = palaceStars(zw, '疾厄'); return stars.length ? `疾厄宮有${stars.map((s) => s.name).join('、')}：壓力大時，這些星代表的個性（${stars.map((s) => ZIWEI_STARS[s.name]?.tags.map((t) => tagLabel(t, life)).join('、')).join('；')}）容易反映在身體上，記得適度放鬆。` : null; })() },
     blood && { system: '血型', text: `壓力來時：${blood.stress}${blood.cope}` },
   ]);
 

@@ -1496,7 +1496,7 @@ export function mountDestiny(root, ctx) {
   // 只記同一個人的：換人還沿用，對方的同一項會一打開就是開的，一點反而收起來（E2E 抓到）
   const openDiff = new Set();
   let openDiffFor = null;
-  function traitCheckCard(p, r, TC, QA, QE, { circular = false, quizLater = false } = {}) {
+  function traitCheckCard(p, r, TC, QA, QE, { circular = false, quizLater = false, life = 'work' } = {}) {
     if (openDiffFor !== p.id) {
       openDiff.clear();
       openDiffFor = p.id;
@@ -1514,7 +1514,9 @@ export function mountDestiny(root, ctx) {
         h('p', { text: `做了「興趣與性格測驗」（56 題、約 6 分鐘）之後，這裡會逐句對照各系統說${who}的個性：哪幾句和測驗一樣、哪幾句不像。` }),
         h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small', text: '去做測驗', onclick: () => switchTool('career', 'quiz-card') })));
     }
-    const c = TC.traitCheck(r.said, p.quiz, { circular });
+    // 特質名稱照年紀講（第二十二輪）：十五歲的孩子不寫「各系統說小安「有魅力、桃花多」」
+    const c = TC.traitCheck(r.said, p.quiz, { circular, life });
+    const unmeasured = { young: '對錢的敏感、個人魅力', old: '財運、個人魅力' }[life] || '財運、桃花';
     // 總句數連「不算」的一起數：只數其他的，加起來會對不上（例如「9 句裡…不算 4」）
     const total = c.counts.hit + c.counts.half + c.counts.miss + c.counts.na + c.counts.circ;
     const counts = (x) => `說中 ${x.hit}・一半 ${x.half}・不像 ${x.miss}${x.na ? `・測不到 ${x.na}` : ''}${x.circ ? `・不算 ${x.circ}` : ''}`;
@@ -1545,7 +1547,7 @@ export function mountDestiny(root, ctx) {
         h('ul', { class: 'reasons' }, sys.items.flatMap((it) => it.tags.map((t) => h('li', { class: TC.VERDICT[t.verdict].tone },
           h('b', { text: `${it.source}說${who}「${t.label}」：` }), h('span', { text: TC.VERDICT[t.verdict].label }), h('span', { class: 'muted small', text: `（${t.detail}）` }))))))),
       h('details', { class: 'more' }, h('summary', { text: '怎麼比的、能說明什麼' }),
-        h('p', { class: 'small', text: '每個特質對到測驗量得到的面向（例如「有主見、能帶頭」看企業型和外向性），換成「越高越像」的分數平均：60 以上說中、40 以下不像、中間一半一半。財運、桃花、獨立自主這類測驗量不到，標「測不到」。對照方式是本 App 整理的。' }),
+        h('p', { class: 'small', text: `每個特質對到測驗量得到的面向（例如「有主見、能帶頭」看企業型和外向性），換成「越高越像」的分數平均：60 以上說中、40 以下不像、中間一半一半。${unmeasured}、獨立自主這類測驗量不到，標「測不到」。對照方式是本 App 整理的。` }),
         h('p', { class: 'small', text: '用法：說中的建議可以多參考，不像的就當提醒、不用硬套。系統照固定順序列、不排名次：描述本來就模糊，比的句子越多，總有一個系統剛好說中很多，一個人的結果分不出是準還是運氣。上升星座、紫微命宮要有出生時間才會列進來；時辰如果是用測驗推的，這兩項標「不算」。' })),
       h('p', { class: 'muted small', text: `測驗日期：${p.quiz.at || '（沒有紀錄）'}。` }));
   }
@@ -1626,7 +1628,7 @@ export function mountDestiny(root, ctx) {
     // 外面只留老師解盤；說中與不像、各系統原文、多胞胎怎麼看是依據，收起來
     const cards = [
       master,
-      asProcess(traitCheckCard(p, r, TC, QA, QE, { circular, quizLater })),
+      asProcess(traitCheckCard(p, r, TC, QA, QE, { circular, quizLater, life: lifeAt(input.date.y, opts.today.y) })),
       asProcess(h('section', { class: 'card', id: 'reading-systems' }, cardHead(h, 'star', '各系統怎麼說（原始資料）', '老師解盤的依據：點開看每個系統的原文'), areas,
         h('p', { class: 'hint', text: '解讀文字由本 App 撰寫，命理與星座僅供參考；健康相關請以醫師意見為準。' }))),
     ];

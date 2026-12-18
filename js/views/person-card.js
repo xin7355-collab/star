@@ -59,11 +59,12 @@ export async function drawPersonCard(el, given, ctx, { onClose = null, inRole = 
     // 沒填他的出生時間：另外照晚上 11 點排一次（照設定的子時派別），換類、換天干都註明（和剛認識的人同一套）
     const lateB = hisIn.time ? null : B.buildBazi({ ...hisIn, time: { h: 23, mi: 30 } }, o);
     const q = N.quickLook(me, levels, other, { tianyi, late: lateB && lateB.ok ? N.personOf(lateB) : null });
-    // 優點：八字、占星、生命靈數、瑪雅四家（加血型半家）兩家以上同斷的長處；做過測驗的話測驗說不像的不算（和綜合解讀同一套）
-    const st = N.strengthsOf({ gan: other.dayGan, lateGan: q.lateGan, natal: ctx.natalOf(p), date: hisIn.date, mayaCount: settings.mayaCount, bloodType: p.bloodType, quiz: p.quiz || null }, { other: O });
+    // 優點：八字、占星、生命靈數、瑪雅四家（加血型半家）兩家以上同斷的長處；做過測驗的話測驗說不像的不算（和綜合解讀同一套）。
+    // 優點的名稱照他的年紀講（第二十二輪：六歲的孩子不寫「有財運、懂理財」，長輩不寫「桃花多」）
+    const hisLife = N.lifeOf(his, today.y);
+    const st = N.strengthsOf({ gan: other.dayGan, lateGan: q.lateGan, natal: ctx.natalOf(p), date: hisIn.date, mayaCount: settings.mayaCount, bloodType: p.bloodType, quiz: p.quiz || null }, { other: O, life: hisLife });
     // 「幫得上」講的是幫你：照你的年紀用詞（六十歲以上不寫介紹客戶）。
     // 他未滿 18 歲、你已經成年：孩子不是你的幫手，名字和相處用孩子的講法、不標等級、不列「幫得上」（core 的 kidOf）
-    const hisLife = N.lifeOf(his, today.y);
     const myLife = N.lifeOf(mine, today.y);
     const t = N.quickText(q, { pron: '你', other: O, name, lateGood: st.late, life: myLife, otherLife: hisLife });
     helps = !inRole && Boolean(t.helps);

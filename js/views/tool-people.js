@@ -151,10 +151,12 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     const late = r.value.time ? null : B.buildBazi({ ...r.value, time: { h: 23, mi: 30 } }, o);
     const q = N.quickLook(me, levels, N.personOf(b), { tianyi, late: late && late.ok ? N.personOf(late) : null });
     const natal = buildNatal(r.value);
-    // 優點、怎麼說話（#284 加的，和「我的」每個人的卡片同一套）：優點看四家兩家以上同斷，說話方式看出生那天的天干
-    const st = N.strengthsOf({ gan: q.gan, lateGan: q.lateGan, natal: natal.ok ? natal : null, date: r.value.date, mayaCount: settings.mayaCount }, { other: '對方' });
+    // 優點、怎麼說話（#284 加的，和「我的」每個人的卡片同一套）：優點看四家兩家以上同斷，說話方式看出生那天的天干。
+    // 優點的名稱照對方的年紀講（第二十二輪）
+    const hisLife = N.lifeOf(b, year);
+    const st = N.strengthsOf({ gan: q.gan, lateGan: q.lateGan, natal: natal.ok ? natal : null, date: r.value.date, mayaCount: settings.mayaCount }, { other: '對方', life: hisLife });
     // 對方未滿 18 歲、這一頁的人已經成年：孩子的講法，不標等級、不列「幫得上」（core 的 kidOf）
-    const t = N.quickText(q, { pron: P, lateGood: st.late, life, otherLife: N.lifeOf(b, year) });
+    const t = N.quickText(q, { pron: P, lateGood: st.late, life, otherLife: hisLife });
     fill(qOut,
       h('div', { class: 'need-role-head' }, h('h3', { text: t.title }), t.badge ? h('span', { class: `badge ${LV_BADGE[q.level]}`, text: t.badge }) : null),
       h('p', { class: 'need-marks' }, h('span', { class: 'small', text: t.animal }), t.marks.map(([text, cls]) => h('span', { class: `badge ${cls}`, text }))),
@@ -296,14 +298,15 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
         skipped.push(x.name);
         continue;
       }
-      if (N.kidOf(N.lifeOf(b, year), life)) {
+      const hisLife = N.lifeOf(b, year);
+      if (N.kidOf(hisLife, life)) {
         if (x.self) youKid = true;
         else kids.push(x.name);
         continue;
       }
       const r = N.matchPerson(me, N.personOf(b), levels, tianyi);
       byRole[r.role].push({ name: x.name, x, r });
-      valid.push({ x, inp, gan: b.pillars[2].gan, role: r.role });
+      valid.push({ x, inp, gan: b.pillars[2].gan, role: r.role, life: hisLife });
       if (r.tianyi) tyNames.push(x.name);
     }
     matched = { byRole };
@@ -341,12 +344,13 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     const people = [];
     const failed = [];
     let noTime = 0;
-    for (const { x, inp, gan, role } of valid) {
+    for (const { x, inp, gan, role, life: hisLife } of valid) {
       await yieldFrame();
       if (!rolesCard.isConnected) return;
       if (!inp.time || inp.timeGuess) noTime += 1;
       try {
-        const st = N.strengthsOf({ gan, natal: ctx.natalOf(x), date: inp.date, mayaCount: settings.mayaCount, bloodType: x.bloodType, quiz: x.quiz || null });
+        // 名字旁的優點照那個人的年紀講（第二十二輪：名單上的長輩不寫「有魅力、桃花多」）
+        const st = N.strengthsOf({ gan, natal: ctx.natalOf(x), date: inp.date, mayaCount: settings.mayaCount, bloodType: x.bloodType, quiz: x.quiz || null }, { life: hisLife });
         people.push({ name: x.name, role, top: st.top });
         const nameEl = chipOf.get(x.id);
         if (nameEl && st.top.length) nameEl.after(h('span', { class: 'need-good', text: st.top[0].label }));

@@ -20,6 +20,18 @@ export const TAGS = {
   romance: { label: '有魅力、桃花多', career: '需要個人魅力的工作（演藝、銷售、美業）', love: '桃花旺、有吸引力，選擇時多看人品' },
 };
 
+// 特質名稱照被看的人的年紀講（第二十二輪）。名稱是「現在的個性」：老師卡斷語「最明顯的是…」、圖卡、各系統怎麼說的
+// 個性第一行、健康那行、我需要的人的優點、說中與不像都用它。2026-12-18 重現：十五歲的小安（虛構）個性第一行寫「有魅力、桃花多」，
+// 六歲的小寶健康那行「有財運、懂理財…有魅力、桃花多」，長輩的老師卡斷語「最明顯的是「有魅力、桃花多」」。
+// 判斷不變（哪幾項、幾家同斷照算），只換名稱；長輩懂理財照講。孩子「長大後的感情」那幾句講的是長大以後，照原句（love 不換）；
+// 長輩的感情就是現在，老師卡「感情：…」直接引 love 的前半，桃花旺換掉
+const TAG_LIFE = {
+  young: { wealth: { label: '對錢敏感、懂得珍惜' }, romance: { label: '有魅力、受歡迎' } },
+  old: { romance: { label: '有魅力、受歡迎', love: '有吸引力、受歡迎，來往多看人品' } },
+};
+export const tagLabel = (tag, life = 'work') => TAG_LIFE[life]?.[tag]?.label || TAGS[tag].label;
+export const tagLove = (tag, life = 'work') => TAG_LIFE[life]?.[tag]?.love || TAGS[tag].love;
+
 // ── 瑪雅曆 20 圖騰對到上面的特質（依 maya-texts.js 每個圖騰的性格與天賦挑兩個），讓銀河印記也參加「共同點」統計
 export const SEAL_TAGS = {
   1: ['caring', 'lead'], 2: ['creative', 'sensitive'], 3: ['sensitive', 'wealth'], 4: ['steady', 'disciplined'], 5: ['adventurous', 'romance'],

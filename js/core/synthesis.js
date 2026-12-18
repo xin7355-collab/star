@@ -14,7 +14,7 @@
 // 年份後面括號實歲（使用者：「年份會發生的事情，都括弧幾歲」）：birthYear 是國曆出生年，沒給就只寫年份、不猜歲數。
 // 看未滿 18 歲的孩子（2026-12-16）：判斷照舊，講法換成孩子的（synthesis-texts.js 的 YOUNG_SYN）。
 
-import { TAGS } from './reading-texts.js';
+import { TAGS, tagLabel, tagLove } from './reading-texts.js';
 import { verdictOf, TAG_CHECKS } from './trait-check.js';
 import { RIASEC, RIASEC_ORDER } from './quiz.js';
 import { yearAge, spanAge, lifeAt } from './age.js';
@@ -75,8 +75,11 @@ function checkText(c) {
   return '測驗量不到這一項';
 }
 
-/** 依系統把同一個特質的票合起來；bySystem 留著每句是哪個系統說的（寫「三家同斷」時血型要分開講） */
-function tally(entries) {
+/**
+ * 依系統把同一個特質的票合起來；bySystem 留著每句是哪個系統說的（寫「三家同斷」時血型要分開講）。
+ * life：被看的人的年紀，特質名稱照年紀講（tagLabel：孩子不寫「桃花多」「有財運、懂理財」，第二十二輪）
+ */
+function tally(entries, life = 'work') {
   const map = new Map();
   for (const { system, source, tags } of entries) {
     for (const tag of tags) {
@@ -87,7 +90,7 @@ function tally(entries) {
       if (source) { e.sources.push(source); e.bySystem.push({ system, source }); }
     }
   }
-  return [...map.values()].map((e) => ({ ...e, label: TAGS[e.tag].label, weight: weightOf(e.systems) }));
+  return [...map.values()].map((e) => ({ ...e, label: tagLabel(e.tag, life), weight: weightOf(e.systems) }));
 }
 
 /**
@@ -144,11 +147,12 @@ export function synthClosing({ overall, hotBad = [], nextYun = null, birthYear =
  * 方向相反的兩個特質（求穩／求變…）都過門檻時：有測驗就留測驗分數高的那一邊；沒有測驗兩邊都留，放在 tensions 交給呼叫的人照實講。
  * @param {{system:string, source?:string, tags:string[]}[]} said 每一家說了哪些特質
  * @param {object|null} quiz 興趣與性格測驗（sanitizeQuiz 過的）
+ * @param {'young'|'work'|'old'} life 被看的人的年紀：只換特質名稱（label），哪幾項過門檻照算
  * @returns {{traits:object[], accepted:object[], contested:object[], tensions:{t:object, a:object, b:object, pick:object|null}[]}}
  *   traits：每個特質的票（含只有一家說的，綜合解讀列在「參考」）
  */
-export function traitConsensus(said, quiz = null) {
-  const traits = tally(said).map((e) => ({ ...e, check: quiz ? verdictOf(e.tag, quiz) : null }));
+export function traitConsensus(said, quiz = null, life = 'work') {
+  const traits = tally(said, life).map((e) => ({ ...e, check: quiz ? verdictOf(e.tag, quiz) : null }));
   const consensus = traits.filter((e) => e.weight >= 2);
   const contested = consensus.filter((e) => e.check && e.check.verdict === 'miss');
   let accepted = consensus.filter((e) => !contested.includes(e))
@@ -180,6 +184,8 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   // 六十歲以上（同一條線）：工作、錢、感情的做法換成生活上的（以前看 81 歲的阿嬤寫「宜做跟人打交道的工作」「專一是功課」）
   const old = Number.isInteger(year) && lifeAt(birthYear, year) === 'old';
   const AGE = kid ? YOUNG_SYN : old ? OLD_SYN : null;
+  // 特質名稱照年紀講（第二十二輪）：孩子不寫「有魅力、桃花多」「有財運、懂理財」，長輩不寫「桃花多」
+  const life = kid ? 'young' : old ? 'old' : 'work';
   const FIX = kid ? YOUNG_SYN.fix : old ? { ...THEME_FIX, ...OLD_SYN.fix } : THEME_FIX;
   const USE = kid ? YOUNG_SYN.use : old ? { ...THEME_USE, ...OLD_SYN.use } : THEME_USE;
   const tn = (t) => (kid && YOUNG_SYN.theme[t]) || t;
@@ -193,7 +199,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   const systems = [...new Set(said.map((x) => x.system))];
 
   // ── 1. 個性：好幾個系統一致、測驗不反對的才算（每個人的卡片挑優點也用這一套）
-  const { traits, accepted, contested, tensions } = traitConsensus(said, quiz);
+  const { traits, accepted, contested, tensions } = traitConsensus(said, quiz, life);
   const conflicts = tensions.map(({ t, a, b, pick }) => `${t.text}（「${a.label}」：${a.systems.join('、')}；「${b.label}」：${b.systems.join('、')}）${pick ? `測驗比較偏「${pick.label}」，以它為主。` : `哪一邊比較像${W}，${judge}。`}`);
   for (const e of contested) {
     conflicts.push(`命盤說${W}「${e.label}」（${e.systems.join('、')}），${checkText(e.check)}：這一面還沒發揮出來，或被環境收起來了；${W === '你' ? '以你自己的感覺為準' : '以平常相處看到的為準'}，不用硬套。`);
@@ -355,8 +361,9 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     // 愛的方式是斷語點名過的特質時，標題不再寫一次特質名稱，改講它在感情裡的樣子（2026-12-15：斷語「最明顯的是「愛思考、會分析」」
     // 下面又是「感情裡「愛思考、會分析」」）；那句話的後半（做法）放在怎麼做
     const named = !!loveTop && core.some((e) => e.tag === loveTop.tag);
-    const [loveHead, ...loveRest] = loveTop ? TAGS[loveTop.tag].love.split('，') : [''];
-    const style = !loveTop ? '' : named ? loveHead.replace(/^(感情上|對感情)/, '') : `「${TAGS[loveTop.tag].label}」`;
+    // 長輩的感情就是現在：tagLove 換掉「桃花旺」；孩子這段標明「長大後的感情」，照原句
+    const [loveHead, ...loveRest] = loveTop ? tagLove(loveTop.tag, life).split('，') : [''];
+    const style = !loveTop ? '' : named ? loveHead.replace(/^(感情上|對感情)/, '') : `「${tagLabel(loveTop.tag, life)}」`;
     // 怎麼做最多兩件事：愛的方式、緣分各一句；只有一句時才補「兩個人合不合」的去處
     const todo = [loveTop && (named ? loveRest.join('，') : TAGS[loveTop.tag].love), fate && LOVE_FATE[fate.level]].filter(Boolean);
     if (todo.length < 2) todo.push('兩個人合不合，用「占卜 → 配對」一起看');
