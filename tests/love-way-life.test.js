@@ -40,7 +40,7 @@ const areaLine = (R, id, system, re) => R.areas.find((a) => a.id === id).points.
 const JIUGONG = inputOf(1950, 5, 19, 9);
 const GONG = inputOf(1948, 6, 6, 14);
 
-test('換掉的句子：金星只換牡羊、雙子、獅子、水瓶，主命數只換 3，血型孩子只換 O 型的建議、長輩只換 O 型的感情；每一句都過口吻檢查、不講追求或找伴侶', () => {
+test('換掉的句子：金星只換牡羊、雙子、獅子、水瓶，主命數只換 3、8，血型孩子只換 O 型的建議、長輩只換 O 型的感情；每一句都過口吻檢查、不講追求或找伴侶', () => {
   const changed = SIGN_DETAIL.map((_, i) => i).filter((i) => signLove(i, 'old') !== SIGN_DETAIL[i].love);
   assert.deepEqual(changed, [0, 2, 4, 10]);
   for (let i = 0; i < 12; i += 1) {
@@ -66,7 +66,8 @@ test('換掉的句子：金星只換牡羊、雙子、獅子、水瓶，主命�
     assert.doesNotMatch(old[n].love, PURSUE, n);
     assert.deepEqual(voiceProblems(old[n].love), [], n);
   }
-  assert.deepEqual(Object.keys(LIFEPATH_DETAIL).filter((n) => old[n].love !== LIFEPATH_DETAIL[n].love), ['3']);
+  // 8 號「感情裡別只談條件」是挑對象的講法，第二十五輪一起換（tests/old-work-sihua.test.js）
+  assert.deepEqual(Object.keys(LIFEPATH_DETAIL).filter((n) => old[n].love !== LIFEPATH_DETAIL[n].love), ['3', '8']);
   assert.match(old[3].love, /^浪漫有趣/);
 
   for (const t of BLOOD_TYPES) {

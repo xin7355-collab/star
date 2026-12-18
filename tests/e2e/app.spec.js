@@ -3052,6 +3052,94 @@ test('第二十四輪（2026/12/18）：家人關係看孩子不寫「慾望強�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第二十五輪（2026/12/18）：化權句先斷句再接名字、長輩的血型與生命靈數工具講擅長的領域（不列職業）、兩人裡有孩子時血型相處不寫家事和錢；判斷照算、大人照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：自己（王小明，36 歲，B 型）、小寶（6 歲，B 型）、阿傑（1988/3/3 08:00 男，38 歲，B 型）、
+  // 舅公（1950/5/19 09:00 男，76 歲，O 型）、阿公（1948/6/6 14:00 男，78 歲，化權在官祿）。
+  // 改以前：阿公的紫微寫「化權在官祿：手上的工作與活動阿公想掌控」；舅公的血型工具標題「工作」、底下一排「業務、管理、創業、公關、運動、軍警、專案負責人」，
+  // 生命靈數工具寫「事業：…」；小寶和 B 型的我相處寫「家事和錢要先分工清楚」（配對頁也是）
+  const BAO = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', bloodType: 'B', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  const AJ = { id: 'p-5555555555555555', name: '阿傑', gender: '男', bloodType: 'B', createdAt: at, raw: raw(1988, 3, 3, '08:00') };
+  const JIU = { id: 'p-99999999999999ff', name: '舅公', gender: '男', relation: 'elder', bloodType: 'O', createdAt: at, raw: raw(1950, 5, 19, '09:00') };
+  const GONG = { id: 'p-99999999999999ee', name: '阿公', gender: '男', relation: 'elder', createdAt: at, raw: raw(1948, 6, 6, '14:00') };
+  await seed(page, [{ ...ME, bloodType: 'B' }, BAO, AJ, JIU, GONG]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  const openAll = async () => {
+    for (let i = 0; i < 2; i += 1) {
+      await page.evaluate(() => document.querySelectorAll('#view-destiny details').forEach((d) => { d.open = true; }));
+      await settled(page, 'destiny');
+    }
+  };
+  const blood = dv.locator('section.card', { has: page.getByRole('combobox', { name: '血型' }) });
+  const KID_BB = '玩得來、話題多，但兩個都隨性，約好的事和誰負責什麼要先講清楚。';
+  const ADULT_BB = '玩得來、話題多，但兩個都隨性，家事和錢要先分工清楚。';
+  const OLD_SO = '想找點事做（兼差、志工、幫家裡的忙），挑這一類最順手。';
+
+  // 阿公的紫微：化權在官祿，名字前先斷句
+  await tab(page, 'destiny');
+  await who.selectOption(GONG.id);
+  await tool.selectOption('ziwei');
+  await openAll();
+  await expect(dv).toContainText('化權在官祿：手上的工作與活動，阿公想掌控、有主導權，也容易較勁。');
+  await expect(dv).not.toContainText('活動阿公想掌控');
+
+  // 舅公的血型：工作那段標「擅長的領域」、補一句怎麼用，不列職業
+  await who.selectOption(JIU.id);
+  await tool.selectOption('blood');
+  await expect(blood.getByRole('heading', { name: '擅長的領域' })).toBeVisible();
+  await expect(blood.getByRole('heading', { name: '工作', exact: true })).toHaveCount(0);
+  await expect(blood).toContainText('需要舞台和成就感，適合有目標、有挑戰的工作。');
+  await expect(blood).toContainText(OLD_SO);
+  await expect(blood.locator('.chip')).toHaveCount(0);
+  await expect(blood).not.toContainText('軍警');
+
+  // 舅公的生命靈數（30／3）：事業那一行標「擅長的領域」，老師解盤的完整解讀同一個標題
+  await tool.selectOption('numerology');
+  await openAll();
+  await expect(dv.getByText(`擅長的領域：適合表達、創意、教學與表演。${OLD_SO}`, { exact: true })).toBeVisible();
+  await expect(dv.locator('section.master')).toContainText('擅長的領域：適合表達、創意、教學與表演。感情：');
+  await expect(dv.locator('li', { hasText: /^事業：/ })).toHaveCount(0);
+
+  // 小寶的血型：和名單上 B 型的人都用孩子的講法
+  await who.selectOption(BAO.id);
+  await tool.selectOption('blood');
+  await expect(blood.locator('li', { hasText: /^我（B 型）：/ })).toHaveText(`我（B 型）：${KID_BB}`);
+  await expect(blood.locator('li', { hasText: /^阿傑（B 型）：/ })).toHaveText(`阿傑（B 型）：${KID_BB}`);
+  await expect(blood).not.toContainText('家事和錢');
+
+  // 自己（36 歲）：和小寶用孩子的講法、和阿傑照大人；工作標題與職業照舊
+  await who.selectOption(ME.id);
+  await expect(blood.locator('li', { hasText: /^小寶（B 型）：/ })).toHaveText(`小寶（B 型）：${KID_BB}`);
+  await expect(blood.locator('li', { hasText: /^阿傑（B 型）：/ })).toHaveText(`阿傑（B 型）：${ADULT_BB}`);
+  await expect(blood.getByRole('heading', { name: '工作', exact: true })).toBeVisible();
+  await expect(blood.locator('.chip').first()).toBeVisible();
+
+  // 配對（精準）：我和小寶用孩子的講法，我和阿傑照大人
+  await oracle(page, '配對');
+  const mv = page.locator('#oracle-match');
+  await mv.locator('.seg label', { hasText: '精準' }).click();
+  await mv.getByRole('combobox', { name: '第 2 位' }).selectOption(BAO.id);
+  await mv.getByRole('button', { name: '開始配對' }).click();
+  await expect(mv.locator('.match-result h2').first()).toHaveText('我 × 小寶');
+  await expect(mv.locator('.match-result')).toContainText(`B 型 × B 型：${KID_BB}（流行文化說法，不計分）`);
+  await expect(mv.locator('.match-result')).not.toContainText('家事和錢');
+  await mv.getByRole('combobox', { name: '第 2 位' }).selectOption(AJ.id);
+  await mv.getByRole('button', { name: '開始配對' }).click();
+  await expect(mv.locator('.match-result h2').first()).toHaveText('我 × 阿傑');
+  await expect(mv.locator('.match-result')).toContainText(`B 型 × B 型：${ADULT_BB}（流行文化說法，不計分）`);
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test.describe('我需要的人：名單比對跑完前標忙碌中、出錯時說清楚（2026-12-18 wide-people-1440）', () => {
   // service worker 會先接手請求，page.route 就攔不到；這組測試關掉 service worker
   test.use({ serviceWorkers: 'block' });

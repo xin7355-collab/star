@@ -14,6 +14,7 @@ import { masterCard } from '../ui/master.js';
 import { cardHead } from '../ui/icons.js';
 import { coupleReading, sharedDays, STATUSES, RED_FLAGS, notCouple, notCoupleNote, defaultPartner } from '../core/couple.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
+import { lifeAt } from '../core/age.js';
 import { ringTo, scrollToEl, reveal, playWhenVisible } from '../ui/motion.js';
 import { revealResult, announce } from '../ui/reveal.js';
 import { FATE, fateLayout, signLabel, sparklePath, constellation } from '../core/fate-thread.js';
@@ -185,8 +186,10 @@ export function mountMatch(root, ctx) {
     clear(resultBox);
     if (people.length === 2) {
       const r = scorePair(people[0], people[1]);
-      // 兩人都在名單裡填了血型才加這一行；不計分（流行文化說法）
-      const bm = bloodMatch(people[0].bloodType, people[1].bloodType);
+      // 兩人都在名單裡填了血型才加這一行；不計分（流行文化說法）。
+      // 兩人裡有孩子（未滿 18 歲）時用孩子的講法（第二十五輪：B-B 以前寫「家事和錢要先分工清楚」，看爸爸和六歲的孩子也這樣寫）
+      const nowY = zoneToday(people[0].natal?.tz || DEFAULT_TZ).y;
+      const bm = bloodMatch(people[0].bloodType, people[1].bloodType, people.some((x) => x.input && lifeAt(x.input.date.y, nowY) === 'young'));
       const rows = (people[0].natal ? ROWS : ROWS.slice(0, 1)).map(([key, label]) =>
         h('tr', {}, h('th', { scope: 'row', text: label }), h('td', { text: signText(people[0], key) }), h('td', { text: signText(people[1], key) })),
       );

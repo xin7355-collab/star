@@ -82,14 +82,17 @@ const PAIR_TEXT = {
   'AB-O': 'O 的直接和 AB 的理性互補：O 給 AB 空間，AB 給 O 回應。',
   'AB-AB': '很能理解彼此，但都容易保留；多一點主動表達，關係會更近。',
 };
+// 兩人裡有孩子（未滿 18 歲）時的相處（第二十五輪）：B-B 的「家事和錢要先分工清楚」是一起過日子的大人講法，
+// 血型工具看 6 歲的小寶（虛構，B 型）和 B 型的爸爸也這樣寫。判斷不變（兩個都隨性，要先講好誰負責什麼）
+const PAIR_TEXT_YOUNG = { 'B-B': '玩得來、話題多，但兩個都隨性，約好的事和誰負責什麼要先講清楚。' };
 
 export function isBloodType(v) {
   return BLOOD_TYPES.includes(v);
 }
 
-/** 兩種血型的相處說明；任一方沒填就回傳 null */
-export function bloodMatch(a, b) {
+/** 兩種血型的相處說明；任一方沒填就回傳 null。young：兩人裡有未滿 18 歲的（換孩子的講法） */
+export function bloodMatch(a, b, young = false) {
   if (!isBloodType(a) || !isBloodType(b)) return null;
   const key = [a, b].sort().join('-');
-  return { pair: `${a} 型 × ${b} 型`, text: PAIR_TEXT[key] };
+  return { pair: `${a} 型 × ${b} 型`, text: (young && PAIR_TEXT_YOUNG[key]) || PAIR_TEXT[key] };
 }

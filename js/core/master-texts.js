@@ -19,7 +19,7 @@
 import { SHENGXIAO, ZHI } from './calendar.js';
 import { WEIGHTS } from './fortune-weights.js';
 import { RELATION } from './warning-texts.js';
-import { yearAge, yearsAge, spanAge, ageAt, lifeAt } from './age.js';
+import { yearAge, yearsAge, spanAge, ageAt, lifeAt, OLD_WORK } from './age.js';
 import { pickTop } from './master-pick.js';
 
 /** 地支六合：民俗化解「沖」常用和自己六合的生肖 */
@@ -1537,8 +1537,10 @@ export function numerologyMaster({ name = '你', lp, grid, py, meanings, missing
   // 5. 今年的流年數
   if (pyText[py]) points.push({ tone: 'info', claim: `今年是「${beforeColon(pyText[py])}」`, because: `流年數（生日的月、日加上今年的年份，一路加到個位數）今年是 ${py}。`, so: (PY_DO_LIFE[life] && PY_DO_LIFE[life][py]) || PY_DO[py] });
   // 細節：事業和感情的傾向、其他空缺和太多的數字
-  // 孩子：工作是將來的事、感情是長大以後的事（和綜合解讀的標法一樣）
-  why.push({ tone: 'info', text: life === 'young' ? `將來的工作：${detail[n].career}長大後的感情：${detail[n].love}` : `事業：${detail[n].career}感情：${detail[n].love}` });
+  // 孩子：工作是將來的事、感情是長大以後的事（和綜合解讀的標法一樣）；
+  // 長輩：工作那段標「擅長的領域」（第二十五輪：以前七十六歲的人寫「事業：…」；和血型工具、綜合解讀同一套，age.js 的 OLD_WORK）
+  const careerLine = life === 'young' ? `將來的工作：${detail[n].career}` : life === 'old' ? `${OLD_WORK.label}：${detail[n].career}` : `事業：${detail[n].career}`;
+  why.push({ tone: 'info', text: `${careerLine}${life === 'young' ? '長大後的感情' : '感情'}：${detail[n].love}` });
   for (const m of grid.missing.filter((x) => x !== n && !gaps.includes(x)).slice(0, 3)) why.push({ tone: 'info', text: `缺 ${m}：${missingText[m]}` });
   for (const m of grid.many.filter((x) => x !== n)) {
     why.push({ tone: 'bad', text: `${m} 出現 ${grid.counts[m]} 次：${manyText[m].split('平衡：')[0]}` });

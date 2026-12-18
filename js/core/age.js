@@ -69,6 +69,14 @@ export const NATAL_WEALTH_OLD = [
   ['求財前先把自己顧好（體力、專業、人脈）', '錢的事量力而為，先把身體顧好'],
 ];
 
+/**
+ * 長輩（六十歲以上）「工作」那一段的標題和最後一句：綜合解讀長輩事業那一點（synthesis-texts.js 的 OLD_SYN.career）、
+ * 血型工具、生命靈數工具共用一套說法。2026-12-18 第二十五輪：血型工具看七十六歲的舅公（虛構，O 型）標題寫「工作」、
+ * 底下一排「業務、管理、創業、公關、運動、軍警、專案負責人」，生命靈數工具寫「事業：…」。
+ * 判斷照舊（這一型擅長哪一類事），只換標題、補一句怎麼用；那一排職業標籤是給找工作的人看的，長輩不列。
+ */
+export const OLD_WORK = { label: '擅長的領域', so: '想找點事做（兼差、志工、幫家裡的忙），挑這一類最順手。' };
+
 /** 今天的實歲：今年生日還沒過少一歲（ageAt 是那一年生日過後的歲數）；還沒出生、資料不完整回傳 null */
 export function ageToday(birth, today) {
   if (!birth || !today || ![birth.y, birth.m, birth.d, today.y, today.m, today.d].every(Number.isInteger)) return null;

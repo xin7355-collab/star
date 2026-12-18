@@ -17,7 +17,7 @@ import { jumpNav } from '../ui/jump-nav.js';
 import { processFold, splitProcess, asProcess } from '../ui/fold.js';
 import { scrollToSection } from '../ui/scroll-to.js';
 import { GUESS_BY } from '../core/hour-windows.js';
-import { yearAge, spanAge, ageToday, QUIZ_AGE, lifeAt, liunianWords } from '../core/age.js';
+import { yearAge, spanAge, ageToday, QUIZ_AGE, lifeAt, liunianWords, OLD_WORK } from '../core/age.js';
 import { baziMaster, ziweiMaster, yearMaster, numerologyMaster } from '../core/master-texts.js';
 import { MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS } from '../core/schools.js';
 import { failureText, STALE_TEXT } from '../ui/stale-module.js';
@@ -363,8 +363,13 @@ export function mountDestiny(root, ctx) {
       qimen: () => import('./tool-qimen.js').then((m) => m.drawQimen(p, input, opts)),
       family: () => import('./tool-family.js').then((m) => m.drawFamily(p, input, opts, kit)),
       people: () => import('./tool-people.js').then((m) => m.drawPeople(p, input, opts, kit)),
-      // 血型的工作、感情照今年的年紀換講法（第二十四輪：以前看六歲的孩子也寫「工作」「感情：會主動追」）
-      blood: () => import('./tool-blood.js').then((m) => m.drawBlood(p, { ...kit, life: lifeAt(input.date.y, opts.today.y) })),
+      // 血型的工作、感情照今年的年紀換講法（第二十四輪：以前看六歲的孩子也寫「工作」「感情：會主動追」）；
+      // 和名單上的人那幾句看對方的年紀（第二十五輪：有孩子的兩個人不寫「家事和錢要先分工清楚」）
+      blood: () => import('./tool-blood.js').then((m) => m.drawBlood(p, {
+        ...kit,
+        life: lifeAt(input.date.y, opts.today.y),
+        lifeOf: (x) => { const xi = ctx.inputOf(x); return xi ? lifeAt(xi.date.y, opts.today.y) : 'work'; },
+      })),
       palm: () => import('./tool-palm.js').then((m) => m.drawPalm(p, kit)),
       hours: () => import('./tool-hours.js').then((m) => m.drawHours(p, input, opts, kit)),
       name: () => drawName(p, input, opts),
@@ -1425,7 +1430,8 @@ export function mountDestiny(root, ctx) {
       h('div', { class: 'score-hero' }, ringTo(h('div', { class: 'score-ring lv-mid', role: 'img', 'aria-label': `主命數 ${lp.number}` }, h('b', { text: String(lp.number) }), h('small', { text: '主命數' })), 100),
         h('div', {}, h('h3', { text: lp.title }), h('p', { class: 'muted small', text: `生日數字加總：${lp.label}` }), h('p', { text: lp.text }))),
       h('ul', { class: 'reasons' },
-        h('li', { class: 'tone-info', text: `${life === 'young' ? '將來的工作' : '事業'}：${LIFEPATH_DETAIL[lp.number].career}` }),
+        // 長輩的事業標「擅長的領域」、補一句怎麼用（第二十五輪：以前七十六歲的人寫「事業：…」；和血型工具、綜合解讀同一套，age.js 的 OLD_WORK）
+        h('li', { class: 'tone-info', text: life === 'old' ? `${OLD_WORK.label}：${LIFEPATH_DETAIL[lp.number].career}${OLD_WORK.so}` : `${life === 'young' ? '將來的工作' : '事業'}：${LIFEPATH_DETAIL[lp.number].career}` }),
         h('li', { class: 'tone-info', text: `${life === 'young' ? '長大後的感情' : '感情'}：${LIFEPATH_DETAIL[lp.number].love}` }),
         // 天賦數的 0 沒有 1～9 的意思（加總 10、20、30、40，1930–2025 年約一成的生日）：只列 1～9。
         // 以前拿 0 去查意思，整個生命靈數工具顯示「計算失敗」（老師解盤、九宮格本來就略過 0）
