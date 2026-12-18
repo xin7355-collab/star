@@ -3,7 +3,7 @@
 // 原本的命盤是「點一宮看細節」，沒有總結，看完不知道重點在哪。文字由本 App 撰寫。純函式，可在 Node 測試。
 
 import { sanFang } from './ziwei-pattern.js';
-import { mutagenIn, ZIWEI_STARS, palaceDomain, decadeFocus } from './reading-texts.js';
+import { mutagenIn, zwStar, palaceDomain, decadeFocus } from './reading-texts.js';
 
 /** 身宮只會落在命、夫妻、財帛、遷移、官祿、福德六宮：代表後天（中年以後）的重心 */
 export const BODY_PALACE_TEXT = {
@@ -68,7 +68,8 @@ export function ziweiSummary(z, { maxAge = 95, life = 'work' } = {}) {
   const ming = find('命宮');
   const opp = (pal) => z.palaces.find((q) => q.index === (pal.index + 6) % 12);
   const mingStars = ming.major.length ? ming.major : opp(ming).major;
-  const mingText = mingStars.map((s) => ZIWEI_STARS[s.name]?.ming).filter(Boolean).join('');
+  // 命宮主星的白話照年紀講（老師卡的斷語和「為什麼」都引這一句；第二十一輪：看十五歲的小安寫「欲望也強，懂得享受」）
+  const mingText = mingStars.map((s) => zwStar(s.name, 'ming', life)).filter(Boolean).join('');
   const bodyPal = z.palaces.find((p) => p.isBody);
   // 生年四化：整張盤上帶四化的星（主星、輔星都算）
   const mutagens = [];

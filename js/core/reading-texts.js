@@ -194,6 +194,27 @@ export const STAR_KEYWORDS = {
   七殺: '果斷、獨立、脾氣急', 破軍: '敢衝、愛變化、不按牌理',
 };
 
+// 看孩子（未滿 18 歲）時星的白話：只換講法，星的特質不變。2026-12-18 第二十一輪用虛構的小安（15 歲，命宮借廉貞、貪狼）重現：
+// 老師卡和紫微工具的命宮寫「欲望也強，懂得享受」，綜合解讀人際寫「慾望強」；天梁寫「有長者風範」「像長輩」；
+// 武曲的「感情上」看孩子會讀成談戀愛。長輩照大人的講法（長者風範正合適，第二十輪長輩的雙星組合也照講慾望）
+const ZIWEI_STARS_LIFE = {
+  young: {
+    武曲: { ming: '剛毅果斷、重執行，對錢敏感；說話直，表達感受時容易顯得硬。' },
+    貪狼: { ming: '多才多藝、交際廣、好奇心強，想要的東西多，也很會玩。' },
+    天梁: { ming: '像個小大人、喜歡照顧人、重原則，常是別人的靠山。' },
+  },
+};
+const STAR_KEYWORDS_LIFE = { young: { 貪狼: '多才多藝、交際廣、想要的東西多', 天梁: '像個小大人、愛照顧人、愛講道理' } };
+/** 星曜某一段白話（ming／career／love／wealth），照被看的人的年紀換講法（life：young／work／old） */
+export const zwStar = (name, field, life = 'work') => ZIWEI_STARS_LIFE[life]?.[name]?.[field] || ZIWEI_STARS[name]?.[field];
+/** 主星關鍵字，照年紀換講法 */
+export const starKeywords = (name, life = 'work') => STAR_KEYWORDS_LIFE[life]?.[name] || STAR_KEYWORDS[name];
+/** 「這些特質會表現在＿」：兄弟宮管的是人和人之間，後面不再接「上」（第二十一輪：放大說明寫成「…合作夥伴之間上」） */
+export function onDomain(palace, life = 'work') {
+  const d = palaceDomain(palace, life) || '這一宮的事';
+  return d.endsWith('之間') ? d : `${d}上`;
+}
+
 // 主星亮度（iztro 輸出廟、旺、得、利、平、不、陷；各派亮度表略有不同）
 export const BRIGHTNESS_TEXT = {
   廟: '廟（最旺）：這顆星的優點完全發揮', 旺: '旺：優點發揮得好', 得: '得地：表現中上', 利: '利：小有發揮',

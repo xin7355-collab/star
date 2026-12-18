@@ -24,7 +24,7 @@ import { roleOf } from './master-texts.js';
 import { ROLE_PEOPLE, CROWDED_PEOPLE, say } from './people-texts.js';
 import { lifeAt, liunianWords, NATAL_WEALTH_OLD } from './age.js';
 import { shishenTextOf } from './lifeline-texts.js';
-import { CHENGGU_PLAIN, DAYMASTER, LIFEPATH_DETAIL, MAYA_KEYWORD_TEXT, MOON_SIGN_TEXT, SEAL_TAGS, SHISHEN_GROUPS, SIGN_DETAIL, TAGS, WUXING_HEALTH, ZIWEI_STARS, STAR_KEYWORDS, palaceDomain, RISING_TEXT, mutagenIn } from './reading-texts.js';
+import { CHENGGU_PLAIN, DAYMASTER, LIFEPATH_DETAIL, MAYA_KEYWORD_TEXT, MOON_SIGN_TEXT, SEAL_TAGS, SHISHEN_GROUPS, SIGN_DETAIL, TAGS, WUXING_HEALTH, ZIWEI_STARS, zwStar, starKeywords, onDomain, RISING_TEXT, mutagenIn } from './reading-texts.js';
 
 const signName = (i) => SIGNS[i].name;
 const swapWords = (text, pairs) => pairs.reduce((t, [from, to]) => t.split(from).join(to), text);
@@ -75,15 +75,15 @@ function palaceStars(ziwei, name) {
 /**
  * 某一宮的主星一句話。field 是 ZIWEI_STARS 的專屬文案欄位（命宮 ming、官祿 career、夫妻 love、財帛 wealth）；
  * 其他宮沒有專屬文案，改說「星的特質表現在這一宮管的事上」，不再套命宮的個性。
- * life：這一宮管的人照年紀換字（palaceDomain：看孩子的交友宮不寫「部屬」）
+ * life：這一宮管的人照年紀換字（onDomain：看孩子的交友宮不寫「部屬」），星的白話也照年紀講（zwStar、starKeywords）
  */
 const starLine = (ziwei, palaceName, field = null, life = 'work') => {
   const { stars, borrowed, from } = palaceStars(ziwei, palaceName);
   if (!stars.length) return null;
   const head = `${palaceName}${borrowed ? '（無主星，借對宮）' : ''}有${stars.map((s) => s.name + (s.mutagen ? `（${s.mutagen}）` : '')).join('、')}`;
   const body = field
-    ? stars.map((s) => ZIWEI_STARS[s.name]?.[field]).filter(Boolean).join('')
-    : `${stars.map((s) => STAR_KEYWORDS[s.name]).filter(Boolean).join('，')}，這些特質會表現在${palaceDomain(palaceName, life)}上。`;
+    ? stars.map((s) => zwStar(s.name, field, life)).filter(Boolean).join('')
+    : `${stars.map((s) => starKeywords(s.name, life)).filter(Boolean).join('，')}，這些特質會表現在${onDomain(palaceName, life)}。`;
   // 借對宮的星：四化留在它真正所在的對宮
   const mut = stars.filter((s) => s.mutagen).map((s) => mutagenIn(s.mutagen, borrowed ? from : palaceName, life)).join('');
   return `${head}：${body}${mut ? ` ${mut}` : ''}`;
@@ -226,7 +226,8 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
     bazi && bazi.ok && { system: '八字', text: DAYMASTER[bazi.dayMaster.gan].text },
     dom && { system: '八字', text: SHISHEN_GROUPS[dom.group].text },
     bazi && bazi.ok && { system: '八字', text: wuxingBalance(bazi) },
-    zw && { system: '紫微', text: starLine(zw, '命宮', 'ming') },
+    // 命宮講的是現在的個性，照年紀講（第二十一輪：十五歲的小安寫「欲望也強，懂得享受」）；官祿、夫妻那兩行講長大以後，照原句
+    zw && { system: '紫微', text: starLine(zw, '命宮', 'ming', life) },
     { system: '生命靈數', text: `生命靈數 ${lp}（${MEANINGS[lp].title}）：${MEANINGS[lp].text}` },
     kin && { system: '瑪雅', text: kinLine(kin) },
     maya && { system: '瑪雅', text: mayaLine(maya) },
@@ -300,7 +301,7 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
     bazi && bazi.ok && { system: '八字', text: socialLine(bazi, today.y) },
     // 交友宮管的人照年紀換字，和八字那一句（socialLine）同一條年紀線：看孩子不寫「部屬」
     zw && { system: '紫微', text: starLine(zw, '僕役', null, life)?.replace('僕役', '交友（僕役）宮') },
-    zw && { system: '紫微', text: starLine(zw, '遷移') },
+    zw && { system: '紫微', text: starLine(zw, '遷移', null, life) },
     kin && { system: '瑪雅', text: oracleLine(kin) },
   ]);
 

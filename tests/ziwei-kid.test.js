@@ -84,8 +84,9 @@ test('紫微重點看孩子：生年四化、大限、今年流年改講孩子�
     for (const m of K.mutagens) assert.doesNotMatch(m.text, ADULT, `${label} ${m.text}`);
     for (const d of K.decades.filter((x) => x.from <= 16)) assert.doesNotMatch(d.focus, ADULT, `${label} ${d.from}–${d.to}：${d.focus}`);
     assert.doesNotMatch(K.year.domain, ADULT, `${label} 今年：${K.year.domain}`);
-    // 判斷不變：只換講法
-    const shape = (S) => ({ m: S.mutagens.map((x) => [x.mutagen, x.star, x.palace]), d: S.decades.map((x) => [x.palace, x.from, x.to, x.tone, x.current]), s: S.strong, w: S.weak, y: S.year.palace, ming: S.ming });
+    // 判斷不變：只換講法。命宮看的是坐哪幾顆星、是不是借對宮；那一句白話第二十一輪起照年紀講
+    // （小安「欲望也強，懂得享受」改「想要的東西多，也很會玩」，講法另在 ziwei-star-life.test.js 檢查）
+    const shape = (S) => ({ m: S.mutagens.map((x) => [x.mutagen, x.star, x.palace]), d: S.decades.map((x) => [x.palace, x.from, x.to, x.tone, x.current]), s: S.strong, w: S.weak, y: S.year.palace, ming: [S.ming.stars, S.ming.borrowed] });
     assert.deepEqual(shape(K), shape(A), label);
     // 大人（work）和沒給 life 一樣
     assert.deepEqual(ziweiSummary(z, { life: 'work' }), A, label);

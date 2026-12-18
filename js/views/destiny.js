@@ -809,7 +809,7 @@ export function mountDestiny(root, ctx) {
 
   // ── 紫微命盤
   async function drawZiwei(p, input, opts) {
-    const [{ buildZiwei, STAR_TEXT, flowMonthRange, flowYearRange }, { rotateZiwei, twinsInfo }, { palaceText, ZIWEI_STARS, palaceDomain, BRIGHTNESS_TEXT, mutagenIn }, { pairText, sanFang, mingPatterns }, { ziweiSummary }, F] = await Promise.all([import('../core/ziwei.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/ziwei-pattern.js'), import('../core/ziwei-summary.js'), import('../core/ziwei-flow.js')]);
+    const [{ buildZiwei, starTextOf, flowMonthRange, flowYearRange }, { rotateZiwei, twinsInfo }, { palaceText, zwStar, palaceDomain, onDomain, BRIGHTNESS_TEXT, mutagenIn }, { pairText, sanFang, mingPatterns }, { ziweiSummary }, F] = await Promise.all([import('../core/ziwei.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/ziwei-pattern.js'), import('../core/ziwei-summary.js'), import('../core/ziwei-flow.js')]);
     // 看孩子（未滿 18 歲）：宮管的事、生年四化、大限、流年、流月流日、老師卡講孩子會碰到的事；判斷不變（12/17）
     const life = lifeAt(input.date.y, opts.today.y);
     // 孩子的夫妻宮講的是長大以後的感情：今年、這個月走到這一宮時不叫孩子去看
@@ -901,7 +901,8 @@ export function mountDestiny(root, ctx) {
       drawLines();
       // 命宮、官祿、夫妻、財帛有專屬文案；其他宮用「星的特質表現在這一宮管的事上」，不套命宮的個性
       const field = (FIELD_SKIP[life] || []).includes(pal.name) ? null : PALACE_FIELD[pal.name];
-      const starText = (st) => (field && ZIWEI_STARS[st.name]?.[field]) || `${STAR_TEXT[st.name] || ''}落在${pal.name}，這些特質會表現在${palaceDomain(pal.name, life) || '這一宮的事'}上。`;
+      // 星的白話照被看的人的年紀講（第二十一輪：看孩子不寫次桃花、慾望、長者風範）；兄弟宮管的是「…之間」，不再接「上」
+      const starText = (st) => (field && zwStar(st.name, field, life)) || `${starTextOf(st.name, life)}落在${pal.name}，這些特質會表現在${onDomain(pal.name, life)}。`;
       // 借對宮的星：星的特質看這一宮的事，但四化留在它真正所在的對宮（不能寫成「化忌在福德」）
       const starLi = (st, mutPalace = pal.name) => h('li', {},
         h('b', { text: `${st.name}${st.brightness ? `（${st.brightness}）` : ''}${st.mutagen ? ` ${st.mutagen}` : ''}` }),
@@ -921,7 +922,7 @@ export function mountDestiny(root, ctx) {
         pal.minor.length ? h('p', { text: `輔星：${pal.minor.map((st) => st.name + (st.mutagen ? `（${st.mutagen}）` : '')).join('、')}` }) : null,
         pal.minor.filter((st) => st.mutagen).map((st) => h('p', { class: 'muted small', text: mutagenIn(st.mutagen, pal.name, life) })),
         pal.adjective.length ? h('p', { class: 'muted small', text: `雜曜：${pal.adjective.join('、')}` }) : null,
-        pair ? h('p', {}, h('b', { text: '雙星組合：' }), pal.name === '命宮' ? pair : `${pair}這組特質會表現在${palaceDomain(pal.name, life) || '這一宮的事'}上。`) : null,
+        pair ? h('p', {}, h('b', { text: '雙星組合：' }), pal.name === '命宮' ? pair : `${pair}這組特質會表現在${onDomain(pal.name, life)}。`) : null,
         h('h4', { text: '三方四正（命盤上的連線）' }),
         h('ul', { class: 'plain sf-list' }, sf.list.map((x) => h('li', {}, h('b', { text: `${x.role}・${x.palace.name}` }), `：${x.stars.length ? x.stars.map((st) => st.name).join('、') : '沒有主星'}${x.borrowed && x.stars.length ? '（空宮，借對宮）' : ''}`))),
         h('p', {}, h('b', { text: '四化：' }), sf.mutagens.length ? sf.mutagens.map((m) => `${m.star}${m.mutagen}（${m.palace}）`).join('、') : '三方四正沒有生年四化'),

@@ -2670,6 +2670,84 @@ test('第二十輪（2026/12/18）：紫微 12 宮放大說明的雙星組合照
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第二十一輪（2026/12/18）：紫微 12 宮放大說明的星白話照年紀講、兄弟宮不寫「之間上」——孩子不寫次桃花、慾望、長者風範，長輩不寫次桃花，太陽不寫「適合公眾舞台」', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：小寶（2020/5/5 10:00，6 歲）、小安（2011/9/9 08:00，15 歲）、阿嬤（1945/2/2 07:00，81 歲）、自己（王小明，36 歲）。改以前：
+  // 小寶田宅「廉貞：次桃花，…表現在家庭與居住環境上」、疾厄「貪狼：…慾望與好奇心強」「武貪同宮：財星遇上慾望之星」、
+  // 兄弟「…表現在兄弟姊妹、同學之間上」、福德「太陽：…適合公眾舞台」、官祿「天梁：蔭星，有長者風範」；
+  // 小安命宮（借遷移的廉貞、貪狼）「欲望也強，懂得享受」；阿嬤父母「廉貞：次桃花」；王小明兄弟「…同事與合作夥伴之間上」
+  const GRAN = { id: 'p-99999999999999bb', name: '阿嬤', gender: '女', relation: 'elder', createdAt: at, raw: raw(1945, 2, 2, '07:00') };
+  const BAO = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  const AN = { id: 'p-99999999999999aa', name: '小安', gender: '女', relation: 'child', createdAt: at, raw: raw(2011, 9, 9, '08:00') };
+  await seed(page, [ME, BAO, AN, GRAN]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  // 12 宮地圖在「看推算過程」裡面：打開兩輪，第一輪打開時地圖還沒畫出來
+  const openAll = async () => {
+    for (let i = 0; i < 2; i += 1) {
+      await page.evaluate(() => document.querySelectorAll('#view-destiny details').forEach((d) => { d.open = true; }));
+      await settled(page, 'destiny');
+    }
+  };
+  const map = dv.locator('.pal-map');
+  const detail = dv.locator('.palace-detail');
+  const pair = detail.locator('p').filter({ hasText: '雙星組合：' });
+  /** 放大說明裡某顆主星那一行的白話（星名後面可能接亮度、四化） */
+  const star = (name) => detail.locator('li').filter({ has: page.locator('b', { hasText: new RegExp(`^${name}`) }) }).locator('span').first();
+
+  await who.selectOption(BAO.id);
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('ziwei');
+  await openAll();
+  await map.getByRole('button', { name: /^田宅：/ }).click();
+  await expect(star('廉貞')).toHaveText('：精明有原則，情緒與能量都強烈。落在田宅，這些特質會表現在家庭與居住環境上。');
+  await map.getByRole('button', { name: /^疾厄：/ }).click();
+  await expect(star('貪狼')).toHaveText('：多才多藝、交際廣，好奇心強、想要的東西多。落在疾厄，這些特質會表現在身體狀況與面對壓力的方式上。');
+  await expect(pair).toContainText('「武貪同宮」：財星遇上貪狼，企圖心強、想要的東西多');
+  await map.getByRole('button', { name: /^兄弟：/ }).click();
+  await expect(star('紫微')).toHaveText('：帝星，重尊嚴與主導，有領導氣質，也需要被尊重。落在兄弟，這些特質會表現在兄弟姊妹、同學之間。');
+  await expect(pair).toHaveText(/這組特質會表現在兄弟姊妹、同學之間。$/);
+  await map.getByRole('button', { name: /^福德：/ }).click();
+  await expect(star('太陽')).toHaveText('：光明熱情，樂於付出、重名譽，在人群裡最能發光。落在福德，這些特質會表現在內心、興趣與享受生活的方式上。');
+  await map.getByRole('button', { name: /^官祿：/ }).click();
+  await expect(star('天梁')).toHaveText('：蔭星，像個小大人，喜照顧人，重原則。落在官祿，這些特質會表現在讀書與學業上。');
+
+  // 小安（15 歲）：命宮沒有主星，借遷移的廉貞、貪狼；命宮的白話也照孩子講（老師卡引的是同一句）
+  await who.selectOption(AN.id);
+  await openAll();
+  await map.getByRole('button', { name: /^命宮：/ }).click();
+  await expect(star('貪狼')).toHaveText('：多才多藝、交際廣、好奇心強，想要的東西多，也很會玩。');
+  await expect(detail).not.toContainText(/[慾欲]望/);
+
+  // 阿嬤（81 歲）：不寫次桃花；長者風範照講
+  await who.selectOption(GRAN.id);
+  await openAll();
+  await map.getByRole('button', { name: /^父母：/ }).click();
+  await expect(star('廉貞')).toHaveText('：精明有原則，情緒與能量都強烈。落在父母，這些特質會表現在長輩、文書與手續上。');
+  await map.getByRole('button', { name: /^兄弟：/ }).click();
+  await expect(star('破軍')).toHaveText('：開創與破舊立新，勇於改變，起伏也較大。落在兄弟，這些特質會表現在兄弟姊妹、老朋友之間。');
+  await map.getByRole('button', { name: /^遷移：/ }).click();
+  await expect(star('天梁')).toHaveText('：蔭星，有長者風範，喜照顧人，重原則。落在遷移，這些特質會表現在出外、在外面的表現與機運上。');
+  await expect(star('太陽')).toHaveText('：光明熱情，樂於付出、重名譽，在人群裡最能發光。落在遷移，這些特質會表現在出外、在外面的表現與機運上。');
+
+  // 自己（36 歲）：兄弟宮不接「上」；次桃花是廉貞本來的意思，大人照講
+  await who.selectOption(ME.id);
+  await openAll();
+  await map.getByRole('button', { name: /^兄弟：/ }).click();
+  await expect(star('天相')).toHaveText('：印星，重形象與公平，擅長協調與輔佐。落在兄弟，這些特質會表現在兄弟姊妹、同事與合作夥伴之間。');
+  await map.getByRole('button', { name: /^僕役：/ }).click();
+  await expect(star('廉貞')).toHaveText('：次桃花，精明有原則，情緒與能量都強烈。落在僕役，這些特質會表現在朋友、部屬與人脈上。');
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test.describe('今日推算過程打開才下載（第十四輪）', () => {
   // 擋掉 Service Worker：要攔截、擋掉檔案下載（Service Worker 接手的請求 page.route 攔不到）；
   // 有 Service Worker 時離線也打得開，另一條「離線」測試會測
