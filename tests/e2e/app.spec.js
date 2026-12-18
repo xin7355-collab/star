@@ -2842,6 +2842,91 @@ test('第二十二輪（2026/12/18）：特質名稱照年紀講——孩子不�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test.describe('我需要的人：名單比對跑完前標忙碌中、出錯時說清楚（2026-12-18 wide-people-1440）', () => {
+  // service worker 會先接手請求，page.route 就攔不到；這組測試關掉 service worker
+  test.use({ serviceWorkers: 'block' });
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d) => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: false, time: '', placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的朋友，都沒填出生時間：阿傑是王小明最需要的那一類
+  const AJ = { id: 'p-5555555555555555', name: '阿傑', gender: '男', createdAt: at, raw: raw(1988, 3, 3) };
+  const MEI = { id: 'p-6666666666666666', name: '小美', gender: '女', createdAt: at, raw: raw(1992, 7, 7) };
+  const BUSY = '#people-roles[aria-busy], #people-weak[aria-busy], #people-stuck[aria-busy]';
+  const FAIL = '名單比對這次沒跑完：重新整理再試一次。';
+  const openPeople = async (page) => {
+    await tab(page, 'destiny');
+    await page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' }).selectOption('people');
+  };
+
+  test('第一輪填完名字時：三張卡標忙碌中、沒填出生時間的註明已經在（以前第二輪算完才補，把下面幾張卡往下推）；第二輪跑完拿掉忙碌中；不連外', async ({ page, baseURL }) => {
+    await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+    const requests = [];
+    page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+    // 五種人卡底下第一次出現字（第一輪填完）的那一刻記下來：那時第二輪（名字旁的優點）還沒開始
+    await page.addInitScript(() => {
+      new MutationObserver((recs, ob) => {
+        if (!document.querySelector('#people-roles .need-foot p')) return;
+        ob.disconnect();
+        window.firstPass = {
+          busy: ['people-roles', 'people-weak', 'people-stuck'].map((id) => document.getElementById(id).getAttribute('aria-busy')),
+          untimed: document.querySelector('#people-roles .need-foot').textContent.includes('沒填出生時間'),
+          good: document.querySelectorAll('#people-roles .need-good').length,
+        };
+      }).observe(document, { childList: true, subtree: true });
+    });
+    await seed(page, [ME, MOM, AJ, MEI]);
+    await page.goto('/');
+    await openPeople(page);
+    const roles = page.locator('#people-roles');
+    await expect(roles.locator('.need-role.lv-need .need-good')).toHaveText(['細膩敏感、直覺強']);
+    await expect(page.locator('#people-weak .need-names').first()).not.toContainText('名單比對中');
+    expect(await page.evaluate(() => window.firstPass)).toEqual({ busy: ['true', 'true', 'true'], untimed: true, good: 0 });
+    await expect(page.locator(BUSY)).toHaveCount(0);
+    // 註明只放一次（第二輪不再補一次）
+    await expect(roles.locator('.need-foot p').filter({ hasText: '沒填出生時間' })).toHaveText(['名單上有 2 個人沒填出生時間，照出生那天算；晚上 11 點以後出生、或生在換星座那天的人，優點和是哪一種人會不會換，打開那個人的卡片就看得到。']);
+    const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+    expect(foreign, '不可連到其他網站').toEqual([]);
+    expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+  });
+
+  test('名單比對出錯（以前沒人接，一直停在「名單比對中…」）：第一輪出錯時五種人、弱點要誰補、卡關找誰都換成說明，第二輪出錯時只有弱點要誰補換；都拿掉忙碌中', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+    const src = await readFile(fileURLToPath(new URL('../../js/core/people-need.js', import.meta.url)), 'utf8');
+    // 只換掉一個函式（丟出測試用的錯誤），其餘照原檔；找不到那一行就紅燈，不會默默沒換到
+    const broken = (name) => {
+      const body = src.replace(`export function ${name}(`, `export function ${name}() { throw new Error('測試用的錯誤'); }\nfunction ${name}Orig(`);
+      expect(body, `people-need.js 找不到 ${name}`).not.toBe(src);
+      return (route) => route.fulfill({ contentType: 'text/javascript', body });
+    };
+    await seed(page, [ME, MOM, AJ]);
+    // 第一輪（誰是哪一種人）出錯
+    await page.route('**/js/core/people-need.js', broken('matchPerson'));
+    await page.goto('/');
+    await openPeople(page);
+    const dv = page.locator('#view-destiny');
+    await expect(page.locator('#people-roles .need-names')).toHaveText([FAIL, FAIL, FAIL, FAIL, FAIL]);
+    await expect(page.locator('#people-weak .need-names').first()).toHaveText(FAIL);
+    await expect(page.locator('#people-stuck .need-answer')).toContainText(FAIL);
+    await expect(page.locator(BUSY)).toHaveCount(0);
+    await expect(dv).not.toContainText('名單比對中');
+    // 卡關換一件事：還是寫說明，不回到「名單比對中…」
+    await page.locator('#people-stuck select').selectOption({ index: 1 });
+    await expect(page.locator('#people-stuck .need-answer')).toContainText(FAIL);
+    await expect(dv).not.toContainText('名單比對中');
+    // 第二輪（優點、弱點要誰補）出錯：名字和名字旁的優點照常，只有弱點要誰補換成說明
+    await page.unroute('**/js/core/people-need.js');
+    await page.route('**/js/core/people-need.js', broken('whoFills'));
+    await page.reload();
+    await openPeople(page);
+    await expect(page.locator('#people-roles .need-role.lv-need .need-chip')).toHaveText(['阿傑']);
+    await expect(page.locator('#people-roles .need-role.lv-need .need-good')).toHaveText(['細膩敏感、直覺強']);
+    await expect(page.locator('#people-weak .need-names').first()).toHaveText(FAIL);
+    await expect(page.locator(BUSY)).toHaveCount(0);
+    await expect(page.locator('#people-roles')).not.toContainText(FAIL);
+    await expect(page.locator('#people-stuck .need-answer')).not.toContainText(FAIL);
+    await expect(dv).not.toContainText('名單比對中');
+  });
+});
+
 test.describe('今日推算過程打開才下載（第十四輪）', () => {
   // 擋掉 Service Worker：要攔截、擋掉檔案下載（Service Worker 接手的請求 page.route 攔不到）；
   // 有 Service Worker 時離線也打得開，另一條「離線」測試會測

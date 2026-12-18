@@ -217,6 +217,23 @@ async function lazyDone(page, label) {
   if (failed.length) throw new Error(`design-qa：${label} 的 ${failed.join('、')} 打開後卡沒做出來（data-lazy=failed），量不到裡面的卡`);
 }
 
+/**
+ * 內容還在補（aria-busy="true"，App 做完或出錯都會拿掉）：等做完才量。
+ * 2026-12-18 wide-people-1440 偶發 FOCUS_OBSCURED：「我需要的人」名單比對第二輪（50 人約 1 秒）還在跑就開始按 Tab，
+ * 跑完補上的內容把剛拿到焦點的按鈕推到分頁列後面——量到的是補到一半的畫面，使用者等一下看到的又不一樣。
+ * 一直沒做完直接紅燈、說出是哪一塊，不拍一張做一半的畫面充數
+ */
+async function busyDone(page, label, ms) {
+  const idle = () => ![...document.querySelectorAll('[aria-busy="true"]')].some((el) => !el.closest('[hidden]'));
+  try {
+    await page.waitForFunction(idle, null, { timeout: ms });
+  } catch {
+    const ids = await page.evaluate(() => [...document.querySelectorAll('[aria-busy="true"]')].filter((el) => !el.closest('[hidden]'))
+      .map((el) => el.id || `${el.tagName.toLowerCase()}${el.className && typeof el.className === 'string' ? `.${el.className.trim().split(/\s+/).join('.')}` : ''}`));
+    throw new Error(`design-qa：${label} 的 ${ids.join('、')} 一直標著忙碌中（aria-busy），${ms / 1000} 秒內沒做完，量不到做完的畫面`);
+  }
+}
+
 /** 量現在有焦點的元素被誰蓋住（每次先裝量測程式：換頁、重新整理過也量得到） */
 async function obscuredDiag(page) {
   await installObscuredDiag(page);
@@ -258,6 +275,11 @@ async function selftest(browser) {
   const FLICKER = '<style>body{margin:0}button{display:block;width:120px;height:44px;margin:20px}'
     + '.cover{position:fixed;left:0;top:0;width:320px;height:400px;background:#000}</style>'
     + '<button>1</button><button id="flick">2</button><button id="slow">3</button>';
+  // 內容還在補：遮罩蓋著兩顆按鈕、區塊標著忙碌中；藏起來的分頁裡也有一塊一直忙碌中（不該等它）
+  const BUSY = '<style>body{margin:0}button{display:block;width:120px;height:44px;margin:20px}'
+    + '.cover{position:fixed;left:0;top:0;width:320px;height:400px;background:#000}</style>'
+    + '<section id="busy" aria-busy="true"><button>1</button><button>2</button></section><div class="cover"></div>'
+    + '<div hidden><section id="off" aria-busy="true"><button>3</button></section></div>';
   const injectLocal = () => page.addScriptTag({ path: path.join(SKILL, 'assets', 'collect_snapshot.js') });
   const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   // 和 js/ui/jump-nav.js 的 mountToTop 同一套規則：滑超過兩屏後，往上滑 24px 才出現、往下滑 24px 就收起來
@@ -435,10 +457,21 @@ async function selftest(browser) {
       '還沒畫出來的一瞬間：剛按 Tab 被蓋住、下一格畫面看得到，不該算被蓋住', focusOf('2'));
     check(printed9.some((x) => x.includes('焦點量到還沒畫出來的一瞬間：自我測試-一瞬間｜')), '還沒畫出來的一瞬間：記錄檔要印一行', printed9);
     check(focusOf('3').obscured === true && !focusOf('3').flicker, '蓋住 0.3 秒：使用者看得到，要算被蓋住', focusOf('3'));
+    // 10) 內容還在補（2026-12-18 wide-people-1440：名單比對第二輪跑完才補上的內容，把剛拿到焦點的按鈕推到分頁列後面）：
+    //     遮罩和忙碌中 2 秒後一起拿掉。要等做完才量：兩顆按鈕都看得到；藏起來的那塊一直忙碌中，不該等它
+    await page.setContent(BUSY);
+    await page.evaluate(() => setTimeout(() => { document.querySelector('.cover').remove(); document.getElementById('busy').removeAttribute('aria-busy'); }, 2000));
+    const s11 = await measure(page, '自我測試-忙碌中', injectLocal);
+    const busyFocus = s11.elements.filter((e) => e.interactive && (e.name === '1' || e.name === '2')).map((e) => e.focus);
+    check(busyFocus.length === 2 && busyFocus.every((f) => f && f.obscured === false), '內容還在補：要等忙碌中拿掉才量，兩顆按鈕都不該被蓋住', busyFocus);
+    // 11) 一直沒做完：不量做一半的畫面，要報錯、說出是哪一塊（藏起來的那塊不算）
+    await page.setContent(BUSY);
+    const e12 = await measure(page, '自我測試-一直忙碌', injectLocal, { busyMs: 500 }).then(() => null, (err) => err.message);
+    check(e12 && e12.includes('一直標著忙碌中') && e12.includes('的 busy 一直') && !e12.includes('off'), '一直沒做完：要報錯，說出是哪一塊（藏起來的不算）', e12);
   } finally {
     await page.close();
   }
-  console.log('design-qa 自我測試通過（被蓋住的細節：一直蓋住、一時的、橫向捲動列；量測代號重複；往上滑才出現的按鈕；快照前又被捲走、一直被捲走；Tab 沒走到的記錄；剛按 Tab 還沒畫出來的一瞬間）');
+  console.log('design-qa 自我測試通過（被蓋住的細節：一直蓋住、一時的、橫向捲動列；量測代號重複；往上滑才出現的按鈕；快照前又被捲走、一直被捲走；Tab 沒走到的記錄；剛按 Tab 還沒畫出來的一瞬間；內容還在補要等做完、一直沒做完要報錯）');
 }
 
 /**
@@ -456,9 +489,10 @@ const idClashes = [];
  * 量一張：展開所有收合區塊、回到頂端，再用真的 Tab 鍵走一遍，記下每個控制項的焦點樣式。
  * 量測程式怎麼裝由呼叫端給：App 有內容安全政策，要從同網站載入；自我測試的畫面直接注入。
  */
-async function measure(page, label, inject, { settleMs = 5000 } = {}) {
+async function measure(page, label, inject, { settleMs = 5000, busyMs = 20000 } = {}) {
   await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { if (!d.closest('[hidden]')) d.open = true; }));
   await lazyDone(page, label);
+  await busyDone(page, label, busyMs);
   await installScrollLog(page);
   // 從頂端開始量：「回到頂端」按鈕往上滑才出現、往下滑就收起，快照前亮不亮要看前面的步驟怎麼捲過
   // （填表、點按時 Playwright 會把元素捲進畫面；機器忙的時候取樣到的捲動不同，結果就不同）。

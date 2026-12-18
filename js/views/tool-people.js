@@ -26,6 +26,8 @@ const LV_BADGE = { need: 'good', also: 'good', normal: 'alt', enough: '' };
 // 每排 5 個人讓出一次主執行緒：名單 50 人時（每人排一次八字），畫面先出來、捲動也不卡
 const BATCH = 5;
 const yieldFrame = () => new Promise((r) => setTimeout(r, 0));
+// 名單比對出錯：還停在「名單比對中…」的格子（五種人、弱點要誰補、卡關找誰）換成這一句，不一直停在比對中
+const MATCH_FAIL = '名單比對這次沒跑完：重新整理再試一次。';
 
 export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }) {
   const noTime = !input.time || !!input.timeGuess;
@@ -98,7 +100,9 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
   const cards = N.roleCards(levels, { name: W, pron: P, life });
   const slots = Object.fromEntries(cards.map((c) => [c.role, h('div', { class: 'need-names' }, h('p', { class: 'muted small', text: '名單比對中…' }))]));
   const tail = h('div', { class: 'need-foot' });
-  const rolesCard = h('section', { class: 'card', id: 'people-roles' },
+  // 名單比對（兩輪）跑完前，五種人、弱點要誰補、卡關找誰三張卡標忙碌中（matchList 跑完或出錯都拿掉）：
+  // 讀螢幕軟體知道內容還在補，版面稽核也等做完才量（2026-12-18 wide-people-1440：第二輪還在跑就按 Tab，焦點被蓋住）
+  const rolesCard = h('section', { class: 'card', id: 'people-roles', 'aria-busy': 'true' },
     cardHead(h, 'twins', '五種人，名單上誰是', `照對${W}多重要排；名字旁邊是優點和好記號${p.self ? '，點名字打開卡片' : ''}`),
     cards.map((c) => h('div', { class: `need-role lv-${c.level}` },
       h('div', { class: 'need-role-head' }, h('h3', { text: c.title }), h('span', { class: `badge ${LV_BADGE[c.level]}`, text: T.LEVEL_TEXT[c.level] })),
@@ -211,7 +215,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     return h('p', { class: 'hint', text: N.blindNote({ same: { all: x >= 0.995, none: x === 0, word: BV.shareWord(x) }, guess: !!input.timeGuess, window: !!vs.window, zero }) });
   };
   const weakSlots = [];
-  const weakCard = h('section', { class: 'card', id: 'people-weak' },
+  const weakCard = h('section', { class: 'card', id: 'people-weak', 'aria-busy': 'true' },
     cardHead(h, 'shield', '弱點要誰補', `${W}最明顯的盲點，找哪種個性的人補`),
     !spots.length ? [h('p', { text: T.WEAK_NONE(W, life) }), spotNote('none', true)]
       : spots.map((s, i) => {
@@ -240,6 +244,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
   let domain = load('peopleStuck', 'work');
   if (!domains.some((d) => d.id === domain)) domain = domains[0].id;
   let matched = null; // 名單比對完才有：{ byRole: { 角色: [{ name, r }…] } }（同名的兩個人分開算，不用名字當 key）
+  let matchFailed = false;
   const answer = h('div', { class: 'need-answer', 'aria-live': 'polite' });
   // 先找誰用五種人卡的同一個名字：短說法「給目標的主管」放在身體、學東西會變成「找主管顧身體」
   const titleOf = Object.fromEntries(cards.map((c) => [c.role, c.title]));
@@ -248,7 +253,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     const names = matched ? matched.byRole[k.role].map((x) => x.name) : null;
     fill(answer,
       h('p', {}, h('b', { text: `先找${titleOf[k.role]}` }), `：${k.help}。`),
-      !matched ? h('p', { class: 'muted small', text: '名單比對中…' })
+      !matched ? (matchFailed ? h('p', { class: 'warn', text: MATCH_FAIL }) : h('p', { class: 'muted small', text: '名單比對中…' }))
         : names.length ? h('p', { class: 'small', text: `名單上是：${names.join('、')}` })
           : h('p', { class: 'small', text: `名單上還沒有。${T.say(T.ROLE_PEOPLE[k.role].find, life, W)}` }));
   };
@@ -256,7 +261,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     domains.map((d) => h('option', { value: d.id, text: d.label })));
   sel.value = domain;
   paintStuck();
-  const stuckCard = h('section', { class: 'card', id: 'people-stuck' },
+  const stuckCard = h('section', { class: 'card', id: 'people-stuck', 'aria-busy': 'true' },
     cardHead(h, 'compass', '卡關時先找誰', '選一件事，看先找哪一種人'),
     h('div', { class: 'field' }, h('span', { class: 'field-label', text: '卡在哪一件事' }), sel),
     answer,
@@ -310,6 +315,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
       if (r.tianyi) tyNames.push(x.name);
     }
     matched = { byRole };
+    const untimed = valid.filter((v) => !v.inp.time || v.inp.timeGuess).length;
     // 名字：自己的頁面是按鈕（點了打開那個人的卡片），看別人的頁面是字；優點第二輪算完補在名字後面
     const chip = (host, { x, r }) => {
       const nameEl = p.self
@@ -333,7 +339,10 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
         h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small', text: '去新增', onclick: () => ctx.go('me') })),
       ] : null,
       kids.length || youKid ? h('p', { class: 'muted small', id: 'people-kids', text: T.KID_SKIP(kids, p.self, youKid) }) : null,
-      skipped.length ? h('p', { class: 'muted small', text: `沒有列入：${skipped.join('、')}（生日資料不完整，到「我的」補上）。` }) : null);
+      skipped.length ? h('p', { class: 'muted small', text: `沒有列入：${skipped.join('、')}（生日資料不完整，到「我的」補上）。` }) : null,
+      // 沒填出生時間的註明在第一輪就放（以前第二輪算完才補）：第二輪不再往這張卡底下插字，
+      // 不會把已經捲到下面幾張卡的人、或剛拿到焦點的按鈕往下推（2026-12-18 wide-people-1440 被推到分頁列後面）
+      untimed ? h('p', { class: 'muted small', text: `名單上有 ${untimed} 個人沒填出生時間，照出生那天算；晚上 11 點以後出生、或生在換星座那天的人，優點和是哪一種人會不會換，打開那個人的卡片就看得到。` }) : null);
     paintStuck();
     await fillPeople(valid);
   }
@@ -343,11 +352,9 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
   async function fillPeople(valid) {
     const people = [];
     const failed = [];
-    let noTime = 0;
     for (const { x, inp, gan, role, life: hisLife } of valid) {
       await yieldFrame();
       if (!rolesCard.isConnected) return;
-      if (!inp.time || inp.timeGuess) noTime += 1;
       try {
         // 名字旁的優點照那個人的年紀講（第二十二輪：名單上的長輩不寫「有魅力、桃花多」）
         const st = N.strengthsOf({ gan, natal: ctx.natalOf(x), date: inp.date, mayaCount: settings.mayaCount, bloodType: x.bloodType, quiz: x.quiz || null }, { life: hisLife });
@@ -364,12 +371,19 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
       fill(slot, N.fillLines(N.whoFills(spot, people), spot, { name: W, pron: P, life }).map((t) => h('p', { class: 'small', text: t })));
     }
     // 註明放在名字第一次出現的五種人卡底下（優點也是在那裡第一次看到）
-    tail.append(...[
-      noTime ? h('p', { class: 'muted small', text: `名單上有 ${noTime} 個人沒填出生時間，照出生那天算；晚上 11 點以後出生、或生在換星座那天的人，優點和是哪一種人會不會換，打開那個人的卡片就看得到。` }) : null,
-      failed.length ? h('p', { class: 'warn', text: `${failed.join('、')}的優點這次沒算出來，名字旁邊和弱點要誰補只看八字；重新整理再試一次。` }) : null,
-    ].filter(Boolean));
+    if (failed.length) tail.append(h('p', { class: 'warn', text: `${failed.join('、')}的優點這次沒算出來，名字旁邊和弱點要誰補只看八字；重新整理再試一次。` }));
   }
-  matchList();
+  // 出錯時（以前是沒人接的 Promise，畫面一直停在「名單比對中…」）：還沒填的格子換成說明；
+  // 跑完、出錯、換人換工具提早停，三張卡的忙碌中都拿掉
+  matchList().catch(() => {
+    matchFailed = true;
+    for (const slot of [...Object.values(slots), ...weakSlots.map((w) => w.slot)]) {
+      if (slot.textContent === '名單比對中…') fill(slot, h('p', { class: 'warn', text: MATCH_FAIL }));
+    }
+    paintStuck();
+  }).finally(() => {
+    for (const c of [rolesCard, weakCard, stuckCard]) c.removeAttribute('aria-busy');
+  });
 
   // 剛認識的人是查詢工具（不是講這個人），排在最後、推算過程前面
   return [master, rolesCard, stagesCard, weakCard, stuckCard, quickCard, processCard];
