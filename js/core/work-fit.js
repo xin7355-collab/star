@@ -9,10 +9,10 @@
 // 第二十七輪起不寫「幾個依據」：同一個系統兩處指向（官祿宮兩顆星、天頂和太陽）以前被數成兩個，寫「4 個依據」像四家同斷；
 // 「幾個系統」又是 App 腔，所以只列出依據、說都指向這一型，只有一個依據時才講明。
 
-import { NATURES, familyOf, sourceList } from './jobs.js';
+import { NATURES, OLD_NATURE, familyOf, sourceList } from './jobs.js';
 import { RIASEC, interestFit } from './quiz.js';
 import { INDUSTRY } from './career.js';
-import { QUIZ_AGE } from './age.js';
+import { QUIZ_AGE, OLD_AGE } from './age.js';
 
 /**
  * 每一型工作性質每天在做的事、需要的環境；cope：剛好是你比較吃力的那一型、又非做不可時怎麼辦。
@@ -86,6 +86,10 @@ const BIG5_NAME = { E: '外向性', O: '開放性', C: '盡責性' };
  *   career：career.js buildCareer 的結果；quiz：scoreQuiz 的結果；pool：綜合推薦（多拿一些，照天賦分組用）
  *   young：看未滿 18 歲的孩子——本錢、做法、確認的方法講讀書和社團，不講面試、升遷、兼職、辭職
  *   （2026-12-15 用虛構的六歲小孩重現：「面試、談升遷時舉具體的例子講」「用週末或下班時間試做：兼職…」）
+ *   age：今天的實歲。60 歲以上（age.js 的 OLD_AGE）是長輩版（第三十一輪）：天賦、工作方式、測驗照算，
+ *   講法換成想找點事做的人用得上的（兼差、志工、幫家裡的忙）；不列行業、不列職缺，「具體的工作」改成「適合做的事」。
+ *   2026-12-18 用虛構的 78 歲姑婆重現大人版：「面試、談升遷時舉具體的例子講」「行業挑屬火、金的（能源電力、電子科技…）」
+ *   「具體的工作：工業及生產工程師、資安工程師」「用週末或下班時間試做」
  * @returns 老師解盤格式 { badge, split, verdict, points, why, remedies, style, weak, groups } 或 null（沒有任何系統投票）；
  *   split：沒有一型兩家同斷（斷語不說天賦屬哪一型）
  */
@@ -93,6 +97,7 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
   const ranked = (career && career.ranked) || [];
   if (!ranked.length) return null;
   const W = name;
+  const old = !young && Number.isInteger(age) && age >= OLD_AGE;
   const tops = (career.natures && career.natures.length ? career.natures : ranked).slice(0, 2);
   // 兩家以上同斷才叫天賦（票數說明寫「兩個以上系統都投的才算天賦」）。沒有一型做到時 tops 是票最多的兩型、各只有一家說到：
   // 斷語、前兩點不寫「天賦屬…」「天賦第一名」，照實講只有一家說到、先不下結論（第二十九輪：以前照樣寫「姨婆天賦屬穩定制度型＋
@@ -116,14 +121,17 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
       : !n.sources.length ? '只有血型這樣說（流行文化，只當參考）'
         : `${sourceList(n.sources)}，${many ? '都指向這一型' : `${n.blood ? '命理' : ''}只有這一個依據指向這一型`}${n.blood ? '，血型也這樣說' : ''}`;
     // 斷語講了天賦是哪兩型、本錢是什麼（總評），這兩點不再進三行結論（inVerdict）；完整解讀照樣列
+    // 長輩：在哪裡最能發揮（「按業績計酬、客戶多的地方」這類職場）不講；要防的換長輩那一型的（OLD_NATURE）
+    const trap = old ? OLD_NATURE[n.key].trap : n.trap;
     points.push({
       tone: 'good',
       inVerdict: true,
       // 只有一型同斷時那一點不叫「第一名」（後面沒有第二名；240 位虛構的人 21 位）
       claim: split ? `只有一家說到：${n.label}` : tops.length > 1 ? `天賦第${i ? '二' : '一'}名：${n.label}` : `天賦：${n.label}`,
-      because: `${who}。這一型每天做的是${d.day}，在${d.env}最能發揮。`,
-      so: split ? `只當參考：${young ? `社團、比賽、專題先挑用得到「${n.edge}」的試試看` : `先試做用得到「${n.edge}」的工作`}，做得來再往這一型走；要防的是${n.trap}。`
-        : young ? `本錢是「${n.edge}」：社團、比賽、專題多挑用得到它的；要防的是${n.trap}。` : `本錢是「${n.edge}」：面試、談升遷時舉具體的例子講；要防的是${n.trap}。`,
+      because: old ? `${who}。這一型擅長的是${d.day}。` : `${who}。這一型每天做的是${d.day}，在${d.env}最能發揮。`,
+      so: split ? `只當參考：${young ? `社團、比賽、專題先挑用得到「${n.edge}」的試試看` : old ? `先找一件用得到「${n.edge}」的事做做看` : `先試做用得到「${n.edge}」的工作`}，做得來再往這一型走；要防的是${trap}。`
+        : young ? `本錢是「${n.edge}」：社團、比賽、專題多挑用得到它的；要防的是${n.trap}。`
+          : old ? `本錢是「${n.edge}」：挑用得到它的事做，最順手；要防的是${trap}。` : `本錢是「${n.edge}」：面試、談升遷時舉具體的例子講；要防的是${n.trap}。`,
     });
   });
 
@@ -140,18 +148,20 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
   if (words.length) {
     // top：三行結論（master-pick.js 的 pickTop）一定列這一點。斷語已經講了天賦和本錢，
     // 「挑工作先問三件事」是斷語沒講、拿到職缺就用得上的做法；行業和比較吃力的由機械挑法補上（#231）
+    const lean = words[2] ? `（${W}偏「${words[2]}」）` : '';
     points.push({
       top: true,
       tone: 'info',
-      claim: `適合${words.slice(0, 2).join('、')}的工作`,
-      because: `${why3.length ? `${why3.join('；')}。` : `${W}的前幾名工作性質方向不一，跟人和專心、穩定和變化都做得來。`}${quizNote ? `測驗的${quizNote}，也一併參考。` : ''}`,
-      so: young ? `將來挑科系、挑工作先問三件事：每天見多少人、多久換一次任務、要不要帶人${words[2] ? `（${W}偏「${words[2]}」）` : ''}；方式差太多的，名稱再對也做得累。`
-        : `挑工作先問三件事：每天見多少人、多久換一次任務、要不要帶人${words[2] ? `（${W}偏「${words[2]}」）` : ''}；和${W}的方式差太多的職位，名稱再對也做得累。`,
+      claim: `適合${words.slice(0, 2).join('、')}的${old ? '事' : '工作'}`,
+      because: `${why3.length ? `${why3.join('；')}。` : `${W}的前幾名${old ? '' : '工作性質'}方向不一，跟人和專心、穩定和變化都做得來。`}${quizNote ? `測驗的${quizNote}，也一併參考。` : ''}`,
+      so: young ? `將來挑科系、挑工作先問三件事：每天見多少人、多久換一次任務、要不要帶人${lean}；方式差太多的，名稱再對也做得累。`
+        : old ? `挑事情做先問三件事：每天見多少人、多久換一件事做、要不要出面帶頭${lean}；和${W}的方式差太多的，再有意義也做得累。`
+          : `挑工作先問三件事：每天見多少人、多久換一次任務、要不要帶人${lean}；和${W}的方式差太多的職位，名稱再對也做得累。`,
     });
   }
 
-  // 4. 行業（喜用五行）
-  if (ind) {
+  // 4. 行業（喜用五行）：長輩不列（挑的是想做的事，不是去哪個行業上班）
+  if (ind && !old) {
     points.push({
       tone: 'good',
       claim: `行業挑屬${ind.primary}、${ind.secondary}的`,
@@ -172,10 +182,10 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
     const contrast = opposite ? `和${W}偏「${wordOf(axis, style.v[axis])}」的方式剛好相反` : `也不是${W}命盤裡排得上的類型`;
     points.push({
       tone: 'bad',
-      claim: `比較吃力：${n.label}的工作`,
+      claim: `比較吃力：${n.label}的${old ? '事' : '工作'}`,
       because: `沒有一個依據指向這一型：它要的是${NATURE_DAY[weak].day}，${contrast}。做得來，但同樣的成果要多花力氣。`,
-      // cope 是上班的做法（找副手、在公司爭取專案、不急著辭職）：孩子不用現在就補弱項
-      so: young ? '現在不用勉強練：先把擅長的練強，將來真的用得上再補。' : `非做不可時：${NATURE_DAY[weak].cope}`,
+      // cope 是上班的做法（找副手、在公司爭取專案、不急著辭職）：孩子不用現在就補弱項，長輩不用勉強
+      so: young ? '現在不用勉強練：先把擅長的練強，將來真的用得上再補。' : old ? '不用勉強：這一類的事交給家人或朋友，挑擅長的做就好。' : `非做不可時：${NATURE_DAY[weak].cope}`,
     });
   }
 
@@ -190,12 +200,13 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
       tone: 'good',
       claim: `測驗也支持：${agree.map((x) => x.n.label).join('、')}`,
       because: `${W}的興趣以「${best.join('、')}」最強。${line}：命盤說的潛力，和${W}現在真的喜歡的事對得上。`,
-      so: '兩邊都說的最可靠：優先從這一型的工作開始找。',
+      so: old ? '兩邊都說的最可靠：想找點事做，先從這一型開始。' : '兩邊都說的最可靠：優先從這一型的工作開始找。',
     } : {
       tone: 'info',
       claim: differ.length ? '測驗和命盤說的不太一樣' : '測驗只支持一部分',
       because: `${W}的興趣以「${best.join('、')}」最強。${line}。命盤看的是長期的潛力，測驗是${W}現在的喜好，兩者不一樣很常見。`,
-      so: '選工作內容以測驗為準（每天要做的事得自己喜歡）；行業、時機和還沒發現的本錢，看命盤。',
+      so: old ? '要做什麼以測驗為準（每天做的事得自己喜歡）；時機和還沒發現的本錢，看命盤。'
+        : '選工作內容以測驗為準（每天要做的事得自己喜歡）；行業、時機和還沒發現的本錢，看命盤。',
     });
   } else if (Number.isInteger(age) && age < QUIZ_AGE) {
     // 未滿 12 歲：測驗的題目給國中以上的人自己作答，不叫孩子現在做，改講怎麼觀察（age.js 的 QUIZ_AGE）
@@ -210,14 +221,16 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
     points.push({
       tone: 'info',
       claim: `做測驗，確認${W}現在喜不喜歡`,
-      because: `命盤看的是潛力，看不出${W}現在對這些工作有沒有興趣；同一型工作，有人做得起勁、有人做得很累。`,
-      so: `${W === '你' ? '' : `請${W}自己`}做「興趣與性格測驗」（約 6 分鐘），做完自動對照哪些工作命盤和測驗都支持。`,
+      because: old ? `命盤看的是潛力，看不出${W}現在對這些事有沒有興趣；同一類的事，有人做得起勁、有人做得很累。`
+        : `命盤看的是潛力，看不出${W}現在對這些工作有沒有興趣；同一型工作，有人做得起勁、有人做得很累。`,
+      so: `${W === '你' ? '' : `請${W}自己`}做「興趣與性格測驗」（約 6 分鐘），${old ? '做完自動對照命盤和測驗合不合。' : '做完自動對照哪些工作命盤和測驗都支持。'}`,
     });
   }
 
   // 7. 具體工作（照天賦分）：每一型從綜合推薦裡挑主要性質是它的 3 個。綜合推薦先挑不同類的、再補同類的，
   // 所以先照推薦的順序挑（不會 3 個都是擺攤），挑好再照分數排（不然分數低的排在前面看起來像排錯）
   // 同一個小類只挑一個（砌磚和砌石、配鏡和物理治療技術員都算同一類，3 個名額不該給同一種工作），湊不滿 3 個才放寬
+  // 長輩不挑職缺（綜合推薦是找工作的人用的，careerPlan 對長輩回空的），改列每一型適合做的事
   const used = new Set();
   const groups = tops.map((n) => {
     const cands = pool.filter((s) => s.job.natures[0] === n.key && !used.has(s.job.id));
@@ -236,7 +249,14 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
     const worst = s.overall.parts.filter((x) => x.key !== 'talent').sort((a, b) => a.value - b.value)[0];
     return `${g.nature.label}（最高 ${s.overall.score} 分${worst ? `，拉低的是「${worst.label}」${worst.value} 分` : ''}）`;
   });
-  if (groups.length) {
+  if (old) {
+    points.push({
+      tone: 'good',
+      claim: `適合做的事（照${split ? (tops.length > 1 ? '這兩型' : '這一型') : '天賦'}分）`,
+      because: `${tops.map((n) => `${n.label}：${OLD_NATURE[n.key].do}`).join('；')}。`,
+      so: '先挑一件試試看，做得起勁的就固定下來。',
+    });
+  } else if (groups.length) {
     points.push({
       tone: 'good',
       claim: `具體的工作（照${split ? (tops.length > 1 ? '這兩型' : '這一型') : '天賦'}分）`,
@@ -253,7 +273,15 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
   const first = bestGroup ? bestGroup.jobs[0].job : null;
   const firstKey = bestGroup ? bestGroup.nature.key : tops[0].key;
   const skills = first && first.skills ? first.skills.split('、').slice(0, 2).join('、') : '';
-  const remedies = [young ? {
+  const remedies = [old ? {
+    // 長輩：不找業內的人聊入行、不用下班時間試做；從身邊的團體和樂齡課程開始，累了就減量
+    title: '一兩個月內試做看看',
+    steps: [
+      '從「適合做的事」挑一件，跟著親友、社團或志工團體先做一次。',
+      `到社區大學或樂齡學習中心，找一門用得到「${tops[0].edge}」的課上一期。`,
+      '做完再回來看：做起來有精神的就繼續；累了就減量，換一件試。',
+    ],
+  } : young ? {
     title: '從小試試看',
     steps: [
       `找一位做「${first ? first.name : tops[0].jobs[0]}」的親友聊一次：每天在做什麼、最累的是什麼、怎麼入行。`,

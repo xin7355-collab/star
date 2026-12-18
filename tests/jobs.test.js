@@ -605,7 +605,8 @@ test('工作運的流年數照那一年的年紀講（和生命靈數工具、�
 
 test('看別人時講的是對方：工作計畫和工作方向老師卡用名字或不寫主詞，不把對方寫成「你」；「老師幫你比」這類是對看的人說，保留；自己看照舊對你說', () => {
   const VIEWER = /老師(?:再)?幫你/g;
-  const NAT = [{ label: '專業技術型', desc: '把一門技術做深。', edge: '專精、可靠', trap: '只顧技術', sources: ['八字：正印格'] }];
+  // key 和真的天賦一樣帶上：60 歲以上的長輩版用 key 找長輩的做法（OLD_NATURE）
+  const NAT = [{ key: 'expert', label: '專業技術型', desc: '把一門技術做深。', edge: '專精、可靠', trap: '只顧技術', sources: ['八字：正印格'] }];
   const QUIZ0 = { riasec: { R: 30, I: 40, A: 75, S: 60, E: 80, C: 20 }, big5: { E: 72, A: 55, C: 35, S: 50, O: 70 } };
   const CREATE = [{ key: 'create', label: '創意表達型', count: 3 }, { key: 'public', label: '公眾溝通型', count: 2 }];
   // 現況、想做的工作、最在意的事、能撐多久都換過一輪：每一種路線（留下、轉換、副業先行、準備、從頭開始）的字都會走到
@@ -619,10 +620,14 @@ test('看別人時講的是對方：工作計畫和工作方向老師卡用名�
     { current: 'student', targets: ['swe'], age: 6, birthYear: 2020 },
   ];
   const paths = new Set();
+  // 路線只排給 60 歲以下的人（第三十一輪起 60 歲以上走長輩版，不排轉換路線）：每一種路線用 54 歲的媽媽跑，
+  // 同一批輸入再用 64 歲跑一次長輩版，兩邊都不能把媽媽寫成「你」
   for (const o of cases) {
-    const plan = careerPlan({ ranked: RANKED, ys: YS, years: YEARS, age: 64, birthYear: 1962, name: '媽媽', ...o });
+    const plan = careerPlan({ ranked: RANKED, ys: YS, years: YEARS, age: 54, birthYear: 1972, name: '媽媽', ...o });
     if (plan.path) paths.add(plan.path.id);
     assert.deepEqual(youLines({ plan, master: careerMaster(plan, NAT) }, VIEWER), [], JSON.stringify(o));
+    const elder = careerPlan({ ranked: RANKED, ys: YS, years: YEARS, age: 64, birthYear: 1962, name: '媽媽', ...o });
+    assert.deepEqual(youLines({ plan: elder, master: careerMaster(elder, NAT) }, VIEWER), [], `64 歲 ${JSON.stringify(o)}`);
   }
   assert.ok(paths.size >= 3, [...paths].join());
   // 改前看媽媽寫成「「火」是你的喜用」「你最在意「收入」」

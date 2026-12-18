@@ -11,13 +11,19 @@ import {
   scoreQuiz, hollandCode, big5Level, eiOf, mbtiOf,
 } from '../core/quiz.js';
 import { allAnswers, saveAnswer } from './quiz-edit.js';
-import { QUIZ_AGE, ADULT } from '../core/age.js';
+import { QUIZ_AGE, ADULT, OLD_AGE } from '../core/age.js';
 
 const DRAFT_KEY = 'quiz-draft';
 const isAnswer = (a) => Number.isInteger(a) && a >= 1 && a <= 5;
 // 「逐題看、改答案」打開了沒：改一題就存檔、整頁重畫，不記的話改一題就收起來
 let editOpen = false;
 const isoDate = (t) => `${t.y}-${String(t.m).padStart(2, '0')}-${String(t.d).padStart(2, '0')}`;
+// 60 歲以上的 E／I：講平常挑什麼樣的事做比較有精神（不講對外窗口、業務、帶團隊這類職位）
+const EI_OLD = {
+  E: '和人互動最有精神：社團、志工、出面張羅的事比較順。',
+  I: '獨處、專心做事最有精神：手作、閱讀、園藝這類可以自己來的事比較順；常和人互動的事也做得來，記得排獨處充電的時間。',
+  X: '和人互動、自己做事都應付得來，看做的事調整就好。',
+};
 
 /**
  * @param {{p:object, who:string, ctx:object, today:{y:number,m:number,d:number}, age?:number|null, pendingCareer?:()=>object|null, focus?:(id:string)=>void}} o
@@ -28,6 +34,8 @@ const isoDate = (t) => `${t.y}-${String(t.m).padStart(2, '0')}-${String(t.d).pad
 export function quizCard({ p, who, ctx, today, age = null, pendingCareer = () => null, focus = () => {} }) {
   const later = Number.isInteger(age) && age < QUIZ_AGE;
   const young = Number.isInteger(age) && age < ADULT;
+  // 60 歲以上（第三十一輪）：工作頁不列綜合推薦，結果拿去和命盤的天賦對照；E／I 講想找點事做時挑什麼樣的事
+  const old = !young && Number.isInteger(age) && age >= OLD_AGE;
   const body = h('div', { class: 'quiz-body' });
   const card = h('section', { class: 'card', id: 'quiz-card' },
     cardHead(h, 'sparkle', `${who}的興趣與性格`, '測驗：職業興趣（何倫六型）＋五大性格'), body);
@@ -122,7 +130,8 @@ export function quizCard({ p, who, ctx, today, age = null, pendingCareer = () =>
       h('p', { class: 'master-verdict' },
         code ? `興趣代碼 ${code}：${code.split('').map((t) => RIASEC[t].name).join('、')}。`
           : young ? '六種興趣都不算特別高：這個年紀興趣還在成形，多接觸不同的活動，過一兩年再做一次比比看。'
-            : `六種興趣都不算特別高：代表還在摸索，或對「工作」本身的興趣普通，那就更要看收入、穩定、生活平衡哪個對${who}重要。`,
+            : old ? '六種興趣都不算特別高：代表還在摸索，或對這些活動本身的興趣普通，那就挑做得順手、身體負擔小的事。'
+              : `六種興趣都不算特別高：代表還在摸索，或對「工作」本身的興趣普通，那就更要看收入、穩定、生活平衡哪個對${who}重要。`,
         r.at ? h('small', { class: 'muted', text: `（${r.at} 測）` }) : null),
       h('h3', { text: '職業興趣（何倫六型）' }),
       h('div', { class: 'quiz-bars' }, top.map(({ t, n }) => bar(`${RIASEC[t].name} ${t}`, n))),
@@ -137,7 +146,8 @@ export function quizCard({ p, who, ctx, today, age = null, pendingCareer = () =>
         return h('li', { class: lv === 'mid' ? 'tone-info' : 'tone-good' }, h('b', { text: `${x.name}${lv === 'high' ? '偏高' : lv === 'low' ? '偏低' : '中等'}：` }), h('span', { text }));
       })),
       eiBlock(r),
-      h('p', { class: 'hint', text: '這份結果會用在上面的「綜合推薦」：每個工作各比一次興趣相符（例如業務看企業型）和性格相符（例如業務看外向、行政看盡責），不混進命理的天賦投票。' }),
+      h('p', { class: 'hint', text: old ? `這份結果會拿去和命盤說的天賦對照（看「${who}適合做什麼（深入說明）」），選了想做的工作也會比興趣相不相符；不混進命理的天賦投票。`
+        : '這份結果會用在上面的「綜合推薦」：每個工作各比一次興趣相符（例如業務看企業型）和性格相符（例如業務看外向、行政看盡責），不混進命理的天賦投票。' }),
       h('div', { class: 'actions' },
         // 綜合解讀的「說中與不像」：各系統說的個性和這份結果逐句對照
         h('button', { type: 'button', class: 'btn small', text: '看各系統說中幾句', onclick: () => ctx.go('destiny', { tool: 'reading', focus: 'trait-check' }) }),
@@ -171,11 +181,11 @@ export function quizCard({ p, who, ctx, today, age = null, pendingCareer = () =>
     return [
       h('h3', { text: 'E 人還是 I 人' }),
       h('p', {}, h('b', { text: ei.label }), h('span', { text: `，外向性 ${ei.n}。` }),
-        h('span', { text: ei.code === 'E' ? '和人互動最有精神：對外窗口、業務、帶團隊比較順。' : ei.code === 'I' ? '獨處、專心做事最有精神：專業技術、幕後、研究型的位置比較順；要常和人互動的工作也做得來，記得排獨處充電的時間。' : '和人互動、獨立作業都應付得來，看工作內容調整就好。' })),
+        h('span', { text: old ? EI_OLD[ei.code] || EI_OLD.X : ei.code === 'E' ? '和人互動最有精神：對外窗口、業務、帶團隊比較順。' : ei.code === 'I' ? '獨處、專心做事最有精神：專業技術、幕後、研究型的位置比較順；要常和人互動的工作也做得來，記得排獨處充電的時間。' : '和人互動、獨立作業都應付得來，看工作內容調整就好。' })),
       h('details', { class: 'more' }, h('summary', { text: 'E／I 有用嗎？類 MBTI 是什麼' }),
         h('p', { class: 'small', text: 'E／I 就是五大性格的「外向性」。研究上，外向性和業務、管理這類常和人打交道的工作表現有關；但對大多數工作，影響最大的是盡責性。所以它適合拿來挑工作型態，不決定你能不能做。' }),
         h('p', { class: 'small', text: `換算成類 MBTI：${mbtiOf(r)}（E/I 看外向性、N/S 看開放性、F/T 看親和性、J/P 看盡責性；X 是分數在中間，不硬分）。` }),
-        h('p', { class: 'small', text: '這不是正式的 MBTI 測驗。MBTI 把每個向度硬分成兩類，分數在中間的人重測很容易換類型，所以本 App 不用四個字母推薦工作，綜合推薦用的是上面的分數。' })),
+        h('p', { class: 'small', text: `這不是正式的 MBTI 測驗。MBTI 把每個向度硬分成兩類，分數在中間的人重測很容易換類型，所以本 App 不用四個字母${old ? '下判斷，對照用的是上面的分數。' : '推薦工作，綜合推薦用的是上面的分數。'}` })),
     ];
   }
 

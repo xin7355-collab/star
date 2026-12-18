@@ -98,7 +98,10 @@ function transitHouses(natal, year) {
  *   ziwei 由呼叫端先處理好多胞胎借宮（和綜合解讀用同一張盤）
  */
 // who：看自己是「你」，看別人是名字（2026-12-16：看媽媽時「你日主身強」「是你的偏財年」會把媽媽的盤講成看的人的）
-export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bloodType = '', today, lifePathNumber, from = null, who = '你', young = false, byAge = false }) {
+// old：今天實歲 60 以上（age.js 的 OLD_AGE）。天賦、喜用、流年十神照算，只換講法：未來三年、大運照長輩的一年講
+// （第三十一輪：看 78 歲的長輩寫「現在走劫財大運：強化自己的不可取代性」「轉行也可以考慮 AI 工程師」）；
+// 新興產業、AI 時代的建議是找工作的人用的，長輩不給（回空的，畫面整段不出現）
+export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bloodType = '', today, lifePathNumber, from = null, who = '你', young = false, byAge = false, old = false }) {
   const votes = {};
   const points = [];
   // 每一票記是哪個系統投的：「幾個系統」算系統不算票。以前紫微官祿宮兩顆星、占星天頂和太陽投到同一種，
@@ -170,9 +173,9 @@ export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bl
 
   // 新興產業（AI、半導體、資安、綠能、長照……）：工作性質票數＋喜用五行；AI 時代的建議看票數最多的工作性質
   // 看孩子（young）：判斷一樣，「怎麼開始」和 AI 時代的建議改講現在可以做的
-  const emerging = emergingFit({ ranked, ys, who, young });
-  const aiAdvice = ranked[0] ? { nature: ranked[0].label, text: (young ? AI_ADVICE_YOUNG : AI_ADVICE)[ranked[0].key] } : null;
-  return { natures, ranked, consensus: consensus.length > 0, points, industries, emerging, aiAdvice, future: buildFuture({ natal, bazi, ziwei, birth, today, ys, from, who, byAge }) };
+  const emerging = old ? [] : emergingFit({ ranked, ys, who, young });
+  const aiAdvice = ranked[0] && !old ? { nature: ranked[0].label, text: (young ? AI_ADVICE_YOUNG : AI_ADVICE)[ranked[0].key] } : null;
+  return { natures, ranked, consensus: consensus.length > 0, points, industries, emerging, aiAdvice, future: buildFuture({ natal, bazi, ziwei, birth, today, ys, from, who, byAge: byAge || old, old }) };
 }
 
 // 木星、土星走到第 10 宮那一行：照那一年的年紀講（byAge 才用到孩子版、長輩版）
@@ -195,8 +198,10 @@ const SATURN_10 = {
  * 太歲句和伏吟、天剋地沖、沖大運也照那一年的年紀講（第十六輪）：以前 6 歲的孩子寫「沖太歲：重大變動前多規劃」、
  * 8 歲那年日柱伏吟寫「自己與伴侶方面的事容易重複」。liunian 每一年各自算，逐年傳那一年的柱位和做法，
  * 太歲、伏吟這些判斷不變，只換冒號後面的講法。
+ * old：看 60 歲以上的人（工作頁，第三十一輪）。大運照長輩的十年講（lifeline-texts.js 的 yearOf 長輩版：重點、生活、留意），
+ * 以前 78 歲的人寫「走劫財大運：適合強化自己的不可取代性」、下一步「找夥伴、組團隊、獨立接案」。
  */
-function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null, who = '你', byAge = false }) {
+function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null, who = '你', byAge = false, old = false }) {
   const y0 = from ?? liChunYear(today); // 八字流年以立春換年
   const years = [y0, y0 + 1, y0 + 2];
   const wordsAt = (year) => (byAge ? liunianWords(lifeAt(birth.y, year)) : undefined); // 上班年紀回 undefined＝大人版
@@ -248,7 +253,9 @@ function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null, who = 
   if (bazi && bazi.ok && bazi.yun) {
     const list = bazi.yun.list;
     const idx = list.findIndex((d) => d.current);
-    const describe = (d) => d && { ganzhi: d.ganzhi, startYear: d.startYear, endYear: d.endYear, shishen: d.shishen, ...SHISHEN_CAREER[d.shishen], good: ys ? toneFromGz(ganzhiTone(bazi, d.ganzhi)) === 'good' : null };
+    // 長輩：focus 是長輩那一年的重點（core），life、watch 照長輩講；沒有 do（不寫「適合跑業務」這類工作上的事）
+    const wordsOf = (ss) => (old ? (({ core, life, watch }) => ({ focus: core, life, watch }))(yearOf(ss, 'old')) : SHISHEN_CAREER[ss]);
+    const describe = (d) => d && { ganzhi: d.ganzhi, startYear: d.startYear, endYear: d.endYear, shishen: d.shishen, ...wordsOf(d.shishen), good: ys ? toneFromGz(ganzhiTone(bazi, d.ganzhi)) === 'good' : null };
     dayun = { current: describe(list[idx]), next: describe(list[idx + 1]) };
   }
 
@@ -287,9 +294,11 @@ function toneOf(y) {
  * 工作運時間軸（10 年）：把「未來三年」「十年大方向」「換跑道時機」三個地方合成一條。
  * 每一年標「衝」（順或小順，而且有升遷、轉換的訊號）、「守」（注意、小心：先準備，不要裸辭）、其他是「穩」；
  * 重點照那一年的流年十神（正官＝升遷與責任、傷官＝改變與表現……）。前三年接上 buildFuture 的做什麼、小心什麼與依據。
+ * old（今天 60 歲以上，第三十一輪）：衝、穩、守照算（畫面用 TIMELINE_MODE_OLD 講成動、穩、守），
+ * 重點換長輩那一年的重點（yearOf 的 core），不標升官年（以前 78 歲的人寫「近 5 年沒有升官年，要等到 2043（95 歲）」）。
  * @param lifeYears lifeline.buildLifeline(...).years；future：buildCareer(...).future
  */
-export function careerTimeline(lifeYears = [], future = null) {
+export function careerTimeline(lifeYears = [], future = null, { old = false } = {}) {
   const detail = new Map(((future && future.years) || []).map((y) => [y.year, y]));
   return lifeYears.map((y) => {
     const ssTag = y.tags.find((t) => t.endsWith('年') && SHISHEN_CAREER[t.slice(0, -1)]);
@@ -305,18 +314,28 @@ export function careerTimeline(lifeYears = [], future = null) {
       shishen,
       // 升官年：衝的年份裡，流年是正官（官星：升遷、名分）或七殺（扛下更重的責任才升）。
       // 不是衝的正官年不算：官星來了但干支是忌神或壓力疊在一起，傳統說「官來壓身」，升了也辛苦
-      promo: go ? PROMO_OF[shishen] || null : null,
-      focus: sc ? sc.focus : '',
-      do: sc ? sc.do : '',
-      watch: sc ? sc.watch : '',
+      promo: go && !old ? PROMO_OF[shishen] || null : null,
+      ...(old ? oldWords(shishen) : { focus: sc ? sc.focus : '', do: sc ? sc.do : '', watch: sc ? sc.watch : '' }),
       detail: detail.get(y.year) || null,
     };
   });
 }
+// 長輩那一年的重點、生活、留意（和人生時間軸同一套 yearOf 長輩版）；沒有流年十神標籤（八字沒排出來）就空著
+const oldWords = (shishen) => {
+  if (!shishen) return { focus: '', do: '', watch: '' };
+  const t = yearOf(shishen, 'old');
+  return { focus: t.core, do: t.life, watch: t.watch };
+};
 export const TIMELINE_MODE = {
   go: { label: '衝', text: '適合升遷、加薪、轉換、開新局' },
   steady: { label: '穩', text: '照計畫走，累積實力' },
   hold: { label: '守', text: '先準備、進修、存錢，不要裸辭' },
+};
+// 長輩（60 歲以上）：同一個判斷，講成想找點事做的人用得上的話（不講升遷、加薪、裸辭）
+export const TIMELINE_MODE_OLD = {
+  go: { label: '動', text: '適合開始新的事：學東西、出門走走、接下想做的事' },
+  steady: { label: '穩', text: '照自己的步調過，維持就好' },
+  hold: { label: '守', text: '量力而為：新的事先緩，顧好身體和積蓄' },
 };
 const PROMO_OF = { 正官: 'rank', 七殺: 'duty' };
 /** 升官年的兩種：正官＝升遷、名分到位；七殺＝職位跟著更重的責任來 */

@@ -1377,12 +1377,14 @@ test('看孩子第三輪（12/16）：看媽媽時講的是媽媽，不把她寫
   await expect(m.locator('ol.points')).toContainText('媽媽命中正財');
   await expect(m.locator('svg.ssc')).toHaveAttribute('aria-label', /^十神關係圖：媽媽的日主是壬水（身強）。生日主的金是「印」.*日主剋的火是「財」（錢、資源）1\.5 份，是喜用。$/);
   await expect(m.locator('#topic-ssc')).toContainText('財星就是圖右下「日主剋的」那一格');
-  // 工作與未來方向：表單、新興產業、AI 時代都寫媽媽
+  // 工作與未來方向：表單、老師總評、深入說明都寫媽媽。媽媽 64 歲，第三十一輪起照長輩講，不列新興產業、AI 時代、綜合推薦
+  //（大人看別人時這幾段寫名字、「「木」是阿成的喜用」，改在第三十一輪用 47 歲的阿成驗）
   await tool.selectOption('career');
   await expect(dv.locator('#job-form > summary')).toHaveText('填寫媽媽的狀況');
-  await expect(dv.getByText('AI 時代，媽媽可以這樣做：', { exact: false })).toHaveCount(1);
-  await expect(dv.getByText(/^新興產業適不適合媽媽（\d+ 個）$/)).toHaveCount(1);
-  await expect(dv).toContainText('「火」是媽媽的喜用');
+  await expect(dv.locator('#job-master .master-verdict')).toContainText('媽媽天賦屬專業技術型，想找點事做就把拿手的技術教給晚輩，或接一點修理、手作的工作。');
+  await expect(dv.locator('#job-talent .card-head h2')).toHaveText('媽媽適合做什麼（深入說明）');
+  await expect(dv.locator('.ai-box')).toHaveCount(0);
+  await expect(dv.locator('summary', { hasText: '新興產業適不適合' })).toHaveCount(0);
   await expect(dv).not.toContainText(/是你的喜用|你可以做的角色|新興產業適不適合你|填寫你的狀況|你最在意的/);
   // 綜合解讀：說中與不像、整合說明寫媽媽
   await tool.selectOption('reading');
@@ -3313,7 +3315,8 @@ test('第二十九輪（2026/12/18）：工作頁沒有一型兩家同斷時不�
   await fit.locator('details.master-full > summary').click();
   await expect(claims.nth(0)).toHaveText('只有一家說到：穩定制度型');
   await expect(claims.nth(1)).toHaveText('只有一家說到：專業技術型');
-  await expect(fit.locator('ol.points > li', { hasText: '具體的工作（照這兩型分）' })).toHaveCount(1);
+  // 姨婆 69 歲：第三十一輪起照長輩講，列「適合做的事」不列具體的工作
+  await expect(fit.locator('ol.points > li', { hasText: '適合做的事（照這兩型分）' })).toHaveCount(1);
   await expect(fit).not.toContainText('天賦屬');
   await expect(fit).not.toContainText(/天賦第[一二]名/);
   await expect(master.locator('.master-verdict')).not.toContainText('天賦屬');
@@ -3434,6 +3437,109 @@ test('第三十輪（2026/12/18）：人生專題看六十歲以上照長輩講�
   await pick.selectOption('study');
   await expect(sum.filter({ hasText: '考運旺：2027（37 歲）' })).toContainText('報考證照、進修、申請學校排在這幾年。');
   await expect(combos).toContainText('技能證照、學歷與準備度');
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
+test('第三十一輪（2026/12/18）：工作與未來方向看六十歲以上照長輩講——姑婆的總評、深入說明、時間軸不寫轉行、面試、遞辭呈、升官年，不列新興產業、AI 時代，表單不問年資、能撐多久、想何時換；大人照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：姑婆（1948/3/12 10:00 女，78 歲，B 型）、阿成（1979/12/16 21:00 男，47 歲，AB 型）、自己（王小明，36 歲）。
+  // 改以前姑婆的工作頁：總評「姑婆天賦屬自由獨立型，最合「未分類其他個人服務工作人員」；先填…老師再幫你比、排時間」、
+  // 三行「轉行也可以考慮：「經營者／老闆」「水電／冷氣技師」」「2031（83 歲）是轉換的好時機」「面試、簽約、遞辭呈的日子…」、
+  // 叮嚀「先拚…方向定了就專心準備」；深入說明「行業挑屬火、金的」「具體的工作」；工作運 30 年＋升官年、綜合推薦、新興產業 13 個、
+  // AI 時代；大運「重點是競爭。適合強化自己的不可取代性」；表單問做了多久、收入變少能撐多久、工作型態、每週能學多久、想什麼時候換
+  const GUPO = { id: 'p-3131313131313131', name: '姑婆', gender: '女', relation: 'elder', bloodType: 'B', createdAt: at, raw: raw(1948, 3, 12, '10:00') };
+  const CHENG = { id: 'p-313131313131313a', name: '阿成', gender: '男', bloodType: 'AB', createdAt: at, raw: raw(1979, 12, 16, '21:00') };
+  // 叔公（1942/2/10 10:00 男，84 歲）做過測驗（外向性 30＝I 人）。改以前測驗卡寫「專業技術、幕後、研究型的位置比較順」
+  // 「這份結果會用在上面的「綜合推薦」」，長輩的工作頁沒有綜合推薦
+  const SHUGONG = { id: 'p-313131313131313b', name: '叔公', gender: '男', relation: 'elder', createdAt: at, raw: raw(1942, 2, 10, '10:00'),
+    quiz: { v: 1, at: '2026-12-01', riasec: { R: 30, I: 70, A: 55, S: 60, E: 40, C: 50 }, big5: { E: 30, A: 60, C: 55, S: 50, O: 65 } } };
+  await seed(page, [ME, GUPO, CHENG, SHUGONG]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  const master = dv.locator('#job-master');
+  const fit = dv.locator('#job-talent');
+  const tl = dv.locator('#job-timeline');
+  const sel = (label) => dv.locator(`#job-plan select[aria-label="${label}"]`);
+  // 找工作、換工作才用得到的字（老師總評、深入說明、時間軸都不該出現）
+  const JOB_HUNT = /轉行|轉職|換跑道|面試|遞辭呈|辭職|履歷|升遷|加薪|裸辭|好時機|建議路線|升官|往上走|跳板|下班時間|週末/;
+
+  await tab(page, 'destiny');
+  await who.selectOption(GUPO.id);
+  await tool.selectOption('career');
+
+  // 老師總評：天賦照算（自由獨立型），講想找點事做時怎麼用；三行只有「哪一年適合開始新的事」；叮嚀照天賦換，不重講斷語
+  await expect(master.locator('.master-verdict')).toContainText('姑婆天賦屬自由獨立型，想找點事做就接一點零工、當顧問，或自己安排旅行，時間自己排。');
+  await expect(master.locator('ol.master-sum > li')).toHaveCount(1);
+  await expect(master.locator('ol.master-sum > li').first()).toContainText('2028（80 歲）適合開始新的事');
+  await expect(master.locator('ol.master-sum > li').first()).toContainText('2034（86 歲）、2035（87 歲）流年「小心」，那幾年新的事先緩，顧好身體。');
+  await expect(master.locator('.master-close')).toContainText('自由歸自由，吃飯、睡覺照樣固定。');
+  await expect(master.locator('.master-verdict .badge')).toHaveCount(0);
+
+  // 深入說明：標題、吃力的是「事」、不排行業和具體的工作，改列適合做的事
+  await expect(fit.locator('.card-head h2')).toHaveText('姑婆適合做什麼（深入說明）');
+  const claims = fit.locator('ol.points > li .pt-claim');
+  await expect(claims.filter({ hasText: '比較吃力：專業技術型的事' })).toHaveCount(1);
+  await expect(claims.filter({ hasText: '適合做的事（照天賦分）' })).toHaveCount(1);
+  await expect(claims.filter({ hasText: /^行業挑屬|^具體的工作/ })).toHaveCount(0);
+
+  // 時間軸：未來 10 年、動穩守，標出適合開始新的事的年份，不排升官年；大運照長輩的十年講
+  await expect(tl.locator('.card-head h2')).toHaveText('做事的時機：未來 10 年');
+  await expect(tl.locator('#job-go')).toHaveText('未來 10 年適合開始新的事：2028（80 歲）、2030（82 歲）、2031（83 歲）。');
+  await expect(tl.locator('#job-promo')).toHaveCount(0);
+  await expect(tl.locator('ol.career-years > li')).toHaveCount(10);
+  await expect(tl.locator('#job-years-later')).toHaveCount(0);
+  await expect(tl.locator('ul.reasons > li', { hasText: '走「劫財」大運' })).toContainText('重點是花費與人情往來。人情往來、聚會變多，量力而為。別作保、別借大筆錢，留意詐騙。');
+  await expect(tl.locator('ul.reasons > li', { hasText: '起換「比肩」大運' })).toContainText('重點轉為自主、獨立，想照自己的步調過日子，時間和興趣自己安排。');
+
+  // 不列綜合推薦、新興產業、AI 時代
+  await expect(dv.locator('#job-recommend')).toHaveCount(0);
+  await expect(dv.locator('.ai-box')).toHaveCount(0);
+  await expect(dv.locator('summary', { hasText: '新興產業適不適合' })).toHaveCount(0);
+  for (const part of [master, fit, tl]) await expect(part).not.toContainText(JOB_HUNT);
+
+  // 表單：先收起來；不問做了多久、能撐多久、工作型態、每週能學多久、想什麼時候換（學歷、科系照問）
+  await expect(dv.locator('#job-form')).not.toHaveAttribute('open', '');
+  await expect(dv.locator('#job-plan .card-head')).toContainText('現在的工作（退休也可以選）、最在意的事、想做的工作；都可以不填');
+  for (const label of ['做了多久', '收入變少能撐多久', '工作型態', '每週能學多久', '想什麼時候換']) await expect(sel(label), label).toHaveCount(0);
+  for (const label of ['學歷', '科系', '姑婆最在意的']) await expect(sel(label), label).toHaveCount(1);
+  await expect(dv.locator('#job-extra p.hint')).toHaveText('技能、證照、科系決定「準備度」：已經會的，做起來就比較順手。以前工作、軍中、興趣學的都算。');
+
+  // 叔公（84 歲，做過測驗）：測驗卡講挑什麼樣的事做、結果拿去和命盤的天賦對照，不寫綜合推薦、對外窗口；老師總評的測驗那一點也一樣
+  await who.selectOption(SHUGONG.id);
+  const quiz = dv.locator('#quiz-card');
+  await expect(quiz).toContainText('獨處、專心做事最有精神：手作、閱讀、園藝這類可以自己來的事比較順；常和人互動的事也做得來，記得排獨處充電的時間。');
+  await expect(quiz.locator('p.hint', { hasText: '這份結果會拿去' })).toHaveText('這份結果會拿去和命盤說的天賦對照（看「叔公適合做什麼（深入說明）」），選了想做的工作也會比興趣相不相符；不混進命理的天賦投票。');
+  await expect(quiz).toContainText('所以本 App 不用四個字母下判斷，對照用的是上面的分數。');
+  await expect(quiz).not.toContainText(/綜合推薦|對外窗口|帶團隊/);
+  await expect(master.locator('ol.points > li', { hasText: '測驗：興趣' })).toContainText('想做的事挑興趣相符的；測驗和命盤合不合，看「叔公適合做什麼（深入說明）」。');
+  for (const part of [master, fit, tl]) await expect(part).not.toContainText(JOB_HUNT);
+
+  // 阿成（47 歲，看別人）：照舊列新興產業、AI 時代、綜合推薦、升官年、30 年，寫阿成的名字
+  await who.selectOption(CHENG.id);
+  await expect(fit.locator('.card-head h2')).toHaveText('阿成適合什麼工作（深入說明）');
+  await expect(dv.locator('.ai-box')).toContainText('AI 時代，阿成可以這樣做：');
+  await expect(dv.locator('summary', { hasText: /^新興產業適不適合阿成（\d+ 個）$/ })).toHaveCount(1);
+  await expect(dv).toContainText('「木」是阿成的喜用');
+  await expect(dv.locator('#job-recommend')).toHaveCount(1);
+  await expect(tl.locator('.card-head h2')).toHaveText('工作運：未來 30 年');
+  await expect(tl.locator('#job-promo')).toHaveCount(1);
+  for (const label of ['做了多久', '收入變少能撐多久', '工作型態', '每週能學多久', '想什麼時候換']) await expect(sel(label), label).toHaveCount(1);
+
+  // 自己（36 歲）：大人照舊
+  await who.selectOption(ME.id);
+  await expect(fit.locator('.card-head h2')).toHaveText('你適合什麼工作（深入說明）');
+  await expect(master.locator('ol.master-sum > li', { hasText: '是轉換的好時機' })).toHaveCount(1);
+  await expect(tl.locator('#job-promo')).toHaveCount(1);
+  await expect(dv.locator('#job-form')).toHaveAttribute('open', '');
 
   const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
   expect(foreign, '不可連到其他網站').toEqual([]);

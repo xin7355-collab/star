@@ -36,20 +36,22 @@ function person(I, gender, bloodType, name) {
 }
 const texts = (m) => [m.badge, m.verdict, m.closing, ...m.points.flatMap((p) => [p.claim, p.because, p.so])].filter(Boolean);
 
-test('姨婆（沒有一型兩家同斷）：深入說明不說「天賦屬…」「天賦第一名」，照實講各只有一家說到', () => {
-  const p = person(mk(1956, 12, 24, 20), '女', 'A', '姨婆');
+// 第三十一輪起 60 歲以上走長輩版：姨婆（1956 年生）改驗長輩版一樣不說「天賦屬…」；大人版的同一批斷言改用阿成
+// （1979/12/16 21:00 男 AB 型，47 歲，虛構：八字七殺格投專業技術型和管理決策型，其他系統都沒投到這兩型）
+test('阿成（大人，沒有一型兩家同斷）：深入說明不說「天賦屬…」「天賦第一名」，照實講各只有一家說到', () => {
+  const p = person(mk(1979, 12, 16, 21), '男', 'AB', '阿成');
   assert.equal(p.career.consensus, false);
-  assert.deepEqual(p.career.natures.map((n) => [n.key, n.count]), [['stable', 1], ['expert', 1]]);
+  assert.deepEqual(p.career.natures.map((n) => [n.key, n.count]), [['expert', 1], ['manage', 1]]);
   const m = p.fit();
   assert.equal(m.split, true);
   assert.equal(m.badge, '說法分散');
-  assert.equal(m.verdict, '姨婆的工作天賦沒有兩家同斷：穩定制度型、專業技術型各只有一家說到，先不下結論。');
-  assert.deepEqual(m.points.slice(0, 2).map((x) => x.claim), ['只有一家說到：穩定制度型', '只有一家說到：專業技術型']);
+  assert.equal(m.verdict, '阿成的工作天賦沒有兩家同斷：專業技術型、管理決策型各只有一家說到，先不下結論。');
+  assert.deepEqual(m.points.slice(0, 2).map((x) => x.claim), ['只有一家說到：專業技術型', '只有一家說到：管理決策型']);
   // 依據照舊寫出來（哪一家說的、血型另外講）
-  assert.equal(m.points[0].because.split('。')[0], '占星：天頂金牛座、太陽摩羯座，都指向這一型，血型也這樣說');
-  assert.equal(m.points[1].because.split('。')[0], '八字：偏印格，命理只有這一個依據指向這一型，血型也這樣說');
+  assert.equal(m.points[0].because.split('。')[0], '八字：七殺格，命理只有這一個依據指向這一型，血型也這樣說');
+  assert.equal(m.points[1].because.split('。')[0], '八字：七殺格，只有這一個依據指向這一型');
   // 做法不說「本錢是…：面試、談升遷時舉例」：先試做，做得來再往這一型走
-  assert.equal(m.points[0].so, '只當參考：先試做用得到「穩定、細心、值得信任」的工作，做得來再往這一型走；要防的是太求安穩，錯過轉換的時機。');
+  assert.equal(m.points[0].so, '只當參考：先試做用得到「專精、可靠、越做越值錢」的工作，做得來再往這一型走；要防的是只顧技術，忽略溝通與包裝。');
   for (const t of texts(m)) assert.doesNotMatch(t, /天賦屬|天賦第/, t);
   assert.deepEqual(lintMaster(m), []);
   // 具體工作照「這兩型」分，不說照天賦分
@@ -58,18 +60,52 @@ test('姨婆（沒有一型兩家同斷）：深入說明不說「天賦屬…�
   assert.ok(!withPool.points.some((x) => x.claim === '具體的工作（照天賦分）'));
 });
 
-test('姨婆的老師總評：斷語不寫天賦，天賦那一點寫哪一家指向哪一型、先不下結論；有測驗時以測驗為準', () => {
-  const p = person(mk(1956, 12, 24, 20), '女', 'A', '姨婆');
+test('阿成的老師總評：斷語不寫天賦，天賦那一點寫哪一家指向哪一型、先不下結論；有測驗時以測驗為準', () => {
+  const p = person(mk(1979, 12, 16, 21), '男', 'AB', '阿成');
   const m = p.master();
-  assert.equal(m.verdict, '姨婆宜留在「會計」，往上走。');
+  assert.equal(m.verdict, '阿成宜留在「會計」，往上走。');
   const t = m.points[0];
   assert.deepEqual([t.tone, t.claim, t.inVerdict], ['info', '天賦：沒有兩家同斷', undefined]);
-  assert.equal(t.because, '占星：天頂金牛座、太陽摩羯座都指向穩定制度型，八字：偏印格指向專業技術型，各只有一家說到，先不下結論。');
+  assert.match(t.because, /^八字：七殺格指向專業技術型，.*管理決策型，各只有一家說到，先不下結論。$/);
   assert.equal(t.so, '做「興趣與性格測驗」，或先試做一份相關的工作，做得來再定方向。');
   for (const x of texts(m)) assert.doesNotMatch(x, /天賦屬/, x);
   assert.deepEqual(lintMaster(m), []);
   const q = p.master(QUIZ0);
   assert.equal(q.points[0].so, '以測驗的興趣為準：先試做一份相關的工作，做得來再定方向。');
+  assert.ok(q.points.some((x) => x.claim.startsWith('測驗：')));
+  assert.deepEqual(lintMaster(q), []);
+});
+
+test('姨婆（1956 年生，沒有一型兩家同斷）走長輩版：深入說明一樣不說「天賦屬…」，做法講找一件事做做看，具體的工作改成適合做的事', () => {
+  const p = person(mk(1956, 12, 24, 20), '女', 'A', '姨婆');
+  assert.equal(p.career.consensus, false);
+  assert.deepEqual(p.career.natures.map((n) => [n.key, n.count]), [['stable', 1], ['expert', 1]]);
+  const m = p.fit();
+  assert.equal(m.split, true);
+  assert.equal(m.badge, '說法分散');
+  assert.equal(m.verdict, '姨婆的工作天賦沒有兩家同斷：穩定制度型、專業技術型各只有一家說到，先不下結論。');
+  assert.deepEqual(m.points.slice(0, 2).map((x) => x.claim), ['只有一家說到：穩定制度型', '只有一家說到：專業技術型']);
+  assert.equal(m.points[0].because.split('。')[0], '占星：天頂金牛座、太陽摩羯座，都指向這一型，血型也這樣說');
+  assert.equal(m.points[1].because.split('。')[0], '八字：偏印格，命理只有這一個依據指向這一型，血型也這樣說');
+  assert.equal(m.points[0].so, '只當參考：先找一件用得到「穩定、細心、值得信任」的事做做看，做得來再往這一型走；要防的是太求安穩，新的事都不敢試。');
+  for (const t of texts(m)) assert.doesNotMatch(t, /天賦屬|天賦第/, t);
+  assert.deepEqual(lintMaster(m), []);
+  const withPool = p.fit(recommendJobs({ ranked: p.career.ranked, ys: p.ys, n: 60, age: p.age }));
+  assert.ok(withPool.points.some((x) => x.claim === '適合做的事（照這兩型分）'), withPool.points.map((x) => x.claim).join('\n'));
+  assert.ok(!withPool.points.some((x) => /^具體的工作/.test(x.claim)));
+});
+
+test('姨婆（1956 年生）的老師總評走長輩版：天賦那一點照樣寫哪一家指向哪一型、先不下結論；不寫「宜留在…往上走」', () => {
+  const p = person(mk(1956, 12, 24, 20), '女', 'A', '姨婆');
+  const m = p.master();
+  assert.equal(m.verdict, '姨婆現在的工作做得來就繼續；想多找點事，從做得開心、做得順手的事挑起。');
+  const t = m.points[0];
+  assert.deepEqual([t.tone, t.claim, t.inVerdict], ['info', '天賦：沒有兩家同斷', undefined]);
+  assert.equal(t.because, '占星：天頂金牛座、太陽摩羯座都指向穩定制度型，八字：偏印格指向專業技術型，各只有一家說到，先不下結論。');
+  assert.equal(t.so, '這幾類各試一次，做得順手的再往下做。');
+  for (const x of texts(m)) assert.doesNotMatch(x, /天賦屬|往上走|建議路線/, x);
+  assert.deepEqual(lintMaster(m), []);
+  const q = p.master(QUIZ0);
   assert.ok(q.points.some((x) => x.claim.startsWith('測驗：')));
   assert.deepEqual(lintMaster(q), []);
 });
