@@ -3280,6 +3280,70 @@ test('第二十八輪（2026/12/18）：血型只算半家——工作頁票數�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第二十九輪（2026/12/18）：工作頁沒有一型兩家同斷時不說「天賦屬…」、標「說法分散」，只有一型同斷時不叫「第一名」；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：姨婆（1956/12/24 20:00 女，A 型）穩定制度型只有占星說、專業技術型只有八字說；小凱（2018/6/24 08:00 男，AB 型）也沒有一型兩家同斷；
+  // 阿哲（1999/11/18 16:00 男，A 型）只有研究分析型是三個系統一致。
+  // 改以前：姨婆深入說明「姨婆天賦屬穩定制度型＋專業技術型：…」、綠色標籤「穩定制度型」、「天賦第一名：穩定制度型」，總評「天賦：穩定制度型」；
+  // 小凱總評「小凱天賦屬專業技術型…」；阿哲「天賦第一名：研究分析型」，後面沒有第二名
+  const YIPO = { id: 'p-2929292929292929', name: '姨婆', gender: '女', relation: 'elder', bloodType: 'A', createdAt: at, raw: raw(1956, 12, 24, '20:00') };
+  const ZHE = { id: 'p-292929292929292a', name: '阿哲', gender: '男', bloodType: 'A', createdAt: at, raw: raw(1999, 11, 18, '16:00') };
+  const KAI = { id: 'p-292929292929292b', name: '小凱', gender: '男', relation: 'child', bloodType: 'AB', createdAt: at, raw: raw(2018, 6, 24, '08:00') };
+  await seed(page, [ME, YIPO, ZHE, KAI]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  const fit = dv.locator('#job-talent');
+  const master = dv.locator('#job-master');
+  const claims = fit.locator('ol.points > li .pt-claim');
+  const talentPoint = master.locator('ol.points > li', { hasText: '天賦：沒有兩家同斷' });
+
+  // 姨婆：深入說明照實講沒有兩家同斷，標籤「說法分散」不是綠色；兩點寫「只有一家說到」；總評不講天賦屬哪一型
+  await tab(page, 'destiny');
+  await who.selectOption(YIPO.id);
+  await tool.selectOption('career');
+  await expect(fit.locator('.master-verdict')).toContainText('姨婆的工作天賦沒有兩家同斷：穩定制度型、專業技術型各只有一家說到，先不下結論。');
+  await expect(fit.locator('.master-verdict .badge')).toHaveText('說法分散');
+  await expect(fit.locator('.master-verdict .badge')).toHaveClass(/\balt\b/);
+  await fit.locator('details.master-full > summary').click();
+  await expect(claims.nth(0)).toHaveText('只有一家說到：穩定制度型');
+  await expect(claims.nth(1)).toHaveText('只有一家說到：專業技術型');
+  await expect(fit.locator('ol.points > li', { hasText: '具體的工作（照這兩型分）' })).toHaveCount(1);
+  await expect(fit).not.toContainText('天賦屬');
+  await expect(fit).not.toContainText(/天賦第[一二]名/);
+  await expect(master.locator('.master-verdict')).not.toContainText('天賦屬');
+  await master.locator('details.master-full > summary').click();
+  await expect(talentPoint).toHaveCount(1);
+  await expect(talentPoint).toContainText('占星：天頂金牛座、太陽摩羯座都指向穩定制度型，八字：偏印格指向專業技術型，各只有一家說到，先不下結論。');
+
+  // 阿哲：只有研究分析型同斷，那一點寫「天賦：研究分析型」，不叫第一名；斷語照舊、綠色標籤
+  await who.selectOption(ZHE.id);
+  await expect(fit.locator('.master-verdict')).toContainText('阿哲天賦屬研究分析型：邏輯清楚、判斷準。');
+  await expect(fit.locator('.master-verdict .badge')).toHaveText('研究分析型');
+  await expect(fit.locator('.master-verdict .badge')).toHaveClass(/\bgood\b/);
+  await fit.locator('details.master-full > summary').click();
+  await expect(claims.first()).toHaveText('天賦：研究分析型');
+  await expect(fit).not.toContainText(/天賦第[一二]名/);
+
+  // 小凱（孩子）：深入說明同樣說沒有兩家同斷；總評斷語不寫天賦屬，天賦那一點叫家人多觀察
+  await who.selectOption(KAI.id);
+  await expect(fit.locator('.master-verdict')).toContainText('小凱的工作天賦沒有兩家同斷：專業技術型、穩定制度型各只有一家說到，先不下結論。');
+  await expect(master.locator('.master-verdict')).not.toContainText('天賦屬');
+  await master.locator('details.master-full > summary').click();
+  await expect(talentPoint).toContainText('多接觸不同的活動，記下小凱做得最起勁的是哪一類，再定方向。');
+  await expect(master).toContainText('社團、營隊、比賽：不同類的各試一種，玩一學期看看。');
+  await expect(master).not.toContainText('用得到天賦');
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test.describe('我需要的人：名單比對跑完前標忙碌中、出錯時說清楚（2026-12-18 wide-people-1440）', () => {
   // service worker 會先接手請求，page.route 就攔不到；這組測試關掉 service worker
   test.use({ serviceWorkers: 'block' });

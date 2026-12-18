@@ -79,12 +79,13 @@ test('小寶、阿傑：官祿宮借對宮的星標「借對宮」；同一個�
   assert.deepEqual(brief(nature(jay, 'create')), { count: 2, bases: 2, sources: ['紫微：官祿宮借對宮太陰', '占星：太陽雙魚座'] });
   assert.equal(nature(jay, 'create').blood, '血型 B 型（流行文化）');
   assert.ok(textsOf(synthOf(jay, '阿傑')).some((t) => t.includes('紫微（官祿宮借對宮太陰）')));
-  // 工作頁深入說明（careerMaster）：合成一條的依據是兩處，說「都指向」；最後是數字的空一格
+  // 工作頁深入說明（careerMaster）：合成一條的依據是兩處，說「都指向」；最後是數字的空一格。
+  // 只有一個系統的那一型不算天賦（第二十九輪）：那一點改講「指向研究分析型，只有一家說到」，依據的寫法照舊
   const plan = careerPlan({ current: 'accountant', tenure: '5-10', targets: ['ai_eng'], ranked: jay.career.ranked, ys: null, years: [], age: 38 });
   const say = (n) => careerMaster(plan, [n]).points[0].because.split('。')[0];
-  assert.equal(say(nature(kid, 'research')), '紫微：官祿宮借對宮天機、天梁都指向這一型');
+  assert.equal(say(nature(kid, 'research')), '紫微：官祿宮借對宮天機、天梁都指向研究分析型，只有一家說到，先不下結論');
   assert.equal(say({ ...NATURES.expert, key: 'expert', sources: ['八字：正印格', '生命靈數 7'], count: 2, bases: 2 }), '八字：正印格、生命靈數 7 都指向這一型');
-  assert.equal(say({ ...NATURES.expert, key: 'expert', sources: ['生命靈數 7'], count: 1, bases: 1 }), '生命靈數 7 指向這一型', '只有一個依據不說「都」');
+  assert.equal(say({ ...NATURES.expert, key: 'expert', sources: ['生命靈數 7'], count: 1, bases: 1 }), '生命靈數 7 指向專業技術型，只有一家說到，先不下結論', '只有一個依據不說「都」');
 });
 
 test('命宮、夫妻宮借對宮：綜合解讀的依據標「借對宮」，紫微老師卡不說命宮「坐」借來的星', () => {

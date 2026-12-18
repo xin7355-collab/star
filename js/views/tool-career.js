@@ -418,7 +418,8 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     return masterCard({
       title: `${who}適合什麼工作（深入說明）`,
       sub: '天賦、工作方式、行業、吃力的地方、具體工作',
-      badge: { text: m.badge, cls: 'good' },
+      // 沒有一型兩家同斷（split）時標「說法分散」，不用綠色（第二十九輪）
+      badge: { text: m.badge, cls: m.split ? 'alt' : 'good' },
       verdict: m.verdict,
       points: m.points,
       why: m.why,

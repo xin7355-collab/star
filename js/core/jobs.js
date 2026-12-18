@@ -48,12 +48,14 @@ export const sourceList = (sources) => sources.join(sources.some((s) => s.includ
 /**
  * 「…都指向這一型。」（第二十七輪）：依據最後是數字（「生命靈數 8」）時空一格再接中文，不寫成「生命靈數 8都指向」；
  * 「都」看有幾處依據（bases）：同一個系統兩處會合成一條，條數是 1 也要說「都」；自己組的資料沒有這欄時一條算一處。
- * 血型（top.blood）是流行文化、只算半家，不和命理的依據並列：放在後面講「血型也這樣說」（第二十八輪）
+ * 血型（top.blood）是流行文化、只算半家，不和命理的依據並列：放在後面講「血型也這樣說」（第二十八輪）。
+ * pointing 是前半段，沒有兩家同斷時（splitPoint）接型名：「八字：偏印格指向專業技術型」（第二十九輪）
  */
-const pointsTo = (top) => {
-  const list = sourceList(top.sources);
-  return `${/[0-9A-Za-z]$/.test(list) ? `${list} ` : list}${(top.bases ?? top.sources.length) > 1 ? '都' : ''}指向這一型${top.blood ? '，血型也這樣說' : ''}。`;
+const pointing = (n) => {
+  const list = sourceList(n.sources);
+  return `${/[0-9A-Za-z]$/.test(list) ? `${list} ` : list}${(n.bases ?? n.sources.length) > 1 ? '都' : ''}指向`;
 };
+const pointsTo = (top) => `${pointing(top)}這一型${top.blood ? '，血型也這樣說' : ''}。`;
 
 /** AI 影響：0＝低（靠人際、體力、現場判斷），1＝中（工作方式會被改變），2＝高（例行的部分容易被自動化） */
 export const AI_LEVEL = ['低', '中', '高'];
@@ -1130,13 +1132,33 @@ export function careerClosing(plan, recs, by) {
 }
 
 /**
+ * 天賦要兩家以上同斷（工作頁票數說明「兩個以上系統都投的才算天賦」）。buildCareer 沒有一型同斷時 natures 是票最多的兩型、
+ * 各只有一家說到：top 回 null（斷語不寫「天賦屬…」），split 標起來改講沒有兩家同斷（第二十九輪；以前照樣寫「姨婆天賦屬穩定制度型」）。
+ * 自己組的 natures 沒有 count 時當作同斷。
+ */
+function talentOf(natures) {
+  const lead = natures[0] || null;
+  const agreed = !!lead && (lead.count ?? 2) >= 2;
+  return { top: agreed ? lead : null, split: !!lead && !agreed };
+}
+/** 天賦那一點（沒有兩家同斷時）：照實講哪一家指向哪一型（命理依據，同有共識時的寫法）、各只有一家說到，不下結論 */
+function splitPoint(natures, so) {
+  return {
+    tone: 'info',
+    claim: '天賦：沒有兩家同斷',
+    because: `${natures.map((n) => (n.sources && n.sources.length ? `${pointing(n)}${n.label}` : n.label)).join('，')}，${natures.length > 1 ? '各' : ''}只有一家說到，先不下結論。`,
+    so,
+  };
+}
+
+/**
  * 老師總評（看未滿 18 歲的孩子）：只講天賦和將來的方向，不講現況、轉換路線、哪一年動，也不叫人去擇日、起卦問要不要換。
  * 2026-12-15 用虛構的六歲小孩重現大人版：斷語「先填「小寶的狀況」（現在的工作…）」、三行結論「2031（11 歲）是轉換的好時機」
  * 「面試、簽約、遞辭呈的日子，用「時運 → 擇日」挑順的」、叮嚀「先拚「水電／冷氣技師」…方向定了就專心準備」。
  */
 function kidMaster(plan, natures) {
   const W = plan.name;
-  const top = natures[0] || null;
+  const { top, split } = talentOf(natures);
   const q = plan.quiz;
   const recs = (plan.recommend || []).slice(0, 3);
   const rec = recs[0] || null;
@@ -1155,6 +1177,8 @@ function kidMaster(plan, natures) {
       because: `${top.sources && top.sources.length ? pointsTo(top) : '命理看工作性質偏這一型：'}${top.desc}`,
       so: `現在多做用得到「${top.edge}」的事：社團、比賽、專題都是練習。`,
     });
+  } else if (split) {
+    points.push(splitPoint(natures, `多接觸不同的活動，記下${W}做得最起勁的是哪一類，再定方向。`));
   }
   if (q) {
     points.push({
@@ -1194,7 +1218,8 @@ function kidMaster(plan, natures) {
     points,
     why: plan.notes.slice(0, 5),
     remedies: [{ title: '從小試試看', steps: [
-      '社團、營隊、比賽：挑用得到天賦的那一種，玩一學期看看。',
+      // 沒有兩家同斷時沒有「天賦」可挑（第二十九輪）：不同類的都試，和天賦那一點的做法一致
+      split ? '社團、營隊、比賽：不同類的各試一種，玩一學期看看。' : '社團、營隊、比賽：挑用得到天賦的那一種，玩一學期看看。',
       '有興趣的工作，找做這一行的親友聊一次：每天在做什麼、辛苦在哪裡。',
     ] }],
     boosts: [],
@@ -1219,7 +1244,7 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
   const W = plan.name;
   const by = Number.isInteger(birthYear) ? birthYear : null;
   const yr = (y) => yearOf(y, by);
-  const top = natures[0] || null;
+  const { top, split } = talentOf(natures);
   const q = plan.quiz;
   const rec = plan.recommend && plan.recommend[0];
   const path = plan.path;
@@ -1269,6 +1294,8 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
       because: `${top.sources && top.sources.length ? pointsTo(top) : `命理看${W}的工作性質偏這一型：`}${top.desc}`,
       so: `面試、寫履歷、談升遷時，把「${top.edge}」講具體。`,
     });
+  } else if (split) {
+    points.push(splitPoint(natures, q ? '以測驗的興趣為準：先試做一份相關的工作，做得來再定方向。' : '做「興趣與性格測驗」，或先試做一份相關的工作，做得來再定方向。'));
   }
   if (q) {
     points.push({

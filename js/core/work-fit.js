@@ -86,13 +86,18 @@ const BIG5_NAME = { E: '外向性', O: '開放性', C: '盡責性' };
  *   career：career.js buildCareer 的結果；quiz：scoreQuiz 的結果；pool：綜合推薦（多拿一些，照天賦分組用）
  *   young：看未滿 18 歲的孩子——本錢、做法、確認的方法講讀書和社團，不講面試、升遷、兼職、辭職
  *   （2026-12-15 用虛構的六歲小孩重現：「面試、談升遷時舉具體的例子講」「用週末或下班時間試做：兼職…」）
- * @returns 老師解盤格式 { badge, verdict, points, why, remedies, style, weak, groups } 或 null（沒有任何系統投票）
+ * @returns 老師解盤格式 { badge, split, verdict, points, why, remedies, style, weak, groups } 或 null（沒有任何系統投票）；
+ *   split：沒有一型兩家同斷（斷語不說天賦屬哪一型）
  */
 export function workFitReport({ career, quiz = null, pool = [], name = '你', young = false, age = null }) {
   const ranked = (career && career.ranked) || [];
   if (!ranked.length) return null;
   const W = name;
   const tops = (career.natures && career.natures.length ? career.natures : ranked).slice(0, 2);
+  // 兩家以上同斷才叫天賦（票數說明寫「兩個以上系統都投的才算天賦」）。沒有一型做到時 tops 是票最多的兩型、各只有一家說到：
+  // 斷語、前兩點不寫「天賦屬…」「天賦第一名」，照實講只有一家說到、先不下結論（第二十九輪：以前照樣寫「姨婆天賦屬穩定制度型＋
+  // 專業技術型」，240 位虛構的人 2 位）。自己組的 ranked 沒有 count 時當作同斷
+  const split = tops.every((n) => (n.count ?? 2) < 2);
   const style = workStyle(ranked, quiz);
   const words = style.v.map((x, i) => wordOf(i, x)).filter(Boolean);
   const ind = career.industries;
@@ -114,9 +119,11 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
     points.push({
       tone: 'good',
       inVerdict: true,
-      claim: `天賦第${i ? '二' : '一'}名：${n.label}`,
+      // 只有一型同斷時那一點不叫「第一名」（後面沒有第二名；240 位虛構的人 21 位）
+      claim: split ? `只有一家說到：${n.label}` : tops.length > 1 ? `天賦第${i ? '二' : '一'}名：${n.label}` : `天賦：${n.label}`,
       because: `${who}。這一型每天做的是${d.day}，在${d.env}最能發揮。`,
-      so: young ? `本錢是「${n.edge}」：社團、比賽、專題多挑用得到它的；要防的是${n.trap}。` : `本錢是「${n.edge}」：面試、談升遷時舉具體的例子講；要防的是${n.trap}。`,
+      so: split ? `只當參考：${young ? `社團、比賽、專題先挑用得到「${n.edge}」的試試看` : `先試做用得到「${n.edge}」的工作`}，做得來再往這一型走；要防的是${n.trap}。`
+        : young ? `本錢是「${n.edge}」：社團、比賽、專題多挑用得到它的；要防的是${n.trap}。` : `本錢是「${n.edge}」：面試、談升遷時舉具體的例子講；要防的是${n.trap}。`,
     });
   });
 
@@ -232,7 +239,7 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
   if (groups.length) {
     points.push({
       tone: 'good',
-      claim: '具體的工作（照天賦分）',
+      claim: `具體的工作（照${split ? (tops.length > 1 ? '這兩型' : '這一型') : '天賦'}分）`,
       because: `${groups.map((g) => `${g.nature.label}：${g.jobs.map((s) => `${s.job.name}（${s.overall.score}）`).join('、')}`).join('；')}。括號是綜合，收入、穩定、AI 影響都一起比過。`,
       so: `${low.length ? `${low.join('、')}：命盤說得通，其他條件不支持，當備案。` : ''}${young
         ? '每一個在「綜合推薦」都看得到在做什麼、收入多少；喜歡的加到想做的工作，跟其他選項並排比。'
@@ -266,9 +273,11 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
 
   // 斷語直接講這個人（不用「老師看…：」開場）：天賦是哪兩型、本錢是什麼。工作方式和行業是三行結論的細節，
   // 斷語不再先講一次（2026-12-15：斷語「宜做常跟人打交道的工作」下面第二行是「適合常跟人打交道、…的工作」）
-  const verdict = `${W}天賦屬${tops.map((n) => n.label).join('＋')}：${tops.map((n) => n.edge).join('，也')}。`;
+  const verdict = split ? `${W}的工作天賦沒有兩家同斷：${tops.map((n) => n.label).join('、')}${tops.length > 1 ? '各' : ''}只有一家說到，先不下結論。`
+    : `${W}天賦屬${tops.map((n) => n.label).join('＋')}：${tops.map((n) => n.edge).join('，也')}。`;
   return {
-    badge: tops[0].label,
+    badge: split ? '說法分散' : tops[0].label,
+    split,
     verdict,
     points,
     why: (career.points || []).map((p) => ({ tone: 'info', text: `${p.system}：${p.text}` })),

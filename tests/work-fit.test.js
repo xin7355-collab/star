@@ -120,7 +120,9 @@ test('做了測驗：外向性、開放性、盡責性算進工作方式；命�
 test('資料很少（只有一個系統投票、沒有八字）：照樣寫得出來，不出現壞掉的字；完全沒有投票就不寫', () => {
   const thin = { ranked: [{ key: 'care', ...NATURES.care, count: 1, sources: ['生命靈數 2'] }], natures: [], industries: null, points: [{ system: '生命靈數', text: '適合照顧人的工作。' }] };
   const m = workFitReport({ career: thin, pool: [] });
-  assert.equal(m.points[0].claim, '天賦第一名：助人服務型');
+  // 只有一家說到就不叫天賦第一名（第二十九輪）
+  assert.equal(m.points[0].claim, '只有一家說到：助人服務型');
+  assert.equal(m.verdict, '你的工作天賦沒有兩家同斷：助人服務型只有一家說到，先不下結論。');
   assert.match(m.points[0].because, /^生命靈數 2，只有這一個依據指向這一型。/);
   assert.ok(!m.points.some((p) => p.claim.startsWith('行業')), '沒有八字就不講喜用行業');
   assert.deepEqual(lintMaster(m), []);
