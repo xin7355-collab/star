@@ -285,6 +285,79 @@ const PLANET_FIX = {
   Sun: '太陽受壓：自信易受挫，不和人比，專心做自己的事。',
   Jupiter: '木星過頭：易太樂觀、答應太多，答應前先算時間和預算。',
 };
+/**
+ * 時運看孩子（未滿 18 歲）、長輩（六十歲以上）的講法。2026-12-18 第十一輪用虛構的小寶（6 歲）、阿嬤（81 歲）跑 120 天：
+ * 老師說寫「告白、約會、求婚，趁這段時間」「重要的提案、面試、談判，挑運勢比較順的日子再談」「大額消費、投資、借貸、作保都先緩一緩」
+ * 「換工作、搬家、進修這類大事排在 N 月」。四運的分數和好壞照星座運勢算好的，只換名稱和做法：孩子的感情運講人緣
+ * （金星、月亮管人緣和心情）、事業運講學業（和人生時間軸、紫微官祿宮孩子講讀書同一套）；長輩的事業運講辦事
+ * （要辦的手續、申請，和今日長輩的正官「要辦的手續、申請排今天」同一套）。沒寫的照大人版。
+ * note：水星逆行的提醒（星座運勢 fortune.js 的 notes）裡換掉的字。
+ */
+const PERIOD_LIFE = {
+  young: {
+    name: { love: '人緣', career: '學業' },
+    luck: { love: '人緣運', career: '學業運' },
+    four: '人緣、學業、財運、健康',
+    fix: {
+      love: { title: '化解：人緣運低', steps: ['和同學、朋友鬧彆扭先冷靜，和好的話當面說。', '作息、運動顧好，心情穩，和人相處就順。', '和家人聊聊最近的心情，心事不悶著。'] },
+      career: { title: '化解：學業運低', steps: ['考試、比賽、上台報告的前一天把東西準備好、早點睡。', '功課列清單、照順序做完；累了先休息，不熬夜硬撐。', '聽不懂就問老師、問爸媽，和同學有誤會當面說清楚。'] },
+      money: { title: '化解：財運低', steps: ['零用錢有計畫地花，想買的東西先等一天。', '零用錢記帳，知道錢花到哪裡。', '不借錢給同學，自己的東西收好。'] },
+      health: { title: '化解：健康運低', steps: ['睡眠排第一：固定時間睡，睡前不看手機、平板。', '上下學、過馬路、騎腳踏車多留意，大人多陪同；運動、玩耍注意安全。', '不舒服早點跟大人說，早點看醫生。'] },
+    },
+    use: {
+      love: '人緣運旺：交朋友、參加活動、和同學一起玩，趁這段時間。',
+      career: '學業運旺：上台、比賽、學新東西，就趁現在。',
+      money: '財運旺：存零用錢、學記帳，把好習慣養起來。',
+      health: '精神好：多到戶外跑跳，養成運動習慣。',
+    },
+    // 「為什麼」裡行星主什麼：和今日孩子的「為什麼」一樣不講感情、花錢、文書（第十輪 KID_WHY_NO），和個人行運的金星同一套
+    role: { Venus: '主人緣和零用錢', Mercury: '主溝通和學習' },
+    planet: {
+      Mercury: '水星卡關：訊息、作業、聯絡簿多確認一次，重要的事寫下來。',
+      Venus: '金星不順：和朋友相處、花零用錢易不如意，別為了和人比而亂買。',
+      Jupiter: '木星過頭：易太樂觀、答應太多，答應前先想想時間夠不夠。',
+    },
+    bigMonth: (best, worst) => `報名比賽、檢定，學新才藝，排在 ${best} 月；${worst} 月搬家、轉學這類大變動先緩一緩。`,
+    desk: '用對你有幫助的五行布置家裡和書桌',
+    note: [['簽約、溝通、交通安排', '作業、溝通、交通安排']],
+  },
+  old: {
+    name: { career: '辦事' },
+    luck: { career: '辦事運' },
+    four: '感情、辦事、財運、健康',
+    fix: {
+      love: { title: '化解：感情運低', steps: ['少用訊息吵架，重要的話見面說。', '多和朋友、家人聚聚，作息和運動顧好，心情才穩。', '和另一半、家人安排一次出遊或吃飯，聊聊最近的心情。'] },
+      career: { title: '化解：辦事運低', steps: ['要辦的手續、申請，挑運勢比較順的日子再辦。', '手上的事列清單、一件一件做完；不急著開始新的大計畫。', '和家人、朋友多問一句「你的意思是…」，少掉誤會。'] },
+      money: { title: '化解：財運低', steps: ['大筆花費先緩一緩，錢不借人、不作保，留意詐騙。', '這段時間記帳，用不到的固定開銷砍掉。', '有人推銷投資、保險，先問過家人，至少隔一週再決定。'] },
+      health: { title: '化解：健康運低', steps: ['睡眠排第一：固定時間睡，睡前一小時不滑手機。', '走路、上下樓梯、洗澡防滑多留意；開車、騎車放慢。', '小毛病早點看醫生，不要硬撐。'] },
+    },
+    use: {
+      love: '感情運旺：和另一半、家人出遊、聚餐，趁這段時間。',
+      career: '辦事運旺：要辦的手續、申請、拜訪，就趁現在。',
+      money: '財運旺：把存款、保險整理一遍，錢放在穩的地方。',
+    },
+    planet: {
+      Mercury: '水星卡關：訊息、文件多確認一次，重要的事寫下來。',
+      Venus: '金星不順：和家人相處、花錢易不如意，想買的東西先放一晚。',
+    },
+    bigMonth: (best, worst) => `出遊、搬家、整理家裡這類大事排在 ${best} 月；${worst} 月不做重大決定。`,
+    desk: '用對你有幫助的五行布置家裡',
+    note: [['簽約、溝通、交通安排', '文件、溝通、交通安排']],
+  },
+};
+const PERIOD_WORK = {
+  name: AREA_NAME, luck: AREA_LUCK, four: '感情、事業、財運、健康', fix: AREA_FIX, use: AREA_USE, planet: PLANET_FIX, role: PLANET_ROLE,
+  bigMonth: (best, worst) => `換工作、搬家、進修這類大事排在 ${best} 月；${worst} 月不做重大決定。`,
+  desk: '用對你有幫助的五行布置家裡和辦公桌',
+  note: [],
+};
+/** 時運的講法照年紀（age.js 的 lifeAt）：孩子、長輩蓋在大人版上面 */
+function periodWords(life) {
+  const L = PERIOD_LIFE[life];
+  if (!L) return PERIOD_WORK;
+  const over = (k) => ({ ...PERIOD_WORK[k], ...(L[k] || {}) });
+  return { ...PERIOD_WORK, ...L, name: over('name'), luck: over('luck'), fix: over('fix'), use: over('use'), planet: over('planet'), role: over('role') };
+}
 const PERIOD_HEAD = [
   [75, '運勢旺：該衝就衝，好運是用出來的，不是存起來的。'],
   [60, '穩中有進：照計畫走，順的地方多出力、弱的地方守住。'],
@@ -298,17 +371,22 @@ export function periodHead(score) {
 }
 
 /** 讓這個面向變弱（或變強）的那顆星：「火星在獅子座，與你的獅子座同座（合相）；火星主衝勁和火氣，這個相位是壓力」 */
-function planetWhy(f, area, tone) {
+function planetWhy(f, area, tone, role = PLANET_ROLE) {
   const hl = (f.highlights || []).find((x) => x.tone === tone && AREA_PLANETS[area].includes(x.key));
   if (!hl) return '';
   const n = PLANET_NAME[hl.key];
-  return `${hl.text || `${n}角度${tone === 'bad' ? '不順' : '順'}`}；${n}${PLANET_ROLE[hl.key]}，這個相位是${tone === 'bad' ? '壓力' : '助力'}`;
+  return `${hl.text || `${n}角度${tone === 'bad' ? '不順' : '順'}`}；${n}${role[hl.key]}，這個相位是${tone === 'bad' ? '壓力' : '助力'}`;
 }
 /** 管這個面向的前三顆星：「金星、月亮、火星」 */
 const planetsOf = (area) => AREA_PLANETS[area].slice(0, 3).map((k) => PLANET_NAME[k]).join('、');
 
-/** @param f computeFortune 的結果；label 例如「本週」「今年」；name 稱呼（看別的星座時是星座名） */
-export function periodMaster(f, { label = '這段時間', name = '你' } = {}) {
+/**
+ * @param f computeFortune 的結果；label 例如「本週」「今年」；name 稱呼（看別的星座時是星座名）；
+ *   life：被看的人今年的年紀（age.js 的 lifeAt），孩子、長輩換講法；看別的星座是同星座都一樣的運勢，照大人版（不給）
+ * @returns 老師卡的欄位，加上 notes：fortune.notes 照年紀換過字（「老師說」的提醒用這份）
+ */
+export function periodMaster(f, { label = '這段時間', name = '你', life = 'work' } = {}) {
+  const W = periodWords(life);
   const s = f.scores;
   const points = [];
   const remedies = [];
@@ -317,25 +395,25 @@ export function periodMaster(f, { label = '這段時間', name = '你' } = {}) {
   const strong = [...areas].reverse().filter((x) => s[x] >= 70).slice(0, 2);
   // 兩個面向都偏弱時不能都說「最弱」（以前兩點都寫「最弱的一環」）：偏弱、旺是門檻判斷，相對弱、相對旺才是比出來的
   for (const a of weak) {
-    const pw = planetWhy(f, a, 'bad');
-    points.push({ tone: 'bad', claim: `${label}${AREA_LUCK[a]}偏弱`, because: `${pw || `管${AREA_NAME[a]}的${planetsOf(a)}角度都不順`}，${AREA_LUCK[a]}只有 ${s[a]} 分。`, so: AREA_FIX[a].steps[0] });
-    remedies.push({ title: AREA_FIX[a].title, steps: AREA_FIX[a].steps.slice(1) });
+    const pw = planetWhy(f, a, 'bad', W.role);
+    points.push({ tone: 'bad', claim: `${label}${W.luck[a]}偏弱`, because: `${pw || `管${W.name[a]}的${planetsOf(a)}角度都不順`}，${W.luck[a]}只有 ${s[a]} 分。`, so: W.fix[a].steps[0] });
+    remedies.push({ title: W.fix[a].title, steps: W.fix[a].steps.slice(1) });
   }
   for (const a of strong) {
-    const pw = planetWhy(f, a, 'good');
-    points.push({ tone: 'good', claim: `${label}${AREA_LUCK[a]}旺`, because: `${pw || `管${AREA_NAME[a]}的${planetsOf(a)}角度都順`}，${AREA_LUCK[a]}到 ${s[a]} 分。`, so: afterColon(AREA_USE[a]) });
+    const pw = planetWhy(f, a, 'good', W.role);
+    points.push({ tone: 'good', claim: `${label}${W.luck[a]}旺`, because: `${pw || `管${W.name[a]}的${planetsOf(a)}角度都順`}，${W.luck[a]}到 ${s[a]} 分。`, so: afterColon(W.use[a]) });
   }
   // 四個面向都在中間時，至少講相對最弱和最好的（不然只剩一句斷語）
   if (points.length < 2) {
     const low = areas[0];
     const high = areas[areas.length - 1];
     if (!weak.includes(low)) {
-      const pw = planetWhy(f, low, 'bad');
-      points.push({ tone: 'info', claim: `${label}${AREA_LUCK[low]}相對弱`, because: `感情、事業、財運、健康四運裡，${AREA_LUCK[low]}最低（${s[low]} 分）${pw ? `：${pw}` : ''}。`, so: AREA_FIX[low].steps[0] });
+      const pw = planetWhy(f, low, 'bad', W.role);
+      points.push({ tone: 'info', claim: `${label}${W.luck[low]}相對弱`, because: `${W.four}四運裡，${W.luck[low]}最低（${s[low]} 分）${pw ? `：${pw}` : ''}。`, so: W.fix[low].steps[0] });
     }
     if (points.length < 2 && !strong.includes(high) && high !== low) {
-      const pw = planetWhy(f, high, 'good');
-      points.push({ tone: 'good', claim: `${label}${AREA_LUCK[high]}相對旺`, because: `感情、事業、財運、健康四運裡，${AREA_LUCK[high]}最高（${s[high]} 分）${pw ? `：${pw}` : ''}。`, so: afterColon(AREA_USE[high]) });
+      const pw = planetWhy(f, high, 'good', W.role);
+      points.push({ tone: 'good', claim: `${label}${W.luck[high]}相對旺`, because: `${W.four}四運裡，${W.luck[high]}最高（${s[high]} 分）${pw ? `：${pw}` : ''}。`, so: afterColon(W.use[high]) });
     }
   }
   if (f.period === 'year' && f.worst && f.best && f.worst.m !== f.best.m) {
@@ -344,11 +422,11 @@ export function periodMaster(f, { label = '這段時間', name = '你' } = {}) {
     points.push({
       tone: 'info', claim: `${f.best.m} 月最順，${f.worst.m} 月宜守`,
       because: `今年的行星過運（運行中的行星和${natal}形成的角度）以 ${f.best.m} 月最和諧、${f.worst.m} 月最緊繃。`,
-      so: `換工作、搬家、進修這類大事排在 ${f.best.m} 月；${f.worst.m} 月不做重大決定。`,
+      so: W.bigMonth(f.best.m, f.worst.m),
     });
   }
-  const hard = (f.highlights || []).filter((x) => x.tone === 'bad' && PLANET_FIX[x.key]).slice(0, 2);
-  if (hard.length) remedies.push({ title: '化解：不順的行星角度', steps: hard.map((x) => PLANET_FIX[x.key]) });
+  const hard = (f.highlights || []).filter((x) => x.tone === 'bad' && W.planet[x.key]).slice(0, 2);
+  if (hard.length) remedies.push({ title: '化解：不順的行星角度', steps: hard.map((x) => W.planet[x.key]) });
   const [, v] = PERIOD_HEAD.find(([min]) => s.overall >= min);
   return {
     badge: s.overall >= 60 ? '順' : s.overall >= 45 ? '平' : '宜守',
@@ -359,8 +437,9 @@ export function periodMaster(f, { label = '這段時間', name = '你' } = {}) {
     boosts: [],
     combos: [
       { label: '人生時間軸', why: '看未來 10 年、12 個月的起伏', go: ['destiny', { tool: 'liunian' }] },
-      { label: '開運佈置', why: '用對你有幫助的五行布置家裡和辦公桌', go: ['destiny', { tool: 'fengshui' }] },
+      { label: '開運佈置', why: W.desk, go: ['destiny', { tool: 'fengshui' }] },
     ],
+    notes: (f.notes || []).map((n) => W.note.reduce((t, [from, to]) => t.replace(from, to), n)),
   };
 }
 

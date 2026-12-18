@@ -17,8 +17,9 @@ const dayText = ({ y, m, d }) => `${m}/${d}（${WEEKDAYS[new Date(Date.UTC(y, m 
 const TIMING = /月最順/;
 
 // 老師卡的結論是「期間＋哪一運＋旺／偏弱」（master-texts.js 的 periodMaster），一點一條看沒問題；
-// 兩點直接用分號接成一句就變「今日事業運旺；今日財運旺」，期間和「旺」各講兩次，像機器拼的（12/13 收尾截圖看到）
-const AREA_CLAIM = /^(.*?)(感情運|事業運|財運|健康運)(旺|偏弱|相對旺|相對弱)$/;
+// 兩點直接用分號接成一句就變「今日事業運旺；今日財運旺」，期間和「旺」各講兩次，像機器拼的（12/13 收尾截圖看到）。
+// 人緣運、學業運是孩子的講法，辦事運是長輩的（periodMaster 的 PERIOD_LIFE）：少列一個就會退回分號接兩句
+const AREA_CLAIM = /^(.*?)(感情運|事業運|財運|健康運|人緣運|學業運|辦事運)(旺|偏弱|相對旺|相對弱)$/;
 /** 同一個期間的兩個面向合成一句：「今日事業運、財運都旺」；不是這種句型的照原樣用分號接 */
 function claimsText(list) {
   const [a, b] = list.slice(0, 2).map((p) => p.claim);
@@ -49,9 +50,9 @@ function fromTiming(fortune, master) {
   return { k: '時機', tone: 'info', text: `${dayText(best.date)}最順，重要的事排這天；${dayText(worst.date)}宜守，不做重大決定。` };
 }
 
-/** 提醒：期間內水星逆行這類整段期間都要注意的事 */
-function fromNotes(fortune) {
-  const notes = (fortune && fortune.notes) || [];
+/** 提醒：期間內水星逆行這類整段期間都要注意的事。老師卡有照年紀換過字的那份（孩子沒有約要簽）就用那份 */
+function fromNotes(fortune, master) {
+  const notes = (master && master.notes) || (fortune && fortune.notes) || [];
   return notes.length ? { k: '提醒', tone: 'bad', text: end(trim(notes.join('；'))) } : null;
 }
 
@@ -102,7 +103,7 @@ export function periodStory({ fortune, master, aspects = null, name = '你' }) {
   const paras = [
     ...fromMaster(master),
     fromTiming(fortune, master),
-    fromNotes(fortune),
+    fromNotes(fortune, master),
     fromTransits(aspects, W),
   ].filter((p) => p && p.text);
   return { lead: master && master.verdict ? master.verdict : '', paras };

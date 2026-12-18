@@ -157,8 +157,8 @@ function explainTransits(signIndex, transits, isRange) {
     .sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
 }
 
-function summarize(signIndex, scores, best, worst, period) {
-  const ranked = AREAS.map((a) => ({ ...a, score: scores[a.id] })).sort((a, b) => b.score - a.score);
+export function summarize(signIndex, scores, best, worst, period, areas = AREAS) {
+  const ranked = areas.map((a) => ({ ...a, score: scores[a.id] })).sort((a, b) => b.score - a.score);
   const top = ranked[0];
   const low = ranked[ranked.length - 1];
   const overall = scores.overall;

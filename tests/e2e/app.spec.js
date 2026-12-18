@@ -1926,6 +1926,81 @@ test('看孩子第十輪（12/22）：今日的老師說今天和老師卡照年
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('看孩子第十一輪（2027/1/9）：時運的老師說照年紀講——6 歲的小寶講人緣、學業、零用錢，81 歲的阿嬤講辦事；分數條和總結跟著換名稱；上班年紀照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2027-01-09T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-22T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：小寶（2020/5/5 10:00，6 歲，金牛座）、阿嬤（1945/2/2 07:00，81 歲，水瓶座）。
+  // 改以前小寶的時運寫「今日事業運旺。提案、爭取升遷、談合作，就趁現在」「今日財運、感情運都偏弱。大額消費、投資、借貸、作保都先緩一緩」
+  // 「責任、工作和長期計畫方面」，老師卡「單身的人先把自己照顧好」「訂閱、月費砍掉」「布置家裡和辦公桌」；
+  // 阿嬤寫「今日感情運旺。告白、約會、求婚，趁這段時間」「今日事業運相對弱。重要的提案、面試、談判，挑運勢比較順的日子再談」
+  const BAO = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  const GRAN = { id: 'p-99999999999999bb', name: '阿嬤', gender: '女', relation: 'elder', createdAt: at, raw: raw(1945, 2, 2, '07:00') };
+  await seed(page, [ME, BAO, GRAN]);
+  await page.goto('/');
+  await tab(page, 'fortune');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const hero = page.locator('#fortune-hero');
+  const story = hero.locator('.story-body');
+  const para = (k) => story.locator('p.story-p', { has: page.locator('b.story-k', { hasText: new RegExp(`^${k}$`) }) }).locator('span');
+  const scores = page.locator('#fortune-scores');
+  const master = page.locator('#view-fortune section.card.master');
+  const transits = page.locator('#my-transits');
+  await who.selectOption(BAO.id);
+  await expect(hero.locator('h2')).toContainText('金牛座');
+  await expect(story.locator('.story-lead')).toHaveText('小寶今日運勢平平：不求突破，練好基本功，等下一波順勢再衝。');
+  await expect(para('順的地方')).toHaveText('今日學業運旺。上台、比賽、學新東西，就趁現在。');
+  await expect(para('要小心')).toHaveText('今日財運、人緣運都偏弱。零用錢有計畫地花，想買的東西先等一天。');
+  // 對他個人的行運是載入後才補進來的：土星管的事對孩子講功課
+  await expect(para('對小寶個人')).toHaveText('責任、功課和長期計畫方面：有新想法和轉機，適合嘗試新做法；要小心行動、衝勁和競爭方面：容易樂觀過頭、承諾太多，計畫要落地。');
+  await expect(story).not.toContainText(/告白|約會|求婚|提案|面試|談判|升遷|投資|借貸|作保|簽約|事業|工作/);
+  // 推算過程：分數條和總結用同一套名稱（老師說講學業運，分數條不能還寫事業）；老師卡的化解是孩子做得到的事
+  await openFold(page, 'fortune');
+  await expect(scores.locator('p.summary')).toHaveText('金牛座整體平穩（59 分）。最順的是學業（73），財運（34）需要多留意。');
+  await expect(scores.locator('.bar-head span')).toHaveText(['人緣', '學業', '財運', '健康']);
+  await expect(master).toContainText('和家人聊聊最近的心情，心事不悶著。');
+  await expect(master).toContainText('不借錢給同學，自己的東西收好。');
+  await expect(master).toContainText('用對小寶有幫助的五行布置家裡和書桌');
+  await expect(master).not.toContainText(/辦公桌|單身|約會|訂閱|月費|主管|同事|投資/);
+  await expect(transits).toContainText('責任、功課和長期計畫方面：有新想法和轉機，適合嘗試新做法。');
+  await expect(transits).not.toContainText('責任、工作和長期計畫');
+  // 阿嬤（81 歲）：事業運講辦事，感情運講和家人出遊、聚餐
+  await who.selectOption(GRAN.id);
+  await expect(hero.locator('h2')).toContainText('水瓶座');
+  await expect(para('順的地方')).toHaveText('今日感情運旺。和另一半、家人出遊、聚餐，趁這段時間。');
+  await expect(para('要小心')).toHaveText('今日辦事運相對弱。要辦的手續、申請，挑運勢比較順的日子再辦。');
+  await expect(para('對阿嬤個人')).toHaveText('情緒、家庭和安全感方面：有深層的力量，適合下定決心做大的改變。');
+  await expect(story).not.toContainText(/告白|約會|求婚|提案|面試|談判|升遷|事業/);
+  await openFold(page, 'fortune');
+  await expect(scores.locator('p.summary')).toHaveText('水瓶座整體平穩（65 分）。最順的是感情（78），辦事（54）需要多留意。');
+  await expect(scores.locator('.bar-head span')).toHaveText(['感情', '辦事', '財運', '健康']);
+  await expect(master).toContainText('用對阿嬤有幫助的五行布置家裡');
+  await expect(master).not.toContainText(/辦公桌|告白|面試|談判/);
+  // 看自己（36 歲）照原本的說法
+  await who.selectOption(ME.id);
+  await expect(hero.locator('h2')).toContainText('獅子座');
+  await expect(para('順的地方')).toHaveText('今日財運、感情運都旺。談加薪、訂理財計畫；投資照樣先做功課。');
+  await expect(para('對你個人')).toHaveText('情緒、家庭和安全感方面：適合按部就班打基礎，努力會被看見；要小心事業、名聲和人生方向方面：突然的變化多，會想打破原本的框架。');
+  await openFold(page, 'fortune');
+  await expect(scores.locator('p.summary')).toHaveText('獅子座整體平穩（65 分）。最順的是財運（89），健康（44）需要多留意。');
+  await expect(scores.locator('.bar-head span')).toHaveText(['愛情', '事業', '財運', '健康']);
+  await expect(master).toContainText('用對你有幫助的五行布置家裡和辦公桌');
+  // 今年有水星逆行：孩子的提醒不寫「簽約」，老師說和推算過程的分數明細是同一句
+  await who.selectOption(BAO.id);
+  await expect(hero.locator('h2')).toContainText('金牛座');
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await frames(page);
+  await page.locator('.period-bar label', { hasText: '今年' }).click();
+  await expect(para('提醒')).toHaveText('期間內水星逆行：作業、溝通、交通安排多確認一次。');
+  await openFold(page, 'fortune');
+  await expect(scores.locator('p.warn')).toHaveText(['期間內水星逆行：作業、溝通、交通安排多確認一次。']);
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒填時間時晚上 11 點會換一類有註明；適量就好不貼在人身上；不存名單、不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
   const requests = [];

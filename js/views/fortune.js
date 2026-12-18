@@ -5,9 +5,11 @@
 // 今日／明日／本週／本月／今年切換固定在拇指位置。農曆與八字模組在背景載入，不擋住星座運勢。
 
 import { h, clear, segmented, scoreBar, scoreClass, fill } from '../ui/dom.js';
-import { computeFortune, PERIODS, AREAS, periodLabel } from '../core/fortune.js';
+import { computeFortune, PERIODS, periodLabel } from '../core/fortune.js';
+import { areasFor, summaryFor } from '../core/fortune-life.js';
 import { SIGNS, mainSunSign } from '../core/zodiac.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
+import { lifeAt } from '../core/age.js';
 import { isoDate, addDays } from '../core/date.js';
 import { aiEnabled, getAiFortune } from '../ui/ai.js';
 import { load, save } from '../ui/storage.js';
@@ -70,6 +72,13 @@ export function mountFortune(root, ctx) {
     return ctx.getNatal()?.tz || DEFAULT_TZ;
   }
 
+  /** 目前查看的人今年的年紀（age.js 的 lifeAt）：孩子、長輩的老師說和行運換講法；沒有生日照大人版 */
+  function activeLife() {
+    const person = ctx.getActive();
+    const input = person ? ctx.inputOf(person) : null;
+    return input ? lifeAt(input.date.y, zoneToday(tz()).y) : 'work';
+  }
+
   function getFortune(sign) {
     const today = zoneToday(tz());
     const key = `${sign}|${period}|${isoDate(today)}|${tz()}`;
@@ -111,7 +120,12 @@ export function mountFortune(root, ctx) {
     // 看自己的星座：老師稱「你」或家人的名字；看別的星座：稱星座名（行運是查看的人自己的，不放進別的星座）
     const name = own ? (active?.self ? '你' : active?.name || '你') : sign.name;
     const label = PERIODS.find((x) => x.id === period).label;
-    const pm = periodMaster(f, { label, name });
+    // 看自己（或家人）的星座才照被看的人今年的年紀換講法：孩子講人緣、學業，長輩講辦事（2026-12-18 第十一輪：
+    // 看六歲的孩子寫「告白、約會、求婚」「提案、面試、談判」）。別的星座是同星座都一樣的運勢，照大人版
+    const life = own ? activeLife() : 'work';
+    const areas = areasFor(life);
+    const summary = summaryFor(f, life);
+    const pm = periodMaster(f, { label, name, life });
     const storyBox = h('div', {}, storyBody({ label: '老師說', ...periodStory({ fortune: f, master: pm, name }) }));
     // 個人行運另外載入：算好再把「對你個人」那段補進老師說（同一份結果，推算過程的行運卡不重算）
     if (own && active && ctx.getNatal()) {
@@ -149,8 +163,8 @@ export function mountFortune(root, ctx) {
             big: String(f.scores.overall),
             bigScore: f.scores.overall,
             bigLabel: '整體運勢',
-            bars: AREAS.map((a) => ({ label: a.label, value: f.scores[a.id] })),
-            lines: [f.summary],
+            bars: areas.map((a) => ({ label: a.label, value: f.scores[a.id] })),
+            lines: [summary],
           }, `fortune-${sign.id}.png`),
         }),
       ),
@@ -161,9 +175,10 @@ export function mountFortune(root, ctx) {
       'section',
       { class: 'card', id: 'fortune-scores' },
       cardHead(h, 'star', '分數明細', `${sign.name}・${periodLabel(period, f.dates)}：四運分數與走勢`),
-      h('p', { class: 'summary', text: f.summary }),
-      AREAS.map((a) => scoreBar(a.label, f.scores[a.id])),
-      f.notes.map((n) => h('p', { class: 'warn', text: n })),
+      h('p', { class: 'summary', text: summary }),
+      areas.map((a) => scoreBar(a.label, f.scores[a.id])),
+      // 用老師卡那份：孩子的水星逆行提醒換成「作業、溝通…」，推算過程不再冒出「簽約」
+      pm.notes.map((n) => h('p', { class: 'warn', text: n })),
       f.months ? renderMonths(f) : f.days.length > 1 ? renderDays(f) : null,
       h(
         'details',
@@ -241,10 +256,11 @@ export function mountFortune(root, ctx) {
   function transitsOf(T) {
     const natal = ctx.getNatal();
     const today = zoneToday(tz());
+    const life = activeLife();
     if (!transitCache.has(natal)) transitCache.set(natal, new Map());
     const memo = transitCache.get(natal);
-    const key = `${period}|${isoDate(today)}|${tz()}`;
-    if (!memo.has(key)) memo.set(key, T.natalTransits(natal, T.transitPlan(period, today), { tz: tz() }));
+    const key = `${period}|${isoDate(today)}|${tz()}|${life}`;
+    if (!memo.has(key)) memo.set(key, T.natalTransits(natal, T.transitPlan(period, today), { tz: tz(), life }));
     return memo.get(key);
   }
 

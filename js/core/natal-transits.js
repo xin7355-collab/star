@@ -56,6 +56,37 @@ const PHRASE = {
   Neptune: { soft: '直覺和同理心變強，適合創作、助人、休息', conj: '想法容易模糊、理想化，重要決定多查證', hard: '容易看不清、被誤導，簽約付錢前多確認' },
   Pluto: { soft: '有深層的力量，適合下定決心做大的改變', conj: '徹底轉變的時期，舊的放下，新的才進得來', hard: '權力拉扯和壓力大，避免硬碰硬，也別被情緒牽著走' },
 };
+/**
+ * 孩子（未滿 18 歲）、長輩（六十歲以上）的講法：本命點管的事、行星帶來什麼照年紀換（age.js 的 lifeAt），相位和好壞不變，
+ * 沒寫的照大人版。2026-12-18 第十一輪：時運「老師說」看六歲的小寶（虛構）寫「事業、名聲和人生方向方面」
+ * 「適合約會、社交、談合作」，看八十一歲的阿嬤寫「簽約付錢前多確認」。
+ */
+const AREA_LIFE = {
+  young: { Venus: '人緣、喜好和零用錢', Saturn: '責任、功課和長期計畫', MC: '學業、表現和將來的方向' },
+  old: { Saturn: '責任、手上的事和長期計畫', MC: '名聲和生活重心' },
+};
+const PHRASE_LIFE = {
+  young: {
+    Mercury: { conj: '想法多、聯絡多，適合寫東西、做報告、查資料' },
+    Venus: { soft: '人緣好、心情好，適合交朋友、參加活動', conj: '人緣好、受歡迎，花零用錢也容易變多', hard: '和朋友相處、零用錢上容易不滿足，別衝動亂買或賭氣' },
+    Neptune: { conj: '想法容易模糊、理想化，重要的事多問大人', hard: '容易看不清、被誤導，答應別人、買東西前先問大人' },
+  },
+  old: {
+    Mercury: { conj: '想法多、聯絡多，適合寫東西、整理資料、和親友聯絡' },
+    Venus: { soft: '人緣好、心情好，適合聚會、拜訪親友', conj: '人緣好、心情好，花錢也容易變多', hard: '和家人相處、花錢上容易不滿足，別衝動消費或賭氣' },
+    Neptune: { hard: '容易看不清、被誤導，簽名、付錢前先問過家人，留意詐騙' },
+  },
+};
+const areaOf = (key, life) => (AREA_LIFE[life] && AREA_LIFE[life][key]) || AREA[key];
+const phraseOf = (key, kind, life) => (PHRASE_LIFE[life] && PHRASE_LIFE[life][key] && PHRASE_LIFE[life][key][kind]) || PHRASE[key][kind];
+/**
+ * 一個相位的白話：「責任、工作和長期計畫方面：有新想法和轉機，適合嘗試新做法。」
+ * 匯出給測試逐一檢查每種組合（行運行星 × 本命點 × 順／合／不順 × 年紀），抽樣幾天的行運碰不到全部
+ * @param key 行運行星；point 本命點（含 ASC、MC）；kind soft｜conj｜hard；life age.js 的 lifeAt
+ */
+export function aspectText(key, point, kind, life = 'work') {
+  return `${areaOf(point, life)}方面：${phraseOf(key, kind, life)}。`;
+}
 // 行星回到出生時的位置（回歸）有固定的說法，比通用的合相句子準確
 const RETURNS = {
   Sun: '太陽回到出生時的位置（生日前後）：新的一歲開始，適合訂今年的目標。',
@@ -122,9 +153,9 @@ function whenText({ exact, start, end, minDev, approaching }, tz, year) {
  * 一段期間裡，行運行星對本命盤的相位，依影響大小排序。
  * @param natal buildNatal 的結果（ok）
  * @param {{from:{y,m,d}, to:{y,m,d}, bodies?:string[]}} plan 當地日期，頭尾都算（transitPlan 的結果）
- * @param {{tz:string}} o
+ * @param {{tz:string, life?:string}} o life：被看的人那年的年紀（age.js 的 lifeAt），孩子、長輩換講法；沒給照大人版
  */
-export function natalTransits(natal, { from, to, bodies = [...FAST_BODIES, ...SLOW_BODIES] }, { tz }) {
+export function natalTransits(natal, { from, to, bodies = [...FAST_BODIES, ...SLOW_BODIES] }, { tz, life = 'work' }) {
   const start = localToUtcLenient({ ...from, h: 0, mi: 0 }, tz);
   const end = localToUtcLenient({ ...addDays(to, 1), h: 0, mi: 0 }, tz);
   if (!(end > start)) throw new RangeError('期間的結束日不能早於開始日');
@@ -170,7 +201,7 @@ export function natalTransits(natal, { from, to, bodies = [...FAST_BODIES, ...SL
             exact,
             weight: T_WEIGHT[key] * P_WEIGHT[p.key] * asp.w * (1 - (0.5 * minDev) / TRANSIT_ORB[key]),
             title: `行運${BODY_NAME[key]} ${asp.name} 本命${p.name}`,
-            text: isReturn ? RETURNS[key] : `${AREA[p.key]}方面：${PHRASE[key][asp.kind]}。`,
+            text: isReturn ? RETURNS[key] : aspectText(key, p.key, asp.kind, life),
             when: whenText({ exact, start, end, minDev, approaching: Math.abs(fEnd) < Math.abs(f[iStart]) }, tz, from.y),
           });
         }
