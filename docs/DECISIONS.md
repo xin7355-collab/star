@@ -6362,7 +6362,9 @@ npm 上的現成套件（iching-kit、yarrow-divination、各種梅花易數 MCP
 **驗證**
 - 單元測試 1065 個全過（新增 2 項）；計算核心覆蓋率 行 99.61%、分支 95.57%、函式 99.2%；floor-guard 沒有放寬。
 - 首次開啟 350.7KB（預算 360KB，剩 9526 bytes，和上一輪一樣：`career.js`、`reading.js`、`reading-texts.js`、`age.js` 都不在首次開啟清單上）。
-- 【待填】Semgrep、E2E 兩個瀏覽器、文案稽核、版面稽核。
+- Semgrep ERROR 0、WARNING 34（上限 34）。
+- E2E：Chromium 129 項全過；WebKit 128 項過、1 項照例跳過（Linux 版 WebKit 沒有 WebGL，跑不了掌紋手部模型）。
+- 文案稽核 689 張卡九類全 0；版面稽核 191 張快照全部 CLEAN。
 - 沒在真的 iPhone 上看：用 Playwright 模擬 iPhone 13（Chromium、WebKit）。
 
 **改前改後**（虛構人物；解惑推算過程「什麼時候比較順」）
