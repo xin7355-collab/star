@@ -50,6 +50,9 @@ async function openFold(page, key) {
   await expect(fold).toHaveCount(1);
   if (!(await fold.evaluate((d) => d.open))) await fold.locator(':scope > summary').click();
   await expect(fold).toHaveAttribute('open', '');
+  // 打開才做卡的摺疊（今日推算過程，ui/fold.js 的 lazyFold）：等卡做好再往下測，
+  // 不然「沒有這張卡」（例如孩子不放偏財卡）會在卡還沒做出來時就誤判通過
+  if ((await fold.getAttribute('data-lazy')) !== null) await expect(fold).toHaveAttribute('data-lazy', 'done');
   return fold;
 }
 /**
@@ -133,6 +136,8 @@ test('第一次使用：輸入生日 → 星盤、農曆生日、今日運勢、
   await me.getByRole('button', { name: '今日運勢' }).click();
   const today = page.locator('#view-today');
   await expect(today.locator('#today-hero .score-ring b')).toHaveText(/^\d{1,2}$/);
+  // 吉時表在「看推算過程」裡，打開才做（2026-12-18 起）
+  await openFold(page, 'today');
   await expect(today.locator('.hours .hour')).toHaveCount(13);
 
   await tab(page, 'fortune');
@@ -341,9 +346,10 @@ test('派別切換：合盤有算法對照（哪一種會被講成不合）；�
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('ziwei');
   await openFold(page, 'ziwei');
   await expect(dv.locator('.ziwei-grid')).toBeVisible();
-  // 今日的瑪雅印記也用傳統曆：2026-11-27 是 KIN 49 行星紅月（13 月亮曆是 KIN 93）
+  // 今日的瑪雅印記也用傳統曆：2026-11-27 是 KIN 49 行星紅月（13 月亮曆是 KIN 93）；瑪雅卡在推算過程裡，打開才做
   await tab(page, 'today');
-  await expect(page.locator('#view-today')).toContainText('KIN 49・行星紅月');
+  await openFold(page, 'today');
+  await expect(page.locator('#today-maya')).toContainText('KIN 49・行星紅月');
 });
 
 test('姓名：藝名和本名並排比較（存在手機、可移除）；匿名試算不儲存、可比多個名字', async ({ page }) => {
@@ -2167,9 +2173,17 @@ test('看孩子第十三輪（2026/12/24）：擇日的選項、日子改不了�
   await expect(lv).toContainText('這是阿嬤今天固定的幸運號碼，重新整理也不會變。');
   await expect(numWhy).toContainText('阿嬤的喜用五行是「金」');
   await expect(lv).toContainText('依阿嬤的幸運五行');
+  // 第十四輪：偏財走勢的依據也照長輩講（以前阿嬤寫「合作的帳要算清楚」「主要還是靠正職與累積」，
+  // 媽媽寫「意外之財、投資與副業的機會變多」）；日干、十神照原句
+  const dayWhy = lv.locator('details.more', { has: page.locator('summary', { hasText: /的依據$/ }) });
+  await expect(dayWhy).toContainText('今天的日干「壬」是阿嬤的「比肩」，阿嬤身弱，同類幫身反而接得住錢；借錢、分攤的帳要算清楚');
+  await expect(dayWhy).toContainText('偏財偶爾有，主要還是靠積蓄與穩定的收入。');
+  await expect(dayWhy).not.toContainText(/副業|本業|正職|合夥|合作的帳/);
   await who.selectOption(MOM.id);
   await expect(lv).toContainText('這是媽媽今天固定的幸運號碼，重新整理也不會變。');
   await expect(numWhy).toContainText('媽媽的喜用五行是「土」');
+  await expect(dayWhy).toContainText('今天的日干「丙」是媽媽的「偏財」，意外之財的機會變多，來得快也去得快；不熟的投資、借貸不碰');
+  await expect(dayWhy).not.toContainText(/副業|本業|正職|合夥|合作的帳/);
   // 解惑的「你」是拿手機的人，不換
   await page.locator('#view-oracle .seg label', { hasText: '解惑' }).click();
   await expect(page.locator('#oracle-jiehuo')).toContainText('你');
@@ -2177,6 +2191,180 @@ test('看孩子第十三輪（2026/12/24）：擇日的選項、日子改不了�
   const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
   expect(foreign, '不可連到其他網站').toEqual([]);
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
+test('解惑看別人（第十四輪，2026/12/24）：命盤那幾段寫頁首選的人的名字、「今年」照年紀講——64 歲的媽媽不寫跑業務、6 歲的小寶不寫升遷；你問的事照寫你；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-24T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：媽媽（1962/11/20 09:00，64 歲）、小寶（2020/5/5 10:00，6 歲）。
+  // 改以前頁首選媽媽起卦：老師解卦寫「你的命盤」「對你有幫助的五行是「土」」「今年的運勢也幫你」（都是媽媽的命盤），
+  // 「今年是「機會與副業的一年」：跑業務、開發客戶、經營副業」；推算過程「你的命盤怎麼看這件事」、好日子「這天和你的日支相合」
+  const BAO = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: '2026-12-22T00:00:00.000Z', raw: raw(2020, 5, 5, '10:00') };
+  await seed(page, [ME, BAO, MOM]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  await who.selectOption(MOM.id);
+  await oracle(page, '解惑');
+  const jv = page.locator('#oracle-jiehuo');
+  await expect(jv.locator('section.card.feature .card-head').first()).toContainText('梅花看大勢、六爻看細節，再對照命盤與時機');
+  await jv.getByRole('combobox', { name: '困擾的類型' }).selectOption('people');
+  await jv.getByRole('button', { name: '起卦' }).click();
+  const story = jv.locator('#jh-story');
+  const para = (k) => story.locator('p.story-p', { has: page.locator('b.story-k', { hasText: new RegExp(`^${k}$`) }) });
+  const WORK = /跑業務|開發客戶|副業|升遷|加薪|公職|證照|曝光|客戶/;
+  await expect(para('媽媽的命盤')).toHaveCount(1);
+  await expect(para('你的命盤')).toHaveCount(0);
+  await expect(para('媽媽的命盤')).toContainText('貴人常出現在媽媽願意主動交流');
+  await expect(para('媽媽的命盤')).toContainText(/今年是「[^」]+的一年」/);
+  await expect(para('開運')).toContainText('對媽媽有幫助的五行是「土」');
+  for (const k of ['媽媽的命盤', '開運']) await expect(para(k)).not.toContainText('你');
+  await expect(para('哪幾天')).not.toContainText('照你的命盤');
+  await expect(story.locator('.story-lead')).not.toContainText('幫你');
+  await expect(story).not.toContainText(WORK);
+  // 問事的人還是拿手機的人
+  await expect(para('現在')).toContainText(/^現在你問的事正處在「/);
+  // 推算過程：標題寫名字、「今年」是 64 歲那一年的講法、好日子的理由寫媽媽的日支
+  await openFold(page, 'jiehuo');
+  await expect(jv.getByRole('heading', { name: '媽媽的命盤怎麼看這件事' })).toBeVisible();
+  await expect(jv.getByRole('heading', { name: '你的命盤怎麼看這件事' })).toHaveCount(0);
+  const chart = jv.locator('section.card', { has: page.getByRole('heading', { name: '媽媽的命盤怎麼看這件事' }) });
+  await expect(chart.locator('p.gold')).toHaveText('貴人常出現在媽媽願意主動交流、分享專業的場合。');
+  const timeCard = jv.locator('section.card', { has: page.getByRole('heading', { name: '什麼時候比較順' }) });
+  // 只看卡裡的清單：卡頭的「名詞白話」解釋（例如正印「證照和文書」、沖太歲「和你的生肖正對面」）是通用的名詞說明
+  await expect(timeCard.locator('.card-head')).toContainText(/2026 年（64 歲）：[^：]+的一年/);
+  await expect(timeCard.locator('ul.reasons')).not.toHaveCount(0);
+  for (const list of await timeCard.locator('ul.reasons').all()) {
+    await expect(list).not.toContainText(WORK);
+    await expect(list).not.toContainText(/你的日支|你的生肖|是你的「/);
+  }
+  await expect(timeCard.locator('li', { hasText: / \d+ 分：/ }).first()).toContainText('媽媽的');
+
+  // 換小寶（6 歲）問考試：今年講讀書，不講升遷、證照
+  await who.selectOption(BAO.id);
+  await jv.getByRole('combobox', { name: '困擾的類型' }).selectOption('study');
+  await jv.getByRole('button', { name: '起卦' }).click();
+  await expect(para('小寶的命盤')).toHaveCount(1);
+  await expect(para('小寶的命盤')).toContainText(/今年是「[^」]+的一年」/);
+  await expect(story).not.toContainText(WORK);
+  const timeBao = jv.locator('section.card', { has: page.getByRole('heading', { name: '什麼時候比較順' }) });
+  await openFold(page, 'jiehuo');
+  await expect(timeBao.locator('.card-head')).toContainText(/2026 年（6 歲）：[^：]+的一年/);
+  for (const list of await timeBao.locator('ul.reasons').all()) await expect(list).not.toContainText(WORK);
+  await expect(jv.getByRole('heading', { name: '小寶的命盤怎麼看這件事' })).toBeVisible();
+
+  // 看自己照舊寫「你」
+  await who.selectOption(ME.id);
+  await jv.getByRole('combobox', { name: '困擾的類型' }).selectOption('love');
+  await jv.getByRole('button', { name: '起卦' }).click();
+  await expect(para('你的命盤')).toHaveCount(1);
+  await expect(para('開運')).toContainText(/^開運對你有幫助的五行是「/);
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
+test.describe('今日推算過程打開才下載（第十四輪）', () => {
+  // 擋掉 Service Worker：要攔截、擋掉檔案下載（Service Worker 接手的請求 page.route 攔不到）；
+  // 有 Service Worker 時離線也打得開，另一條「離線」測試會測
+  test.use({ serviceWorkers: 'block' });
+  // 打開摺疊才下載的檔案：畫推算卡的程式、老師卡、吉時表等元件、瑪雅曆三個檔、卡片標題的圖示
+  const LAZY = /\/js\/(views\/today-process|ui\/master|ui\/widgets|ui\/icons|core\/maya-(kin|texts|glyphs))\.js$/;
+  const SEVEN = ['老師怎麼看今天', '今天要注意', '吉時表：什麼時間做什麼', '偏財運與幸運號碼', '今日幸運小物', '今天的瑪雅印記', '近期重點'];
+
+  test('平常打開 App 不下載畫推算卡的程式；打開後的卡和摺疊上列的一樣；換人時直接做好，孩子沒有偏財卡；收起來再換人就不做；不連外', async ({ page, baseURL }) => {
+    await page.clock.setFixedTime(new Date('2026-12-24T10:00:00+08:00'));
+    const requests = [];
+    page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+    const at = '2026-12-22T00:00:00.000Z';
+    const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+    const BAO = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+    await seed(page, [ME, BAO]);
+    await page.goto('/');
+    await settled(page, 'today');
+    const fold = page.locator('#fold-today');
+    const body = page.locator('#pf-today');
+    // 改以前：今日一打開就把 7 張卡做好收在摺疊裡，畫卡的程式和瑪雅曆三個檔每次打開 App 都要下載
+    expect(requests.map((r) => r.url).filter((u) => LAZY.test(u)), '還沒打開推算過程就下載了').toEqual([]);
+    await expect(fold).toHaveAttribute('data-lazy', 'idle');
+    await expect(body.locator('section.card')).toHaveCount(0);
+    await expect(fold.locator('.pf-list')).toHaveText('老師怎麼看今天、今天要注意、吉時表：什麼時間做什麼、偏財運與幸運號碼等 7 項');
+    await openFold(page, 'today');
+    await expect(body).not.toHaveAttribute('aria-busy', 'true');
+    await expect(body.locator('nav.jump .jump-chip')).toHaveText(SEVEN);
+    await expect(body.locator(':scope > section.card h2, :scope > section.card h3').first()).toBeVisible();
+    for (const id of ['today-hours', 'today-luck', 'today-lucky', 'today-maya']) await expect(body.locator(`#${id}`)).toHaveCount(1);
+    expect(requests.some((r) => /\/js\/views\/today-process\.js$/.test(r.url)), '打開後要下載畫卡的程式').toBe(true);
+    // 這次打開 App 期間開過：換人整頁重畫時直接做好，不用再按一次；孩子不放偏財卡，摺疊上也不列
+    await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(BAO.id);
+    await expect(page.locator('#today-hero h2')).toHaveText('小寶的今天');
+    await expect(fold).toHaveAttribute('open', '');
+    await expect(fold).toHaveAttribute('data-lazy', 'done');
+    await expect(fold.locator('.pf-list')).toHaveText('老師怎麼看今天、今天要注意、吉時表：什麼時間做什麼、今日幸運小物等 6 項');
+    await expect(body.locator('nav.jump .jump-chip')).toHaveText(SEVEN.filter((t) => t !== '偏財運與幸運號碼'));
+    await expect(body.locator('#today-luck')).toHaveCount(0);
+    // 收起來再換人：重畫後還是收著，也不先做卡
+    await fold.locator(':scope > summary').click();
+    await expect(fold).not.toHaveAttribute('open', '');
+    await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(ME.id);
+    await expect(page.locator('#today-hero h2')).not.toHaveText('小寶的今天');
+    await expect(fold).not.toHaveAttribute('open', '');
+    await expect(fold).toHaveAttribute('data-lazy', 'idle');
+    await expect(body.locator('section.card')).toHaveCount(0);
+    const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+    expect(foreign, '不可連到其他網站').toEqual([]);
+    expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+  });
+
+  test('檔案下載不到：說清楚、按「重新整理」回到今日自動打開，卡都做得出來；只自動打開一次', async ({ page }) => {
+    await seed(page);
+    // 擋的是畫卡程式要用的檔（不是畫卡程式本身）：WebKit 會記住下載失敗，原地再 import 一次還是失敗，所以要重新整理
+    await page.route('**/js/ui/master.js', (route) => route.abort());
+    await page.goto('/');
+    await settled(page, 'today');
+    const fold = page.locator('#fold-today');
+    const body = page.locator('#pf-today');
+    await fold.locator(':scope > summary').click();
+    await expect(fold).toHaveAttribute('data-lazy', 'failed');
+    await expect(body.locator('p.warn')).toHaveText('推算過程要用的檔案下載不到。請確認網路後按「重新整理」，會自動回到這裡打開。');
+    await expect(body.getByRole('button', { name: '再試一次' })).toHaveCount(0);
+    await expect(body).not.toHaveAttribute('aria-busy', 'true');
+    // 故意擋掉的那個檔，瀏覽器會印「Failed to load resource」；其他錯誤照樣要抓
+    errors = errors.filter((e) => !/Failed to load resource.*\/js\/ui\/master\.js/.test(e));
+    await page.unroute('**/js/ui/master.js');
+    await Promise.all([page.waitForEvent('load'), body.getByRole('button', { name: '重新整理' }).click()]);
+    await expect(fold).toHaveAttribute('open', '');
+    await expect(fold).toHaveAttribute('data-lazy', 'done');
+    await expect(body.locator('nav.jump .jump-chip')).toHaveText(SEVEN);
+    expect(await page.evaluate(() => sessionStorage.getItem('star.reopenFold'))).toBeNull();
+    // 只自動打開那一次：之後重新整理照常收著
+    await page.reload();
+    await settled(page, 'today');
+    await expect(fold).not.toHaveAttribute('open', '');
+    await expect(fold).toHaveAttribute('data-lazy', 'idle');
+  });
+
+  test('畫卡畫到一半出錯：說清楚、原地按「再試一次」重畫', async ({ page }) => {
+    await seed(page);
+    // 第一次畫卡丟錯、第二次正常（回一張卡）：看「再試一次」真的重畫，而不是只把字換掉
+    await page.route('**/js/views/today-process.js', (route) => route.fulfill({
+      contentType: 'text/javascript',
+      body: "let n = 0;\nexport function processCards() {\n  n += 1;\n  if (n === 1) throw new Error('第一次畫卡出錯');\n  const s = document.createElement('section');\n  s.className = 'card';\n  s.id = 'retry-ok';\n  const t = document.createElement('h2');\n  t.textContent = '重畫成功';\n  s.append(t);\n  return [s];\n}\n",
+    }));
+    await page.goto('/');
+    await settled(page, 'today');
+    const fold = page.locator('#fold-today');
+    const body = page.locator('#pf-today');
+    await fold.locator(':scope > summary').click();
+    await expect(fold).toHaveAttribute('data-lazy', 'failed');
+    await expect(body.locator('p.warn')).toHaveText('推算過程畫到一半出錯，按「再試一次」；還是不行就把 App 滑掉重開。');
+    await expect(body.getByRole('button', { name: '重新整理' })).toHaveCount(0);
+    await body.getByRole('button', { name: '再試一次' }).click();
+    await expect(fold).toHaveAttribute('data-lazy', 'done');
+    await expect(body.locator('#retry-ok')).toHaveText('重畫成功');
+    await expect(body.locator('p.warn')).toHaveCount(0);
+  });
 });
 
 test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒填時間時晚上 11 點會換一類有註明；適量就好不貼在人身上；不存名單、不連外', async ({ page, baseURL }) => {
@@ -2885,6 +3073,8 @@ test.describe('動畫開啟時', () => {
     for (const v of SAMPLES) {
       expect(await ringMistakes(page, page.locator(`#ring-samples .score-ring[data-value="${v}"]`), v), `${v} 分：環上畫錯的位置`).toEqual([]);
     }
+    // 彩球和吉時條在「看推算過程」裡：2026-12-18 起第一次打開才做（ui/fold.js 的 lazyFold），收著時還沒有這兩張卡
+    await openFold(page, 'today');
     await expect(page.locator('#view-today .balls .ball')).toHaveCount(6);
     await expect(page.locator('#view-today .hours .hour')).toHaveCount(13);
     await tab(page, 'destiny');
@@ -5076,6 +5266,8 @@ test('離線：載入過一次後，連不上網站也能開啟並計算', async
   }
   await page.reload();
   await expect(page.locator('#today-hero .score-ring')).toBeVisible();
+  // 推算過程打開才下載畫卡的程式（today-process.js）：離線也要打得開（service worker 有存）
+  await openFold(page, 'today');
   await expect(page.locator('#view-today .hours .hour')).toHaveCount(13);
   await tab(page, 'fortune');
   await expect(page.locator('#fortune-hero .story-lead')).toBeVisible();
@@ -5829,6 +6021,9 @@ test('今日：今天的瑪雅印記、和主印記的關係、下次銀河生�
   // 銀河生日當天
   await page.clock.setFixedTime(new Date('2026-12-13T10:00:00+08:00'));
   await page.reload();
+  // 重新整理後推算過程照預設收起，卡要打開才做（2026-12-18 起）：再打開一次
+  await tab(page, 'today');
+  await openFold(page, 'today');
   await expect(page.locator('#today-maya')).toContainText('今天是你的銀河生日');
   await expect(page.locator('#today-maya')).not.toContainText('下次銀河生日');
 });
@@ -6500,6 +6695,8 @@ test('老師解盤先給三行結論（12/8 介面盤點）：斷語下面三點
   const tallMasters = () => page.locator('.view:not([hidden]) section.card.master').evaluateAll((cs) => cs
     .map((c) => [(c.querySelector('h2') || {}).textContent, Math.round((c.getBoundingClientRect().height / innerHeight) * 100) / 100])
     .filter(([, n]) => n > 1.6));
+  // 今日的老師卡在推算過程裡，打開才做；打開後也量得到高度
+  await openFold(page, 'today');
   await expect(page.locator('#view-today section.master ol.master-sum > li')).toHaveCount(3);
   expect(await tallMasters()).toEqual([]);
   await tab(page, 'destiny');

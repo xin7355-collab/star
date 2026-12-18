@@ -102,14 +102,16 @@ export function liuyaoVerdict(ly) {
  * 「今年的運勢也幫你」只在今年真的是好運時講：沒填生日（不知道今年運勢，畫面傳 'mid'）或今年平平時，
  * 以前吉卦也會說「今年的運勢也幫你」，等於替不知道的事下斷語（2026-12-13 做老師解卦時發現，這句現在是解卦的第一句）。
  */
-export function overall(v, yearTone = 'mid') {
+export function overall(v, yearTone = 'mid', who = '你') {
   const both = TONE_RANK[v.tone] + (yearTone === 'good' ? 2 : yearTone === 'hard' ? 0 : 1);
+  // 今年的運勢是頁首選的人的命盤：看別人時寫出是誰的（占卜分頁不把「你」換成名字，那裡的「你」是拿手機問事的人）
+  const whose = who === '你' ? '' : who;
   if (both >= 3) {
-    const lead = yearTone === 'good' ? `卦象${v.level}、今年的運勢也幫你` : `卦象${v.level}`;
+    const lead = yearTone === 'good' ? `卦象${v.level}、${whose ? `${whose}今年的運勢也幫忙` : '今年的運勢也幫你'}` : `卦象${v.level}`;
     return { tone: 'good', text: `${lead}：${v.tone === 'good' ? '放心往前，把握接下來幾週。' : '前段會卡一下，撐過去就順。'}` };
   }
   if (both === 2) {
-    const lead = { care: `卦象${v.level}，好在今年的運勢撐得住`, good: `卦象${v.level}，但今年整體運勢偏弱`, mid: `卦象${v.level}` }[v.tone];
+    const lead = { care: `卦象${v.level}，好在${whose}今年的運勢撐得住`, good: `卦象${v.level}，但${whose}今年整體運勢偏弱`, mid: `卦象${v.level}` }[v.tone];
     return { tone: 'mid', text: `${lead}：事情可以做，但要照步驟來，別期待一次到位。` };
   }
   return { tone: 'care', text: `卦象${v.level}：現在阻力比較大，先守住、照顧好自己，等時機或換一個方法。` };

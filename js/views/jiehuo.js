@@ -14,9 +14,10 @@ import { reveal, order, motionPolicy, scrollToEl, playWhenVisible } from '../ui/
 import { loadStyle } from '../ui/lazy-style.js';
 import { revealResult, remaining, announce } from '../ui/reveal.js';
 import { askMotion } from '../ui/orientation.js';
-import { partsList } from '../ui/widgets.js';
+import { partsList } from '../ui/parts.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 import { yearAge } from '../core/age.js';
+import { youTo } from '../core/you-name.js';
 import { TOPICS, overall, liuyaoVerdict } from '../core/jiehuo.js';
 import { loadProfile } from './profile.js';
 import { failureText, STALE_TEXT } from '../ui/stale-module.js';
@@ -434,7 +435,8 @@ export function mountJiehuo(root, ctx) {
     h(
       'section',
       { class: 'card feature' },
-      cardHead(h, 'sparkle', '遇到困難？問一卦', '梅花看大勢、六爻看細節，再對照你的命盤與時機'),
+      // 對照的是頁首選的人的命盤（不一定是拿手機的人），這裡不寫「你的」
+      cardHead(h, 'sparkle', '遇到困難？問一卦', '梅花看大勢、六爻看細節，再對照命盤與時機'),
       h('div', { class: 'field' }, h('span', { class: 'field-label', text: '困擾的類型' }), topicSel),
       h('div', { class: 'field' }, h('span', { class: 'field-label', text: '想問的事（可不填）' }), question),
       h('p', { class: 'field-label', text: '起卦方式' }),
@@ -532,7 +534,7 @@ export function mountJiehuo(root, ctx) {
       save(RECENT, mods.Log.pushRecent(recent, { params: r.params, q }, now));
       const a = analyze(r.params, r.cast, mods);
       const extra = await personal(a.topic);
-      present(a, { mods, q, extra, verdict: overall(a.v, extra ? extra.yearTone : 'mid'), mode: 'new', rep: rep ? { ...rep, now } : null, M: await coinsOf(a.cast) });
+      present(a, { mods, q, extra, verdict: overall(a.v, extra ? extra.yearTone : 'mid', extra ? extra.who : '你'), mode: 'new', rep: rep ? { ...rep, now } : null, M: await coinsOf(a.cast) });
     } catch (err) {
       // 新舊版檔案混在一起（換版到一半）：先自動重新載入一次
       const text = failureText(err, `起卦失敗：${err && err.message ? err.message : '請確認網路後重新開啟 App'}`, { net: STALE_TEXT.fetch });
@@ -607,7 +609,11 @@ export function mountJiehuo(root, ctx) {
     );
   }
 
-  /** 有填生日才加上命盤、今年運勢與近期好日子 */
+  /**
+   * 有填生日才加上命盤、今年運勢與近期好日子：用頁首選的人的命盤。
+   * who：看別人時命盤那幾段寫名字（占卜分頁不換「你」，見 .claude/rules/who-voice.md）；
+   * byAge：「今年」照年紀講（64 歲的人以前拿到「跑業務、開發客戶、經營副業」）
+   */
   async function personal(topic) {
     const p = ctx.getActive();
     const input = p ? ctx.inputOf(p) : null;
@@ -618,13 +624,14 @@ export function mountJiehuo(root, ctx) {
     const [prof, { buildCareer }, T, { BLOOD }, F] = await Promise.all([
       loadProfile(ctx, p, input, opts, { withName: false }), import('../core/career.js'), import('../core/timing.js'), import('../core/blood.js'), import('../core/fengshui.js'),
     ]);
-    const career = buildCareer({ natal: prof.natal, bazi: prof.bazi, ziwei: prof.ziwei, birth: input.date, bloodType: p.bloodType || '', today, lifePathNumber: prof.lifePathNumber });
+    const who = p.self ? '你' : p.name;
+    const career = buildCareer({ natal: prof.natal, bazi: prof.bazi, ziwei: prof.ziwei, birth: input.date, bloodType: p.bloodType || '', today, lifePathNumber: prof.lifePathNumber, who, byAge: true });
     const area = prof.reading.areas.find((a) => a.id === topic.area);
     const signIndex = prof.natal && prof.natal.sun && prof.natal.sun.certain !== false ? prof.natal.sun.sign : null;
     const days = T.chooseDays(topic.activity, { from: today, days: 30, bazi: prof.bazi, signIndex, gender: p.gender || null }).best.slice(0, 3);
     const thisYear = career.future.years[0];
     const ys = prof.bazi ? (await import('../core/bazi.js')).yongShen(prof.bazi) : null;
-    return { p, area, days, thisYear, birthYear: input.date.y, yearTone: thisYear.tone, blood: BLOOD[p.bloodType] || null, ys, items: ys ? F.ELEMENT_ITEMS[ys.primary] : null };
+    return { p, who, area, days, thisYear, birthYear: input.date.y, yearTone: thisYear.tone, blood: BLOOD[p.bloodType] || null, ys, items: ys ? F.ELEMENT_ITEMS[ys.primary] : null };
   }
 
   /** 換個角度看：互卦、錯卦、綜卦。梅花的互卦遇乾坤改取變卦的互卦，和上面體用四階段用的是同一個 */
@@ -810,15 +817,17 @@ export function mountJiehuo(root, ctx) {
     );
   }
 
-  /** 你的命盤怎麼看這件事（推算過程）：老師解卦只講摘要，這裡列命盤的幾個重點和血型 */
+  /** 你的命盤怎麼看這件事（推算過程）：老師解卦只講摘要，這裡列命盤的幾個重點和血型；看別人時寫名字 */
   function chartCard(extra) {
+    const { who } = extra;
+    const area = extra.area ? extra.area.title : '';
     return h(
       'section',
       { class: 'card' },
-      cardHead(h, 'book', '你的命盤怎麼看這件事', `${extra.p.name}・${extra.area ? extra.area.title : ''}`),
-      extra.area && extra.area.summary ? h('p', { class: 'gold', text: extra.area.summary }) : null,
-      extra.area ? partsList(extra.area.points.slice(0, 4)) : null,
-      extra.blood ? h('p', { text: `血型 ${extra.p.bloodType} 型在困境時：${extra.blood.stress}${extra.blood.cope}` }) : null,
+      cardHead(h, 'book', `${who}的命盤怎麼看這件事`, who === '你' ? `${extra.p.name}・${area}` : area),
+      extra.area && extra.area.summary ? h('p', { class: 'gold', text: youTo(extra.area.summary, who) }) : null,
+      extra.area ? partsList(extra.area.points.slice(0, 4).map((x) => ({ ...x, text: youTo(x.text, who) }))) : null,
+      extra.blood ? h('p', { text: youTo(`血型 ${extra.p.bloodType} 型在困境時：${extra.blood.stress}${extra.blood.cope}`, who) }) : null,
     );
   }
 
@@ -828,9 +837,9 @@ export function mountJiehuo(root, ctx) {
       'section',
       { class: 'card' },
       cardHead(h, 'calendar', '什麼時候比較順', `${yearAge(extra.thisYear.year, extra.birthYear, ' 年')}：${extra.thisYear.headline}`),
-      h('ul', { class: 'reasons' }, extra.thisYear.doList.map((t) => h('li', { class: 'tone-good', text: t })), extra.thisYear.watchList.map((t) => h('li', { class: 'tone-bad', text: t }))),
+      h('ul', { class: 'reasons' }, extra.thisYear.doList.map((t) => h('li', { class: 'tone-good', text: youTo(t, extra.who) })), extra.thisYear.watchList.map((t) => h('li', { class: 'tone-bad', text: youTo(t, extra.who) }))),
       extra.days.length ? h('h3', { text: '接下來 30 天適合處理這件事的日子' }) : null,
-      extra.days.length ? h('ul', { class: 'reasons' }, extra.days.map((d) => h('li', { class: 'tone-good', text: `${d.label} ${d.score} 分：${d.reasons.filter((x) => x.tone === 'good').slice(0, 2).map((x) => x.text).join('；') || '沒有特別的沖煞'}` }))) : null,
+      extra.days.length ? h('ul', { class: 'reasons' }, extra.days.map((d) => h('li', { class: 'tone-good', text: youTo(`${d.label} ${d.score} 分：${d.reasons.filter((x) => x.tone === 'good').slice(0, 2).map((x) => x.text).join('；') || '沒有特別的沖煞'}`, extra.who) }))) : null,
     );
   }
 

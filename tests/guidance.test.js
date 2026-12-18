@@ -12,6 +12,7 @@ import { HEXAGRAMS } from '../js/core/iching-texts.js';
 import { castHexagram, castByTime, castByNumbers } from '../js/core/iching.js';
 import { hexagram, trigramsOf } from '../js/core/iching-hexagram.js';
 import { buildCareer, NATURES, INDUSTRY } from '../js/core/career.js';
+import { yearOf } from '../js/core/lifeline-texts.js';
 import { TOPICS, overall, liuyaoVerdict } from '../js/core/jiehuo.js';
 
 const INPUT = { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
@@ -289,4 +290,56 @@ test('未來方向：三年各有重點與宜忌，大運、紫微大限都算�
   assert.ok(r2.natures.length >= 1);
   assert.equal(r2.future.dayun, null);
   assert.equal(r2.future.decade, null);
+});
+
+test('解惑的「今年」照那一年的年紀講（byAge）：長輩、孩子不寫跑業務、升遷；吉凶、太歲照算；工作頁和上班年紀照舊（第十四輪）', () => {
+  // 2026-12-18 重現：頁首選 64 歲的媽媽（虛構）起卦，解惑寫「今年是「機會與副業的一年」：跑業務、開發客戶、經營副業」；
+  // 6 歲的孩子也拿到「爭取升遷、考公職或證照」。改用人生時間軸同一套年紀版的流年講法（lifeline-texts.js 的 yearOf）
+  const WORK = /業務|客戶|副業|升遷|加薪|轉職|創業|公職|公司|本業|主管|團隊|接案|個人品牌|職位|曝光|證照/;
+  const seen = { old: new Set(), young: new Set() };
+  let workHits = 0;
+  // 連續 10 天出生：日干輪過一圈，2026 丙午年對每個人是不同的十神，十種講法都測到
+  for (let d = 1; d <= 10; d += 1) {
+    for (const [life, y, g] of [['old', 1962, '女'], ['young', 2020, '男']]) {
+      const input = { date: { y, m: 11, d }, time: { h: 9, mi: 0 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
+      const base = { natal: buildNatal(input), bazi: buildBazi(input, { gender: g, today: TODAY }), ziwei: null, birth: input.date, today: TODAY, lifePathNumber: 6 };
+      const work = buildCareer(base).future.years;
+      const aged = buildCareer({ ...base, byAge: true }).future.years;
+      aged.forEach((yr, i) => {
+        const w = work[i];
+        const t = yearOf(yr.shishen, life);
+        const tag = `${y}/11/${d} ${yr.year}（${yr.shishen}）`;
+        assert.equal(yr.shishen, w.shishen, tag);
+        assert.equal(yr.headline, t.theme, tag);
+        assert.equal(yr.doList[0], (life === 'young' ? t.study : t.life).replace(/。$/, ''), tag);
+        assert.equal(yr.watchList[0], t.watch.replace(/。$/, ''), tag);
+        // 只改講法：吉凶、生命靈數、太歲與沖照舊，條數一樣
+        assert.equal(yr.tone, w.tone, tag);
+        assert.deepEqual(yr.points, w.points, tag);
+        assert.equal(yr.doList.length, w.doList.length, tag);
+        assert.equal(yr.watchList.length, w.watchList.length, tag);
+        assert.deepEqual(yr.watchList.filter((x) => !x.startsWith('土星')).slice(1), w.watchList.filter((x) => !x.startsWith('土星')).slice(1), tag);
+        for (const x of [yr.headline, ...yr.doList, ...yr.watchList]) assert.doesNotMatch(x, WORK, `${tag}：${x}`);
+        if ([w.headline, ...w.doList, ...w.watchList].some((x) => WORK.test(x))) workHits += 1;
+        seen[life].add(yr.shishen);
+      });
+    }
+  }
+  assert.equal(seen.old.size, 10);
+  assert.equal(seen.young.size, 10);
+  // 工作頁（沒傳 byAge）照舊講工作：這個測試抓得到上班族講法
+  assert.ok(workHits >= 30, String(workHits));
+  // 木星、土星走到第 10 宮那一行也照年紀講（上面的生日碰不到土星，另外挑碰得到的）
+  const tenth = (y, m, d, h, g) => {
+    const input = { date: { y, m, d }, time: { h, mi: 0 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
+    const years = buildCareer({ natal: buildNatal(input), bazi: buildBazi(input, { gender: g, today: TODAY }), ziwei: null, birth: input.date, today: TODAY, lifePathNumber: 6, byAge: true }).future.years;
+    return [...new Set(years.flatMap((yr) => [...yr.doList, ...yr.watchList].filter((x) => /^(木星|土星)/.test(x))))];
+  };
+  assert.deepEqual(tenth(2020, 5, 5, 10, '男'), ['土星在事業宮：要求變多、進步慢，基本功打穩最重要']);
+  assert.deepEqual(tenth(1962, 5, 5, 10, '女'), ['土星在事業宮：要扛的事變多，量力而為，別什麼都攬下來']);
+  assert.deepEqual(tenth(2020, 11, 1, 6, '男'), ['木星進事業宮：表現容易被看見，適合參加比賽、爭取當幹部']);
+  assert.deepEqual(tenth(1962, 11, 1, 6, '女'), ['木星進事業宮：在家裡、社區受人敬重，適合出面幫忙、傳承經驗']);
+  // 上班年紀照舊：byAge 不改任何字
+  const adult = { natal: NATAL, bazi: BAZI, ziwei: ZIWEI, birth: INPUT.date, today: TODAY, lifePathNumber: 6 };
+  assert.deepEqual(buildCareer({ ...adult, byAge: true }).future, buildCareer(adult).future);
 });

@@ -2,12 +2,39 @@
 // 2026-12-13 使用者：「所有算的過程術語太專業了，我要隱藏起來需要的時候我再打開看，平時我要的是老師說的結果」。
 // 以前今日 8 張卡、時運 6 張、八字 7 張全部攤開，老師的話夾在命盤、五行表、相位清單中間，要滑 6～7 屏才看完。
 
-import { h } from './dom.js';
+import { h, fill } from './dom.js';
 import { jumpNav, cardsIn } from './jump-nav.js';
+import { failureText, staleKind } from './stale-module.js';
 
 // 這次打開 App 期間記住每一頁是開還是關：換期間、換人、改選項都會整頁重畫，打開了又被收起來，
 // 等於每改一次就要再按一次。不存進手機：下次打開 App 還是先看老師的結論。
 const opened = new Map();
+
+// 摺疊上列的卡名：超過 4 張只列前 4 張和總數
+const listText = (names) => (names.length > 4 ? `${names.slice(0, 4).join('、')}等 ${names.length} 項` : names.join('、'));
+
+// 打開才下載的檔案下載不到時，原地再 import 一次不一定有用：WebKit（iPhone）會記住下載失敗的模組，
+// 2026-12-18 Playwright WebKit 擋掉 today-process.js 要用的 master.js，放行後再 import 還是失敗（Chromium 會重抓）。
+// 所以下載不到時請人「重新整理」整頁；重新整理前記下要打開哪個摺疊，重新整理完自動打開，不用再找一次。
+// 記在 sessionStorage：只在這次打開 App 期間有效，滑掉 App 再開就是一般的收起來
+const REOPEN = 'star.reopenFold';
+function reloadInto(key) {
+  try {
+    sessionStorage.setItem(REOPEN, key);
+  } catch {
+    // 瀏覽器封鎖網站資料：照樣重新整理，只是要自己再按一次摺疊
+  }
+  window.location.reload();
+}
+function takeReopen(key) {
+  try {
+    if (sessionStorage.getItem(REOPEN) !== key) return false;
+    sessionStorage.removeItem(REOPEN);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * 把一頁的推算過程收成一個摺疊。沒有東西可收就回傳 null（不放空的摺疊）。
@@ -20,8 +47,7 @@ export function processFold(cards, { key, label = '看推算過程', name = '' }
   if (!list.length) return null;
   const strip = (t) => (name && t.startsWith(`${name}的`) ? t.slice(name.length + 1) : t);
   // 外框裡的卡也要列（交叉分析三個主題包在一個外框裡）：和「跳到」用同一套點名，摺疊上寫的和打開後的標籤一致
-  const names = cardsIn(list).map((x) => strip(x.title));
-  const what = names.length > 4 ? `${names.slice(0, 4).join('、')}等 ${names.length} 項` : names.join('、');
+  const what = listText(cardsIn(list).map((x) => strip(x.title)));
   // 內容框也給 id：裡面的「跳到」和頁面上方的「跳到」結構一樣（div > nav > div > button），沒有 id 時
   // 量鍵盤焦點的程式往上找 4 層組出同一個代號，Tab 走到第二個就以為繞回起點而停下（12/13 design-qa 33 張 FOCUS_UNVERIFIED）
   const fold = h('details', { class: 'process-fold', id: key ? `fold-${key}` : null, open: Boolean(key && opened.get(key)) },
@@ -30,6 +56,59 @@ export function processFold(cards, { key, label = '看推算過程', name = '' }
       what ? h('span', { class: 'pf-list', text: what }) : null),
     h('div', { class: 'pf-body', id: key ? `pf-${key}` : null }, jumpNav(list, { name }), ...list));
   fold.addEventListener('toggle', () => { if (key) opened.set(key, fold.open); });
+  return fold;
+}
+
+/**
+ * 和 processFold 一樣的摺疊，但裡面的卡第一次打開才做：畫卡的程式和它要的元件打開才下載，平常打開 App 不用下載。
+ * 2026-12-18 今日的首次開啟只剩 5 bytes，今日推算過程的 7 張卡（老師卡、吉時表、偏財、瑪雅圖騰…）改用這個。
+ * 卡還沒做，摺疊上的清單由呼叫的人先給（titles，和卡上的標題同一份）。
+ * 這次打開 App 期間開過的，整頁重畫（換人、換日子）時直接做好，和 processFold 一樣記得開關。
+ * @param {{key:string, label?:string, titles:string[], holds?:string[], build:()=>Promise<(Element|null|undefined)[]>}} o
+ *   holds：裡面的卡會有的 id。找功能要捲到其中一張時，先打開這個摺疊才做得出那張卡（ui/scroll-to.js）
+ */
+export function lazyFold({ key, label = '看推算過程', titles, holds = [], build }) {
+  if (!titles.length) return null;
+  const body = h('div', { class: 'pf-body', id: `pf-${key}` });
+  const fold = h('details', { class: 'process-fold', id: `fold-${key}`, 'data-holds': holds.join(' ') || null },
+    h('summary', {}, h('span', { class: 'pf-label', text: label }), h('span', { class: 'pf-list', text: listText(titles) })),
+    body);
+  // data-lazy：idle（還沒做）→ loading → done，失敗是 failed（畫卡出錯可以原地再試，下載不到要重新整理）。E2E、文案稽核、版面稽核打開後等到 done 才看裡面，
+  // 不然「沒有這張卡」會在卡還沒做出來時就誤判通過；做卡期間的 aria-busy 給讀螢幕軟體
+  const setState = (v) => { fold.dataset.lazy = v; };
+  setState('idle');
+  const load = () => {
+    if (fold.dataset.lazy === 'loading' || fold.dataset.lazy === 'done') return;
+    setState('loading');
+    body.setAttribute('aria-busy', 'true');
+    fill(body, h('p', { class: 'muted center small', text: '載入中…' }));
+    Promise.resolve().then(build).then((cards) => {
+      const list = cards.flat(Infinity).filter((c) => c && c.nodeType === 1);
+      fill(body, jumpNav(list), ...list);
+      body.removeAttribute('aria-busy');
+      setState('done');
+    }, (err) => {
+      // 下載不到：確認網路後重新整理（原地再試在 iPhone 上沒用，見 REOPEN）；畫卡出錯：原地再試一次
+      const net = staleKind(err) === 'fetch';
+      const text = failureText(err, '推算過程畫到一半出錯，按「再試一次」；還是不行就把 App 滑掉重開。', { net: '推算過程要用的檔案下載不到。請確認網路後按「重新整理」，會自動回到這裡打開。' });
+      if (text) {
+        fill(body, h('p', { class: 'warn', text }), h('div', { class: 'actions' }, net
+          ? h('button', { type: 'button', class: 'btn small', text: '重新整理', onclick: () => reloadInto(key) })
+          : h('button', { type: 'button', class: 'btn small', text: '再試一次', onclick: load })));
+      }
+      body.removeAttribute('aria-busy');
+      setState('failed');
+    });
+  };
+  fold.addEventListener('toggle', () => {
+    opened.set(key, fold.open);
+    if (fold.open) load();
+  });
+  if (opened.get(key) || takeReopen(key)) {
+    opened.set(key, true);
+    fold.open = true;
+    load();
+  }
   return fold;
 }
 

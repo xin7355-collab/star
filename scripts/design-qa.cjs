@@ -205,6 +205,18 @@ async function snapAtTop(page, label, settleMs) {
   }
 }
 
+/**
+ * 打開才做卡的摺疊（js/ui/fold.js 的 lazyFold，今日推算過程）：打開後卡要等程式下載完才做出來，
+ * 不等就量，裡面 7 張卡一張都量不到、還照樣 CLEAN。做不出來（data-lazy="failed"）直接紅燈，不默默跳過
+ */
+async function lazyDone(page, label) {
+  const pending = () => [...document.querySelectorAll('details[data-lazy]')]
+    .filter((d) => d.open && !d.closest('[hidden]') && d.dataset.lazy !== 'done' && d.dataset.lazy !== 'failed').length === 0;
+  await page.waitForFunction(pending, null, { timeout: 20000 });
+  const failed = await page.evaluate(() => [...document.querySelectorAll('details[data-lazy="failed"]')].filter((d) => !d.closest('[hidden]')).map((d) => d.id));
+  if (failed.length) throw new Error(`design-qa：${label} 的 ${failed.join('、')} 打開後卡沒做出來（data-lazy=failed），量不到裡面的卡`);
+}
+
 /** 量現在有焦點的元素被誰蓋住（每次先裝量測程式：換頁、重新整理過也量得到） */
 async function obscuredDiag(page) {
   await installObscuredDiag(page);
@@ -446,6 +458,7 @@ const idClashes = [];
  */
 async function measure(page, label, inject, { settleMs = 5000 } = {}) {
   await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { if (!d.closest('[hidden]')) d.open = true; }));
+  await lazyDone(page, label);
   await installScrollLog(page);
   // 從頂端開始量：「回到頂端」按鈕往上滑才出現、往下滑就收起，快照前亮不亮要看前面的步驟怎麼捲過
   // （填表、點按時 Playwright 會把元素捲進畫面；機器忙的時候取樣到的捲動不同，結果就不同）。

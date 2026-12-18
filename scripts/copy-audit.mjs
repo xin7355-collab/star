@@ -109,6 +109,12 @@ function grab(viewId) {
 const settle = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 async function openAll(page) {
   await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { if (!d.closest('[hidden]')) d.open = true; }));
+  // 打開才做卡的摺疊（js/ui/fold.js 的 lazyFold，今日推算過程）：等卡做好才抓字，不然抓不到裡面的卡、還照樣 0 件。
+  // 做不出來（data-lazy="failed"）直接失敗，不默默少稽核 7 張卡
+  await page.waitForFunction(() => [...document.querySelectorAll('details[data-lazy]')]
+    .every((d) => !d.open || d.closest('[hidden]') || d.dataset.lazy === 'done' || d.dataset.lazy === 'failed'), null, { timeout: 20000 });
+  const failed = await page.evaluate(() => [...document.querySelectorAll('details[data-lazy="failed"]')].filter((d) => !d.closest('[hidden]')).map((d) => d.id));
+  if (failed.length) throw new Error(`文案稽核：${failed.join('、')} 打開後卡沒做出來，抓不到裡面的字`);
   await settle(page);
 }
 

@@ -18,6 +18,8 @@ import { geju } from './geju.js';
 import { dominantShishen, personalYearNumber, personalYearText } from './reading.js';
 import { SHISHEN_GROUPS, ZIWEI_STARS, LIFEPATH_DETAIL, SIGN_DETAIL, decadeFocus } from './reading-texts.js';
 import { BLOOD } from './blood.js';
+import { lifeAt } from './age.js';
+import { yearOf } from './lifeline-texts.js';
 
 // 工作性質的定義搬到 jobs.js（工作選單也要用；jobs.js 不能依賴這個比較重的模組，名單存檔會用到它）
 export { NATURES };
@@ -96,7 +98,7 @@ function transitHouses(natal, year) {
  *   ziwei 由呼叫端先處理好多胞胎借宮（和綜合解讀用同一張盤）
  */
 // who：看自己是「你」，看別人是名字（2026-12-16：看媽媽時「你日主身強」「是你的偏財年」會把媽媽的盤講成看的人的）
-export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bloodType = '', today, lifePathNumber, from = null, who = '你', young = false }) {
+export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bloodType = '', today, lifePathNumber, from = null, who = '你', young = false, byAge = false }) {
   const votes = {};
   const points = [];
   const vote = (keys, source) => {
@@ -154,10 +156,28 @@ export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bl
   // 看孩子（young）：判斷一樣，「怎麼開始」和 AI 時代的建議改講現在可以做的
   const emerging = emergingFit({ ranked, ys, who, young });
   const aiAdvice = ranked[0] ? { nature: ranked[0].label, text: (young ? AI_ADVICE_YOUNG : AI_ADVICE)[ranked[0].key] } : null;
-  return { natures, ranked, consensus: consensus.length > 0, points, industries, emerging, aiAdvice, future: buildFuture({ natal, bazi, ziwei, birth, today, ys, from, who }) };
+  return { natures, ranked, consensus: consensus.length > 0, points, industries, emerging, aiAdvice, future: buildFuture({ natal, bazi, ziwei, birth, today, ys, from, who, byAge }) };
 }
 
-function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null, who = '你' }) {
+// 木星、土星走到第 10 宮那一行：照那一年的年紀講（byAge 才用到孩子版、長輩版）
+const JUPITER_10 = {
+  work: '木星進事業宮：適合爭取升遷或曝光',
+  young: '木星進事業宮：表現容易被看見，適合參加比賽、爭取當幹部',
+  old: '木星進事業宮：在家裡、社區受人敬重，適合出面幫忙、傳承經驗',
+};
+const SATURN_10 = {
+  work: '土星在事業宮：責任重、成果慢，但打下的基礎很穩',
+  young: '土星在事業宮：要求變多、進步慢，基本功打穩最重要',
+  old: '土星在事業宮：要扛的事變多，量力而為，別什麼都攬下來',
+};
+
+/**
+ * 未來三年（工作頁的工作運、解惑的「今年」）。
+ * byAge：照每一年的年紀換講法（age.js 的 lifeAt；用人生時間軸同一套 lifeline-texts.js 的 yearOf），十神、吉凶、太歲照算。
+ * 解惑才傳：2026-12-18 頁首選 64 歲的媽媽（虛構）起卦，寫「今年是「機會與副業的一年」：跑業務、開發客戶、經營副業」，
+ * 6 歲的孩子也拿到「爭取升遷、考公職或證照」。工作頁本來就是看工作（孩子從 18 歲排起），不傳、照舊。
+ */
+function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null, who = '你', byAge = false }) {
   const y0 = from ?? liChunYear(today); // 八字流年以立春換年
   const years = [y0, y0 + 1, y0 + 2];
   const ln = bazi && bazi.ok ? liunian(bazi, years) : null;
@@ -165,16 +185,26 @@ function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null, who = 
     const pts = [];
     let headline = '';
     let tone = 'mid';
+    let shishen = null;
     const doList = [];
     const watchList = [];
+    const life = byAge ? lifeAt(birth.y, year) : 'work';
     if (ln) {
       const y = ln[i];
-      const sc = SHISHEN_CAREER[y.shishen];
       const wx = GAN_WX[y.ganzhi[0]];
+      shishen = y.shishen;
       if (ys) tone = toneOf(y);
-      headline = `${sc.focus}的一年`;
-      doList.push(sc.do);
-      watchList.push(sc.watch);
+      if (life === 'work') {
+        const sc = SHISHEN_CAREER[y.shishen];
+        headline = `${sc.focus}的一年`;
+        doList.push(sc.do);
+        watchList.push(sc.watch);
+      } else {
+        const t = yearOf(y.shishen, life);
+        headline = t.theme;
+        doList.push((life === 'young' ? t.study : t.life).replace(/。$/, ''));
+        watchList.push(t.watch.replace(/。$/, ''));
+      }
       if (y.taisui.length) watchList.push(`${y.taisui.join('、')}：重大變動前多規劃`);
       for (const t of y.triggers) watchList.push(`${t.type}：${t.text.split('：')[1].replace(/。$/, '')}`);
       const toneText = y.tone ? `天干${y.tone.ganWx}（${y.tone.gan}）、地支${y.tone.zhiWx}（${y.tone.zhi}）：${y.tone.text}` : `天干屬${wx}`;
@@ -188,10 +218,10 @@ function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null, who = 
     const tr = transitHouses(natal, year);
     if (tr) {
       pts.push({ system: '占星', text: `木星（機會）走到第 ${tr.jupiter.house} 宮${SIGNS[tr.jupiter.sign].name}：${HOUSE_AREA[tr.jupiter.house - 1]}方面容易有好機會；土星（考驗）在第 ${tr.saturn.house} 宮${SIGNS[tr.saturn.sign].name}：${HOUSE_AREA[tr.saturn.house - 1]}需要負責與打基礎${tr.solar ? '（沒有出生時間，以太陽星座推算宮位）' : ''}。` });
-      if (tr.jupiter.house === 10) doList.push('木星進事業宮：適合爭取升遷或曝光');
-      if (tr.saturn.house === 10) watchList.push('土星在事業宮：責任重、成果慢，但打下的基礎很穩');
+      if (tr.jupiter.house === 10) doList.push(JUPITER_10[life]);
+      if (tr.saturn.house === 10) watchList.push(SATURN_10[life]);
     }
-    return { year, headline, tone, doList, watchList, points: pts };
+    return { year, shishen, headline, tone, doList, watchList, points: pts };
   });
 
   let dayun = null;

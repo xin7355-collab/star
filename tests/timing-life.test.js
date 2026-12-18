@@ -243,6 +243,49 @@ test('偏財：孩子不看（偏財卡不放），長輩換掉副業、本業�
   assert.equal(windfallFor(keep, 'old'), keep);
 });
 
+test('偏財依據：長輩換掉副業、本業、正職、合夥的講法，十神、分數、等級不變（第十四輪）', () => {
+  // 改以前：64 歲的媽媽寫「意外之財、投資與副業的機會變多」，81 歲的阿嬤寫「先顧好本業」「合作的帳要算清楚」，
+  // 兩人都寫「主要還是靠正職與累積」（windfall.js 的十神與本命依據是上班族的講法；建議那一句第十二輪換過，依據沒換）
+  const ADULT = /副業|本業|正職|合夥|合作的帳|帶來收入|正規收入|靠專業/;
+  let swapped = 0;
+  for (const who of ['媽媽', '阿嬤']) {
+    for (const today of days(120)) {
+      const raw = windfallDay(today, { bazi: baziOf(who, today), signIndex: PEOPLE[who].sign, birth: PEOPLE[who].date });
+      const out = windfallFor(raw, 'old');
+      assert.equal(out.score, raw.score);
+      assert.equal(out.level, raw.level);
+      assert.equal(out.parts.length, raw.parts.length);
+      out.parts.forEach((p, i) => {
+        const r = raw.parts[i];
+        assert.equal(p.system, r.system);
+        assert.equal(p.delta, r.delta);
+        if (!p.system.startsWith('八字')) assert.equal(p, r);
+        // 八字那一行：日干和十神（第一個逗號前）、月干那一段（最後一個分號後）照原句，只換中間的講法
+        if (p.system === '八字') {
+          assert.equal(p.text.split('，')[0], r.text.split('，')[0]);
+          assert.equal(p.text.split('；').at(-1), r.text.split('；').at(-1));
+        }
+        assert.doesNotMatch(p.text, ADULT, `${who} ${today.m}/${today.d}：${p.text}`);
+        if (p.text !== r.text) swapped += 1;
+      });
+      assert.deepEqual(windfallFor(out, 'old'), out, '換過的再換一次不會變');
+    }
+  }
+  assert.ok(swapped > 240, `換掉的句子太少（${swapped}）`);
+  // 本命的三種講法（虛構的人，都是 08:00 出生的女生）：1950/5/1 偏財星多、1950/1/1 有但不多、1950/8/1 沒有
+  const NATAL = [
+    [{ y: 1950, m: 5, d: 1 }, '天生和意外之財比較有緣。'],
+    [{ y: 1950, m: 1, d: 1 }, '主要還是靠積蓄與穩定的收入。'],
+    [{ y: 1950, m: 8, d: 1 }, '你的錢比較適合穩穩守住、慢慢累積，投機的勝率不高。'],
+  ];
+  for (const [date, want] of NATAL) {
+    const b = buildBazi({ date, time: { h: 8, mi: 0 }, tz: TZ, place: { lat: 25.04, lon: 121.5 } }, { gender: '女', today: START });
+    const nat = windfallFor(windfallDay(START, { bazi: b }), 'old').parts.find((p) => p.system === '八字本命');
+    assert.ok(nat.text.endsWith(want), nat.text);
+    assert.doesNotMatch(nat.text, ADULT);
+  }
+});
+
 test('換過的字再換一次不會變：老師卡、老師說今天拿換過的吉時和提醒，結果和以前一樣', () => {
   for (const who of ['小寶', '阿嬤']) {
     const life = lifeAt(PEOPLE[who].date.y, START.y);

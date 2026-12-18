@@ -18,7 +18,7 @@
 
 import { h, fill, scoreBar } from '../ui/dom.js';
 import { cardHead } from '../ui/icons.js';
-import { partsList } from '../ui/widgets.js';
+import { partsList } from '../ui/parts.js';
 import { masterCard } from '../ui/master.js';
 import { yearAge, spanAge, ageToday, ADULT, QUIZ_AGE } from '../core/age.js';
 import { loadProfile } from './profile.js';

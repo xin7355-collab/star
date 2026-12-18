@@ -36,6 +36,21 @@ export const WINDFALL_OLD = new Map([
   ['偏財旺', '機會比較多的一天，有小收穫就收下；錢的事照樣量力而為，不碰不熟的投資。'],
   ['平穩', '偏財普通，錢放在穩的地方就好。'],
 ]);
+// 偏財的依據（windfall.js 的 SHISHEN_LINE、WEAK_LINE、natalWealth）也是上班族的講法：第十四輪起長輩一起換，
+// 十神、分數、等級不變。以前看 64 歲的媽媽（虛構）寫「意外之財、投資與副業的機會變多」，81 歲的阿嬤寫「先顧好本業」
+// 「合作的帳要算清楚」，兩人都寫「主要還是靠正職與累積」。偏財那一句和流月的長輩版（SHISHEN_LIFE.old）同一個講法
+const WINDFALL_PARTS_OLD = [
+  ['意外之財、投資與副業的機會變多', '意外之財的機會變多，來得快也去得快；不熟的投資、借貸不碰'],
+  ['正規收入與穩健理財有利', '固定收入與穩健理財有利'],
+  ['先顧好本業，別一次扛太多', '先顧好身體和日常開銷，別一次扛太多'],
+  ['靠才華、人緣與口碑帶來收入', '才華、人緣與口碑帶來好處'],
+  ['容易衝動花錢、借錢或合夥出問題', '容易衝動花錢，留意被借錢、被推銷'],
+  ['借錢、合夥仍要小心', '借錢、作保仍要小心'],
+  ['合作的帳要算清楚', '借錢、分攤的帳要算清楚'],
+  ['天生和意外之財、投資、副業比較有緣', '天生和意外之財比較有緣'],
+  ['主要還是靠正職與累積', '主要還是靠積蓄與穩定的收入'],
+  ['你的錢比較適合靠專業與穩定累積', '你的錢比較適合穩穩守住、慢慢累積'],
+];
 // 近期的日子：換掉簽約、合約、醫美、閃婚、結束一份工作這類講法；沒列的（日食、火星逆行、生日…）照原句
 export const SOON_LIFE = {
   young: new Map([
@@ -198,11 +213,17 @@ export function itemsFor(items, birthYear) {
   return items.map((x) => itemFor(x, lifeAt(birthYear, x.date.y)));
 }
 
-/** 偏財：孩子不看（回 null，畫面不放偏財卡）；長輩換掉副業、本業的講法；其他原樣 */
+/** 偏財：孩子不看（回 null，畫面不放偏財卡）；長輩的建議和依據換掉副業、本業、正職的講法；其他原樣（沒換到就回同一個物件） */
 export function windfallFor(windfall, life) {
   if (!windfall || life === 'young') return null;
-  const advice = life === 'old' && WINDFALL_OLD.get(windfall.level);
-  return advice ? { ...windfall, advice } : windfall;
+  if (life !== 'old') return windfall;
+  const advice = WINDFALL_OLD.get(windfall.level) || windfall.advice;
+  const parts = windfall.parts.map((p) => {
+    const text = swap(p.text, WINDFALL_PARTS_OLD);
+    return text === p.text ? p : { ...p, text };
+  });
+  const same = advice === windfall.advice && parts.every((p, i) => p === windfall.parts[i]);
+  return same ? windfall : { ...windfall, advice, parts };
 }
 
 /** 今日分數依據（dailyIndex 的 parts）八字那一行照年紀換：十神白話、沖生肖、沖日支、刑害的做法 */

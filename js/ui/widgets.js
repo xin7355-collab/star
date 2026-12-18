@@ -1,4 +1,4 @@
-// 幾個分頁共用的畫面元件：吉時條、樂透彩球、近期提醒時間軸、各系統依據清單、擇日熱度格。
+// 幾個分頁共用的畫面元件：吉時條、樂透彩球、近期提醒時間軸、擇日熱度格（各系統依據清單在 parts.js）。
 
 import { h, fill } from './dom.js';
 import { order } from './motion.js';
@@ -63,17 +63,6 @@ export function timelineList(items, { withBasis = false } = {}) {
     h('div', { class: 'tl-title', text: x.title }),
     h('div', { text: x.text }),
     withBasis ? h('div', { class: 'tl-basis', text: `依據：${x.basis}` }) : null,
-  )));
-}
-
-/** 各系統依據（{system, delta?, text, note?}），系統名稱用色塊標出；note 是不影響分數的補充，排在下一行、顏色淡一點 */
-export function partsList(parts) {
-  return h('ul', { class: 'reasons' }, parts.map((p) => h(
-    'li',
-    { class: p.delta === null || p.delta === undefined ? 'tone-info' : p.delta >= 0 ? 'tone-good' : 'tone-bad' },
-    h('span', { class: `sys sys-${p.system.replace('本命', '')}`, text: p.system }),
-    h('span', { text: `${p.text}${p.delta ? `（${p.delta > 0 ? '+' : ''}${p.delta}）` : ''}` }),
-    p.note ? h('div', { class: 'hint', text: p.note }) : null,
   )));
 }
 

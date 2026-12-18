@@ -23,7 +23,7 @@ function storyOf(cast, topicId, { g = '男', extra = null, ly: lyOver = null } =
   const v = coins ? liuyaoVerdict(ly) : cast.verdict;
   const timing = coins ? null : timingOf(cast, WHEN);
   const R = interpret(cast.lines, coins ? cast.movingLines : [cast.moving]);
-  const verdict = overall(v, extra ? extra.yearTone : 'mid');
+  const verdict = overall(v, extra ? extra.yearTone : 'mid', extra ? extra.who : undefined);
   return jiehuoStory({ topic, cast, v, verdict, ly, timing, params: { when: WHEN }, extra }, R);
 }
 const by = (s) => Object.fromEntries(s.paras.map((p) => [p.k, p]));
@@ -122,6 +122,40 @@ test('有填生日：加上命盤怎麼看這件事、今年是什麼樣的一�
   // 「今年重點」那一區的摘要是怎麼看的說明（「把下面幾個系統的提醒合起來看…」），不放進老師的話
   const yearArea = by(storyOf(castByTime(WHEN), 'decide', { extra: { ...extra, area: { id: 'year', summary: '把下面幾個系統的提醒合起來看。' } } }));
   assert.match(yearArea.你的命盤.text, /^今年是「升遷、責任與名聲的一年」/);
+});
+
+test('看別人（頁首選媽媽）：命盤、今年、好日子、開運都是媽媽的，寫名字不寫「你」；你問的事照寫「你」（第十四輪）', () => {
+  // 2026-12-18 重現（虛構的媽媽 1962/11/20，64 歲）：頁首選媽媽起卦，老師解卦寫「你的命盤…」「對你有幫助的五行是「土」」
+  // 「今年的運勢也幫你」，其實都是媽媽的命盤；占卜分頁不換「你」（那裡的「你」是拿手機問事的人），所以要自己寫名字
+  const extra = {
+    who: '媽媽',
+    yearTone: 'good',
+    area: { id: 'social', summary: '貴人常出現在你願意主動交流、分享專業的場合。' },
+    thisYear: { headline: '人緣好、活動和機會多的一年', tone: 'good', doList: ['朋友、聚會、活動多，人脈活絡'], watchList: ['別把運氣當實力，留意詐騙和推銷'] },
+    days: [{ date: { y: 2026, m: 12, d: 16 } }],
+    ys: { primary: '土' },
+    items: ELEMENT_ITEMS.土,
+  };
+  const s = storyOf(castByTime(WHEN), 'work', { extra });
+  const p = by(s);
+  assert.equal(s.lead, '卦象吉、媽媽今年的運勢也幫忙：放心往前，把握接下來幾週。');
+  assert.deepEqual(s.paras.slice(-3).map((x) => x.k), ['哪幾天', '媽媽的命盤', '開運']);
+  assert.match(p.哪幾天.text, /；照媽媽的命盤，最適合處理這件事的是12\/16（三）。$/);
+  assert.equal(p.媽媽的命盤.text, '貴人常出現在媽媽願意主動交流、分享專業的場合。今年是「人緣好、活動和機會多的一年」：朋友、聚會、活動多，人脈活絡；別把運氣當實力，留意詐騙和推銷。');
+  assert.equal(p.開運.text, `對媽媽有幫助的五行是「土」：這段時間多用${ELEMENT_ITEMS.土.colors}，往${ELEMENT_ITEMS.土.direction}方走走；桌上可以放${ELEMENT_ITEMS.土.desk.split('、')[0]}。`);
+  // 問事的人還是拿手機的人
+  assert.match(p.現在.text, /^你問的事正處在「/);
+  for (const x of [s.lead, ...s.paras.filter((q) => ['哪幾天', '媽媽的命盤', '開運'].includes(q.k)).map((q) => q.text)]) {
+    assert.doesNotMatch(x.replace(/照你看到聽到/, ''), /你/, x);
+  }
+  // 其他兩種總結也寫出是誰的運勢（以前寫「好在今年的運勢撐得住」，看不出是誰的）
+  const lead = (tone, yearTone) => overall({ tone, level: tone === 'care' ? '凶' : tone === 'good' ? '吉' : '平' }, yearTone, '媽媽').text;
+  assert.match(lead('care', 'good'), /^卦象凶，好在媽媽今年的運勢撐得住：/);
+  assert.match(lead('good', 'hard'), /^卦象吉，但媽媽今年整體運勢偏弱：/);
+  // 看自己一字不變
+  assert.equal(overall({ tone: 'good', level: '吉' }, 'good').text, '卦象吉、今年的運勢也幫你：放心往前，把握接下來幾週。');
+  assert.equal(overall({ tone: 'good', level: '吉' }, 'good', '你').text, '卦象吉、今年的運勢也幫你：放心往前，把握接下來幾週。');
+  assert.match(overall({ tone: 'care', level: '凶' }, 'good').text, /^卦象凶，好在今年的運勢撐得住：/);
 });
 
 test('先做這幾件事：困擾類型的做法全部列出，求助專線（113、1925、法律扶助、1966）不會被截掉', () => {

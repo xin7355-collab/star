@@ -20,6 +20,13 @@ function openAround(el) {
   for (let n = el; n; n = n.parentElement) if (n.tagName === 'DETAILS' && !n.open) n.open = true;
 }
 
+// 摺疊上的 data-holds 列著打開後會有哪些 id：收著的就打開（打開才開始做卡）
+function holderOf(id) {
+  for (const d of document.querySelectorAll('details[data-holds]')) {
+    if (!d.open && d.dataset.holds.split(' ').includes(id)) d.open = true;
+  }
+}
+
 // 讀螢幕軟體也跟著到那一段：焦點移到標題（和「跳到」一樣；標題本來不能聚焦，臨時給 tabindex）。
 // 目標本身就是 summary（例如「備份與隱私」）時給它自己
 function focusHead(el) {
@@ -60,6 +67,8 @@ export function scrollToSection(id, { wait = 6000, settle = 400, max = 3000, onM
       if (done) return;
       const el = document.getElementById(id);
       if (el) openAround(el);
+      // 打開才做卡的摺疊（ui/fold.js 的 lazyFold，例如今日的吉時表）：卡還沒做出來，先打開它，下一格就等得到
+      else holderOf(id);
       if (el && el.getClientRects().length) {
         if (!found) found = now;
         const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;

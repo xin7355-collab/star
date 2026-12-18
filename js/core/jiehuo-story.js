@@ -9,6 +9,12 @@
 // 算式、體用、六親、應期的推法留在「看起卦和排盤的過程」（ui/fold.js），這裡看得到的字不用術語（scripts/copy-rules.mjs 的 JARGON）。
 //
 // 只改講法、不改判斷：吉凶、走勢、日子全部照 iching.js、liuyao.js、iching-interpret.js 算好的結果。
+//
+// 命盤那幾段（哪幾天的好日子、命盤、開運）是頁首選的人的命盤（extra.who）：看別人時寫名字。
+// 占卜分頁不把「你」換成名字（.claude/rules/who-voice.md）——這裡的「你問的事」「提醒你」是拿手機問事的人，照寫「你」。
+// 2026-12-18 重現：頁首選媽媽（虛構）起卦，寫「你的命盤…」「對你有幫助的五行是「土」」，其實都是媽媽的。
+
+import { youTo } from './you-name.js';
 
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
 const TONE = { good: 'good', mid: 'info', care: 'bad' };
@@ -95,26 +101,30 @@ function daysPara({ cast, ly, timing, extra }, today) {
   else if (ly.timing.some((t) => t.kind === 'key')) parts.push('還看不出哪天會有消息，要看更長的時間');
   if (good.length) parts.push(`${names(good)}是轉機，想推進可以選這幾天`);
   if (bad.length) parts.push(`${names(bad)}先別做重大決定`);
-  if (best.length) parts.push(`照你的命盤，最適合處理這件事的是${names(best)}`);
+  if (best.length) parts.push(`照${whoOf(extra)}的命盤，最適合處理這件事的是${names(best)}`);
   const text = parts.length ? `接下來 30 天：${parts.join('；')}。` : '接下來 30 天看不出特別的日子，照這一卦的走勢一步步來。';
   return { k: '哪幾天', tone: 'info', text };
 }
 
+/** 命盤是誰的：頁首選的人（解惑畫面傳 extra.who；沒傳是自己） */
+const whoOf = (extra) => (extra && extra.who) || '你';
+
 /** 你的命盤（有填生日才有）：這個困擾的領域命盤怎麼說、今年是什麼樣的一年；「今年重點」那一區的摘要是說明文字，不放 */
 function chartPara(extra) {
   if (!extra) return null;
+  const who = whoOf(extra);
   const bits = [];
-  if (extra.area && extra.area.summary && extra.area.id !== 'year') bits.push(end(extra.area.summary));
+  if (extra.area && extra.area.summary && extra.area.id !== 'year') bits.push(end(youTo(extra.area.summary, who)));
   const y = extra.thisYear;
-  if (y && y.headline) bits.push(`今年是「${y.headline}」${y.doList && y.doList[0] ? `：${y.doList[0]}` : ''}${y.watchList && y.watchList[0] ? `；${y.watchList[0]}` : ''}。`);
-  return bits.length ? { k: '你的命盤', tone: (y && YEAR_TONE[y.tone]) || 'info', text: bits.join('') } : null;
+  if (y && y.headline) bits.push(youTo(`今年是「${y.headline}」${y.doList && y.doList[0] ? `：${y.doList[0]}` : ''}${y.watchList && y.watchList[0] ? `；${y.watchList[0]}` : ''}。`, who));
+  return bits.length ? { k: `${who}的命盤`, tone: (y && YEAR_TONE[y.tone]) || 'info', text: bits.join('') } : null;
 }
 
 /** 開運：對這個人有幫助的五行（不講「喜用」兩個字）和做得到的小事 */
 function luckyPara(extra) {
   if (!extra || !extra.ys || !extra.items) return null;
   const it = extra.items;
-  return { k: '開運', tone: 'good', text: `對你有幫助的五行是「${extra.ys.primary}」：這段時間多用${it.colors}，往${it.direction}方走走；桌上可以放${String(it.desk).split('、')[0]}。` };
+  return { k: '開運', tone: 'good', text: `對${whoOf(extra)}有幫助的五行是「${extra.ys.primary}」：這段時間多用${it.colors}，往${it.direction}方走走；桌上可以放${String(it.desk).split('、')[0]}。` };
 }
 
 /**
