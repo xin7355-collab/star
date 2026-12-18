@@ -530,7 +530,9 @@ export const ROLE_NEED = {
 /**
  * 「怎麼補」的走法（how）和兩件做得到的事（act）照年紀換：看六歲的孩子不寫「接案、副業、每月固定投資」
  * 「進制度清楚的組織」，看八十一歲的阿嬤不寫「進修、考證照」「加入同業公會」（2026-12-17 用虛構的小寶、阿嬤重現）。
- * 需要的是什麼（what，斷語用）不分年紀：講的是命盤缺什麼，不是叫人去做什麼。
+ * 需要的是什麼（what，斷語用）講的是命盤缺什麼，喜用哪個五行、是哪一種十神都照算；只有兩處講到那個年紀沒有的東西才換
+ * （12/17 第九輪）：八十一歲的阿嬤「最需要「金」——貴人、學習和長輩的支持」（她已經沒有長輩），
+ * 六歲的小寶「最需要「水」——資源、金錢和實際成果」（金錢不是六歲孩子要的）。
  * young＝未滿 18 歲、old＝六十歲以上（age.js 的 lifeAt）；上班年紀照 ROLE_NEED
  */
 const ROLE_NEED_LIFE = {
@@ -538,11 +540,11 @@ const ROLE_NEED_LIFE = {
     印: { how: '多學、多問，爸媽和老師是靠山', act: ['遇到不會的先問爸媽、老師，不要自己悶著。', '把書讀好、把一項才藝學紮實：學到的本事是你的護身符。'] },
     比劫: { how: '和朋友一起做，不一個人硬撐', act: ['多交朋友，參加社團、球隊，和同學一起完成一件事。', '多運動、練體力：身體是你的本錢。'] },
     食傷: { how: '把本事亮出來，靠作品說話', act: ['找一個展現才華的出口：畫畫、寫作、音樂、做手工都好。', '在學校多舉手發言、上台表演，讓人看見你的能力。'] },
-    財: { how: '學了就用、做出成果', act: ['學了就做出東西：作品、比賽、幫家裡做事都是成果。', '從小學管零用錢：記帳，先存一半再花。'] },
+    財: { what: '資源和看得到的成果', how: '學了就用、做出成果', act: ['學了就做出東西：作品、比賽、幫家裡做事都是成果。', '從小學管零用錢：記帳，先存一半再花。'] },
     官殺: { how: '給自己明確的目標和規矩，反而發揮得最好', act: ['替自己訂讀書計畫和期限，寫下來、請家人幫忙盯。', '在學校爭取當幹部、負責一件事，練習扛責任。'] },
   },
   old: {
-    印: { how: '多請教、多學新東西，日子越過越順', act: ['遇到不懂的事先問家人或信得過的人，不要自己硬撐。', '學一樣新東西：書法、樂器、用手機都好，腦筋越用越靈活。'] },
+    印: { what: '貴人、學習和家人的照顧', how: '多請教、多學新東西，日子越過越順', act: ['遇到不懂的事先問家人或信得過的人，不要自己硬撐。', '學一樣新東西：書法、樂器、用手機都好，腦筋越用越靈活。'] },
     比劫: { how: '多和朋友走動，不一個人悶著', act: ['多參加社區活動、老朋友的聚會，有伴一起做事。', '多運動、練體力：身體是你的本錢。'] },
     食傷: { how: '把拿手的分享出去，日子就有滋味', act: ['把拿手的手藝、經驗教給晚輩，或寫下來、錄下來。', '參加社團、當志工，多說出自己的想法。'] },
     財: { how: '把手邊的資源顧好、務實過日子', act: ['手邊的錢管好：大額支出先和家人商量，不借出、不作保。', '把累積的經驗用出來：幫忙家裡、當志工都是成果。'] },
@@ -841,6 +843,37 @@ const REMEDY_LIFE = {
 };
 
 /**
+ * 八字老師卡「格局」那一點照年紀講（12/17 第九輪，用虛構的人重現）：六歲的小寶看到「主軸是靠自己、白手起家，但有缺口／
+ * 先把一兩個強項做深」，八十一歲的阿嬤看到「往「名分、規矩與責任」的方向發展，最順手」。格局、成不成、主軸照算：
+ * 孩子講天生看得到的樣子（young），做法是從小養起來、長大往主軸走；長輩講晚年照這個長處過日子的樣子（old）。
+ * 用 geju().kind 查（沒有 kind 的舊資料照上班年紀講）；格局卡的說明在 geju.js 的 GEJU_LIFE
+ */
+export const GEJU_SAY_LIFE = {
+  young: {
+    zhengguan: '守規矩、有責任感', qisha: '有魄力、敢扛事', zhengcai: '踏實、做事有計畫', piancai: '大方、人緣好、反應快',
+    zhengyin: '愛學習、懂事、讓人放心', pianyin: '有自己的想法、愛鑽研', shishen: '有才華、個性溫和', shangguan: '聰明、點子多、敢表達',
+    jianlu: '有主見、自己的事自己來', yuejie: '好勝、不服輸', yangren: '個性剛強、有衝勁',
+  },
+  old: {
+    zhengguan: '守信用、按部就班，家人晚輩信得過', qisha: '遇事拿得定主意，家裡有事撐得住場面', zhengcai: '踏實持家、把積蓄顧好，越穩越有',
+    piancai: '大方、人緣好，朋友多、走動多', zhengyin: '多看書、多學新東西，做事有原則', pianyin: '鑽研一樣有興趣的事，越鑽越有味道',
+    shishen: '不急不躁、懂得享受，把拿手的手藝顧好', shangguan: '腦筋靈活、愛分享，把想法教給晚輩', jianlu: '自己的事自己來，身體顧好就是本錢',
+    yuejie: '和朋友、手足互相支援，不和人硬比', yangren: '做事果決，脾氣穩住就不吃虧',
+  },
+};
+// 格局有缺口時怎麼補：孩子不講「守成」，長輩不講「發揮期、提早準備」
+const GAP_SO = {
+  work: '先把一兩個強項做深，再用後天的環境補缺口。',
+  young: '先把一兩樣拿手的學紮實，缺的靠環境和家人的引導慢慢補。',
+  old: '把拿手的事顧好，缺的部分靠家人和環境補。',
+};
+const GAP_STEPS = {
+  work: ['大運走到喜用的十年是發揮期，提早準備；走到忌神的十年以守成、學習為主。', '專心經營一兩個強項，比到處補洞有效。'],
+  young: ['大運走到喜用的十年是發揮期，多學多試；走到忌神的十年把身體和讀書的底子顧好。', '專心培養一兩個強項，比樣樣都補有效。'],
+  old: ['大運走到喜用的十年多走動、做想做的事；走到忌神的十年放慢腳步、顧好身體。', '興趣專心一兩樣，比到處補洞有效。'],
+};
+
+/**
  * @param {{name?:string, ys:object, gejuStatus?:string|null, dayun?:{ganzhi:string, tone:object|null}|null,
  *   dm?:{gan:string, wx:string}|null, image?:string, dom?:{group:string}|null, geju?:object|null,
  *   nextYun?:{ganzhi:string, startYear:number, tone:object|null}|null, year?:number|null, birthYear?:number|null}} o
@@ -906,17 +939,23 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
   let gapPoint = null;
   if (status) {
     const core = geju && geju.info ? geju.info.core : '';
+    // 孩子講天生看得到的樣子（kid）、長輩講晚年照這個長處過的樣子（elder）：查不到（沒有 kind）就照上班年紀講
+    const say = core && geju.kind ? ((GEJU_SAY_LIFE[life] || {})[geju.kind] || '') : '';
+    const kid = life === 'young' ? say : '';
+    const elder = life === 'old' ? say : '';
     const look = `以月令（出生月份那個字）的十神定格${geju ? `，格局是${geju.name}` : ''}`;
     if (status === '成格') {
-      points.push({ tone: 'good', claim: core ? `主軸是${core}，先天條件好` : '格局成格，先天條件好', because: `${look}，命盤裡沒有破壞它的字（成格）。`, so: core ? `往「${core}」的方向發展，最順手。` : '順著先天的優勢走。' });
+      const so = kid ? `從小把這一面養起來，長大往「${core}」的方向走，最順手。` : elder ? `晚年照這個長處過日子：${elder}。` : core ? `往「${core}」的方向發展，最順手。` : '順著先天的優勢走。';
+      points.push({ tone: 'good', claim: kid ? `天生${kid}，先天條件好` : core ? `主軸是${core}，先天條件好` : '格局成格，先天條件好', because: `${look}，命盤裡沒有破壞它的字（成格）。`, so });
     } else if (status === '破格' || status === '成中帶忌') {
-      gapPoint = { tone: 'bad', claim: core ? `主軸是${core}，但有缺口` : '格局有缺口，要靠後天補', because: `${look}，但命盤裡有破壞它的字（${status}），先天的優勢打了折扣。`, so: '先把一兩個強項做深，再用後天的環境補缺口。' };
+      gapPoint = { tone: 'bad', claim: kid ? `天生${kid}，但有缺口` : core ? `主軸是${core}，但有缺口` : '格局有缺口，要靠後天補', because: `${look}，但命盤裡有破壞它的字（${status}），先天的優勢打了折扣。`, so: GAP_SO[life] || GAP_SO.work };
       points.push(gapPoint);
-      remedies.push({ title: '化解：格局有缺口', steps: [R.gap, '大運走到喜用的十年是發揮期，提早準備；走到忌神的十年以守成、學習為主。', '專心經營一兩個強項，比到處補洞有效。'] });
+      remedies.push({ title: '化解：格局有缺口', steps: [R.gap, ...(GAP_STEPS[life] || GAP_STEPS.work)] });
     } else if (core) {
       // 敗中有救是「有破壞的字、也有化解的字」：以前和平常一起寫成「沒有特別幫它或破壞它的字」，講反了
       const why = status === '敗中有救' ? `${look}；命盤裡有破壞它的字，也有把它化解的字（敗中有救），結果還是成局。` : `${look}；命盤裡沒有特別幫它或破壞它的字（${status}）。`;
-      points.push({ tone: 'info', claim: `一生的主軸：${core}`, because: why, so: `順著「${core}」的方向發展。` });
+      const so = kid ? `從小把這一面養起來，長大順著「${core}」的方向走。` : elder ? `晚年照這個長處過日子：${elder}。` : `順著「${core}」的方向發展。`;
+      points.push({ tone: 'info', claim: kid ? `天生${kid}` : `一生的主軸：${core}`, because: why, so });
     }
   }
   // 5. 現在的大運，五年內換運就一起講（講了哪一年轉運記在 turnYear，叮嚀用得到）

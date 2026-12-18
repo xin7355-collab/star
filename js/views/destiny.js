@@ -429,8 +429,9 @@ export function mountDestiny(root, ctx) {
   }
 
   // ── 八字命盤
-  // 格局：月令定一生主軸（子平法），和喜用神（五行平衡）分開講；印章在滑到眼前時才蓋下去
-  function gejuBlock(g) {
+  // 格局：月令定一生主軸（子平法），和喜用神（五行平衡）分開講；印章在滑到眼前時才蓋下去。
+  // 說明和要小心照被看的人今年的年紀講（gejuInfoOf：孩子不寫上司、合夥，長輩不寫在體制裡往上），取格、成敗、喜忌照算
+  function gejuBlock(g, info) {
     if (!g) return null;
     const name = `${g.name}${g.use ? `（${g.use}）` : ''}`;
     const toneWord = { 喜: '格局喜歡的', 忌: '格局怕的', 平: '影響不大' };
@@ -441,13 +442,13 @@ export function mountDestiny(root, ctx) {
         h('div', { class: 'seal', 'aria-hidden': 'true' }, [...g.name].map((ch) => h('span', { text: ch }))),
         h('div', {}, h('h3', {}, `格局：${name} `, h('span', { class: `badge ${GEJU_BADGE[g.status]}`, text: g.status })), h('p', { class: 'muted small', text: `主軸：${g.info.core}` })),
       )),
-      h('p', { text: g.info.text }),
+      h('p', { text: info.text }),
       h('p', { class: 'muted small', text: `怎麼取的：${g.how}` }),
       g.items.length ? h('ul', { class: 'reasons' }, g.items.map((x) => h('li', { class: GEJU_TONE[x.tone], text: x.text }))) : null,
       h('p', {}, h('b', { text: `${g.status}：` }), g.statusText),
       h('ul', { class: 'plain' },
-        h('li', {}, h('b', { text: '適合：' }), g.info.work),
-        h('li', {}, h('b', { text: '要小心：' }), g.info.caution),
+        h('li', {}, h('b', { text: info.workLabel }), info.work),
+        h('li', {}, h('b', { text: '要小心：' }), info.caution),
         h('li', {}, h('b', { text: '大運流年：' }), `${g.luckBasis}：喜歡遇到${g.likes.join('、')}${g.fears.length ? `，怕遇到${g.fears.join('、')}` : ''}。`),
         g.dayun ? h('li', {}, h('b', { text: `目前大運 ${g.dayun.ganzhi}：` }), `天干${g.dayun.gan.ss}（${toneWord[g.dayun.gan.tone]}），地支本氣${g.dayun.zhi.ss}（${toneWord[g.dayun.zhi.tone]}）。`,
           g.dayun.conflict ? h('div', { class: 'muted small', text: '這步運格局和下面大運列表的喜忌（喜用神）說法相反：格局派看月令的用神、扶抑派看五行平衡，是兩派本來的差異，兩種都列出來參考。' }) : null) : null),
@@ -457,13 +458,15 @@ export function mountDestiny(root, ctx) {
   }
 
   async function drawBazi(p, input, opts) {
-    const [{ buildBazi, WUXING, yongShen, ganzhiTone, shensha }, { dominantShishen }, { DAYMASTER, SHISHEN_GROUPS }, { geju }, { shishenChart }, { tiaohou }] = await Promise.all([import('../core/bazi.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/geju.js'), import('../ui/shishen-chart.js'), import('../core/tiaohou.js')]);
+    const [{ buildBazi, WUXING, yongShen, ganzhiTone, shensha }, { dominantShishen }, { DAYMASTER, SHISHEN_GROUPS }, { geju, gejuInfoOf }, { shishenChart }, { tiaohou }] = await Promise.all([import('../core/bazi.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/geju.js'), import('../ui/shishen-chart.js'), import('../core/tiaohou.js')]);
     const b = buildBazi(input, opts);
     if (!b.ok) return warnCard(b.error, true);
     const dom = dominantShishen(b);
     const ys = yongShen(b);
     const g = geju(b);
     const who = p.self ? '你' : p.name;
+    // 孩子、六十歲以上的「怎麼補」、化解、叮嚀、格局講他們做得到的事（判斷照算）
+    const life = lifeAt(b.birthYear, opts.today.y);
     const curYun = b.yun ? b.yun.list.find((d) => d.current) : null;
     const nextYun = curYun ? b.yun.list[b.yun.list.indexOf(curYun) + 1] : null;
     // 老師怎麼看：讀盤版（日主像什麼、喜用是哪一種十神、十神最多的是幫手還是負擔、格局、換運）
@@ -473,8 +476,7 @@ export function mountDestiny(root, ctx) {
       dm: b.dayMaster, image: DAYMASTER[b.dayMaster.gan].text.split('：')[0].replace(`${b.dayMaster.gan}${b.dayMaster.wx}`, ''),
       dom, geju: g, nextYun: nextYun ? { ganzhi: nextYun.ganzhi, startYear: nextYun.startYear, tone: ganzhiTone(b, nextYun.ganzhi) } : null, year: opts.today.y,
       birthYear: b.birthYear,
-      // 孩子、六十歲以上的「怎麼補」、化解、叮嚀講他們做得到的事（判斷照算）
-      life: lifeAt(b.birthYear, opts.today.y),
+      life,
       // 整串大運給老師叮嚀用：連續順的幾步接成「幾歲到幾歲這幾年走順運」
       yunList: b.yun ? b.yun.list.map((d) => ({ startYear: d.startYear, endYear: d.endYear, tone: ganzhiTone(b, d.ganzhi) })) : null,
     }) : null;
@@ -524,7 +526,7 @@ export function mountDestiny(root, ctx) {
       ys ? h('ul', { class: 'reasons' }, ys.reasons.map((t) => h('li', { class: 'tone-info', text: t }))) : null,
       h('p', { class: 'hint', text: '字面上缺的五行不一定要補；喜用神看的是日主強弱（扶抑法），開運佈置、幸運色、姓名搭配都用這個結果。' }),
       tiaohouBlock(tiaohou(b, ys)));
-    const gejuCard = g ? h('section', { class: 'card', id: 'bazi-geju' }, cardHead(h, 'gem', '格局', '一生的主軸、靠什麼成事'), gejuBlock(g)) : null;
+    const gejuCard = g ? h('section', { class: 'card', id: 'bazi-geju' }, cardHead(h, 'gem', '格局', '一生的主軸、靠什麼成事'), gejuBlock(g, gejuInfoOf(g.kind, life))) : null;
     const ss = shensha(b);
     const shaCard = h('section', { class: 'card', id: 'bazi-shensha' },
       cardHead(h, 'shield', '神煞', ss.length ? `${who}的盤上有：${ss.map((x) => x.name).join('、')}` : '盤上沒有常見的神煞'),

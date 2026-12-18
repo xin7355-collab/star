@@ -197,6 +197,11 @@ const OLD_NO = /接案|副業|績效|理財計畫|固定投資|出差|找工作|
 const KIDS = Array.from({ length: 51 }, (_, i) => [{ y: 2009 + (i % 17), m: 1 + ((i * 5) % 12), d: 1 + ((i * 7) % 28) }, { h: (i * 5) % 24, mi: 0 }, i % 2 ? '女' : '男']);
 const ELDERS = Array.from({ length: 36 }, (_, i) => [{ y: 1930 + i, m: 1 + ((i * 7) % 12), d: 1 + ((i * 11) % 28) }, { h: (i * 7) % 24, mi: 30 }, i % 2 ? '男' : '女']);
 
+// 斷語的判斷是「——」前面（命好不好、日主、強弱、最需要哪個五行）；後面講那個五行代表什麼，
+// 12/17 第九輪起兩處照年紀講（孩子不講金錢、長輩不講長輩的支持），見 master-texts.js 的 ROLE_NEED_LIFE
+const judged = (v) => v.split('——')[0];
+const meant = (v) => v.split('——')[1] || '';
+
 test('八字老師卡看孩子：怎麼補、化解、這十年怎麼走、叮嚀講孩子做得到的事；判斷（斷語、幾點、好壞、補什麼五行）和大人版一樣', () => {
   const roles = new Set();
   for (const [date, time, gender] of KIDS) {
@@ -206,7 +211,8 @@ test('八字老師卡看孩子：怎麼補、化解、這十年怎麼走、叮�
     const { m: w } = card(date, time, gender, 'work');
     for (const t of doTexts(m)) assert.doesNotMatch(t, KID_NO, `${label}：${t}`);
     assert.deepEqual(lintMaster(m, { birthYear: b.birthYear, year: YEAR }), [], label);
-    assert.equal(m.verdict, w.verdict, label);
+    assert.equal(judged(m.verdict), judged(w.verdict), label);
+    assert.doesNotMatch(meant(m.verdict), /金錢/, label);
     assert.equal(m.badge, w.badge, label);
     assert.deepEqual(m.points.map((p) => p.tone), w.points.map((p) => p.tone), label);
     assert.deepEqual(m.remedies.map((r) => r.title), w.remedies.map((r) => r.title), label);
@@ -223,7 +229,8 @@ test('八字老師卡看六十歲以上：不叫長輩進修考證照、出差�
     const { m: w } = card(date, time, gender, 'work');
     for (const t of doTexts(m)) assert.doesNotMatch(t, OLD_NO, `${label}：${t}`);
     assert.deepEqual(lintMaster(m, { birthYear: b.birthYear, year: YEAR }), [], label);
-    assert.equal(m.verdict, w.verdict, label);
+    assert.equal(judged(m.verdict), judged(w.verdict), label);
+    assert.doesNotMatch(meant(m.verdict), /長輩/, label);
     assert.deepEqual(m.points.map((p) => p.tone), w.points.map((p) => p.tone), label);
     assert.deepEqual(m.remedies.map((r) => r.title), w.remedies.map((r) => r.title), label);
   }

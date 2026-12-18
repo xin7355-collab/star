@@ -1808,6 +1808,64 @@ test('看孩子第八輪（12/17）：人生時間軸、接下來 12 個月、�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('看孩子第九輪（12/17）：八字格局照年紀講——6 歲的小寶講天生的樣子、長大往哪走，格局卡不寫祖業、合夥；81 歲的阿嬤講晚年照這個長處過，格局卡不寫上司、體制；斷語不跟孩子講金錢、不跟長輩講長輩的支持；上班年紀照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-17T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-17T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：「我」王小明（偏印格）、孩子小寶（2020/5/5 10:00，6 歲，建祿格、格局有缺口）、阿嬤（1945/2/2 07:00，81 歲，正官格）。
+  // 改以前小寶的老師卡寫「主軸是靠自己、白手起家，但有缺口／先把一兩個強項做深」「最需要「水」——資源、金錢和實際成果」，
+  // 格局卡「祖業與長輩的幫助通常不多」「朋友借錢、合夥分利」；阿嬤「往「名分、規矩與責任」的方向發展，最順手」
+  // 「最需要「金」——貴人、學習和長輩的支持」，格局卡「容易得到上司和制度的信任；適合在體制裡一步步往上」
+  const BAO = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  const GRAN = { id: 'p-99999999999999bb', name: '阿嬤', gender: '女', relation: 'elder', createdAt: at, raw: raw(1945, 2, 2, '07:00') };
+  await seed(page, [ME, BAO, GRAN]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  await who.selectOption(BAO.id);
+  await tool.selectOption('bazi');
+  // 老師卡（textContent 連收起來的完整解讀一起比）：斷語前面有等級徽章，用 toContainText
+  const master = dv.locator('section.card.master').first();
+  await expect(master.locator('.master-verdict')).toContainText('小寶的命要靠後天補：戊土像高山、能量足，最需要「水」——資源和看得到的成果。');
+  await expect(master).toContainText('天生有主見、自己的事自己來，但有缺口');
+  await expect(master).toContainText('先把一兩樣拿手的學紮實，缺的靠環境和家人的引導慢慢補。');
+  await expect(master).toContainText('大運走到喜用的十年是發揮期，多學多試；走到忌神的十年把身體和讀書的底子顧好。');
+  await expect(master).not.toContainText(/白手起家，但有缺口|先把一兩個強項做深，再用後天的環境補缺口|以守成、學習為主|資源、金錢和實際成果/);
+  // 格局卡收在「看推算過程」裡
+  await openFold(page, 'bazi');
+  const gj = dv.locator('#bazi-geju');
+  await expect(gj.locator('.seal')).toHaveText('建祿格');
+  await expect(gj).toContainText('從小自尊心強、有主見，自己的事自己來；能吃苦、肯練習，長大憑本事打天下');
+  await expect(gj.locator('ul.plain > li').first()).toHaveText('將來適合：自己能掌握節奏的工作：專業技術、業務、創業、主管。');
+  await expect(gj.locator('ul.plain > li').nth(1)).toHaveText('要小心：比劫已經很旺，怕再遇到比劫（同學朋友來分、來比），零用錢和東西要分清楚。');
+  await expect(gj).not.toContainText(/祖業與長輩的幫助通常不多|朋友借錢、合夥分利/);
+  // 阿嬤（81 歲）：晚年照這個長處過；格局卡講晚年的樣子
+  await who.selectOption(GRAN.id);
+  await expect(master.locator('.master-verdict')).toContainText('最需要「金」——貴人、學習和家人的照顧。');
+  await expect(master).toContainText('主軸是名分、規矩與責任，先天條件好');
+  await expect(master).toContainText('晚年照這個長處過日子：守信用、按部就班，家人晚輩信得過。');
+  await expect(master).not.toContainText(/往「名分、規矩與責任」的方向發展|貴人、學習和長輩的支持/);
+  await expect(gj.locator('.seal')).toHaveText('正官格');
+  await expect(gj).toContainText('月令是正官：一生的主軸在「名分與責任」。重紀律、守信用，做事按部就班，靠信用累積人望；晚年說話有分量。');
+  await expect(gj.locator('ul.plain > li').first()).toHaveText(/^這一型適合的工作：公職、大企業/);
+  await expect(gj.locator('ul.plain > li').nth(1)).toHaveText('要小心：最怕「傷官見官」：話說太重、和人硬碰硬，會傷了累積一輩子的人望；有不同的意見好好說。');
+  await expect(gj).not.toContainText(/容易得到上司和制度的信任|在體制裡一步步往上|說話衝撞上司/);
+  // 看自己（36 歲）照原本的說法
+  await who.selectOption(ME.id);
+  await expect(master.locator('.master-verdict')).toContainText('最需要「火」——資源、金錢和實際成果。');
+  await expect(master).toContainText('往「專精、偏門學問與獨到見解」的方向發展，最順手。');
+  await expect(gj.locator('.seal')).toHaveText('偏印格');
+  await expect(gj).toContainText('思考和一般人不同，適合鑽研冷門或高門檻的技術');
+  await expect(gj.locator('ul.plain > li').first()).toHaveText(/^適合：研究、技術專家/);
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒填時間時晚上 11 點會換一類有註明；適量就好不貼在人身上；不存名單、不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
   const requests = [];
