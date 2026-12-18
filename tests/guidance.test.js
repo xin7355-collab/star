@@ -364,7 +364,9 @@ test('解惑的「今年」太歲句和伏吟、天剋地沖、沖大運也照�
   // 長輩：做法是和家人商量；柱位講兄弟朋友與手上的事
   const mom31 = yearsAt(...MOM, { y: 2031, m: 6, d: 1 })[0].watchList;
   assert.ok(mom31.includes('破太歲：重大決定和家人商量'), mom31.join('｜'));
-  assert.ok(mom31.includes('伏吟：兄弟朋友與手上的事方面的事容易重複、反覆，宜靜不宜動'), mom31.join('｜'));
+  // 第十八輪：長輩的月柱是「手上的事」，伏吟那一句不再接「方面的事」（以前寫成「手上的事方面的事」）
+  assert.ok(mom31.includes('伏吟：兄弟朋友與手上的事容易重複、反覆，宜靜不宜動'), mom31.join('｜'));
+  assert.ok(!mom31.some((t) => /事方面的事/.test(t)), mom31.join('｜'));
   assert.ok(mom31.includes('天剋地沖：子女晚輩與規劃方面變動大，重大決定和家人商量'), mom31.join('｜'));
   assert.ok(yearsAt(...MOM, { y: 2030, m: 6, d: 1 })[0].watchList.includes('沖大運：這十年的運勢在這一年轉折更明顯，重大決定和家人商量'));
   // 每一年照那一年的年紀：小安 2029 年滿 18 歲，那一年的沖太歲照大人講

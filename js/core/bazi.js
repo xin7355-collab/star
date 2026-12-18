@@ -758,7 +758,8 @@ export function liunian(bazi, years, { scope = RELATION_SCOPE, careful = '重大
     // 台灣命理最常提醒的四種：伏吟、天剋地沖（反吟）、歲運並臨、流年沖大運
     const triggers = [];
     for (const p of bazi.pillars.filter(Boolean)) {
-      if (p.gan === gz[0] && p.zhi === zhi) triggers.push({ type: '伏吟', pillar: p.label, text: `流年${gz}和${p.label}一模一樣（伏吟）：${scope[p.label]}方面的事容易重複、反覆，宜靜不宜動。` });
+      // 柱位以「事」結尾（長輩月柱）不再接「方面的事」，免得寫成「手上的事方面的事」
+      if (p.gan === gz[0] && p.zhi === zhi) triggers.push({ type: '伏吟', pillar: p.label, text: `流年${gz}和${p.label}一模一樣（伏吟）：${scope[p.label]}${/事$/.test(scope[p.label]) ? '' : '方面的事'}容易重複、反覆，宜靜不宜動。` });
       else if (has(GAN_CHONG, p.gan, gz[0]) && has(LIU_CHONG, p.zhi, zhi)) triggers.push({ type: '天剋地沖', pillar: p.label, text: `流年${gz}和${p.label}${p.gan}${p.zhi}天剋地沖（反吟）：${scope[p.label]}方面變動大，${careful}。` });
     }
     if (dayun && dayun.ganzhi === gz) triggers.push({ type: '歲運並臨', pillar: '大運', text: `流年和大運都是${gz}（歲運並臨）：這一年大運的影響加倍，好的更好、壞的更明顯。` });

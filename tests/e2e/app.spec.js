@@ -2400,9 +2400,10 @@ test('交叉分析與太陽回歸盤看孩子與長輩（第十七輪，2026/12/
   await expect(label('love')).toHaveText('心情與人緣');
   await expect(row('career')).toContainText('只有占星說學校的事比較順，八字、紫微沒有特別的訊號：參考就好。');
   await expect(row('career')).toContainText('適合參加比賽、競選幹部、上台表現。');
-  // 錢那一列：流日的八字依據用講零用錢的那一句；生命靈數的流日偏財那一票孩子不列
+  // 錢那一列：流日的八字依據用講零用錢的那一句；生命靈數的流日偏財那一票孩子不列。
+  // 干支對小寶是助力，講順的那一面（第十八輪：以前接「活動和想買的東西變多，花零用錢的地方也多」，冒號前後相反）
   await expect(row('money')).toContainText('只有八字說零用錢、花錢這方面比較順，紫微、占星沒有特別的訊號：參考就好。');
-  await expect(row('money')).toContainText('壬申是小寶的「偏財」日，干支對小寶是助力：活動和想買的東西變多，花零用錢的地方也多，先想好再花。');
+  await expect(row('money')).toContainText('壬申是小寶的「偏財」日，干支對小寶是助力：人緣好、活動多，零用錢比較有餘裕；想買的東西還是先想好再花。');
   await expect(row('money')).toContainText('零用錢可以存一部分，養成記帳的習慣。');
   await expect(row('travel')).toContainText('上下學、過馬路多留意，出門有大人陪同。');
   expect(await words()).not.toMatch(KID_ADULT);
@@ -2471,6 +2472,65 @@ test('交叉分析與太陽回歸盤看孩子與長輩（第十七輪，2026/12/
   await expect(pts.filter({ hasText: '金星在第 7 宮' })).toHaveClass(/tone-good/);
   await expect(pts.filter({ hasText: '上升落在本命第 6 宮' })).toContainText('這一年的舞台在本命盤管功課、健康的地方');
   await expect(sr.locator('ul.sr-points')).not.toContainText(/工作|感情|進修|共同財務|深層關係/);
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
+test('第十八輪（2026/12/12）：交叉分析的十神被干支翻過方向時，短句重心放前面、方向放後面；媽媽 2031 年月柱伏吟不再寫「手上的事方面的事」；身強的小寶八字老師卡講自己的事、紫微子女宮講學弟妹和才藝；自己的老師卡照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-12T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-12T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：小寶（2020/5/5 10:00，6 歲，身強）。改以前：自己這一天寫「庚申是你的「偏印」日，干支對你是壓力：學習、研究與轉型。」；
+  // 媽媽 2031 年「兄弟朋友與手上的事方面的事容易重複」；小寶老師卡「大事接得住，重要的決定多聽一個人的意見」；
+  // 小寶的子女宮「比自己小的晚輩」、12/12 流日「晚輩和創作的事比較有感」
+  const BAO = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  await seed(page, [ME, MOM, BAO]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+
+  // 自己這一天的交叉分析：偏印日、干支對你是壓力（以前冒號後面接偏印的重心，讀起來像「壓力：學習……」）
+  await tool.selectOption('cross');
+  await openFold(page, 'cross');
+  await dv.locator('#cross-intro').getByRole('radiogroup', { name: '看多長的一段' }).locator('label', { hasText: '一天' }).click();
+  await expect(dv.locator('#cross-row-study')).toContainText('庚申是你的「偏印」日：學習、研究與轉型這方面，干支對你是壓力。');
+
+  // 媽媽的人生時間軸 2031 年（第 6 年）：月柱伏吟
+  await who.selectOption(MOM.id);
+  await tool.selectOption('liunian');
+  await openFold(page, 'liunian');
+  const mlife = dv.locator('section.card.feature', { hasText: '媽媽的人生時間軸' });
+  const y2031 = mlife.locator('details.ly').nth(5);
+  await expect(y2031.locator(':scope > summary')).toContainText('2031');
+  await expect(y2031).toContainText('流年辛亥和月柱一模一樣（伏吟）：兄弟朋友與手上的事容易重複、反覆，宜靜不宜動。');
+  await expect(mlife).not.toContainText('手上的事方面的事');
+
+  // 小寶（6 歲）：八字老師卡第 1 點講孩子自己的事
+  await who.selectOption(BAO.id);
+  await tool.selectOption('bazi');
+  const master = dv.locator('section.card.master').first();
+  await expect(master).toContainText('講好聽是有主見，講難聽是固執：自己的事肯扛，做決定前多聽家人、老師的意見。');
+  await expect(master).not.toContainText('大事接得住');
+  // 紫微：12 宮地圖的子女宮、今天（12/12）的流日走到子女宮
+  await tool.selectOption('ziwei');
+  await openFold(page, 'ziwei');
+  await dv.locator('summary', { hasText: '12 宮各管什麼（大字地圖）' }).click();
+  await dv.locator('.pal-map').getByRole('button', { name: /^子女：管學弟妹、創作與才藝/ }).click();
+  await expect(dv.locator('.palace-detail')).toContainText('學弟妹這些比自己小的孩子，也看創作與才藝；子女是長大以後的事。');
+  const flow = dv.locator('#ziwei-flow');
+  await flow.getByRole('radiogroup', { name: '看哪一段' }).locator('label', { hasText: '今天' }).click();
+  await expect(flow.locator('.zflow')).toContainText('今天的命宮走到本命子女宮：學弟妹和才藝的事比較有感。');
+  await expect(dv).not.toContainText(/晚輩和創作|比自己小的晚輩/);
+
+  // 自己（36 歲，也是身強）照原本的說法
+  await who.selectOption(ME.id);
+  await tool.selectOption('bazi');
+  await expect(master).toContainText('講好聽是有主見，講難聽是固執：大事接得住，重要的決定多聽一個人的意見。');
   const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
   expect(foreign, '不可連到其他網站').toEqual([]);
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);

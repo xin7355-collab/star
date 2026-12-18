@@ -420,3 +420,22 @@ test('第十七輪：交叉分析零用錢那一列用的十神講錢的句子�
     }
   }
 });
+
+test('伏吟那一句：柱位本來就以「事」結尾（長輩的月柱「兄弟朋友與手上的事」）時不再接「方面的事」；其他柱位、年紀照舊（第十八輪）', () => {
+  // 2026-12-18 第十八輪重現（虛構）：媽媽（1962/11/20 09:00 女）2031 年辛亥和月柱一樣，69 歲那年寫
+  // 「兄弟朋友與手上的事方面的事容易重複」；人生時間軸、八字流年細節、解惑的「今年」都是這一句
+  const MOM = person({ y: 1962, m: 11, d: 20 }, { h: 9, mi: 0 }, '女', { natal: false });
+  const fu = (p, year, words) => liunian(p.b, [year], words)[0].triggers.find((t) => t.type === '伏吟');
+  assert.equal(fu(MOM, 2031, OLD_LIUNIAN).text, '流年辛亥和月柱一模一樣（伏吟）：兄弟朋友與手上的事容易重複、反覆，宜靜不宜動。');
+  assert.ok(MOM.year(2031).events.some((e) => e.text === '流年辛亥和月柱一模一樣（伏吟）：兄弟朋友與手上的事容易重複、反覆，宜靜不宜動。'));
+  // 大人、孩子的柱位不是「事」結尾：照舊接「方面的事」
+  assert.equal(fu(MOM, 2031).text, '流年辛亥和月柱一模一樣（伏吟）：工作與兄弟同儕方面的事容易重複、反覆，宜靜不宜動。');
+  assert.equal(fu(MOM, 2031, YOUNG_LIUNIAN).text, '流年辛亥和月柱一模一樣（伏吟）：讀書與兄弟、同學方面的事容易重複、反覆，宜靜不宜動。');
+  // 每一套柱位講法、每一柱：伏吟、沖合、天剋地沖都不會出現「事方面的事」
+  for (const words of [undefined, YOUNG_LIUNIAN, OLD_LIUNIAN]) {
+    for (let y = 1963; y <= 2062; y += 1) {
+      const [ln] = liunian(MOM.b, [y], words);
+      for (const t of [...ln.triggers, ...ln.relations].map((x) => x.text)) assert.doesNotMatch(t, /事方面的事/, `${y}：${t}`);
+    }
+  }
+});

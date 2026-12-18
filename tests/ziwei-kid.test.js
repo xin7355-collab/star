@@ -244,3 +244,32 @@ test('紫微流月流日看長輩（第十七輪）：官祿宮講手上的事�
     }
   }
 });
+
+test('子女宮看孩子講學弟妹和才藝，不講「晚輩」：宮管的事、宮位說明、老師卡、流月流日同一套講法；大人、長輩照舊（第十八輪）', () => {
+  // 2026-12-18 第十八輪（虛構的小寶，6 歲）：流日「這一天的命宮走到本命子女宮：晚輩和創作的事比較有感」、
+  // 老師卡「晚輩和創作是這一生最要用心的功課」。「晚輩」是大人講比自己小一輩的人，六歲的孩子講學弟妹
+  assert.equal(palaceDomain('子女', 'young'), '學弟妹、創作與才藝');
+  assert.equal(palaceText('子女', 'young'), '學弟妹這些比自己小的孩子，也看創作與才藝；子女是長大以後的事。');
+  for (const life of [undefined, 'work', 'old']) {
+    assert.equal(palaceDomain('子女', life), PALACE_DOMAIN.子女, String(life));
+    assert.equal(palaceText('子女', life), PALACE_TEXT.子女, String(life));
+  }
+  // 老師卡：生年、今年的化忌都在子女宮
+  const ji = (life) => ziweiMaster({ name: '小寶', natalJi: { star: '太陽', palace: '子女' }, yearJi: { star: '武曲', palace: '子女' }, year: 2026, birthYear: 2020, life }).points.map((p) => p.claim);
+  assert.deepEqual(ji('young'), ['學弟妹和才藝是這一生最要用心的功課', '2026 年（6 歲）學弟妹和才藝要多花心力']);
+  assert.deepEqual(ji('work'), ['子女和晚輩是這一生最要用心的功課', '2026 年（6 歲）子女和晚輩要多花心力']);
+  // 流月流日：命宮走到子女宮
+  const z = chart({ y: 2020, m: 5, d: 5 }, 10, '男');
+  const at = { ...z.flows.days[0], index: z.palaces.find((p) => p.name === '子女').index };
+  assert.equal(flowReading(z, at, { life: 'young' }).focus, '學弟妹和才藝的事比較有感。');
+  assert.equal(flowReading(z, at).focus, '子女、晚輩和桃花的事比較有感。');
+  assert.equal(flowReading(z, at, { life: 'old' }).focus, '子女和晚輩的事比較有感。');
+  // 整個月的流月流日：孩子看得到的字都沒有「晚輩」，而且真的掃到四化落在子女宮
+  let seen = 0;
+  for (const f of [...z.flows.months, ...z.flows.days]) {
+    const k = flowReading(z, f, { life: 'young' });
+    for (const t of [k.focus, ...k.mutagens.map((m) => m.text)]) assert.doesNotMatch(t, /晚輩/, t);
+    seen += k.mutagens.filter((m) => m.palace === '子女').length;
+  }
+  assert.ok(seen > 0, '這個月沒有四化落在子女宮的日子');
+});

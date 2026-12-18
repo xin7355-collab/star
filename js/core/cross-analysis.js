@@ -27,7 +27,7 @@ import { personalDayNumber, DAY_NUMBER_TEXT, DAY_NUMBER_WEALTH } from './windfal
 import { NUMBER_DAY } from './daily.js';
 import { almanac } from './calendar.js';
 import { addDays, isoDate, daysInMonth } from './date.js';
-import { TOPICS, CLASS_LABEL, PARTIAL_NOTE, NONE_DO, FEW_NOTE, LIMITS, DAY_NUMBER_YOUNG, TOPIC_LABEL_LIFE, crossWords, topicLabel } from './cross-texts.js';
+import { TOPICS, CLASS_LABEL, PARTIAL_NOTE, NONE_DO, FEW_NOTE, LIMITS, DAY_NUMBER_YOUNG, TOPIC_LABEL_LIFE, crossWords, topicLabel, shishenFlip } from './cross-texts.js';
 
 export { TOPICS, PERIOD_TYPES, PERIOD_NOTE, CLASS_LABEL, RULES_TEXT } from './cross-texts.js';
 export { srPlaceFor } from './solar-return.js';
@@ -166,7 +166,11 @@ function baziSystem({ type, date, bazi, gender, data, life = 'work' }) {
     // 流月流日用十神的重心（core）一句話；孩子、長輩的重心不講錢（偏財是「人緣、新鮮事」），
     // 放在零用錢、財運那一列看不出為什麼，所以那一列也用講錢的那一句（大人的重心本來就有「投資」「收入」）
     const long = type === 'year' || (topic === 'money' && life !== 'work');
-    signals.push({ topic, dir, rule: `${ss}${unit}`, source: '十神主題（綜合解讀）', text: `${gz}是你的「${ss}」${unit}${why}：${long ? say[topic] : `${plain.core}。`}` });
+    let text = `${gz}是你的「${ss}」${unit}：${long ? say[topic] : `${plain.core}。`}`;
+    // 方向被干支翻過來時（第十八輪）：長句換成跟著方向講的（「干支對你是壓力：長輩或主管提拔……」前後相反）；
+    // 短句把重心放前面、方向放後面（「干支對你是助力：壓力、挑戰與突破」讀起來像自相矛盾）。方向不變
+    if (why) text = long ? `${gz}是你的「${ss}」${unit}${why}：${shishenFlip(pol, ss, life) || say[topic]}` : `${gz}是你的「${ss}」${unit}：${plain.core}這方面${why}。`;
+    signals.push({ topic, dir, rule: `${ss}${unit}`, source: '十神主題（綜合解讀）', text });
   }
   // 配偶星：孩子不列（人生時間軸也不講，spouseNoteOf 是 null），長輩講「和伴侶之間的事」，不講交往、結婚
   const sn = spouseNoteOf(gender, ss, life);

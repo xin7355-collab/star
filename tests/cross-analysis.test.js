@@ -10,10 +10,10 @@ import { personalDayNumber } from '../js/core/windfall.js';
 import { addDays, isoDate } from '../js/core/date.js';
 import { analyzePeriod, compareSystems, buildWarnings, srPlaceFor, TOPICS, PERIOD_TYPES, PERIOD_NOTE, CLASS_LABEL, RULES_TEXT } from '../js/core/cross-analysis.js';
 import { returnMoment } from '../js/core/solar-return.js';
-import { TOPIC_GROUPS, groupTitles, crossWords, topicLabel, DAY_NUMBER_YOUNG } from '../js/core/cross-texts.js';
+import { TOPIC_GROUPS, groupTitles, crossWords, topicLabel, DAY_NUMBER_YOUNG, SHISHEN_FLIP } from '../js/core/cross-texts.js';
 import { wallFields } from '../js/core/tz.js';
 import { GOOD_SAY, BAD_SAY, GOOD_DO, BAD_DO, PARTIAL_NOTE, NONE_DO, FEW_NOTE, LIMITS } from '../js/core/cross-texts.js';
-import { SHISHEN_YEAR as SHISHEN_PLAIN, SHISHEN_YEAR_YOUNG, SHISHEN_YEAR_OLD } from '../js/core/lifeline-texts.js';
+import { SHISHEN_YEAR as SHISHEN_PLAIN, SHISHEN_YEAR_YOUNG, SHISHEN_YEAR_OLD, yearOf } from '../js/core/lifeline-texts.js';
 import { DAY_NUMBER_TEXT } from '../js/core/windfall.js';
 
 const TZ = 'Asia/Taipei';
@@ -377,7 +377,7 @@ test('八字：一年犯太歲時整體也算要小心（綜合解讀的規則�
   const m = sys(run(ME, 'month', at(2026, 12, 6)), 'bazi');
   const career = m.views.find((v) => v.topic === 'career');
   assert.equal(career.direction, 'bad');
-  assert.equal(career.finding, '己亥是你的「正官」月，干支對你是壓力：地位、名聲與責任。');
+  assert.equal(career.finding, '己亥是你的「正官」月：地位、名聲與責任這方面，干支對你是壓力。');
 });
 
 test('紫微：閏月上半月附上《全書》的算法；拿到沒排到這一天的盤就明講，不默默算錯月份', () => {
@@ -419,6 +419,8 @@ test('文字檢查：不出現定論、恐嚇、機率的字眼，也沒有斷�
     const w = crossWords(life);
     texts.push(...groupTitles(life), ...TOPICS.map((t) => topicLabel(t.id, life)), ...[w.goodSay, w.badSay, w.goodDo, w.badDo].flatMap((o) => Object.values(o)));
   }
+  // 十神方向被干支翻過來時換的那幾句（第十八輪）：不一定每個期間都碰得到，整張表都掃
+  texts.push(...Object.values(SHISHEN_FLIP).flatMap((o) => Object.values(o).flatMap((x) => Object.values(x))));
   // 虛構：六歲的孩子、八十一歲的長輩（和檔尾「照年紀換講法」用的是同一組生日）
   const people = [ME, person({ birth: at(1985, 2, 3), time: { h: 23, mi: 30 }, gender: '女' }), person({ time: null, gender: '女', birth: at(2001, 12, 31) }),
     person({ birth: at(2020, 5, 5), time: { h: 10, mi: 0 }, gender: '男' }), person({ birth: at(1945, 2, 2), time: { h: 7, mi: 0 }, gender: '女' })];
@@ -615,7 +617,11 @@ test('照年紀換講法：十神講錢的那一句、配偶星、紅鸞、水�
         const r = run(p, type, addDays(start, i * step));
         for (const e of evOf(r, 'bazi', 'money').filter((x) => x.source === '十神主題（綜合解讀）')) {
           const ss = e.rule.slice(0, 2);
-          assert.ok(e.detail.endsWith(life === 'work' ? `：${table[ss].core}。` : `：${table[ss].money}`), `${life} ${r.label}：${e.detail}`);
+          // 干支把方向翻過來時（第十八輪）：短句重心放前面、方向放後面；講錢的那一句換成跟著方向講的（沒換的照用）
+          const flip = e.detail.match(/干支對你是(壓力|助力)/);
+          const money = (flip && SHISHEN_FLIP[e.dir] && SHISHEN_FLIP[e.dir][ss] && SHISHEN_FLIP[e.dir][ss][life]) || table[ss].money;
+          const want = life !== 'work' ? `：${money}` : flip ? `：${table[ss].core}這方面，${flip[0]}。` : `：${table[ss].core}。`;
+          assert.ok(e.detail.endsWith(want), `${life} ${r.label}：${e.detail}`);
           seen += 1;
         }
       }
@@ -701,4 +707,72 @@ test('照年紀換講法：一年的回歸盤依據和交大運那句也照年�
     const adultOnly = b.map((x) => x.detail).filter((t) => !texts.includes(t));
     assert.ok(adultOnly.length >= want.length, `${tag} 只有 ${adultOnly.length} 句換了講法`);
   }
+});
+
+test('十神被干支喜忌翻過方向時，句子跟著方向講：壓力後面不接好話、助力後面不接壞話；方向、依據、主題不變（大人也一樣，第十八輪）', () => {
+  // 2026-12-18 第十八輪重現（虛構）：王小明 2021 年「辛丑是你的「正印」年，干支對你是壓力：長輩或主管提拔，進修、考試順利，
+  // 適合拿學位或證照。」；阿嬤 2023 年「癸卯是你的「劫財」年，干支對你是助力：開銷變多，容易被借錢……」；
+  // 流日「戊寅是你的「七殺」日，干支對你是助力：壓力、挑戰與突破。」冒號前後方向相反
+  const MOM = person({ birth: at(1962, 11, 20), time: { h: 9, mi: 0 }, gender: '女' }); // 媽媽
+  const SHI = /^(比肩|劫財|食神|傷官|正財|偏財|正官|七殺|正印|偏印)[日月年]$/;
+  const shi = (p, type, d) => {
+    const r = analyzePeriod({ type, date: d, birth: p.birth, gender: p.gender, hasTime: true, timeGuess: false, bazi: p.bazi, ziwei: null, natal: null, tz: TZ });
+    return sys(r, 'bazi').views.flatMap((v) => v.evidence.filter((e) => SHI.test(e.rule)).map((e) => ({ topic: v.topic, rule: e.rule, dir: e.dir, detail: e.detail })));
+  };
+  const one = (p, type, d) => {
+    const list = shi(p, type, d);
+    assert.equal(list.length, 1, JSON.stringify(list));
+    return list[0];
+  };
+  const cases = [
+    // [人, 期間, 日期, 主題, 方向, 句子]
+    [ME, 'year', at(2021, 6, 1), 'study', 'bad', '辛丑是你的「正印」年，干支對你是壓力：進修、考試要多花力氣，能靠長輩、主管提拔的少一點；自己按部就班準備。'],
+    [ME, 'year', at(2029, 6, 1), 'career', 'bad', '己酉是你的「正官」年，干支對你是壓力：責任和要求變多，升遷、名分不一定跟著來；規矩照走，別為了面子勉強自己。'],
+    [TEEN, 'year', at(2030, 6, 1), 'money', 'bad', '庚戌是你的「正財」年，干支對你是壓力：收入要多花力氣才穩得住，開銷也跟著變多；先存再花，大筆支出先做好規劃。'],
+    [TEEN, 'year', at(2036, 6, 1), 'money', 'good', '丙辰是你的「劫財」年，干支對你是助力：朋友、同事幫得上忙，合作比單打獨鬥有利；錢的往來還是講清楚。'],
+    // 孩子
+    [KID, 'year', at(2027, 6, 1), 'study', 'bad', '丁未是你的「正印」年，干支對你是壓力：讀書要多花力氣，不能只靠老師、長輩幫；每天複習一點，自己動手做。'],
+    [KID, 'year', at(2025, 6, 1), 'career', 'bad', '乙巳是你的「正官」年，干支對你是壓力：規矩和要求變多，考試、比賽要多花力氣；按部就班，別為了面子勉強自己。'],
+    [KID, 'year', at(2022, 6, 1), 'money', 'good', '壬寅是你的「偏財」年，干支對你是助力：人緣好、活動多，零用錢比較有餘裕；想買的東西還是先想好再花。'],
+    [TEEN, 'year', at(2026, 6, 1), 'money', 'good', '丙午是你的「劫財」年，干支對你是助力：同學、朋友之間互相幫忙，借東西、零用錢的往來都順；借出去的還是先講清楚。'],
+    // 長輩
+    [GRANNY, 'year', at(2027, 6, 1), 'money', 'bad', '丁未是你的「正財」年，干支對你是壓力：錢守得辛苦一點，開銷和人情往來變多；照計畫花用，大筆支出先和家人商量。'],
+    [GRANNY, 'year', at(2023, 6, 1), 'money', 'good', '癸卯是你的「劫財」年，干支對你是助力：親友之間互相幫忙，人情往來順；大筆的錢還是先和家人商量。'],
+    [GRANNY, 'year', at(2039, 6, 1), 'career', 'bad', '己未是你的「正官」年，干支對你是壓力：家裡、社區要扛的事變多；量力而為，別為了面子勉強自己。'],
+    [MOM, 'year', at(2031, 6, 1), 'study', 'bad', '辛亥是你的「正印」年，干支對你是壓力：能靠別人照顧的少一點；自己能做的自己做，身心先照顧好。'],
+    [MOM, 'year', at(2040, 6, 1), 'study', 'bad', '庚申是你的「偏印」年，干支對你是壓力：容易想太多、心情悶；多出門走走，和家人多聊聊。'],
+    [MOM, 'year', at(2038, 6, 1), 'career', 'good', '戊午是你的「七殺」年，干支對你是助力：要處理的事變多，但扛得住；該出面的事可以出面，量力而為就好。'],
+    // 孩子、長輩的零用錢、財運那一列一天、一個月也用講錢的那一句
+    [GRANNY, 'day', at(2026, 2, 18), 'money', 'good', '癸亥是你的「劫財」日，干支對你是助力：親友之間互相幫忙，人情往來順；大筆的錢還是先和家人商量。'],
+    // 一天、一個月的短句：重心放前面，方向放後面（「助力：壓力、挑戰與突破」看起來像自相矛盾）
+    [ME, 'day', at(2026, 1, 4), 'career', 'good', '戊寅是你的「七殺」日：壓力、挑戰與突破這方面，干支對你是助力。'],
+    [ME, 'month', at(2026, 12, 6), 'career', 'bad', '己亥是你的「正官」月：地位、名聲與責任這方面，干支對你是壓力。'],
+    // 本來就兩面講的照用：偏財「機會多，但來得快去得也快」、七殺「扛得住就是升遷的機會」
+    [ME, 'year', at(2026, 6, 1), 'money', 'good', '丙午是你的「偏財」年，干支對你是助力：偏財、投資、獎金的機會比較多，但來得快去得也快。'],
+    [ME, 'year', at(2038, 6, 1), 'career', 'good', '戊午是你的「七殺」年，干支對你是助力：工作量和責任變重，可能換主管、被派到難的任務；扛得住就是升遷的機會。'],
+    // 方向和十神本來的性質一樣時照舊，不加「干支對你是」
+    [ME, 'year', at(2027, 6, 1), 'money', 'good', '丁未是你的「正財」年：正財穩，適合儲蓄、理財、做買房或長期規劃。'],
+  ];
+  for (const [p, type, d, topic, dir, text] of cases) {
+    const e = one(p, type, d);
+    assert.deepEqual([e.topic, e.dir, e.detail], [topic, dir, text], `${p.birth.y} 年生、${JSON.stringify(d)}`);
+  }
+  // 掃五個虛構的人從出生隔年到 2045 年：壓力後面不接十神本來的好話、助力後面不接本來的壞話，短句不出現「助力：壓力」
+  const job = (ss, life) => { const x = yearOf(ss, life); return { young: x.study, old: x.life }[life] || x.work; };
+  const GOOD_TALK = [yearOf('正財', 'work').money, yearOf('正財', 'old').money, ...['work', 'young', 'old'].flatMap((l) => [job('正官', l), job('正印', l)]), job('偏印', 'old')];
+  const BAD_TALK = [...['work', 'young', 'old'].map((l) => yearOf('劫財', l).money), job('七殺', 'old'), yearOf('偏財', 'young').money];
+  const flipped = new Set();
+  for (const p of [ME, MOM, KID, TEEN, GRANNY]) {
+    for (let y = p.birth.y + 1; y <= 2045; y += 1) {
+      for (const e of shi(p, 'year', at(y, 6, 1))) {
+        const m = e.detail.match(/干支對你是(壓力|助力)：(.*)$/);
+        if (!m) continue;
+        flipped.add(m[2]);
+        assert.equal(m[1], e.dir === 'bad' ? '壓力' : '助力', e.detail);
+        assert.ok(!(m[1] === '壓力' ? GOOD_TALK : BAD_TALK).includes(m[2]), `${p.birth.y} 年生、${y} 年：${e.detail}`);
+      }
+    }
+  }
+  // 換掉的每一句都掃得到（沒掃到就測不到）
+  for (const [, , , , , text] of cases.slice(0, 15)) assert.ok(flipped.has(text.split('：').slice(1).join('：')) || /日，/.test(text), `沒掃到：${text}`);
 });
