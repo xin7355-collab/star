@@ -15,7 +15,9 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const OUT = path.join(ROOT, 'test-results', 'design-qa');
-const PORT = 4174; // 和 E2E 的 4173 分開，兩者同時跑也不會撞
+const PORT = 4174; // 和 E2E 的 4173 分開，連接埠不會撞
+// 但不要和 E2E 同一時間開跑：Playwright 開跑時會清空 test-results，下面剛複製過去的量測程式就被刪掉，
+// 第一張快照載不到它而失敗（2026-12-18 本機踩到；E2E 已經在跑之後再開就沒事，CI 是跑完 E2E 才跑這裡）
 const BASE = `http://127.0.0.1:${PORT}/`;
 const SKILL = path.join(ROOT, '.claude', 'skills', 'design-qa');
 // 量測程式（design-qa 技能附的）複製到輸出資料夾，頁面再用一般的 <script src> 從同網站載入：
@@ -54,6 +56,7 @@ const AI_TEXT = ('今天適合整理思緒、規劃下一步。' + 'https://exam
 /**
  * 焦點被蓋住（FOCUS_OBSCURED）時在頁面裡多量一次：三個量測點各打到誰、外層捲動容器和整頁捲到哪，
  * 再等兩格畫面加 1 秒重量，分得出「一時的時間差」和「一直被蓋住」。只多記資料、不改判定（照樣 BLOCKER）。
+ * 會走到這裡的都是兩格畫面後還被蓋住的；剛按 Tab 那一瞬間、下一格畫面就看得到的，見 settleObscured。
  * 為什麼要有：CI 的快照附件從開發環境下載不到，偶發的紅燈只能靠記錄檔查。2026-12-04 掌紋描線 320 寬
  * 「跳到」第 4 顆被判蓋住一次，本機一般速度、降速 8 倍、四組同時搶 CPU 跑了約 150 次都沒重現，
  * 記錄檔只有一行選擇器，查不出是誰蓋住、捲動停在哪。
@@ -151,6 +154,26 @@ function frames2(page) {
 }
 
 /**
+ * 剛按 Tab 就量到被蓋住時，等兩格畫面再量一次：焦點還在同一個、而且看得到了，回傳 true（不算被蓋住）。
+ * 為什麼：按一次 Tab 加量一次只要約 3ms，畫面約 16ms 才更新一格（本機記錄：一格畫面之間走了 3～5 步），
+ * 量到的常是「焦點移過去了、畫面還沒更新」的那一瞬間。頁面跟著捲動要改的東西（回到頂端按鈕在捲動後的
+ * requestAnimationFrame 裡收起）在畫出下一格之前就做完，那一瞬間不會出現在螢幕上。
+ * 2026-12-18 CI long-career-quiz-320：「跳到」第 5 顆被回到頂端按鈕蓋住，頁面停在 1387（兩屏內，按鈕的規則是一定收著），
+ * 1 秒後重量就看得到。兩格畫面後還蓋著就是使用者真的會看到的（像 0.3 秒的提示框），照樣算被蓋住（BLOCKER）。
+ */
+async function settleObscured(page, probe) {
+  if (!probe.obscured) return false;
+  await frames2(page);
+  const again = await page.evaluate(() => window.designQaFocusProbe());
+  return !!(again && again.id === probe.id && !again.obscured);
+}
+
+/** 最近 6 筆捲動紀錄（印在記錄檔，CI 再發生時看得到焦點移過去之前頁面怎麼捲的；不從外面傳值進頁面，理由同上） */
+function recentScroll(page) {
+  return page.evaluate(() => (window.designQaScroll ? window.designQaScroll.log.slice(-6) : []));
+}
+
+/**
  * 快照要在頂端才拍：檢查和快照放在同一次執行裡，中間插不進別的程式。
  * 被捲走就印出捲動紀錄、捲回頂端等停穩再拍；App 自己的捲動停了就拍得到（例如找功能的 scrollToSection 最多追 3 秒，
  * 它只在使用者滑、點、按鍵時停，程式捲回頂端它會再捲回去）。過了 settleMs 還在捲，就是 App 一直在跟人搶捲動，
@@ -219,6 +242,10 @@ async function selftest(browser) {
     + '<button class="top" hidden>頂</button>';
   // 第 2 顆一按鍵就收起來：快照裡有它，Tab 走不到
   const VANISH = '<button>1</button><button class="gone">2</button><button>3</button>';
+  // 第 2 顆拿到焦點時被遮罩蓋住、下一格畫面就拿掉（像回到頂端按鈕在捲動後的下一格收起）；第 3 顆被蓋住 0.3 秒（使用者看得到）
+  const FLICKER = '<style>body{margin:0}button{display:block;width:120px;height:44px;margin:20px}'
+    + '.cover{position:fixed;left:0;top:0;width:320px;height:400px;background:#000}</style>'
+    + '<button>1</button><button id="flick">2</button><button id="slow">3</button>';
   const injectLocal = () => page.addScriptTag({ path: path.join(SKILL, 'assets', 'collect_snapshot.js') });
   const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   // 和 js/ui/jump-nav.js 的 mountToTop 同一套規則：滑超過兩屏後，往上滑 24px 才出現、往下滑 24px 就收起來
@@ -362,10 +389,44 @@ async function selftest(browser) {
     check(s9.elements.some((e) => e.name === '2' && e.focus && e.focus.how === 'not reached by Tab'), 'Tab 沒走到：測試畫面的第 2 顆要被記成沒走到', s9.elements.map((e) => e.focus));
     check(printed.some((x) => x.includes('Tab 沒走到：自我測試-不見｜') && x.includes('快照前的捲動紀錄') && x.includes('scrollTo(0, 0)')),
       'Tab 沒走到：記錄檔要印出是哪一個和快照前的捲動紀錄', printed);
+    // 9) 剛按 Tab 時被蓋住、下一格畫面就看得到（2026-12-18 CI long-career-quiz-320 回到頂端按鈕還沒收起的那一瞬間）：
+    //    不算被蓋住、記錄檔要印一行；蓋住 0.3 秒的（使用者看得到）照樣算被蓋住。
+    //    遮罩在量完那一下之後的下一格才拿掉（包住量測函式排進去）：第一次量一定量到被蓋住，結果不受機器快慢影響
+    await page.setContent(FLICKER);
+    await page.evaluate(() => {
+      const cover = () => document.body.appendChild(Object.assign(document.createElement('div'), { className: 'cover' }));
+      document.getElementById('flick').addEventListener('focus', () => { window.designQaPendingCover = cover(); });
+      document.getElementById('slow').addEventListener('focus', () => { const c = cover(); setTimeout(() => c.remove(), 300); });
+    });
+    const injectFlicker = async () => {
+      await injectLocal();
+      await page.evaluate(() => {
+        const probe = window.designQaFocusProbe;
+        window.designQaFocusProbe = () => {
+          const r = probe();
+          const c = window.designQaPendingCover;
+          if (c) { window.designQaPendingCover = null; requestAnimationFrame(() => c.remove()); }
+          return r;
+        };
+      });
+    };
+    const printed9 = [];
+    console.log = (...a) => { printed9.push(a.join(' ')); };
+    let s10;
+    try {
+      s10 = await measure(page, '自我測試-一瞬間', injectFlicker);
+    } finally {
+      console.log = print;
+    }
+    const focusOf = (name) => (s10.elements.find((e) => e.name === name) || {}).focus || {};
+    check(focusOf('2').obscured === false && focusOf('2').flicker === true,
+      '還沒畫出來的一瞬間：剛按 Tab 被蓋住、下一格畫面看得到，不該算被蓋住', focusOf('2'));
+    check(printed9.some((x) => x.includes('焦點量到還沒畫出來的一瞬間：自我測試-一瞬間｜')), '還沒畫出來的一瞬間：記錄檔要印一行', printed9);
+    check(focusOf('3').obscured === true && !focusOf('3').flicker, '蓋住 0.3 秒：使用者看得到，要算被蓋住', focusOf('3'));
   } finally {
     await page.close();
   }
-  console.log('design-qa 自我測試通過（被蓋住的細節：一直蓋住、一時的、橫向捲動列；量測代號重複；往上滑才出現的按鈕；快照前又被捲走、一直被捲走；Tab 沒走到的記錄）');
+  console.log('design-qa 自我測試通過（被蓋住的細節：一直蓋住、一時的、橫向捲動列；量測代號重複；往上滑才出現的按鈕；快照前又被捲走、一直被捲走；Tab 沒走到的記錄；剛按 Tab 還沒畫出來的一瞬間）');
 }
 
 /**
@@ -421,9 +482,16 @@ async function measure(page, label, inject, { settleMs = 5000 } = {}) {
     const el = byId.get(probe.id);
     if (!el) continue;
     const changed = el.rest ? PROPS.filter((k) => el.rest[k] !== probe.styles[k]) : [];
-    el.focus = { indicator: probe.outlineOn || probe.shadowOn || changed.length > 0, obscured: probe.obscured, how: 'keyboard', changed };
+    const flicker = await settleObscured(page, probe);
+    const obscured = probe.obscured && !flicker;
+    el.focus = { indicator: probe.outlineOn || probe.shadowOn || changed.length > 0, obscured, how: 'keyboard', changed };
+    if (flicker) {
+      el.focus.flicker = true;
+      console.log(`  焦點量到還沒畫出來的一瞬間：${label}｜${probe.id}（剛按 Tab 時被蓋住，兩格畫面後看得到，不算被蓋住）`
+        + `\n    最近的捲動紀錄：${(await recentScroll(page)).join('｜')}`);
+    }
     // 被蓋住時把細節印出來、也存進快照（每張最多 5 個：真的大量壞掉時不會每個都多等 1 秒）
-    if (probe.obscured && diagnosed < 5) {
+    if (obscured && diagnosed < 5) {
       diagnosed += 1;
       const d = await obscuredDiag(page).catch((err) => ({ error: err.message }));
       el.focus.diag = d;
