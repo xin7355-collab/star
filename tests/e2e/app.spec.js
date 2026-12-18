@@ -2619,6 +2619,57 @@ test('第十九輪（2026/12/18）：紫微工具看 81 歲的阿嬤講長輩的
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第二十輪（2026/12/18）：紫微 12 宮放大說明的雙星組合照年紀和宮位講——小寶、阿嬤不寫適合什麼工作；王小明只在命宮、官祿、財帛寫「適合……」', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：小寶（2020/5/5 10:00，6 歲）、阿嬤（1945/2/2 07:00，81 歲）、自己（王小明，36 歲）。改以前：
+  // 小寶命宮「同陰同宮…適合服務、藝術、照顧人的工作」、官祿（借天機、天梁）「機梁同宮…有軍師與顧問的特質，適合策劃、教育、宗教哲學」；
+  // 阿嬤官祿「同巨同宮…適合需要細心與口才的工作」；王小明夫妻宮「陽巨同宮…適合以口為業（教學、業務、法律、媒體）…這組特質會表現在感情與婚姻上」
+  const GRAN = { id: 'p-99999999999999bb', name: '阿嬤', gender: '女', relation: 'elder', createdAt: at, raw: raw(1945, 2, 2, '07:00') };
+  const BAO = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  await seed(page, [ME, BAO, GRAN]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  // 12 宮地圖在「看推算過程」裡面：打開兩輪，第一輪打開時地圖還沒畫出來
+  const openAll = async () => {
+    for (let i = 0; i < 2; i += 1) {
+      await page.evaluate(() => document.querySelectorAll('#view-destiny details').forEach((d) => { d.open = true; }));
+      await settled(page, 'destiny');
+    }
+  };
+  const map = dv.locator('.pal-map');
+  const pair = dv.locator('.palace-detail p').filter({ hasText: '雙星組合：' });
+
+  await who.selectOption(BAO.id);
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('ziwei');
+  await openAll();
+  await map.getByRole('button', { name: /^命宮：/ }).click();
+  await expect(pair).toHaveText('雙星組合：「同陰同宮」：溫柔體貼、重感情與生活品味，人緣好；依賴心與惰性要靠目標克服。');
+  await map.getByRole('button', { name: /^官祿：管讀書與學業/ }).click();
+  await expect(pair).toHaveText('雙星組合：「機梁同宮」：善謀略、愛講道理，像個小軍師，很會出主意；要避免紙上談兵、管太多閒事。這組特質會表現在讀書與學業上。');
+
+  await who.selectOption(GRAN.id);
+  await openAll();
+  await map.getByRole('button', { name: /^官祿：管手上的工作與活動/ }).click();
+  await expect(pair).toHaveText('雙星組合：「同巨同宮」：外表隨和、內心多慮，敏感容易擔心；擔心要說出來，不要悶在心裡。這組特質會表現在手上的工作與活動上。');
+
+  // 自己（36 歲）：夫妻宮拿掉「適合以口為業」，官祿宮照原本
+  await who.selectOption(ME.id);
+  await openAll();
+  await map.getByRole('button', { name: /^夫妻：管感情與婚姻/ }).click();
+  await expect(pair).toHaveText('雙星組合：「陽巨同宮」：表達力與說服力出色；巨門的是非由太陽照亮，坦白比辯解有效。這組特質會表現在感情與婚姻上。');
+  await map.getByRole('button', { name: /^官祿：管事業與工作/ }).click();
+  await expect(pair).toContainText('「陽巨同宮」：表達力與說服力出色，適合以口為業（教學、業務、法律、媒體）；');
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test.describe('今日推算過程打開才下載（第十四輪）', () => {
   // 擋掉 Service Worker：要攔截、擋掉檔案下載（Service Worker 接手的請求 page.route 攔不到）；
   // 有 Service Worker 時離線也打得開，另一條「離線」測試會測

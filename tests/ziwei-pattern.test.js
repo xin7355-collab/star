@@ -3,7 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildZiwei } from '../js/core/ziwei.js';
-import { PAIR_TEXT, pairText, sanFang, mingPatterns } from '../js/core/ziwei-pattern.js';
+import { PAIR_TEXT, PAIR_TEXT_LIFE, pairText, sanFang, mingPatterns } from '../js/core/ziwei-pattern.js';
+import { lifeAt } from '../js/core/age.js';
+import { voiceProblems } from '../scripts/copy-rules.mjs';
 
 const ZW = buildZiwei({ date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lat: 25.04, lon: 121.5 } }, { gender: '男', at: { y: 2026, m: 11, d: 24 } });
 const palace = (z, name) => z.palaces.find((p) => p.name === name);
@@ -34,6 +36,75 @@ test('雙主星：24 種同宮組合都有文案，真實命盤裡每個雙星�
       }
     }
   }
+});
+
+// 第二十輪（2026-12-18）：12 宮放大說明的雙星組合照年紀和宮位講。
+// 孩子看不寫工作、行業、賺錢、理財、感情誘惑、桃花、白手起家；長輩看不寫工作、行業、賺錢、中年以後才發、桃花
+const KID_BAD = /適合|工作|行業|賺錢|理財|錢財|財運|中年|桃花|誘惑|白手起家|經營|顧問|長者風範|公職|業務|事業|享樂/;
+const OLD_BAD = /適合|工作|行業|賺錢|中年以後才發|年輕時先|桃花|誘惑|事業|公職|業務/;
+const FIT_PALACES = ['命宮', '官祿', '財帛'];
+const nameOf = (t) => t.match(/^「.+?同宮」：/)[0];
+
+test('雙星組合照年紀與宮位講：上班年紀只在命宮、官祿、財帛寫「適合……」；孩子、長輩每一宮都不寫工作、賺錢、桃花；組合名稱不變、口吻檢查照過（第二十輪）', () => {
+  // 「適合……」那句都是「，適合…；」的寫法：16 種有，拿掉後一句都不剩
+  assert.equal(Object.values(PAIR_TEXT).filter((t) => t.includes('適合')).length, 16);
+  assert.equal(pairText([{ name: '紫微' }, { name: '太陽' }], { life: 'young', palace: '官祿' }), null, '不會同宮的兩顆星沒有組合');
+  for (const life of Object.keys(PAIR_TEXT_LIFE)) {
+    for (const key of Object.keys(PAIR_TEXT_LIFE[life])) assert.ok(PAIR_TEXT[key], `${life} ${key} 要是 24 種之一`);
+  }
+  for (const [key, full] of Object.entries(PAIR_TEXT)) {
+    const major = [key.slice(0, 2), key.slice(2)].map((name) => ({ name }));
+    assert.equal(pairText(major), full, `${key}：沒給年紀和宮位照原本（命宮、上班年紀）`);
+    for (const palace of NAMES) {
+      const work = pairText(major, { life: 'work', palace });
+      const young = pairText(major, { life: 'young', palace });
+      const old = pairText(major, { life: 'old', palace });
+      if (FIT_PALACES.includes(palace)) assert.equal(work, full, `${key} ${palace}：上班年紀照原本`);
+      else {
+        assert.doesNotMatch(work, /適合/, `${key} ${palace}：${work}`);
+        if (!full.includes('適合')) assert.equal(work, full, `${key} ${palace}：沒有「適合」的照原本`);
+      }
+      assert.doesNotMatch(young, KID_BAD, `孩子 ${key} ${palace}：${young}`);
+      assert.doesNotMatch(old, OLD_BAD, `長輩 ${key} ${palace}：${old}`);
+      for (const t of [work, young, old]) {
+        assert.equal(nameOf(t), nameOf(full), `${key}：組合名稱不變`);
+        assert.match(t, /。$/, t);
+        assert.doesNotMatch(t, /，；|；；|^「.+?同宮」：；/, `拿掉一句後標點接得上：${t}`);
+        assert.deepEqual(voiceProblems(t), [], t);
+      }
+    }
+  }
+});
+
+test('雙星組合看虛構的人（第二十輪重現）：小寶、小安、阿嬤、媽媽換講法，王小明的命宮、官祿、財帛一字不變、其他宮拿掉「適合……」', () => {
+  const TODAY = { y: 2026, m: 12, d: 18 };
+  const at = (date, h, mi, gender) => {
+    const z = buildZiwei({ date, time: { h, mi }, tz: 'Asia/Taipei', place: null }, { gender, at: TODAY });
+    const life = lifeAt(date.y, TODAY.y);
+    return (name) => {
+      const p = palace(z, name);
+      const opp = z.palaces.find((q) => q.index === (p.index + 6) % 12);
+      return pairText(p.major.length ? p.major : opp.major, { life, palace: name });
+    };
+  };
+  const bao = at({ y: 2020, m: 5, d: 5 }, 10, 0, '男'); // 6 歲
+  assert.equal(bao('命宮'), '「同陰同宮」：溫柔體貼、重感情與生活品味，人緣好；依賴心與惰性要靠目標克服。'); // 以前「適合服務、藝術、照顧人的工作」
+  assert.equal(bao('官祿'), '「機梁同宮」：善謀略、愛講道理，像個小軍師，很會出主意；要避免紙上談兵、管太多閒事。'); // 以前「適合策劃、教育、宗教哲學」
+  assert.match(bao('父母'), /屬於大器晚成；現在先打好基礎、累積實力。$/); // 以前「敢賺錢…中年以後才發」
+  const an = at({ y: 2011, m: 9, d: 9 }, 8, 0, '女'); // 15 歲
+  assert.equal(an('命宮'), '「廉貪同宮」：兩顆人緣星同宮，魅力十足、多才多藝、很會交朋友；玩樂和想要的東西都要有節制。'); // 以前「兩顆桃花星…感情與慾望要有分寸」
+  assert.match(an('夫妻'), /零用錢來得快也去得快/); // 以前「錢財起伏大」
+  const ama = at({ y: 1945, m: 2, d: 2 }, 7, 0, '女'); // 81 歲
+  assert.equal(ama('命宮'), '「陽梁同宮」：正直熱心、有長者風範，重名聲；容易熱心過頭、愛說教。'); // 以前「適合公職、醫療、教育」
+  assert.equal(ama('官祿'), '「同巨同宮」：外表隨和、內心多慮，敏感容易擔心；擔心要說出來，不要悶在心裡。'); // 以前「適合需要細心與口才的工作」
+  const mom = at({ y: 1962, m: 11, d: 20 }, 9, 0, '女'); // 64 歲
+  assert.equal(mom('兄弟'), '「廉貪同宮」：兩顆人緣星同宮，魅力十足、多才多藝、交際廣；享樂和慾望要有分寸。');
+  assert.doesNotMatch(mom('田宅'), /適合/); // 以前「適合需要魄力與技術的工作」
+  const me = at({ y: 1990, m: 8, d: 15 }, 6, 20, '男'); // 36 歲
+  assert.equal(me('命宮'), PAIR_TEXT.天機天梁);
+  assert.equal(me('官祿'), PAIR_TEXT.太陽巨門);
+  assert.equal(me('財帛'), PAIR_TEXT.天同太陰);
+  assert.equal(me('夫妻'), '「陽巨同宮」：表達力與說服力出色；巨門的是非由太陽照亮，坦白比辯解有效。'); // 以前「適合以口為業」接「表現在感情與婚姻上」
 });
 
 test('三方四正：本宮、對宮、兩個三合宮；空宮借對宮主星，四化與吉煞只算真正所在的宮', () => {

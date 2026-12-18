@@ -20,8 +20,8 @@ import { lintMaster } from './helpers/copy-lint.js';
 const TODAY = { y: 2026, m: 12, d: 16 };
 // 孩子不會碰到的大人的事（宮管的事、做法、大限重點都不能出現）
 const ADULT = /重要的決定|買房|裝修|合約|事業|上司|主管|借錢|作保|擔保|換工作|個人品牌|存款|存糧|不動產|下屬|部屬|同事|合作對象|合夥|升遷|創業|投資|出差|外派|客戶|賺錢|收入|伴侶|婚姻|桃花|現金流|財庫|置產|大事/;
-// 「為什麼」和細節引的是格局、星曜本來的意思（「適合公職…比冒險創業更有利」「賺錢與守財能力都強」講的是一輩子的特質），
-// 不算叫孩子去做；只擋大人的做法和處境
+// 「為什麼」和細節引的是命宮主星本來的意思（一輩子的個性），不算叫孩子去做；只擋大人的做法和處境。
+// 格局（第十九輪）、12 宮放大說明的雙星組合（第二十輪）已改成孩子的講法，不再寫「適合公職…比冒險創業更有利」「賺錢與守財能力都強」
 const ADULT_DO = /買房|裝修|合約|上司|主管|借錢|作保|擔保|換工作|個人品牌|存款|存糧|不動產|下屬|部屬|同事|合作對象|升遷|客戶|現金流|財庫|置產/;
 const chart = (date, h, gender) => buildZiwei({ date, time: { h, mi: 0 }, tz: 'Asia/Taipei', place: null }, { gender, at: TODAY, flows: flowMonthRange(TODAY) });
 const jiOf = (list) => { const x = (list || []).find((m) => m.mutagen === '化忌'); return x ? { star: x.star, palace: x.palace } : null; };

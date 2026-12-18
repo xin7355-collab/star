@@ -909,7 +909,7 @@ export function mountDestiny(root, ctx) {
         st.brightness && BRIGHTNESS_TEXT[st.brightness] ? h('div', { class: 'muted small', text: `亮度${BRIGHTNESS_TEXT[st.brightness]}。` }) : null,
         st.mutagen ? h('div', { class: 'muted small', text: `${mutagenIn(st.mutagen, mutPalace, life)}${mutPalace !== pal.name ? `（四化在對宮${mutPalace}，這裡是借來看）` : ''}` }) : null);
       const opp = z.palaces.find((q) => q.index === (pal.index + 6) % 12);
-      const pair = pairText(pal.major.length ? pal.major : opp.major);
+      const pair = pairText(pal.major.length ? pal.major : opp.major, { life, palace: pal.name });
       const sf = sanFang(z, pal);
       fill(detail,
         h('h3', { text: `${pal.name}（${pal.stem}${pal.branch}）${pal.isBody ? '・身宮' : ''}${pal.originalName ? `・原本的${pal.originalName}` : ''}` }),
