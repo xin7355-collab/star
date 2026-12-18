@@ -24,7 +24,7 @@ import { roleOf } from './master-texts.js';
 import { ROLE_PEOPLE, CROWDED_PEOPLE, say } from './people-texts.js';
 import { lifeAt, liunianWords, NATAL_WEALTH_OLD } from './age.js';
 import { shishenTextOf } from './lifeline-texts.js';
-import { CHENGGU_PLAIN, DAYMASTER, LIFEPATH_DETAIL, MAYA_KEYWORD_TEXT, MOON_SIGN_TEXT, SEAL_TAGS, SHISHEN_GROUPS, SIGN_DETAIL, TAGS, tagLabel, WUXING_HEALTH, ZIWEI_STARS, zwStar, starKeywords, onDomain, RISING_TEXT, mutagenIn, signLove, lifepathDetail } from './reading-texts.js';
+import { CHENGGU_PLAIN, DAYMASTER, LIFEPATH_DETAIL, MAYA_KEYWORD_TEXT, MOON_SIGN_TEXT, SEAL_TAGS, SHISHEN_GROUPS, SIGN_DETAIL, TAGS, tagLabel, tagStress, WUXING_HEALTH, ZIWEI_STARS, zwStar, starKeywords, onDomain, RISING_TEXT, mutagenIn, signLove, lifepathDetail } from './reading-texts.js';
 
 const signName = (i) => SIGNS[i].name;
 const swapWords = (text, pairs) => pairs.reduce((t, [from, to]) => t.split(from).join(to), text);
@@ -297,7 +297,14 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   add('health', '健康', '以下是命理上的提醒，不能取代醫療；身體不舒服請看醫生。', [
     bazi && bazi.ok && { system: '八字', text: healthLine(bazi) },
     sun !== null && { system: '占星', text: `太陽${signName(sun)}對應的身體部位：${SIGN_DETAIL[sun].body}。` },
-    zw && { system: '紫微', text: (() => { const { stars } = palaceStars(zw, '疾厄'); return stars.length ? `疾厄宮有${stars.map((s) => s.name).join('、')}：壓力大時，這些星代表的個性（${stars.map((s) => ZIWEI_STARS[s.name]?.tags.map((t) => tagLabel(t, life)).join('、')).join('；')}）容易反映在身體上，記得適度放鬆。` : null; })() },
+    // 疾厄宮的星講壓力一大時的樣子（tagStress，第二十六輪）。以前列特質名稱「（有財運、懂理財、自律負責、守規矩；…）容易反映在身體上」：
+    // 分不出是幾個特質，「有財運」也不是壓力下的樣子。兩顆星有同一個特質只講一次。沒有主星時借對宮的星，
+    // 和其他宮那一行（starLine）一樣標出來，不寫成疾厄宮自己有
+    zw && { system: '紫微', text: (() => {
+      const { stars, borrowed } = palaceStars(zw, '疾厄');
+      const tags = [...new Set(stars.flatMap((s) => ZIWEI_STARS[s.name]?.tags || []))];
+      return tags.length ? `疾厄宮${borrowed ? '（無主星，借對宮）' : ''}有${stars.map((s) => s.name).join('、')}：壓力一大就${tags.map((t) => tagStress(t, life)).join('、')}，累積下來容易反映在身體上，記得適度放鬆。` : null;
+    })() },
     blood && { system: '血型', text: `壓力來時：${blood.stress}${blood.cope}` },
   ]);
 

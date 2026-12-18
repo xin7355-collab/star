@@ -56,7 +56,7 @@ test('名稱表：13 個特質三個年紀都有名稱；孩子不寫桃花、�
   }
 });
 
-test('綜合解讀個性第一行、健康那行：十五歲的小安不寫「有魅力、桃花多」，六歲的小寶健康那行不寫桃花、財運；大人照舊', () => {
+test('綜合解讀個性第一行、健康那行：十五歲的小安不寫「有魅力、桃花多」，六歲的小寶健康那行不寫桃花、財運；大人照舊（健康那行第二十六輪起講壓力一大時的樣子）', () => {
   const an = readingOf(inputOf(2011, 9, 9, 8, 0), '女').R;
   assert.match(personality(an), /「有魅力、受歡迎」/);
   assert.doesNotMatch(personality(an), /桃花/);
@@ -65,12 +65,15 @@ test('綜合解讀個性第一行、健康那行：十五歲的小安不寫「�
   assert.match(personality(grown), /「有魅力、桃花多」/);
   assert.deepEqual(an.ranked.map((t) => [t.tag, t.count]), grown.ranked.map((t) => [t.tag, t.count]));
 
+  // 健康那行第二十六輪起不列特質名稱，改講壓力一大時的樣子（tests/health-stress.test.js 逐字驗）；
+  // 這裡守的是孩子的財運、魅力那兩項換成孩子的講法，不寫桃花、財運
   const bao = readingOf(inputOf(2020, 5, 5, 10, 0), '男').R;
-  assert.match(healthZw(bao), /對錢敏感、懂得珍惜/);
-  assert.match(healthZw(bao), /有魅力、受歡迎/);
+  assert.match(healthZw(bao), /把得失看得太重/);
+  assert.match(healthZw(bao), /在意別人的眼光/);
   assert.doesNotMatch(healthZw(bao), BAD.young);
-  // 大人照舊：王小明疾厄宮天府「穩重踏實、有財運、懂理財」
-  assert.match(healthZw(readingOf(inputOf(1990, 8, 15, 6, 20), '男').R), /穩重踏實、有財運、懂理財/);
+  assert.doesNotMatch(healthZw(bao), /為錢操心/);
+  // 大人照舊講財運：王小明疾厄宮天府「為錢操心」
+  assert.match(healthZw(readingOf(inputOf(1990, 8, 15, 6, 20), '男').R), /硬撐不喊累、為錢操心/);
 });
 
 test('老師卡：十歲的小晴斷語、徽章、圖卡寫「對錢敏感、懂得珍惜」；七十三歲的外婆寫「有魅力、受歡迎」；哪幾項過門檻不變', () => {

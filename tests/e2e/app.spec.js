@@ -2815,10 +2815,10 @@ test('第二十二輪（2026/12/18）：特質名稱照年紀講——孩子不�
   await expect(tc).toContainText('對錢的敏感、個人魅力、獨立自主這類測驗量不到，標「測不到」。');
   await expect(tc).not.toContainText(KID_BAD);
 
-  // 小寶（6 歲）：健康那行（疾厄宮武曲、貪狼）
+  // 小寶（6 歲）：健康那行（疾厄宮武曲、貪狼）。第二十六輪起講壓力一大時的樣子，不列特質名稱（以前「（對錢敏感、懂得珍惜、自律負責、守規矩；…）」分不開）
   await who.selectOption(BAO.id);
   await reading('小寶');
-  await expect(area('健康')).toContainText('疾厄宮有武曲、貪狼：壓力大時，這些星代表的個性（對錢敏感、懂得珍惜、自律負責、守規矩；人緣好、善交際、有魅力、受歡迎）');
+  await expect(area('健康')).toContainText('疾厄宮有武曲、貪狼：壓力一大就把得失看得太重、繃得太緊、不好意思拒絕別人、在意別人的眼光，累積下來容易反映在身體上，記得適度放鬆。');
   await expect(area('健康')).not.toContainText(KID_BAD);
 
   // 小晴（10 歲）：斷語、徽章；判斷照舊（還是這兩項）
@@ -2838,7 +2838,7 @@ test('第二十二輪（2026/12/18）：特質名稱照年紀講——孩子不�
   // 自己（36 歲）：大人照舊
   await who.selectOption(ME.id);
   await reading('我');
-  await expect(area('健康')).toContainText('疾厄宮有天府：壓力大時，這些星代表的個性（穩重踏實、有財運、懂理財）');
+  await expect(area('健康')).toContainText('疾厄宮有天府：壓力一大就硬撐不喊累、為錢操心，累積下來容易反映在身體上，記得適度放鬆。');
 
   // 我需要的人：名單旁外婆的優點、剛認識的人（虛構：民國 101 年 4 月 21 日，14 歲，沒填時間）的優點都照對方的年紀
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('people');
