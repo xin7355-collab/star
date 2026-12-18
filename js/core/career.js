@@ -18,7 +18,7 @@ import { geju } from './geju.js';
 import { dominantShishen, personalYearNumber, personalYearText } from './reading.js';
 import { SHISHEN_GROUPS, ZIWEI_STARS, LIFEPATH_DETAIL, SIGN_DETAIL, decadeFocus } from './reading-texts.js';
 import { BLOOD } from './blood.js';
-import { lifeAt } from './age.js';
+import { lifeAt, liunianWords } from './age.js';
 import { yearOf } from './lifeline-texts.js';
 
 // 工作性質的定義搬到 jobs.js（工作選單也要用；jobs.js 不能依賴這個比較重的模組，名單存檔會用到它）
@@ -176,11 +176,15 @@ const SATURN_10 = {
  * byAge：照每一年的年紀換講法（age.js 的 lifeAt；用人生時間軸同一套 lifeline-texts.js 的 yearOf），十神、吉凶、太歲照算。
  * 解惑才傳：2026-12-18 頁首選 64 歲的媽媽（虛構）起卦，寫「今年是「機會與副業的一年」：跑業務、開發客戶、經營副業」，
  * 6 歲的孩子也拿到「爭取升遷、考公職或證照」。工作頁本來就是看工作（孩子從 18 歲排起），不傳、照舊。
+ * 太歲句和伏吟、天剋地沖、沖大運也照那一年的年紀講（第十六輪）：以前 6 歲的孩子寫「沖太歲：重大變動前多規劃」、
+ * 8 歲那年日柱伏吟寫「自己與伴侶方面的事容易重複」。liunian 每一年各自算，逐年傳那一年的柱位和做法，
+ * 太歲、伏吟這些判斷不變，只換冒號後面的講法。
  */
 function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null, who = '你', byAge = false }) {
   const y0 = from ?? liChunYear(today); // 八字流年以立春換年
   const years = [y0, y0 + 1, y0 + 2];
-  const ln = bazi && bazi.ok ? liunian(bazi, years) : null;
+  const wordsAt = (year) => (byAge ? liunianWords(lifeAt(birth.y, year)) : undefined); // 上班年紀回 undefined＝大人版
+  const ln = bazi && bazi.ok ? years.map((year) => liunian(bazi, [year], wordsAt(year))[0]) : null;
   const out = years.map((year, i) => {
     const pts = [];
     let headline = '';
@@ -205,7 +209,7 @@ function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null, who = 
         doList.push((life === 'young' ? t.study : t.life).replace(/。$/, ''));
         watchList.push(t.watch.replace(/。$/, ''));
       }
-      if (y.taisui.length) watchList.push(`${y.taisui.join('、')}：重大變動前多規劃`);
+      if (y.taisui.length) watchList.push(`${y.taisui.join('、')}：${wordsAt(year)?.careful ?? '重大變動前多規劃'}`);
       for (const t of y.triggers) watchList.push(`${t.type}：${t.text.split('：')[1].replace(/。$/, '')}`);
       const toneText = y.tone ? `天干${y.tone.ganWx}（${y.tone.gan}）、地支${y.tone.zhiWx}（${y.tone.zhi}）：${y.tone.text}` : `天干屬${wx}`;
       pts.push({ system: '八字', text: `${y.ganzhi}年是${who}的「${y.shishen}」年。${toneText}${y.shishenText}` });

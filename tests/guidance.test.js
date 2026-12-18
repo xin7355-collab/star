@@ -318,7 +318,9 @@ test('解惑的「今年」照那一年的年紀講（byAge）：長輩、孩子
         assert.deepEqual(yr.points, w.points, tag);
         assert.equal(yr.doList.length, w.doList.length, tag);
         assert.equal(yr.watchList.length, w.watchList.length, tag);
-        assert.deepEqual(yr.watchList.filter((x) => !x.startsWith('土星')).slice(1), w.watchList.filter((x) => !x.startsWith('土星')).slice(1), tag);
+        // 太歲、伏吟、天剋地沖這幾條照算（種類、順序一樣）；冒號後面的柱位和做法照年紀講（第十六輪，下一條測試）
+        const kinds = (list) => list.filter((x) => !x.startsWith('土星')).slice(1).map((x) => x.split('：')[0]);
+        assert.deepEqual(kinds(yr.watchList), kinds(w.watchList), tag);
         for (const x of [yr.headline, ...yr.doList, ...yr.watchList]) assert.doesNotMatch(x, WORK, `${tag}：${x}`);
         if ([w.headline, ...w.doList, ...w.watchList].some((x) => WORK.test(x))) workHits += 1;
         seen[life].add(yr.shishen);
@@ -342,4 +344,32 @@ test('解惑的「今年」照那一年的年紀講（byAge）：長輩、孩子
   // 上班年紀照舊：byAge 不改任何字
   const adult = { natal: NATAL, bazi: BAZI, ziwei: ZIWEI, birth: INPUT.date, today: TODAY, lifePathNumber: 6 };
   assert.deepEqual(buildCareer({ ...adult, byAge: true }).future, buildCareer(adult).future);
+});
+
+test('解惑的「今年」太歲句和伏吟、天剋地沖、沖大運也照那一年的年紀講（byAge）：柱位、做法換成孩子、長輩的；工作頁照舊（第十六輪）', () => {
+  // 2026-12-18 第十六輪重現（虛構）：6 歲的小寶、15 歲的小安在解惑的時機卡寫「沖太歲：重大變動前多規劃」「破太歲：重大變動前多規劃」；
+  // 小寶 8 歲那年（2028）日柱伏吟寫「自己與伴侶方面的事容易重複」；媽媽 69 歲那年（2031）月柱伏吟寫「工作與兄弟同儕方面」
+  const yearsAt = (date, time, gender, today, byAge = true) => {
+    const input = { date, time, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
+    return buildCareer({ natal: buildNatal(input), bazi: buildBazi(input, { gender, today }), ziwei: null, birth: date, today, lifePathNumber: 6, byAge }).future.years;
+  };
+  const BAO = [{ y: 2020, m: 5, d: 5 }, { h: 10, mi: 0 }, '男'];
+  const AN = [{ y: 2011, m: 9, d: 9 }, { h: 8, mi: 0 }, '女'];
+  const MOM = [{ y: 1962, m: 11, d: 20 }, { h: 9, mi: 0 }, '女'];
+  const DEC = { y: 2026, m: 12, d: 24 };
+  // 孩子：太歲的做法是家人多陪伴；柱位講自己的生活與心情
+  assert.ok(yearsAt(...BAO, DEC)[0].watchList.includes('沖太歲：家人多陪伴、多照應'));
+  assert.ok(yearsAt(...AN, DEC)[0].watchList.includes('破太歲：家人多陪伴、多照應'));
+  assert.ok(yearsAt(...BAO, { y: 2028, m: 6, d: 1 })[0].watchList.includes('伏吟：自己的生活與心情方面的事容易重複、反覆，宜靜不宜動'));
+  // 長輩：做法是和家人商量；柱位講兄弟朋友與手上的事
+  const mom31 = yearsAt(...MOM, { y: 2031, m: 6, d: 1 })[0].watchList;
+  assert.ok(mom31.includes('破太歲：重大決定和家人商量'), mom31.join('｜'));
+  assert.ok(mom31.includes('伏吟：兄弟朋友與手上的事方面的事容易重複、反覆，宜靜不宜動'), mom31.join('｜'));
+  assert.ok(mom31.includes('天剋地沖：子女晚輩與規劃方面變動大，重大決定和家人商量'), mom31.join('｜'));
+  assert.ok(yearsAt(...MOM, { y: 2030, m: 6, d: 1 })[0].watchList.includes('沖大運：這十年的運勢在這一年轉折更明顯，重大決定和家人商量'));
+  // 每一年照那一年的年紀：小安 2029 年滿 18 歲，那一年的沖太歲照大人講
+  assert.ok(yearsAt(...AN, { y: 2028, m: 6, d: 1 })[1].watchList.includes('沖太歲：重大變動前多規劃'));
+  // 工作頁（沒傳 byAge）照舊
+  assert.ok(yearsAt(...BAO, DEC, false)[0].watchList.includes('沖太歲：重大變動前多規劃'));
+  assert.ok(yearsAt(...MOM, { y: 2031, m: 6, d: 1 }, false)[0].watchList.includes('伏吟：工作與兄弟同儕方面的事容易重複、反覆，宜靜不宜動'));
 });

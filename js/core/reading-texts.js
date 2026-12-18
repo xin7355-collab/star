@@ -29,19 +29,21 @@ export const SEAL_TAGS = {
 };
 
 // ── 星座：太陽（個性、事業）、金星（感情）、身體部位（古典占星對應）
+// field：木星（貴人）和第二宮（金錢）那兩句用的短詞（第十六輪）。career 是整句「適合……的工作」，
+// 以前直接塞進「好運常來自「適合……的工作」相關的人與機會」讀不通；career 另有天頂、太陽那幾句（綜合解讀、工作方向）在用，不改。
 export const SIGN_DETAIL = [
-  { tags: ['lead', 'adventurous'], personality: '衝勁十足、想到就做，喜歡當第一個', career: '適合開創、競爭與需要速度的環境', love: '喜歡直接、熱烈的感情，追求時很主動', body: '頭部、臉部（注意頭痛、上火）' },
-  { tags: ['steady', 'wealth'], personality: '踏實穩重、重視安全感與生活品質', career: '適合需要耐心、能慢慢累積的工作', love: '慢熱、重承諾，用行動和陪伴表達愛', body: '喉嚨、頸部、甲狀腺' },
-  { tags: ['social', 'analytic'], personality: '反應快、好奇心強、很會聊天', career: '適合溝通、資訊、媒體與多工的工作', love: '需要聊得來的伴侶，心靈交流比什麼都重要', body: '手臂、肩膀、呼吸道與神經' },
-  { tags: ['caring', 'sensitive'], personality: '重感情、念舊、很會照顧人', career: '適合照顧、服務與需要信任感的工作', love: '想要安全感與家的感覺，付出很多也很需要回應', body: '胸部、胃（情緒會影響腸胃）' },
-  { tags: ['lead', 'creative'], personality: '自信大方、有舞台魅力，重面子也重義氣', career: '適合能被看見、需要領導力的位置', love: '感情熱烈、需要被欣賞，對伴侶很大方', body: '心臟、背部、脊椎' },
-  { tags: ['analytic', 'disciplined'], personality: '細心務實、追求完美，很會發現問題', career: '適合需要精準、品質與流程的工作', love: '用照顧和細節表達愛，別太挑剔自己和對方', body: '腸胃、消化系統' },
-  { tags: ['social', 'romance'], personality: '優雅有禮、重視公平與和諧', career: '適合協調、設計、法務與公關類工作', love: '重視浪漫與互相尊重，需要美好的相處氣氛', body: '腰部、腎臟、皮膚' },
-  { tags: ['sensitive', 'analytic'], personality: '感受深刻、意志堅定，愛恨分明', career: '適合研究、心理、財務與需要深入的工作', love: '感情專一深刻，信任一旦建立就很牢固', body: '生殖泌尿系統' },
-  { tags: ['adventurous', 'learning'], personality: '樂觀自由、愛學習與旅行，眼光放得遠', career: '適合教育、旅遊、國際與需要視野的工作', love: '需要自由與共同成長，不喜歡被綁住', body: '大腿、肝膽、坐骨神經' },
-  { tags: ['disciplined', 'steady'], personality: '有責任感、目標明確，越老越有成就', career: '適合管理、制度與長期經營的工作', love: '感情務實穩定，重視承諾與未來規劃', body: '骨骼、關節、膝蓋與牙齒' },
-  { tags: ['independent', 'creative'], personality: '有獨特想法、重視自由與理想', career: '適合科技、創新、公益與團隊合作的工作', love: '先當朋友再當情人，需要彼此保有空間', body: '小腿、腳踝、血液循環' },
-  { tags: ['sensitive', 'caring'], personality: '溫柔有同理心、想像力豐富', career: '適合藝術、療癒、宗教與助人的工作', love: '浪漫、願意為愛付出，要小心付出過頭', body: '腳部、免疫與睡眠' },
+  { tags: ['lead', 'adventurous'], personality: '衝勁十足、想到就做，喜歡當第一個', career: '適合開創、競爭與需要速度的環境', field: '開創、競爭、講求速度', love: '喜歡直接、熱烈的感情，追求時很主動', body: '頭部、臉部（注意頭痛、上火）' },
+  { tags: ['steady', 'wealth'], personality: '踏實穩重、重視安全感與生活品質', career: '適合需要耐心、能慢慢累積的工作', field: '耐心累積、穩定資產、美感品味', love: '慢熱、重承諾，用行動和陪伴表達愛', body: '喉嚨、頸部、甲狀腺' },
+  { tags: ['social', 'analytic'], personality: '反應快、好奇心強、很會聊天', career: '適合溝通、資訊、媒體與多工的工作', field: '溝通、資訊、媒體、多工', love: '需要聊得來的伴侶，心靈交流比什麼都重要', body: '手臂、肩膀、呼吸道與神經' },
+  { tags: ['caring', 'sensitive'], personality: '重感情、念舊、很會照顧人', career: '適合照顧、服務與需要信任感的工作', field: '照顧、服務、家庭與熟人圈', love: '想要安全感與家的感覺，付出很多也很需要回應', body: '胸部、胃（情緒會影響腸胃）' },
+  { tags: ['lead', 'creative'], personality: '自信大方、有舞台魅力，重面子也重義氣', career: '適合能被看見、需要領導力的位置', field: '表現、帶頭、被看見', love: '感情熱烈、需要被欣賞，對伴侶很大方', body: '心臟、背部、脊椎' },
+  { tags: ['analytic', 'disciplined'], personality: '細心務實、追求完美，很會發現問題', career: '適合需要精準、品質與流程的工作', field: '細節、品質、流程', love: '用照顧和細節表達愛，別太挑剔自己和對方', body: '腸胃、消化系統' },
+  { tags: ['social', 'romance'], personality: '優雅有禮、重視公平與和諧', career: '適合協調、設計、法務與公關類工作', field: '協調、設計、法務、公關', love: '重視浪漫與互相尊重，需要美好的相處氣氛', body: '腰部、腎臟、皮膚' },
+  { tags: ['sensitive', 'analytic'], personality: '感受深刻、意志堅定，愛恨分明', career: '適合研究、心理、財務與需要深入的工作', field: '研究、心理、財務', love: '感情專一深刻，信任一旦建立就很牢固', body: '生殖泌尿系統' },
+  { tags: ['adventurous', 'learning'], personality: '樂觀自由、愛學習與旅行，眼光放得遠', career: '適合教育、旅遊、國際與需要視野的工作', field: '教育、旅遊、國際', love: '需要自由與共同成長，不喜歡被綁住', body: '大腿、肝膽、坐骨神經' },
+  { tags: ['disciplined', 'steady'], personality: '有責任感、目標明確，越老越有成就', career: '適合管理、制度與長期經營的工作', field: '管理、制度、長期經營', love: '感情務實穩定，重視承諾與未來規劃', body: '骨骼、關節、膝蓋與牙齒' },
+  { tags: ['independent', 'creative'], personality: '有獨特想法、重視自由與理想', career: '適合科技、創新、公益與團隊合作的工作', field: '科技、創新、公益、團隊合作', love: '先當朋友再當情人，需要彼此保有空間', body: '小腿、腳踝、血液循環' },
+  { tags: ['sensitive', 'caring'], personality: '溫柔有同理心、想像力豐富', career: '適合藝術、療癒、宗教與助人的工作', field: '藝術、療癒、宗教、助人', love: '浪漫、願意為愛付出，要小心付出過頭', body: '腳部、免疫與睡眠' },
 ];
 
 // 月亮星座（內在情緒、需要什麼才安心）：以前只按火土風水分四句，同一元素的三個星座讀起來一樣

@@ -2253,6 +2253,9 @@ test('解惑看別人（第十四輪，2026/12/24）：命盤那幾段寫頁首�
   await openFold(page, 'jiehuo');
   await expect(timeBao.locator('.card-head')).toContainText(/2026 年（6 歲）：[^：]+的一年/);
   for (const list of await timeBao.locator('ul.reasons').all()) await expect(list).not.toContainText(WORK);
+  // 第十六輪：太歲句也照孩子講（以前寫「沖太歲：重大變動前多規劃」）
+  await expect(timeBao.locator('li.tone-bad', { hasText: '太歲：' })).toHaveText('沖太歲：家人多陪伴、多照應');
+  await expect(timeBao.locator('ul.reasons').first()).not.toContainText('重大變動前多規劃');
   await expect(jv.getByRole('heading', { name: '小寶的命盤怎麼看這件事' })).toBeVisible();
 
   // 看自己照舊寫「你」
@@ -2261,6 +2264,10 @@ test('解惑看別人（第十四輪，2026/12/24）：命盤那幾段寫頁首�
   await jv.getByRole('button', { name: '起卦' }).click();
   await expect(para('你的命盤')).toHaveCount(1);
   await expect(para('開運')).toContainText(/^開運對你有幫助的五行是「/);
+  // 第十六輪：36 歲的太歲句照大人講
+  await openFold(page, 'jiehuo');
+  const timeMe = jv.locator('section.card', { has: page.getByRole('heading', { name: '什麼時候比較順' }) });
+  await expect(timeMe.locator('li.tone-bad', { hasText: '太歲：' })).toHaveText('值太歲、刑太歲：重大變動前多規劃');
   const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
   expect(foreign, '不可連到其他網站').toEqual([]);
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
@@ -2301,6 +2308,10 @@ test('綜合解讀「各系統怎麼說」看孩子與長輩（第十五輪，20
   await expect(area('年重點')).toContainText('2026 流年 丙午 是小寶的「偏印」年：想像力豐富、愛鑽研，適合學新東西；留意想太多或孤單感。');
   await expect(area('年重點')).toContainText('今年沖太歲：民俗上會安太歲；重點是凡事多一分謹慎，家人多陪伴、多照應。');
   await expect(systems).not.toContainText(/升遷|借貸|合夥|停損|重大變動先規劃|分享專業|工作與兄弟同儕|自己與伴侶|長期理財最適合/);
+  // 第十六輪：占星木星、第二宮那兩句讀得通（以前「好運常來自「適合管理、制度與長期經營的工作」相關的人與機會」）
+  await expect(area('人際與貴人')).toContainText('木星（幸運與貴人）在摩羯座：好運和貴人常和「管理、制度、長期經營」這類事一起出現。');
+  await expect(area('財運')).toContainText('第二宮（金錢）在獅子座：賺錢方式偏向「表現、帶頭、被看見」這一類。');
+  await expect(systems).not.toContainText(/好運常來自|偏向「適合/);
 
   await who.selectOption(GRAN.id);
   await reading('阿嬤');

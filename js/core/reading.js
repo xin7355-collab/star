@@ -266,7 +266,7 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
     // 長輩不講正職、副業、求財（和今日偏財的依據同一張換字表）；孩子照講，第一行已經標明是長大後的財運
     nw && { system: '八字', text: life === 'old' ? swapWords(nw.lines.join(''), NATAL_WEALTH_OLD) : nw.lines.join('') },
     zwW && { system: '紫微', text: zwW.lines.join('') },
-    second !== null && { system: '占星', text: `第二宮（金錢）在${signName(second)}：賺錢方式偏向「${SIGN_DETAIL[second].career}」。` },
+    second !== null && { system: '占星', text: `第二宮（金錢）在${signName(second)}：賺錢方式偏向「${SIGN_DETAIL[second].field}」這一類。` },
     lp === 8 && { system: '生命靈數', text: '生命靈數 8 是和金錢最有緣的數字，懂得管理與累積。' },
     name && name.ok && name.wealthGrids.length && { system: '姓名', text: `${name.wealthGrids.join('、')}是姓名學常說的財源數。` },
   ]);
@@ -296,7 +296,7 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   // ── 7. 人際與貴人
   const jup = bodySign(natal, 'Jupiter');
   add('social', '人際與貴人', AGE ? AGE.area.social : '貴人常出現在你願意主動交流、分享專業的場合。', [
-    jup !== null && { system: '占星', text: `木星（幸運與貴人）在${signName(jup)}：好運常來自「${SIGN_DETAIL[jup].career}」相關的人與機會。` },
+    jup !== null && { system: '占星', text: `木星（幸運與貴人）在${signName(jup)}：好運和貴人常和「${SIGN_DETAIL[jup].field}」這類事一起出現。` },
     bazi && bazi.ok && { system: '八字', text: socialLine(bazi, today.y) },
     // 交友宮管的人照年紀換字，和八字那一句（socialLine）同一條年紀線：看孩子不寫「部屬」
     zw && { system: '紫微', text: starLine(zw, '僕役', null, life)?.replace('僕役', '交友（僕役）宮') },

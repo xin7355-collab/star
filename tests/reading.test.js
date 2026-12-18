@@ -6,7 +6,7 @@ import { buildBazi, liunian } from '../js/core/bazi.js';
 import { buildZiwei } from '../js/core/ziwei.js';
 import { buildNatal } from '../js/core/natal.js';
 import { computeMaya } from '../js/core/maya.js';
-import { CHENGGU_PLAIN, SEAL_TAGS, TAGS } from '../js/core/reading-texts.js';
+import { CHENGGU_PLAIN, SEAL_TAGS, TAGS, SIGN_DETAIL } from '../js/core/reading-texts.js';
 import { BLOOD, BLOOD_TYPES, bloodMatch } from '../js/core/blood.js';
 
 const INPUT = { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
@@ -249,4 +249,17 @@ test('立春前看的是上一年的流年：「今年」那幾句照那一年�
   assert.match(areaOf(sixty, 'career').summary, /^擅長的領域：/);
   assert.equal(pointOf(sixty, 'year', /^2025 流年/), '2025 流年 乙巳 是你的「正印」年：貴人、長輩與學習運較佳，適合考證照、充電與照顧身心。');
   assert.equal(pointOf(sixty, 'year', /^流年巳與日柱申六合/), '流年巳與日柱申六合：自己與伴侶方面和合，人際與合作的助力。');
+});
+
+test('占星木星（貴人）和第二宮（金錢）那兩句讀得通：不再把「適合……的工作」整句塞進引號（第十六輪）', () => {
+  // 以前：「木星（幸運與貴人）在摩羯座：好運常來自「適合管理、制度與長期經營的工作」相關的人與機會。」
+  // 「第二宮（金錢）在獅子座：賺錢方式偏向「適合能被看見、需要領導力的位置」。」（虛構的小寶，所有年紀都一樣）
+  const bao = readingOf({ y: 2020, m: 5, d: 5 }, { h: 10, mi: 0 }, '男');
+  assert.equal(pointOf(bao, 'social', /^木星/), '木星（幸運與貴人）在摩羯座：好運和貴人常和「管理、制度、長期經營」這類事一起出現。');
+  assert.equal(pointOf(bao, 'wealth', /^第二宮/), '第二宮（金錢）在獅子座：賺錢方式偏向「表現、帶頭、被看見」這一類。');
+  // 12 個星座都有自己的一串（短詞，不帶「適合」「工作」），兩句都用得上
+  assert.equal(SIGN_DETAIL.length, 12);
+  assert.equal(new Set(SIGN_DETAIL.map((s) => s.field)).size, 12);
+  for (const s of SIGN_DETAIL) assert.match(s.field, /^[^「」，。；]+(、[^「」，。；、]+)+$/, s.field);
+  for (const s of SIGN_DETAIL) assert.doesNotMatch(s.field, /適合|工作|的$/, s.field);
 });
