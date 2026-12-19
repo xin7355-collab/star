@@ -339,13 +339,17 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
     if (reason) sig.reasons[theme] = sig.reasons[theme] ? `${sig.reasons[theme]}、${reason}` : reason;
   };
   if (bazi && bazi.ok) {
-    // 八字的「今年」以立春換年：1 月到立春前還是上一年的流年。講法照那一年的年紀（和人生時間軸的流年細節同一句）：
+    // 這一區的標題是「2027 年重點」，老師解盤也寫「2027 年（37 歲）…」：排月曆上的這一年的流年（第五十三輪）。
+    // 原本照立春換年，1 月到立春前排的是上一年：2027-01-20 寫「2026 流年丙午是偏財年」，老師解盤把丙午的偏財、
+    // 值太歲講成 2027 年的（2027 丁未對屬馬的人不犯太歲）。還沒過完的上一年流年在今日、人生時間軸看；
+    // 這一年的流年還沒開始時點明從立春起。講法照那一年的年紀（和人生時間軸的流年細節同一句）：
     // 六歲的孩子不寫「重大變動先規劃」，八十一歲的人不寫「工作與兄弟同儕」「投資理財記得設停損」；十神、沖哪一柱照算
-    const lnYear = liChunYear(today);
+    const lnYear = today.y;
     const lnLife = lifeAt(birth.y, lnYear);
     const words = liunianWords(lnLife);
     const [ln] = liunian(bazi, [lnYear], words);
-    yearPoints.push({ system: '八字', text: `${ln.year} 流年 ${ln.ganzhi} 是你的「${ln.shishen}」年：${shishenTextOf(ln.shishen, lnLife) || ln.shishenText}` });
+    const lnAhead = liChunYear(today) < lnYear ? '（2 月初立春起）' : '';
+    yearPoints.push({ system: '八字', text: `${ln.year} 流年 ${ln.ganzhi}${lnAhead || ' '}是你的「${ln.shishen}」年：${shishenTextOf(ln.shishen, lnLife) || ln.shishenText}` });
     if (ln.taisui.length) yearPoints.push({ system: '八字', text: `今年${ln.taisui.join('、')}：民俗上會安太歲；重點是凡事多一分謹慎，${words ? words.careful : '重大變動先規劃'}。` });
     for (const t of ln.triggers) yearPoints.push({ system: '八字', text: t.text });
     for (const r of ln.relations.slice(0, 2)) yearPoints.push({ system: '八字', text: r.text });
@@ -372,7 +376,9 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   if (zw && zw.horoscope) {
     const [lu, quan, ke, ji] = zw.horoscope.yearlyMutagen || [];
     const where = (star) => zw.palaces.find((p) => [...p.major, ...p.minor].some((s) => s.name === star))?.name;
-    if (lu) yearPoints.push({ system: '紫微', text: `流年化祿（${lu}）在${where(lu) || '盤外'}、化權（${quan}）在${where(quan) || '盤外'}、化科（${ke}）在${where(ke) || '盤外'}：這些宮位代表的事今年比較順；化忌（${ji}）在${where(ji) || '盤外'}，這方面要多花心力。` });
+    // 流年排的是月曆上的這一年（ziwei.js chartOf）：春節前點明從哪天起，和八字那一行一樣
+    const ys = zw.horoscope.yearlyStart;
+    if (lu) yearPoints.push({ system: '紫微', text: `${ys ? `農曆新年（${ys.m}/${ys.d}）起，` : ''}流年化祿（${lu}）在${where(lu) || '盤外'}、化權（${quan}）在${where(quan) || '盤外'}、化科（${ke}）在${where(ke) || '盤外'}：這些宮位代表的事今年比較順；化忌（${ji}）在${where(ji) || '盤外'}，這方面要多花心力。` });
     // 紫微每年都同時有祿和忌，不算整體好壞，只提供主題
     if (lu && ji) {
       const sig = signal('紫微', 'neutral', `流年化祿在${where(lu) || '盤外'}、化忌在${where(ji) || '盤外'}`);

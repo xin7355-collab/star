@@ -828,8 +828,10 @@ export function mountDestiny(root, ctx) {
     const rotate = (x) => (twins && twins.shift ? rotateZiwei(x, twins.shift) : x);
     const z = rotate(z0);
     let yearZ = null;
+    // 「今年」排月曆上的這一年的農曆年（第五十三輪）：1 月到春節前，今天所在的農曆年是上一年（2027-01-20 排出
+    // 丙午 2026/2/17–2027/2/5，十二個月有十一個已經過了），和「2027 年的紫微流年」對不起來。年中那天一定落在這一年的農曆年裡
     const yearChart = () => {
-      if (!yearZ) yearZ = rotate(buildZiwei(input, { ...zopts, flows: flowYearRange(opts.today) }));
+      if (!yearZ) yearZ = rotate(buildZiwei(input, { ...zopts, flows: flowYearRange({ y: opts.today.y, m: 7, d: 1 }) }));
       return yearZ;
     };
     const detail = h('div', { class: 'palace-detail' });
@@ -980,6 +982,8 @@ export function mountDestiny(root, ctx) {
       h('p', { class: 'muted small', text: '歲數是虛歲；順或辛苦看那一宮的三方四正。更細的逐年重點在「人生時間軸」。' }),
       S.year ? [
         h('h3', { text: `${opts.today.y} 年的紫微流年` }),
+        // 流年排月曆上的這一年（ziwei.js chartOf）：春節前點明從哪天起
+        hs && hs.yearlyStart ? h('p', { class: 'muted small', text: `紫微的流年從農曆正月初一起算：${opts.today.y} 年的流年 ${hs.yearlyStart.m}/${hs.yearlyStart.d} 起。` }) : null,
         h('p', { text: `流年命宮走到「${S.year.palace}」：${later(S.year.palace) ? '這一宮講長大以後的感情，今年先不用看。' : `今年最受影響的是${S.year.domain}。`}` }),
         h('ul', { class: 'reasons' }, S.year.mutagens.map((m) => h('li', { class: m.mutagen === '化忌' ? 'tone-bad' : 'tone-good', text: `流年${m.mutagen}（${m.star}）在${m.palace || '盤外'}：${later(m.palace) ? '這一宮講長大以後的感情，今年先不用看。' : m.mutagen === '化忌' ? '這方面今年要多花心力。' : m.mutagen === '化祿' ? '這方面今年有收穫、比較順。' : m.mutagen === '化權' ? '這方面今年你比較有主導權。' : '這方面今年有好名聲、遇得到貴人。'}` }))),
       ] : null);

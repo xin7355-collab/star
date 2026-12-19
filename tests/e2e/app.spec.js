@@ -7143,6 +7143,73 @@ test('第五十二輪（2027/1/20）：人生專題老師叮嚀的「今年」�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第五十三輪（2027/1/20）：綜合解讀的「2027 年重點」和紫微的「今年」排月曆上的這一年——隔年 1 月（立春、春節前）看，八字排 2027 丁未並點明 2 月初立春起、紫微點明農曆新年（2/6）起，老師解盤不把丙午的偏財、值太歲講成 2027 年的；紫微的流年四化、流年命宮、今年的流月跟著換；換回 12 月照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2027-01-20T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  // 王小明（1990 庚午屬馬）：2026 丙午是偏財年、值太歲、刑太歲；2027 丁未是正財年，午未六合不犯太歲。
+  // 改以前 1 月看：八字照立春換年排 2026 丙午、紫微照農曆正月初一換年排丙午（丙年四化），標題卻是「2027 年重點」「2027 年的紫微流年」，
+  // 老師解盤寫「2027 年（37 歲）只有八字提到：…變動要小心（值太歲、刑太歲、天剋地沖）」
+  await seed(page);
+  await page.goto('/');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  const yearArea = dv.locator('#reading-systems details.area', { has: page.locator(':scope > summary', { hasText: '年重點' }) });
+  const line = (re) => yearArea.locator('.point > span:not(.sys)', { hasText: re });
+  const syn = dv.locator('section.card.master', { has: page.getByRole('heading', { name: '我的老師解盤' }) });
+  const decades = dv.locator('#ziwei-decades');
+  const flow = dv.locator('#ziwei-flow');
+  const flowYear = async () => {
+    await flow.getByRole('radiogroup', { name: '看哪一段' }).locator('label', { hasText: '今年' }).click();
+    await expect(flow.locator('ol.zflow-year > li')).toHaveCount(12);
+  };
+  await tab(page, 'destiny');
+  await tool.selectOption('reading');
+  await expect(syn).toBeVisible();
+  await openFold(page, 'reading');
+  await expect(yearArea.locator(':scope > summary')).toContainText('2027 年重點');
+  await expect(line(/^20\d\d 流年 /)).toHaveText('2027 流年 丁未（2 月初立春起）是你的「正財」年：正職收入穩定，適合理財規劃、腳踏實地累積。');
+  await expect(line(/流年化祿/)).toHaveText('農曆新年（2/6）起，流年化祿（太陰）在財帛、化權（天同）在財帛、化科（天機）在命宮：這些宮位代表的事今年比較順；化忌（巨門）在夫妻，這方面要多花心力。');
+  await expect(yearArea).not.toContainText(/丙午|2026 流年|值太歲|刑太歲/);
+  await expect(syn).toContainText('「錢」：八字（丁未是正財年）、紫微（流年化祿在財帛、流年化權在財帛）都點名有機會');
+  await expect(syn).toContainText('2027 年（37 歲）只有八字提到：家庭有機會（流年合年柱）。');
+  await expect(syn).not.toContainText(/丙午|偏財年|值太歲|刑太歲|天剋地沖/);
+
+  await tool.selectOption('ziwei');
+  await openFold(page, 'ziwei');
+  await expect(decades).toContainText('2027 年的紫微流年紫微的流年從農曆正月初一起算：2027 年的流年 2/6 起。流年命宮走到「田宅」：今年最受影響的是家庭、居住環境與不動產。');
+  await expect(decades).toContainText('流年化忌（巨門）在夫妻：這方面今年要多花心力。');
+  await expect(dv.getByText('今年流年四化：太陰化祿、天同化權、天機化科、巨門化忌', { exact: true })).toHaveCount(1);
+  await expect(dv.locator('.palace-center')).toContainText('2027 流年 丁未');
+  await flowYear();
+  await expect(flow.locator('.zflow h3')).toHaveText('丁未年的流月（2027/2/6–2028/1/25）');
+  // 今天（1/20）還在上一年的臘月：今年的十二個流月都還沒到，沒有「現在」
+  await expect(flow.locator('ol.zflow-year > li.now')).toHaveCount(0);
+
+  // 換回 12 月（月曆和流年同一年）：照舊
+  await page.clock.setFixedTime(new Date('2026-12-19T10:00:00+08:00'));
+  await page.reload();
+  await tab(page, 'destiny');
+  await tool.selectOption('ziwei');
+  await openFold(page, 'ziwei');
+  await expect(decades).toContainText('2026 年的紫微流年流年命宮走到「福德」');
+  await expect(decades).not.toContainText('農曆正月初一起算');
+  await expect(dv.getByText('今年流年四化：天同化祿、天機化權、文昌化科、廉貞化忌', { exact: true })).toHaveCount(1);
+  await flowYear();
+  await expect(flow.locator('.zflow h3')).toHaveText('丙午年的流月（2026/2/17–2027/2/5）');
+  await expect(flow.locator('ol.zflow-year > li.now')).toHaveCount(1);
+  await tool.selectOption('reading');
+  await openFold(page, 'reading');
+  await expect(yearArea.locator(':scope > summary')).toContainText('2026 年重點');
+  await expect(line(/^20\d\d 流年 /)).toHaveText('2026 流年 丙午 是你的「偏財」年：機會財與人脈帶來收入的機會增加，投資理財記得設停損。');
+  await expect(line(/流年化祿/)).toHaveText('流年化祿（天同）在財帛、化權（天機）在命宮、化科（文昌）在田宅：這些宮位代表的事今年比較順；化忌（廉貞）在僕役，這方面要多花心力。');
+  await expect(syn).toContainText('「錢」：八字（丙午是偏財年）、紫微（流年化祿在財帛）都點名有機會');
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('興趣與性格測驗：一題一頁、可以上一題、先停下次接著做；做完自動存、結果變成綜合推薦的興趣與性格兩項、看得到 E／I', async ({ page }) => {
   await seed(page);
   await page.goto('/');

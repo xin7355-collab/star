@@ -85,7 +85,7 @@ test('神煞查表：羊刃只論陽干、飛刃是羊刃的對沖、劫煞與�
 });
 
 // ── 4：流年換年邊界（以立春為準）
-test('流年以立春換年：2027-01-15 還是丙午年，人生時間軸、綜合解讀都從 2026 起算；立春後才是丁未年', () => {
+test('流年以立春換年：2027-01-15 還是丙午年，人生時間軸從 2026 起算；立春後才是丁未年。綜合解讀的「2027 年重點」排 2027 丁未並點明 2 月初立春起（第五十三輪）', () => {
   assert.equal(liChunYear({ y: 2027, m: 1, d: 15 }), 2026);
   assert.equal(liChunYear({ y: 2027, m: 2, d: 5 }), 2027);
   const jan = { y: 2027, m: 1, d: 15 };
@@ -95,8 +95,12 @@ test('流年以立春換年：2027-01-15 還是丙午年，人生時間軸、綜
   const feb = { y: 2027, m: 2, d: 5 };
   const L2 = buildLifeline({ bazi: b, natal: null, birth: { y: 1990, m: 8, d: 15 }, today: feb });
   assert.deepEqual([L2.years[0].year, L2.years[0].ganzhi], [2027, '丁未']);
+  // 綜合解讀這一區的標題是月曆的年（2027 年重點）：1 月排 2027 丁未、點明立春起，不再把丙午寫在 2027 底下
   const R = buildReading({ bazi: b, birth: { y: 1990, m: 8, d: 15 }, today: jan });
-  assert.match(JSON.stringify(R), /2026 流年 丙午/);
+  assert.match(JSON.stringify(R), /2027 流年 丁未（2 月初立春起）是你的/);
+  assert.doesNotMatch(JSON.stringify(R), /丙午/);
+  const R2 = buildReading({ bazi: b, birth: { y: 1990, m: 8, d: 15 }, today: feb });
+  assert.match(JSON.stringify(R2), /2027 流年 丁未 是你的/);
 });
 
 // ── 5：流月以節氣換月，流月沖流年用的是那個月所在的立春年

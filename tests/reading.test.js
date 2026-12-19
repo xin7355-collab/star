@@ -237,18 +237,29 @@ test('上班年紀（36 歲的王小明）照原句：第十五輪只換孩子�
   assert.equal(pointOf(r, 'year', /^2026 流年/), `2026 流年 ${ln.ganzhi} 是你的「${ln.shishen}」年：${ln.shishenText}`);
 });
 
-test('立春前看的是上一年的流年：「今年」那幾句照那一年的年紀講，和人生時間軸同一句；其他面向照今年幾歲（第十五輪）', () => {
+test('立春前看的是月曆上的今年的流年（點明 2 月初立春起），「今年」那幾句和事業、財運一樣照今年幾歲講（第十五輪；第五十三輪改）', () => {
+  // 第十五輪原本排上一年（立春前還是 2025 乙巳），講法照那一年的年紀；第五十三輪改成這一區的標題「2026 年重點」
+  // 是哪一年就排哪一年的流年（tests/reading-calendar-year.test.js），講法照那一年的年紀這條不變
   const at = { y: 2026, m: 1, d: 20 };
-  // 虛構：2008/3/3 生，今年 18 歲（事業照大人講），但立春前看的是 2025 流年，那一年 17 歲 → 柱位講讀書與同學
+  const mar = { y: 2026, m: 3, d: 1 };
+  // 虛構：2008/3/3 生，今年 18 歲：事業照大人講，2026 流年也照大人講（不再是 2025 那一年 17 歲的讀書與同學）
   const teen = readingOf({ y: 2008, m: 3, d: 3 }, { h: 10, mi: 0 }, '女', at);
   assert.match(areaOf(teen, 'career').summary, /^適合的方向：/);
-  assert.equal(pointOf(teen, 'year', /^流年巳與月柱寅相刑/), '流年巳與月柱寅相刑：讀書與兄弟、同學方面摩擦與規範壓力，留意健康與法規。');
-  assert.equal(pointOf(teen, 'year', /^2025 流年/), '2025 流年 乙巳 是你的「傷官」年：想表現、點子多，有利創作和上台；說話比較直，面對老師和規定時多留一分餘地。');
-  // 虛構：1966/6/6 生，今年 60 歲（事業照長輩講），2025 那一年 59 歲 → 流年照大人講
+  assert.equal(pointOf(teen, 'year', /^流年午與月柱寅半合/), '流年午與月柱寅半合：工作與兄弟同儕方面同氣相助，容易得到支持。');
+  assert.equal(pointOf(teen, 'year', /^2026 流年/), '2026 流年 丙午（2 月初立春起）是你的「偏財」年：機會財與人脈帶來收入的機會增加，投資理財記得設停損。');
+  // 虛構：1966/6/6 生，今年 60 歲：事業照長輩講，2026 流年也照長輩講
   const sixty = readingOf({ y: 1966, m: 6, d: 6 }, { h: 9, mi: 0 }, '男', at);
   assert.match(areaOf(sixty, 'career').summary, /^擅長的領域：/);
-  assert.equal(pointOf(sixty, 'year', /^2025 流年/), '2025 流年 乙巳 是你的「正印」年：貴人、長輩與學習運較佳，適合考證照、充電與照顧身心。');
-  assert.equal(pointOf(sixty, 'year', /^流年巳與日柱申六合/), '流年巳與日柱申六合：自己與伴侶方面和合，人際與合作的助力。');
+  assert.equal(pointOf(sixty, 'year', /^2026 流年/), '2026 流年 丙午（2 月初立春起）是你的「比肩」年：親友之間的來往變多，各有主見，借錢、分攤的事先講清楚。');
+  assert.equal(pointOf(sixty, 'year', /太歲/), '今年值太歲、刑太歲：民俗上會安太歲；重點是凡事多一分謹慎，重大決定和家人商量。');
+  // 上一年的流年整區都不出現；拿掉「2 月初立春起」以後和立春後看一字不差
+  for (const [d, t] of [[{ y: 2008, m: 3, d: 3 }, { h: 10, mi: 0, g: '女' }], [{ y: 1966, m: 6, d: 6 }, { h: 9, mi: 0, g: '男' }]]) {
+    const jan = readingOf(d, { h: t.h, mi: t.mi }, t.g, at);
+    const after = readingOf(d, { h: t.h, mi: t.mi }, t.g, mar);
+    const bz = (r) => areaOf(r, 'year').points.filter((p) => p.system === '八字').map((p) => p.text);
+    assert.doesNotMatch(JSON.stringify(areaOf(jan, 'year')), /乙巳|2025 流年|流年巳/);
+    assert.deepEqual(bz(jan).map((x) => x.replace('（2 月初立春起）', ' ')), bz(after));
+  }
 });
 
 test('占星木星（貴人）和第二宮（金錢）那兩句讀得通：不再把「適合……的工作」整句塞進引號（第十六輪）', () => {

@@ -298,12 +298,20 @@ function chartOf(input, { gender, solarTime, at, school, flows = null, table = n
   let horoscope = null;
   if (at) {
     const hs = chart.horoscope(`${at.y}-${at.m}-${at.d}`);
+    // 流年排月曆上的這一年（第五十三輪）：iztro 的流年在農曆正月初一換年，1 月到春節前排出來的還是上一年
+    // （2027-01-20 是丙午），畫面卻寫「2027 年的紫微流年」「今年流年四化」，綜合解讀把丙午的四化講成 2027 年的。
+    // 春節前改排年中那天（一定落在這一年的農曆年裡）；大限、虛歲照當天（春節前虛歲還沒加一，大限照實際走到哪一步）
+    const start = solarOf(at.y, 1, 1, false);
+    const ahead = Date.UTC(at.y, at.m - 1, at.d) < Date.UTC(start.y, start.m - 1, start.d);
+    const yr = ahead ? chart.horoscope(`${at.y}-7-1`) : hs;
     horoscope = {
       age: hs.age ? hs.age.nominalAge : null,
       decadalIndex: hs.decadal.index,
-      yearlyIndex: hs.yearly.index,
-      yearlyMutagen: hs.yearly.mutagen,
-      yearlyStemBranch: `${hs.yearly.heavenlyStem}${hs.yearly.earthlyBranch}`,
+      yearlyIndex: yr.yearly.index,
+      yearlyMutagen: yr.yearly.mutagen,
+      yearlyStemBranch: `${yr.yearly.heavenlyStem}${yr.yearly.earthlyBranch}`,
+      // 這一年的流年還沒開始（1 月到春節前）：從哪天起（農曆正月初一），畫面要講「農曆新年起」；已經開始是 null
+      yearlyStart: ahead ? start : null,
     };
   }
   return {
