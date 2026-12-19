@@ -123,7 +123,7 @@ function houseCard({ X, F, r, sheet, today }) {
       return;
     }
     const c = X.houseChart({ sit: house.sit, period: X.periodOfYear(house.year) });
-    const advice = X.houseAdvice(c, { now, yearAt: r.flying.at, monthAt: r.month.at, year: r.year });
+    const advice = X.houseAdvice(c, { now, yearAt: r.flying.at, monthAt: r.month.at, year: r.year, before: r.before });
     const f = house.deg == null ? null : X.facingFromDegree(house.deg);
     const note = f && f.sit === house.sit ? X.facingNote(f) : null;
     const mark = (dir) => (dir === c.sitDir ? '・坐' : dir === c.faceDir ? '・向' : '');
@@ -235,11 +235,14 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
     return h('div', { class: `ls-cell ${s.kind}`, style: { '--i': String(FLY_ORDER.indexOf(dir)) } }, h('small', { text: F.place(dir) }), h('b', { text: s.name.slice(0, 2) }), h('span', { class: 'small', text: s.theme.split('，')[0].split('（')[0] }), h('span', { class: `ls-month ${ms.kind}`, text: `本月${ms.name.slice(0, 2)}` }));
   });
 
-  // 手機羅盤要找的方位：第一個是預設（今年的當運財星）；落在房子中央的星沒有方向可指，不列
+  // 手機羅盤要找的方位：第一個是預設（今年的當運財星）；落在房子中央的星沒有方向可指，不列。
+  // 隔年 1 月到立春前（r.before）年飛星還是上一年的：不叫「今年財星」，選單和圖例寫「立春前財星」，
+  // 提示句是「東南的○○」，接「立春前」讀不順，只寫「財星」
   const starAt = (n) => fs.stars.find((x) => x.star === n);
+  const yr = r.before ? '立春前' : '今年';
   const compassTargets = [
-    { id: 'nine', label: '今年財星（九紫）', name: '今年財星（九紫）', legend: '今年財星', mark: '財', dir: starAt(9).dir, kind: 'good' },
-    { id: 'eight', label: '今年財星（八白）', name: '今年財星（八白）', legend: '今年財星', mark: '財', dir: starAt(8).dir, kind: 'good' },
+    { id: 'nine', label: `${yr}財星（九紫）`, name: r.before ? '財星（九紫）' : '今年財星（九紫）', legend: `${yr}財星`, mark: '財', dir: starAt(9).dir, kind: 'good' },
+    { id: 'eight', label: `${yr}財星（八白）`, name: r.before ? '財星（八白）' : '今年財星（八白）', legend: `${yr}財星`, mark: '財', dir: starAt(8).dir, kind: 'good' },
     r.personal ? { id: 'sheng', label: '你的生氣方（個人財位）', name: '生氣方', legend: '你的生氣方', mark: '生', dir: r.personal.stars.find((x) => x.key === '生氣').dir, kind: 'good' } : null,
     items ? { id: 'ys', label: `喜用「${ys.primary}」的方位`, name: `喜用${ys.primary}方位`, legend: `喜用${ys.primary}的方位`, mark: ys.primary, dir: items.primary.direction.split('、').find((d) => d in DIR_DEG), kind: 'good' } : null,
     { id: 'five', label: '要避開：五黃', name: '五黃煞（要避開）', legend: '五黃煞（避開）', mark: '煞', dir: starAt(5).dir, kind: 'bad' },
@@ -257,11 +260,11 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
     h(
       'section',
       { class: 'card feature' },
-      cardHead(h, 'gem', '怎麼改善：開運佈置重點', ys ? `對你有幫助的五行「${ys.primary}」・${r.year} 年` : `${r.year} 年`),
+      cardHead(h, 'gem', '怎麼改善：開運佈置重點', `${ys ? `對你有幫助的五行「${ys.primary}」・` : ''}${r.year} 年${r.before ? `（到 ${r.before.m}/${r.before.d - 1}）` : ''}`),
       planBox,
       // 手機羅盤是動手找方位的工具，不是推算過程：留在外面（羅盤圖、八宅吉凶、飛星收進「看推算過程」後，以前要先打開才找得到）
       h('div', { class: 'actions' }, compassBtn),
-      h('p', { class: 'muted small', text: '站在家裡中心點打開，手機指南針會直接指出今年財星、你的生氣方和要避開的五黃、太歲在哪個方向。' }),
+      h('p', { class: 'muted small', text: `站在家裡中心點打開，手機指南針會直接指出${r.before ? '現在（立春前）的財星' : '今年財星'}、你的生氣方和要避開的五黃、太歲在哪個方向。` }),
       h('p', { class: 'hint', text: '家裡或座位的格局改不了（樑壓床、門對門、財位是窗戶…）也有解：往下看「格局改不了？這樣化解」，勾選家裡的狀況。' }),
       // 怎麼算出「對你有幫助的五行」是推算過程（日主強弱、扶抑、調候），收在小摺疊裡；結論的擺設照樣攤開
       ys ? h('details', { class: 'more' }, h('summary', { text: `「${ys.primary}」怎麼算出來的` }), h('p', { class: 'small', text: `${ys.reasons.join('')}${th ? ` ${th.brief}` : ''}` })) : h('p', { class: 'warn', text: '生日資料不完整，擺設建議只能給一般原則。' }),
@@ -302,12 +305,14 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
     asProcess(h(
       'section',
       { class: 'card', id: 'fs-flying' },
-      cardHead(h, 'grid', `${r.year} 年的財位與煞位`, '九宮飛星：今年財星、五黃、太歲各在哪個方向'),
+      cardHead(h, 'grid', `${r.year} 年的財位與煞位`, r.before ? `九宮飛星：用到 ${r.before.m}/${r.before.d - 1}，立春（${r.before.m}/${r.before.d}）起換 ${r.next.year} 年` : '九宮飛星：今年財星、五黃、太歲各在哪個方向'),
       playWhenVisible(h('div', { class: 'luoshu-wrap' }, h('div', { class: 'luoshu', role: 'group', 'aria-label': `${r.year} 年九宮飛星，上北下南` }, cells), flightPath())),
       h('p', { class: 'muted small center', text: `上北下南（和地圖一樣）。大字是 ${r.year} 年的星，小字是這個月（${r.month.from.m}/${r.month.from.d}–${r.month.to.m}/${r.month.to.d}）的星。金線是飛星的順序：從中宮出發，依洛書飛到西北、西、東北、南、北、西南、東、東南。` }),
       h('p', { class: 'muted small', text: fs.period.note }),
       h('ul', { class: 'reasons' }, r.goodStars.map((s) => h('li', { class: 'tone-good', text: `${F.place(s.dir)}・${s.name}：${s.theme}。${s.tip}。` })), r.badStars.map((s) => h('li', { class: 'tone-bad', text: `${F.place(s.dir)}・${s.name}：${s.theme}。${s.tip}。${STAR_CURE_WHY[s.star] || ''}` }))),
-      h('p', { class: 'warn', text: `太歲在${fs.taisui.dir}（${fs.taisui.zhi}）、歲破在${fs.taisui.breaker}：這兩個方位今年避免動土、裝修，座位不要背對太歲。` }),
+      h('p', { class: 'warn', text: r.before
+        ? `太歲在${fs.taisui.dir}（${fs.taisui.zhi}）、歲破在${fs.taisui.breaker}：這兩個方位立春前避免動土、裝修，座位不要背對太歲。立春（${r.before.m}/${r.before.d}）起太歲換到${r.next.flying.taisui.dir}、歲破換到${r.next.flying.taisui.breaker}。`
+        : `太歲在${fs.taisui.dir}（${fs.taisui.zhi}）、歲破在${fs.taisui.breaker}：這兩個方位今年避免動土、裝修，座位不要背對太歲。` }),
     )),
     asProcess(houseCard({ X, F, r, sheet: ctx.sheet, today: opts.today })),
     fixCard,
@@ -324,7 +329,7 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
         h('div', { class: 'stat' }, h('div', { class: 'sv', text: items.primary.direction.split('、')[0] }), h('div', { class: 'sl', text: '有利方位' })),
         h('div', { class: 'stat' }, h('div', { class: 'sv', text: items.primary.shapes.split('、')[0] }), h('div', { class: 'sl', text: '形狀' }))),
       h('p', { text: `顏色：${items.primary.colors}；材質：${items.primary.materials}。次要的「${ys.secondary}」：${items.secondary.colors}。` }),
-      r.clash.length ? h('p', { class: 'warn', text: `${r.year} 年「${r.clash.map((c) => c.dir).join('、')}」有${r.clash.flatMap((c) => c.what).join('、')}，今年開運擺設改放「${items.secondary.direction}」。` }) : null,
+      r.placeNote ? h('p', { class: 'warn', text: r.placeNote }) : null,
       h('h3', { text: '水晶' }),
       h('ul', { class: 'reasons' }, crystals.map((c) => h('li', { class: 'tone-good', text: `${c.name}：${c.use}` }))),
       h('h3', { text: '植物' }),

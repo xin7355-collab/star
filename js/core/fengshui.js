@@ -10,7 +10,7 @@
 
 import { Solar, LunarYear } from '../../vendor/lunar.js';
 import { tw } from './zh.js';
-import { yearGanZhi, yongShen, avoidReason, liChunYear } from './bazi.js';
+import { yearGanZhi, yongShen, avoidReason, liChunYear, beforeLiChun } from './bazi.js';
 import { ZIWEI_STARS } from './reading-texts.js';
 import { KUA_STAR_DETAIL } from './fengshui-fix.js';
 
@@ -269,14 +269,44 @@ export function ziweiWealthStore(ziwei) {
   return { tone, lines };
 }
 
+/** 有利方位剛好碰上那一年的五黃、二黑或太歲：兩個建議會互相打架，那個方位只做化解，開運擺設改放次要喜用的方位 */
+function clashOf(fs, items) {
+  if (!items) return [];
+  const badAt = { [fs.stars.find((s) => s.star === 5).dir]: ['五黃'], [fs.stars.find((s) => s.star === 2).dir]: ['二黑'] };
+  (badAt[fs.taisui.dir] ||= []).push('太歲');
+  return items.primary.direction.split('、').filter((d) => badAt[d]).map((d) => ({ dir: d, what: badAt[d] }));
+}
+
+const dirsOf = (clash) => clash.map((c) => c.dir).join('、');
+const whatsOf = (clash) => clash.flatMap((c) => c.what).join('、');
+// 兩個方位各有不同的煞時逐一寫（「東北」有二黑、「西南」有五黃），合在一起寫會看不出哪個在哪
+const hasOf = (clash) => clash.map((c) => `「${c.dir}」有${c.what.join('、')}`).join('、');
+
+/**
+ * 「擺什麼最好」卡的提醒：有利方位碰上五黃、二黑、太歲時開運擺設放哪裡。
+ * 隔年 1 月到立春前，飛星還是上一年的、兩週後就換：兩段時間各放哪裡都講，不把上一年講成今年。
+ */
+function placeNote({ year, clash, items, before, next }) {
+  if (!items) return null;
+  if (!before) return clash.length ? `${year} 年「${dirsOf(clash)}」有${whatsOf(clash)}，今年開運擺設改放「${items.secondary.direction}」。` : null;
+  const when = `立春（${before.m}/${before.d}）`;
+  if (clash.length && next.clash.length) return `${when}前${hasOf(clash)}，立春起${hasOf(next.clash)}：開運擺設都改放「${items.secondary.direction}」。`;
+  if (clash.length) return `${when}前${hasOf(clash)}，開運擺設先放「${items.secondary.direction}」；立春起可以放回「${items.primary.direction}」。`;
+  if (next.clash.length) return `${when}起${hasOf(next.clash)}，開運擺設那時改放「${items.secondary.direction}」。`;
+  return null;
+}
+
 /**
  * 開運佈置總表。
+ * 隔年 1 月到立春前（before）：年飛星照立春還是上一年的，講成「立春前」，另外列立春起換到哪裡——
+ * 佈置是要準備的實際動作，兩週後就換方位，只講舊的會讓人擺好又得搬。
  * @param {{bazi?:object, ziwei?:object, birth:{y,m,d}, gender?:string, today:{y,m,d}, door?:'left'|'middle'|'right'}} input
  */
 export function buildFengshui({ bazi = null, ziwei = null, birth, gender = null, today, door = 'middle' }) {
   const ys = yongShen(bazi);
   const year = liChunYear(today);
   const fs = flyingStars(year);
+  const before = beforeLiChun(today);
   const personal = personalDirections(birth, gender);
   const items = ys ? { primary: ELEMENT_ITEMS[ys.primary], secondary: ELEMENT_ITEMS[ys.secondary] } : null;
   const corner = wealthCorner(door);
@@ -291,15 +321,23 @@ export function buildFengshui({ bazi = null, ziwei = null, birth, gender = null,
   const plan = [];
   plan.push(`找財位：${corner.text}`);
   if (sheng) plan.push(`你的個人財位（生氣方）在「${sheng}」：辦公桌面向${sheng}，或把常坐的位置放在屋子的${sheng}邊。`);
-  plan.push(`${year} 年的財星：九紫在「${place(nine.dir)}」、八白在「${place(eight.dir)}」，這兩個方位保持明亮乾淨，${ys ? `擺${ELEMENT_ITEMS[ys.primary].crystals[0].name}或${ELEMENT_ITEMS[ys.primary].plants[0]}` : '擺圓葉植物或黃水晶'}。`);
+  plan.push(`${before ? `立春（${before.m}/${before.d}）前還是 ${year} 年的財星` : `${year} 年的財星`}：九紫在「${place(nine.dir)}」、八白在「${place(eight.dir)}」，這兩個方位保持明亮乾淨，${ys ? `擺${ELEMENT_ITEMS[ys.primary].crystals[0].name}或${ELEMENT_ITEMS[ys.primary].plants[0]}` : '擺圓葉植物或黃水晶'}。`);
   if (items) plan.push(`財位擺什麼：你的喜用是「${ys.primary}」，選${items.primary.colors}系、${items.primary.materials}材質的東西，例如${items.primary.crystals[0].name}、${items.primary.plants.slice(0, 2).join('或')}。`);
-  plan.push(`${year} 年要避開：五黃在「${place(five.dir)}」，那裡不要動土、不要放紅色或點燈，放銅葫蘆或金屬擺件；太歲在「${fs.taisui.dir}」、歲破在「${fs.taisui.breaker}」，避免在這兩個方位動土裝修。`);
-  // 有利方位剛好碰上今年的五黃、二黑或太歲時，兩個建議會互相打架：那個方位今年只做化解，開運擺設改放次要喜用的方位
-  const badAt = { [five.dir]: ['五黃'], [fs.stars.find((s) => s.star === 2).dir]: ['二黑'] };
-  (badAt[fs.taisui.dir] ||= []).push('太歲');
-  const clash = items ? items.primary.direction.split('、').filter((d) => badAt[d]).map((d) => ({ dir: d, what: badAt[d] })) : [];
+  plan.push(`${before ? '立春前要避開' : `${year} 年要避開`}：五黃在「${place(five.dir)}」，那裡不要動土、不要放紅色或點燈，放銅葫蘆或金屬擺件；太歲在「${fs.taisui.dir}」、歲破在「${fs.taisui.breaker}」，避免在這兩個方位動土裝修。`);
+  const clash = clashOf(fs, items);
   if (clash.length) {
-    plan.push(`注意：你的有利方位${clash.map((c) => `「${c.dir}」今年剛好是${c.what.join('、')}`).join('；')}所在。今年那裡只做化解（金屬擺件、保持安靜），開運擺設改放在次要喜用「${ys.secondary}」的方位「${items.secondary.direction}」。`);
+    const now = before ? '立春前還是' : '今年剛好是';
+    plan.push(`注意：你的有利方位${clash.map((c) => `「${c.dir}」${now}${c.what.join('、')}`).join('；')}所在。${before ? '立春前' : '今年'}那裡只做化解（金屬擺件、保持安靜），開運擺設${before ? '先' : '改'}放在次要喜用「${ys.secondary}」的方位「${items.secondary.direction}」。`);
+  }
+  let next = null;
+  if (before) {
+    const nfs = flyingStars(year + 1);
+    const at = (n) => place(nfs.stars.find((s) => s.star === n).dir);
+    next = { year: year + 1, flying: nfs, clash: clashOf(nfs, items) };
+    let then = '';
+    if (next.clash.length) then = `：你的有利方位${next.clash.map((c) => `「${c.dir}」是${c.what.join('、')}所在`).join('、')}，開運擺設${clash.length ? '繼續' : '改'}放「${items.secondary.direction}」`;
+    else if (clash.length) then = `：「${dirsOf(clash)}」不再有${whatsOf(clash)}，開運擺設可以放回「${items.primary.direction}」`;
+    plan.push(`立春（${before.m}/${before.d}）起換成 ${next.year} 年的飛星：九紫到「${at(9)}」、八白到「${at(8)}」；五黃到「${at(5)}」，太歲在「${nfs.taisui.dir}」、歲破在「${nfs.taisui.breaker}」。那天起擺設照新的方位調整${then}。`);
   }
   const m5 = month.stars.find((s) => s.star === 5);
   const m9 = month.stars.find((s) => s.star === 9);
@@ -321,6 +359,9 @@ export function buildFengshui({ bazi = null, ziwei = null, birth, gender = null,
     store: { bazi: baziWealthStore(bazi, today.y), ziwei: ziweiWealthStore(ziwei) },
     desk: deskAdvice(personal, ys),
     clash,
+    before,
+    next,
+    placeNote: placeNote({ year, clash, items, before, next }),
     plan,
   };
 }

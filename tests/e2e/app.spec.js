@@ -9020,6 +9020,67 @@ test('開運佈置：宅盤（選坐向和入住年排出山星向星、疊上�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('開運佈置：隔年 1 月（立春前）講「立春前還是 2026 年」的飛星並列出立春起 2027 年的方位，羅盤、飛星卡、宅盤、擺什麼都不寫「今年」；12 月照舊（第五十五輪）', async ({ page }) => {
+  // 第五十五輪重現：2027-01-20 的佈置重點寫「2026 年的財星…」「「南」今年剛好是五黃、太歲所在」，羅盤叫「今年財星」，
+  // 月曆上已經是 2027 年；兩週後立春（2/4）就換方位，畫面卻沒講換到哪裡
+  await page.clock.setFixedTime(new Date('2027-01-20T10:00:00+08:00'));
+  await page.addInitScript(() => {
+    Object.defineProperty(window.screen, 'orientation', { configurable: true, value: { angle: 0, type: 'portrait-primary', addEventListener() {}, removeEventListener() {} } });
+    if (!window.DeviceOrientationEvent) window.DeviceOrientationEvent = class extends Event {};
+    window.DeviceOrientationEvent.requestPermission = () => Promise.resolve('granted');
+    // 宅盤先選好：子山午向、2010 年入住（2026 年五黃到向首「南」）
+    if (!localStorage.getItem('star.v1.fsHouse')) localStorage.setItem('star.v1.fsHouse', JSON.stringify({ sit: '子', year: 2010, deg: null }));
+  });
+  await seed(page);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('fengshui');
+  const feature = dv.locator('section.card.feature');
+  const plan = feature.locator('ol.plan');
+  await expect(feature.locator('.card-head .sub')).toHaveText('對你有幫助的五行「火」・2026 年（到 2/3）');
+  await expect(plan).toContainText('立春（2/4）前還是 2026 年的財星：九紫在「東南」、八白在「東」');
+  await expect(plan).toContainText('立春前要避開：五黃在「南」');
+  await expect(plan).toContainText('你的有利方位「南」立春前還是五黃、太歲所在。立春前那裡只做化解（金屬擺件、保持安靜），開運擺設先放在次要喜用「木」的方位「東、東南」。');
+  await expect(plan).toContainText('立春（2/4）起換成 2027 年的飛星：九紫到「房子中央」、八白到「東南」；五黃到「北」，太歲在「西南」、歲破在「東北」。那天起擺設照新的方位調整：「南」不再有五黃、太歲，開運擺設可以放回「南」。');
+  await expect(plan).not.toContainText('今年');
+  await expect(feature).toContainText('手機指南針會直接指出現在（立春前）的財星、你的生氣方');
+  await expect(dv.locator('p.warn', { hasText: '開運擺設先放' })).toHaveText('立春（2/4）前「南」有五黃、太歲，開運擺設先放「東、東南」；立春起可以放回「南」。');
+
+  // 手機羅盤：選單和圖例寫「立春前財星」，提示句寫「東南的財星（九紫）」
+  await feature.getByRole('button', { name: '用手機羅盤找方位' }).click();
+  await expect(page.locator('#sheet-title')).toHaveText('手機羅盤');
+  await page.evaluate(() => { const e = new Event('deviceorientation'); Object.defineProperty(e, 'webkitCompassHeading', { value: 100 }); window.dispatchEvent(e); });
+  await expect(page.locator('.cp-guide')).toHaveText('往右轉 35°，就會對準東南的財星（九紫）');
+  await expect(page.getByRole('combobox', { name: '要找哪個方位' }).locator('option').first()).toHaveText('立春前財星（九紫）：東南');
+  await expect(page.locator('.cp-legend')).toContainText('立春前財星');
+  await expect(page.locator('#sheet-body')).not.toContainText('今年');
+  await page.locator('#sheet-close').click();
+
+  // 推算過程：飛星卡、宅盤
+  await openFold(page, 'fengshui');
+  const fly = dv.locator('#fs-flying');
+  await expect(fly.locator('.card-head .sub')).toHaveText('九宮飛星：用到 2/3，立春（2/4）起換 2027 年');
+  await expect(fly.locator('p.warn')).toHaveText('太歲在南（午）、歲破在北：這兩個方位立春前避免動土、裝修，座位不要背對太歲。立春（2/4）起太歲換到西南、歲破換到東北。');
+  const advice = dv.locator('#fs-house ul.reasons').first().locator('li');
+  await expect(advice.filter({ hasText: '2026 年五黃到向首（南）' })).toContainText('大門這一邊立春（2/4）前別動工、別換門');
+  await expect(advice.filter({ hasText: '西北：二黑向星、五黃山星' })).toContainText('2026 年的二黑又飛到這裡，和宅盤疊在一起，立春（2/4）前特別別動工、少久待。');
+
+  // 換回 12 月：一字照舊
+  await page.clock.setFixedTime(new Date('2026-12-19T10:00:00+08:00'));
+  await page.reload();
+  await tab(page, 'destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('fengshui');
+  await expect(plan).toContainText('2026 年的財星：九紫在「東南」、八白在「東」');
+  await expect(plan).toContainText('你的有利方位「南」今年剛好是五黃、太歲所在。今年那裡只做化解');
+  await expect(plan).not.toContainText('立春');
+  await expect(feature.locator('.card-head .sub')).toHaveText('對你有幫助的五行「火」・2026 年');
+  await expect(dv.locator('p.warn', { hasText: '開運擺設改放' })).toHaveText('2026 年「南」有五黃、太歲，今年開運擺設改放「東、東南」。');
+  await openFold(page, 'fengshui');
+  await expect(fly.locator('.card-head .sub')).toHaveText('九宮飛星：今年財星、五黃、太歲各在哪個方向');
+  await expect(advice.filter({ hasText: '2026 年五黃到向首（南）' })).toContainText('大門這一邊今年別動工、別換門');
+});
+
 test('奇門遁甲：選時辰排出九宮盤（上南下北，逐宮和外部排盤一致）、點格子看說明不重畫；年命落宮和這一天 13 個時辰；節氣交接的時辰可以看另一邊；換時辰、換日期、回到現在；不存東西、不連外（固定 2026-12-07 14:35）', async ({ page, baseURL }) => {
   const requests = [];
   page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));

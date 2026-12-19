@@ -158,10 +158,11 @@ export const avoidStars = (now) => [5, 2].filter((x) => x !== now && x !== nextS
 /**
  * 這間房子要注意的地方：格局、當運的財星與人丁星在哪裡、未來的財星、宅盤和今年／這個月的五黃二黑。
  * @param c houseChart 的結果
- * @param {{now:number, yearAt:object, monthAt:object, year:number}} o now 是現在的運；yearAt／monthAt 是今年、這個月飛星的 {方位: 星}
+ * @param {{now:number, yearAt:object, monthAt:object, year:number, before?:{m:number,d:number}|null}} o now 是現在的運；yearAt／monthAt 是今年、這個月飛星的 {方位: 星}；
+ *   before 是隔年 1 月到立春前（bazi.js 的 beforeLiChun）：那時的年飛星還是上一年的，「今年」「這一年」改講「立春前」
  * @returns {{key:string, dir?:string, tone:'good'|'bad'|'info', title:string, text:string}[]}
  */
-export function houseAdvice(c, { now, yearAt, monthAt, year }) {
+export function houseAdvice(c, { now, yearAt, monthAt, year, before = null }) {
   const out = [];
   const f = c.formation;
   const stale = c.period !== now
@@ -189,11 +190,11 @@ export function houseAdvice(c, { now, yearAt, monthAt, year }) {
   }
   for (const [d, what] of flagged) {
     const y5 = yearAt[d] === 5 || yearAt[d] === 2;
-    const extra = y5 ? `${year} 年的${STAR_NAME[yearAt[d]]}又飛到這裡，和宅盤疊在一起，這一年特別別動工、少久待。` : '';
+    const extra = y5 ? `${year} 年的${STAR_NAME[yearAt[d]]}又飛到這裡，和宅盤疊在一起，${before ? `立春（${before.m}/${before.d}）前` : '這一年'}特別別動工、少久待。` : '';
     out.push({ key: `bad-${d}`, dir: d, tone: 'bad', title: `${place(d)}：${what.join('、')}`, text: `宜靜：別放常用的東西、別動工裝修；可以擺金屬（銅葫蘆、六帝錢）化解，別放紅色和燈。${extra}` });
   }
   // 今年、這個月的五黃到大門這一邊（向首）：最常進出的地方，提醒一次
-  if (yearAt[c.faceDir] === 5) out.push({ key: 'year-door', dir: c.faceDir, tone: 'bad', title: `${year} 年五黃到向首（${c.faceDir}）`, text: '大門這一邊今年別動工、別換門；門口放一個金屬擺件，出入保持安靜整齊。' });
+  if (yearAt[c.faceDir] === 5) out.push({ key: 'year-door', dir: c.faceDir, tone: 'bad', title: `${year} 年五黃到向首（${c.faceDir}）`, text: `大門這一邊${before ? `立春（${before.m}/${before.d}）前` : '今年'}別動工、別換門；門口放一個金屬擺件，出入保持安靜整齊。` });
   if (monthAt[c.faceDir] === 5) out.push({ key: 'month-door', dir: c.faceDir, tone: 'bad', title: `這個月五黃到向首（${c.faceDir}）`, text: '這個月大門這一邊別動工，門口保持整齊安靜。' });
   return out;
 }
