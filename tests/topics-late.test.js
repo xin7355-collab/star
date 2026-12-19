@@ -38,7 +38,7 @@ test('今年的流年剩不到三個月（11/6 到立春前）：十年從明年
   const shape = (C) => [C.thisYear, C.late, C.years];
   // 11/5 離立春（2/4）還有 91 天：照舊從今年排
   assert.deepEqual(shape(at({ y: 2026, m: 11, d: 5 })), [2026, false, range(2026)]);
-  // 11/6 起從明年排；今年還是 2026（叮嚀的「今年」、孩子今年幾歲看它）
+  // 11/6 起從明年排；流年的今年還是 2026（叮嚀的「今年」看它；年紀看日曆的今年，見 topics-calendar-age.test.js）
   assert.deepEqual(shape(at({ y: 2026, m: 11, d: 6 })), [2026, true, range(2027)]);
   // 國曆過年後、立春前：月曆上是 2027，流年還是 2026，從 2027 排
   assert.deepEqual(shape(at({ y: 2027, m: 1, d: 20 })), [2026, true, range(2027)]);

@@ -7027,6 +7027,67 @@ test('第五十輪（2027/1/15）：軍職的年齡上限、服滿 20 年看日�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第五十一輪（2027/1/20）：人生專題的年紀段看日曆的今年——隔年 1 月（立春前）看，今年滿 18 的小美照大人講（和工作頁一致）、阿翔寫今年 17 歲、滿 60 的大伯照長輩講；換回 12 月照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2027-01-20T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2027-01-20T00:00:00.000Z';
+  const raw = (y) => ({ calendar: 'solar', era: 'ad', year: y, month: 6, day: 1, leap: false, knowTime: true, time: '10:00', placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人（6/1 10:00 生）：小美 2009 女、阿翔 2010 男、大伯 1967 男。
+  // 改以前 1 月看（流年還是 2026）：人生專題的年紀照 2026 算——小美「今年 17 歲，賺錢是長大以後的事」，同一天工作頁已經照大人講；
+  // 阿翔「今年 16 歲」；大伯財運寫大人的「本業為主、偏財加分」。立春後才對
+  const MEI = { id: 'p-5151515151515101', name: '小美', gender: '女', createdAt: at, raw: raw(2009) };
+  const XIANG = { id: 'p-5151515151515102', name: '阿翔', gender: '男', createdAt: at, raw: raw(2010) };
+  const BO = { id: 'p-5151515151515103', name: '大伯', gender: '男', createdAt: at, raw: raw(1967) };
+  await seed(page, [ME, MEI, XIANG, BO]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  const money = page.locator('#topic-master');
+  const verdict = money.locator('.master-verdict');
+  const lead = money.locator('#topic-lead');
+  await tab(page, 'destiny');
+  await who.selectOption(MEI.id);
+  // 工作頁：小美今年滿 18，照大人講（不是「將來最合…」的孩子版）
+  await tool.selectOption('career');
+  await expect(dv.locator('#job-master .master-verdict')).toContainText('小美天賦屬');
+  await expect(dv.locator('#job-master .master-verdict')).not.toContainText('將來');
+  // 人生專題也照大人講：沒有「今年 17 歲，賺錢是長大以後的事」那一行，賺錢方式不寫「長大後」
+  await tool.selectOption('topics');
+  await dv.getByRole('combobox', { name: '選擇專題' }).selectOption('money');
+  await expect(verdict).toContainText('小美');
+  await expect(lead).toHaveCount(0);
+  await expect(money).not.toContainText(/長大以後|今年 17 歲|零用錢|壓歲錢/);
+  await money.locator('details.master-full > summary').click();
+  await expect(money.locator('#topic-channels > summary')).toHaveText(/^\d+ 種賺錢方式全部比一比$/);
+
+  // 阿翔今年 17 歲（月曆上的 2027），年份照舊從 18 歲那年起
+  await who.selectOption(XIANG.id);
+  await expect(lead).toHaveText('阿翔今年 17 歲，賺錢是長大以後的事：財運的年份從 2028（18 歲）起看。');
+
+  // 大伯今年滿 60：照長輩講
+  await who.selectOption(BO.id);
+  await expect(verdict).toContainText('固定收入為主、額外進帳加分');
+  await expect(verdict).not.toContainText('本業為主');
+
+  // 換回 12 月（日曆和流年同一年）：照舊
+  await page.clock.setFixedTime(new Date('2026-12-19T10:00:00+08:00'));
+  await page.reload();
+  await tab(page, 'destiny');
+  await who.selectOption(MEI.id);
+  await tool.selectOption('topics');
+  await expect(lead).toHaveText('小美今年 17 歲，賺錢是長大以後的事：財運的年份從 2027（18 歲）起看。');
+  await who.selectOption(XIANG.id);
+  await expect(lead).toHaveText('阿翔今年 16 歲，賺錢是長大以後的事：財運的年份從 2028（18 歲）起看。');
+  await who.selectOption(BO.id);
+  await expect(verdict).toContainText('本業為主、偏財加分');
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('興趣與性格測驗：一題一頁、可以上一題、先停下次接著做；做完自動存、結果變成綜合推薦的興趣與性格兩項、看得到 E／I', async ({ page }) => {
   await seed(page);
   await page.goto('/');

@@ -58,8 +58,11 @@ export function topicContext({ bazi = null, ziwei = null, natal = null, reading 
   const late = lateInYear(today, { year: y0 });
   const years = Array.from({ length: 10 }, (_, i) => y0 + (late ? 1 : 0) + i);
   const lns = ok ? liunian(bazi, years) : [];
-  // 年紀三段（未滿 18 歲、上班年紀、六十歲以上）：每個專題的講法跟著換（age.js 的 lifeAt）
-  const life = lifeAt(ok ? bazi.birthYear : null, y0);
+  // 年紀三段（未滿 18 歲、上班年紀、六十歲以上）：每個專題的講法跟著換（age.js 的 lifeAt）。
+  // 年紀看日曆上的今年（today.y），不看流年的立春年：工作頁、我需要的人、綜合解讀都這樣算。以前隔年 1 月（立春前）這裡還停在去年，
+  // 2009 年生、今年滿 18 的小美（虛構）人生專題寫「小美今年 17 歲，賺錢是長大以後的事」，同一天工作頁已經照大人講；
+  // 1967 年生、今年滿 60 的大伯財運寫大人的「本業為主、偏財加分」，工作頁已經是長輩版（2026-12-19 第五十一輪重現）
+  const life = lifeAt(ok ? bazi.birthYear : null, today.y);
   const starAt = new Map();
   if (ziwei) for (const p of ziwei.palaces) for (const s of [...p.major, ...p.minor]) starAt.set(s.name, p.name);
   /** 某一年的紫微流年：流年命宮在哪一宮、祿權科忌各進哪一宮（四化看那一年的天干、流年命宮看地支） */
@@ -77,7 +80,8 @@ export function topicContext({ bazi = null, ziwei = null, natal = null, reading 
   const agreeBy = (tag) => ((agree.find((t) => t.tag === tag) || {}).systems || []).join('、');
   return {
     bazi: ok ? bazi : null, ziwei, natal, reading, quiz, gender, today, ys, dmWx, groups, tone, years, lns, zyear, palace, consensus, agreeBy, lifePath, mayaAnalog, life,
-    // thisYear：今年（立春年），年紀和叮嚀的「今年」看它；late 時 years 從明年起，years[0] 就不是今年
+    // thisYear：流年的今年（立春年），叮嚀的「今年」看它；年紀看日曆的今年（上面的 life、grownCtx 的 age 用 today.y）。
+    // late 時 years 從明年起，years[0] 就不是今年
     thisYear: y0, late,
     ss: ok ? shensha(bazi) : [],
     hasShen: (name) => ok && shensha(bazi).some((x) => x.name === name),
@@ -93,7 +97,7 @@ export const grownYears = (birthYear) => Array.from({ length: 10 }, (_, i) => bi
 function grownCtx(C) {
   if (C.life !== 'young' || !C.bazi) return C;
   const years = grownYears(C.bazi.birthYear);
-  return { ...C, years, lns: liunian(C.bazi, years), grown: { from: years[0], age: C.thisYear - C.bazi.birthYear } };
+  return { ...C, years, lns: liunian(C.bazi, years), grown: { from: years[0], age: C.today.y - C.bazi.birthYear } };
 }
 /**
  * 健康的年份是「那一年身體要多照顧」的提醒，不是叫人那一年去做的事：今年的流年快過完（C.late）也照列今年，
