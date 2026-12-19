@@ -310,9 +310,11 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
       h('p', { class: 'muted small center', text: `上北下南（和地圖一樣）。大字是 ${r.year} 年的星，小字是這個月（${r.month.from.m}/${r.month.from.d}–${r.month.to.m}/${r.month.to.d}）的星。金線是飛星的順序：從中宮出發，依洛書飛到西北、西、東北、南、北、西南、東、東南。` }),
       h('p', { class: 'muted small', text: fs.period.note }),
       h('ul', { class: 'reasons' }, r.goodStars.map((s) => h('li', { class: 'tone-good', text: `${F.place(s.dir)}・${s.name}：${s.theme}。${s.tip}。` })), r.badStars.map((s) => h('li', { class: 'tone-bad', text: `${F.place(s.dir)}・${s.name}：${s.theme}。${s.tip}。${STAR_CURE_WHY[s.star] || ''}` }))),
+      // 太歲「可坐不可向」：《欽定協紀辨方書》卷三太歲條引《神樞經》「不可向之」，按語「向之云者，與太歲對，則身居歲破之地也」，
+      // 歲破條「向歲破即坐太歲」。背靠太歲可以，不能面向太歲；以前寫成「不要背對太歲」，剛好講反
       h('p', { class: 'warn', text: r.before
-        ? `太歲在${fs.taisui.dir}（${fs.taisui.zhi}）、歲破在${fs.taisui.breaker}：這兩個方位立春前避免動土、裝修，座位不要背對太歲。立春（${r.before.m}/${r.before.d}）起太歲換到${r.next.flying.taisui.dir}、歲破換到${r.next.flying.taisui.breaker}。`
-        : `太歲在${fs.taisui.dir}（${fs.taisui.zhi}）、歲破在${fs.taisui.breaker}：這兩個方位今年避免動土、裝修，座位不要背對太歲。` }),
+        ? `太歲在${fs.taisui.dir}（${fs.taisui.zhi}）、歲破在${fs.taisui.breaker}：這兩個方位立春前避免動土、裝修，座位不要面向太歲。立春（${r.before.m}/${r.before.d}）起太歲換到${r.next.flying.taisui.dir}、歲破換到${r.next.flying.taisui.breaker}。`
+        : `太歲在${fs.taisui.dir}（${fs.taisui.zhi}）、歲破在${fs.taisui.breaker}：這兩個方位今年避免動土、裝修，座位不要面向太歲。` }),
     )),
     asProcess(houseCard({ X, F, r, sheet: ctx.sheet, today: opts.today })),
     fixCard,

@@ -9061,7 +9061,7 @@ test('開運佈置：隔年 1 月（立春前）講「立春前還是 2026 年�
   await openFold(page, 'fengshui');
   const fly = dv.locator('#fs-flying');
   await expect(fly.locator('.card-head .sub')).toHaveText('九宮飛星：用到 2/3，立春（2/4）起換 2027 年');
-  await expect(fly.locator('p.warn')).toHaveText('太歲在南（午）、歲破在北：這兩個方位立春前避免動土、裝修，座位不要背對太歲。立春（2/4）起太歲換到西南、歲破換到東北。');
+  await expect(fly.locator('p.warn')).toHaveText('太歲在南（午）、歲破在北：這兩個方位立春前避免動土、裝修，座位不要面向太歲。立春（2/4）起太歲換到西南、歲破換到東北。');
   const advice = dv.locator('#fs-house ul.reasons').first().locator('li');
   await expect(advice.filter({ hasText: '2026 年五黃到向首（南）' })).toContainText('大門這一邊立春（2/4）前別動工、別換門');
   await expect(advice.filter({ hasText: '西北：二黑向星、五黃山星' })).toContainText('2026 年的二黑又飛到這裡，和宅盤疊在一起，立春（2/4）前特別別動工、少久待。');
@@ -9079,6 +9079,34 @@ test('開運佈置：隔年 1 月（立春前）講「立春前還是 2026 年�
   await openFold(page, 'fengshui');
   await expect(fly.locator('.card-head .sub')).toHaveText('九宮飛星：今年財星、五黃、太歲各在哪個方向');
   await expect(advice.filter({ hasText: '2026 年五黃到向首（南）' })).toContainText('大門這一邊今年別動工、別換門');
+});
+
+test('開運佈置：有利方位在歲破也提醒，改放的方位跳過碰上二黑的；飛星卡寫「座位不要面向太歲」；王小明照舊（第五十六輪）', async ({ page }) => {
+  // 第五十六輪重現：小寶（虛構，2020/5/5）喜用水，2026 年「北」是歲破，佈置重點沒有提醒、擺什麼卡也沒寫改放哪裡；
+  // 同一張表上面寫「歲破在北，避免動土裝修」。飛星卡寫「座位不要背對太歲」，和《欽定協紀辨方書》太歲「不可向之」相反
+  await page.clock.setFixedTime(new Date('2026-12-19T10:00:00+08:00'));
+  const at = '2026-12-19T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  const KID = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  await seed(page, [ME, KID]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('fengshui');
+  const feature = dv.locator('section.card.feature');
+  const plan = feature.locator('ol.plan');
+  const placeWarn = dv.locator('p.warn', { hasText: '開運擺設改放' });
+  // 王小明：「南」五黃、太歲，次要「木」的東、東南都沒碰上，一字照舊
+  await expect(plan).toContainText('注意：你的有利方位「南」今年剛好是五黃、太歲所在。今年那裡只做化解（金屬擺件、保持安靜），開運擺設改放在次要喜用「木」的方位「東、東南」。');
+  await expect(placeWarn).toHaveText('2026 年「南」有五黃、太歲，今年開運擺設改放「東、東南」。');
+  await openFold(page, 'fengshui');
+  await expect(dv.locator('#fs-flying p.warn')).toHaveText('太歲在南（午）、歲破在北：這兩個方位今年避免動土、裝修，座位不要面向太歲。');
+  // 小寶：「北」是歲破；次要「金」的「西北」是二黑，只放「西」
+  await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(KID.id);
+  await expect(feature.locator('.card-head .sub')).toHaveText('對小寶有幫助的五行「水」・2026 年');
+  await expect(plan).toContainText('注意：小寶的有利方位「北」今年剛好是歲破所在。今年那裡只做化解（金屬擺件、保持安靜），開運擺設改放在次要喜用「金」的方位「西」（「西北」有二黑）。');
+  await expect(placeWarn).toHaveText('2026 年「北」有歲破，今年開運擺設改放「西」。');
+  await expect(plan).toContainText('2026 年的財星：九紫在「東南」、八白在「東」，這兩個方位保持明亮乾淨，擺黑曜石或水耕黃金葛。');
 });
 
 test('奇門遁甲：選時辰排出九宮盤（上南下北，逐宮和外部排盤一致）、點格子看說明不重畫；年命落宮和這一天 13 個時辰；節氣交接的時辰可以看另一邊；換時辰、換日期、回到現在；不存東西、不連外（固定 2026-12-07 14:35）', async ({ page, baseURL }) => {
