@@ -769,6 +769,12 @@ const kidPlanOf = (to) => [
 ];
 // 看六十歲以上（也是選「退休」的人原本的步驟）：不講履歷、存生活費、離職，先用志工、兼職接觸
 const oldPlanOf = (to) => ['先用志工、兼職或顧問的方式接觸，不用一開始就全職。', `把過去的經驗帶進來：${to.skills}裡，哪些本來就會？`];
+// 長輩的選項卡不列「怎麼入行」（打工學、當助教、在職推動、轉全職是找工作的人的做法，第三十五輪），
+// 但擺攤、民宿開始前要先問清楚的法規那一句還是要講：從怎麼入行裡挑出來，放在長輩的步驟後面
+const lawOf = (to) => {
+  const s = String(to.entry || '').split('；').find((x) => /規定|許可|登記/.test(x));
+  return s ? [/[。）]$/.test(s) ? s : `${s}。`] : [];
+};
 
 // 換跑道的時機：變動的訊號落在順的年份最好
 const CHANGE_TAGS = ['傷官年', '七殺年', '偏印年', '食神年', '偏財年', '沖月支', '交大運', '新循環', '木星回歸'];
@@ -832,7 +838,8 @@ export function careerPlan({
   const timing = changeTiming(workYears);
   const thisYear = years[0] || null;
   const related = from ? MIL_CIVIL[from.id] || [] : [];
-  const prof = { skills, certs, edu, major, from, related };
+  // 準備度的學歷門檻：長輩照講門檻，不叫人回去讀二技、在職專班（old 交給 readinessOf）
+  const prof = { skills, certs, edu, major, from, related, old };
   const filled = skills.length > 0 || certs.length > 0 || !!edu || !!major;
   const svc = young ? '' : service || SERVICE_OF(from);
   // 只有軍警公職才算月退（換成一般工作後殘留的年資不能拿來算）
@@ -849,9 +856,10 @@ export function careerPlan({
     if (ready && (dist === 'far' || dist === 'mid')) dist = dist === 'far' ? 'mid' : 'near';
     // 長輩不排跳板工作（「先到某某累積經驗再轉」是要轉職的人的做法）
     const bridge = dist === 'far' && !old ? bridgeOf(from, to, { ranked, ys }) : null;
-    const plan = young ? kidPlanOf(to) : old ? oldPlanOf(to) : planOf(dist, { from, to, bridge, tenure });
+    const plan = young ? kidPlanOf(to) : old ? [...oldPlanOf(to), ...lawOf(to)] : planOf(dist, { from, to, bridge, tenure });
     if (stepUp(from, to) >= 2 && !ready) {
-      plan.unshift(`「${to.name}」的入行門檻比現在高（通常要相關學歷或證照）：先查清楚要哪些資格，${old ? '挑門檻低的方式先接觸' : '用在職進修、夜間部或職訓補上'}。`);
+      plan.unshift(old ? `「${to.name}」的門檻比現在的工作高（通常要相關學歷或證照）：先查清楚要哪些資格，挑門檻低的方式先接觸。`
+        : `「${to.name}」的入行門檻比現在高（通常要相關學歷或證照）：先查清楚要哪些資格，用在職進修、夜間部或職訓補上。`);
     }
     if (readiness) {
       const have = [...readiness.haveSkills, ...readiness.haveCerts.map((c) => `證照「${c}」`)];
@@ -989,11 +997,13 @@ export function careerPlan({
   // 深入說明照天賦分組挑具體工作用：多拿一些（反正每個工作都已經算過分數），每一型才挑得到 3 個
   const pool = old ? [] : recommendJobs({ ranked, ys, quiz, prof, priority: pr, exclude: [], age, young, service: svc, n: 120, who: W });
   const path = young || old ? null : choosePath({ from, curFit, curOverall, items, priority: pr, runway, timing, years: workYears, pension, when, birthYear: by });
-  // 軍警專長在民間對應的工作；用你現在的本事（技能、證照、科系）就搆得到的工作
+  // 軍警專長在民間對應的工作；用你現在的本事（技能、證照、科系）就搆得到的工作。
+  // 長輩不列（第三十五輪）：和綜合推薦一樣是找工作的人用的，畫面上「本事能去哪裡」整張不出現；
+  // 以前 86 歲的阿公填了學歷，那張卡叫他「再補幾項阿公會的…或看想做的工作「可以考的證照」」
   const score = (x) => ({ job: x, fit: jobFit(x, { ranked, ys, who: W }), readiness: readinessOf(x, prof) });
   const byReady = (a, b) => (b.readiness ? b.readiness.pct : 0) - (a.readiness ? a.readiness.pct : 0) || b.fit.score - a.fit.score;
-  const civil = related.map(jobOf).filter(Boolean).map(score).sort(byReady);
-  const ready = filled
+  const civil = old ? [] : related.map(jobOf).filter(Boolean).map(score).sort(byReady);
+  const ready = filled && !old
     // 官方細類沿用常見工作的（like）不重複列
     // 軍警專長對應的工作上面已經列了，不重複
     ? [...CURATED, ...OFFICIAL].filter((x) => !x.status && !x.like && x.id !== current && !targets.includes(x.id) && !related.includes(x.id)).map(score)

@@ -16,7 +16,8 @@
 // （2026-12-15 用虛構的六歲小孩重現：「2031（11 歲）是轉換的好時機」「現在走偏財大運：跑業務、開發客戶」）
 // 看 60 歲以上的長輩（第三十一輪）：天賦、流年照算，講法換成想找點事做的人用得上的——不排轉換路線、不列綜合推薦、
 // 不講升官年，時間軸 10 年、衝穩守講成動穩守，表單不問年資、能撐多久、想何時換（2026-12-18 用虛構的 78 歲姑婆重現：
-// 「轉行也可以考慮 AI 工程師」「2031（83 歲）是轉換的好時機」「近 5 年沒有升官年，要等到 2043（95 歲）」）
+// 「轉行也可以考慮 AI 工程師」「2031（83 歲）是轉換的好時機」「近 5 年沒有升官年，要等到 2043（95 歲）」）。
+// 第三十五輪：選項卡不列怎麼入行、要補的能力，「本事能去哪裡」整張不出現（和綜合推薦一樣是找工作的人用的）
 // 上一版的問題（使用者回饋「沒有很完美」）：推薦分三份互相打架、時機講三次、只看命盤不看現實、分數看不懂、只有換或不換。
 
 import { h, fill, scoreBar } from '../ui/dom.js';
@@ -268,14 +269,16 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       item && item.readiness ? h('p', { class: 'small ready-line' }, h('b', { text: '準備度：' }), h('span', { text: readyLine(item.readiness) })) : null,
       traitChips(job),
       h('details', { class: 'more' },
-        h('summary', { text: item ? (young ? '為什麼、現在可以做的、將來怎麼入行' : old ? '為什麼、怎麼開始、怎麼入行' : '為什麼、怎麼轉、怎麼入行') : '為什麼' }),
+        h('summary', { text: item ? (young ? '為什麼、現在可以做的、將來怎麼入行' : old ? '為什麼、怎麼開始' : '為什麼、怎麼轉、怎麼入行') : '為什麼' }),
         h('ul', { class: 'reasons' }, fit.why.map((t) => h('li', { class: 'tone-info', text: t }))),
         item ? [
           item.bridge ? h('p', {}, h('b', { text: '跳板工作：' }), h('span', { text: `先到「${item.bridge.name}」，再到「${job.name}」。` })) : null,
           h('p', {}, h('b', { text: young ? '現在可以做的：' : old ? '怎麼開始：' : '怎麼轉：' })),
           h('ol', { class: 'plan' }, item.plan.map((t) => h('li', { text: t }))),
-          h('p', {}, h('b', { text: young ? '將來怎麼入行：' : '怎麼入行：' }), h('span', { text: job.entry })),
-          h('p', {}, h('b', { text: young ? '將來要補的能力：' : '要補的能力：' }), h('span', { text: job.skills })),
+          // 長輩不列怎麼入行（打工學、當助教、轉全職是找工作的人的做法；法規那一句核心已經放進步驟）、
+          // 要補的能力（長輩的第二步「把過去的經驗帶進來：…裡，哪些本來就會？」已經列了同一串，第三十五輪）
+          old ? null : h('p', {}, h('b', { text: young ? '將來怎麼入行：' : '怎麼入行：' }), h('span', { text: job.entry })),
+          old ? null : h('p', {}, h('b', { text: young ? '將來要補的能力：' : '要補的能力：' }), h('span', { text: job.skills })),
         ] : null,
         h('p', {}, h('b', { text: `AI 的影響（${['低', '中', '高'][job.ai]}）：` }), h('span', { text: aiNoteOf(job, old) }))));
   }
@@ -372,8 +375,10 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       rows.length > n ? h('details', { class: 'more', id: `job-more-${key}` }, h('summary', { text: `再看 ${rows.length - n} 個` }), h('ul', { class: 'reasons' }, rows.slice(n).map(abilityItem))) : null,
     ];
     const milSide = res.from && (res.from.group === 'military' || res.service === 'mil');
-    // 孩子沒有「現在的本事在外面值多少」這件事：準備度照樣在選項卡、綜合推薦裡
-    fill(abilityBox, !young && (res.from || res.filled) ? h('section', { class: 'card', id: 'job-ability' },
+    // 孩子沒有「現在的本事在外面值多少」這件事：準備度照樣在選項卡、綜合推薦裡。
+    // 長輩也不列（第三十五輪）：民間對應的工作、搆得到的工作和綜合推薦一樣是找工作的人用的（核心回空的），
+    // 月退那一句在老師總評的補充想法裡已經有
+    fill(abilityBox, !young && !old && (res.from || res.filled) ? h('section', { class: 'card', id: 'job-ability' },
       cardHead(h, 'compass', `${who}的本事能去哪裡`, '已經會的，在外面值多少'),
       res.pension ? h('p', { class: 'ai-box pension-note', text: res.pension.text }) : null,
       res.civil.length ? [h('h3', { text: `「${res.from.name}」在民間對應的工作` }), list('civil', res.civil)] : null,

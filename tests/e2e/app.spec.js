@@ -3821,6 +3821,67 @@ test('第三十四輪（2026/12/18）：長輩工作頁剩下的求職字——�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第三十五輪（2026/12/18）：長輩的選項比一比不列怎麼入行、要補的能力，準備度不叫人回去讀書，擺攤照講法規；「本事能去哪裡」整張不出現；大人照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：姑婆（1948/3/12 10:00 女，78 歲；現在「會計」，想做「記帳士／稅務」「AI 應用開發」「內容創作者」；高中、會 Office、有會計證照）、
+  // 姨丈（1961/2/3 14:00 男，65 歲；現在「司機／外送」，想做「開小店」「自由接案」「小吃攤、餐車」）、媽媽（1975/4/2 09:00 女，51 歲；填法同姑婆）。
+  // 改以前姨丈的「自由接案」寫「怎麼入行：先在下班時間接 1～2 個小案，案源穩定再轉全職。」，同一張卡的步驟才說「不用一開始就全職」；
+  // 「要補的能力」和步驟的第二步列同一串；姑婆的「內容創作者」準備度寫「多半要大學以上學歷：可以讀二技、在職專班或空中大學補上。」；
+  // 「姑婆的本事能去哪裡」列「會計及簿記事務人員」和「加到想做的工作」
+  const GUPO = { id: 'p-3535353535353501', name: '姑婆', gender: '女', createdAt: at, raw: raw(1948, 3, 12, '10:00'),
+    career: { current: 'accountant', targets: ['tax', 'ai_builder', 'creator'], edu: 'hs', skills: ['office'], certs: ['tc_account'] } };
+  const YIZHANG = { id: 'p-3535353535353505', name: '姨丈', gender: '男', createdAt: at, raw: raw(1961, 2, 3, '14:00'),
+    career: { current: 'driver', targets: ['shop', 'freelancer', 'stall_food'], skills: ['drive_car', 'vehicle'] } };
+  const MAMA = { id: 'p-3535353535353506', name: '媽媽', gender: '女', createdAt: at, raw: raw(1975, 4, 2, '09:00'),
+    career: { current: 'accountant', targets: ['tax', 'ai_builder', 'creator'], edu: 'hs', skills: ['office'], certs: ['tc_account'] } };
+  await seed(page, [ME, GUPO, YIZHANG, MAMA]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  const cmp = dv.locator('#job-compare');
+  const opt = (name) => cmp.locator('.opt').filter({ has: page.locator('.opt-head > b', { hasText: new RegExp(`^${name}`) }) });
+  const chip = (text) => dv.locator('nav.jump .jump-chip', { hasText: text });
+  // 找工作、回學校的字（長輩的選項卡連收起來的摺疊裡都不該有）
+  const HUNT = /怎麼入行|要補的能力|轉全職|下班時間|打工|助教|在職|二技|學士後|徵才|一年生活費/;
+
+  await tab(page, 'destiny');
+  await who.selectOption(YIZHANG.id);
+  await tool.selectOption('career');
+  // 想做的工作：摺疊是「為什麼、怎麼開始」，裡面是長輩的步驟；小吃攤多一句開賣前要問清楚的法規
+  await expect(opt('自由接案').locator('details.more > summary')).toHaveText('為什麼、怎麼開始');
+  await expect(opt('自由接案').locator('ol.plan > li').first()).toHaveText('先用志工、兼職或顧問的方式接觸，不用一開始就全職。');
+  await expect(opt('小吃攤').locator('ol.plan')).toContainText('各縣市對攤販、食品衛生有規定，開賣前先問清楚。');
+  await expect(cmp).not.toContainText(HUNT);
+  await expect(dv.locator('#job-ability')).toHaveCount(0);
+
+  // 姑婆：準備度照算（要從頭準備），學歷門檻照講、不叫人回去讀書；填了技能證照也沒有「本事能去哪裡」，「跳到」也沒有那一顆
+  await who.selectOption(GUPO.id);
+  await expect(opt('內容創作者').locator('.ready-line')).toHaveText('準備度：要從頭準備。多半要大學以上學歷。');
+  await expect(opt('內容創作者').locator('details.more > summary')).toHaveText('為什麼、怎麼開始');
+  await expect(cmp).not.toContainText(HUNT);
+  await expect(dv.locator('#job-ability')).toHaveCount(0);
+  await expect(chip('選項比一比')).toHaveCount(1);
+  await expect(chip('本事能去哪裡')).toHaveCount(0);
+
+  // 媽媽（51 歲，大人）：照舊
+  await who.selectOption(MAMA.id);
+  await expect(opt('內容創作者').locator('.ready-line')).toHaveText('準備度：要從頭準備。多半要大學以上學歷：可以讀二技、在職專班或空中大學補上。');
+  await expect(opt('內容創作者').locator('details.more > summary')).toHaveText('為什麼、怎麼轉、怎麼入行');
+  await expect(opt('內容創作者')).toContainText('怎麼入行：選一個能長期講的主題，固定頻率發 3 個月看數據；先兼職。');
+  await expect(opt('內容創作者')).toContainText('要補的能力：');
+  await expect(dv.locator('#job-ability h2')).toHaveText('媽媽的本事能去哪裡');
+  await expect(chip('本事能去哪裡')).toHaveCount(1);
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test.describe('我需要的人：名單比對跑完前標忙碌中、出錯時說清楚（2026-12-18 wide-people-1440）', () => {
   // service worker 會先接手請求，page.route 就攔不到；這組測試關掉 service worker
   test.use({ serviceWorkers: 'block' });

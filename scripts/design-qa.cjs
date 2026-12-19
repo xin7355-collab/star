@@ -657,6 +657,51 @@ const tab = async (page, view) => { await page.locator(`.tabbar [data-view="${vi
 const oracle = async (page, label) => { await tab(page, 'oracle'); await page.locator('#view-oracle .seg label', { hasText: label }).click(); await page.waitForTimeout(300); };
 const tool = (page, id) => page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' }).selectOption(id);
 
+/**
+ * 工作頁正在看的人是不是長輩（滿 60 歲）：用 App 自己的 lifeAt，年份是 App 看到的「今天」（固定時間或真的今天，台北時區）。
+ * 長輩不列本事卡（第三十五輪），軍職那一步要等的東西不一樣。長內容組正在看的人 1962 年生，固定時間 2027 年底是 65 歲。
+ */
+async function isElder(person, fixedTime) {
+  const { lifeAt } = await import('../js/core/age.js');
+  const birthYear = person.raw.era === 'roc' ? person.raw.year + 1911 : person.raw.year;
+  const year = Number(new Intl.DateTimeFormat('en', { timeZone: 'Asia/Taipei', year: 'numeric' }).format(fixedTime ? new Date(fixedTime) : new Date()));
+  return lifeAt(birthYear, year) === 'old';
+}
+
+/** 工作頁填軍職：目前的工作搜「通電資訊」選第一個、年資 13 年、技能加「無線電」（目前的工作挑選器要先打開） */
+async function fillMil(page) {
+  const plan = page.locator('#job-plan');
+  await plan.getByRole('searchbox', { name: '搜尋目前的工作' }).fill('通電資訊');
+  await page.locator('#job-plan .job-hit').first().click();
+  await plan.getByRole('combobox', { name: '年資' }).selectOption('13');
+  // snap() 已經把所有摺疊打開過，用點的會反而收起來：直接設成打開
+  await page.locator('#job-plan details.job-extra').evaluate((d) => { d.open = true; });
+  await plan.getByRole('button', { name: /加技能/ }).click();
+  await plan.getByRole('searchbox', { name: '搜尋技能' }).fill('無線電');
+  await page.locator('#job-plan .job-hit').first().click();
+  await plan.getByRole('button', { name: '完成' }).click();
+}
+
+/**
+ * 本事卡（月退提醒、民間對照、準備度，標題和小標帶名字）：長內容組正在看的人是長輩、不列本事卡（第三十五輪），
+ * 改看名單上一位大人——第 21 個，1980 年生，固定時間 2027 年底 47 歲，名字一樣是 20 字沒有空格的英文，
+ * 本事卡在長名字、1440 寬的樣子才量得到（2026-12-19 第三十五輪全套驗證時長內容組卡在等月退提醒）
+ */
+const ADULT_IDX = 20;
+async function abilityTour(browser, width, prefix, opts) {
+  if (await isElder(opts.people[ADULT_IDX], opts.fixedTime)) throw new Error(`量本事卡的第 ${ADULT_IDX + 1} 個人在固定時間已經滿 60 歲（長輩不列本事卡）：請在 scripts/design-qa.cjs 換一位大人`);
+  const { ctx, page } = await openApp(browser, width, { ...opts, activeIdx: ADULT_IDX });
+  await tab(page, 'destiny');
+  await tool(page, 'career');
+  await page.waitForSelector('#view-destiny .career-years .cy');
+  await page.locator('#job-plan').getByRole('button', { name: /^目前的工作/ }).click();
+  await fillMil(page);
+  await page.waitForSelector('#job-ability .pension-note');
+  const file = await snap(page, `${prefix}career-ability`, width);
+  await ctx.close();
+  return file;
+}
+
 /** 在範例手掌上點三個校正點、描一條生命線（位置由 App 給，和畫範例手掌用同一套座標） */
 async function practiceTrace(page) {
   const cv = page.locator('#view-destiny canvas.palm-canvas');
@@ -760,17 +805,12 @@ async function tour(browser, width, prefix, opts) {
   await page.locator('#job-plan').getByRole('searchbox', { name: '搜尋目前的工作' }).fill('紡織');
   await page.waitForSelector('#job-plan .job-hit');
   files.push(await snap(page, `${prefix}career-picker`, width));
-  // 軍職專長＋身分年資＋技能：本事卡（月退提醒、民間對照、準備度）
-  await page.locator('#job-plan').getByRole('searchbox', { name: '搜尋目前的工作' }).fill('通電資訊');
-  await page.locator('#job-plan .job-hit').first().click();
-  await page.locator('#job-plan').getByRole('combobox', { name: '年資' }).selectOption('13');
-  // snap() 已經把所有摺疊打開過，用點的會反而收起來：直接設成打開
-  await page.locator('#job-plan details.job-extra').evaluate((d) => { d.open = true; });
-  await page.locator('#job-plan').getByRole('button', { name: /加技能/ }).click();
-  await page.locator('#job-plan').getByRole('searchbox', { name: '搜尋技能' }).fill('無線電');
-  await page.locator('#job-plan .job-hit').first().click();
-  await page.locator('#job-plan').getByRole('button', { name: '完成' }).click();
-  await page.waitForSelector('#job-ability .pension-note');
+  // 軍職專長＋身分年資＋技能：大人看本事卡（月退提醒、民間對照、準備度）；
+  // 長輩不列本事卡（第三十五輪），月退那一句在老師總評「補充或修正…的想法」裡（收在摺疊裡，進到頁面就好），本事卡另外找大人量（abilityTour）
+  const elder = await isElder(opts.people[opts.people.length > 2 ? 2 : 0], opts.fixedTime);
+  await fillMil(page);
+  if (elder) await page.waitForSelector('#job-master .reasons li:has-text("月退")', { state: 'attached' });
+  else await page.waitForSelector('#job-ability .pension-note');
   files.push(await snap(page, `${prefix}career-mil`, width));
   // 測驗：作答中的一題
   // 長內容組正在看的人已經做過測驗：按「重新測驗」進到作答畫面
@@ -888,6 +928,8 @@ async function tour(browser, width, prefix, opts) {
   await page.waitForSelector('#oracle-lotto .balls');
   files.push(await snap(page, `${prefix}lotto`, width));
   await ctx.close();
+  // 正在看的人是長輩：工作頁的本事卡另外找一位大人量（見軍職那一步）
+  if (elder) files.push(await abilityTour(browser, width, prefix, opts));
   return files;
 }
 

@@ -411,7 +411,7 @@ const READY_LEVELS = [[70, '準備得差不多'], [40, '還要補一些'], [-Inf
  * 沒填技能、證照、學歷、科系任何一項時回傳 null：只靠「現在做什麼」算出來的數字會誤導。
  * @param job jobOf 的結果；prof：{ skills, certs, edu, major, from（現在的工作）, related（現在的工作對得上的民間工作代碼） }
  */
-export function readinessOf(job, { skills = [], certs = [], edu = '', major = '', from = null, related = [] } = {}) {
+export function readinessOf(job, { skills = [], certs = [], edu = '', major = '', from = null, related = [], old = false } = {}) {
   if (!job || job.status) return null;
   if (!skills.length && !certs.length && !edu && !major) return null;
   const haveSkills = skills.map(skillOf).filter((s) => s && matchesJob(job, s.for));
@@ -422,7 +422,9 @@ export function readinessOf(job, { skills = [], certs = [], edu = '', major = ''
   // 相關的實務經驗（同一類工作、軍警專長對應的民間工作）和一項技能差不多重：做了十幾年的人，不該因為沒證照就被算成「還要補很多」
   let pct = 10 + Math.min(3, haveSkills.length) * 20 + Math.min(2, haveCerts.length) * 20 + (majorFit ? 15 : 0) + (sameField ? 20 : 0);
   const gaps = [];
-  // 學歷門檻：專業人員、主管多半要大學；養成期長的（國考、研究所）要相關科系。用 AI 做 App 這類不看學歷
+  // 學歷門檻：專業人員、主管多半要大學；養成期長的（國考、研究所）要相關科系。用 AI 做 App 這類不看學歷。
+  // 六十歲以上（old）照講門檻（準備度照算），但不叫人去讀二技、在職專班、學士後，也不講徵才條件（第三十五輪：
+  // 以前 78 歲的姑婆看到「多半要大學以上學歷：可以讀二技、在職專班或空中大學補上。」）
   const er = EDU_RANK[edu] || 0;
   const build = aiEaseOf(job) === 'build';
   if (edu && job.long === 'grad' && er < 5) {
@@ -430,14 +432,13 @@ export function readinessOf(job, { skills = [], certs = [], edu = '', major = ''
     gaps.push('通常要研究所以上學歷。');
   } else if (edu && job.long && !['young', 'enlist'].includes(job.long) && !majorFit) { // 職業選手、軍職看年齡，不看科系
     pct = Math.min(pct, 40);
-    gaps.push('要相關科系的學歷才能考照（可以讀學士後、在職專班）。');
+    gaps.push(old ? '要相關科系的學歷才能考照。' : '要相關科系的學歷才能考照（可以讀學士後、在職專班）。');
   } else if (edu && job.tier === 4 && er < 4) {
-    // 寫程式、做 App 這一行看作品和實力，不設上限，但照實講徵才條件
-    if (build) gaps.push('徵才常寫大學以上，但這一行看作品和實力：先做出能用的作品，學歷可以邊做邊補。');
-    else {
+    if (!build) {
       pct = Math.min(pct, 50);
-      gaps.push('多半要大學以上學歷：可以讀二技、在職專班或空中大學補上。');
-    }
+      gaps.push(old ? '多半要大學以上學歷。' : '多半要大學以上學歷：可以讀二技、在職專班或空中大學補上。');
+    // 寫程式、做 App 這一行看作品和實力，不設上限，但照實講徵才條件（長輩不講：準備度沒被壓低，徵才條件是找工作的人看的）
+    } else if (!old) gaps.push('徵才常寫大學以上，但這一行看作品和實力：先做出能用的作品，學歷可以邊做邊補。');
   }
   pct = Math.max(5, Math.min(95, Math.round(pct)));
   // 可以考的證照：對得上這個工作、你還沒有的，列兩張
