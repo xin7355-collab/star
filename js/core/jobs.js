@@ -1503,6 +1503,13 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
   const signals = lineOf ? (lineOf.tags || []).filter((t) => (stay ? GO_TAGS : CHANGE_TAGS).includes(t)) : bestOf ? bestOf.signals : [];
   const level = lineOf ? lineOf.level : bestOf ? bestOf.level : null;
   const act = path ? ACT[path.id] || '轉換' : '轉換';
+  // 沒在上班的大人（待業、學生、全職照顧家庭、60 歲前退休：現在的工作是狀態型）沒有升遷可談、沒有辭呈可遞、也沒有「行」可轉。
+  // 以前照上班族講「面試、寫履歷、談升遷時…」「轉行也可以考慮」（第四十九輪用虛構的待業阿美、學生小傑、家管淑芬、52 歲退休的老陳重現）。
+  // 沒填現在的工作、軍職已過現役年齡（plan.from 是 null）不知道有沒有在上班，照原本的講法
+  const idle = !!(plan.from && plan.from.status);
+  // 擇日挑哪種日子：留下來的人談升遷、加薪；起步的人（沒在上班、還沒有正式工作）沒有辭呈可遞，挑面試、報到。
+  // 時機那一點的「怎麼做」和「搭配看」的擇日說明用同一組字：以前搭配看一律寫「面試、簽約、遞辭呈」，同一張卡前後打架
+  const dayFor = stay ? '談升遷、加薪' : act === '起步' ? '面試、報到' : '面試、簽約、遞辭呈';
   // 那一年怎麼講，和同一頁工作時間軸那一年的衝、穩、守同一個判斷（第三十六輪）：以前流年「平」、時間軸標「穩」的年份
   // 也寫「是轉換的好時機」，路線排在近幾年、沒有衝的年份時更常見（840 組試算有 251 組對不上）。
   // 撐到月退的年份可能排在十年外（時間軸那一年沒有標記），照舊講好時機：理由是月退，原因那一句寫
@@ -1540,7 +1547,7 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
       inVerdict: saidTalent,
       claim: `天賦：${top.label}`,
       because: `${top.sources && top.sources.length ? pointsTo(top) : `命理看${W}的工作性質偏這一型：`}${top.desc}`,
-      so: `面試、寫履歷、談升遷時，把「${top.edge}」講具體。`,
+      so: `面試、寫履歷${idle ? '' : '、談升遷'}時，把「${top.edge}」講具體。`,
     });
   } else if (split) {
     points.push(splitPoint(natures, q ? '以測驗的興趣為準：先試做一份相關的工作，做得來再定方向。' : '做「興趣與性格測驗」，或先試做一份相關的工作，做得來再定方向。'));
@@ -1572,10 +1579,13 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
   if (recs.length) {
     // 結論直接點名（斷語講過的工作不再列）：以前只寫「轉行可以考慮的 3 個方向」，路線、天賦移出三行後，這一行要自己有內容
     const named = recs.map((s) => `「${s.job.name}」`).filter((n) => !verdict.includes(n));
-    const fits = named.map((_, i) => `轉行也可以考慮：${named.slice(0, named.length - i).join('')}`).find((t) => t.length <= 40);
+    // 沒在上班的人沒有「行」可轉：斷語點了名（從「…」開始）寫「也可以考慮」，沒點名（先找方向）寫「可以考慮」
+    const lead = idle ? (path && path.target ? '也可以考慮' : '可以考慮') : '轉行也可以考慮';
+    const fits = named.map((_, i) => `${lead}：${named.slice(0, named.length - i).join('')}`).find((t) => t.length <= 40);
+    const kind = idle ? '' : '轉行';
     points.push({
       tone: 'good',
-      claim: fits || (recs.length > 1 ? `轉行可以考慮的 ${recs.length} 個方向` : '轉行可以考慮的方向'),
+      claim: fits || (recs.length > 1 ? `${kind}可以考慮的 ${recs.length} 個方向` : `${kind}可以考慮的方向`),
       because: recsWhy(recs, q),
       // 不寫「老師幫你比」：還沒填狀況時斷語結尾就是「老師再幫你比、排時間」，三行結論又唸一次
       so: '到「綜合推薦」看每一個的原因和收入；有興趣就按「加到想做的工作」，跟其他選項並排比、排時間。',
@@ -1599,9 +1609,8 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
     const avoid = plan.timing.avoid;
     const noQuit = avoid.length && path && ['prep', 'switch', 'side'].includes(path.id);
     const rest = avoid.filter((y) => y !== tYear);
-    // 留下來的人不遞辭呈、還沒有工作的人沒有辭呈可遞：擇日挑的是談升遷、面試報到的日子
-    let so = stay ? '談升遷、加薪的日子，用「時運 → 擇日」挑順的。' : act === '起步' ? '面試、報到的日子，用「時運 → 擇日」挑順的。'
-      : '面試、簽約、遞辭呈的日子，用「時運 → 擇日」挑順的。';
+    // 留下來的人不遞辭呈、還沒有工作的人沒有辭呈可遞：擇日挑的是談升遷、面試報到的日子（dayFor）
+    let so = `${dayFor}的日子，用「時運 → 擇日」挑順的。`;
     if (noQuit && avoid.includes(tYear)) so = `${yr(tYear)}流年「小心」：先找好下一份再遞辭呈${rest.length ? `，${yearsOf(rest, by)}也一樣` : ''}，不要裸辭。`;
     else if (noQuit) so = `正式離職排在 ${yr(tYear)}；${yearsOf(avoid, by)}流年「小心」，${avoid.length > 1 ? '那幾年' : '那一年'}先別裸辭，只做準備、上課、副業。`;
     // 斷語已經寫了那一年（路線的年份、撐到哪一年領月退）就不進三行；沒有路線時斷語不講年份，這一點照樣列。
@@ -1624,7 +1633,7 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
     boosts,
     combos: [
       { label: '人生時間軸', why: '每一年的運勢和要注意的月份', go: ['destiny', { tool: 'liunian' }] },
-      { label: '擇日', why: '面試、簽約、遞辭呈挑順的日子', go: ['fortune', {}] },
+      { label: '擇日', why: `${dayFor}挑順的日子`, go: ['fortune', {}] },
       { label: '開運佈置', why: `書桌、辦公桌照對${W}有利的方位擺`, go: ['destiny', { tool: 'fengshui' }] },
       { label: '解惑', why: '卡在「要不要換」時起一卦，看趨勢和做法', go: ['oracle', { panel: 'jiehuo' }] },
     ],

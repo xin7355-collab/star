@@ -6900,6 +6900,74 @@ test('第四十八輪（2027/1/15）：建議路線的第一步在今年的流�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第四十九輪：沒在上班的大人——待業的阿美、學生小傑、全職照顧家庭的淑芬、52 歲退休的老陳，工作頁不寫談升遷、轉行、遞辭呈、下班試做、在公司爭取；王小明（會計）照舊；不連外', async ({ page, baseURL }) => {
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人。改以前四個人的老師總評都寫「面試、寫履歷、談升遷時，把「…」講具體」「轉行也可以考慮：…」、擇日「面試、簽約、遞辭呈挑順的日子」；
+  // 深入說明寫「面試、談升遷時舉具體的例子講」「用週末或下班時間試做」「老師幫你排怎麼轉」，淑芬比較吃力的照顧型寫「上班時間全力照顧，
+  // 下班把別人的情緒放下」；選項卡寫「怎麼轉：」「現在的工作不算準備度」
+  const MEI = { id: 'p-4949494949494901', name: '阿美', gender: '女', createdAt: at, raw: raw(1996, 5, 20, '10:00'), career: { current: 'jobless', targets: ['2512'] } };
+  const JIE = { id: 'p-4949494949494902', name: '小傑', gender: '男', createdAt: at, raw: raw(2004, 9, 9, '08:00'), career: { current: 'student', targets: [] } };
+  const FEN = { id: 'p-4949494949494903', name: '淑芬', gender: '女', createdAt: at, raw: raw(1986, 11, 11, '14:00'), career: { current: 'homemaker', targets: ['5120'] } };
+  const CHEN = { id: 'p-4949494949494904', name: '老陳', gender: '男', createdAt: at, raw: raw(1974, 7, 7, '09:00'), career: { current: 'retired', targets: [] } };
+  await seed(page, [{ ...ME, career: { current: 'accountant', targets: ['ai_eng'], runway: 'half' } }, MEI, JIE, FEN, CHEN]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const master = dv.locator('#job-master');
+  const fit = dv.locator('#job-talent');
+  const talentDo = master.locator('ol.points > li', { has: page.locator('.pt-claim', { hasText: /^天賦：/ }) }).locator('.pt-line').last();
+  const dayWhy = master.locator('ul.combos li', { hasText: '擇日' }).locator('span');
+  const compare = dv.locator('#job-compare');
+  await tab(page, 'destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('career');
+
+  // 王小明（會計，準備好再換）：照上班族講
+  await expect(master.locator('.master-verdict')).toContainText('宜準備好再換到「AI 工程師」');
+  await expect(talentDo).toHaveText(/^怎麼做面試、寫履歷、談升遷時，把「[^」]+」講具體。$/);
+  await expect(master.locator('.pt-claim', { hasText: /^轉行也可以考慮：「/ })).toHaveCount(1);
+  await expect(dayWhy).toHaveText('面試、簽約、遞辭呈挑順的日子');
+  await expect(fit).toContainText('面試、談升遷時舉具體的例子講');
+  await expect(fit).toContainText('用週末或下班時間試做：兼職、志工、接一個小案，或跟著做一天');
+  await expect(fit).toContainText('在公司裡爭取一塊自己負責的專案');
+  await expect(fit).toContainText('老師幫你排怎麼轉、什麼時候轉');
+  await expect(compare).toContainText('怎麼轉：');
+  await expect(compare).toContainText('現在的工作不算準備度');
+
+  for (const [p, rec, tryOut] of [
+    [MEI, /^也可以考慮：「/, '先試做：兼職、志工、接一個小案，或跟著做一天'],
+    [JIE, /^可以考慮：「/, '用課餘或寒暑假試做：實習、打工、志工，或跟著做一天'],
+    [FEN, /^也可以考慮：「/, '先試做：兼職、志工、接一個小案，或跟著做一天'],
+    [CHEN, /^可以考慮：「/, '先試做：兼職、志工、接一個小案，或跟著做一天'],
+  ]) {
+    await who.selectOption(p.id);
+    await expect(fit.locator('h2')).toHaveText(`${p.name}適合什麼工作（深入說明）`);
+    await expect(talentDo, p.name).toHaveText(/^怎麼做面試、寫履歷時，把「[^」]+」講具體。$/);
+    await expect(master.locator('.pt-claim', { hasText: rec }), p.name).toHaveCount(1);
+    await expect(dayWhy, p.name).toHaveText('面試、報到挑順的日子');
+    for (const w of ['升遷', '遞辭呈', '辭職', '轉行', '下班', '在公司']) await expect(master, `${p.name}：${w}`).not.toContainText(w);
+    await expect(fit, p.name).toContainText('面試、寫履歷時舉具體的例子講');
+    await expect(fit, p.name).toContainText(tryOut);
+    for (const w of ['升遷', '下班', '辭職', '在公司', '上班時間', '用進現在的工作', '怎麼轉']) await expect(fit, `${p.name}：${w}`).not.toContainText(w);
+    await expect(fit, p.name).toContainText('先把 AI 用在手邊的事');
+    await expect(fit, p.name).toContainText('老師幫你排怎麼起步、什麼時候開始');
+    // 選了想做的工作的人（阿美、淑芬）：選項卡的步驟是從頭開始，沒有現在的工作可比
+    if (p.career.targets.length) {
+      await expect(compare, p.name).toContainText('怎麼開始：');
+      for (const w of ['怎麼轉', '現在的工作不算準備度']) await expect(compare, `${p.name}：${w}`).not.toContainText(w);
+    }
+  }
+  // 淑芬比較吃力的是照顧型：做法不講上下班
+  await who.selectOption(FEN.id);
+  await expect(fit).toContainText('非做不可時：設好界線：該照顧的時候全力照顧，結束後把別人的情緒放下；累了要找人輪替。');
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('興趣與性格測驗：一題一頁、可以上一題、先停下次接著做；做完自動存、結果變成綜合推薦的興趣與性格兩項、看得到 E／I', async ({ page }) => {
   await seed(page);
   await page.goto('/');

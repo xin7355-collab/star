@@ -273,11 +273,12 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       item && item.readiness ? h('p', { class: 'small ready-line' }, h('b', { text: '準備度：' }), h('span', { text: readyLine(item.readiness) })) : null,
       traitChips(job),
       h('details', { class: 'more' },
-        h('summary', { text: item ? (young ? '為什麼、現在可以做的、將來怎麼入行' : old ? '為什麼、怎麼開始' : '為什麼、怎麼轉、怎麼入行') : '為什麼' }),
+        // 沒有現在的工作可以轉（學生、待業、全職照顧家庭、退休、沒填：distance 是 start）：步驟是從頭開始，不叫「怎麼轉」（第四十九輪）
+        h('summary', { text: item ? (young ? '為什麼、現在可以做的、將來怎麼入行' : old ? '為什麼、怎麼開始' : item.distance === 'start' ? '為什麼、怎麼開始、怎麼入行' : '為什麼、怎麼轉、怎麼入行') : '為什麼' }),
         h('ul', { class: 'reasons' }, fit.why.map((t) => h('li', { class: 'tone-info', text: t }))),
         item ? [
           item.bridge ? h('p', {}, h('b', { text: '跳板工作：' }), h('span', { text: `先到「${item.bridge.name}」，再到「${job.name}」。` })) : null,
-          h('p', {}, h('b', { text: young ? '現在可以做的：' : old ? '怎麼開始：' : '怎麼轉：' })),
+          h('p', {}, h('b', { text: young ? '現在可以做的：' : old || item.distance === 'start' ? '怎麼開始：' : '怎麼轉：' })),
           h('ol', { class: 'plan' }, item.plan.map((t) => h('li', { text: t }))),
           // 長輩不列怎麼入行（打工學、當助教、轉全職是找工作的人的做法；法規那一句核心已經放進步驟）、
           // 要補的能力（長輩的第二步「把過去的經驗帶進來：…裡，哪些本來就會？」已經列了同一串，第三十五輪）
@@ -332,9 +333,10 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     fill(optionsBox, blocks.length ? h('section', { class: 'card', id: 'job-compare' },
       cardHead(h, 'star', `${who}的選項比一比`, '綜合分數、月薪、準備度、穩定、自由、AI 影響'),
       blocks,
-      // 長輩的工作頁沒有綜合推薦卡（第三十一輪）：不指向那張卡，直接寫一起比了哪幾項（第三十四輪）
+      // 長輩的工作頁沒有綜合推薦卡（第三十一輪）：不指向那張卡，直接寫一起比了哪幾項（第三十四輪）。
+      // 「現在的工作不算準備度」只在有列現在的工作時講（第四十九輪：待業、學生的選項卡沒有現在的工作，還寫這句）
       h('p', { class: 'hint', text: `${old ? `綜合分數一起比：${Object.entries(OVERALL_PARTS).map(([k, x]) => (k === 'priority' ? `${who}在意的` : x.label)).join('、')}（沒有的項目不算 0 分）`
-        : '綜合分數和下面的「綜合推薦」同一把尺（怎麼算寫在那張卡的摺疊裡）'}；現在的工作不算準備度（已經在做了）。穩定、自由、生活平衡是台灣這類工作的大致傾向，實際看公司和個人。` })) : null);
+        : '綜合分數和下面的「綜合推薦」同一把尺（怎麼算寫在那張卡的摺疊裡）'}${res.from && res.curFit ? '；現在的工作不算準備度（已經在做了）' : ''}。穩定、自由、生活平衡是台灣這類工作的大致傾向，實際看公司和個人。` })) : null);
 
     // 綜合推薦：全部工作（常見＋官方 380 種）同一把尺排；前 5 個攤開、其餘收起（10 個全展開在手機上太長）
     // 每一個推薦都寫為什麼（使用者回饋：「告訴我原因」）、從現在的工作轉過去差多遠、同一類還有哪些（被擠掉的不會不見）
@@ -446,7 +448,8 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     h('p', {}, h('b', { text: young ? '將來可以做的角色：' : `${who}可以做的角色：` }), h('span', { text: e.role })),
     h('p', {}, h('b', { text: young ? '現在可以做的：' : '怎麼開始：' }), h('span', { text: e.entry })))));
   function fitCard(res) {
-    const m = workFitReport({ career: r, quiz: p.quiz || null, pool: res.pool, name: who, young, old, age });
+    // 現在是學生、待業、全職照顧家庭、退休（狀態型）：深入說明不講談升遷、下班試做、在公司爭取（第四十九輪）
+    const m = workFitReport({ career: r, quiz: p.quiz || null, pool: res.pool, name: who, young, old, age, status: res.from && res.from.status ? res.from.id : '' });
     // 長輩：講適合做什麼事（不是找什麼工作），不放 AI 時代的建議和新興產業（buildCareer 對長輩回空的）
     const fitTitle = old ? `${who}適合做什麼（深入說明）` : `${who}適合什麼工作（深入說明）`;
     if (!m) return h('section', { class: 'card', id: 'job-talent' }, h('h2', { text: fitTitle }), h('p', { class: 'warn', text: '這個人的生日資料不夠排盤：到「我的」補上生日後重新儲存。' }));

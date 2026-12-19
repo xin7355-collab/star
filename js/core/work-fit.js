@@ -16,6 +16,7 @@ import { QUIZ_AGE, OLD_AGE } from './age.js';
 
 /**
  * 每一型工作性質每天在做的事、需要的環境；cope：剛好是你比較吃力的那一型、又非做不可時怎麼辦。
+ * idleCope：cope 講的是上班的做法（在公司爭取、下班放下）時，給沒在上班的人（待業、學生、全職照顧家庭、退休）的講法；沒有就用 cope。
  * 只寫標籤（「業務開拓型」）時，使用者想像不出那是什麼樣的一天。
  * short：兩個動作的短說法，給「工作方式」的原因和試做的提醒用（從 day 硬切會切出「練到別人取代不了：解決難題」這種半句）
  */
@@ -25,9 +26,11 @@ export const NATURE_DAY = {
   create: { short: '想點子、做作品', day: '想點子、做作品、說故事，讓東西被看見', env: '作品看得到、點子有人採用的地方', cope: '用範本和參考作品起頭，不用從零發想；先求做完，再求做好。' },
   sales: { short: '見人、談條件', day: '見人、聊天、說服、談條件、追成交', env: '按業績計酬、客戶多的地方', cope: '把介紹寫成固定的稿子和流程，照著練；先從熟客、轉介紹開始，不用一開始就陌生開發。' },
   stable: { short: '照流程做事、核對細節', day: '照流程把事情做對、做完、做準', env: '制度完整、規則清楚的組織', cope: '把例行工作做成清單和提醒，固定時間一次處理完，把精神留給擅長的事。' },
-  care: { short: '聽人說話、照顧人', day: '聽人說話、照顧、教、陪伴，看著別人變好', env: '服務對象明確、有人情味的地方', cope: '設好界線：上班時間全力照顧，下班把別人的情緒放下；累了要找人輪替。' },
+  care: { short: '聽人說話、照顧人', day: '聽人說話、照顧、教、陪伴，看著別人變好', env: '服務對象明確、有人情味的地方', cope: '設好界線：上班時間全力照顧，下班把別人的情緒放下；累了要找人輪替。',
+    idleCope: '設好界線：該照顧的時候全力照顧，結束後把別人的情緒放下；累了要找人輪替。' },
   research: { short: '找資料、分析', day: '找資料、分析、比較、寫報告、下判斷', env: '需要判斷、不急著要結果的地方', cope: '每次只研究一個問題、設好時間上限，查完就下決定，不追求完美的答案。' },
-  free: { short: '自己找案子、自己排時間', day: '自己排時間、自己找案子、自己決定怎麼做', env: '按成果計酬、不用打卡的工作', cope: '在公司裡爭取一塊自己負責的專案，用成果換彈性；不急著辭職自己做。' },
+  free: { short: '自己找案子、自己排時間', day: '自己排時間、自己找案子、自己決定怎麼做', env: '按成果計酬、不用打卡的工作', cope: '在公司裡爭取一塊自己負責的專案，用成果換彈性；不急著辭職自己做。',
+    idleCope: '先接一個小案、固定每週的工作時段，用成果累積口碑；不用一開始就全職接案。' },
   finance: { short: '算數字、管預算', day: '算數字、管預算、看報表、配置資源', env: '用數字說話的地方', cope: '用現成的試算表和記帳工具，數字的部分請專業的人幫忙檢查。' },
   mobile: { short: '跑外面、處理現場', day: '跑外面、換地方、處理現場的狀況', env: '常出差、外勤、移動的工作', cope: '外勤集中排在幾天跑完，其他時間留在固定的地方，體力和生活比較顧得到。' },
   public: { short: '面對人群、上台說明', day: '面對很多人、上台、說明、建立形象', env: '有舞台、有群眾的地方', cope: '上台前把重點寫成三句話、多排練；先從小場合、熟悉的人面前開始。' },
@@ -95,11 +98,15 @@ const BIG5_NAME = { E: '外向性', O: '開放性', C: '盡責性' };
  * @returns 老師解盤格式 { badge, split, verdict, points, why, remedies, style, weak, groups } 或 null（沒有任何系統投票）；
  *   split：沒有一型兩家同斷（斷語不說天賦屬哪一型）
  */
-export function workFitReport({ career, quiz = null, pool = [], name = '你', young = false, old: elder = null, age = null }) {
+export function workFitReport({ career, quiz = null, pool = [], name = '你', young = false, old: elder = null, age = null, status = '' }) {
   const ranked = (career && career.ranked) || [];
   if (!ranked.length) return null;
   const W = name;
   const old = elder ?? (!young && Number.isInteger(age) && age >= OLD_AGE);
+  // status：現在的工作是狀態型時的代碼（student 學生、jobless 待業中、homemaker 全職照顧家庭、retired 退休），沒在上班。
+  // 這些人沒有升遷可談、沒有下班時間、沒有公司可爭取，本錢、比較吃力的做法、試做的時間換講法（第四十九輪）；
+  // 沒填（''）不知道有沒有在上班，照上班族講。孩子版、長輩版本來就不講上班（下面都先看 young、old）
+  const idle = !!status;
   const tops = (career.natures && career.natures.length ? career.natures : ranked).slice(0, 2);
   // 兩家以上同斷才叫天賦（票數說明寫「兩個以上系統都投的才算天賦」）。沒有一型做到時 tops 是票最多的兩型、各只有一家說到：
   // 斷語、前兩點不寫「天賦屬…」「天賦第一名」，照實講只有一家說到、先不下結論（第二十九輪：以前照樣寫「姨婆天賦屬穩定制度型＋
@@ -133,7 +140,7 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
       because: old ? `${who}。這一型擅長的是${d.day}。` : `${who}。這一型每天做的是${d.day}，在${d.env}最能發揮。`,
       so: split ? `只當參考：${young ? `社團、比賽、專題先挑用得到「${n.edge}」的試試看` : old ? `先找一件用得到「${n.edge}」的事做做看` : `先試做用得到「${n.edge}」的工作`}，做得來再往這一型走；要防的是${trap}。`
         : young ? `本錢是「${n.edge}」：社團、比賽、專題多挑用得到它的；要防的是${n.trap}。`
-          : old ? `本錢是「${n.edge}」：挑用得到它的事做，最順手；要防的是${trap}。` : `本錢是「${n.edge}」：面試、談升遷時舉具體的例子講；要防的是${n.trap}。`,
+          : old ? `本錢是「${n.edge}」：挑用得到它的事做，最順手；要防的是${trap}。` : `本錢是「${n.edge}」：面試、${idle ? '寫履歷' : '談升遷'}時舉具體的例子講；要防的是${n.trap}。`,
     });
   });
 
@@ -186,8 +193,9 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
       tone: 'bad',
       claim: `比較吃力：${n.label}的${old ? '事' : '工作'}`,
       because: `沒有一個依據指向這一型：它要的是${NATURE_DAY[weak].day}，${contrast}。做得來，但同樣的成果要多花力氣。`,
-      // cope 是上班的做法（找副手、在公司爭取專案、不急著辭職）：孩子不用現在就補弱項，長輩不用勉強
-      so: young ? '現在不用勉強練：先把擅長的練強，將來真的用得上再補。' : old ? '不用勉強：這一類的事交給家人或朋友，挑擅長的做就好。' : `非做不可時：${NATURE_DAY[weak].cope}`,
+      // cope 是上班的做法（找副手、在公司爭取專案、不急著辭職）：孩子不用現在就補弱項，長輩不用勉強，沒在上班的人用 idleCope
+      so: young ? '現在不用勉強練：先把擅長的練強，將來真的用得上再補。' : old ? '不用勉強：這一類的事交給家人或朋友，挑擅長的做就好。'
+        : `非做不可時：${(idle && NATURE_DAY[weak].idleCope) || NATURE_DAY[weak].cope}`,
     });
   }
 
@@ -265,7 +273,7 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
       because: `${groups.map((g) => `${g.nature.label}：${g.jobs.map((s) => `${s.job.name}（${s.overall.score}）`).join('、')}`).join('；')}。括號是綜合，收入、穩定、AI 影響都一起比過。`,
       so: `${low.length ? `${low.join('、')}：命盤說得通，其他條件不支持，當備案。` : ''}${young
         ? '每一個在「綜合推薦」都看得到在做什麼、收入多少；喜歡的加到想做的工作，跟其他選項並排比。'
-        : '每一個在「綜合推薦」或用搜尋都看得到原因和收入；挑一個加到想做的工作，老師幫你排怎麼轉、什麼時候轉。'}`,
+        : `每一個在「綜合推薦」或用搜尋都看得到原因和收入；挑一個加到想做的工作，老師幫你排${idle ? '怎麼起步、什麼時候開始' : '怎麼轉、什麼時候轉'}。`}`,
     });
   }
 
@@ -295,7 +303,8 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
     title: '一個月內確認真的適合',
     steps: [
       `找一位正在做「${first ? first.name : tops[0].jobs[0]}」的人聊 30 分鐘：問他一天在做什麼、最累的是什麼、怎麼入行。`,
-      `用週末或下班時間試做：兼職、志工、接一個小案，或跟著做一天（${NATURE_DAY[firstKey].short.split('、')[0]}的部分最重要）。`,
+      // 沒有下班時間的人（第四十九輪）：學生用課餘、寒暑假，其他人直接試做
+      `${status === 'student' ? '用課餘或寒暑假試做：實習、打工、志工' : idle ? '先試做：兼職、志工、接一個小案' : '用週末或下班時間試做：兼職、志工、接一個小案'}，或跟著做一天（${NATURE_DAY[firstKey].short.split('、')[0]}的部分最重要）。`,
       `上一門入門課或讀一本入門書${skills ? `（先補：${skills}）` : ''}，做出一個小作品或小成果。`,
       '做完再回來看：做起來有精神的才是真的適合；排名高卻做得很累的，換下一個方向。',
     ],
