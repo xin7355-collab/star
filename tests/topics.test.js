@@ -116,7 +116,7 @@ test('人生專題的老師叮嚀：最早的好年份是今年、以後、沒�
   assert.equal(close(at(1950, 3, 2), 'money'), '現在先守住存款：財運到了自然接得住，不用急。');
   assert.equal(close(at(1950, 3, 2), 'home'), '資金先備好：時機到了再出手，不用急。');
   // 共用的年份分支：沒有出生年時年份不黏字
-  // thisYear：今年（叮嚀的「今年」看它，不看 years 的第一年；12 月 years 從明年起）
+  // thisYear：今年（手做的資料沒有 today，叮嚀的「今年」看它，不看 years 的第一年；12 月 years 從明年起）
   const C = { years: Array.from({ length: 10 }, (_, i) => 2026 + i), thisYear: 2026, bazi: null };
   const o = { now: '今年', later: (y) => `${y}起`, none: '沒有' };
   assert.equal(whenClosing(C, [{ year: 2030 }, { year: 2028 }], o), '2028 年起', '挑最早的一年');

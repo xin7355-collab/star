@@ -80,7 +80,8 @@ export function topicContext({ bazi = null, ziwei = null, natal = null, reading 
   const agreeBy = (tag) => ((agree.find((t) => t.tag === tag) || {}).systems || []).join('、');
   return {
     bazi: ok ? bazi : null, ziwei, natal, reading, quiz, gender, today, ys, dmWx, groups, tone, years, lns, zyear, palace, consensus, agreeBy, lifePath, mayaAnalog, life,
-    // thisYear：流年的今年（立春年），叮嚀的「今年」看它；年紀看日曆的今年（上面的 life、grownCtx 的 age 用 today.y）。
+    // thisYear：流年的今年（立春年）：逐年看的標題看它（tool-topics.js：從它起是「未來 10 年」）。
+    // 年紀和叮嚀的「今年」看日曆的今年（上面的 life、grownCtx 的 age、whenClosing 都用 today.y）。
     // late 時 years 從明年起，years[0] 就不是今年
     thisYear: y0, late,
     ss: ok ? shensha(bazi) : [],
@@ -274,12 +275,20 @@ function spanOf(C, list) {
 const mixedOf = (C) => (C.life === 'young' ? MIXED_18 : MIXED_60);
 /**
  * 老師叮嚀的年份分支：最早的好年份是今年、在以後、沒有，各給一句。
- * 「今年」看 C.thisYear：今年的流年快過完時年份從明年起排（C.late），明年的好年份講成「今年就報」就錯了一年
+ * 「今年」是月曆上的今年（C.today.y）：看的人讀到「今年」想的是月曆。
+ * - 今年的流年快過完（C.late，約立冬到年底）年份從明年起排，明年的好年份不講成「今年就報」（第三十七輪）。
+ * - 隔年 1 月（立春前）月曆已經是新的一年，好年份的流年幾週後就開始：和立春後同一句（第五十二輪）。以前看流年的今年
+ *   （C.thisYear，1 月還是去年）：健康寫「2027 年（77 歲）前把健康檢查排好」，月曆上已經是 2027 年；
+ *   置產、考試寫「時機到了再出手，不用急」「現在開始準備：考運一到…」，立春後同一個人寫「看到對的就出手」「想考的證照今年就報」。
+ * - running：最早的年份是還沒過完的去年流年（只有健康照列，nowCtx）。1 月寫「今年」會被讀成月曆的今年；不給就用 now。
+ * 手做的資料沒有 today 時看 C.thisYear
  */
-export function whenClosing(C, list, { now, later, none }) {
+export function whenClosing(C, list, { now, later, none, running = now }) {
   const f = firstOf(list);
   if (!f) return none;
-  return f.year === C.thisYear ? now : later(yin(C, f));
+  const cal = C.today ? C.today.y : C.thisYear;
+  if (f.year === cal) return now;
+  return f.year < cal ? running : later(yin(C, f));
 }
 /**
  * 年份的重點：好的年份（列進三行結論）、要守的年份（沒有好年份時才列進結論）、都沒有時的一點。
@@ -1110,8 +1119,11 @@ function healthTopic(C) {
     // 保養重點那一點不進三行結論，它的「怎麼做」就寫在斷語裡
     verdict: `${W}的保養重點是「${weak}」（${ELEMENT_CARE[weak].body}）：${habit(weak)}。`,
     // 口吻範本：「八字只有四柱，每個人都會欠一個」——缺一樣講成正常，再講怎麼顧；看醫生那句一定留（健康不取代醫療）
+    // running：隔年 1 月（立春前）最早要照顧的是還沒過完的去年流年（12 月看寫「今年健康檢查先排好」的那一年），
+    // 月曆已經換年，不寫「今年」（第五十二輪）
     closing: `五行總會偏一邊，顧好「${weak}」就好：${whenClosing(C, yp.care, {
       now: '今年健康檢查先排好',
+      running: '健康檢查現在就排好',
       later: (y) => `${y}前把健康檢查排好`,
       none: '作息正常、每年健檢',
     })}，不舒服就早點看醫生。`,

@@ -7088,6 +7088,61 @@ test('第五十一輪（2027/1/20）：人生專題的年紀段看日曆的今�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第五十二輪（2027/1/20）：人生專題老師叮嚀的「今年」看月曆——隔年 1 月（立春前）看，王小明的財運、考試和立春後同一句，健康寫「健康檢查現在就排好」；阿公不寫已經到了的「2027 年前」；換回 12 月照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2027-01-20T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2027-01-20T00:00:00.000Z';
+  const raw = (y, m, d, time) => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: true, time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：阿公（1950/9/9 22:00 男）最早要照顧身體的是 2027；阿嬤（1951/6/1 10:00 女）是還沒過完的 2026 流年。
+  // 改以前 1 月看，叮嚀照流年的今年（2026）分支：阿公寫「2027 年（77 歲）前把健康檢查排好」（月曆上已經是 2027 年），
+  // 阿嬤、王小明寫「今年健康檢查先排好」；王小明的財運、考試寫「…不用急」「現在開始準備…」，立春後才寫「今年拼一下就有」「今年就報」
+  const GONG = { id: 'p-5252525252525201', name: '阿公', gender: '男', createdAt: at, raw: raw(1950, 9, 9, '22:00') };
+  const MA = { id: 'p-5252525252525202', name: '阿嬤', gender: '女', createdAt: at, raw: raw(1951, 6, 1, '10:00') };
+  await seed(page, [ME, GONG, MA]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const card = page.locator('#topic-master');
+  const close = card.locator('.master-close');
+  const pick = (id) => dv.getByRole('combobox', { name: '選擇專題' }).selectOption(id);
+  const health = (weak, mid) => `老師叮嚀五行總會偏一邊，顧好「${weak}」就好：${mid}，不舒服就早點看醫生。`;
+  await tab(page, 'destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('topics');
+  // 王小明：財運、考運最早的好年份是 2027，月曆上就是今年
+  await pick('money');
+  await expect(close).toHaveText('老師叮嚀今年拼一下就有：賺到的先存起來。');
+  await pick('study');
+  await expect(close).toHaveText('老師叮嚀想考的證照今年就報：拼一下就有。');
+  // 健康：最早要照顧的是 2026 的流年（到立春才過完），三行結論照列；叮嚀不寫「今年」
+  await pick('health');
+  await expect(card).toContainText('身體要多照顧：2026（36 歲）、2032（42 歲）');
+  await expect(close).toHaveText(health('火', '健康檢查現在就排好'));
+  await who.selectOption(GONG.id);
+  await expect(close).toHaveText(health('水', '今年健康檢查先排好'));
+  await expect(card).not.toContainText('2027 年（77 歲）前');
+  await who.selectOption(MA.id);
+  await expect(close).toHaveText(health('木', '健康檢查現在就排好'));
+
+  // 換回 12 月（月曆和流年同一年）：照舊
+  await page.clock.setFixedTime(new Date('2026-12-19T10:00:00+08:00'));
+  await page.reload();
+  await tab(page, 'destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('topics');
+  await who.selectOption(GONG.id);
+  await pick('health');
+  await expect(close).toHaveText(health('水', '2027 年（77 歲）前把健康檢查排好'));
+  await who.selectOption(MA.id);
+  await expect(close).toHaveText(health('木', '今年健康檢查先排好'));
+  await who.selectOption(ME.id);
+  await pick('money');
+  await expect(close).toHaveText('老師叮嚀現在把本事練好、存款存好：財運到了才接得住，不用急。');
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('興趣與性格測驗：一題一頁、可以上一題、先停下次接著做；做完自動存、結果變成綜合推薦的興趣與性格兩項、看得到 E／I', async ({ page }) => {
   await seed(page);
   await page.goto('/');

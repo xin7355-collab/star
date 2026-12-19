@@ -4,6 +4,7 @@
 // 同一天工作頁已經照大人講；2010 年生的阿翔寫「今年 16 歲」（同一句接著「2028（18 歲）」，今年其實 17）；
 // 1967 年生、2027 年滿 60 的大伯財運寫大人的「本業為主、偏財加分」，工作頁已經是長輩版。立春後（3/1）看才對。
 // 改成年紀段和孩子的歲數看 today.y；流年的「今年」（thisYear）、年份從哪一年排（late）照舊看立春年。離線可跑。
+// 叮嚀的「今年」第五十二輪起也看月曆（topics-closing-calendar.test.js）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { topicContext, buildTopic, TOPIC_LIST } from '../js/core/topics.js';
@@ -76,12 +77,12 @@ test('12 月看照舊：年紀段和孩子的歲數看 2026（對照組）', () 
   assert.match(topic('大伯', 'money', DEC).verdict, /本業為主、偏財加分/);
 });
 
-test('流年的今年照舊看立春年（對照組）：1 月年份從 2027 排、叮嚀不講「今年」，健康照列 2026 的流年', () => {
+test('流年的今年照舊看立春年（對照組）：1 月年份從 2027 排、健康照列 2026 的流年；叮嚀和立春後同一句（第五十二輪：叮嚀的「今年」看月曆）', () => {
   for (const [name] of PEOPLE) {
     const [C, M] = [charts[name](JAN), charts[name](MAR)];
     assert.deepEqual([C.thisYear, C.late, C.years[0]], [2026, true, 2027], name);
     assert.deepEqual([M.thisYear, M.late, M.years[0]], [2027, false, 2027], name);
-    for (const { id } of TOPIC_LIST) if (id !== 'health') assert.doesNotMatch(topic(name, id, JAN).closing, /今年/, `${name} ${id}`);
+    for (const { id } of TOPIC_LIST) if (id !== 'health') assert.equal(topic(name, id, JAN).closing, topic(name, id, MAR).closing, `${name} ${id}`);
     assert.equal(topic(name, 'health', JAN).years.all[0].year, 2026, name);
     assert.equal(topic(name, 'health', MAR).years.all[0].year, 2027, name);
   }
