@@ -497,6 +497,11 @@ export const asksService = (job) => !!job && (job.group === 'military' || SERVIC
 const MIL_MAX_AGE = 58;
 const MIL_LOW_AGE = 50;
 const MIL_CAPS = '士官長、校官 58 歲，下士到上士、尉官 50 歲，將官另有規定';
+// 服現役滿 20 年的軍官（表單的階級沒有將官，軍官、沒填的都可能是將官）：上將服現役最大年齡 64 歲，參謀總長可以由總統核定
+// 延長一年（第六條），所以年份相減過了 65 歲才確定已經退伍（一級上將不受限，戰時才晉任，不另外算）。士官、士兵最高 58 歲
+const MIL_TOP_AGE = 65;
+const MIL_CAPS_ALL = '士官長、校官 58 歲，下士到上士、尉官 50 歲，上將 64 歲';
+const pastLine = (who, now, caps) => `${who}今年 ${now} 歲，已經過了軍職現役的年齡上限（${caps}），軍職是以前的工作：目前的工作改選現在做的事，或選「退休」。`;
 // 下士到上士、尉官 50 歲就屆齡：服滿 20 年那年過了 50 歲，要升到士官長、校官才撐得到（階級填了就只講那一種；
 // 士兵沒有列：志願士兵的年限另有條例，沒有查證）
 const LOW_CAP = {
@@ -513,23 +518,29 @@ const LOW_CAP = {
  * 警職、文職的月退看年資和起支年齡，條件複雜，只提醒先請人事單位試算，不自己算。
  * @param {{service?:string, years?:string|number, thisYear?:number|null, birthYear?:number|null, rank?:string, who?:string, old?:boolean}} o
  *   rank：RANKS 的值（只用在「要升到士官長、校官」那一句）；who：看別人時換成名字；old：六十歲以上的頁面（滿 20 年那一句不講轉換）
- * @returns {{id:'ok'|'past'|'cap'|'wait'|'early'|'civil', tone:string, text:string, toGo?:number, year?:number}|null}
- *   past：今年已經過了現役的年齡上限，軍職是以前的工作；cap：照填的年資，服滿 20 年那年已經過了年齡上限
+ * @returns {{id:'ok'|'past'|'cap'|'wait'|'early'|'civil', tone:string, text:string, toGo?:number, year?:number, past?:boolean, pastText?:string}|null}
+ *   past：今年已經過了現役的年齡上限，軍職是以前的工作；cap：照填的年資，服滿 20 年那年已經過了年齡上限。
+ *   past: true（id 是 past，或滿 20 年的 ok）：工作頁不再把軍職當現在的工作比（careerPlan）；滿 20 年的另給 pastText（第四十六輪）
  */
 export function pensionOf({ service = '', years = '', thisYear = null, birthYear = null, rank = '', who = '你', old = false }) {
   if (years === '' || years === null || years === undefined) return null;
   const y = Number(years);
   if (!Number.isFinite(y)) return null;
   if (service === 'mil') {
-    if (y >= 20) {
-      // 六十歲以上還在現役的只有將官：退伍時可以選一次領退伍金，所以不說「可以請領」，也不講轉換（長輩的頁面不排轉換）
-      return { id: 'ok', tone: 'good', text: old ? '服現役滿 20 年，符合按月領退休俸的資格；有在領的話，想做的事不用先看收入。'
-        : '服現役已滿 20 年，可以請領月退俸（金額依官階、年資計算）：轉換的財務壓力小很多。' };
-    }
     const now = thisYear !== null ? ageAt(thisYear, birthYear) : null;
+    if (y >= 20) {
+      // 士官、士兵最高 58 歲就屆齡；軍官、沒填階級的可能是將官，看 65 歲
+      const top = rank === 'nco' || rank === 'enlisted' ? MIL_MAX_AGE : MIL_TOP_AGE;
+      const past = now !== null && now > top;
+      // 六十歲以上還在現役的只有將官：退伍時可以選一次領退伍金，所以不說「可以請領」，也不講轉換（長輩的頁面不排轉換）。
+      // 已經退伍的（past）同一句：以前大人版寫「轉換的財務壓力小很多」，人已經不在軍中，沒有要從軍職轉換
+      const ok = { id: 'ok', tone: 'good', text: old || past ? '服現役滿 20 年，符合按月領退休俸的資格；有在領的話，想做的事不用先看收入。'
+        : '服現役已滿 20 年，可以請領月退俸（金額依官階、年資計算）：轉換的財務壓力小很多。' };
+      return past ? { ...ok, past, pastText: pastLine(who, now, top === MIL_MAX_AGE ? MIL_CAPS : MIL_CAPS_ALL) } : ok;
+    }
     // 今年已經過了年齡上限還填軍職：是以前的工作（未滿 20 年做到將官的沒有），差幾年、現在離開領什麼都用不上
     if (now !== null && now > MIL_MAX_AGE) {
-      return { id: 'past', tone: 'info', text: `${who}今年 ${now} 歲，已經過了軍職現役的年齡上限（${MIL_CAPS}），軍職是以前的工作：目前的工作改選現在做的事，或選「退休」。` };
+      return { id: 'past', tone: 'info', past: true, text: pastLine(who, now, MIL_CAPS) };
     }
     const toGo = 20 - y;
     const year = thisYear !== null ? thisYear + toGo : null;

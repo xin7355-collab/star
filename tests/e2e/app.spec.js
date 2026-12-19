@@ -6725,6 +6725,62 @@ test('軍職海巡：通電資訊專長、身分與年資（月退門檻）、�
   await expect(page.locator('#job-plan .job-summary')).toContainText('現在：軍職：通信、電子、資訊・年資 13 年');
 });
 
+test('第四十六輪（2026/12/19）：軍職已經是以前的工作——68 歲的王大同、59 歲的堂哥填了軍職，摘要寫「以前」、老師總評和選項比一比不當現在的工作比；堂哥的民間對應工作照列；36 歲的自己照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-19T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-19T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  const career = { current: 'mil_comm', service: 'mil', rank: 'nco', svcYears: '15', targets: ['2512'] };
+  // 虛構的人：王大同（1958/3/9 男，68 歲）、堂哥（1967/6/1 10:00 男，59 歲）、自己（王小明，36 歲），都填軍職通電資訊士官 15 年。
+  // 改以前王大同的總評：補充想法第一條說「軍職是以前的工作」，斷語卻是「現在的工作做得來就繼續」、三行結論「現在的「軍職：通信、
+  // 電子、資訊」：綜合…先把交接安排好」，選項比一比把軍職標「現在」；堂哥的路線排「準備好再換」
+  const DAD = { id: 'p-4646464646464646', name: '王大同', gender: '男', relation: 'elder', createdAt: at, raw: raw(1958, 3, 9), career };
+  const COUSIN = { id: 'p-464646464646464a', name: '堂哥', gender: '男', createdAt: at, raw: raw(1967, 6, 1, '10:00'), career };
+  await seed(page, [{ ...ME, career }, DAD, COUSIN]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const master = dv.locator('#job-master');
+  const summary = dv.locator('#job-plan .job-summary');
+  const nowTag = dv.locator('#job-compare .opt-head .badge', { hasText: /^現在$/ });
+  // 把軍職當現在的工作講的字
+  const AS_CURRENT = /現在的「軍職|現在的工作做得來|交接|調單位|申請調職|單位內/;
+  await tab(page, 'destiny');
+  await who.selectOption(DAD.id);
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('career');
+
+  // 王大同：摘要寫「以前」；補充想法第一條講以前的工作；總評、選項比一比不把軍職當現在的工作
+  await expect(summary).toContainText('以前：軍職：通信、電子、資訊・年資 15 年');
+  await expect(master.locator('ul.reasons li').first()).toContainText('王大同今年 68 歲，已經過了軍職現役的年齡上限');
+  // 斷語用沒有工作的版本（「想找點事做…」），不是「現在的工作做得來就繼續」
+  await expect(master.locator('.master-verdict')).toContainText('王大同想找點事做');
+  await expect(master).not.toContainText(AS_CURRENT);
+  await expect(dv.locator('#job-compare .opt')).toHaveCount(1);
+  await expect(nowTag).toHaveCount(0);
+
+  // 堂哥（59 歲，大人）：路線從頭開始；本事卡照列軍中專長在民間對應的工作、轉換的管道
+  await who.selectOption(COUSIN.id);
+  await expect(summary).toContainText('以前：軍職：通信、電子、資訊・年資 15 年');
+  await expect(master.locator('.master-verdict .badge')).toHaveText('從頭開始');
+  await expect(master).not.toContainText(AS_CURRENT);
+  await expect(nowTag).toHaveCount(0);
+  const ab = dv.locator('#job-ability');
+  await expect(ab.locator('.pension-note')).toContainText('堂哥今年 59 歲，已經過了軍職現役的年齡上限');
+  await expect(ab.getByRole('heading', { name: '「軍職：通信、電子、資訊」在民間對應的工作' })).toBeVisible();
+  await expect(ab.locator('summary', { hasText: '軍職轉換的管道' })).toHaveCount(1);
+
+  // 自己（36 歲）：還在現役，照舊
+  await who.selectOption(ME.id);
+  await expect(summary).toContainText('現在：軍職：通信、電子、資訊・年資 15 年');
+  await expect(nowTag).toHaveCount(1);
+  await expect(master).toContainText('現在的「軍職：通信、電子、資訊」');
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('興趣與性格測驗：一題一頁、可以上一題、先停下次接著做；做完自動存、結果變成綜合推薦的興趣與性格兩項、看得到 E／I', async ({ page }) => {
   await seed(page);
   await page.goto('/');

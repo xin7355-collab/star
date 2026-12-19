@@ -293,7 +293,9 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     const c = clean();
     // 一句話的現況（摺疊收起時看這行就知道填了什麼）
     const bits = [];
-    if (res.from) bits.push(`現在：${res.from.name}${c.tenure && !old ? `（${TENURES.find((t) => t.value === c.tenure).label}）` : ''}`);
+    // 已經過了軍職現役年齡上限的（res.was）照樣列出填了什麼，寫「以前」：和補充想法第一條「軍職是以前的工作」同一個判斷
+    const filledJob = res.from || res.was;
+    if (filledJob) bits.push(`${res.from ? '現在' : '以前'}：${filledJob.name}${c.tenure && !old ? `（${TENURES.find((t) => t.value === c.tenure).label}）` : ''}`);
     if (c.svcYears && !young) bits.push(`年資 ${YEARS.find((t) => t.value === c.svcYears).label}`);
     if (c.priority) bits.push(`最在意：${PRIORITIES.find((t) => t.value === c.priority).label}`);
     if (c.runway && !young && !old) bits.push(`收入：${RUNWAYS.find((t) => t.value === c.runway).label}`);
@@ -378,14 +380,15 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       h('ul', { class: 'reasons' }, rows.slice(0, n).map(abilityItem)),
       rows.length > n ? h('details', { class: 'more', id: `job-more-${key}` }, h('summary', { text: `再看 ${rows.length - n} 個` }), h('ul', { class: 'reasons' }, rows.slice(n).map(abilityItem))) : null,
     ];
-    const milSide = res.from && (res.from.group === 'military' || res.service === 'mil');
+    // 以前的軍職（res.was）：軍中的專長在民間對應的工作、轉換的管道照列（退除役的人一樣用得上）
+    const milSide = filledJob && (filledJob.group === 'military' || res.service === 'mil');
     // 孩子沒有「現在的本事在外面值多少」這件事：準備度照樣在選項卡、綜合推薦裡。
     // 長輩也不列（第三十五輪）：民間對應的工作、搆得到的工作和綜合推薦一樣是找工作的人用的（核心回空的），
     // 月退那一句在老師總評的補充想法裡已經有
-    fill(abilityBox, !young && !old && (res.from || res.filled) ? h('section', { class: 'card', id: 'job-ability' },
+    fill(abilityBox, !young && !old && (filledJob || res.filled) ? h('section', { class: 'card', id: 'job-ability' },
       cardHead(h, 'compass', `${who}的本事能去哪裡`, '已經會的，在外面值多少'),
       res.pension ? h('p', { class: 'ai-box pension-note', text: res.pension.text }) : null,
-      res.civil.length ? [h('h3', { text: `「${res.from.name}」在民間對應的工作` }), list('civil', res.civil)] : null,
+      res.civil.length ? [h('h3', { text: `「${filledJob.name}」在民間對應的工作` }), list('civil', res.civil)] : null,
       milSide ? h('details', { class: 'more' }, h('summary', { text: '軍職轉換的管道' }),
         h('ul', { class: 'reasons' }, MIL_CHANNELS.map((x) => h('li', { class: 'tone-info' }, h('b', { text: `${x.title}：` }), h('span', { text: x.text })))),
         h('p', { class: 'hint', text: '名額、類科、補助以當年的簡章和退輔會公告為準。' })) : null,

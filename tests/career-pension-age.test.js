@@ -99,7 +99,8 @@ test('工作頁：長輩填軍職 15 年，老師卡講以前的工作；55 歲�
   assert.match(cousin.notes[0].text, /^2033（53 歲）服滿 20 年（還要 7 年）才能請領月退俸；下士到上士 50 歲就屆齡退伍，要升到士官長（58 歲）才撐得到那一年；/);
   assert.deepEqual(lintMaster(careerMaster(cousin, TALENT), { birthYear: 1980, year: 2026 }), []);
 
-  // 長輩滿 20 年：補充想法的第一條不講轉換
-  const vet = careerPlan({ ...FORM, rank: 'nco', svcYears: '25', name: '王大同', age: 68, birthYear: 1958, life: 'old' });
+  // 長輩滿 20 年、還可能在現役（63 歲的軍官，將官做得到 64 歲）：補充想法的第一條不講轉換。
+  // 68 歲填士官 25 年的已經退伍，第一條改講以前的工作（第四十六輪，career-ex-mil.test.js）
+  const vet = careerPlan({ ...FORM, rank: 'officer', svcYears: '25', name: '舅舅', age: 63, birthYear: 1963, life: 'old' });
   assert.equal(vet.notes[0].text, '服現役滿 20 年，符合按月領退休俸的資格；有在領的話，想做的事不用先看收入。');
 });
