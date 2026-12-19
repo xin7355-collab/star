@@ -37,6 +37,11 @@ export const KUA_STARS = [
   { key: '五鬼', good: false, use: '口舌、意外、小人', tip: '避免長時間待著，保持整潔' },
   { key: '絕命', good: false, use: '大破財、重病（最凶）', tip: '適合廁所、儲藏室，不要放床和辦公桌' },
 ];
+// 生氣、延年的建議有「面向這個方位」：那個方位剛好是太歲時，留下放在那一邊的建議、拿掉面向（座位不要面向太歲，見 taisuiFacing）
+const KUA_FACE_TIP = {
+  生氣: (here) => `大門或常待的位置在這裡最好；${here}太歲所在，辦公桌不要面向這裡`,
+  延年: (here) => `適合主臥；${here}太歲所在，約會、談合作時不要面向這裡`,
+};
 
 function digitRoot(n) {
   let x = Math.abs(n);
@@ -187,11 +192,13 @@ const FISH_BY_ELEMENT = {
   水: '黑色、深色系（黑摩利），或任何顏色都可以',
 };
 
-/** 適不適合養魚、養什麼、養幾條、放哪裡 */
-export function fishAdvice(ys) {
+/**
+ * 適不適合養魚、養什麼、養幾條、放哪裡。where 由 buildFengshui 依那一年的飛星和煞位寫（fishWhere）；
+ * 沒給時只講通則，不寫「今年一白、九紫」：不知道是哪一年，就不叫人放到可能碰上五黃、太歲的方位
+ */
+export function fishAdvice(ys, where = '放在客廳或辦公室的明亮處；不要放臥室、灶台旁、神桌下。') {
   if (!ys) return null;
   const { primary, secondary, avoid } = ys;
-  const where = '放在客廳或辦公室的明亮處，最好在你的生氣方或今年一白、九紫的方位；不要放臥室、灶台旁、神桌下。';
   const care = '魚缸要定期換水、保持乾淨，魚死了要立刻撈出再補，不然反而是破財的象徵。';
   // 先看主要的喜用五行：水是主角、木靠水生 → 適合；火被水剋、水是忌 → 不建議；其他看次要的喜用
   if (primary === '水') {
@@ -328,6 +335,87 @@ function whereLong(spot, ys) {
 }
 
 /**
+ * 座位「可坐不可向」：不要面向太歲（出處見 tool-fengshui.js 飛星卡的註解）。回傳一個函式：給方位，回傳 null 或那個方位在哪段時間是太歲的講法。
+ * 生氣、天醫、延年是建議面向的方位，剛好是太歲時以前照樣叫人面向，和飛星卡「座位不要面向太歲」打架（2026 年坎卦的延年在南）。
+ * 1 月立春前：立春前的太歲（上一年的）和立春起的太歲都算，座位一擺就是一整年；兩年的太歲同一個方位（丑寅、辰巳、未申、戌亥）寫「立春前後」。
+ */
+function taisuiFacing(fs, before, nfs) {
+  const when = before ? `立春（${before.m}/${before.d}）` : '';
+  return (dir) => {
+    const now = fs.taisui.dir === dir;
+    const later = !!nfs && nfs.taisui.dir === dir;
+    if (!now && !later) return null;
+    if (!before) return { is: '今年是', also: '今年也是', here: '今年這裡是', lead: '', back: '' };
+    if (now && later) return { is: '立春前後都是', also: '立春前後也都是', here: '立春前後這裡都是', lead: '', back: '' };
+    if (now) return { is: `${when}前還是`, also: `${when}前也還是`, here: `${when}前這裡還是`, lead: '這段時間', back: `；立春起可以面向${dir}` };
+    return { is: `${when}起是`, also: `${when}起也是`, here: `${when}起這裡是`, lead: '那天起', back: '' };
+  };
+}
+
+/**
+ * 方位卡（八宅）吉方這一年的講法：吉方落在那一年的五黃、二黑、太歲、歲破時不叫人「加強」擺東西（和開運擺設同一套：那裡只做化解）；
+ * 生氣、延年剛好是太歲時不叫人面向。以前方位卡照樣寫「加強：放綠色植物」「辦公桌面向這裡」，和上面的佈置重點打架。
+ * 1 月立春前（nbad 是立春起那一年的煞位）：吉方是自己的、不跟著年換，東西一擺就過了立春，兩段時間都看，和養魚同一套：
+ * 立春起碰上就先不加強，只有立春前碰上就立春後再加強。伏位的「加強」本來就是保持安靜整齊，沒有東西可以先不放、後再放。
+ * @returns {Object<string,{tip?:string, boost?:string}>} 只列有變的吉方
+ */
+function kuaNow({ personal, bad, nbad, facing }) {
+  const out = {};
+  if (!personal) return out;
+  for (const s of personal.stars.filter((x) => x.good)) {
+    const w = badAt(bad, s.dir);
+    const nw = nbad ? badAt(nbad, s.dir) : null;
+    const t = KUA_FACE_TIP[s.key] ? facing(s.dir) : null;
+    if (!w && !nw && !t) continue;
+    const add = s.boost.endsWith('加強');
+    let boost = null;
+    if (nw || (w && !nbad)) {
+      const here = !nbad ? `今年這裡有${w.join('、')}`
+        : !w ? `立春起這裡有${nw.join('、')}`
+          : w.join() === nw.join() ? `立春前後這裡都有${w.join('、')}` : `立春前這裡有${w.join('、')}，立春起有${nw.join('、')}`;
+      boost = `${here}：只做化解、保持安靜${add ? '，先不加強' : ''}`;
+    } else if (w) {
+      boost = `立春前這裡有${w.join('、')}：只做化解、保持安靜${add ? `；立春起再${s.boost}` : ''}`;
+    }
+    out[s.key] = {
+      ...(t ? { tip: KUA_FACE_TIP[s.key](t.here) } : {}),
+      ...(boost ? { boost } : {}),
+    };
+  }
+  return out;
+}
+
+/**
+ * 養魚放哪裡：寫出生氣方和一白、九紫實際在哪個方位，跳過那一年碰上五黃、二黑、太歲、歲破的方位；
+ * 落在房子中央的星不列（不是一個方向）。以前只寫「最好在你的生氣方或今年一白、九紫的方位」：
+ * 2032 年九紫在北是太歲、喜用水的孩子生氣方在西北是五黃，都照樣叫人放；1 月立春前還寫「今年」。
+ * 1 月立春前：一白、九紫看立春起的飛星（魚缸一放就是一整年，兩週後就換方位）；
+ * 立春前那兩週剛好碰上煞的方位寫「立春後再放」，和「擺什麼」卡的先放、改放同一套。
+ * @param {{sheng:string|null, fs:object, bad:object, label:string, prev?:object}} o prev：1 月立春前，立春前那一年的煞位
+ */
+function fishWhere({ sheng, fs, bad, label, prev = null }) {
+  const at = (n) => fs.stars.find((s) => s.star === n).dir;
+  const cand = [
+    sheng ? { dir: sheng, role: '你的生氣方', tag: '' } : null,
+    { dir: at(1), role: '一白的方位', tag: label },
+    { dir: at(9), role: '九紫的方位', tag: label },
+  ].filter((c) => c && c.dir !== '中');
+  const groups = [];
+  for (const c of cand) {
+    const g = groups.find((x) => x.dir === c.dir);
+    if (g) g.roles.push(c);
+    else groups.push({ dir: c.dir, roles: [c], w: badAt(bad, c.dir), p: prev ? badAt(prev, c.dir) : null });
+  }
+  const ok = groups.filter((g) => !g.w);
+  const skip = groups.filter((g) => g.w);
+  const later = ok.filter((g) => g.p);
+  const best = ok.length ? `，最好在${ok.map((g) => `「${g.dir}」（${g.roles.map((c) => `${c.tag}${c.role}`).join('、')}）`).join('或')}` : '';
+  const wait = later.length ? `${later.map((g) => `「${g.dir}」立春前有${g.p.join('、')}`).join('，')}，立春後再放。` : '';
+  const no = skip.length ? `${prev ? '立春起' : '今年'}${skip.map((g) => `「${g.dir}」（${g.roles.map((c) => c.role).join('、')}）有${g.w.join('、')}`).join('、')}，先不放。` : '';
+  return `放在客廳或辦公室的明亮處${best}；不要放臥室、灶台旁、神桌下。${wait}${no}`;
+}
+
+/**
  * 「擺什麼最好」卡的提醒：有利方位碰上五黃、二黑、太歲、歲破時開運擺設放哪裡。
  * 隔年 1 月到立春前，飛星還是上一年的、兩週後就換：兩段時間各放哪裡都講，不把上一年講成今年。
  */
@@ -361,17 +449,31 @@ export function buildFengshui({ bazi = null, ziwei = null, birth, gender = null,
   const items = ys ? { primary: ELEMENT_ITEMS[ys.primary], secondary: ELEMENT_ITEMS[ys.secondary] } : null;
   const corner = wealthCorner(door);
   const month = monthlyStars(today);
-  const goodStars = fs.stars.filter((s) => s.kind === 'good' && s.dir !== '中');
+  const nfs = before ? flyingStars(year + 1) : null;
+  const bad = badDirs(fs);
+  const now = before ? '立春前' : '今年';
+  // 吉星落在太歲、歲破（吉星不會和五黃、二黑同一格）：那裡保持明亮乾淨就好，和下面財星那一行一致；
+  // 以前照樣叫人擺東西、點燈（2029 年九紫在西，西是太歲；2032 年九紫在北是太歲、八白在南是歲破）
+  const goodStars = fs.stars.filter((s) => s.kind === 'good' && s.dir !== '中').map((s) => {
+    const w = badAt(bad, s.dir);
+    return w ? { ...s, tip: `${now}這裡是${w.join('、')}所在：保持明亮乾淨就好，不另外擺東西` } : s;
+  });
   const badStars = fs.stars.filter((s) => s.kind === 'bad');
   const sheng = personal ? personal.stars.find((s) => s.key === '生氣').dir : null;
   const nine = fs.stars.find((s) => s.star === 9);
   const eight = fs.stars.find((s) => s.star === 8);
   const five = fs.stars.find((s) => s.star === 5);
+  const facing = taisuiFacing(fs, before, nfs);
 
   const plan = [];
   plan.push(`找財位：${corner.text}`);
-  if (sheng) plan.push(`你的個人財位（生氣方）在「${sheng}」：辦公桌面向${sheng}，或把常坐的位置放在屋子的${sheng}邊。`);
-  const bad = badDirs(fs);
+  if (sheng) {
+    const t = facing(sheng);
+    plan.push(t
+      // 可坐不可向：常坐的位置照樣可以在那一邊，只有面向不行
+      ? `你的個人財位（生氣方）在「${sheng}」，${t.also}太歲所在：常坐的位置可以放在屋子的${sheng}邊，${t.lead}辦公桌不要面向${sheng}${t.back}。`
+      : `你的個人財位（生氣方）在「${sheng}」：辦公桌面向${sheng}，或把常坐的位置放在屋子的${sheng}邊。`);
+  }
   const thing = ys ? `${ELEMENT_ITEMS[ys.primary].crystals[0].name}或${ELEMENT_ITEMS[ys.primary].plants[0]}` : '圓葉植物或黃水晶';
   // 財星落在太歲、歲破（九紫、八白不會是五黃、二黑）：那裡保持乾淨就好，擺設放另一顆財星。
   // 以前照樣叫人擺，和下面「太歲、歲破避免動土」「有利方位碰上太歲只做化解」打架（2029 年九紫在西，西是太歲）
@@ -392,7 +494,6 @@ export function buildFengshui({ bazi = null, ziwei = null, birth, gender = null,
   }
   let next = null;
   if (before) {
-    const nfs = flyingStars(year + 1);
     const at = (n) => place(nfs.stars.find((s) => s.star === n).dir);
     const nspot = spotOf(nfs, items);
     next = { year: year + 1, flying: nfs, spot: nspot, clash: nspot.clash };
@@ -404,7 +505,10 @@ export function buildFengshui({ bazi = null, ziwei = null, birth, gender = null,
   }
   const m5 = month.stars.find((s) => s.star === 5);
   const m9 = month.stars.find((s) => s.star === 9);
-  plan.push(`這個月（${month.from.m}/${month.from.d}–${month.to.m}/${month.to.d}）：五黃飛到「${place(m5.dir)}」，那裡這個月也不要動工；九紫到「${place(m9.dir)}」，可以加強擺設。`);
+  // 這個月的九紫落在那一年的五黃、二黑、太歲、歲破：不叫人加強。以前照寫「可以加強擺設」，
+  // 2032 年 3 月九紫到西北，同一張表上面才寫「五黃在「西北」，不要放紅色或點燈」
+  const w9 = badAt(bad, m9.dir);
+  plan.push(`這個月（${month.from.m}/${month.from.d}–${month.to.m}/${month.to.d}）：五黃飛到「${place(m5.dir)}」，那裡這個月也不要動工；九紫到「${place(m9.dir)}」，${w9 ? `那裡${now}有${w9.join('、')}，保持乾淨就好、不加強擺設` : '可以加強擺設'}。`);
   if (personal) plan.push(`床頭與辦公座位不要放在你的絕命方「${personal.stars.find((s) => s.key === '絕命').dir}」與五鬼方「${personal.stars.find((s) => s.key === '五鬼').dir}」。`);
 
   return {
@@ -418,9 +522,13 @@ export function buildFengshui({ bazi = null, ziwei = null, birth, gender = null,
     corner,
     rules: CORNER_RULES,
     items,
-    fish: fishAdvice(ys),
+    fish: fishAdvice(ys, before
+      ? fishWhere({ sheng, fs: nfs, bad: badDirs(nfs), label: '立春起', prev: bad })
+      : fishWhere({ sheng, fs, bad, label: '今年' })),
     store: { bazi: baziWealthStore(bazi, today.y), ziwei: ziweiWealthStore(ziwei) },
-    desk: deskAdvice(personal, ys),
+    desk: deskAdvice(personal, ys, facing),
+    kuaNow: kuaNow({ personal, bad, nbad: before ? badDirs(nfs) : null, facing }),
+    bad,
     clash,
     spot,
     before,
@@ -434,13 +542,22 @@ export function buildFengshui({ bazi = null, ziwei = null, birth, gender = null,
  * 辦公座位：每條規則附上「做不到時怎麼辦」。多數人的座位是公司排的，只講理想位置等於沒講。
  * @returns {{rule:string, fix:string}[]}
  */
-function deskAdvice(personal, ys) {
+function deskAdvice(personal, ys, facing = () => null) {
   const items = [];
   const deskItem = ys ? ELEMENT_ITEMS[ys.primary].desk.split('、')[0] : '圓葉小盆栽';
   if (personal) {
     const d = (k) => personal.stars.find((s) => s.key === k).dir;
+    // 生氣、天醫、延年剛好是太歲時不叫人面向（可坐不可向）：拿掉那一個、寫出原因，其他照排
+    const face = ['生氣', '天醫', '延年'].map((k) => ({ k, dir: d(k), t: facing(d(k)) }));
+    const name = (f) => `${f.k === '生氣' ? '你的生氣方' : f.k}「${f.dir}」`;
+    const no = (f) => `${name(f)}${f.t.is}太歲所在，${f.t.lead}座位不要面向${f.dir}`;
+    const ok = face.filter((f) => !f.t);
+    const rest = face.slice(1).filter((f) => f.t).map((f) => `${no(f)}。`).join('');
+    let rule = `面向你的生氣方「${d('生氣')}」最好；其次是天醫「${d('天醫')}」或延年「${d('延年')}」。`;
+    if (face[0].t) rule = `${no(face[0])}，改面向${ok.map(name).join('或')}。${rest}`;
+    else if (rest) rule = `面向你的生氣方「${d('生氣')}」最好；其次是${ok.slice(1).map(name).join('或')}。${rest}`;
     items.push({
-      rule: `面向你的生氣方「${d('生氣')}」最好；其次是天醫「${d('天醫')}」或延年「${d('延年')}」。`,
+      rule,
       fix: `至少不要面向絕命「${d('絕命')}」；在桌面靠${d('生氣')}的那一角放${deskItem}，手機、常用的文件也放那一側。`,
     });
   }

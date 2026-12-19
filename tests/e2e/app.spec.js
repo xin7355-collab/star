@@ -9109,6 +9109,61 @@ test('開運佈置：有利方位在歲破也提醒，改放的方位跳過碰�
   await expect(plan).toContainText('2026 年的財星：九紫在「東南」、八白在「東」，這兩個方位保持明亮乾淨，擺黑曜石或水耕黃金葛。');
 });
 
+test('開運佈置：生氣、天醫、延年碰上太歲不叫人面向，吉方吉星碰上煞不叫人加強，養魚寫出實際方位，羅盤指出歲破和改放的方位（第五十七輪）', async ({ page }) => {
+  // 第五十七輪重現：王小明（虛構，坎卦）2026 年延年在「南」，辦公座位卡寫「其次是天醫「東」或延年「南」」，方位卡寫延年「適合…談合作時坐的方向」
+  // 「加強：放金屬…」，同一頁的飛星卡卻寫南是五黃、太歲，「座位不要面向太歲」；飛星卡還寫「北・六白：可以擺金屬」，北是歲破。
+  // 小寶（虛構，2020/5/5）養魚寫「最好在你的生氣方或今年一白、九紫的方位」，生氣方西北是二黑。手機羅盤沒有歲破，喜用方位指到碰煞的那一個
+  await page.clock.setFixedTime(new Date('2026-12-19T10:00:00+08:00'));
+  await page.addInitScript(() => {
+    Object.defineProperty(window.screen, 'orientation', { configurable: true, value: { angle: 0, type: 'portrait-primary', addEventListener() {}, removeEventListener() {} } });
+    if (!window.DeviceOrientationEvent) window.DeviceOrientationEvent = class extends Event {};
+    window.DeviceOrientationEvent.requestPermission = () => Promise.resolve('granted');
+  });
+  const at = '2026-12-19T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  const KID = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  await seed(page, [ME, KID]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('fengshui');
+  const desk = dv.locator('section.card', { has: page.locator('h2', { hasText: '辦公室與座位' }) });
+  await expect(desk.locator('ul.reasons > li').first().locator('span').first()).toHaveText('面向你的生氣方「東南」最好；其次是天醫「東」。延年「南」今年是太歲所在，座位不要面向南。');
+  const fold = await openFold(page, 'fengshui');
+  const kua = fold.locator('#fs-direction ul.reasons > li');
+  await expect(kua.filter({ hasText: '南・延年' })).toHaveText('南・延年（武曲金）：感情、人際、婚姻。適合主臥；今年這裡是太歲所在，約會、談合作時不要面向這裡。今年這裡有五黃、太歲：只做化解、保持安靜，先不加強。');
+  await expect(kua.filter({ hasText: '北・伏位' })).toHaveText('北・伏位（輔弼）：穩定、讀書、靜心。適合書桌、神明桌。今年這裡有歲破：只做化解、保持安靜。');
+  // 沒碰上的吉方照舊
+  await expect(kua.filter({ hasText: '東南・生氣' })).toHaveText('東南・生氣（貪狼木）：財運、事業、升遷。辦公桌面向這裡、大門或常待的位置在這裡最好。加強：放綠色植物或木製品加強。');
+  const fly = fold.locator('#fs-flying ul.reasons > li');
+  await expect(fly.filter({ hasText: '北・六白武曲' })).toHaveText('北・六白武曲：偏財、貴人、權力。今年這裡是歲破所在：保持明亮乾淨就好，不另外擺東西。');
+  await expect(fly.filter({ hasText: '東南・九紫右弼' })).toHaveText('東南・九紫右弼：喜慶、名聲。擺紅色、紫色物品或綠色植物，燈要亮。');
+  // 手機羅盤：多了歲破；喜用「火」的南有五黃、太歲，指改放的次要喜用「木」
+  const btn = dv.locator('section.card.feature').getByRole('button', { name: '用手機羅盤找方位' });
+  const pick = page.getByRole('combobox', { name: '要找哪個方位' });
+  await btn.click();
+  await expect(pick.locator('option')).toHaveText(['今年財星（九紫）：東南', '今年財星（八白）：東', '你的生氣方（個人財位）：東南', '次要喜用「木」的方位：東', '要避開：五黃：南', '要避開：太歲：南', '要避開：歲破：北']);
+  await page.locator('#sheet-close').click();
+  // 小寶：生氣方西北是二黑、一白入中，養魚只推九紫的東南；喜用「水」的北是歲破，羅盤指次要喜用「金」的西
+  await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(KID.id);
+  await expect(dv.locator('section.card.feature .card-head .sub')).toHaveText('對小寶有幫助的五行「水」・2026 年');
+  await expect(dv.locator('section.card', { hasText: '養魚：很適合養魚' }).locator('li', { hasText: '放在客廳或辦公室' })).toHaveText('放在客廳或辦公室的明亮處，最好在「東南」（今年九紫的方位）；不要放臥室、灶台旁、神桌下。今年「西北」（小寶的生氣方）有二黑，先不放。');
+  await btn.click();
+  // 羅盤面板在分頁外面，生氣方那一項還寫「你的」（既有的，另案處理）：這裡不鎖死稱呼
+  await expect(pick.locator('option')).toHaveText(['今年財星（九紫）：東南', '今年財星（八白）：東', /^(你|小寶)的生氣方（個人財位）：西北$/, '次要喜用「金」的方位：西', '要避開：五黃：南', '要避開：太歲：南', '要避開：歲破：北']);
+  await page.locator('#sheet-close').click();
+  // 2032 年九紫在北是太歲、八白在南是歲破：羅盤不把它們當財位指過去；這個月九紫到西北（今年五黃）不叫人加強
+  await page.clock.setFixedTime(new Date('2032-03-01T10:00:00+08:00'));
+  await page.reload();
+  await tab(page, 'destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('fengshui');
+  await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(ME.id);
+  await expect(dv.locator('section.card.feature .card-head .sub')).toHaveText('對你有幫助的五行「火」・2032 年');
+  await expect(dv.locator('section.card.feature ol.plan')).toContainText('九紫到「西北」，那裡今年有五黃，保持乾淨就好、不加強擺設。');
+  await btn.click();
+  await expect(pick.locator('option')).toHaveText(['你的生氣方（個人財位）：東南', '次要喜用「木」的方位：東南', '要避開：五黃：西北', '要避開：太歲：北', '要避開：歲破：南']);
+});
+
 test('奇門遁甲：選時辰排出九宮盤（上南下北，逐宮和外部排盤一致）、點格子看說明不重畫；年命落宮和這一天 13 個時辰；節氣交接的時辰可以看另一邊；換時辰、換日期、回到現在；不存東西、不連外（固定 2026-12-07 14:35）', async ({ page, baseURL }) => {
   const requests = [];
   page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
