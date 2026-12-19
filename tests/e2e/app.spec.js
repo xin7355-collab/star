@@ -6781,6 +6781,54 @@ test('第四十六輪（2026/12/19）：軍職已經是以前的工作——68 �
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第四十七輪（2026/12/19）：要升階才撐得到服滿 20 年——46 歲的表哥填士官 13 年，總評的斷語、結論、原因、步驟講「前提是 50 歲前升上士官長」和沒升上去那一年的備案；表姊（軍官）先換環境的原因帶「前提是升上校官」；36 歲的自己照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-19T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-19T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  const mil = (rank, svcYears, target) => ({ current: 'mil_comm', service: 'mil', rank, svcYears, targets: [target] });
+  // 虛構的人：表哥、表姊（1980/6/1 10:00，46 歲）填軍職通電資訊 13 年，服滿 20 年那年 53 歲；自己（王小明，36 歲）士官 15 年、服滿那年 41 歲。
+  // 改以前表哥的斷語「宜撐到 2033（53 歲）領月退，先備好「電信工程技術員」」，原因、步驟都當作一定撐得到；
+  // 「下士到上士 50 歲就屆齡退伍」只有補充想法第一條講。表單分不出已經是士官長的人，所以只講前提，不叫人去升
+  const COUSIN = { id: 'p-4747474747474701', name: '表哥', gender: '男', createdAt: at, raw: raw(1980, 6, 1, '10:00'), career: mil('nco', '13', '3522') };
+  const SIS = { id: 'p-4747474747474702', name: '表姊', gender: '女', createdAt: at, raw: raw(1980, 6, 1, '10:00'), career: mil('officer', '13', '2512') };
+  await seed(page, [{ ...ME, career: mil('nco', '15', '2512') }, COUSIN, SIS]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const master = dv.locator('#job-master');
+  const verdict = master.locator('.master-verdict');
+  const route = master.locator('.master-full .pt-claim', { hasText: /^建議路線：/ });
+  const steps = master.locator('details.remedy', { has: page.locator('summary', { hasText: /^建議路線：/ }) }).locator('li');
+  await tab(page, 'destiny');
+  await who.selectOption(COUSIN.id);
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('career');
+
+  // 表哥：撐到月退再轉。斷語講前提；結論 40 字內用短的；原因補規定；步驟多「升階條件先問清楚」和 2030 年屆齡的備案
+  await expect(verdict).toContainText('宜撐到 2033（53 歲）領月退，先備好「電信工程技術員」；前提是 50 歲前升上士官長。');
+  await expect(route).toHaveText('建議路線：撐到 2033（53 歲）領月退，前提是 50 歲前升上士官長');
+  await expect(master).toContainText('下士到上士 50 歲就屆齡退伍，要先升上士官長才撐得到那一年。');
+  await expect(steps.filter({ hasText: '還不是士官長的話，升士官長要的條件和名額先請人事單位講清楚' })).toHaveCount(1);
+  await expect(steps.filter({ hasText: '2030（50 歲）：沒升上士官長的話，這一年屆齡退伍、只能領一次退伍金' })).toHaveCount(1);
+
+  // 表姊（軍官）：先換環境。原因和最後一步帶前提（校官；尉官另有服役年限，不寫「50 歲前」）
+  await who.selectOption(SIS.id);
+  await expect(verdict).toContainText('宜先換環境，不急著換行');
+  await expect(master).toContainText('不必換行；而且再 7 年就能領月退，前提是升上校官。');
+  await expect(steps.last()).toHaveText('2033（53 歲）：服滿 20 年、可以領月退之後，再決定要不要轉到外面；前提是升上校官。');
+
+  // 自己：服滿那年 41 歲，不用升階，照舊
+  await who.selectOption(ME.id);
+  await expect(verdict).toContainText('宜撐到 2031（41 歲）領月退，先備好「軟體開發及程式設計師」。');
+  await expect(route).toHaveText('建議路線：撐到 2031（41 歲）領月退，先備好「軟體開發及程式設計師」');
+  await expect(master).not.toContainText(/前提是|屆齡/);
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('興趣與性格測驗：一題一頁、可以上一題、先停下次接著做；做完自動存、結果變成綜合推薦的興趣與性格兩項、看得到 E／I', async ({ page }) => {
   await seed(page);
   await page.goto('/');

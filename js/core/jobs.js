@@ -1048,6 +1048,10 @@ const goYearOf = (years) => {
   return y ? y.year : null;
 };
 
+// 撐到服滿 20 年的前提（pensionOf 的 rankUp，第四十七輪）：表單分不出已經是士官長、校官的人，只講前提、不叫人去升。
+// 士官只看年齡，寫「50 歲前」；尉官另有服役年限（上尉 17 年），表單分不出尉官哪一階，不寫期限
+const premiseOf = (up) => `前提是${up.ageOnly ? ' 50 歲前' : ''}升上${up.to}`;
+
 /**
  * 建議路線（現實不是只有「換」和「不換」）：
  * 留下往上走／先換環境不換行／副業先行／準備好再換／全力轉換／先試做（基層工作門檻低）／撐到月退再轉（軍職快滿 20 年）／從頭開始。
@@ -1094,7 +1098,10 @@ function choosePath({ from, curFit, curOverall = null, items, priority, runway, 
     // 軍警公職的「換環境」是調單位、換職務；快滿 20 年的軍職再提醒一次月退的年份
     const official = from.group === 'military' || from.group === 'public';
     const change = official ? `申請調單位或換職務，帶著「${from.name}」的經驗去更適合的位置。` : `同行換公司或換部門，帶著「${from.name}」的經驗去更好的環境。`;
-    const wait = pension && pension.id === 'wait' ? at(pension.year, '服滿 20 年、可以領月退之後，再決定要不要轉到外面。') : null;
+    // 還不是士官長、校官的話要升上去才撐得到服滿 20 年（rankUp）：那一步寫前提（第四十七輪）
+    const up = pension && pension.id === 'wait' ? pension.rankUp || null : null;
+    const wait = pension && pension.id === 'wait'
+      ? at(pension.year, `服滿 20 年、可以領月退之後，再決定要不要轉到外面${up ? `；${premiseOf(up)}` : ''}。`) : null;
     return { id: 'move', label: '先換環境', title: '先換環境，不急著換行', target: best.job, year: when,
       steps: ['先寫下想離開的原因：主管、薪水、工時，還是這一行本身。', at(when, change), `「${best.job.name}」可以先當興趣或副業接觸，真的更喜歡再說。`, wait].filter(Boolean) };
   }
@@ -1103,8 +1110,22 @@ function choosePath({ from, curFit, curOverall = null, items, priority, runway, 
   if (pension && pension.id === 'wait' && pension.toGo <= 8) {
     // 標題會變成老師卡的結論「建議路線：…」（40 字內）：年份帶歲數後變長，用短的講法
     const until = pension.year ? `撐到 ${yearOf(pension.year, birthYear)}領月退` : '撐到服滿 20 年領月退';
-    return { id: 'pension', label: '撐到月退再轉', title: `${until}，先備好「${best.job.name}」`, target: best.job, year: pension.year,
-      steps: [at(thisYear, `下班時間準備「${best.job.name}」：${best.job.skills}；能考的證照先考。`), '退輔會有職業訓練補助、報考國家考試的補習補助（以當年規定為準），能用就用。', at(pension.year, '服滿 20 年後轉換：有月退墊底，新工作從基層做起也不怕。')] };
+    // 還不是士官長、校官的話要升上去才撐得到服滿 20 年（rankUp）：斷語講前提（「…；前提是 50 歲前升上士官長」），步驟多兩步——
+    // 升階的條件先問清楚、沒升上去那一年屆齡退伍的備案。以前斷語、原因、步驟都當作一定撐得到，只有補充想法第一條講
+    // （第四十七輪用虛構的 46 歲表哥重現）。士官的屆齡年份是確定的；尉官可能因為服役年限更早退伍，那一年寫「最晚」
+    const up = pension.rankUp || null;
+    const premise = up ? premiseOf(up) : '';
+    // short：結論「建議路線：…」超過 40 字時用（多了前提、或工作名稱長；斷語照用完整的 title）
+    return { id: 'pension', label: '撐到月退再轉', title: `${until}，先備好「${best.job.name}」${up ? `；${premise}` : ''}`, short: `${until}${up ? `，${premise}` : ''}`, target: best.job, year: pension.year,
+      steps: [
+        at(thisYear, `下班時間準備「${best.job.name}」：${best.job.skills}；能考的證照先考。`),
+        !up ? null : up.ageOnly ? `還不是${up.to}的話，升${up.to}要的條件和名額先請人事單位講清楚：算算屆齡前趕不趕得上。`
+          : `還不是${up.to}的話，升階的條件、名額和服役年限先請人事單位講清楚：算算趕不趕得上。`,
+        '退輔會有職業訓練補助、報考國家考試的補習補助（以當年規定為準），能用就用。',
+        !up ? null : up.ageOnly ? at(up.capYear, `沒升上${up.to}的話，這一年屆齡退伍、只能領一次退伍金：直接轉「${best.job.name}」，下班準備的東西正好用上。`)
+          : `沒升上${up.to}的話，最晚 ${yearOf(up.capYear, birthYear)}就要退伍、只能領一次退伍金：直接轉「${best.job.name}」，下班準備的東西正好用上。`,
+        at(pension.year, '服滿 20 年後轉換：有月退墊底，新工作從基層做起也不怕。'),
+      ].filter(Boolean) };
   }
   if (best.distance === 'easy') {
     return { id: 'try', label: '先試做', title: `先兼職試做「${best.job.name}」`, target: best.job, year: when,
@@ -1136,8 +1157,12 @@ function pathReason(plan) {
   const by = plan.birthYear ?? null;
   switch (p.id) {
     case 'stay': return `${W}沒有選想做的工作${from && plan.curOverall ? `，現在的「${from.name}」綜合 ${plan.curOverall.score}` : ''}：與其換跑道，不如在現在的位置把強項用出來、往上走。`;
-    case 'move': return `${W}選的工作，綜合都沒有比現在的「${from.name}」高出 5 分以上：想換若是為了主管、薪水或工時，換環境就能解決，不必換行${pen && pen.id === 'wait' ? `；而且再 ${pen.toGo} 年就能領月退` : ''}。`;
-    case 'pension': return `${pen.year ? `${yearOf(pen.year, by)}服滿 20 年（還要 ${pen.toGo} 年）` : `再 ${pen.toGo} 年服滿 20 年`}就能領月退，月退和一次退伍金差很多：先準備、滿 20 年再轉最划算。`;
+    case 'move': return `${W}選的工作，綜合都沒有比現在的「${from.name}」高出 5 分以上：想換若是為了主管、薪水或工時，換環境就能解決，不必換行${pen && pen.id === 'wait' ? `；而且再 ${pen.toGo} 年就能領月退${pen.rankUp ? `，${premiseOf(pen.rankUp)}` : ''}` : ''}。`;
+    case 'pension': {
+      const at20 = pen.year ? `${yearOf(pen.year, by)}服滿 20 年（還要 ${pen.toGo} 年）` : `再 ${pen.toGo} 年服滿 20 年`;
+      // 還不是士官長、校官要升上去才撐得到：補一句規定（第四十七輪）
+      return `${at20}就能領月退，月退和一次退伍金差很多：先準備、滿 20 年再轉最划算。${pen.rankUp ? `${pen.rankUp.why}，要先升上${pen.rankUp.to}才撐得到那一年。` : ''}`;
+    }
     case 'side': return plan.runway === 'none' ? '收入不能變少：直接轉換的空窗期風險太大，先用副業累積經驗和收入。'
       : `${W}最在意「${plan.priority ? plan.priority.label : '穩定'}」，但「${t.name}」在這一項偏低：除非存款撐得了一年，先當副業最保險。`;
     case 'switch': return `存款撐得了一年，而且「${t.name}」比現在的工作更適合${W}：可以全心投入學習、一次轉過去。`;
@@ -1207,7 +1232,9 @@ export function careerClosing(plan, recs, by) {
     case 'stay': return fit60([B && `${ask}；真的待不下去，「${B}」也走得通。`, `${ask}，拼一下就有。`]);
     // 先換環境：斷語已經講了「宜先換環境，不急著換行」，叮嚀不再從這句講起（2026-12-15 掃 10 種情境量到逐字重講）
     case 'move': return fit60([`「${A}」先當興趣：換了環境還是更喜歡它，再換行也不遲。`, '先想清楚要離開的是人、錢還是這一行，再動。']);
-    case 'pension': return fit60([B && `下班時間先把能考的證照考起來；「${A}」沒成，「${B}」也走得通。`, '下班時間先把能考的證照考起來：有月退墊底，轉行從基層做起也不怕。']);
+    // 還不是士官長、校官要升上去才撐得到月退（rankUp）：不說「有月退墊底」，講哪一年轉都用得到（第四十七輪）
+    case 'pension': return fit60([B && `下班時間先把能考的證照考起來；「${A}」沒成，「${B}」也走得通。`,
+      plan.pension && plan.pension.rankUp ? '下班時間先把能考的證照考起來：不管哪一年轉，都用得到。' : '下班時間先把能考的證照考起來：有月退墊底，轉行從基層做起也不怕。']);
     case 'try': return fit60([B && `先兼職試「${A}」：做得來再轉，不合就換「${B}」試。`, `先兼職試「${A}」：做得來再轉，不用急著辭。`, '先兼職試做：做得來再轉，不用急著辭。']);
     case 'side': return fit60([`「${A}」先當副業：每個月有穩定收入再轉，現在不用急著辭。`, '副業先做起來：每個月有穩定收入再轉，現在不用急著辭。']);
     case 'switch': return fit60([B && `全力拚「${A}」，沒成「${B}」也走得通：給自己一年，拼一下就有。`, `全力拚「${A}」：給自己一年，拼一下就有。`, '全力拚新工作：給自己一年，拼一下就有。']);
@@ -1525,7 +1552,9 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
   }
   if (path) {
     // 有路線時斷語一定講路線（三種長度都帶 path.title）；現在先做什麼由老師叮嚀講，完整步驟在化解
-    points.push({ tone: path.id === 'stay' || path.id === 'switch' ? 'good' : 'info', inVerdict: true, claim: `建議路線：${path.title}`, because: pathReason(plan), so: path.steps[0] });
+    // 結論 40 字內：太長改用路線的短標題（撐到月退多了「前提是 50 歲前升上士官長」、或工作名稱長時，第四十七輪）
+    const claim = [path.title, path.short].filter(Boolean).map((t) => `建議路線：${t}`).find((t) => t.length <= 40) || `建議路線：${path.label}`;
+    points.push({ tone: path.id === 'stay' || path.id === 'switch' ? 'good' : 'info', inVerdict: true, claim, because: pathReason(plan), so: path.steps[0] });
     remedies.push({ title: `建議路線：${path.title}`, steps: path.steps });
   }
   // 轉行可以考慮的方向：前 3 個各一句原因（工作性質對上哪一型、行業五行是不是喜用、綜合）
@@ -1546,7 +1575,8 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
     const said = signals.map((t) => SIGNAL_TEXT[t] || t).join('、');
     let because;
     if (path && path.id === 'pension') {
-      because = `${yr(tYear)}服滿 20 年，有月退墊底再轉最划算${level ? `；那一年流年「${level}」` : ''}。`;
+      const up = plan.pension && plan.pension.rankUp;
+      because = `${yr(tYear)}服滿 20 年，有月退墊底再轉最划算${up ? `，${premiseOf(up)}` : ''}${level ? `；那一年流年「${level}」` : ''}。`;
     } else if (level) {
       // 和時間軸同一個判斷：衝的年份才說宜動；穩的年份照計畫走；守的年份要先找好下一份（還沒有工作的人先用實習、兼職試）
       const steady = stay ? '照計畫累積實力，機會來了再開口爭取' : said ? '可以動，但照計畫走，不必搶快' : '沒有大變動的氣，照計畫走，不必搶快';

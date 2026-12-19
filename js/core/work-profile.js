@@ -503,11 +503,14 @@ const MIL_TOP_AGE = 65;
 const MIL_CAPS_ALL = '士官長、校官 58 歲，下士到上士、尉官 50 歲，上將 64 歲';
 const pastLine = (who, now, caps) => `${who}今年 ${now} 歲，已經過了軍職現役的年齡上限（${caps}），軍職是以前的工作：目前的工作改選現在做的事，或選「退休」。`;
 // 下士到上士、尉官 50 歲就屆齡：服滿 20 年那年過了 50 歲，要升到士官長、校官才撐得到（階級填了就只講那一種；
-// 士兵沒有列：志願士兵的年限另有條例，沒有查證）
-const LOW_CAP = {
-  nco: '下士到上士 50 歲就屆齡退伍，要升到士官長（58 歲）才撐得到那一年',
-  officer: '尉官 50 歲就屆齡退伍，要升到校官（58 歲）才撐得到那一年',
-  '': '下士到上士、尉官 50 歲就屆齡退伍，要升到士官長、校官（58 歲）才撐得到那一年',
+// 士兵沒有列：志願士兵的年限另有條例，沒有查證）。
+// why、to 拆開放：補充想法那一句、路線的斷語、原因、步驟都用同一份（第四十七輪）。or：路線那幾句用（「升上士官長或校官」，
+// 頓號讀起來像兩種都要升）。ageOnly：士官服現役只看年齡（第六條：同除役年齡），50 歲那年就是期限；尉官另有服現役最大年限
+// （少尉、中尉 12 年，上尉 17 年），表單分不出尉官哪一階，沒有算進來，所以路線不寫「50 歲前」、那一年只當「最晚」
+const LOW_RANK = {
+  nco: { why: '下士到上士 50 歲就屆齡退伍', to: '士官長', ageOnly: true },
+  officer: { why: '尉官 50 歲就屆齡退伍', to: '校官' },
+  '': { why: '下士到上士、尉官 50 歲就屆齡退伍', to: '士官長、校官', or: '士官長或校官' },
 };
 
 /**
@@ -518,9 +521,15 @@ const LOW_CAP = {
  * 警職、文職的月退看年資和起支年齡，條件複雜，只提醒先請人事單位試算，不自己算。
  * @param {{service?:string, years?:string|number, thisYear?:number|null, birthYear?:number|null, rank?:string, who?:string, old?:boolean}} o
  *   rank：RANKS 的值（只用在「要升到士官長、校官」那一句）；who：看別人時換成名字；old：六十歲以上的頁面（滿 20 年那一句不講轉換）
- * @returns {{id:'ok'|'past'|'cap'|'wait'|'early'|'civil', tone:string, text:string, toGo?:number, year?:number, past?:boolean, pastText?:string}|null}
+ * @returns {{id:'ok'|'past'|'cap'|'wait'|'early'|'civil', tone:string, text:string, toGo?:number, year?:number, past?:boolean, pastText?:string,
+ *   rankUp?:{why:string, to:string, capYear:number, ageOnly:boolean}}|null}
  *   past：今年已經過了現役的年齡上限，軍職是以前的工作；cap：照填的年資，服滿 20 年那年已經過了年齡上限。
- *   past: true（id 是 past，或滿 20 年的 ok）：工作頁不再把軍職當現在的工作比（careerPlan）；滿 20 年的另給 pastText（第四十六輪）
+ *   past: true（id 是 past，或滿 20 年的 ok）：工作頁不再把軍職當現在的工作比（careerPlan）；滿 20 年的另給 pastText（第四十六輪）。
+ *   rankUp（只有 wait）：還不是士官長、校官的話，要升上去才撐得到服滿 20 年；to 是要升到的階級，capYear 是沒升上去時
+ *   屆齡退伍那一年（滿 50 歲那年）；ageOnly：只有士官是 true（尉官另有服役年限，capYear 只是最晚的一年）。
+ *   路線的斷語、原因、步驟照它講前提和備案（第四十七輪：以前只有補充想法第一條講，斷語寫「宜撐到 2033（53 歲）領月退」）。
+ *   表單的階級只分士兵、士官、軍官，填士官的可能已經是士官長、填軍官的可能已經是校官，所以只講前提
+ *   （「前提是 50 歲前升上士官長」），不叫人去升
  */
 export function pensionOf({ service = '', years = '', thisYear = null, birthYear = null, rank = '', who = '你', old = false }) {
   if (years === '' || years === null || years === undefined) return null;
@@ -553,8 +562,10 @@ export function pensionOf({ service = '', years = '', thisYear = null, birthYear
     }
     if (y >= 10) {
       // 今年年份相減已經過了 50 歲還在現役的，已經是士官長、校官，不用再講
-      const low = at20 !== null && at20 > MIL_LOW_AGE && now !== null && now <= MIL_LOW_AGE ? `${LOW_CAP[rank] || LOW_CAP['']}；` : '';
+      const r = at20 !== null && at20 > MIL_LOW_AGE && now !== null && now <= MIL_LOW_AGE ? LOW_RANK[rank] || LOW_RANK[''] : null;
+      const low = r ? `${r.why}，要升到${r.to}（58 歲）才撐得到那一年；` : '';
       return { id: 'wait', tone: 'bad', toGo, year,
+        ...(r ? { rankUp: { why: r.why, to: r.or || r.to, capYear: birthYear + MIL_LOW_AGE, ageOnly: !!r.ageOnly } } : {}),
         text: `${when ? `${when}服滿 20 年（還要 ${toGo} 年）` : `再 ${toGo} 年服滿 20 年`}才能請領月退俸；${low}現在離開只能依規定領一次退伍金，兩者差多少依官階、年資而定，先請人事單位試算再決定。` };
     }
     return { id: 'early', tone: 'info', toGo, year, text: '離月退的門檻（服現役滿 20 年）還遠：確定要轉的話，越早轉越容易；未滿 20 年離開不能領月退俸。' };
