@@ -36,6 +36,10 @@ function ctxOf(input, { gender = '男', ziwei = true, quiz = null, caiMajor = nu
 }
 const textsOf = (m) => [m.badge, m.verdict, ...m.points.flatMap((p) => [p.claim, p.because, p.so]).filter(Boolean), ...m.why.map((w) => w.text), ...m.remedies.flatMap((r) => [r.title, ...r.steps]), ...m.boosts, ...m.notes,
   ...m.years.all.flatMap((y) => y.why), ...(m.channels || []).flatMap((c) => [c.label, c.note, ...c.reasons.map((r) => r.text)]), ...m.combos.flatMap((c) => [c.label, c.why])];
+// 第三十九輪起，孩子的貴人、考試、健康年份排到 18 歲以後的那幾年照大人講（tests/topics-18.test.js 逐句檢查）：
+// 「孩子不講大人的事」只檢查 18 歲前——年份那一點列到任何一年滿 18、18 歲以後的逐年看，不在孩子的檢查裡
+const under18 = (p) => [...String(p.claim).matchAll(/（(\d+) 歲）/g)].every((x) => Number(x[1]) < 18);
+const kidPart = (m, by) => ({ ...m, points: m.points.filter(under18), years: { ...m.years, all: m.years.all.filter((y) => y.year - by < 18) } });
 
 test('六個專題都排得出來：沒有 undefined／null 之類的字、每一點都有為什麼和怎麼做、未來 10 年逐年都有、搭配看的連結都連得到', () => {
   const C = ctxOf(INPUT);
@@ -395,8 +399,9 @@ test('貴人（未滿 18 歲）：不叫孩子跑客戶、找主管、合夥借�
     const m = buildTopic('helpers', C);
     const tag = `${input.date.y}/${input.date.m}/${input.date.d}`;
     assert.ok(badges.has(m.badge), `${tag}：${m.badge}`);
-    for (const t of textsOf(m)) assert.doesNotMatch(t, WORK, `${tag}：${t}`);
-    for (const y of m.years.all) for (const w of y.why) assert.doesNotMatch(w, WORK, `${tag}：${w}`);
+    const kid = kidPart(m, input.date.y);
+    for (const t of textsOf(kid)) assert.doesNotMatch(t, WORK, `${tag}：${t}`);
+    for (const y of kid.years.all) for (const w of y.why) assert.doesNotMatch(w, WORK, `${tag}：${w}`);
     assert.deepEqual(lintMaster(m, { minPoints: 2, birthYear: input.date.y, year: 2026 }), [], tag);
     if (m.points[0].so === '多和這些生肖的老師、同學來往；交朋友仍以人品為先。') seen.tianyi += 1;
     if (m.points.some((p) => p.so === '找好老師、參加營隊和比賽，排在這幾年。')) seen.good += 1;
@@ -460,11 +465,13 @@ test('人生專題（未滿 18 歲）：財運、感情、置產的年份從 18 
         assert.equal(m.grown.from, by + 18);
       } else assert.ok(!m.lead, `${tag} ${id} 不是長大以後的事，不用說明行`);
       // 看得到的字（斷語、叮嚀、三行結論、搭配看）和全部的怎麼做、步驟、加分都不講大人的事
-      const visible = [m.lead, m.verdict, m.closing, ...pickTop(m.points).flatMap((p) => [p.claim, p.sumSo || p.so]), ...m.combos.map((c) => `${c.label}${c.why}`)];
-      const all = [...visible, ...m.points.map((p) => p.so), ...m.remedies.flatMap((r) => [r.title, ...r.steps]), ...m.boosts, ...(m.channels || []).map((c) => c.label)];
+      // 財運、感情、置產講的本來就是長大後（YOUNG_TOPIC），全部檢查；貴人、考試、健康只檢查 18 歲前（kidPart）
+      const kid = grown ? m : kidPart(m, by);
+      const visible = [m.lead, m.verdict, m.closing, ...pickTop(m.points).filter((p) => kid.points.includes(p)).flatMap((p) => [p.claim, p.sumSo || p.so]), ...m.combos.map((c) => `${c.label}${c.why}`)];
+      const all = [...visible, ...kid.points.map((p) => p.so), ...m.remedies.flatMap((r) => [r.title, ...r.steps]), ...m.boosts, ...(m.channels || []).map((c) => c.label)];
       // 感情的年份是 18 歲以後：那幾年「想認識人、談婚嫁」照講（年份已經是大人的年紀）
       for (const t of all.filter(Boolean)) assert.doesNotMatch(t, NOW_ADULT, `${tag} ${id}：${t}`);
-      for (const y of m.years.all) for (const w of y.why) assert.doesNotMatch(w, /證照|升等/, `${tag} ${id}：${w}`);
+      for (const y of kid.years.all) for (const w of y.why) assert.doesNotMatch(w, /證照|升等/, `${tag} ${id}：${w}`);
       if (id === 'money') {
         assert.ok(!m.channels.some((c) => c.id === 'lottery'), `${tag} 孩子不列彩券`);
         assert.ok(m.closing.includes('小寶'), m.closing);

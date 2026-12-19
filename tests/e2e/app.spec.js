@@ -4334,6 +4334,76 @@ test('第三十八輪（2026/12/18）：人生專題的年份排到 60 歲以後
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第三十九輪（2026/12/18）：孩子的貴人、考試、健康年份排到 18 歲以後照大人講——17 歲的小華整串都在 18 歲以後（怎麼做、逐年看的原因都換）、健康跨過 18 歲分兩段，16 歲的小安貴人年分兩段；命盤看的點照孩子講；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的孩子：小華（2009/1/15 06:00 男，今年 17 歲）、小安（2010/2/3 08:00 男，16 歲）。
+  // 改以前整張卡只看今年的年紀：12 月看小華，貴人、考試的 10 年從 2027（18 歲）起排，全照孩子講——
+  // 「貴人年：2033（24 歲）、2034（25 歲）、2035（26 歲）」接「找好老師、參加營隊和比賽，排在這幾年。」、
+  // 「考運旺：2027（18 歲）…」接「升學考試、檢定、比賽排在這幾年。」，逐年看 25 歲那一年寫「偏財年（機會上門）」
+  const KID17 = { id: 'p-3939393939393901', name: '小華', gender: '男', createdAt: at, raw: raw(2009, 1, 15, '06:00') };
+  const KID16 = { id: 'p-3939393939393902', name: '小安', gender: '男', createdAt: at, raw: raw(2010, 2, 3, '08:00') };
+  await seed(page, [ME, KID17, KID16]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const pick = dv.getByRole('combobox', { name: '選擇專題' });
+  const m = page.locator('#topic-master');
+  const sum = m.locator('ol.master-sum > li');
+  // 打開「看完整解讀」裡的逐年看（已經開著就不再按，再按會收起來）
+  const openYears = async (id) => {
+    const full = m.locator('details.master-full');
+    if (!(await full.evaluate((d) => d.open))) await full.locator(':scope > summary').click();
+    const box = m.locator(`#topic-years-${id}`);
+    if (!(await box.evaluate((d) => d.open))) await box.locator(':scope > summary').click();
+    await expect(box).toHaveAttribute('open', '');
+    return box;
+  };
+  // 逐年看括號裡的孩子講法：18 歲以後的年份不能出現
+  const ROW_YOUNG = /師長相助|同學、朋友相助|（機會上門）|有表現的機會|交友、借東西要防|適合學習|正官年（考試、升學）/;
+
+  await tab(page, 'destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('topics');
+  await who.selectOption(KID17.id);
+
+  // 小華的貴人：年份都在 18 歲以後，怎麼做照大人講；屬什麼生肖的人是貴人是命盤看的，照今年（17 歲）講老師、同學
+  await pick.selectOption('helpers');
+  await expect(sum.filter({ hasText: '貴人年：' })).toContainText('貴人年：2033（24 歲）、2034（25 歲）、2035（26 歲）');
+  await expect(sum.filter({ hasText: '貴人年：' })).toContainText('求職、找合作、拜師排在這幾年。');
+  await expect(sum.filter({ hasText: '人際要防：' })).toContainText('人際要防：2031（22 歲）、2036（27 歲）');
+  await expect(sum.filter({ hasText: '人際要防：' })).toContainText('這幾年合夥、借貸先不要。');
+  await expect(sum.filter({ hasText: '的貴人' })).toContainText('多和這些生肖的老師、同學來往');
+  const helperYears = await openYears('helpers');
+  await expect(helperYears.locator('li', { hasText: '2034（25 歲）' })).toContainText('偏財年（客戶、資源上門）');
+  await expect(helperYears).not.toContainText(ROW_YOUNG);
+  // 考試：18 歲那年的正官年寫證照、升等，不寫升學
+  await pick.selectOption('study');
+  await expect(sum.filter({ hasText: '考運旺：' })).toContainText('考運旺：2027（18 歲）、2028（19 歲）最旺、2029（20 歲）');
+  await expect(sum.filter({ hasText: '考運旺：' })).toContainText('報考證照、進修、申請學校排在這幾年。');
+  const studyYears = await openYears('study');
+  await expect(studyYears.locator('li', { hasText: '2027（18 歲）' })).toContainText('正官年（考試、證照、升等）');
+  await expect(studyYears).not.toContainText(ROW_YOUNG);
+  // 健康（照列今年）：要多照顧的兩年一前一後（17 歲、25 歲），分兩段講
+  await pick.selectOption('health');
+  await expect(sum.filter({ hasText: '身體要多照顧：' })).toContainText('身體要多照顧：2026（17 歲）、2034（25 歲）');
+  await expect(sum.filter({ hasText: '身體要多照顧：' })).toContainText('18 歲前：睡飽，玩耍、運動別累過頭；18 歲起：保險先安排好、不過勞。');
+
+  // 小安：貴人年跨過 18 歲，怎麼做分兩段講；23 歲那年的印星年寫長輩、老師相助
+  await who.selectOption(KID16.id);
+  await pick.selectOption('helpers');
+  await expect(sum.filter({ hasText: '貴人年：' })).toContainText('貴人年：2027（17 歲）、2033（23 歲）最旺');
+  await expect(sum.filter({ hasText: '貴人年：' })).toContainText('18 歲前：找好老師、參加營隊和比賽；18 歲起：求職、找合作、拜師。');
+  const kidYears = await openYears('helpers');
+  await expect(kidYears.locator('li', { hasText: '2033（23 歲）' })).toContainText('正印年（長輩、老師相助）');
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒填時間時晚上 11 點會換一類有註明；適量就好不貼在人身上；不存名單、不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
   const requests = [];
