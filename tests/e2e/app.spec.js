@@ -3690,7 +3690,9 @@ test('第三十三輪（2026/12/18）：老師總評不把 60 歲以後的年份
   await expect(master.locator('.master-verdict')).toContainText('三叔天賦屬穩定制度型，想找點事做就管家裡的帳、整理文件，或排固定班表的志工。');
   await expect(sum).toHaveCount(1);
   await expect(sum.first()).toContainText('2031（65 歲）適合開始新的事');
-  await expect(sum.first()).toContainText('2026（60 歲）流年「小心」，那一年新的事先緩，顧好身體。');
+  // 12/18 今年的流年剩不到兩個月（立春 2/4 換年），叮嚀不再拿今年的「小心」來排（第三十六輪）
+  await expect(sum.first()).toContainText('報名課程、出遠門，用「時運 → 擇日」挑順的日子。');
+  await expect(sum.first()).not.toContainText('2026（60 歲）流年「小心」');
   await expect(master.locator('.master-close')).toContainText('固定的事照表做，每年也試一件新鮮事。');
   await expect(fit.locator('.card-head h2')).toHaveText('三叔適合做什麼（深入說明）');
   const fitClaims = fit.locator('ol.points > li .pt-claim');
@@ -3718,12 +3720,13 @@ test('第三十三輪（2026/12/18）：老師總評不把 60 歲以後的年份
   await expect(sum.filter({ hasText: '2028（61 歲）適合開始新的事' })).toContainText('2032（65 歲）、2033（66 歲）流年「小心」，那幾年新的事先緩，顧好身體。');
   await expect(sum.filter({ hasText: '好時機' })).toHaveCount(0);
   expect(await workAt60()).toEqual([]);
-  // 大舅、小舅（55 歲）：轉換的好時機排在 60 歲前
+  // 大舅、小舅（55 歲）：轉換的時機排在 60 歲前。2030 在時間軸標「穩」（流年平），
+  // 第三十六輪起只有標「衝」的年份才叫好時機，穩的年份講「可以考慮轉換」
   await who.selectOption(DAJIU.id);
-  await expect(sum.filter({ hasText: '是轉換的好時機' })).toContainText('2030（59 歲）是轉換的好時機');
+  await expect(sum.filter({ hasText: '可以考慮轉換' })).toContainText('2030（59 歲）可以考慮轉換');
   expect(await workAt60()).toEqual([]);
   await who.selectOption(XIAOJIU.id);
-  await expect(sum.filter({ hasText: '是轉換的好時機' })).toContainText('2030（59 歲）是轉換的好時機');
+  await expect(sum.filter({ hasText: '可以考慮轉換' })).toContainText('2030（59 歲）可以考慮轉換');
   expect(await workAt60()).toEqual([]);
 
   // 自己（36 歲）：照舊
@@ -3876,6 +3879,78 @@ test('第三十五輪（2026/12/18）：長輩的選項比一比不列怎麼入�
   await expect(opt('內容創作者')).toContainText('要補的能力：');
   await expect(dv.locator('#job-ability h2')).toHaveText('媽媽的本事能去哪裡');
   await expect(chip('本事能去哪裡')).toHaveCount(1);
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
+test('第三十六輪（2026/12/18）：工作頁總評的時機——今年的流年剩不到三個月不排今年；「好時機」只講時間軸標「衝」的年份，標「穩」的照計畫、標「守」的宜守；長輩從明年看起；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：阿成（1979/12/16 21:00 男，47 歲，沒填工作）、媽媽（1975/4/2 09:00 女，51 歲；現在「會計」，想做「AI 工程師」，想半年內換）、
+  // 阿傑（1988/10/10 15:00 男，38 歲；同樣想從會計換到 AI 工程師，收入變少能撐 3～6 個月）、阿嬤（1948/9/9 14:00 女，78 歲）。
+  // 改以前 12/18 看：阿成「2026（47 歲）是轉換的好時機」、媽媽「2026（51 歲）主轉型，是轉換的好時機」、阿嬤「2026（78 歲）適合開始新的事」，
+  // 2026 的流年到立春（2/4）只剩七週；阿傑「2027（39 歲）是轉換的時機」（綠色），同一頁時間軸 2027 標「守」、為什麼寫流年「小心」
+  const ACHENG = { id: 'p-3636363636363601', name: '阿成', gender: '男', createdAt: at, raw: raw(1979, 12, 16, '21:00') };
+  const MAMA = { id: 'p-3636363636363602', name: '媽媽', gender: '女', createdAt: at, raw: raw(1975, 4, 2, '09:00'),
+    career: { current: 'accountant', targets: ['ai_eng'], when: 'soon' } };
+  const AJIE = { id: 'p-3636363636363603', name: '阿傑', gender: '男', createdAt: at, raw: raw(1988, 10, 10, '15:00'),
+    career: { current: 'accountant', targets: ['ai_eng'], runway: 'half' } };
+  const AMA = { id: 'p-3636363636363604', name: '阿嬤', gender: '女', createdAt: at, raw: raw(1948, 9, 9, '14:00') };
+  await seed(page, [ME, ACHENG, MAMA, AJIE, AMA]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  const master = dv.locator('#job-master');
+  const sum = master.locator('ol.master-sum > li');
+  // 完整解讀（收在「看完整解讀」裡）的每一點；斷語講過的那一點只在這裡和斷語
+  const point = (text) => master.locator('ol.points > li').filter({ has: page.locator('.pt-claim', { hasText: text }) });
+  // 總評裡以年份開頭的時機（「2034（55 歲）是轉換的好時機」這種）
+  const timingClaims = async () => (await master.locator('ol.points > li .pt-claim').allTextContents()).filter((t) => /^\d{4}（\d+ 歲）/.test(t));
+  // 同一頁工作時間軸那一年那一列（class 是 cy-go／cy-steady／cy-hold，徽章是衝、穩、守）
+  const row = (y) => dv.locator('#job-timeline li.cy').filter({ has: page.locator('.cy-head > b', { hasText: new RegExp(`^${y}$`) }) });
+
+  await tab(page, 'destiny');
+  await who.selectOption(ACHENG.id);
+  await tool.selectOption('career');
+  // 阿成：今年不排，好時機是時間軸標「衝」的 2034（綠色）
+  await expect(sum.filter({ hasText: '是轉換的好時機' })).toHaveCount(1);
+  await expect(sum.filter({ hasText: '是轉換的好時機' }).locator('.sum-claim')).toHaveText('2034（55 歲）是轉換的好時機');
+  await expect(sum.filter({ hasText: '是轉換的好時機' })).toHaveClass(/tone-good/);
+  await expect(row(2034)).toHaveClass(/cy-go/);
+  expect(await timingClaims()).toEqual(['2034（55 歲）是轉換的好時機']);
+
+  // 媽媽（想半年內換）：排到明年 2027，時間軸標「穩」，講「照計畫轉換」（藍色，不是綠色的好時機）
+  await who.selectOption(MAMA.id);
+  await expect(master.locator('.master-verdict')).toContainText('媽媽天賦屬管理決策型，宜準備好再換到「AI 工程師」；2027（52 歲）照計畫轉換。');
+  await expect(point('2027（52 歲）照計畫轉換')).toHaveClass(/tone-info/);
+  await expect(point('2027（52 歲）照計畫轉換')).toContainText('沒有大變動的氣，照計畫走，不必搶快。');
+  await expect(row(2027)).toHaveClass(/cy-steady/);
+  expect(await timingClaims()).toEqual(['2027（52 歲）照計畫轉換']);
+  await expect(master).not.toContainText('好時機');
+
+  // 阿傑（能撐 3～6 個月）：路線排在 2027，時間軸標「守」（流年小心），講「宜守，轉換先求穩」，不講轉換的時機
+  await who.selectOption(AJIE.id);
+  await expect(master.locator('.master-verdict')).toContainText('阿傑天賦屬自由獨立型，宜準備好再換到「AI 工程師」；2027（39 歲）宜守，轉換先求穩。');
+  await expect(point('2027（39 歲）宜守，轉換先求穩')).toHaveClass(/tone-info/);
+  await expect(point('2027（39 歲）宜守，轉換先求穩')).toContainText('動之前先找好下一份，不要裸辭。');
+  await expect(row(2027)).toHaveClass(/cy-hold/);
+  expect(await timingClaims()).toEqual(['2027（39 歲）宜守，轉換先求穩']);
+  await expect(master).not.toContainText(/轉換的時機|好時機/);
+
+  // 阿嬤（長輩）：時間軸照舊列 2026（標「動」），總評從 2027 看起：接下來九年沒有順又逢變動的年份，照自己的步調過
+  await who.selectOption(AMA.id);
+  await expect(dv.locator('#job-timeline .card-head h2')).toHaveText('做事的時機：未來 10 年');
+  await expect(row(2026)).toHaveClass(/cy-go/);
+  await expect(sum.filter({ hasText: '接下來這幾年照自己的步調過' })).toHaveCount(1);
+  await expect(point('接下來這幾年照自己的步調過')).toContainText('2027（79 歲）起的 9 年沒有流年順又逢變動的年份');
+  expect(await timingClaims()).toEqual([]);
+  await expect(master).not.toContainText('2026（78 歲）適合開始新的事');
 
   const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
   expect(foreign, '不可連到其他網站').toEqual([]);

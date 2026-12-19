@@ -102,7 +102,8 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
   const saved0 = savedOf();
   const state = { ...EMPTY, ...saved0, targets: [...saved0.targets], skills: [...(saved0.skills || [])], certs: [...(saved0.certs || [])] };
   const clean = () => sanitizeCareer(state) || EMPTY;
-  const planNow = () => careerPlan({ ...clean(), ranked: r.ranked, ys, years, name: who, age, life, quiz: p.quiz || null, birthYear: input.date.y });
+  // today：今年的流年快過完時（立春前三個月），總評的時機從明年排（第三十六輪）
+  const planNow = () => careerPlan({ ...clean(), ranked: r.ranked, ys, years, name: who, age, life, quiz: p.quiz || null, birthYear: input.date.y, today: opts.today });
 
   // ── 1. 你的狀況（選了馬上重算，按鈕才存進名單：名單存檔會讓整頁重畫）
   const select = (label, list, value, onChange) => {

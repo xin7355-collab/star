@@ -491,7 +491,10 @@ test('年份帶實歲（使用者：「年份會發生的事情，都括弧幾�
   assert.ok(!/可能/.test(pen.notes[0].text));
   assert.match(pen.path.title, /^撐到 2031（40 歲）領月退，先備好「/);
   const pm2 = careerMaster(pen, talent);
-  assert.match(pm2.points.find((p) => /是轉換的好時機$/.test(p.claim)).because, /^2031（40 歲）服滿 20 年，有月退墊底再轉最划算；那一年流年「平」。$/);
+  // 2031 流年「平」、沒有變動的訊號，工作時間軸標「穩」：講「照計畫轉換」，不講「好時機」（第三十六輪）
+  const penWhen = pm2.points.find((p) => /^2031（40 歲）/.test(p.claim));
+  assert.equal(penWhen.claim, '2031（40 歲）照計畫轉換');
+  assert.match(penWhen.because, /^2031（40 歲）服滿 20 年，有月退墊底再轉最划算；那一年流年「平」。$/);
   assert.deepEqual(lintMaster(pm2, { birthYear: 1991 }), []);
   assert.match(careerPlan(mil).notes[0].text, /^2031 年服滿 20 年（還要 5 年）/);
 });

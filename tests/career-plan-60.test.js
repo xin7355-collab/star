@@ -165,7 +165,8 @@ function person(I, gender, name) {
   const plan = (form = {}, list = years) => careerPlan({ ...form, ranked: career.ranked, ys, years: list, name, age, life, birthYear: I.date.y });
   return { career, years, plan, master: (form) => careerMaster(plan(form), career.natures), age, life };
 }
-const timing = (m) => m.points.find((p) => /時機$|衝的年份$|適合開始新的事$/.test(p.claim));
+// 時機那一點：結論以年份開頭（第三十六輪起講法照時間軸那一年的衝、穩、守換：好時機、照計畫、宜守…，不能只認「時機」兩個字）
+const timing = (m) => m.points.find((p) => /^\d{4}(?: 年)?（\d+ 歲）/.test(p.claim));
 
 test('二伯（1967/1/1，59 歲）：留下往上走不再寫「2028（61 歲）是衝的年份」，準備好再換不再「正式離職排在 2028（61 歲）」', () => {
   const p = person(mk(1967, 1, 1, 12), '男', '二伯');
@@ -194,12 +195,13 @@ test('二伯（1967/1/1，59 歲）：留下往上走不再寫「2028（61 歲�
   }
 });
 
-test('大舅、小舅（1971/5/17，55 歲）：轉換的好時機排在 60 歲前（以前是 2035（64 歲）、2031（60 歲））', () => {
+test('大舅、小舅（1971/5/17，55 歲）：轉換的時機排在 60 歲前（以前是 2035（64 歲）、2031（60 歲））', () => {
+  // 2030 流年「平」、工作時間軸標「穩」：第三十六輪起講「可以考慮轉換」，不講「好時機」（和時間軸同一個判斷）
   const dajiu = person(mk(1971, 5, 17, 20), '男', '大舅').master({ edu: 'hs' });
-  assert.equal(timing(dajiu).claim, '2030（59 歲）是轉換的好時機');
+  assert.equal(timing(dajiu).claim, '2030（59 歲）可以考慮轉換');
   assert.equal(timing(dajiu).so, '面試、簽約、遞辭呈的日子，用「時運 → 擇日」挑順的。');
   const xiaojiu = person(mk(1971, 5, 17, null), '男', '小舅').master({});
-  assert.equal(timing(xiaojiu).claim, '2030（59 歲）是轉換的好時機');
+  assert.equal(timing(xiaojiu).claim, '2030（59 歲）可以考慮轉換');
   for (const m of [dajiu, xiaojiu]) assert.deepEqual(lintMaster(m, { birthYear: 1971, year: 2026 }), []);
 });
 

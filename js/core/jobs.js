@@ -804,6 +804,19 @@ export function changeTiming(years = []) {
 }
 
 /**
+ * 今年的流年剩不到三個月（離下一個立春 90 天內，約立冬以後）：轉換、衝刺、開始新的事改從明年排。
+ * 換工作從投履歷到離職交接至少要兩三個月，排在快過完的流年等於來不及做。
+ * 2026-12-18 第三十六輪：12 月看還寫「2026（36 歲）是轉換的好時機」，那一年的流年到立春只剩七週。
+ * 立春取 2 月 4 日（實際在 3～5 日，差一天不影響 90 天的判斷）；y0 是人生時間軸的第一年（立春年），孩子從 18 歲排起不會碰到
+ */
+const LATE_DAYS = 90;
+export function lateInYear(today, y0) {
+  if (!today || !y0) return false;
+  const left = (Date.UTC(y0.year + 1, 1, 4) - Date.UTC(today.y, today.m - 1, today.d)) / 86400000;
+  return left >= 0 && left <= LATE_DAYS;
+}
+
+/**
  * 目前的工作 vs 想做的工作：適合程度、差多遠、橋接工作、步驟、AI 影響、時機，以及想法裡可以修正的地方。
  * @param {{current?:string, tenure?:string, targets?:string[], ranked:object[], ys?:object|null, years?:object[], name?:string, age?:number|null, birthYear?:number|null}} o
  *   current、targets 是工作代碼；years 是人生時間軸的 10 年（buildLifeline）；
@@ -812,10 +825,11 @@ export function changeTiming(years = []) {
  *   life：今年的年紀段（age.js 的 lifeAt，年份相減），決定孩子版、大人版、長輩版；沒傳才用 age 判斷（舊的呼叫方式）。
  *   未滿 18 歲（young）：不比現在的工作、不排轉換路線，years 是 18 歲起的年份（tool-career.js）。
  *   2026-12-15 用虛構的六歲小孩重現：「先填現在的工作」「2031（11 歲）是轉換的好時機」「面試、簽約、遞辭呈的日子…」
+ *   today（{y,m,d}）：今年的流年快過完時（lateInYear），時機不排今年；沒給照舊從今年排
  */
 export function careerPlan({
   current = '', tenure = '', priority = '', runway = '', targets = [], ranked = [], ys = null, years = [], name = '你', age = null, birthYear = null, life = null,
-  mode = '', service = '', rank = '', svcYears = '', edu = '', major = '', skills = [], certs = [], study = '', when = '', quiz = null,
+  mode = '', service = '', rank = '', svcYears = '', edu = '', major = '', skills = [], certs = [], study = '', when = '', quiz = null, today = null,
 }) {
   const by = Number.isInteger(birthYear) ? birthYear : null;
   const W = name && name !== '你' ? name : '你';
@@ -835,7 +849,9 @@ export function careerPlan({
   // 大人的轉換、衝刺、哪幾年別裸辭只排 60 歲前的年份：60 歲以後的年份工作時間軸照長輩講（動、穩、守，第三十二輪），
   // 這裡再寫「2028（61 歲）是轉換的好時機」「正式離職排在…」就和時間軸打架（第三十三輪）。孩子、長輩照舊看全部
   const workYears = young || old ? years : years.filter((y) => lifeOfYear(y) !== 'old');
-  const timing = changeTiming(workYears);
+  // 今年的流年剩不到三個月：好時機、近幾年、哪幾年別裸辭都從明年看（「今年…不建議裸辭」的提醒照講，剩下的日子還是今年）
+  const late = lateInYear(today, years[0]);
+  const timing = changeTiming(late ? workYears.slice(1) : workYears);
   const thisYear = years[0] || null;
   const related = from ? MIL_CIVIL[from.id] || [] : [];
   // 準備度的學歷門檻：長輩照講門檻，不叫人回去讀二技、在職專班（old 交給 readinessOf）
@@ -996,7 +1012,7 @@ export function careerPlan({
   // 「適合什麼工作（深入說明）」照天賦分組挑具體工作用：同一把尺、多拿一些，不排除現在的工作（你現在的工作適合也要講）
   // 深入說明照天賦分組挑具體工作用：多拿一些（反正每個工作都已經算過分數），每一型才挑得到 3 個
   const pool = old ? [] : recommendJobs({ ranked, ys, quiz, prof, priority: pr, exclude: [], age, young, service: svc, n: 120, who: W });
-  const path = young || old ? null : choosePath({ from, curFit, curOverall, items, priority: pr, runway, timing, years: workYears, pension, when, birthYear: by });
+  const path = young || old ? null : choosePath({ from, curFit, curOverall, items, priority: pr, runway, timing, years: workYears, pension, when, birthYear: by, late });
   // 軍警專長在民間對應的工作；用你現在的本事（技能、證照、科系）就搆得到的工作。
   // 長輩不列（第三十五輪）：和綜合推薦一樣是找工作的人用的，畫面上「本事能去哪裡」整張不出現；
   // 以前 86 歲的阿公填了學歷，那張卡叫他「再補幾項阿公會的…或看想做的工作「可以考的證照」」
@@ -1013,8 +1029,9 @@ export function careerPlan({
   const quizInfo = quiz ? { code, names: code.split('').map((t) => RIASEC[t].name), ei } : null;
   // years 只留年份、運勢、標記、年紀段：老師總評講時機時要知道路線那一年的流年（不一定在 timing.best 裡），
   // 60 歲前沒有可以排的年份時，改講 60 歲以後哪一年適合開始新的事
+  // late：今年的流年快過完了，長輩版「哪一年適合開始新的事」也從明年看
   return { from, curFit, curOverall, tenure, priority: pr && pr.value ? pr : null, runway, items, notes, timing, recommend, pool, path, name: W, pension, civil, ready, filled, service: svc, quiz: quizInfo,
-    birthYear: by, young, old, years: years.map((y) => ({ year: y.year, level: y.level, tags: y.tags, life: lifeOfYear(y) })) };
+    birthYear: by, young, old, late, years: years.map((y) => ({ year: y.year, level: y.level, tags: y.tags, life: lifeOfYear(y) })) };
 }
 
 const LOW_TRAIT = {
@@ -1044,11 +1061,12 @@ const goYearOf = (years) => {
  * 留下往上走／先換環境不換行／副業先行／準備好再換／全力轉換／先試做（基層工作門檻低）／撐到月退再轉（軍職快滿 20 年）／從頭開始。
  * 依適合度（加上你最在意的那一項）決定要不要換；依收入能撐多久決定怎麼換；依人生時間軸決定哪一年做。
  */
-function choosePath({ from, curFit, curOverall = null, items, priority, runway, timing, years, pension = null, when: pref = '', birthYear = null }) {
+function choosePath({ from, curFit, curOverall = null, items, priority, runway, timing, years, pension = null, when: pref = '', birthYear = null, late = false }) {
   const thisYear = years[0] ? years[0].year : null;
   const soon = timing.soon && timing.soon.year !== thisYear ? timing.soon.year : null;
-  // 想半年內換、今年又不是「小心」的年份：就排今年
-  const now = pref === 'soon' && years[0] && LEVEL_RANK[years[0].level] >= 1 ? thisYear : null;
+  // 想半年內換、今年又不是「小心」的年份：就排今年。今年的流年剩不到三個月（late）時半年內就是明年，看明年的流年
+  const first = late ? years[1] : years[0];
+  const now = pref === 'soon' && first && LEVEL_RANK[first.level] >= 1 ? first.year : null;
   // 明年：years 只有 60 歲前的年份（careerPlan 的 workYears），明年就滿 60 的人沒有明年可排，路線不寫年份
   const when = now || soon || (years[1] ? years[1].year : null);
   // 步驟的年份帶實歲：「2027（37 歲）：…」；不知道出生年是「2027 年：…」
@@ -1067,7 +1085,7 @@ function choosePath({ from, curFit, curOverall = null, items, priority, runway, 
       steps: [at(thisYear, `用實習、兼職或短期課程試「${best.job.name}」，確定喜歡再投入。`), ...best.plan.slice(1), at(when, '正式投入，給自己一年站穩。')] };
   }
   const sorted = [...items].sort(byOverall);
-  const goYear = goYearOf(years);
+  const goYear = goYearOf(late ? years.slice(1) : years);
   if (!sorted.length) {
     const steps = ['把最強的工作性質用進現在的工作：多接擅長的那一類任務，讓主管看到。'];
     if (curFit && curFit.level === '要多花力氣') steps.push('現在的工作做起來比較吃力：先在公司內找更適合的部門或專案，也可以從「綜合推薦」找方向。');
@@ -1311,6 +1329,8 @@ function kidMaster(plan, natures) {
 
 // 「動」的年份：順或小順，又有變動、升遷的訊號（和 career.js careerTimeline 的 go 同一個條件，兩處講的年份才對得上）
 const isGo = (x) => LEVEL_RANK[x.level] >= 3 && (x.tags || []).some((t) => GO_TAGS.includes(t));
+// 那一年在工作時間軸上標什麼：衝（go）、守（hold：注意、小心）、其他是穩（steady），和 careerTimeline 的 mode 同一個條件
+const modeOfYear = (x) => (isGo(x) ? 'go' : LEVEL_RANK[x.level] <= 1 ? 'hold' : 'steady');
 const carefulOf = (avoid, by) => (avoid.length ? `${yearsOf(avoid, by)}流年「小心」，${avoid.length > 1 ? '那幾年' : '那一年'}新的事先緩，顧好身體。` : '');
 
 /**
@@ -1386,13 +1406,16 @@ function oldMaster(plan, natures, by) {
     });
   }
   const careful = carefulOf(plan.timing.avoid, by);
-  const go = startNewPoint(plan.years || [], careful, by);
+  // 今年的流年剩不到三個月（careerPlan 的 late）：從明年看，不說「今年適合開始新的事」
+  const ahead = (plan.years || []).slice(plan.late ? 1 : 0);
+  const go = startNewPoint(ahead, careful, by);
   if (go) points.push(go);
-  else if (plan.years && plan.years.length) {
+  else if (ahead.length) {
     points.push({
       tone: 'info',
-      claim: '這十年照自己的步調過',
-      because: `未來 ${plan.years.length} 年沒有流年順又逢變動的年份：日子以安穩為主，想做的事不用趕。`,
+      claim: plan.late ? '接下來這幾年照自己的步調過' : '這十年照自己的步調過',
+      // 從明年看時寫明從哪一年起：今年那一列時間軸上還看得到，可能正好是「動」
+      because: `${plan.late ? `${yearOf(ahead[0].year, by)}起的 ${ahead.length} 年` : `未來 ${ahead.length} 年`}沒有流年順又逢變動的年份：日子以安穩為主，想做的事不用趕。`,
       so: careful || '想做的事挑順的日子開始：用「時運 → 擇日」。',
     });
   }
@@ -1450,8 +1473,13 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
   const signals = lineOf ? (lineOf.tags || []).filter((t) => (stay ? GO_TAGS : CHANGE_TAGS).includes(t)) : bestOf ? bestOf.signals : [];
   const level = lineOf ? lineOf.level : bestOf ? bestOf.level : null;
   const act = path ? ACT[path.id] || '轉換' : '轉換';
-  // 想半年內換、今年又是「注意」時，路線會排在流年不好的年份：只說是動的時機，不說「好時機」（原因那一句寫先找好下一份）
-  const timeWord = stay ? '是衝的年份' : `是${act}的${level && LEVEL_RANK[level] < 2 ? '' : '好'}時機`;
+  // 那一年怎麼講，和同一頁工作時間軸那一年的衝、穩、守同一個判斷（第三十六輪）：以前流年「平」、時間軸標「穩」的年份
+  // 也寫「是轉換的好時機」，路線排在近幾年、沒有衝的年份時更常見（840 組試算有 251 組對不上）。
+  // 撐到月退的年份可能排在十年外（時間軸那一年沒有標記），照舊講好時機：理由是月退，原因那一句寫
+  const mode = lineOf ? modeOfYear(lineOf) : 'go';
+  const timeWord = mode === 'go' ? (stay ? '是衝的年份' : `是${act}的好時機`)
+    : mode === 'steady' ? (stay ? '穩中有變' : path ? `照計畫${act}` : `可以考慮${act}`)
+    : `宜守，${act}先求穩`;
   // 推薦不只一個（使用者回饋：「轉行工作不要只有一個」）：綜合推薦的前 3 個（已經是不同類別）
   const recs = (plan.recommend || []).slice(0, 3);
   const others = recs.slice(1).map((s) => `「${s.job.name}」`).join('');
@@ -1462,7 +1490,8 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
     const lead = [top ? `${W}天賦屬${top.label}` : '', rec ? `${top ? '' : W}最合「${rec.job.name}」` : ''].filter(Boolean).join('，');
     verdict = `${lead ? `${lead}；` : ''}先填「${W}的狀況」（現在的工作、最在意的事、想做的工作），老師再幫你比、排時間。`;
   } else if (path) {
-    const sig = signals.length ? `${SIGNAL_PLAIN[signals[0]] || ''}${SIGNAL_PLAIN[signals[0]] ? '，' : ''}` : '';
+    // 守的年份不講訊號：「主擴張，宜守」前後打架（訊號照樣寫在時機那一點的為什麼）
+    const sig = signals.length && mode !== 'hold' ? `${SIGNAL_PLAIN[signals[0]] || ''}${SIGNAL_PLAIN[signals[0]] ? '，' : ''}` : '';
     // 撐到月退的年份已經寫在路線裡；沒有年份（先找方向）不講時機
     const when = (withSig) => (path.year && path.id !== 'pension' ? `；${yr(path.year)}${withSig ? sig : ''}${timeWord}` : '');
     const make = (talent, withSig) => `${talent && top ? `${W}天賦屬${top.label}，宜` : `${W}宜`}${path.title}${when(withSig)}。`;
@@ -1527,20 +1556,24 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
     if (path && path.id === 'pension') {
       because = `${yr(tYear)}服滿 20 年，有月退墊底再轉最划算${level ? `；那一年流年「${level}」` : ''}。`;
     } else if (level) {
-      // 流年好（小順以上，或平但有變動的訊號）才說宜動；平而沒有訊號照計畫；注意、小心的年份要先找好下一份
-      const advice = lv >= 3 || (lv === 2 && signals.length) ? (stay ? '宜爭取升遷、加薪' : `宜${act}、開新局`)
-        : lv === 2 ? '運勢平穩，宜照計畫動' : '動之前先找好下一份，不要裸辭';
+      // 和時間軸同一個判斷：衝的年份才說宜動；穩的年份照計畫走；守的年份要先找好下一份（還沒有工作的人先用實習、兼職試）
+      const steady = stay ? '照計畫累積實力，機會來了再開口爭取' : said ? '可以動，但照計畫走，不必搶快' : '沒有大變動的氣，照計畫走，不必搶快';
+      const hold = act === '起步' ? '先用實習、兼職試，不要一次投入全部' : '動之前先找好下一份，不要裸辭';
+      const advice = mode === 'go' ? (stay ? '宜爭取升遷、加薪' : `宜${act}、開新局`) : mode === 'steady' ? steady : hold;
       because = `${yr(tYear)}流年「${level}」${said ? `，逢${said}` : ''}：${advice}。`;
     } else because = `${yr(tYear)}是近年最順、最適合動的一年。`;
     // 「小心」的年份可能在推薦的年份之後：先講排在哪一年，再講哪幾年別裸辭，順序才不會倒過來
     const avoid = plan.timing.avoid;
     const noQuit = avoid.length && path && ['prep', 'switch', 'side'].includes(path.id);
     const rest = avoid.filter((y) => y !== tYear);
-    let so = '面試、簽約、遞辭呈的日子，用「時運 → 擇日」挑順的。';
+    // 留下來的人不遞辭呈、還沒有工作的人沒有辭呈可遞：擇日挑的是談升遷、面試報到的日子
+    let so = stay ? '談升遷、加薪的日子，用「時運 → 擇日」挑順的。' : act === '起步' ? '面試、報到的日子，用「時運 → 擇日」挑順的。'
+      : '面試、簽約、遞辭呈的日子，用「時運 → 擇日」挑順的。';
     if (noQuit && avoid.includes(tYear)) so = `${yr(tYear)}流年「小心」：先找好下一份再遞辭呈${rest.length ? `，${yearsOf(rest, by)}也一樣` : ''}，不要裸辭。`;
     else if (noQuit) so = `正式離職排在 ${yr(tYear)}；${yearsOf(avoid, by)}流年「小心」，${avoid.length > 1 ? '那幾年' : '那一年'}先別裸辭，只做準備、上課、副業。`;
-    // 斷語已經寫了那一年（路線的年份、撐到哪一年領月退）就不進三行；沒有路線時斷語不講年份，這一點照樣列
-    points.push({ tone: 'good', inVerdict: verdict.includes(yr(tYear)), claim: `${yr(tYear)}${timeWord}`, because, so });
+    // 斷語已經寫了那一年（路線的年份、撐到哪一年領月退）就不進三行；沒有路線時斷語不講年份，這一點照樣列。
+    // 只有衝的年份標好（綠色）：穩、守的年份是照計畫走、先求穩，標一般
+    points.push({ tone: mode === 'go' ? 'good' : 'info', inVerdict: verdict.includes(yr(tYear)), claim: `${yr(tYear)}${timeWord}`, because, so });
   } else {
     // 60 歲前沒有可以排的年份（快 60 歲的人）：60 歲以後的年份照長輩講「適合開始新的事」，
     // 和工作時間軸 60 歲起「動」的那幾年同一個判斷（第三十三輪；以前寫「2028（61 歲）是轉換的好時機」「面試、簽約、遞辭呈…」）
