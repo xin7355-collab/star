@@ -82,22 +82,24 @@ function weakestNature(ranked, style) {
 const BIG5_NAME = { E: '外向性', O: '開放性', C: '盡責性' };
 
 /**
- * @param {{career:object, quiz?:object|null, pool?:{job:object, overall:{score:number}}[], name?:string, young?:boolean}} o
+ * @param {{career:object, quiz?:object|null, pool?:{job:object, overall:{score:number}}[], name?:string, young?:boolean, old?:boolean|null, age?:number|null}} o
  *   career：career.js buildCareer 的結果；quiz：scoreQuiz 的結果；pool：綜合推薦（多拿一些，照天賦分組用）
  *   young：看未滿 18 歲的孩子——本錢、做法、確認的方法講讀書和社團，不講面試、升遷、兼職、辭職
  *   （2026-12-15 用虛構的六歲小孩重現：「面試、談升遷時舉具體的例子講」「用週末或下班時間試做：兼職…」）
- *   age：今天的實歲。60 歲以上（age.js 的 OLD_AGE）是長輩版（第三十一輪）：天賦、工作方式、測驗照算，
+ *   old：長輩版（第三十一輪）：天賦、工作方式、測驗照算，
  *   講法換成想找點事做的人用得上的（兼差、志工、幫家裡的忙）；不列行業、不列職缺，「具體的工作」改成「適合做的事」。
  *   2026-12-18 用虛構的 78 歲姑婆重現大人版：「面試、談升遷時舉具體的例子講」「行業挑屬火、金的（能源電力、電子科技…）」
- *   「具體的工作：工業及生產工程師、資安工程師」「用週末或下班時間試做」
+ *   「具體的工作：工業及生產工程師、資安工程師」「用週末或下班時間試做」。
+ *   工作頁傳今年的年紀段（age.js 的 lifeAt，和老師總評、時間軸同一條線，第三十三輪）；沒傳才看 age 是不是 60 歲以上（age.js 的 OLD_AGE）
+ *   age：今天的實歲，看要不要叫人自己做測驗（未滿 12 歲不叫）
  * @returns 老師解盤格式 { badge, split, verdict, points, why, remedies, style, weak, groups } 或 null（沒有任何系統投票）；
  *   split：沒有一型兩家同斷（斷語不說天賦屬哪一型）
  */
-export function workFitReport({ career, quiz = null, pool = [], name = '你', young = false, age = null }) {
+export function workFitReport({ career, quiz = null, pool = [], name = '你', young = false, old: elder = null, age = null }) {
   const ranked = (career && career.ranked) || [];
   if (!ranked.length) return null;
   const W = name;
-  const old = !young && Number.isInteger(age) && age >= OLD_AGE;
+  const old = elder ?? (!young && Number.isInteger(age) && age >= OLD_AGE);
   const tops = (career.natures && career.natures.length ? career.natures : ranked).slice(0, 2);
   // 兩家以上同斷才叫天賦（票數說明寫「兩個以上系統都投的才算天賦」）。沒有一型做到時 tops 是票最多的兩型、各只有一家說到：
   // 斷語、前兩點不寫「天賦屬…」「天賦第一名」，照實講只有一家說到、先不下結論（第二十九輪：以前照樣寫「姨婆天賦屬穩定制度型＋

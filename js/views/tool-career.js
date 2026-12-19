@@ -23,7 +23,7 @@ import { h, fill, scoreBar } from '../ui/dom.js';
 import { cardHead } from '../ui/icons.js';
 import { partsList } from '../ui/parts.js';
 import { masterCard } from '../ui/master.js';
-import { yearAge, spanAge, ageToday, ADULT, QUIZ_AGE, OLD_AGE } from '../core/age.js';
+import { yearAge, spanAge, ageToday, lifeAt, ADULT, QUIZ_AGE, OLD_AGE } from '../core/age.js';
 import { loadProfile } from './profile.js';
 import { jobPicker } from './job-picker.js';
 import { multiPicker } from './multi-picker.js';
@@ -59,8 +59,11 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     loadProfile(ctx, p, input, opts, { mayaTime, withName: false }), import('../core/career.js'), import('../core/lifeline.js'), import('../core/bazi.js'),
     noTime ? import('../core/birth-variants.js') : null]);
   const age = ageToday(input.date, opts.today);
-  const young = Number.isInteger(age) && age < ADULT;
-  const old = !young && Number.isInteger(age) && age >= OLD_AGE;
+  // 孩子版、大人版、長輩版看今年的年紀（年份相減）：和人生時間軸、人生專題、我需要的人同一條線。
+  // 以前用今天的實歲，今年滿 60、生日還沒到的人時間軸照長輩講、老師總評照大人講（第三十三輪，虛構的三叔）
+  const life = lifeAt(input.date.y, opts.today.y);
+  const young = life === 'young';
+  const old = life === 'old';
   // 興趣與性格測驗的題目給國中以上的人自己作答（age.js 的 QUIZ_AGE）：還不到就不叫人去做
   const quizLater = Number.isInteger(age) && age < QUIZ_AGE;
   // 孩子的工作運從 18 歲那年排起（和人生專題財運、感情、置產同一條線）
@@ -74,13 +77,11 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
   // 長輩不講升官年，排 10 年（以前 78 歲的人排到 108 歲）
   const L = prof.bazi && prof.bazi.ok ? buildLifeline({ bazi: prof.bazi, natal: prof.natal, birth: input.date, today: opts.today, gender: p.gender, years: old ? 10 : 30, mayaCount: opts.mayaCount, from }) : null;
   const years = L ? L.years.slice(0, 10) : [];
-  const tl = C.careerTimeline(L ? L.years : [], r.future, { old });
   // 衝、穩、守的講法看那一年的年紀：大人的 30 年排到 60 歲以後的年份講成動、穩、守（第三十二輪）。
-  // 整條都在 60 歲以後（今天還沒過 60 歲生日、今年就滿 60）和長輩一樣：只排 10 年、不講升官年
-  const allOld = old || (tl.length > 0 && tl.every((y) => y.old));
-  const timeline = allOld ? tl.slice(0, 10) : tl;
+  // 今年滿 60 的人（生日還沒到也算）整頁是長輩版：只排 10 年、不講升官年（第三十三輪起 old 就是年份相減，整條都在 60 歲以後的只有長輩）
+  const timeline = C.careerTimeline(L ? L.years : [], r.future, { old });
   const modeOf = (y) => (y.old ? C.TIMELINE_MODE_OLD : C.TIMELINE_MODE);
-  const MODE = allOld ? C.TIMELINE_MODE_OLD : C.TIMELINE_MODE;
+  const MODE = old ? C.TIMELINE_MODE_OLD : C.TIMELINE_MODE;
   let shares = null;
   let shareFailed = false;
   if (BV && timeline.length) {
@@ -100,7 +101,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
   const saved0 = savedOf();
   const state = { ...EMPTY, ...saved0, targets: [...saved0.targets], skills: [...(saved0.skills || [])], certs: [...(saved0.certs || [])] };
   const clean = () => sanitizeCareer(state) || EMPTY;
-  const planNow = () => careerPlan({ ...clean(), ranked: r.ranked, ys, years, name: who, age, quiz: p.quiz || null, birthYear: input.date.y });
+  const planNow = () => careerPlan({ ...clean(), ranked: r.ranked, ys, years, name: who, age, life, quiz: p.quiz || null, birthYear: input.date.y });
 
   // ── 1. 你的狀況（選了馬上重算，按鈕才存進名單：名單存檔會讓整頁重畫）
   const select = (label, list, value, onChange) => {
@@ -431,7 +432,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     h('p', {}, h('b', { text: young ? '將來可以做的角色：' : `${who}可以做的角色：` }), h('span', { text: e.role })),
     h('p', {}, h('b', { text: young ? '現在可以做的：' : '怎麼開始：' }), h('span', { text: e.entry })))));
   function fitCard(res) {
-    const m = workFitReport({ career: r, quiz: p.quiz || null, pool: res.pool, name: who, young, age });
+    const m = workFitReport({ career: r, quiz: p.quiz || null, pool: res.pool, name: who, young, old, age });
     // 長輩：講適合做什麼事（不是找什麼工作），不放 AI 時代的建議和新興產業（buildCareer 對長輩回空的）
     const fitTitle = old ? `${who}適合做什麼（深入說明）` : `${who}適合什麼工作（深入說明）`;
     if (!m) return h('section', { class: 'card', id: 'job-talent' }, h('h2', { text: fitTitle }), h('p', { class: 'warn', text: '這個人的生日資料不夠排盤：到「我的」補上生日後重新儲存。' }));
@@ -516,19 +517,19 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
   const goHead = !timeline.length ? ''
     : goYears.length ? `未來 ${timeline.length} 年適合開始新的事：${goYears.map((y) => ya(y.year)).join('、')}。`
       : `未來 ${timeline.length} 年沒有特別適合開始新事情的年份：照自己的步調過就好。`;
-  const head = allOld ? goHead : promoHead;
+  const head = old ? goHead : promoHead;
   const summary = `${r.natures.map((n) => n.label).join('、')}；${head || timeline.slice(0, 3).map((y) => `${ya(y.year)}${modeOf(y)[y.mode].label}`).join('、')}`;
   const modeText = (M) => Object.values(M).map((x) => `${x.label}＝${x.text}`).join('；');
   // 大人的 30 年排到 60 歲以後：兩組講法都列（60 歲起是動、穩、守），升官年只算 60 歲前
-  const someOld = !allOld && timeline.some((y) => y.old);
-  const legend = allOld ? `${modeText(C.TIMELINE_MODE_OLD)}。`
+  const someOld = !old && timeline.some((y) => y.old);
+  const legend = old ? `${modeText(C.TIMELINE_MODE_OLD)}。`
     : `${modeText(C.TIMELINE_MODE)}。${modeText(C.PROMO_KIND)}（只算${someOld ? ` ${before60}` : ''}衝的年份）。${someOld ? `${OLD_AGE} 歲起：${modeText(C.TIMELINE_MODE_OLD)}。` : ''}`;
   const later = timeline.length > 10 ? timeline.slice(10) : [];
   const timelineCard = h('section', { class: 'card', id: 'job-timeline' },
-    allOld ? cardHead(h, 'calendar', `做事的時機：${span(timeline.length || 10)}`, '動、穩、守：哪幾年適合開始新的事')
+    old ? cardHead(h, 'calendar', `做事的時機：${span(timeline.length || 10)}`, '動、穩、守：哪幾年適合開始新的事')
       : cardHead(h, 'calendar', `工作運：${span(timeline.length || 30)}`, '衝、穩、守、升官年：哪一年做什麼'),
-    allOld && goHead ? h('div', { class: 'promo-box', id: 'job-go' }, h('p', { class: 'gold', text: goHead })) : null,
-    !allOld && promoHead ? h('div', { class: 'promo-box', id: 'job-promo' },
+    old && goHead ? h('div', { class: 'promo-box', id: 'job-go' }, h('p', { class: 'gold', text: goHead })) : null,
+    !old && promoHead ? h('div', { class: 'promo-box', id: 'job-promo' },
       h('p', { class: 'gold', text: promoHead }),
       promoMore ? h('p', { class: 'small', text: promoMore }) : null,
       firstLine ? h('p', { class: 'small', text: firstLine }) : null) : null,
@@ -539,12 +540,12 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     h('p', { class: 'muted small', text: legend }),
     shares ? h('p', { class: 'muted small', text: `${input.timeGuess ? '時辰是推測的' : '沒填出生時間'}：${shares.window ? '記得的時段裡' : '一天'}每個時辰各排一次盤（交節氣那天，節氣前後分開排）。「出生時間：九成是${MODE.go.label}」＝九成的出生時間排出來，那一年都是${MODE.go.label}。` }) : null,
     shareFailed ? h('p', { class: 'warn', text: '各時辰的比例這次沒算出來；時間軸照常看，重新整理再試一次。' }) : null,
-    h('p', { class: 'hint', text: allOld ? '和「人生時間軸」同一套：流年十神決定那一年的重點；順、小順又有變動的訊號是「動」，注意、小心是「守」。命理是參考，做得開心、量力而為最要緊。'
+    h('p', { class: 'hint', text: old ? '和「人生時間軸」同一套：流年十神決定那一年的重點；順、小順又有變動的訊號是「動」，注意、小心是「守」。命理是參考，做得開心、量力而為最要緊。'
       : '和「人生時間軸」同一套：流年十神決定那一年工作的重點；順、小順又有升遷或變動的訊號是「衝」，注意、小心是「守」。命理是參考，真正決定方向的，是肯花時間累積的能力。' }),
     actions(p, 'career', '工作與方向', summary));
 
   // 興趣與性格測驗：做完自動存；工作表單有沒存的變更就一起存（存檔會整頁重畫）
-  const quizEl = quizCard({ p, who, ctx, today: opts.today, age, focus, pendingCareer: () => (JSON.stringify(clean()) !== JSON.stringify(savedOf()) ? sanitizeCareer(state) : null) });
+  const quizEl = quizCard({ p, who, ctx, today: opts.today, age, young, old, focus, pendingCareer: () => (JSON.stringify(clean()) !== JSON.stringify(savedOf()) ? sanitizeCareer(state) : null) });
 
   paintTargets();
   paintService();

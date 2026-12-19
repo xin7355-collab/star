@@ -26,16 +26,18 @@ const EI_OLD = {
 };
 
 /**
- * @param {{p:object, who:string, ctx:object, today:{y:number,m:number,d:number}, age?:number|null, pendingCareer?:()=>object|null, focus?:(id:string)=>void}} o
+ * @param {{p:object, who:string, ctx:object, today:{y:number,m:number,d:number}, age?:number|null, young?:boolean|null, old?:boolean|null, pendingCareer?:()=>object|null, focus?:(id:string)=>void}} o
  *   age：今天的實歲。未滿 12 歲（QUIZ_AGE）不給開始測驗，改講怎麼觀察；以前做過的結果照常顯示（2026-12-17）
+ *   young、old：工作頁傳今年的年紀段（age.js 的 lifeAt，和老師總評、時間軸同一條線）；沒傳才看 age。
+ *   第三十三輪以前這張卡看今天的實歲：今年滿 60、生日還沒到的人，整頁照長輩講，這張卡還寫「綜合推薦用的是上面的分數」（長輩的工作頁沒有綜合推薦）
  *   pendingCareer：工作表單有沒存的變更就回傳它（存測驗會讓整頁重畫，一起存才不會把剛選的工作洗掉）
  *   focus：存檔整頁重畫後捲回這個區塊
  */
-export function quizCard({ p, who, ctx, today, age = null, pendingCareer = () => null, focus = () => {} }) {
+export function quizCard({ p, who, ctx, today, age = null, young: kid = null, old: elder = null, pendingCareer = () => null, focus = () => {} }) {
   const later = Number.isInteger(age) && age < QUIZ_AGE;
-  const young = Number.isInteger(age) && age < ADULT;
+  const young = kid ?? (Number.isInteger(age) && age < ADULT);
   // 60 歲以上（第三十一輪）：工作頁不列綜合推薦，結果拿去和命盤的天賦對照；E／I 講想找點事做時挑什麼樣的事
-  const old = !young && Number.isInteger(age) && age >= OLD_AGE;
+  const old = elder ?? (!young && Number.isInteger(age) && age >= OLD_AGE);
   const body = h('div', { class: 'quiz-body' });
   const card = h('section', { class: 'card', id: 'quiz-card' },
     cardHead(h, 'sparkle', `${who}的興趣與性格`, '測驗：職業興趣（何倫六型）＋五大性格'), body);

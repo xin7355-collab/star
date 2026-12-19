@@ -3647,6 +3647,97 @@ test('第三十二輪（2026/12/18）：大人的工作時間軸排到 60 歲以
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第三十三輪（2026/12/18）：老師總評不把 60 歲以後的年份講成換工作；今年滿 60 的三叔整頁照長輩講（總評、深入說明、表單和時間軸同一套）；大人照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人（和第三十二輪同一組）：三叔（1966/12/25 10:00 男，今天 59 歲、今年滿 60）、二伯（1967/1/1 12:00 男，59 歲）、
+  // 大舅（1971/5/17 20:00 男，55 歲，只填了學歷）、小舅（同一天生、沒填出生時間）、自己（王小明，36 歲）。
+  // 改以前三叔的時間軸是長輩版（做事的時機：未來 10 年），老師總評、深入說明、表單卻是大人版：
+  // 「三叔天賦屬穩定制度型，最合「供給、配送及倉儲經理人員」；先填…」「2031（65 歲）是轉換的好時機」「面試、簽約、遞辭呈的日子…」、
+  // 綜合推薦、AI 時代、「行業挑屬水、金的」「具體的工作」。其他人的總評把 60 歲以後的年份講成換工作：
+  // 二伯「2028（61 歲）是轉換的好時機」、大舅「2035（64 歲）是轉換的好時機」、小舅「2031（60 歲）是轉換的好時機」，
+  // 同一頁的時間軸那幾年是動、穩、守（第三十二輪）
+  const DAJIU = { id: 'p-323232323232323b', name: '大舅', gender: '男', createdAt: at, raw: raw(1971, 5, 17, '20:00'), career: { edu: 'hs' } };
+  const ERBO = { id: 'p-323232323232323c', name: '二伯', gender: '男', createdAt: at, raw: raw(1967, 1, 1, '12:00') };
+  const XIAOJIU = { id: 'p-323232323232323e', name: '小舅', gender: '男', createdAt: at, raw: raw(1971, 5, 17, '') };
+  const SANSHU = { id: 'p-323232323232323d', name: '三叔', gender: '男', createdAt: at, raw: raw(1966, 12, 25, '10:00') };
+  // 四嬸（1966/12/31 08:00 女，今天 59 歲、今年滿 60，做過測驗、外向性 30＝I 人）：改以前測驗卡照大人講——
+  // 「專業技術、幕後、研究型的位置比較順」「本 App 不用四個字母推薦工作，綜合推薦用的是上面的分數」，同一頁卻沒有綜合推薦
+  const SISHEN = { id: 'p-323232323232323f', name: '四嬸', gender: '女', createdAt: at, raw: raw(1966, 12, 31, '08:00'),
+    quiz: { v: 1, at: '2026-12-01', riasec: { R: 30, I: 70, A: 55, S: 60, E: 40, C: 50 }, big5: { E: 30, A: 60, C: 55, S: 50, O: 65 } } };
+  await seed(page, [ME, DAJIU, ERBO, XIAOJIU, SANSHU, SISHEN]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  const master = dv.locator('#job-master');
+  const sum = master.locator('ol.master-sum > li');
+  const fit = dv.locator('#job-talent');
+  const tl = dv.locator('#job-timeline');
+  const sel = (label) => dv.locator(`#job-plan select[aria-label="${label}"]`);
+  const JOB_HUNT = /轉行|轉職|換跑道|面試|遞辭呈|辭職|履歷|升遷|加薪|裸辭|好時機|建議路線|升官|往上走|跳板|下班時間|週末/;
+  // 老師總評裡（斷語、三行結論、完整解讀、叮嚀）把 60 歲以後的年份配上換工作、升遷的句子
+  const workAt60 = async () => (await master.locator('.master-verdict, ol.master-sum > li, ol.points > li, .master-close').allTextContents())
+    .filter((t) => [...t.matchAll(/\d{4}(?: 年)?（(\d+) 歲）/g)].some((x) => Number(x[1]) >= 60) && /轉換|衝的|升遷|加薪|遞辭呈|面試|簽約|離職|裸辭|開新局|再轉/.test(t));
+
+  await tab(page, 'destiny');
+  await who.selectOption(SANSHU.id);
+  await tool.selectOption('career');
+  // 三叔：總評、深入說明、時間軸都是長輩版，講的年份對得上（2031（65 歲）適合開始新的事）
+  await expect(master.locator('.master-verdict')).toContainText('三叔天賦屬穩定制度型，想找點事做就管家裡的帳、整理文件，或排固定班表的志工。');
+  await expect(sum).toHaveCount(1);
+  await expect(sum.first()).toContainText('2031（65 歲）適合開始新的事');
+  await expect(sum.first()).toContainText('2026（60 歲）流年「小心」，那一年新的事先緩，顧好身體。');
+  await expect(master.locator('.master-close')).toContainText('固定的事照表做，每年也試一件新鮮事。');
+  await expect(fit.locator('.card-head h2')).toHaveText('三叔適合做什麼（深入說明）');
+  const fitClaims = fit.locator('ol.points > li .pt-claim');
+  await expect(fitClaims.filter({ hasText: '適合做的事（照天賦分）' })).toHaveCount(1);
+  await expect(fitClaims.filter({ hasText: /^行業挑屬|^具體的工作/ })).toHaveCount(0);
+  await expect(tl.locator('.card-head h2')).toHaveText('做事的時機：未來 10 年');
+  await expect(tl.locator('#job-go')).toHaveText('未來 10 年適合開始新的事：2031（65 歲）。');
+  await expect(dv.locator('#job-recommend')).toHaveCount(0);
+  await expect(dv.locator('.ai-box')).toHaveCount(0);
+  for (const part of [master, fit, tl]) await expect(part).not.toContainText(JOB_HUNT);
+  for (const label of ['做了多久', '收入變少能撐多久', '想什麼時候換']) await expect(sel(label), label).toHaveCount(0);
+
+  // 四嬸：測驗卡也照長輩講（挑什麼樣的事做、結果拿去和天賦對照），不寫綜合推薦、對外窗口
+  await who.selectOption(SISHEN.id);
+  const quiz = dv.locator('#quiz-card');
+  await expect(quiz).toContainText('獨處、專心做事最有精神：手作、閱讀、園藝這類可以自己來的事比較順；常和人互動的事也做得來，記得排獨處充電的時間。');
+  await expect(quiz.locator('p.hint', { hasText: '這份結果會拿去' })).toHaveText('這份結果會拿去和命盤說的天賦對照（看「四嬸適合做什麼（深入說明）」），選了想做的工作也會比興趣相不相符；不混進命理的天賦投票。');
+  await expect(quiz).toContainText('所以本 App 不用四個字母下判斷，對照用的是上面的分數。');
+  await expect(quiz).not.toContainText(/綜合推薦|對外窗口|帶團隊/);
+  await expect(tl.locator('.card-head h2')).toHaveText('做事的時機：未來 10 年');
+
+  // 二伯（59 歲）：60 歲前只剩今年（流年「小心」），改講 60 歲以後哪一年適合開始新的事，和時間軸 61 歲那年的「動」對得上
+  await who.selectOption(ERBO.id);
+  await expect(fit.locator('.card-head h2')).toHaveText('二伯適合什麼工作（深入說明）');
+  await expect(sum.filter({ hasText: '2028（61 歲）適合開始新的事' })).toContainText('2032（65 歲）、2033（66 歲）流年「小心」，那幾年新的事先緩，顧好身體。');
+  await expect(sum.filter({ hasText: '好時機' })).toHaveCount(0);
+  expect(await workAt60()).toEqual([]);
+  // 大舅、小舅（55 歲）：轉換的好時機排在 60 歲前
+  await who.selectOption(DAJIU.id);
+  await expect(sum.filter({ hasText: '是轉換的好時機' })).toContainText('2030（59 歲）是轉換的好時機');
+  expect(await workAt60()).toEqual([]);
+  await who.selectOption(XIAOJIU.id);
+  await expect(sum.filter({ hasText: '是轉換的好時機' })).toContainText('2030（59 歲）是轉換的好時機');
+  expect(await workAt60()).toEqual([]);
+
+  // 自己（36 歲）：照舊
+  await who.selectOption(ME.id);
+  await expect(sum.filter({ hasText: '是轉換的好時機' })).toContainText('2034（44 歲）是轉換的好時機');
+  await expect(sum.filter({ hasText: '適合開始新的事' })).toHaveCount(0);
+  await expect(dv.locator('#job-recommend')).toHaveCount(1);
+  for (const label of ['做了多久', '收入變少能撐多久', '想什麼時候換']) await expect(sel(label), label).toHaveCount(1);
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test.describe('我需要的人：名單比對跑完前標忙碌中、出錯時說清楚（2026-12-18 wide-people-1440）', () => {
   // service worker 會先接手請求，page.route 就攔不到；這組測試關掉 service worker
   test.use({ serviceWorkers: 'block' });
