@@ -35,8 +35,11 @@ function ctxOf(I, gender, today = TODAY) {
   return topicContext({ bazi, ziwei, natal, reading: R, gender, today, table: ziwei ? table : null, lifePath: R.lifePathNumber });
 }
 const of = (id, C, name = '姑婆') => buildTopic(id, C, { name });
-/** 同一份資料當上班年紀看：判斷一樣，講法是大人的 */
-const adultOf = (id, C, name = '姑婆') => buildTopic(id, { ...C, life: 'work' }, { name });
+/**
+ * 同一份資料當上班年紀看：判斷一樣，講法是大人的。年紀段換成上班年紀，出生年也挪到今年 40 歲：第三十八輪起年份那一段照那一年的
+ * 年紀講，只換年紀段的話，長輩的 10 年都在 60 歲以後，年份還是照長輩講，對照不出大人的講法（每一年的好壞不看出生年）
+ */
+const adultOf = (id, C, name = '姑婆') => buildTopic(id, { ...C, life: 'work', bazi: C.bazi && { ...C.bazi, birthYear: C.thisYear - 40 } }, { name });
 /** 每一點的吉凶、進不進三行結論、是不是斷語講過的 */
 const shape = (m) => m.points.map((p) => [p.tone, !!p.top, !!p.inVerdict]);
 const textsOf = (m) => [m.badge, m.verdict, m.closing, ...m.points.flatMap((p) => [p.claim, p.because, p.so, p.sumSo]),

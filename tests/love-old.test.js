@@ -37,6 +37,11 @@ function chartOf(I, gender, today = TODAY) {
   return { R, C };
 }
 const loveOf = (C, name = '阿嬤') => buildTopic('love', C, { name });
+/**
+ * 同一份資料當上班年紀看（大人的對照組）：年紀段換成上班年紀，出生年也挪到今年 40 歲。第三十八輪起年份那一段照那一年的年紀講，
+ * 只換年紀段的話，長輩的 10 年都在 60 歲以後，年份還是照長輩講，對照不出大人的講法。盤和每一年的好壞不動（紅鸞看立春年 pillarYear）
+ */
+const asAdult = (C) => ({ ...C, life: 'work', bazi: C.bazi && { ...C.bazi, birthYear: C.thisYear - 40 } });
 const textsOf = (m) => [m.badge, m.verdict, m.closing, ...m.points.flatMap((p) => [p.claim, p.because, p.so])].filter(Boolean);
 const amountOf = (m) => m.points.find((p) => /配偶星，代表伴侶的字/.test(p.because));
 const wifeOf = (m) => m.points.find((p) => p.because.startsWith('紫微管感情的夫妻宮'));
@@ -75,7 +80,7 @@ test('人生專題感情，13 種愛的方式：長輩的徽章、斷語、每�
     // 只留這一型投票：金星、夫妻宮不投，個性的共同點只有這一項
     const one = { ...C, consensus: new Set([tag]), reading: { ...C.reading, signals: { ...C.reading.signals, loveStyle: [] } } };
     const old = loveOf(one);
-    const adult = loveOf({ ...one, life: 'work' });
+    const adult = loveOf(asAdult(one));
     for (const t of textsOf(old)) assert.doesNotMatch(clean(t), OLD_BAD, `${tag}：${t}`);
     assert.deepEqual(lintMaster(old, { birthYear: 1945, year: TODAY.y }), [], tag);
     assert.equal(old.badge, tag === 'romance' ? '魅力型' : adult.badge, tag);
@@ -169,23 +174,23 @@ test('年份與叮嚀：好年份、下一個好年份、叮嚀三種都照長�
   const good = now.points.find((p) => p.claim.startsWith('感情運旺：'));
   assert.equal(good.so, O.good);
   assert.equal(now.closing, O.closing.now);
-  const nowAdult = loveOf({ ...nowC, life: 'work' });
+  const nowAdult = loveOf(asAdult(nowC));
   assert.equal(nowAdult.points.find((p) => p.claim.startsWith('感情運旺：')).so, '想認識人、告白、談婚嫁排在這幾年。');
   assert.equal(nowAdult.closing, '別等人來找：單身的多出去走走，有伴的把下一步談定。');
   assert.deepEqual(now.years, nowAdult.years);
   // 1936/1/9 01:00 男：最早的好年份在以後 → 叮嚀「以後」
   const laterC = chartOf(inputOf(1936, 1, 9, 1), '男', MID).C;
   assert.equal(loveOf(laterC).closing, '日子照自己的步調過：先把身體顧好，生活圈多走動。');
-  assert.equal(loveOf({ ...laterC, life: 'work' }).closing, '感情不用急：先把自己照顧好，生活圈多走動。');
+  assert.equal(loveOf(asAdult(laterC)).closing, '感情不用急：先把自己照顧好，生活圈多走動。');
   // 沒填性別（1950/1/1 10:00，不排紫微）：10 年內沒有好年份 → 下一個感情運旺的年份
   const nextC = chartOf(inputOf(1950, 1, 1, 10), '', MID).C;
   const next = loveOf(nextC).points.find((p) => p.claim.startsWith('下一個感情運旺的年份'));
   assert.deepEqual([next.claim, next.so], ['下一個感情運旺的年份：2037（87 歲）', O.next]);
-  assert.equal(loveOf({ ...nextC, life: 'work' }).points.find((p) => p.claim.startsWith('下一個')).so, '這之前照自己的步調經營；到那一年主動一點，想認識人、談婚嫁就排在那時。');
+  assert.equal(loveOf(asAdult(nextC)).points.find((p) => p.claim.startsWith('下一個')).so, '這之前照自己的步調經營；到那一年主動一點，想認識人、談婚嫁就排在那時。');
   // 往後 30 年都沒有好年份（沒有八字、紫微流年可看）→ 叮嚀「沒有」
   const none = { ...nowC, bazi: null, lns: [], zyear: () => null };
   assert.equal(loveOf(none).closing, O.closing.none);
-  assert.equal(loveOf({ ...none, life: 'work' }).closing, '感情靠經營不靠運氣：有伴的多花時間相處，單身的多認識新朋友。');
+  assert.equal(loveOf(asAdult(none)).closing, '感情靠經營不靠運氣：有伴的多花時間相處，單身的多認識新朋友。');
   for (const m of [now, loveOf(laterC), loveOf(nextC), loveOf(none)]) {
     for (const t of textsOf(m)) assert.doesNotMatch(clean(t), OLD_BAD, t);
   }
