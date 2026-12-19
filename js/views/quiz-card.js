@@ -12,18 +12,14 @@ import {
 } from '../core/quiz.js';
 import { allAnswers, saveAnswer } from './quiz-edit.js';
 import { QUIZ_AGE, ADULT, OLD_AGE } from '../core/age.js';
+// 60 歲以上的六型環境、五大性格後半句、E／I（第三十四輪搬到這個檔：quiz.js 在首次開啟，長輩的字打開工作頁才載入）
+import { RIASEC_OLD, BIG5_OLD, EI_OLD } from '../core/quiz-life.js';
 
 const DRAFT_KEY = 'quiz-draft';
 const isAnswer = (a) => Number.isInteger(a) && a >= 1 && a <= 5;
 // 「逐題看、改答案」打開了沒：改一題就存檔、整頁重畫，不記的話改一題就收起來
 let editOpen = false;
 const isoDate = (t) => `${t.y}-${String(t.m).padStart(2, '0')}-${String(t.d).padStart(2, '0')}`;
-// 60 歲以上的 E／I：講平常挑什麼樣的事做比較有精神（不講對外窗口、業務、帶團隊這類職位）
-const EI_OLD = {
-  E: '和人互動最有精神：社團、志工、出面張羅的事比較順。',
-  I: '獨處、專心做事最有精神：手作、閱讀、園藝這類可以自己來的事比較順；常和人互動的事也做得來，記得排獨處充電的時間。',
-  X: '和人互動、自己做事都應付得來，看做的事調整就好。',
-};
 
 /**
  * @param {{p:object, who:string, ctx:object, today:{y:number,m:number,d:number}, age?:number|null, young?:boolean|null, old?:boolean|null, pendingCareer?:()=>object|null, focus?:(id:string)=>void}} o
@@ -125,6 +121,13 @@ export function quizCard({ p, who, ctx, today, age = null, young: kid = null, ol
     ctx.toast(career ? '測驗結果和工作的選擇都存在這支手機了' : '測驗結果已存在這支手機');
   }
 
+  // 六型的說明：長輩換「適合的環境、例如」（維修現場、工廠、技術員這類寫的是職場；第三十四輪）
+  const riasecText = (t) => {
+    const x = RIASEC[t];
+    const o = old ? RIASEC_OLD[t] : null;
+    return o ? `${o.desc || x.desc}適合的環境：${o.env}。例如：${o.ex}。` : `${x.desc}適合的環境：${x.env}。例如：${x.jobs}。`;
+  };
+
   function showResult(r) {
     const code = hollandCode(r);
     const top = RIASEC_ORDER.map((t) => ({ t, n: r.riasec[t] })).sort((a, b) => b.n - a.n);
@@ -138,13 +141,15 @@ export function quizCard({ p, who, ctx, today, age = null, young: kid = null, ol
       h('h3', { text: '職業興趣（何倫六型）' }),
       h('div', { class: 'quiz-bars' }, top.map(({ t, n }) => bar(`${RIASEC[t].name} ${t}`, n))),
       code ? h('ul', { class: 'reasons' }, code.split('').map((t) => h('li', { class: 'tone-good' },
-        h('b', { text: `${RIASEC[t].name}：` }), h('span', { text: `${RIASEC[t].desc}適合的環境：${RIASEC[t].env}。例如：${RIASEC[t].jobs}。` })))) : null,
+        h('b', { text: `${RIASEC[t].name}：` }), h('span', { text: riasecText(t) })))) : null,
       h('h3', { text: '五大性格' }),
       h('div', { class: 'quiz-bars' }, BIG5_ORDER.map((t) => bar(BIG5[t].name, r.big5[t]))),
       h('ul', { class: 'reasons' }, BIG5_ORDER.map((t) => {
         const lv = big5Level(r.big5[t]);
         const x = BIG5[t];
-        const text = lv === 'high' ? `${x.high}${x.workHigh}` : lv === 'low' ? `${x.low}${x.workLow}` : `${x.name}在中間：兩種情況都應付得來，看環境調整。`;
+        // 後半句：大人講工作，長輩講平常做的事（前半句是個性本身，照原句）
+        const tail = (k) => (old ? BIG5_OLD[t][k] : x[k === 'high' ? 'workHigh' : 'workLow']);
+        const text = lv === 'high' ? `${x.high}${tail('high')}` : lv === 'low' ? `${x.low}${tail('low')}` : `${x.name}在中間：兩種情況都應付得來，看環境調整。`;
         return h('li', { class: lv === 'mid' ? 'tone-info' : 'tone-good' }, h('b', { text: `${x.name}${lv === 'high' ? '偏高' : lv === 'low' ? '偏低' : '中等'}：` }), h('span', { text }));
       })),
       eiBlock(r),
@@ -185,7 +190,7 @@ export function quizCard({ p, who, ctx, today, age = null, young: kid = null, ol
       h('p', {}, h('b', { text: ei.label }), h('span', { text: `，外向性 ${ei.n}。` }),
         h('span', { text: old ? EI_OLD[ei.code] || EI_OLD.X : ei.code === 'E' ? '和人互動最有精神：對外窗口、業務、帶團隊比較順。' : ei.code === 'I' ? '獨處、專心做事最有精神：專業技術、幕後、研究型的位置比較順；要常和人互動的工作也做得來，記得排獨處充電的時間。' : '和人互動、獨立作業都應付得來，看工作內容調整就好。' })),
       h('details', { class: 'more' }, h('summary', { text: 'E／I 有用嗎？類 MBTI 是什麼' }),
-        h('p', { class: 'small', text: 'E／I 就是五大性格的「外向性」。研究上，外向性和業務、管理這類常和人打交道的工作表現有關；但對大多數工作，影響最大的是盡責性。所以它適合拿來挑工作型態，不決定你能不能做。' }),
+        h('p', { class: 'small', text: 'E／I 就是五大性格的「外向性」。研究上，外向性和業務、管理這類常和人打交道的工作表現有關；但對大多數工作，影響最大的是盡責性。所以它適合拿來挑工作型態，不決定一個人能不能做。' }),
         h('p', { class: 'small', text: `換算成類 MBTI：${mbtiOf(r)}（E/I 看外向性、N/S 看開放性、F/T 看親和性、J/P 看盡責性；X 是分數在中間，不硬分）。` }),
         h('p', { class: 'small', text: `這不是正式的 MBTI 測驗。MBTI 把每個向度硬分成兩類，分數在中間的人重測很容易換類型，所以本 App 不用四個字母${old ? '下判斷，對照用的是上面的分數。' : '推薦工作，綜合推薦用的是上面的分數。'}` })),
     ];

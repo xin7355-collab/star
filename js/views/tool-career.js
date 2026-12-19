@@ -32,7 +32,7 @@ import { EMERGING, EMERGING_NOTE, EMERGING_NOTE_YOUNG } from '../core/emerging.j
 import { workFitReport } from '../core/work-fit.js';
 import {
   TENURES, PRIORITIES, RUNWAYS, MAX_TARGETS, TRAIT_KEYS, TRAIT_LEVEL,
-  sanitizeCareer, careerPlan, careerMaster, jobOf, jobMeta, aiNoteOf, wageText, refineOf, DISTANCE, OVERALL_PARTS, WAGE_SOURCE, STALL_SOURCE, sourceList,
+  sanitizeCareer, careerPlan, careerMaster, jobOf, jobMeta, aiNoteOf, wageText, refineOf, DISTANCE, UPTAKE, OVERALL_PARTS, WAGE_SOURCE, STALL_SOURCE, sourceList,
 } from '../core/jobs.js';
 import {
   MODES, SERVICES, MIL_ORGS, RANKS, YEARS, EDUS, MAJORS, STUDY_TIMES, WHENS, SKILL_GROUPS, CERT_GROUPS, MAX_SKILLS, MAX_CERTS,
@@ -259,7 +259,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
   function optionBlock(job, { tag, fit, overall, item }) {
     return h('div', { class: 'opt' },
       h('div', { class: 'opt-head' }, h('b', { text: job.name }), h('span', { class: 'badge', text: tag }), h('span', { class: `badge ${FIT_CLASS[fit.level]}`, text: `命理${fit.level}` }),
-        item && item.distance !== 'start' ? h('span', { class: 'muted small', text: `轉換：${DISTANCE[item.distance]}` }) : null),
+        item && item.distance !== 'start' ? h('span', { class: 'muted small', text: old ? `上手：${UPTAKE[item.distance]}` : `轉換：${DISTANCE[item.distance]}` }) : null),
       h('p', { class: 'muted small opt-meta', text: jobMeta(job, { detail: true }) }),
       refineBlock(job),
       scoreBar('綜合', overall.score),
@@ -277,7 +277,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
           h('p', {}, h('b', { text: young ? '將來怎麼入行：' : '怎麼入行：' }), h('span', { text: job.entry })),
           h('p', {}, h('b', { text: young ? '將來要補的能力：' : '要補的能力：' }), h('span', { text: job.skills })),
         ] : null,
-        h('p', {}, h('b', { text: `AI 的影響（${['低', '中', '高'][job.ai]}）：` }), h('span', { text: aiNoteOf(job) }))));
+        h('p', {}, h('b', { text: `AI 的影響（${['低', '中', '高'][job.ai]}）：` }), h('span', { text: aiNoteOf(job, old) }))));
   }
 
   function refresh(repaintTargets = false) {
@@ -323,7 +323,9 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     fill(optionsBox, blocks.length ? h('section', { class: 'card', id: 'job-compare' },
       cardHead(h, 'star', `${who}的選項比一比`, '綜合分數、月薪、準備度、穩定、自由、AI 影響'),
       blocks,
-      h('p', { class: 'hint', text: '綜合分數和下面的「綜合推薦」同一把尺（怎麼算寫在那張卡的摺疊裡）；現在的工作不算準備度（已經在做了）。穩定、自由、生活平衡是台灣這類工作的大致傾向，實際看公司和個人。' })) : null);
+      // 長輩的工作頁沒有綜合推薦卡（第三十一輪）：不指向那張卡，直接寫一起比了哪幾項（第三十四輪）
+      h('p', { class: 'hint', text: `${old ? `綜合分數一起比：${Object.entries(OVERALL_PARTS).map(([k, x]) => (k === 'priority' ? `${who}在意的` : x.label)).join('、')}（沒有的項目不算 0 分）`
+        : '綜合分數和下面的「綜合推薦」同一把尺（怎麼算寫在那張卡的摺疊裡）'}；現在的工作不算準備度（已經在做了）。穩定、自由、生活平衡是台灣這類工作的大致傾向，實際看公司和個人。` })) : null);
 
     // 綜合推薦：全部工作（常見＋官方 380 種）同一把尺排；前 5 個攤開、其餘收起（10 個全展開在手機上太長）
     // 每一個推薦都寫為什麼（使用者回饋：「告訴我原因」）、從現在的工作轉過去差多遠、同一類還有哪些（被擠掉的不會不見）

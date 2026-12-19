@@ -86,8 +86,16 @@ const AI_NOTE = [
   '例行的部分容易被 AI 自動化：要在這行長久，往需要判斷、溝通、客製的那一端走，或成為設計自動化流程的人。',
 ];
 
-/** 這份工作和 AI 的關係（給畫面用） */
-export const aiNoteOf = (job) => AI_NOTE[job.ai];
+// 60 歲以上（第三十四輪）：不講「要在這行長久」「越早把 AI 用進日常工作越吃香」（那是要在職場拚下去的人的做法），
+// 講做這件事時 AI 幫得上什麼、哪一部分留給自己做
+const AI_NOTE_OLD = [
+  'AI 取代不了這件事的核心（現場判斷、人際信任、手藝，或是打造 AI 本身）；查資料、寫文書可以請 AI 幫忙。',
+  '做法會被 AI 改變：會用 AI 的人做起來輕鬆很多，先學會用手機問 AI、查資料。',
+  '例行的部分 AI 做得來：挑需要和人互動、靠經驗判斷的部分來做。',
+];
+
+/** 這份工作和 AI 的關係（給畫面用）；old＝看 60 歲以上的人 */
+export const aiNoteOf = (job, old = false) => (old ? AI_NOTE_OLD : AI_NOTE)[job.ai];
 
 const j = (id, name, natures, wx, skills, entry, ai, status = false) => ({ id, name, natures, wx, skills, entry, ai, status, long: LONG_TRAINING[id] || null });
 // 要相關科系加國考（或師資培育加教甄）、養成期好幾年的工作：30 歲以上不放進「你可能沒想到的」推薦；自己選了就提醒養成期
@@ -693,6 +701,8 @@ function distanceOf(from, to) {
 // 用 AI 做 App、寫程式：做出能用的東西不再要先讀完資工系，門檻往下算一級（被錄用仍要基本功，另外提醒）
 const stepUp = (from, to) => (from && !from.status && from.tier && to.tier ? to.tier - from.tier - (aiEaseOf(to) === 'build' ? 1 : 0) : 0);
 export const DISTANCE = { near: '相近', mid: '中等', far: '跨很大', start: '從頭開始', easy: '門檻低' };
+/** 60 歲以上看選項時的徽章（「上手：…」）：「轉換：跨很大」講的是轉職，長輩是想找點事做，講上手要多久（第三十四輪） */
+export const UPTAKE = { near: '和做過的相近', mid: '要學一陣子', far: '要從頭學', easy: '門檻低' };
 
 // 每一類工作，轉行的人常見的「跳板」（門檻比較低、又能累積那一行的經驗）
 const GROUP_BRIDGE = {
@@ -860,7 +870,7 @@ export function careerPlan({
       distance: dist,
       bridge,
       plan,
-      ai: { level: AI_LEVEL[to.ai], note: AI_NOTE[to.ai] },
+      ai: { level: AI_LEVEL[to.ai], note: aiNoteOf(to, old) },
     };
   }).sort((a, b) => b.fit.score - a.fit.score);
 
@@ -878,7 +888,10 @@ export function careerPlan({
     } else if (it.fit.level === '要多花力氣') {
       notes.push({ tone: 'info', text: `「${it.job.name}」對${W}要多花力氣：不是不能做，是要比別人花更多時間補能力。真的很想做，就從小規模試起。` });
     }
-    if (it.job.ai === 2) notes.push({ tone: 'info', text: `「${it.job.name}」例行的部分容易被 AI 自動化：要去的話，練好「用 AI 做這份工作」的能力，或往需要判斷、溝通的那一端走。` });
+    if (it.job.ai === 2) {
+      notes.push({ tone: 'info', text: old ? `「${it.job.name}」例行的部分 AI 做得來：要做的話，挑需要和人互動、靠經驗判斷的部分。`
+        : `「${it.job.name}」例行的部分容易被 AI 自動化：要去的話，練好「用 AI 做這份工作」的能力，或往需要判斷、溝通的那一端走。` });
+    }
     // 已經在軍中的人選軍職是換專長，不用講招募年齡
     if (it.job.long && !(it.job.long === 'enlist' && svc === 'mil')) {
       // 職業選手、軍職不是「養成好幾年」的問題，是年齡：過了就給同一行裡還走得進去的路
@@ -902,7 +915,8 @@ export function careerPlan({
     notes.push({ tone: 'info', text: `現在的工作和想去的都適合${W}：換的理由要想清楚，是「更想做那件事」，還是「想離開現在的地方」。後者${elsewhere}就好。` });
   }
   if (from && !from.status && from.ai === 2 && !items.length) {
-    notes.push({ tone: 'info', text: `「${from.name}」例行的部分容易被 AI 自動化：留在這行沒問題，但要開始學會用 AI 做事，往需要判斷、溝通的工作內容靠。` });
+    notes.push({ tone: 'info', text: old ? `「${from.name}」例行的部分 AI 做得來：繼續做沒問題，學會用手機問 AI、查資料，做起來更輕鬆。`
+      : `「${from.name}」例行的部分容易被 AI 自動化：留在這行沒問題，但要開始學會用 AI 做事，往需要判斷、溝通的工作內容靠。` });
   }
   // 軍職快滿 20 年時，路線是「撐到月退再轉」：不再講「明年再轉比較順」，兩句會打架
   const waitPension = pension && pension.id === 'wait' && pension.toGo <= 8;
@@ -920,7 +934,9 @@ export function careerPlan({
   const officialSide = from && (from.group === 'military' || from.group === 'public' || svc === 'mil' || svc === 'police' || svc === 'civil');
   for (const it of items) {
     if (it.ease === 'build') {
-      notes.push({ tone: 'info', text: `「${it.job.name}」：現在用 AI（用說的描述需求）就能做出 App 和小工具，入門門檻低很多。先做一個解決真實問題的小工具當作品；但要被錄用，還是要看得懂程式、會除錯、懂資安，AI 寫的東西要能自己修。` });
+      // 長輩不講「當作品」「要被錄用」（不是要去應徵）：做給自己或家人用就是目的
+      notes.push({ tone: 'info', text: `「${it.job.name}」：現在用 AI（用說的描述需求）就能做出 App 和小工具，入門門檻低很多${old ? '：先做一個自己或家人用得到的小工具。'
+        : '。先做一個解決真實問題的小工具當作品；但要被錄用，還是要看得懂程式、會除錯、懂資安，AI 寫的東西要能自己修。'}` });
     } else if (it.ease === 'content') {
       notes.push({ tone: 'info', text: `「${it.job.name}」：AI 讓做出作品變容易，但同行也都在用；能被看見的是自己的題材、專業和品味。` });
     }

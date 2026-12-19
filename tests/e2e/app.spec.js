@@ -3738,6 +3738,89 @@ test('第三十三輪（2026/12/18）：老師總評不把 60 歲以後的年份
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第三十四輪（2026/12/18）：長輩工作頁剩下的求職字——測驗卡的六型和五大性格講平常的事、選項比一比寫「上手」和長輩的 AI 影響、補充想法不寫錄用；今年滿 60 的四嬸同一套；大人照舊，測驗卡不寫「是你的強項」；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  const quizOf = (riasec, big5) => ({ v: 1, at: '2026-12-01', riasec, big5 });
+  // 虛構的人：姑婆（1948/3/12 10:00 女，78 歲，做過測驗；現在「會計」，想做「記帳士／稅務」「AI 應用開發」「內容創作者」）、
+  // 四嬸（1966/12/31 08:00 女，今天 59 歲、今年滿 60，做過測驗）、媽媽（1975/4/2 09:00 女，51 歲，做過測驗；現在「會計」，想做「AI 應用開發」）、
+  // 自己（王小明）。改以前姑婆的測驗卡：「實作型：喜歡動手、看得到成果的工作…適合的環境：維修現場、工廠、工地、戶外、船艦、設備機房。
+  // 例如：技術員、維修、工程、駕駛、農漁、通信設備。」「盡責性偏高：…制度清楚、要求精準的工作（行政、財務、品管、勤務）是你的強項。」；
+  // 選項比一比「轉換：跨很大」、AI 的影響「…要在這行長久…」「…越早把 AI 用進日常工作越吃香。」、
+  // 最下面「綜合分數和下面的「綜合推薦」同一把尺（怎麼算寫在那張卡的摺疊裡）」——長輩的工作頁沒有綜合推薦卡
+  const GUPO = { id: 'p-3434343434343401', name: '姑婆', gender: '女', bloodType: 'B', createdAt: at, raw: raw(1948, 3, 12, '10:00'),
+    quiz: quizOf({ R: 72, I: 40, A: 55, S: 70, E: 30, C: 45 }, { E: 30, A: 70, C: 75, S: 35, O: 72 }),
+    career: { current: 'accountant', targets: ['tax', 'ai_builder', 'creator'] } };
+  const SISHEN = { id: 'p-323232323232323f', name: '四嬸', gender: '女', createdAt: at, raw: raw(1966, 12, 31, '08:00'),
+    quiz: quizOf({ R: 30, I: 70, A: 55, S: 60, E: 40, C: 50 }, { E: 30, A: 60, C: 55, S: 50, O: 65 }) };
+  const MAMA = { id: 'p-3434343434343402', name: '媽媽', gender: '女', createdAt: at, raw: raw(1975, 4, 2, '09:00'),
+    quiz: quizOf({ R: 40, I: 50, A: 45, S: 65, E: 40, C: 75 }, { E: 60, A: 65, C: 80, S: 70, O: 40 }),
+    career: { current: 'accountant', targets: ['ai_builder'] } };
+  await seed(page, [ME, GUPO, SISHEN, MAMA]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  const quiz = dv.locator('#quiz-card');
+  const reason = (label) => quiz.locator('ul.reasons > li', { hasText: `${label}：` });
+  const cmp = dv.locator('#job-compare');
+  const opt = (name) => cmp.locator('.opt').filter({ has: page.locator('.opt-head > b', { hasText: new RegExp(`^${name}`) }) });
+  const aiLine = (name) => opt(name).locator('details p', { hasText: 'AI 的影響' });
+  const master = dv.locator('#job-master');
+  // 職場、求職的字（長輩的測驗卡結果、徽章、AI 的影響、卡片說明、補充想法都不該出現）
+  const WORKPLACE = /維修現場|工廠|工地|設備機房|技術員|行政、財務|品管|勤務|指揮|急救|工作的一部分|錄用|履歷|在這行|越吃香|當作品|轉換：|綜合推薦|是你的強項/;
+
+  await tab(page, 'destiny');
+  await who.selectOption(GUPO.id);
+  await tool.selectOption('career');
+  // 測驗卡：六型講做起來自在的地方和例如做什麼；五大性格的前半句（個性）照舊，後半句講平常的事
+  await expect(reason('實作型')).toHaveText('實作型：喜歡動手、看得到成果的事，習慣用工具、機器、身體解決問題，不愛空談。適合的環境：家裡、菜園、工作室、戶外。例如：修理家裡的東西、種菜種花、木工、手作。');
+  await expect(reason('社會型')).toHaveText('社會型：喜歡和人相處、幫別人解決問題，在乎人的感受，從別人的進步得到成就感。適合的環境：社區、廟宇、志工團體、家裡。例如：當志工、關懷鄰居、照顧孫子、教別人拿手的事。');
+  await expect(reason('盡責性偏高')).toHaveText('盡責性偏高：有條理、守時、守紀律，交代的事會做完。管帳、排班、整理家裡這類要細心的事是強項。');
+  await expect(reason('情緒穩定偏低')).toHaveText('情緒穩定偏低：感受敏銳，情緒起伏比較明顯。挑節奏慢、有人作伴的活動；作息、睡眠照時間顧好。');
+  await expect(quiz.locator('ul.reasons').first()).not.toContainText(WORKPLACE);
+  await expect(quiz.locator('ul.reasons').nth(1)).not.toContainText(WORKPLACE);
+  await expect(quiz).toContainText('不決定一個人能不能做。');
+
+  // 選項比一比：徽章寫上手要多久、AI 的影響講做這件事時 AI 幫得上什麼、最下面直接寫一起比了哪幾項
+  await expect(opt('記帳士／稅務').locator('.opt-head')).toContainText('上手：和做過的相近');
+  await expect(opt('AI 應用開發').locator('.opt-head')).toContainText('上手：要從頭學');
+  await expect(aiLine('會計')).toHaveText('AI 的影響（高）：例行的部分 AI 做得來：挑需要和人互動、靠經驗判斷的部分來做。');
+  await expect(aiLine('AI 應用開發')).toHaveText('AI 的影響（低）：AI 取代不了這件事的核心（現場判斷、人際信任、手藝，或是打造 AI 本身）；查資料、寫文書可以請 AI 幫忙。');
+  await expect(aiLine('內容創作者')).toHaveText('AI 的影響（中）：做法會被 AI 改變：會用 AI 的人做起來輕鬆很多，先學會用手機問 AI、查資料。');
+  await expect(cmp.locator(':scope > p.hint')).toHaveText('綜合分數一起比：命理天賦、興趣相符、性格相符、準備度、姑婆在意的、AI 與未來性（沒有的項目不算 0 分）；現在的工作不算準備度（已經在做了）。穩定、自由、生活平衡是台灣這類工作的大致傾向，實際看公司和個人。');
+  for (const part of [cmp.locator('.opt-head'), cmp.locator('details p', { hasText: 'AI 的影響' }), cmp.locator(':scope > p.hint')]) {
+    for (const t of await part.allTextContents()) expect(t).not.toMatch(WORKPLACE);
+  }
+  // 老師總評的補充想法：AI 影響高的工作講做得來的部分（補充想法以前寫「要被錄用」「留在這行」）
+  await expect(master).toContainText('「記帳士／稅務」例行的部分 AI 做得來：要做的話，挑需要和人互動、靠經驗判斷的部分。');
+  await expect(master).toContainText('「AI 應用開發（用說的做 App、自動化）」：現在用 AI（用說的描述需求）就能做出 App 和小工具，入門門檻低很多：先做一個自己或家人用得到的小工具。');
+  await expect(master).not.toContainText(WORKPLACE);
+
+  // 四嬸（今年滿 60）：測驗卡同一套長輩字
+  await who.selectOption(SISHEN.id);
+  await expect(reason('研究型')).toHaveText('研究型：喜歡思考、研究、分析，遇到問題想知道「為什麼」，習慣用資料和邏輯判斷。適合的環境：圖書館、社區大學、網路課程。例如：查資料、上課學新東西、下棋、整理家族的老照片和故事。');
+  await expect(quiz.locator('ul.reasons').first()).not.toContainText(WORKPLACE);
+
+  // 媽媽（51 歲，大人）：工作的講法照舊，只有「是你的強項」→「是強項」、「不決定你能不能做」→「不決定一個人能不能做」
+  //（工作頁的「你」是拿手機的人，講的卻是媽媽）
+  await who.selectOption(MAMA.id);
+  await expect(reason('盡責性偏高')).toHaveText('盡責性偏高：有條理、守時、守紀律，交代的事會做完。制度清楚、要求精準的工作（行政、財務、品管、勤務）是強項。');
+  await expect(reason('事務型')).toContainText('適合的環境：辦公室、機關、金融、會計、倉儲。例如：行政、會計、稽核、倉管、公務員。');
+  await expect(quiz).toContainText('不決定一個人能不能做。');
+  await expect(quiz).not.toContainText(/是你的強項|不決定你能不能做/);
+  await expect(opt('AI 應用開發').locator('.opt-head')).toContainText('轉換：跨很大');
+  await expect(aiLine('會計')).toHaveText('AI 的影響（高）：例行的部分容易被 AI 自動化：要在這行長久，往需要判斷、溝通、客製的那一端走，或成為設計自動化流程的人。');
+  await expect(cmp.locator(':scope > p.hint')).toContainText('綜合分數和下面的「綜合推薦」同一把尺（怎麼算寫在那張卡的摺疊裡）');
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test.describe('我需要的人：名單比對跑完前標忙碌中、出錯時說清楚（2026-12-18 wide-people-1440）', () => {
   // service worker 會先接手請求，page.route 就攔不到；這組測試關掉 service worker
   test.use({ serviceWorkers: 'block' });
