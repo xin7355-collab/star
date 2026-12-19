@@ -4470,6 +4470,72 @@ test('第四十輪（2026/12/18）：人生專題逐年看的兩個老問題—�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第四十一輪（2026/12/18）：工作運卡最上面一句——今年的流年剩不到兩個月，升官年、要動挑的衝年、長輩適合開始新的事都從明年看，跳過的今年講一句為什麼；時間軸照舊列今年；王小明不受影響；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人。改以前 12 月看：小芸寫「近 5 年就有升官年：2026（26 歲）七殺年、2027（27 歲）正官年。」；
+  // 阿珍寫「近 5 年就有升官年：2026（41 歲）正官年。」；阿德寫「60 歲前沒有升官年；要動就挑衝的年份，最近的是 2026（56 歲）。」；
+  // 伯公寫「未來 10 年適合開始新的事：2026（77 歲）、2028（79 歲）、2030（81 歲）。」——2026 的流年到 2027 年 2 月初就結束
+  const YUN = { id: 'p-4141414141414101', name: '小芸', gender: '女', createdAt: at, raw: raw(2000, 9, 9, '08:00') };
+  const ZHEN = { id: 'p-4141414141414102', name: '阿珍', gender: '女', createdAt: at, raw: raw(1985, 3, 3, '08:00') };
+  const DE = { id: 'p-4141414141414103', name: '阿德', gender: '男', createdAt: at, raw: raw(1970, 11, 11, '11:00') };
+  const BOGONG = { id: 'p-4141414141414104', name: '伯公', gender: '男', relation: 'elder', createdAt: at, raw: raw(1949, 11, 11, '11:00') };
+  // 阿珍的同一天、沒填時辰：六成多的時辰排出來今年是升官年
+  const ZHEN0 = { id: 'p-4141414141414105', name: '小珍', gender: '女', createdAt: at, raw: raw(1985, 3, 3) };
+  await seed(page, [ME, YUN, ZHEN, DE, BOGONG, ZHEN0]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const tl = dv.locator('#job-timeline');
+  const promo = tl.locator('#job-promo');
+  const firstRow = tl.locator('ol.career-years > li').first();
+
+  await tab(page, 'destiny');
+  await who.selectOption(YUN.id);
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('career');
+  // 小芸：今年是扛責升，最上面一句講明年起「還有」的；下一行講為什麼今年不算
+  await expect(promo.locator('.gold')).toHaveText('近 5 年還有升官年：2027（27 歲）正官年。');
+  await expect(promo.locator('p.small').first()).toHaveText('2026（26 歲）標「扛責升」，但流年到 2027 年 2 月初就結束，剩不到兩個月，所以從 2027（27 歲）起看。');
+  // 時間軸照舊從今年列起，今年那一列照樣標扛責升
+  await expect(firstRow.locator('.cy-head')).toContainText('2026（26 歲）');
+  await expect(firstRow.locator('.cy-promo')).toHaveText('扛責升');
+
+  // 阿珍：今年是近 5 年唯一的升官年，改講要等到哪一年
+  await who.selectOption(ZHEN.id);
+  await expect(promo.locator('.gold')).toHaveText('近 5 年沒有別的升官年，要等到 2037（52 歲）七殺年。');
+  await expect(promo.locator('p.small').first()).toHaveText('2026（41 歲）標「升官」，但流年到 2027 年 2 月初就結束，剩不到兩個月，所以從 2027（42 歲）起看。');
+
+  // 阿德：60 歲前沒有升官年，要動挑的衝年從明年看
+  await who.selectOption(DE.id);
+  await expect(promo.locator('.gold')).toHaveText('60 歲前沒有升官年；要動就挑衝的年份，最近的是 2028（58 歲）。');
+  await expect(promo.locator('p.small').first()).toHaveText('2026（56 歲）標「衝」，但流年到 2027 年 2 月初就結束，剩不到兩個月，所以從 2027（57 歲）起看。');
+  await expect(firstRow.locator('.cy-head .badge').first()).toHaveText('衝');
+
+  // 伯公（77 歲）：適合開始新的事也從明年看（總評第三十六輪起就從明年看）
+  await who.selectOption(BOGONG.id);
+  await expect(tl.locator('.card-head h2')).toHaveText('做事的時機：未來 10 年');
+  await expect(tl.locator('#job-go .gold')).toHaveText('未來 10 年適合開始新的事：2028（79 歲）、2030（81 歲）。');
+  await expect(tl.locator('#job-go p.small')).toHaveText('2026（77 歲）標「動」，但流年到 2027 年 2 月初就結束，剩不到兩個月，所以從 2027（78 歲）起看。');
+  await expect(firstRow.locator('.cy-head .badge').first()).toHaveText('動');
+
+  // 小珍（沒填時辰）：各時辰的第一個升官年也從明年看，寫明從哪一年起
+  await who.selectOption(ZHEN0.id);
+  await expect(promo).toContainText('沒填出生時間，從 2027（42 歲）起，第一個升官年看時辰：');
+  await expect(promo).not.toContainText('2026（41 歲）占');
+
+  // 王小明：今年平平，最上面一句和以前一樣，沒有多一句
+  await who.selectOption(ME.id);
+  await expect(promo.locator('.gold')).toHaveText('近 5 年沒有升官年，要等到 2049（59 歲）正官年。');
+  await expect(promo).not.toContainText('流年到');
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒填時間時晚上 11 點會換一類有註明；適量就好不貼在人身上；不存名單、不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
   const requests = [];

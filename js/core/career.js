@@ -359,11 +359,17 @@ export const PROMO_KIND = {
  * 並給第一個「衝」的年份當退而求其次（衝也包含加薪、轉換）。
  * 60 歲以後的年份（careerTimeline 的 old）不算：升官年、退而求其次的衝年、「近幾年」都只看 60 歲前（第三十二輪）。
  * workYears＝60 歲前有幾年；untilOld＝時間軸排到 60 歲以後（畫面上的範圍改講「60 歲前」）。
+ * late：今年的流年快過完了（age.js 的 lateInYear），時間軸第一年（今年）不算，近幾年、要等到哪一年、退而求其次的衝年
+ * 都從明年看（第四十一輪：12 月看還寫「近 5 年就有升官年：2026…」「要動就挑衝的年份，最近的是 2026…」，
+ * 那一年的流年到立春只剩七週；和總評的時機同一條線，第三十六輪）。
+ * passed＝被跳過、本來會寫在最上面一句的那一年（今年是升官年；或整條沒有升官年、今年是第一個衝的年份）：
+ * 時間軸那一列照舊標「升官」「衝」，畫面要講一句為什麼從明年看，不然兩邊打架。
  * @param timeline careerTimeline 的結果（建議 30 年）
- * @returns {{all:object[], soon:object[], first:object|null, waitUntil:object|null, fallback:object|null, span:number, soonYears:number, workYears:number, untilOld:boolean}}
+ * @returns {{all:object[], soon:object[], first:object|null, waitUntil:object|null, fallback:object|null, passed:object|null, span:number, soonYears:number, workYears:number, untilOld:boolean}}
  */
-export function promotionOutlook(timeline = [], { soon = 5 } = {}) {
-  const work = timeline.filter((y) => !y.old);
+export function promotionOutlook(timeline = [], { soon = 5, late = false } = {}) {
+  const skip = late ? timeline[0] || null : null;
+  const work = timeline.filter((y) => !y.old && y !== skip);
   const all = work.filter((y) => y.promo);
   const head = work.slice(0, soon);
   const near = all.filter((y) => head.includes(y));
@@ -375,9 +381,11 @@ export function promotionOutlook(timeline = [], { soon = 5 } = {}) {
     // 近幾年沒有，才需要「等到哪一年」
     waitUntil: near.length ? null : first,
     fallback: first ? null : work.find((y) => y.mode === 'go') || null,
+    passed: skip && !skip.old && (skip.promo || (!first && skip.mode === 'go')) ? skip : null,
     span: timeline.length,
     soonYears: Math.min(soon, work.length),
     workYears: work.length,
-    untilOld: work.length < timeline.length,
+    // 看有沒有 60 歲以後的年份：跳過今年時 work 也少一年，不能用 work.length < timeline.length 判斷
+    untilOld: timeline.some((y) => y.old),
   };
 }

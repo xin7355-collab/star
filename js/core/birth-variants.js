@@ -100,16 +100,17 @@ export function shareWord(x) {
  * 工作時間軸在各種盤上的結果：每一年有幾成的出生時間是「衝」、是升官年、是「守」；
  * first：第一個升官年是哪一年各占幾成（0＝這段期間都沒有），回答「要等到哪一年」。
  * ctx 和 buildLifeline 一樣（natal 用同一份：行星回歸只算一次，lifeline.js 有快取；from：看孩子時從 18 歲那年排起）。
+ * late：今年的流年快過完了，第一個升官年從明年看（和工作運卡最上面一句同一條線，第四十一輪）；每一年的比例照舊含今年
  * @returns {{go:Map<number,number>, promo:Map<number,number>, hold:Map<number,number>, first:Map<number,number>, count:number}}
  */
-export function careerShares(vs, { natal = null, birth, today, gender = '', years = 30, mayaCount = 'dreamspell', from = null }) {
+export function careerShares(vs, { natal = null, birth, today, gender = '', years = 30, mayaCount = 'dreamspell', from = null, late = false }) {
   const per = new Map(vs.variants.map((v) => [v, careerTimeline(buildLifeline({ bazi: v.bazi, natal, birth, today, gender, years, mayaCount, from }).years)]));
   const years0 = (fn) => (v) => per.get(v).filter(fn).map((y) => y.year);
   return {
     go: shareOf(vs, years0((y) => y.mode === 'go')),
     promo: shareOf(vs, years0((y) => !!y.promo)),
     hold: shareOf(vs, years0((y) => y.mode === 'hold')),
-    first: shareOf(vs, (v) => { const o = promotionOutlook(per.get(v)); return [o.first ? o.first.year : 0]; }),
+    first: shareOf(vs, (v) => { const o = promotionOutlook(per.get(v), { late }); return [o.first ? o.first.year : 0]; }),
     count: vs.variants.length,
   };
 }

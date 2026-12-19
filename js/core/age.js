@@ -36,10 +36,21 @@ export const lifeAt = (birthYear, year) => {
  * 放這裡不放 bazi.js：bazi.js 第一次打開就要下載（首次開啟有預算），工作頁和人生專題都會載入這個檔。
  */
 const LATE_DAYS = 90;
+// 離下一個立春還有幾天（lateInYear、yearLeftWord 共用同一個立春日）
+const daysLeft = (today, y0) => (Date.UTC(y0.year + 1, 1, 4) - Date.UTC(today.y, today.m - 1, today.d)) / 86400000;
 export function lateInYear(today, y0) {
   if (!today || !y0) return false;
-  const left = (Date.UTC(y0.year + 1, 1, 4) - Date.UTC(today.y, today.m - 1, today.d)) / 86400000;
+  const left = daysLeft(today, y0);
   return left >= 0 && left <= LATE_DAYS;
+}
+
+/**
+ * 今年的流年還剩多久（lateInYear 為真時才用）：「剩不到一個月」「剩不到兩個月」「剩不到三個月」。
+ * 工作運卡講為什麼從明年看（第四十一輪）：12 月中是不到兩個月、1 月中是不到一個月；寫「只剩幾週」在 11 月初（13 週）就不對了
+ */
+export function yearLeftWord(today, y0) {
+  const n = Math.min(3, Math.max(1, Math.ceil(daysLeft(today, y0) / 30.5)));
+  return `剩不到${'一兩三'[n - 1]}個月`;
 }
 
 /**
