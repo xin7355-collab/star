@@ -6968,6 +6968,65 @@ test('第四十九輪：沒在上班的大人——待業的阿美、學生小�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第五十輪（2027/1/15）：軍職的年齡上限、服滿 20 年看日曆的今年——隔年 1 月（立春前）看，59 歲的老周補充想法講軍職是以前的工作、路線從頭開始；小林、阿忠服滿 20 年的年份和歲數從 2027 起算；換回 12 月照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2027-01-15T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2027-01-15T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  const mil = (rank, svcYears) => ({ current: 'mil_comm', service: 'mil', rank, svcYears, targets: ['2512'] });
+  // 虛構的人：老周（1968/3/3 10:00 男，士官 15 年）、小林（1990/6/1 10:00 男，軍官 12 年）、阿忠（1977/8/18 10:00 男，士官 13 年）。
+  // 改以前 1 月看（時間軸第一年還是 2026）：老周補充想法「要到 2031（63 歲）才服滿 20 年…」、斷語「宜準備好再換到…；2027（59 歲）照計畫轉換」，
+  // 摘要寫「現在：軍職…」；小林「2034（44 歲）服滿 20 年」、阿忠「2033（56 歲）」都早一年。立春後才對
+  const ZHOU = { id: 'p-5050505050505001', name: '老周', gender: '男', createdAt: at, raw: raw(1968, 3, 3, '10:00'), career: mil('nco', '15') };
+  const LIN = { id: 'p-5050505050505002', name: '小林', gender: '男', createdAt: at, raw: raw(1990, 6, 1, '10:00'), career: mil('officer', '12') };
+  const ZHONG = { id: 'p-5050505050505003', name: '阿忠', gender: '男', createdAt: at, raw: raw(1977, 8, 18, '10:00'), career: mil('nco', '13') };
+  await seed(page, [ME, ZHOU, LIN, ZHONG]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const master = dv.locator('#job-master');
+  const summary = dv.locator('#job-plan .job-summary');
+  const firstReason = master.locator('ul.reasons li').first();
+  const note = dv.locator('#job-ability .pension-note');
+  const nowTag = dv.locator('#job-compare .opt-head .badge', { hasText: /^現在$/ });
+  await tab(page, 'destiny');
+  await who.selectOption(ZHOU.id);
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('career');
+
+  // 老周 2027 年 59 歲：軍職是以前的工作，不當現在的工作比、不排「準備好再換」
+  await expect(summary).toContainText('以前：軍職：通信、電子、資訊・年資 15 年');
+  await expect(firstReason).toContainText('老周今年 59 歲，已經過了軍職現役的年齡上限');
+  await expect(note).toContainText('老周今年 59 歲，已經過了軍職現役的年齡上限');
+  await expect(master.locator('.master-verdict .badge')).toHaveText('從頭開始');
+  await expect(master).not.toContainText(/照計畫轉換|準備好再換|2031（63 歲）|現在的「軍職/);
+  await expect(nowTag).toHaveCount(0);
+
+  // 小林、阿忠：服滿 20 年那一年從 2027 起算
+  await who.selectOption(LIN.id);
+  await expect(firstReason).toContainText('2035（45 歲）服滿 20 年（還要 8 年）才能請領月退俸');
+  await expect(note).toContainText('2035（45 歲）服滿 20 年（還要 8 年）');
+  await expect(master).not.toContainText('2034（44 歲）');
+  await who.selectOption(ZHONG.id);
+  await expect(firstReason).toContainText('2034（57 歲）服滿 20 年（還要 7 年）才能請領月退俸');
+  await expect(master).not.toContainText('2033（56 歲）');
+
+  // 換回 12 月（今天和時間軸第一年同一年）：照舊
+  await page.clock.setFixedTime(new Date('2026-12-19T10:00:00+08:00'));
+  await page.reload();
+  await tab(page, 'destiny');
+  await who.selectOption(ZHOU.id);
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('career');
+  await expect(summary).toContainText('現在：軍職：通信、電子、資訊・年資 15 年');
+  await expect(firstReason).toContainText('照填的年資，要到 2031（63 歲）才服滿 20 年');
+  await who.selectOption(LIN.id);
+  await expect(firstReason).toContainText('2034（44 歲）服滿 20 年（還要 8 年）');
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('興趣與性格測驗：一題一頁、可以上一題、先停下次接著做；做完自動存、結果變成綜合推薦的興趣與性格兩項、看得到 E／I', async ({ page }) => {
   await seed(page);
   await page.goto('/');

@@ -832,8 +832,13 @@ export function careerPlan({
   const from = base && rankTier && base.group === 'military' ? { ...base, tier: rankTier } : base;
   const thisYear = years[0] || null;
   const svc = young ? '' : service || SERVICE_OF(from);
-  // 只有軍警公職才算月退（換成一般工作後殘留的年資不能拿來算）
-  const pension = from && asksService(from) ? pensionOf({ service: svc, years: svcYears, thisYear: thisYear ? thisYear.year : null, birthYear: by, rank, who: W, old }) : null;
+  // 只有軍警公職才算月退（換成一般工作後殘留的年資不能拿來算）。
+  // 軍職的年齡上限、服滿 20 年是日曆上的事，看今天的年份（today.y），不看時間軸第一年（立春年）：
+  // 隔年 1 月（立春前）時間軸第一年還是去年，以前 1968 年生、士官 15 年的老周（虛構）59 歲了還被當成在軍中，
+  // 斷語寫「2027（59 歲）照計畫轉換」；軍官 12 年的小林「2034（44 歲）服滿 20 年」早了一年（2026-12-19 第五十輪重現）。
+  // 沒給今天（舊的呼叫方式）照舊用時間軸第一年
+  const calYear = today && Number.isInteger(today.y) ? today.y : thisYear ? thisYear.year : null;
+  const pension = from && asksService(from) ? pensionOf({ service: svc, years: svcYears, thisYear: calYear, birthYear: by, rank, who: W, old }) : null;
   // 今年已經過了軍職現役的年齡上限（pension.past）：填的軍職是以前的工作，不拿來當「現在的工作」比、排路線。
   // 以前 68 歲填軍職 15 年的長輩，補充想法第一條說「軍職是以前的工作」，斷語卻是「現在的工作做得來就繼續」、
   // 三行結論「現在的「軍職」：綜合 69…先把交接安排好」、還有「後者換單位或申請調職就好」（2026-12-19 第四十六輪用虛構的王大同重現）。
