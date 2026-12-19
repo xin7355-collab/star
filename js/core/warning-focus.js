@@ -143,13 +143,16 @@ export function taisuiOf(warnings) {
  * 碰到太歲先講太歲，再講生活領域（領域照安全優先排）：傳統上太歲是那一年的第一句話，只講「最要注意意外」
  * 會讓神煞的提醒看起來比太歲重要。開頭講過的太歲不再列進依據。
  * 依據最多列 3 筆、其餘寫「等」：今日卡在手機上一行約 20 字，全列會拉成五六行；完整的在人生時間軸。
+ * before（立春的 { m, d }）：1 月到立春前，今天所在的流年是上一年，開頭寫「立春（2/4）前還是丙午年，」不寫「今年」
+ * （第五十四輪：月曆上已經是 2027 年，「今年（丙午年）值太歲」讀起來像 2027 年犯太歲）。
  */
-export function focusLine(areas, ganzhi, { max = 3, taisui = [] } = {}) {
+export function focusLine(areas, ganzhi, { max = 3, taisui = [], before = null } = {}) {
   if (!areas || !areas.length) return null;
   const top = areas.slice(0, max);
   const basis = [...new Set(top.flatMap((a) => a.basis))].filter((t) => !taisui.includes(t));
   const rest = top.slice(1).map((a) => a.label);
   const head = taisui.length ? `${taisui.join('、')}，` : '';
   const why = basis.length ? `（依據：${basis.slice(0, 3).join('、')}${basis.length > 3 ? '等' : ''}）` : '';
-  return `今年（${ganzhi}年）${head}最要注意${top[0].label}${rest.length ? `，其次是${rest.join('、')}` : ''}${why}。`;
+  const lead = before ? `立春（${before.m}/${before.d}）前還是${ganzhi}年，` : `今年（${ganzhi}年）`;
+  return `${lead}${head}最要注意${top[0].label}${rest.length ? `，其次是${rest.join('、')}` : ''}${why}。`;
 }

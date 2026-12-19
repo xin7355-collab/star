@@ -73,12 +73,18 @@ function fromHours(hours, W, life) {
   return { k: '幾點做什麼', tone: 'info', text: end(parts.join('。')) };
 }
 
-/** 今年的提醒：碰到太歲先講太歲，再講最要注意的兩個生活領域和第一個的做法（依據的神煞名稱留在推算過程） */
+/**
+ * 今年的提醒：碰到太歲先講太歲，再講最要注意的兩個生活領域和第一個的做法（依據的神煞名稱留在推算過程）。
+ * year.before（{ m, d, gz }）：1 月到立春前，今天所在的流年是上一年——小標寫「流年提醒」、開頭寫「立春（2/4）前還是丙午年」，
+ * 不寫「今年」（第五十四輪：2027-01-20 寫「今年犯太歲（值太歲、刑太歲）」，月曆上的 2027 丁未年對這個人不犯太歲）
+ */
 function fromYear(year) {
   if (!year || !year.areas || !year.areas.length) return null;
   const [top, next] = year.areas;
   const ts = year.taisui && year.taisui.length ? `犯太歲（${year.taisui.join('、')}），` : '';
-  return { k: '今年提醒', tone: 'bad', text: end(`今年${ts}最要注意${top.label}${next ? `，其次是${next.label}` : ''}：${top.advice}`) };
+  const b = year.before;
+  const lead = b ? `立春（${b.m}/${b.d}）前還是${b.gz}年，` : '今年';
+  return { k: b ? '流年提醒' : '今年提醒', tone: 'bad', text: end(`${lead}${ts}最要注意${top.label}${next ? `，其次是${next.label}` : ''}：${top.advice}`) };
 }
 
 /** 財運：偏財等級的一句話，加上財神方位（孩子不講） */

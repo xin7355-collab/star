@@ -59,7 +59,7 @@ export function mountToday(root, ctx) {
       return;
     }
     if (my !== token) return;
-    const [{ buildBazi, liunian, liChunYear }, T, W, D, CAL, NUM, MS, WR, WF, TS, TL] = mods;
+    const [{ buildBazi, liunian, liChunYear, beforeLiChun }, T, W, D, CAL, NUM, MS, WR, WF, TS, TL] = mods;
     const person = ctx.getActive();
     const natal = ctx.getNatal();
     const input = person ? ctx.inputOf(person) : null;
@@ -94,8 +94,10 @@ export function mountToday(root, ctx) {
       const [ln] = liunian(bazi, [liChunYear(today)]);
       const ws = ln ? WR.yearWarnings(bazi, ln) : null;
       if (ws) {
-        year = { areas: WF.yearFocus(ws, birth && birth.y, ln.year), taisui: WF.taisuiOf(ws) };
-        data.yearLine = WF.focusLine(year.areas, ln.ganzhi, { taisui: year.taisui });
+        // 1 月到立春前，今天所在的流年還是上一年：講「立春（2/4）前還是丙午年」，不講「今年」（第五十四輪）
+        const before = beforeLiChun(today);
+        year = { areas: WF.yearFocus(ws, birth && birth.y, ln.year), taisui: WF.taisuiOf(ws), before };
+        data.yearLine = WF.focusLine(year.areas, ln.ganzhi, { taisui: year.taisui, before });
       }
     }
     // 老師卡和「老師說今天」用同一份 dailyMaster：白話段落裡的結論就是老師卡的結論，打開推算過程不會看到兩種說法

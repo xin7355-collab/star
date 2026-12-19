@@ -7210,6 +7210,74 @@ test('第五十三輪（2027/1/20）：綜合解讀的「2027 年重點」和紫
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第五十四輪（2027/1/20）：今日卡、人生時間軸的老師卡不把還沒過完的丙午年講成今年——隔年 1 月（立春前）看，今日卡寫「立春（2/4）前還是丙午年」，人生時間軸的老師卡講月曆上的 2027 年（2 月初立春起）、不犯太歲，存到紀錄和近 5 年細節跟著換；換回 12 月照舊；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2027-01-20T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  // 王小明（1990 庚午屬馬）：2026 丙午值太歲、刑太歲；2027 丁未是午未六合，不犯太歲。八字流年照立春換年，1/20 還是丙午年。
+  // 改以前 1 月看：今日寫「今年提醒｜今年犯太歲（值太歲、刑太歲）…」、今天要注意寫「今年（丙午年）值太歲、刑太歲…」，
+  // 人生時間軸的老師卡是「老師怎麼看 2026 年（36 歲）」，寫「今年值太歲」「2027 年（37 歲）起放手做：今年穩穩走」「農曆正月到廟裡安太歲」
+  await seed(page);
+  await page.goto('/');
+  const story = page.locator('#view-today .story-body');
+  const para = (k) => story.locator('p.story-p', { has: page.locator('b.story-k', { hasText: new RegExp(`^${k}$`) }) }).locator('span');
+  await expect(para('流年提醒')).toHaveText(/^立春（2\/4）前還是丙午年，犯太歲（值太歲、刑太歲），最要注意意外與出門安全，其次是身體健康：開車、騎車放慢/);
+  await expect(story.locator('b.story-k', { hasText: '今年提醒' })).toHaveCount(0);
+  await openFold(page, 'today');
+  const attention = page.locator('#view-today section.card', { has: page.getByRole('heading', { name: '今天要注意' }) });
+  await expect(attention.locator('ul.reasons > li', { hasText: '丙午年' })).toHaveText('立春（2/4）前還是丙午年，值太歲、刑太歲，最要注意意外與出門安全，其次是身體健康、感情與伴侶（依據：流年逢災煞、天剋地沖（日支）、沖日支等）。');
+  await expect(attention).not.toContainText('今年（丙午年）');
+
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  await tool.selectOption('liunian');
+  // 老師卡（textContent 連收起來的完整解讀一起比；斷語前面有等級徽章）
+  const master = dv.locator('section.card.master').first();
+  await expect(master.locator('h2')).toHaveText('老師怎麼看 2027 年（37 歲）');
+  await expect(master.locator('.master-verdict')).toContainText('2027（37 歲）丁未年（2 月初立春起）是你的順風年：主動爭取，努力會有回報。');
+  await expect(master).toContainText('今年不犯太歲');
+  await expect(master.locator('.master-close')).toContainText('今年拼一下就有成果：想做的事別再拖。');
+  // 「每 12 年一輪」照樣講屬馬逢馬年叫值太歲（通則）：只擋講成今年的
+  await expect(master).not.toContainText(/今年值太歲|今年刑太歲|廟裡安太歲|今年穩穩走|2026/);
+  // 時間軸、近 5 年細節照舊從還沒過完的丙午年排；細節攤開的是老師卡講的 2027
+  await openFold(page, 'liunian');
+  const years = dv.locator('#life-liunian ol.liunian > li > details');
+  await expect(years.first().locator(':scope > summary')).toContainText('丙午');
+  await expect(years.first()).not.toHaveAttribute('open', '');
+  await expect(years.nth(1).locator(':scope > summary')).toContainText('丁未');
+  await expect(years.nth(1)).toHaveAttribute('open', '');
+  await expect(dv.locator('section.card.feature', { hasText: '的人生時間軸' }).locator('details.ly').first().locator(':scope > summary')).toContainText('2026');
+  // 存到紀錄：存的是老師卡講的那一年
+  await master.getByRole('button', { name: '存到紀錄' }).click();
+  await tab(page, 'me');
+  const me = page.locator('#view-me');
+  await expect(me.locator('summary', { hasText: '查詢紀錄（1）' })).toBeVisible();
+  await expect(me).toContainText('我・2027 流年');
+  await expect(me).toContainText('丁未年：正財');
+  await expect(me).not.toContainText('2026 流年');
+
+  // 換回 12 月（月曆和流年同一年）：照舊講今年
+  await page.clock.setFixedTime(new Date('2026-12-19T10:00:00+08:00'));
+  await page.reload();
+  await tab(page, 'today');
+  await expect(para('今年提醒')).toHaveText(/^今年犯太歲（值太歲、刑太歲），最要注意意外與出門安全，其次是身體健康：開車、騎車放慢/);
+  await expect(story).not.toContainText('立春');
+  await tab(page, 'destiny');
+  await tool.selectOption('liunian');
+  await expect(master.locator('h2')).toHaveText('老師怎麼看 2026 年（36 歲）');
+  await expect(master.locator('.master-verdict')).toContainText('2026（36 歲）丙午年是你的平穩年');
+  await expect(master.locator('.master-verdict')).not.toContainText('立春');
+  await expect(master).toContainText('今年值太歲');
+  await openFold(page, 'liunian');
+  await expect(years.first()).toHaveAttribute('open', '');
+  await expect(years.nth(1)).not.toHaveAttribute('open', '');
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('興趣與性格測驗：一題一頁、可以上一題、先停下次接著做；做完自動存、結果變成綜合推薦的興趣與性格兩項、看得到 E／I', async ({ page }) => {
   await seed(page);
   await page.goto('/');

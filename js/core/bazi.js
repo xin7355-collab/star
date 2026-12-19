@@ -568,6 +568,19 @@ export function liChunYear({ y, m, d }) {
   return gz === yearGanZhi(y) ? y : y - 1;
 }
 
+/**
+ * 1 月到立春前（今天所在的流年還是上一年）回傳 { m: 2, d: 今年立春是幾日, gz: 上一年的干支 }，其他日子回傳 null。
+ * 今日卡用它把「今年」改講「立春（2/4）前還是丙午年」：月曆上已經是新的一年，寫「今年犯太歲（值太歲…）」會被讀成
+ * 新的一年犯太歲（第五十四輪，2027-01-20 的王小明：丁未年對屬馬的人其實不犯太歲）。
+ * 立春日用 liChunYear 自己換年的那天找（2/3～2/5），畫面寫的日子和流年真正換過去的日子不會差一天。
+ */
+export function beforeLiChun(today) {
+  const y = liChunYear(today);
+  if (y >= today.y) return null;
+  const d = [3, 4, 5].find((x) => liChunYear({ y: today.y, m: 2, d: x }) === today.y) || 4;
+  return { m: 2, d, gz: yearGanZhi(y) };
+}
+
 /** 兩個天干相沖（甲庚、乙辛、丙壬、丁癸）：天剋地沖要天干相沖、地支六沖同時成立 */
 export const ganClash = (a, b) => has(GAN_CHONG, a, b);
 

@@ -737,8 +737,14 @@ export function mountDestiny(root, ctx) {
     // 近 5 年的流年細節照每一年的年紀講（和人生時間軸同一套）：沖哪一柱照算，各柱管的事、十神那一句換成孩子或長輩的
     const lifeOfYear = (y) => lifeAt(input.date.y, y);
     const years = [y0, y0 + 1, y0 + 2, y0 + 3, y0 + 4].map((y) => liunian(b, [y], liunianWords(lifeOfYear(y)))[0]);
+    // 老師卡講月曆上的今年（第五十四輪）：1 月到立春前，時間軸的第一年還是上一年的流年（2027-01-20 是 2026 丙午），
+    // 老師卡寫「老師怎麼看 2026 年」「今年值太歲」「今年穩穩走」，讀的人對到的是月曆上的 2027；「農曆正月到廟裡安太歲」
+    // 講的也是已經過去的正月。時間軸、接下來 12 個月、犯太歲照舊從立春年排（還沒過完的上一年在那裡看），
+    // 老師卡、存到紀錄、近 5 年細節攤開的那一年改成月曆上的今年；12 月、立春後兩者是同一年，照舊
+    const LM = L.years.find((y) => y.year === opts.today.y) || L.years[0];
+    const lnM = years.find((ln) => ln.year === LM.year) || years[0];
     const current = b.yun ? b.yun.list.find((d) => d.current) : null;
-    // 5 年全部攤開要 3.6 屏（12/8 介面盤點）：今年攤開，後面 4 年收成一行（年份、十神、喜忌、太歲徽章看得到）
+    // 5 年全部攤開要 3.6 屏（12/8 介面盤點）：今年（月曆上的，和老師卡同一年）攤開，其他收成一行（年份、十神、喜忌、太歲徽章看得到）
     const yearCard = h(
       'section',
       { class: 'card', id: 'life-liunian' },
@@ -747,10 +753,10 @@ export function mountDestiny(root, ctx) {
       h(
         'ol',
         { class: 'liunian' },
-        years.map((ln, i) => h(
+        years.map((ln) => h(
           'li',
           {},
-          h('details', { open: i === 0 },
+          h('details', { open: ln.year === LM.year },
             h('summary', { class: 'ln-head' }, h('b', { text: `${ya(ln.year)}${ln.ganzhi}（${ln.animal}）年` }), h('span', { class: 'badge', text: ln.shishen }), ln.tone ? h('span', { class: 'badge alt', text: `干${ln.tone.gan}・支${ln.tone.zhi}` }) : null, ln.taisui.map((t) => h('span', { class: 'badge danger', text: t })), ln.triggers.map((t) => h('span', { class: 'badge danger', text: t.type }))),
             ln.tone ? h('p', { class: toneCls(ln.tone), text: `天干${ln.tone.ganWx}、地支${ln.tone.zhiWx}，對你：${toneText(ln.tone, lifeOfYear(ln.year))}` }) : null,
             h('p', { text: shishenTextOf(ln.shishen, lifeOfYear(ln.year)) || ln.shishenText }),
@@ -788,27 +794,30 @@ export function mountDestiny(root, ctx) {
     );
     const ym = yearMaster({
       name: p.self ? '你' : p.name,
-      year: L.years[0].year,
+      year: LM.year,
       animal: b.zodiac.name,
       zodiacZhi: ZHI[b.zodiac.index],
-      taisui: years[0].taisui,
-      level: L.years[0].level,
-      goodYears: L.good.map((y) => y.year),
+      taisui: lnM.taisui,
+      level: LM.level,
+      // 1 月時時間軸的第一年（還沒過完的上一年）不列進「運勢最旺」：老師卡講的是月曆上的今年以後
+      goodYears: L.good.map((y) => y.year).filter((y) => y >= LM.year),
       hardMonths: M.filter((m) => m.level === '小心').map((m) => `${m.start.m}/${m.start.d}～${m.end.m}/${m.end.d}`),
       // 最順的月份：有「順」的月就講「順」的，沒有才退一級講「小順」；最多兩段，結論才放得下
       goodMonths: (M.some((m) => m.level === '順') ? M.filter((m) => m.level === '順') : M.filter((m) => m.level === '小順')).slice(0, 2).map((m) => `${m.start.m}/${m.start.d}～${m.end.m}/${m.end.d}`),
       birthYear: b.birthYear,
       // 做法照今年的年紀講（孩子不寫「換跑道、談加薪」，長輩不寫「面試、提案」）
-      life: L.years[0].life,
+      life: LM.life,
+      // 1 月到立春前：這一年的流年還沒開始，斷語寫「（2 月初立春起）」
+      ahead: LM.year > y0,
     });
     // 老師怎麼看放最上面、講哪幾年衝哪幾年守；逐年的時間軸、接下來 12 個月、今年細節、太歲收進「看每一年、每個月的細節」
     // 加到行事曆、存到紀錄是對老師結論的動作：放老師卡底下，不用打開細節就按得到
     return [masterOf(ym, {
-      title: `老師怎麼看 ${yearAge(L.years[0].year, input.date.y, ' 年')}`,
+      title: `老師怎麼看 ${yearAge(LM.year, input.date.y, ' 年')}`,
       sub: '今年哪裡要小心、怎麼化解、哪幾年可以衝',
       tail: [
         calendarBlock({ p, input, b, L, M, today: opts.today, mayaCount: opts.mayaCount }),
-        actions(p, 'liunian', `${y0} 流年`, `${years[0].ganzhi}年：${years[0].shishen}${years[0].taisui.length ? `、${years[0].taisui.join('、')}` : ''}`),
+        actions(p, 'liunian', `${LM.year} 流年`, `${lnM.ganzhi}年：${lnM.shishen}${lnM.taisui.length ? `、${lnM.taisui.join('、')}` : ''}`),
       ],
     }), ...[timeline, monthsCard, yearCard, taiSuiCard].map(asProcess)];
   }

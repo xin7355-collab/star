@@ -536,14 +536,16 @@ const YEAR_DO = {
 /**
  * 一整年的化解（人生時間軸）。
  * @param {{name?:string, year:number, animal:string, zodiacZhi:string, taisui:string[], level:string, watchYears?:number[], goodYears?:number[],
- *   hardMonths?:string[], birthYear?:number|null, life?:string}} o year：立春年（人生時間軸的第一年）；hardMonths：接下來 12 個流月裡「小心」的那幾段；
- *   birthYear：國曆出生年（bazi.birthYear），有給才在年份後面括號實歲；life：今年的年紀（age.js 的 lifeAt），做法照年紀講
+ *   hardMonths?:string[], birthYear?:number|null, life?:string, ahead?:boolean}} o year：月曆上的今年（人生時間軸的老師卡）；hardMonths：接下來 12 個流月裡「小心」的那幾段；
+ *   birthYear：國曆出生年（bazi.birthYear），有給才在年份後面括號實歲；life：今年的年紀（age.js 的 lifeAt），做法照年紀講；
+ *   ahead：1 月到立春前（這一年的流年還沒開始），斷語在年份後面加「（2 月初立春起）」，和綜合解讀的「N 年重點」同一個寫法
  */
-export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [], level, watchYears = [], goodYears = [], hardMonths = [], goodMonths = [], birthYear = null, life = 'work' }) {
+export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [], level, watchYears = [], goodYears = [], hardMonths = [], goodMonths = [], birthYear = null, life = 'work', ahead = false }) {
   const W = who(name);
   const ya = animalOfYear(year);
   const gz = yearGz(year);
   const yg = yearWithGz(year, birthYear);
+  const yv = ahead ? `${yg}（2 月初立春起）` : yg;
   const L = { ...(YEAR_LEVEL[level] || YEAR_LEVEL.平), ...((YEAR_LEVEL_LIFE[life] && YEAR_LEVEL_LIFE[life][level]) || {}) };
   const D = YEAR_DO[life] || YEAR_DO.work;
   // 今年整體的好壞就是斷語（順風年、平穩年、要用心的一年），三行結論不再列一次（inVerdict）；完整解讀照樣列
@@ -618,10 +620,10 @@ export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [],
       ? (nextGood ? `${yearIn(nextGood, birthYear)}起放手做：今年穩穩走，不用急。` : D.calm)
       : (nextGood ? `今年穩住就是贏，${yearIn(nextGood, birthYear)}起再放手做。` : '今年穩住就是贏：大事多準備、多問人，不一個人扛。');
   const verdict = level === '順' || level === '小順'
-    ? `${yg}是${W}的順風年：主動爭取，努力會有回報。`
+    ? `${yv}是${W}的順風年：主動爭取，努力會有回報。`
     : level === '平'
-      ? `${yg}是${W}的平穩年：照自己的節奏走，打好基礎等下一個好年。`
-      : `${yg}${kinds.length ? `${kinds.join('、')}，` : ''}是${W}要用心的一年：提早準備、穩住不冒進，就能平安過。`;
+      ? `${yv}是${W}的平穩年：照自己的節奏走，打好基礎等下一個好年。`
+      : `${yv}${kinds.length ? `${kinds.join('、')}，` : ''}是${W}要用心的一年：提早準備、穩住不冒進，就能平安過。`;
   return {
     badge: level,
     verdict,
