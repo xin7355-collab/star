@@ -845,7 +845,8 @@ export function careerPlan({
   // 大人的轉換、衝刺、哪幾年別裸辭只排 60 歲前的年份：60 歲以後的年份工作時間軸照長輩講（動、穩、守，第三十二輪），
   // 這裡再寫「2028（61 歲）是轉換的好時機」「正式離職排在…」就和時間軸打架（第三十三輪）。孩子、長輩照舊看全部
   const workYears = young || old ? years : years.filter((y) => lifeOfYear(y) !== 'old');
-  // 今年的流年剩不到三個月：好時機、近幾年、哪幾年別裸辭都從明年看（「今年…不建議裸辭」的提醒照講，剩下的日子還是今年）
+  // 今年的流年剩不到三個月：好時機、近幾年、哪幾年別裸辭都從明年看（這段流年別裸辭的提醒照講，剩下的日子還是這個流年；
+  // 改講到幾月結束、不寫「今年」，第四十八輪）
   const late = lateInYear(today, years[0]);
   const timing = changeTiming(late ? workYears.slice(1) : workYears);
   const related = from ? MIL_CIVIL[from.id] || [] : [];
@@ -938,8 +939,13 @@ export function careerPlan({
   const waitPension = pension && pension.id === 'wait' && pension.toGo <= 8;
   if (thisYear && !old && !waitPension && LEVEL_RANK[thisYear.level] <= 1 && items.some((x) => x.distance === 'far' || x.distance === 'mid')) {
     const next = timing.soon && timing.soon.year !== thisYear.year ? timing.soon : null;
-    const now = by === null ? `今年（${thisYear.year}）` : `今年 ${yearAge(thisYear.year, by)}`;
-    notes.push({ tone: 'info', text: `${now}流年「${thisYear.level}」，不建議裸辭：今年先上課、做作品、存錢${next ? `，${yearOf(next.year, by)}再轉` : ''}。` });
+    const then = next ? `，${yearOf(next.year, by)}再轉` : '';
+    // 今年的流年剩不到三個月（late）：不寫「今年…今年先上課」。12 月只剩兩週；隔年 1 月（立春前）時間軸第一年還是 2026，
+    // 寫「今年 2026」就是已經過去的那一年（第四十八輪）。照講這段流年到幾月結束、這段期間別裸辭
+    const text = late
+      ? `${yearOf(thisYear.year, by)}的流年「${thisYear.level}」到 ${thisYear.year + 1} 年 2 月初才結束：這段期間不建議裸辭，先上課、做作品、存錢${then}。`
+      : `${by === null ? `今年（${thisYear.year}）` : `今年 ${yearAge(thisYear.year, by)}`}流年「${thisYear.level}」，不建議裸辭：今年先上課、做作品、存錢${then}。`;
+    notes.push({ tone: 'info', text });
   }
 
   // 準備度、AI 降低的門檻、作息、學習時間、想換的時間（有填才講）
@@ -1067,6 +1073,10 @@ function choosePath({ from, curFit, curOverall = null, items, priority, runway, 
   const when = now || soon || (years[1] ? years[1].year : null);
   // 步驟的年份帶實歲：「2027（37 歲）：…」；不知道出生年是「2027 年：…」
   const at = (y, text) => (y !== null && y !== undefined ? `${yearOf(y, birthYear)}：${text}` : text);
+  // 第一步是現在就做的事（試做、準備、上課）：今年的流年剩不到三個月（late）時不寫年份。12 月看寫「2026（36 歲）：準備…」
+  // 只剩兩週，隔年 1 月（立春前，時間軸第一年還是 2026）看更寫成已經過去的那一年（第四十八輪）。不改寫成明年：
+  // 準備是現在就開始，寫明年等於叫人再等幾週，還會和「正式轉換」排在同一年、準備期被壓短
+  const nowAt = (text) => (late ? text : at(thisYear, text));
   const attr = priority && priority.attr;
   // 選哪一個目標用綜合分數（含準備度：準備度 80 和 10 的現實上差很多）；
   // 值不值得換用不含準備度的分數和現在的工作比（兩邊同一把尺）
@@ -1078,7 +1088,7 @@ function choosePath({ from, curFit, curOverall = null, items, priority, runway, 
     const best = items.length ? [...items].sort(byOverall)[0] : null;
     if (!best) return { id: 'explore', label: '先找方向', title: '先從推薦的職位挑一個試', target: null, year: null, steps: ['從「綜合推薦」挑一兩個，加到想做的工作。', '每個方向用 3 個月的課程、實習或兼職試做，再決定要不要投入。'] };
     return { id: 'start', label: '從頭開始', title: `從「${best.job.name}」開始`, target: best.job, year: when,
-      steps: [at(thisYear, `用實習、兼職或短期課程試「${best.job.name}」，確定喜歡再投入。`), ...best.plan.slice(1), at(when, '正式投入，給自己一年站穩。')] };
+      steps: [nowAt(`用實習、兼職或短期課程試「${best.job.name}」，確定喜歡再投入。`), ...best.plan.slice(1), at(when, '正式投入，給自己一年站穩。')] };
   }
   const sorted = [...items].sort(byOverall);
   const goYear = goYearOf(late ? years.slice(1) : years);
@@ -1086,7 +1096,8 @@ function choosePath({ from, curFit, curOverall = null, items, priority, runway, 
     const steps = ['把最強的工作性質用進現在的工作：多接擅長的那一類任務，讓主管看到。'];
     if (curFit && curFit.level === '要多花力氣') steps.push('現在的工作做起來比較吃力：先在公司內找更適合的部門或專案，也可以從「綜合推薦」找方向。');
     steps.push(goYear ? at(goYear, '衝的年份，爭取升遷、加薪或更好的位子。') : '每年檢查一次：能力、收入、成就感是不是在進步。');
-    if (from.ai === 2) steps.push('現在工作裡例行的部分容易被 AI 自動化：今年開始學會用 AI 做事，往需要判斷、溝通的內容靠。');
+    // 今年的流年剩不到三個月（late）：不說「今年開始學」——12 月看只剩兩週（第四十八輪，和第一步不寫今年同一件事）
+    if (from.ai === 2) steps.push(`現在工作裡例行的部分容易被 AI 自動化：${late ? '現在就' : '今年'}開始學會用 AI 做事，往需要判斷、溝通的內容靠。`);
     return { id: 'stay', label: '留下往上走', title: `留在「${from.name}」，往上走`, target: null, year: goYear, steps };
   }
   // 值得換的：不含準備度的分數比現在高 5 分以上；一個都沒有才先換環境。
@@ -1118,7 +1129,7 @@ function choosePath({ from, curFit, curOverall = null, items, priority, runway, 
     // short：結論「建議路線：…」超過 40 字時用（多了前提、或工作名稱長；斷語照用完整的 title）
     return { id: 'pension', label: '撐到月退再轉', title: `${until}，先備好「${best.job.name}」${up ? `；${premise}` : ''}`, short: `${until}${up ? `，${premise}` : ''}`, target: best.job, year: pension.year,
       steps: [
-        at(thisYear, `下班時間準備「${best.job.name}」：${best.job.skills}；能考的證照先考。`),
+        nowAt(`下班時間準備「${best.job.name}」：${best.job.skills}；能考的證照先考。`),
         !up ? null : up.ageOnly ? `還不是${up.to}的話，升${up.to}要的條件和名額先請人事單位講清楚：算算屆齡前趕不趕得上。`
           : `還不是${up.to}的話，升階的條件、名額和服役年限先請人事單位講清楚：算算趕不趕得上。`,
         '退輔會有職業訓練補助、報考國家考試的補習補助（以當年規定為準），能用就用。',
@@ -1129,21 +1140,21 @@ function choosePath({ from, curFit, curOverall = null, items, priority, runway, 
   }
   if (best.distance === 'easy') {
     return { id: 'try', label: '先試做', title: `先兼職試做「${best.job.name}」`, target: best.job, year: when,
-      steps: [at(thisYear, `用兼職、打工或假日班試做「${best.job.name}」一兩個月，確認體力、工時和收入能接受。`), at(when, '確定適合再正式轉換；同時學一門技術或考證照，讓收入和穩定度往上走。')] };
+      steps: [nowAt(`用兼職、打工或假日班試做「${best.job.name}」一兩個月，確認體力、工時和收入能接受。`), at(when, '確定適合再正式轉換；同時學一門技術或考證照，讓收入和穩定度往上走。')] };
   }
   const bridge = best.bridge ? `跨很大：先到「${best.bridge.name}」累積經驗，再到「${best.job.name}」，比直接跳成功率高。` : null;
   // 你最在意的那一項，想去的工作偏低（最在意穩定卻想去自媒體）：除非存款撐得了一年，都先當副業
   const risky = attr && best.job[attr] === 1;
   if (runway === 'none' || (risky && runway !== 'year')) {
     return { id: 'side', label: '副業先行', title: `留著現職，「${best.job.name}」先當副業`, target: best.job, year: when,
-      steps: [at(thisYear, `下班時間上課、做「${best.job.name}」的小專案，3 個月內做出能拿給人看的作品。`), bridge, at(when, '副業每個月有穩定收入（約現在收入的三成）再談轉換。')].filter(Boolean) };
+      steps: [nowAt(`下班時間上課、做「${best.job.name}」的小專案，3 個月內做出能拿給人看的作品。`), bridge, at(when, '副業每個月有穩定收入（約現在收入的三成）再談轉換。')].filter(Boolean) };
   }
   if (runway === 'year') {
     return { id: 'switch', label: '全力轉換', title: `全力轉到「${best.job.name}」`, target: best.job, year: when,
-      steps: [at(thisYear, `存款撐得住：可以全職投入學習（${best.job.skills}）。`), bridge, at(when, `正式轉換，給自己一年在「${best.job.name}」站穩。`)].filter(Boolean) };
+      steps: [nowAt(`存款撐得住：可以全職投入學習（${best.job.skills}）。`), bridge, at(when, `正式轉換，給自己一年在「${best.job.name}」站穩。`)].filter(Boolean) };
   }
   return { id: 'prep', label: '準備好再換', title: `準備好再換到「${best.job.name}」`, target: best.job, year: when,
-    steps: [at(thisYear, `準備：補能力（${best.job.skills}）、做作品、存 6 個月生活費。`), bridge, at(when, `正式轉換到「${best.job.name}」。`)].filter(Boolean) };
+    steps: [nowAt(`準備：補能力（${best.job.skills}）、做作品、存 6 個月生活費。`), bridge, at(when, `正式轉換到「${best.job.name}」。`)].filter(Boolean) };
 }
 
 /** 建議路線的原因（一句白話）：為什麼是這一條，不是另一條——依你填的現況、最在意的事、能撐多久、月退年份 */

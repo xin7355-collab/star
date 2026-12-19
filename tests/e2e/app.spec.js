@@ -6829,6 +6829,77 @@ test('第四十七輪（2026/12/19）：要升階才撐得到服滿 20 年——
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第四十八輪（2027/1/15）：建議路線的第一步在今年的流年快過完時不寫年份——隔年 1 月（立春前）看，王小明、阿珍（準備好再換）、阿凱（先試做）的第一步和「怎麼做」不寫已經過去的 2026；阿德、阿珍的補充想法講 2026 的流年到 2027 年 2 月初才結束；阿惠（留下往上走）講「現在就開始學會用 AI」；換到年中照舊寫「2026（36 歲）：」；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2027-01-15T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2027-01-15T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  const prep = { current: 'accountant', targets: ['ai_eng'], runway: 'half' };
+  // 虛構的人：阿德（1985/3/3 09:00 男，2026 流年「小心」，路線是先換環境）、阿珍（1992/2/2 14:00 女，2026 流年「注意」、後面沒有排得上的轉換年）、
+  // 阿凱（1993/4/4 10:00 男，會計想做清潔：先試做）、阿惠（1980/1/20 10:00 女，會計、沒選想做的工作：留下往上走）。
+  // 改以前 1 月看：第一步「2026（36 歲）：準備：補能力…」「2026（33 歲）：用兼職、打工或假日班試做…」，2026 已經過去；
+  // 補充想法「今年 2026（41 歲）流年「小心」，不建議裸辭：今年先上課…」；留下往上走「今年開始學會用 AI 做事」
+  const ADE = { id: 'p-4848484848484801', name: '阿德', gender: '男', createdAt: at, raw: raw(1985, 3, 3, '09:00'), career: prep };
+  const ZHEN = { id: 'p-4848484848484802', name: '阿珍', gender: '女', createdAt: at, raw: raw(1992, 2, 2, '14:00'), career: prep };
+  const KAI = { id: 'p-4848484848484803', name: '阿凱', gender: '男', createdAt: at, raw: raw(1993, 4, 4, '10:00'), career: { current: 'accountant', targets: ['9112'] } };
+  const HUI = { id: 'p-4848484848484804', name: '阿惠', gender: '女', createdAt: at, raw: raw(1980, 1, 20, '10:00'), career: { current: 'accountant', targets: [] } };
+  await seed(page, [{ ...ME, career: prep }, ADE, ZHEN, KAI, HUI]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const master = dv.locator('#job-master');
+  const steps = master.locator('details.remedy', { has: page.locator('summary', { hasText: /^建議路線：/ }) }).locator('li');
+  // 建議路線那一點的「怎麼做」（就是第一步，看得到）
+  const routeDo = master.locator('.master-full ol.points > li', { has: page.locator('.pt-claim', { hasText: /^建議路線：/ }) }).locator('.pt-line').last();
+  const naked = master.locator('ul.reasons li', { hasText: '不建議裸辭' });
+  const PREP = '準備：補能力（Python、機器學習、資料處理）、做作品、存 6 個月生活費。';
+  await tab(page, 'destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('career');
+
+  // 王小明（準備好再換）：第一步不寫 2026，轉換那一步照舊排 2027
+  await expect(master.locator('.master-verdict')).toContainText('宜準備好再換到「AI 工程師」');
+  await expect(steps.first()).toHaveText(PREP);
+  await expect(routeDo).toHaveText(`怎麼做${PREP}`);
+  await expect(steps.last()).toHaveText('2027（37 歲）：正式轉換到「AI 工程師」。');
+  await expect(steps.filter({ hasText: '2026（' })).toHaveCount(0);
+
+  // 阿德：補充想法講 2026 的流年到幾月結束，不叫它「今年」
+  await who.selectOption(ADE.id);
+  await expect(master.locator('.master-verdict')).toContainText('宜先換環境，不急著換行');
+  await expect(naked).toHaveText('2026（41 歲）的流年「小心」到 2027 年 2 月初才結束：這段期間不建議裸辭，先上課、做作品、存錢，2028（43 歲）再轉。');
+  await expect(master).not.toContainText('今年 2026');
+
+  // 阿珍：第一步不寫 2026；後面沒有排得上的轉換年，裸辭那句不寫「哪一年再轉」
+  await who.selectOption(ZHEN.id);
+  await expect(steps.first()).toHaveText(PREP);
+  await expect(naked).toHaveText('2026（34 歲）的流年「注意」到 2027 年 2 月初才結束：這段期間不建議裸辭，先上課、做作品、存錢。');
+  await expect(master).not.toContainText('今年 2026');
+
+  // 阿凱（先試做）
+  await who.selectOption(KAI.id);
+  await expect(master.locator('.master-verdict')).toContainText('宜先兼職試做「辦公室、旅館及類似場所清潔工及幫工」');
+  await expect(steps.first()).toHaveText('用兼職、打工或假日班試做「辦公室、旅館及類似場所清潔工及幫工」一兩個月，確認體力、工時和收入能接受。');
+  await expect(steps.filter({ hasText: '2026（' })).toHaveCount(0);
+
+  // 阿惠（留下往上走）：例行工作容易被 AI 取代的那一步不說「今年開始」
+  await who.selectOption(HUI.id);
+  await expect(master.locator('.master-verdict')).toContainText('宜留在「會計」，往上走');
+  await expect(steps.filter({ hasText: 'AI 自動化' })).toHaveText('現在工作裡例行的部分容易被 AI 自動化：現在就開始學會用 AI 做事，往需要判斷、溝通的內容靠。');
+
+  // 換到年中（2026/6/15）：第一步照舊寫今年
+  await page.clock.setFixedTime(new Date('2026-06-15T10:00:00+08:00'));
+  await page.reload();
+  await tab(page, 'destiny');
+  await who.selectOption(ME.id);
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('career');
+  await expect(steps.first()).toHaveText(`2026（36 歲）：${PREP}`);
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('興趣與性格測驗：一題一頁、可以上一題、先停下次接著做；做完自動存、結果變成綜合推薦的興趣與性格兩項、看得到 E／I', async ({ page }) => {
   await seed(page);
   await page.goto('/');
