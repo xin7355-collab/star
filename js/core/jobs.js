@@ -846,7 +846,7 @@ export function careerPlan({
   const filled = skills.length > 0 || certs.length > 0 || !!edu || !!major;
   const svc = young ? '' : service || SERVICE_OF(from);
   // 只有軍警公職才算月退（換成一般工作後殘留的年資不能拿來算）
-  const pension = from && asksService(from) ? pensionOf({ service: svc, years: svcYears, thisYear: thisYear ? thisYear.year : null, birthYear: by }) : null;
+  const pension = from && asksService(from) ? pensionOf({ service: svc, years: svcYears, thisYear: thisYear ? thisYear.year : null, birthYear: by, rank, who: W, old }) : null;
   const pr = PRIORITIES.find((x) => x.value === priority) || null;
   const curOverall = from && !from.status ? overallOf(from, { fit: curFit, quiz, priority: pr, who: W }) : null;
   const items = targets.map(jobOf).filter((x) => x && !x.status).map((to) => {
@@ -985,12 +985,9 @@ export function careerPlan({
     }
   }
 
-  // 年資和月退最影響換不換（軍職差幾年滿 20 年），放第一條。
-  // 差幾年的那一句在這裡重寫：work-profile 的原句年份沒帶歲數、用了「可能」，這一句會進老師卡的「補充或修正你的想法」
-  if (pension) {
-    const waitText = () => `${pension.year ? `${yearOf(pension.year, by)}服滿 20 年（還要 ${pension.toGo} 年）` : `再 ${pension.toGo} 年服滿 20 年`}才能請領月退俸；現在離開只能依規定領一次退伍金，兩者差多少依官階、年資而定，先請人事單位試算再決定。`;
-    notes.unshift({ tone: pension.tone, text: pension.id === 'wait' ? waitText() : pension.text });
-  }
+  // 年資和月退最影響換不換（軍職差幾年滿 20 年），放第一條；這一句會進老師卡的「補充或修正你的想法」。
+  // 以前這裡另寫一份差幾年的句子（work-profile 的原句當時年份沒帶歲數），後來兩份一字不差，改年齡上限時只剩一份
+  if (pension) notes.unshift({ tone: pension.tone, text: pension.text });
 
   // 綜合推薦：全部工作依綜合分數排（不含現在的、已選的），每一個附上轉過去差多遠、為什麼推薦
   // 長輩不列（畫面上整張不出現；深入說明改講適合做的事），也就不用算 120 個工作

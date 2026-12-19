@@ -863,10 +863,11 @@ async function tour(browser, width, prefix, opts) {
   await page.waitForSelector('#job-plan .job-hit');
   files.push(await snap(page, `${prefix}career-picker`, width));
   // 軍職專長＋身分年資＋技能：大人看本事卡（月退提醒、民間對照、準備度）；
-  // 長輩不列本事卡（第三十五輪），月退那一句在老師總評「補充或修正…的想法」裡（收在摺疊裡，進到頁面就好），本事卡另外找大人量（abilityTour）
+  // 長輩不列本事卡（第三十五輪），月退那一句在老師總評「補充或修正…的想法」裡（收在摺疊裡，進到頁面就好），本事卡另外找大人量（abilityTour）。
+  // 長輩填軍職 13 年：早就過了現役的年齡上限（58 歲），那一句改講軍職是以前的工作、不提月退（第四十五輪），所以等「年齡上限」
   const elder = await isElder(opts.people[opts.people.length > 2 ? 2 : 0], opts.fixedTime);
   await fillMil(page);
-  if (elder) await page.waitForSelector('#job-master .reasons li:has-text("月退")', { state: 'attached' });
+  if (elder) await page.waitForSelector('#job-master .reasons li:has-text("年齡上限")', { state: 'attached' });
   else await page.waitForSelector('#job-ability .pension-note');
   files.push(await snap(page, `${prefix}career-mil`, width));
   // 測驗：作答中的一題

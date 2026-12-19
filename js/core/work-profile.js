@@ -491,22 +491,60 @@ export const SERVICE_OF = (job) => {
 /** 要不要問身分、年資：軍警消、公務員這幾類 */
 export const asksService = (job) => !!job && (job.group === 'military' || SERVICE_OF(job) !== '');
 
+// 軍職現役的年齡上限（《陸海空軍軍官士官服役條例》第五、六條，民國 111 年 1 月 19 日修正公布）：士官長、校官 58 歲，
+// 下士到上士、尉官 50 歲，將官 60～70 歲（表單的階級沒有將官）。最大年齡算到滿那個歲數的次月一日，
+// 所以滿 58 歲那年就退伍：年份相減 59 歲的那一年整年都不在現役（50 歲同理）
+const MIL_MAX_AGE = 58;
+const MIL_LOW_AGE = 50;
+const MIL_CAPS = '士官長、校官 58 歲，下士到上士、尉官 50 歲，將官另有規定';
+// 下士到上士、尉官 50 歲就屆齡：服滿 20 年那年過了 50 歲，要升到士官長、校官才撐得到（階級填了就只講那一種；
+// 士兵沒有列：志願士兵的年限另有條例，沒有查證）
+const LOW_CAP = {
+  nco: '下士到上士 50 歲就屆齡退伍，要升到士官長（58 歲）才撐得到那一年',
+  officer: '尉官 50 歲就屆齡退伍，要升到校官（58 歲）才撐得到那一年',
+  '': '下士到上士、尉官 50 歲就屆齡退伍，要升到士官長、校官（58 歲）才撐得到那一年',
+};
+
 /**
- * 年資和退休金：軍職服現役滿 20 年才能請領月退俸（2018 年修正的《陸海空軍軍官士官服役條例》）；
+ * 年資和退休金。軍職：服現役滿 20 年才能按月領退休俸，未滿 20 年退伍領一次退伍金（《陸海空軍軍官士官服役條例》第二十三條，
+ * 民國 111 年版；服現役 15 年以上、年滿 60 歲退伍也能按月領，但現役做得到 60 歲的只有將官，表單的階級沒有將官，不另外算）。
+ * 現役有年齡上限（MIL_MAX_AGE）：以前只看差幾年，68 歲填 15 年的長輩被寫成「2031（73 歲）服滿 20 年…現在離開只能依規定
+ * 領一次退伍金」，55 歲填 15 年的排「撐到 2031（60 歲）領月退」（2026-12-19 第四十五輪用虛構人物重現）。
  * 警職、文職的月退看年資和起支年齡，條件複雜，只提醒先請人事單位試算，不自己算。
- * @returns {{id:'ok'|'wait'|'early'|'civil', tone:string, text:string, toGo?:number, year?:number}|null}
+ * @param {{service?:string, years?:string|number, thisYear?:number|null, birthYear?:number|null, rank?:string, who?:string, old?:boolean}} o
+ *   rank：RANKS 的值（只用在「要升到士官長、校官」那一句）；who：看別人時換成名字；old：六十歲以上的頁面（滿 20 年那一句不講轉換）
+ * @returns {{id:'ok'|'past'|'cap'|'wait'|'early'|'civil', tone:string, text:string, toGo?:number, year?:number}|null}
+ *   past：今年已經過了現役的年齡上限，軍職是以前的工作；cap：照填的年資，服滿 20 年那年已經過了年齡上限
  */
-export function pensionOf({ service = '', years = '', thisYear = null, birthYear = null }) {
+export function pensionOf({ service = '', years = '', thisYear = null, birthYear = null, rank = '', who = '你', old = false }) {
   if (years === '' || years === null || years === undefined) return null;
   const y = Number(years);
   if (!Number.isFinite(y)) return null;
   if (service === 'mil') {
-    if (y >= 20) return { id: 'ok', tone: 'good', text: '服現役已滿 20 年，可以請領月退俸（金額依官階、年資計算）：轉換的財務壓力小很多。' };
+    if (y >= 20) {
+      // 六十歲以上還在現役的只有將官：退伍時可以選一次領退伍金，所以不說「可以請領」，也不講轉換（長輩的頁面不排轉換）
+      return { id: 'ok', tone: 'good', text: old ? '服現役滿 20 年，符合按月領退休俸的資格；有在領的話，想做的事不用先看收入。'
+        : '服現役已滿 20 年，可以請領月退俸（金額依官階、年資計算）：轉換的財務壓力小很多。' };
+    }
+    const now = thisYear !== null ? ageAt(thisYear, birthYear) : null;
+    // 今年已經過了年齡上限還填軍職：是以前的工作（未滿 20 年做到將官的沒有），差幾年、現在離開領什麼都用不上
+    if (now !== null && now > MIL_MAX_AGE) {
+      return { id: 'past', tone: 'info', text: `${who}今年 ${now} 歲，已經過了軍職現役的年齡上限（${MIL_CAPS}），軍職是以前的工作：目前的工作改選現在做的事，或選「退休」。` };
+    }
     const toGo = 20 - y;
     const year = thisYear !== null ? thisYear + toGo : null;
+    const at20 = year === null ? null : ageAt(year, birthYear);
+    const when = year === null ? null : at20 === null ? `${year} 年` : yearAge(year, birthYear);
+    // 照填的年資，服滿 20 年那年已經過了 58 歲：撐不到（滿 58 歲那年就退伍）。滿 58 歲那年服滿的，看月份，不下斷語。
+    // 不寫「領一次退伍金」：服現役未滿 3 年的沒有退伍金
+    if (at20 !== null && at20 > MIL_MAX_AGE) {
+      return { id: 'cap', tone: 'bad', toGo, year, text: `照填的年資，要到 ${when}才服滿 20 年，已經過了現役的年齡上限（${MIL_CAPS}）：撐不到 20 年，不能按月領退休俸。屆齡退伍的年份和能領什麼，先請人事單位試算。` };
+    }
     if (y >= 10) {
+      // 今年年份相減已經過了 50 歲還在現役的，已經是士官長、校官，不用再講
+      const low = at20 !== null && at20 > MIL_LOW_AGE && now !== null && now <= MIL_LOW_AGE ? `${LOW_CAP[rank] || LOW_CAP['']}；` : '';
       return { id: 'wait', tone: 'bad', toGo, year,
-        text: `${year ? `${ageAt(year, birthYear) === null ? `${year} 年` : yearAge(year, birthYear)}服滿 20 年（還要 ${toGo} 年）` : `再 ${toGo} 年服滿 20 年`}才能請領月退俸；現在離開只能依規定領一次退伍金，兩者差多少依官階、年資而定，先請人事單位試算再決定。` };
+        text: `${when ? `${when}服滿 20 年（還要 ${toGo} 年）` : `再 ${toGo} 年服滿 20 年`}才能請領月退俸；${low}現在離開只能依規定領一次退伍金，兩者差多少依官階、年資而定，先請人事單位試算再決定。` };
     }
     return { id: 'early', tone: 'info', toGo, year, text: '離月退的門檻（服現役滿 20 年）還遠：確定要轉的話，越早轉越容易；未滿 20 年離開不能領月退俸。' };
   }
