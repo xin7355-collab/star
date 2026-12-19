@@ -107,15 +107,28 @@ function grab(viewId) {
 }
 
 const settle = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+// 一直打開到沒有收著的摺疊為止：打開才做卡的摺疊（今日推算過程）做好以後，卡裡又有新的、收著的摺疊（「看完整解讀」「偏財指數的依據」）。
+// 以前只打開一次，第一個人的這幾段永遠抓不到（卡片的 innerText 不含收著的字，「壞掉的字」就沒檢查到），
+// 後面的人看卡做得快不快，時有時無（第四十三輪）。打開 OPEN_ROUNDS 輪以後還有收著的，就直接失敗並列出是哪幾個，不默默少稽核。
+// 本來就沒有收著的，也照樣整輪走完（等兩個畫面更新）才抓：名詞白話是下一個畫面更新才重算的（js/ui/glossary-ui.js），
+// 宅盤選完坐向馬上抓，抓到的名詞白話還是舊的，「五黃」就被算成沒解釋
+const OPEN_ROUNDS = 5;
+const stillClosed = () => [...document.querySelectorAll('details')].filter((d) => !d.open && !d.closest('[hidden]'))
+  .map((d) => ((d.querySelector(':scope > summary') || {}).textContent || d.id || '沒有標題').replace(/\s+/g, ' ').trim());
 async function openAll(page) {
-  await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { if (!d.closest('[hidden]')) d.open = true; }));
-  // 打開才做卡的摺疊（js/ui/fold.js 的 lazyFold，今日推算過程）：等卡做好才抓字，不然抓不到裡面的卡、還照樣 0 件。
-  // 做不出來（data-lazy="failed"）直接失敗，不默默少稽核 7 張卡
-  await page.waitForFunction(() => [...document.querySelectorAll('details[data-lazy]')]
-    .every((d) => !d.open || d.closest('[hidden]') || d.dataset.lazy === 'done' || d.dataset.lazy === 'failed'), null, { timeout: 20000 });
-  const failed = await page.evaluate(() => [...document.querySelectorAll('details[data-lazy="failed"]')].filter((d) => !d.closest('[hidden]')).map((d) => d.id));
-  if (failed.length) throw new Error(`文案稽核：${failed.join('、')} 打開後卡沒做出來，抓不到裡面的字`);
-  await settle(page);
+  for (let round = 1; ; round += 1) {
+    await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { if (!d.closest('[hidden]')) d.open = true; }));
+    // 打開才做卡的摺疊（js/ui/fold.js 的 lazyFold）：等卡做好才抓字，不然抓不到裡面的卡、還照樣 0 件。
+    // 做不出來（data-lazy="failed"）直接失敗，不默默少稽核 7 張卡
+    await page.waitForFunction(() => [...document.querySelectorAll('details[data-lazy]')]
+      .every((d) => !d.open || d.closest('[hidden]') || d.dataset.lazy === 'done' || d.dataset.lazy === 'failed'), null, { timeout: 20000 });
+    const failed = await page.evaluate(() => [...document.querySelectorAll('details[data-lazy="failed"]')].filter((d) => !d.closest('[hidden]')).map((d) => d.id));
+    if (failed.length) throw new Error(`文案稽核：${failed.join('、')} 打開後卡沒做出來，抓不到裡面的字`);
+    await settle(page);
+    const closed = await page.evaluate(stillClosed);
+    if (!closed.length) return;
+    if (round === OPEN_ROUNDS) throw new Error(`文案稽核：打開 ${OPEN_ROUNDS} 輪以後還有收著的摺疊（${closed.join('、')}），抓不到裡面的字`);
+  }
 }
 
 async function crawl() {
