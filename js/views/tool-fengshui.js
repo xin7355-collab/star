@@ -240,13 +240,28 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
   // 提示句是「東南的○○」，接「立春前」讀不順，只寫「財星」
   const starAt = (n) => fs.stars.find((x) => x.star === n);
   const yr = r.before ? '立春前' : '今年';
+  // 財星落在太歲、歲破時佈置重點叫人那裡不擺東西：不當財位指過去（太歲、歲破的目標已經指著那裡）。
+  // 喜用的方位照佈置重點挑的放（碰上五黃、二黑、太歲、歲破就換成同喜用沒碰上的、或次要喜用的方位）；
+  // 退到財星或書桌時沒有另外的方位可指。以前一律指喜用的第一個方位，2026 年喜用水的孩子會被指到歲破
+  const wealthTarget = (n, id) => (r.bad[starAt(n).dir]
+    ? null
+    : { id, label: `${yr}財星（${n === 9 ? '九紫' : '八白'}）`, name: `${r.before ? '' : '今年'}財星（${n === 9 ? '九紫' : '八白'}）`, legend: `${yr}財星`, mark: '財', dir: starAt(n).dir, kind: 'good' });
+  const firstDir = (list) => list.split('、').find((d) => d in DIR_DEG);
+  const ysTarget = !items ? null
+    : !r.spot.clash.length || r.spot.by === 'primary'
+      ? { id: 'ys', label: `喜用「${ys.primary}」的方位`, name: `喜用${ys.primary}方位`, legend: `喜用${ys.primary}的方位`, mark: ys.primary, dir: firstDir(r.spot.by === 'primary' ? r.spot.to : items.primary.direction), kind: 'good' }
+      : r.spot.by === 'secondary'
+        ? { id: 'ys', label: `次要喜用「${ys.secondary}」的方位`, name: `次要喜用${ys.secondary}方位`, legend: `次要喜用${ys.secondary}的方位`, mark: ys.secondary, dir: firstDir(r.spot.to), kind: 'good' }
+        : null;
   const compassTargets = [
-    { id: 'nine', label: `${yr}財星（九紫）`, name: r.before ? '財星（九紫）' : '今年財星（九紫）', legend: `${yr}財星`, mark: '財', dir: starAt(9).dir, kind: 'good' },
-    { id: 'eight', label: `${yr}財星（八白）`, name: r.before ? '財星（八白）' : '今年財星（八白）', legend: `${yr}財星`, mark: '財', dir: starAt(8).dir, kind: 'good' },
+    wealthTarget(9, 'nine'),
+    wealthTarget(8, 'eight'),
     r.personal ? { id: 'sheng', label: '你的生氣方（個人財位）', name: '生氣方', legend: '你的生氣方', mark: '生', dir: r.personal.stars.find((x) => x.key === '生氣').dir, kind: 'good' } : null,
-    items ? { id: 'ys', label: `喜用「${ys.primary}」的方位`, name: `喜用${ys.primary}方位`, legend: `喜用${ys.primary}的方位`, mark: ys.primary, dir: items.primary.direction.split('、').find((d) => d in DIR_DEG), kind: 'good' } : null,
+    ysTarget,
     { id: 'five', label: '要避開：五黃', name: '五黃煞（要避開）', legend: '五黃煞（避開）', mark: '煞', dir: starAt(5).dir, kind: 'bad' },
     { id: 'taisui', label: '要避開：太歲', name: '太歲（要避開）', legend: '太歲（避開）', mark: '太', dir: fs.taisui.dir, kind: 'bad' },
+    // 歲破和太歲一樣不擺東西（第五十六輪）：羅盤也指出來
+    { id: 'breaker', label: '要避開：歲破', name: '歲破（要避開）', legend: '歲破（避開）', mark: '破', dir: fs.taisui.breaker, kind: 'bad' },
   ].filter((t) => t && t.dir in DIR_DEG);
   const compassBtn = h('button', {
     type: 'button',
@@ -264,7 +279,7 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
       planBox,
       // 手機羅盤是動手找方位的工具，不是推算過程：留在外面（羅盤圖、八宅吉凶、飛星收進「看推算過程」後，以前要先打開才找得到）
       h('div', { class: 'actions' }, compassBtn),
-      h('p', { class: 'muted small', text: `站在家裡中心點打開，手機指南針會直接指出${r.before ? '現在（立春前）的財星' : '今年財星'}、你的生氣方和要避開的五黃、太歲在哪個方向。` }),
+      h('p', { class: 'muted small', text: `站在家裡中心點打開，手機指南針會直接指出${r.before ? '現在（立春前）的財星' : '今年財星'}、你的生氣方和要避開的五黃、太歲、歲破在哪個方向。` }),
       h('p', { class: 'hint', text: '家裡或座位的格局改不了（樑壓床、門對門、財位是窗戶…）也有解：往下看「格局改不了？這樣化解」，勾選家裡的狀況。' }),
       // 怎麼算出「對你有幫助的五行」是推算過程（日主強弱、扶抑、調候），收在小摺疊裡；結論的擺設照樣攤開
       ys ? h('details', { class: 'more' }, h('summary', { text: `「${ys.primary}」怎麼算出來的` }), h('p', { class: 'small', text: `${ys.reasons.join('')}${th ? ` ${th.brief}` : ''}` })) : h('p', { class: 'warn', text: '生日資料不完整，擺設建議只能給一般原則。' }),
@@ -299,7 +314,7 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
       r.personal ? h('h3', { text: '你的吉方與凶方（八宅）' }) : null,
       r.personal ? h('p', { class: 'muted small', text: '每個方位有一顆「遊年星」。吉方放同五行的東西加強；床、座位剛好在凶方又搬不動時，用「洩」的五行化解（比硬剋溫和，是八宅派常見作法）。' }) : null,
       r.personal
-        ? h('ul', { class: 'reasons' }, r.personal.stars.map((s) => h('li', { class: s.good ? 'tone-good' : 'tone-bad' }, h('b', { text: `${s.dir}・${s.key}（${s.star}${s.wx}）：` }), h('span', { text: `${s.use}。${s.tip}。${s.good ? `加強：${s.boost}。` : `改不了的話，化解：${s.cure}。`}` }))))
+        ? h('ul', { class: 'reasons' }, r.personal.stars.map((s) => h('li', { class: s.good ? 'tone-good' : 'tone-bad' }, h('b', { text: `${s.dir}・${s.key}（${s.star}${s.wx}）：` }), h('span', { text: `${s.use}。${(r.kuaNow[s.key] || {}).tip || s.tip}。${s.good ? ((r.kuaNow[s.key] || {}).boost ? `${r.kuaNow[s.key].boost}。` : `加強：${s.boost}。`) : `改不了的話，化解：${s.cure}。`}` }))))
         : h('p', { class: 'muted', text: '個人吉方（八宅命卦）要看性別，到「我的」補上就會出現。' }),
     )),
     asProcess(h(
