@@ -234,6 +234,26 @@ async function busyDone(page, label, ms) {
   }
 }
 
+/**
+ * 展開所有收合區塊，一直到沒有收著的為止。打開才做卡的摺疊（今日推算過程）做好以後，卡裡又有新的、收著的摺疊
+ * （老師卡的「看完整解讀」「好的地方怎麼用」、偏財的「偏財指數的依據」）。以前只打開一次，量得到是因為 openApp 等網路靜下來
+ * （networkidle）才回來，那時推算過程的卡剛好已經做好；開 App 改成不等網路（load）、推算過程的程式晚 0.3 秒下載完，
+ * 這三段裡的版面、對比、焦點就都沒量到，還照樣 CLEAN（2026-12-19 第四十四輪重現）。換分頁後才做卡的摺疊也一樣，所以不靠時機。
+ * 打開 OPEN_ROUNDS 輪以後還有收著的，直接紅燈並列出是哪幾個，不默默少量
+ */
+const OPEN_ROUNDS = 5;
+async function openAll(page, label, busyMs) {
+  for (let round = 1; ; round += 1) {
+    await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { if (!d.closest('[hidden]')) d.open = true; }));
+    await lazyDone(page, label);
+    await busyDone(page, label, busyMs);
+    const closed = await page.evaluate(() => [...document.querySelectorAll('details')].filter((d) => !d.open && !d.closest('[hidden]'))
+      .map((d) => ((d.querySelector(':scope > summary') || {}).textContent || d.id || '沒有標題').replace(/\s+/g, ' ').trim()));
+    if (!closed.length) return;
+    if (round === OPEN_ROUNDS) throw new Error(`design-qa：${label} 打開 ${OPEN_ROUNDS} 輪以後還有收著的摺疊（${closed.join('、')}），量不到裡面`);
+  }
+}
+
 /** 量現在有焦點的元素被誰蓋住（每次先裝量測程式：換頁、重新整理過也量得到） */
 async function obscuredDiag(page) {
   await installObscuredDiag(page);
@@ -280,6 +300,12 @@ async function selftest(browser) {
     + '.cover{position:fixed;left:0;top:0;width:320px;height:400px;background:#000}</style>'
     + '<section id="busy" aria-busy="true"><button>1</button><button>2</button></section><div class="cover"></div>'
     + '<div hidden><section id="off" aria-busy="true"><button>3</button></section></div>';
+  // 打開才做卡的摺疊（像 js/ui/fold.js 的 lazyFold）：打開 0.3 秒後才放進卡，卡裡有一個收著的摺疊，裡面有一顆按鈕
+  const LAZY_NESTED = '<details id="lazy" data-lazy="idle"><summary>推算過程</summary><div class="pf-body"></div></details>'
+    + '<template id="later"><details><summary>看完整解讀</summary><button>裡面</button></details></template>';
+  // 每打開一層，就再長出一層收著的（一直打不完）
+  const LAZY_FOREVER = '<details data-lazy="idle"><summary>第一層</summary></details>'
+    + '<template id="more"><details data-lazy="idle"><summary>下一層</summary></details></template>';
   const injectLocal = () => page.addScriptTag({ path: path.join(SKILL, 'assets', 'collect_snapshot.js') });
   const frames = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   // 和 js/ui/jump-nav.js 的 mountToTop 同一套規則：滑超過兩屏後，往上滑 24px 才出現、往下滑 24px 就收起來
@@ -468,10 +494,43 @@ async function selftest(browser) {
     await page.setContent(BUSY);
     const e12 = await measure(page, '自我測試-一直忙碌', injectLocal, { busyMs: 500 }).then(() => null, (err) => err.message);
     check(e12 && e12.includes('一直標著忙碌中') && e12.includes('的 busy 一直') && !e12.includes('off'), '一直沒做完：要報錯，說出是哪一塊（藏起來的不算）', e12);
+    // 12) 打開以後才長出來的摺疊（2026-12-19 第四十四輪：開 App 不等網路靜下來、今日推算過程的程式晚 0.3 秒下載完時，
+    //     做好的老師卡裡「看完整解讀」「偏財指數的依據」是收著的，只打開一次就漏量，還照樣 CLEAN）：
+    //     要一直打開到沒有收著的為止，裡面的按鈕要量到、Tab 走得到
+    await page.setContent(LAZY_NESTED);
+    await page.evaluate(() => {
+      const fold = document.getElementById('lazy');
+      fold.addEventListener('toggle', () => {
+        if (!fold.open || fold.dataset.lazy !== 'idle') return;
+        fold.dataset.lazy = 'loading';
+        setTimeout(() => { fold.querySelector('.pf-body').append(document.getElementById('later').content.cloneNode(true)); fold.dataset.lazy = 'done'; }, 300);
+      });
+    });
+    const s13 = await measure(page, '自我測試-打開才長出來', injectLocal);
+    const inner = s13.elements.find((e) => e.name === '裡面');
+    check(inner && inner.focus && inner.focus.how === 'keyboard', '打開才長出來的摺疊：要一直打開到沒有收著的為止，裡面的按鈕要量到、Tab 走得到',
+      s13.elements.filter((e) => e.interactive).map((e) => `${e.name}：${e.focus ? e.focus.how : '沒量焦點'}`));
+    // 13) 一直打不完（每打開一層就再長出一層收著的）：不默默少量，要報錯、說出還收著的是哪幾個
+    await page.setContent(LAZY_FOREVER);
+    await page.evaluate(() => {
+      const grow = (d) => d.addEventListener('toggle', () => {
+        if (!d.open || d.dataset.lazy !== 'idle') return;
+        d.dataset.lazy = 'loading';
+        setTimeout(() => {
+          const next = document.getElementById('more').content.firstElementChild.cloneNode(true);
+          d.append(next);
+          grow(next);
+          d.dataset.lazy = 'done';
+        }, 50);
+      });
+      grow(document.querySelector('details'));
+    });
+    const e14 = await measure(page, '自我測試-一直長', injectLocal).then(() => null, (err) => err.message);
+    check(e14 && e14.includes(`打開 ${OPEN_ROUNDS} 輪以後還有收著的摺疊`) && e14.includes('下一層'), '一直打不完：要報錯，說出還收著的是哪幾個', e14);
   } finally {
     await page.close();
   }
-  console.log('design-qa 自我測試通過（被蓋住的細節：一直蓋住、一時的、橫向捲動列；量測代號重複；往上滑才出現的按鈕；快照前又被捲走、一直被捲走；Tab 沒走到的記錄；剛按 Tab 還沒畫出來的一瞬間；內容還在補要等做完、一直沒做完要報錯）');
+  console.log('design-qa 自我測試通過（被蓋住的細節：一直蓋住、一時的、橫向捲動列；量測代號重複；往上滑才出現的按鈕；快照前又被捲走、一直被捲走；Tab 沒走到的記錄；剛按 Tab 還沒畫出來的一瞬間；內容還在補要等做完、一直沒做完要報錯；打開才長出來的摺疊要打開、一直打不完要報錯）');
 }
 
 /**
@@ -490,9 +549,7 @@ const idClashes = [];
  * 量測程式怎麼裝由呼叫端給：App 有內容安全政策，要從同網站載入；自我測試的畫面直接注入。
  */
 async function measure(page, label, inject, { settleMs = 5000, busyMs = 20000 } = {}) {
-  await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { if (!d.closest('[hidden]')) d.open = true; }));
-  await lazyDone(page, label);
-  await busyDone(page, label, busyMs);
+  await openAll(page, label, busyMs);
   await installScrollLog(page);
   // 從頂端開始量：「回到頂端」按鈕往上滑才出現、往下滑就收起，快照前亮不亮要看前面的步驟怎麼捲過
   // （填表、點按時 Playwright 會把元素捲進畫面；機器忙的時候取樣到的捲動不同，結果就不同）。
