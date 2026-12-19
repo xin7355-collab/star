@@ -57,6 +57,10 @@
   就算開了「減少動態效果」，WebKit 在下一次畫面更新之前也會先把剛加進來的元素放在動畫起點（配對三張卡曾量到 37px）。
 - 全畫面儀式、只有某個工具用的大塊樣式放獨立的 css 檔，用 `js/ui/lazy-style.js` 的 `loadStyle()` 載好才打開；
   載不到就不打開、直接給結果並說明原因。新檔記得加進 `sw.js` 的快取清單。
+- E2E 的日期：沒自己設時鐘的測試，頁面裡的「現在」固定從 2026-12-18 10:00（台北）開始、照樣會走（`tests/e2e/app.spec.js` 的 `pinDate`，
+  只換 `Date`）。斷言寫死年紀、年份、輸入範圍、那一年的好壞不用另外設時鐘；要測別的日子照舊在測試裡呼叫 `page.clock`，會蓋過去。
+  不要改成在 beforeEach 呼叫 `page.clock.install`：計時器、requestAnimationFrame、performance 會整套變成假的，
+  量捲動的期間列測試和「換版」數載入檔案的測試會壞。`browser.newContext()` 開的第二支手機要自己設時鐘。
 - E2E 驗一閃而過的效果（亮一圈、飛的數字）用 `recordAnimate(page)`：在呼叫 `element.animate()` 的當下記下影格和時間，
   不怕機器慢、測試查到時已經播完。讀螢幕軟體念了什麼用 `recordSpoken(page)`＋`said(page)`（播報區念完會清空，不要直接讀畫面上的字）。
   不要靠「每一格查一次 `getAnimations()`」確認動畫出現過。沒有 GPU 的 WebKit（CI 跑的就是）開著動畫時一格常要 0.08～0.2 秒，

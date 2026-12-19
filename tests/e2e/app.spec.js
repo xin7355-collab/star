@@ -81,9 +81,35 @@ async function settled(page, view) {
 /** 等瀏覽器畫三個畫面：捲動事件和 requestAnimationFrame 裡的處理都跑完了（驗「沒出現」之前要先確定處理過，不然一定會過） */
 const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
 
+// 沒自己設時鐘的測試，頁面裡的「現在」一律從 2026-12-18 10:00（台北）開始、照樣會走。斷言寫死的年紀、年份、輸入範圍和那一年的好壞
+// （推測時辰「年份請填西元 1983～2026 之間」、小清「（31 歲）」、綜合解讀今年那一點寫「整體」）才不會跟著真的日期過期：
+// 第四十二輪把機器的時鐘挪到 2027 年 1 月、立春後、年中、年底和 2031 年各跑一次整套，沒有這段分別壞 1、2、2、2、3 條。
+// 只換 Date，計時器、requestAnimationFrame、performance 都用真的：Playwright 的 page.clock 會整套換成假的，
+// 量捲動的期間列測試和「換版」數載入檔案的測試（假的 performance 查不到載入紀錄）會因此壞掉。
+// 要測別的日子，照舊在測試裡呼叫 page.clock：它接手後這裡自動退回真的時間。它拿這裡當原本的 Date，載入頁面時拿來量
+// 真的過了多久；不退回的話，預設時間比真的時間晚時，測試自己設的時鐘會整個跳掉（實測 2027-03-01 跳到 2030-03-13）。
+const DEFAULT_NOW = Date.parse('2026-12-18T10:00:00+08:00');
+async function pinDate(page) {
+  // 掛在 context 上：context 的初始化腳本比 page 的先跑，page.clock 也掛在 context，這段要排在它前面
+  await page.context().addInitScript((offset) => {
+    const NativeDate = Date;
+    const shift = () => (globalThis.Date === PinnedDate ? offset : 0);
+    function PinnedDate(...args) {
+      if (!new.target) return new NativeDate(NativeDate.now() + shift()).toString();
+      return Reflect.construct(NativeDate, args.length ? args : [NativeDate.now() + shift()], new.target);
+    }
+    PinnedDate.prototype = NativeDate.prototype;
+    Object.setPrototypeOf(PinnedDate, NativeDate);
+    // now 不能是可列舉的屬性：page.clock 做假 Date 時會把原本 Date 可列舉的屬性抄過去，蓋掉它自己的 now
+    Object.defineProperty(PinnedDate, 'now', { value: () => NativeDate.now() + shift(), writable: true, configurable: true });
+    globalThis.Date = PinnedDate;
+  }, DEFAULT_NOW - Date.now());
+}
+
 let errors;
 let failedRequests;
 test.beforeEach(async ({ page }) => {
+  await pinDate(page);
   errors = [];
   failedRequests = [];
   // 內容安全政策（CSP）擋下任何東西都印成錯誤，下面的 afterEach 會抓到：哪個功能需要的來源沒列進 index.html，這裡就紅燈
@@ -111,6 +137,22 @@ async function startServer(root) {
   });
   return { url, stop: () => new Promise((r) => { proc.once('exit', r); proc.kill(); }) };
 }
+
+test('測試的時鐘：沒自己設時鐘的測試，頁面裡的日期從 2026-12-18 10:00（台北）開始、照樣會走，計時器和載入紀錄是真的；測試自己設的時鐘蓋得過去，換頁後也一樣', async ({ page }) => {
+  await page.goto('/');
+  // 只比到小時（時間照樣會走）；台北 10 點＝UTC 2 點。拿掉 pinDate，這裡就變成真的日期
+  expect(await page.evaluate(() => [new Date().toISOString().slice(0, 13), new Date(Date.now()).toISOString().slice(0, 13)])).toEqual(['2026-12-18T02', '2026-12-18T02']);
+  // 計時器照樣會走，載入紀錄查得到（換成 page.clock 的假 performance 會是 0 筆）
+  const waited = await page.evaluate(() => new Promise((r) => { const t0 = Date.now(); setTimeout(() => r(Date.now() - t0), 50); }));
+  expect(waited).toBeGreaterThanOrEqual(40);
+  expect(await page.evaluate(() => performance.getEntriesByType('resource').length)).toBeGreaterThan(0);
+  // 測試自己設的時鐘蓋得過去：new Date() 和 Date.now() 都照它（now 做成可列舉的話，Date.now() 會被抄成真的時間）
+  await page.clock.setFixedTime(new Date('2027-03-01T09:00:00+08:00'));
+  const fixed = ['2027-03-01T01:00:00.000Z', Date.parse('2027-03-01T01:00:00Z')];
+  expect(await page.evaluate(() => [new Date().toISOString(), Date.now()])).toEqual(fixed);
+  await page.reload();
+  expect(await page.evaluate(() => [new Date().toISOString(), Date.now()])).toEqual(fixed);
+});
 
 test('第一次使用：輸入生日 → 星盤、農曆生日、今日運勢、時運與農民曆', async ({ page }) => {
   await page.goto('/');
