@@ -7,7 +7,8 @@
 // 時機那一點照時間軸那一年的衝、穩、守講（衝：好時機、衝的年份；穩：照計畫…；守：宜守，…先求穩），只有衝的年份標好。離線可跑。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { careerPlan, careerMaster, lateInYear, GO_TAGS } from '../js/core/jobs.js';
+import { careerPlan, careerMaster, GO_TAGS } from '../js/core/jobs.js';
+import { lateInYear } from '../js/core/age.js';
 import { careerTimeline } from '../js/core/career.js';
 import { lintMaster } from './helpers/copy-lint.js';
 

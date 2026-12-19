@@ -20,7 +20,7 @@ import { SIGNS } from './zodiac.js';
 import { MONEY_TYPE, CHANNELS, KEEP_TIPS, ELEMENT_CARE, TOPIC_LIST, HELPER_LIFE, YOUNG_TOPIC, OLD_TOPIC } from './topics-texts.js';
 import { yearWarnings, toneSumOf } from './warnings.js';
 import { warningsFor } from './warning-focus.js';
-import { yearAge, ADULT, lifeAt } from './age.js';
+import { yearAge, ADULT, lifeAt, lateInYear } from './age.js';
 
 const GAN = '甲乙丙丁戊己庚辛壬癸';
 const ZHI_STR = '子丑寅卯辰巳午未申酉戌亥';
@@ -50,9 +50,13 @@ export function topicContext({ bazi = null, ziwei = null, natal = null, reading 
     const wx = wxOf(role);
     return wx === ys.primary || wx === ys.secondary ? '喜' : ys.avoid.includes(wx) ? '忌' : '平';
   };
-  // 八字流年以立春換年：1 月到立春前從上一個立春年開始
+  // 八字流年以立春換年：1 月到立春前從上一個立春年開始。
+  // 今年的流年剩不到三個月（lateInYear，約立冬以後）：10 年從明年起排（第三十七輪）。財運、置產、考試、貴人的年份是叫人
+  // 「那一年去做」的，排在只剩幾週的流年來不及（12 月看還寫「想考的證照今年就報」「看房、簽約排在這幾年：2026…」）；
+  // 工作頁的時機同一條線（jobs.js，第三十六輪）。人生時間軸照舊列今年（那一年還沒過完，剩下幾週的提醒照看）
   const y0 = liChunYear(today);
-  const years = Array.from({ length: 10 }, (_, i) => y0 + i);
+  const late = lateInYear(today, { year: y0 });
+  const years = Array.from({ length: 10 }, (_, i) => y0 + (late ? 1 : 0) + i);
   const lns = ok ? liunian(bazi, years) : [];
   // 年紀三段（未滿 18 歲、上班年紀、六十歲以上）：每個專題的講法跟著換（age.js 的 lifeAt）
   const life = lifeAt(ok ? bazi.birthYear : null, y0);
@@ -73,6 +77,8 @@ export function topicContext({ bazi = null, ziwei = null, natal = null, reading 
   const agreeBy = (tag) => ((agree.find((t) => t.tag === tag) || {}).systems || []).join('、');
   return {
     bazi: ok ? bazi : null, ziwei, natal, reading, quiz, gender, today, ys, dmWx, groups, tone, years, lns, zyear, palace, consensus, agreeBy, lifePath, mayaAnalog, life,
+    // thisYear：今年（立春年），年紀和叮嚀的「今年」看它；late 時 years 從明年起，years[0] 就不是今年
+    thisYear: y0, late,
     ss: ok ? shensha(bazi) : [],
     hasShen: (name) => ok && shensha(bazi).some((x) => x.name === name),
   };
@@ -87,7 +93,17 @@ export const grownYears = (birthYear) => Array.from({ length: 10 }, (_, i) => bi
 function grownCtx(C) {
   if (C.life !== 'young' || !C.bazi) return C;
   const years = grownYears(C.bazi.birthYear);
-  return { ...C, years, lns: liunian(C.bazi, years), grown: { from: years[0], age: C.years[0] - C.bazi.birthYear } };
+  return { ...C, years, lns: liunian(C.bazi, years), grown: { from: years[0], age: C.thisYear - C.bazi.birthYear } };
+}
+/**
+ * 健康的年份是「那一年身體要多照顧」的提醒，不是叫人那一年去做的事：今年的流年快過完（C.late）也照列今年，
+ * 和人生時間軸同一段。兩邊是同一套身體提醒（2026-12-12 修過健康專題說沒事、時間軸卻列「身體健康」），
+ * 跟著其他專題從明年排，12 月看時間軸今年有「身體健康」、健康專題卻沒講，又打架一次
+ */
+function nowCtx(C) {
+  if (!C.late || !C.bazi) return C;
+  const years = C.years.map((y) => y - 1);
+  return { ...C, years, lns: liunian(C.bazi, years) };
 }
 /** 孩子版的斷語上面那一行（年份為什麼從 18 歲起）；不是孩子回空字串 */
 const leadOf = (C, id) => (C.grown ? say(YOUNG_TOPIC.lead, id, who(C.name), C.grown.age, ya(C, C.grown.from)) : '');
@@ -234,11 +250,14 @@ const firstOf = (list) => [...list].sort((a, b) => a.year - b.year)[0] || null;
 const yin = (C, y) => yearAge(y.year, birthYearOf(C), ' 年');
 // 六十歲以上（age.js 的 lifeAt 是 old）：感情、財運、置產、考試、健康換長輩的講法（OLD_TOPIC），判斷照算
 const isOld = (C) => C.life === 'old';
-/** 老師叮嚀的年份分支：最早的好年份是今年、在以後、沒有，各給一句 */
+/**
+ * 老師叮嚀的年份分支：最早的好年份是今年、在以後、沒有，各給一句。
+ * 「今年」看 C.thisYear：今年的流年快過完時年份從明年起排（C.late），明年的好年份講成「今年就報」就錯了一年
+ */
 export function whenClosing(C, list, { now, later, none }) {
   const f = firstOf(list);
   if (!f) return none;
-  return f.year === C.years[0] ? now : later(yin(C, f));
+  return f.year === C.thisYear ? now : later(yin(C, f));
 }
 /**
  * 年份的重點：好的年份（列進三行結論）、要守的年份（沒有好年份時才列進結論）、都沒有時的一點。
@@ -279,7 +298,7 @@ function moneyTopic(C) {
   // 六十歲以上：判斷照算，不講加薪、換工作、本業、接案、創業，講固定收入（薪水、退休金）、守住存款（OLD_TOPIC.money，第三十輪）
   const O = isOld(C) ? OLD_TOPIC.money : null;
   const nw = natalWealth(C.bazi);
-  // 財庫被沖動的年份和下面的年份同一段（孩子從 18 歲起；大人是今年起，和 liChunYear(today) 一樣）
+  // 財庫被沖動的年份和下面的年份同一段（孩子從 18 歲起；大人從今年起，今年的流年快過完時從明年起）
   const bws = baziWealthStore(C.bazi, C.years[0]);
   const zws = ziweiWealthStore(C.ziwei);
   const zw = C.ziwei ? ziweiMoneyType(C) : null;
@@ -874,7 +893,7 @@ const STUDY_CLAIM = {
 function studyTopic(C) {
   const W = who(C.name);
   if (!C.bazi) return null;
-  // 孩子：年份照舊從今年起（考試是現在的事），只把證照、升等、合約換成升學、檢定、比賽
+  // 孩子：年份和大人同一段（考試是現在的事），只把證照、升等、合約換成升學、檢定、比賽
   const Y = C.life === 'young' ? YOUNG_TOPIC.study : null;
   // 六十歲以上：文昌、哪幾年照算，講學新東西、上課（社區大學、長青學苑），不講證照、升等、申請學校、補習、大考（OLD_TOPIC.study）
   const O = isOld(C) ? OLD_TOPIC.study : null;
@@ -972,7 +991,7 @@ function studyTopic(C) {
 function healthTopic(C) {
   const W = who(C.name);
   if (!C.bazi) return null;
-  // 孩子：年份照舊從今年起，保養習慣和身體要多照顧的做法換成孩子的（不講喝酒、保險、過勞）
+  // 孩子：年份和大人同一段（今年起），保養習慣和身體要多照顧的做法換成孩子的（不講喝酒、保險、過勞）
   const Y = C.life === 'young' ? YOUNG_TOPIC.health : null;
   // 六十歲以上：保養哪一行、哪幾年照算，不講保險先安排、過勞、「忙的時候」（OLD_TOPIC.health、ELEMENT_CARE 的 old）
   const O = isOld(C) ? OLD_TOPIC.health : null;
@@ -1058,8 +1077,10 @@ const BUILDERS = { money: moneyTopic, love: loveTopic, helpers: helpersTopic, ho
  */
 export function buildTopic(id, C, { name = '你' } = {}) {
   const fn = BUILDERS[id];
-  // 財運、感情、置產看孩子時是長大以後的事：年份從 18 歲起（grownCtx）；貴人、考試、健康是現在的事，年份照舊
-  return fn ? fn({ ...(GROWN.has(id) ? grownCtx(C) : C), name }) : null;
+  // 財運、感情、置產看孩子時是長大以後的事：年份從 18 歲起（grownCtx）；貴人、考試、健康是現在的事，年份照舊。
+  // 健康的年份是提醒：今年的流年快過完也從今年起（nowCtx）
+  const ctx = GROWN.has(id) ? grownCtx(C) : id === 'health' ? nowCtx(C) : C;
+  return fn ? fn({ ...ctx, name }) : null;
 }
 const GROWN = new Set(['money', 'love', 'home']);
 

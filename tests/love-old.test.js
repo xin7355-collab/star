@@ -161,8 +161,10 @@ test('綜合解讀八字那一行：長輩的配偶星多寡不寫「來得比�
 
 test('年份與叮嚀：好年份、下一個好年份、叮嚀三種都照長輩講；年份照算', () => {
   const O = OLD_TOPIC.love;
+  // 年中看：12 月今年的流年快過完，年份從明年排，「今年就是好年份」不會出現（第三十七輪，12 月看在 topics-late.test.js）
+  const MID = { y: 2026, m: 6, d: 15 };
   // 1936/1/9 01:00 女：今年就是感情運旺的年份 → 叮嚀「現在」
-  const nowC = chartOf(inputOf(1936, 1, 9, 1), '女').C;
+  const nowC = chartOf(inputOf(1936, 1, 9, 1), '女', MID).C;
   const now = loveOf(nowC);
   const good = now.points.find((p) => p.claim.startsWith('感情運旺：'));
   assert.equal(good.so, O.good);
@@ -172,11 +174,11 @@ test('年份與叮嚀：好年份、下一個好年份、叮嚀三種都照長�
   assert.equal(nowAdult.closing, '別等人來找：單身的多出去走走，有伴的把下一步談定。');
   assert.deepEqual(now.years, nowAdult.years);
   // 1936/1/9 01:00 男：最早的好年份在以後 → 叮嚀「以後」
-  const laterC = chartOf(inputOf(1936, 1, 9, 1), '男').C;
+  const laterC = chartOf(inputOf(1936, 1, 9, 1), '男', MID).C;
   assert.equal(loveOf(laterC).closing, '日子照自己的步調過：先把身體顧好，生活圈多走動。');
   assert.equal(loveOf({ ...laterC, life: 'work' }).closing, '感情不用急：先把自己照顧好，生活圈多走動。');
   // 沒填性別（1950/1/1 10:00，不排紫微）：10 年內沒有好年份 → 下一個感情運旺的年份
-  const nextC = chartOf(inputOf(1950, 1, 1, 10), '').C;
+  const nextC = chartOf(inputOf(1950, 1, 1, 10), '', MID).C;
   const next = loveOf(nextC).points.find((p) => p.claim.startsWith('下一個感情運旺的年份'));
   assert.deepEqual([next.claim, next.so], ['下一個感情運旺的年份：2037（87 歲）', O.next]);
   assert.equal(loveOf({ ...nextC, life: 'work' }).points.find((p) => p.claim.startsWith('下一個')).so, '這之前照自己的步調經營；到那一年主動一點，想認識人、談婚嫁就排在那時。');

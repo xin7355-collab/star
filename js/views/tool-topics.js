@@ -30,7 +30,8 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
     lifePath: prof.lifePathNumber, mayaAnalog: analog ? `「${analog.title}」（擅長${MT.SEAL_SELF[analog.seal.n].skill}）` : null,
   });
   // 感情年份在各時辰的比例：只排八字（沒有時辰就沒有紫微），和專題同一套規則（topics.js 的 loveYears）。
-  // 看孩子時專題的感情年份從 18 歲起（topics.js 的 grownYears），比例也算同一組年份，不然對不起來
+  // 比例要算專題同一組年份，不然對不起來：孩子從 18 歲起（topics.js 的 grownYears）；大人是 C.years，
+  // 今年的流年快過完時從明年起（第三十七輪；以前大人不傳、自己從今年起算，12 月看最後一年的比例對不到）
   let love = null;
   let loveFailed = false;
   if (BV && prof.bazi && prof.bazi.ok) {
@@ -38,7 +39,7 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
       const raw = { ...input, time: null };
       delete raw.timeGuess;
       const vs = BV.birthVariants(raw, { gender: p.gender || null, sect: opts.sect, today: opts.today, window: p.hourWindow || '' });
-      const years = C.life === 'young' ? T.grownYears(prof.bazi.birthYear) : null;
+      const years = C.life === 'young' ? T.grownYears(prof.bazi.birthYear) : C.years;
       love = { ...BV.loveShares(vs, { gender: p.gender || '', today: opts.today, years }), window: vs.window };
     } catch (e) {
       loveFailed = true;
@@ -52,8 +53,13 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
     T.TOPIC_LIST.map((t) => h('option', { value: t.id, text: t.label })));
   sel.value = topic;
 
-  // 看孩子的財運、感情、置產：年份從 18 歲起（m.grown），標題照實寫從哪一年起
-  const yearsBlock = ({ years: yp, grown }) => h('details', { class: 'more', id: `topic-years-${topic}` }, h('summary', { text: grown ? `${ya(grown.from)}起 10 年逐年看` : '未來 10 年逐年看' }),
+  // 看孩子的財運、感情、置產：年份從 18 歲起（m.grown）；今年的流年快過完時從明年起（第三十七輪，健康照舊從今年起）。
+  // 不是從今年起的，標題照實寫從哪一年起（1 月到立春前從明年排，那一年在月曆上是今年，寫「明年起」會錯）
+  const yearsTitle = (yp, grown) => {
+    const from = grown ? grown.from : yp.all[0].year;
+    return from === C.thisYear ? '未來 10 年逐年看' : `${ya(from)}起 10 年逐年看`;
+  };
+  const yearsBlock = ({ years: yp, grown }) => h('details', { class: 'more', id: `topic-years-${topic}` }, h('summary', { text: yearsTitle(yp, grown) }),
     h('ul', { class: 'reasons' }, yp.all.map((y) => {
       const lv = y.score >= yp.goodAt ? ['旺', 'tone-good', 'good'] : y.score <= yp.careAt ? ['要守', 'tone-bad', 'care'] : ['平', 'tone-info', ''];
       const x = topic === 'love' && love && lv[2] ? shareX(y.year, lv[2]) : null;

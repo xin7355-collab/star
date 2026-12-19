@@ -21,7 +21,7 @@ import { interestFit, personalityFit, eiOf, hollandCode, RIASEC } from './quiz.j
 import {
   norm, readinessOf, aiEaseOf, MIL_CIVIL, pensionOf, SERVICE_OF, asksService, RANKS,
 } from './work-profile.js';
-import { ageAt, yearAge, lifeAt, ADULT, OLD_AGE } from './age.js';
+import { ageAt, yearAge, lifeAt, ADULT, OLD_AGE, lateInYear } from './age.js';
 
 export { SOC_TREE, SOC_EDITION, WAGE_SOURCE, STALL_SOURCE };
 
@@ -801,19 +801,6 @@ export function changeTiming(years = []) {
     .sort((a, b) => Number(b.signals.length > 0) - Number(a.signals.length > 0) || LEVEL_RANK[b.level] - LEVEL_RANK[a.level] || a.year - b.year)[0] || null;
   const avoid = scored.filter((y) => LEVEL_RANK[y.level] === 0).map((y) => y.year);
   return { best, soon, avoid };
-}
-
-/**
- * 今年的流年剩不到三個月（離下一個立春 90 天內，約立冬以後）：轉換、衝刺、開始新的事改從明年排。
- * 換工作從投履歷到離職交接至少要兩三個月，排在快過完的流年等於來不及做。
- * 2026-12-18 第三十六輪：12 月看還寫「2026（36 歲）是轉換的好時機」，那一年的流年到立春只剩七週。
- * 立春取 2 月 4 日（實際在 3～5 日，差一天不影響 90 天的判斷）；y0 是人生時間軸的第一年（立春年），孩子從 18 歲排起不會碰到
- */
-const LATE_DAYS = 90;
-export function lateInYear(today, y0) {
-  if (!today || !y0) return false;
-  const left = (Date.UTC(y0.year + 1, 1, 4) - Date.UTC(today.y, today.m - 1, today.d)) / 86400000;
-  return left >= 0 && left <= LATE_DAYS;
 }
 
 /**

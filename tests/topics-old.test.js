@@ -18,6 +18,8 @@ import { voiceProblems, jargonIn } from '../scripts/copy-rules.mjs';
 import { lintMaster } from './helpers/copy-lint.js';
 
 const TODAY = { y: 2026, m: 12, d: 18 };
+// 年中：叮嚀「今年…」、十年都沒有好年份這些分支看的是今年起的十年；12 月從明年排（第三十七輪，12 月看在 topics-late.test.js）
+const MID = { y: 2026, m: 6, d: 15 };
 const table = yearMutagenTable();
 const IDS = ['money', 'home', 'study', 'health'];
 // 長輩看不寫的話（上班、升學、買第一間房的講法）。「薪水」不擋：固定收入的例子是「薪水、退休金」
@@ -110,7 +112,7 @@ test('虛構的姑婆（1948/3/12 10:00 女，78 歲）：財運逐句照長輩�
 });
 
 test('虛構的姑婆：置產、考試與進修、健康逐句照長輩講；判斷一樣', () => {
-  const C = ctxOf(inputOf(1948, 3, 12, 10), '女');
+  const C = ctxOf(inputOf(1948, 3, 12, 10), '女', MID);
   const { home: H, study: St, health: He } = OLD_TOPIC;
   const h = of('home', C);
   sameJudgement(h, adultOf('home', C), 'home');
@@ -156,7 +158,7 @@ test('虛構的姑婆：置產、考試與進修、健康逐句照長輩講；�
 });
 
 test('其他分支：正財、錢多事也多、有財庫、沒有文昌、老師帶、愛思考、壓力反映在身體（1951/5/5 08:00 女，75 歲）', () => {
-  const C = ctxOf(inputOf(1951, 5, 5, 8), '女');
+  const C = ctxOf(inputOf(1951, 5, 5, 8), '女', MID);
   assert.equal(C.life, 'old');
   const { money: O, home: H, study: St, health: He } = OLD_TOPIC;
   const m = of('money', C, '阿嬤');
@@ -230,7 +232,7 @@ test('少見的分支：先顧好身體才接得住財（同一份資料改條�
   assert.equal(s.closing, St.closing.none);
   assert.equal(adultOf('study', flatC).closing, '考試靠準備不靠運氣：照計畫讀，想考就報。');
   // 置產年看財庫有沒有被沖動，改流年資料拿不掉：用真的十年都沒有置產年的虛構長輩（1958/9/13 16:00 女，68 歲）
-  const C3 = ctxOf(inputOf(1958, 9, 13, 16), '女');
+  const C3 = ctxOf(inputOf(1958, 9, 13, 16), '女', MID);
   assert.equal(C3.life, 'old');
   const h = of('home', C3);
   sameJudgement(h, adultOf('home', C3), 'home3');

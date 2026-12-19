@@ -2933,7 +2933,9 @@ test('第二十三輪（2026/12/18）：長輩的感情照長輩講——阿公�
   await expect(pts.filter({ hasText: '緣分自然，感情能順順發展' })).toContainText('感情容易帶來壓力，相處多互相體諒；配偶宮（日支戌，代表婚姻生活的位置）是忌神，相處要多磨合，多體諒對方的個性。');
   await expect(pts.filter({ hasText: '感情要多經營、多溝通' })).toContainText('主星是天機、太陰：感情裡愛分析，變化多，兩個人要常聊天、多溝通。');
   await expect(pts.filter({ hasText: '感情運旺：' })).toContainText('和另一半出遊、一起完成想做的事，排在這幾年；一個人的，多參加聚會、認識新朋友。');
-  await expect(m.locator('.master-close')).toContainText('別等人來找：有伴的多一起出門走走，一個人的多和老朋友聚聚。');
+  // 叮嚀是長輩「以後」那一句：12/18 看，2026 的流年剩不到三個月，感情年份從 2027 起（第三十七輪）。
+  // 今年就是好年份時的「別等人來找：有伴的多一起出門走走…」在單元測試 love-old 用年中測
+  await expect(m.locator('.master-close')).toContainText('日子照自己的步調過：先把身體顧好，生活圈多走動。');
   await expect(m).not.toContainText(BAD);
 
   // 自己（36 歲）：大人照舊（人生專題的好年份、紫微夫妻宮太陽）
@@ -3402,8 +3404,10 @@ test('第三十輪（2026/12/18）：人生專題看六十歲以上照長輩講�
   // 置產與居家：有沒有財庫的講法、宜整修搬家的年份、和家人商量、叮嚀
   await pick.selectOption('home');
   await expect(verdict).toContainText('姑婆命無財庫，房子、存款要靠規矩守。');
-  await expect(sum.filter({ hasText: '宜整修、搬家：2026（78 歲）、2027（79 歲）最好' })).toContainText('整修、換屋、房子的安排，排在這幾年。');
-  await expect(close).toContainText('要整修、換屋的，資金先備好、家人先商量好就動手。');
+  // 12/18 看，2026 的流年剩不到三個月，年份從 2027 起（第三十七輪）：叮嚀是「以後」那一句，長輩版不寫頭期款。
+  // 今年就是好年份時的「要整修、換屋的，資金先備好…就動手」在單元測試 topics-old 用年中測
+  await expect(sum.filter({ hasText: '宜整修、搬家：2027（79 歲）最好、2035（87 歲）' })).toContainText('整修、換屋、房子的安排，排在這幾年。');
+  await expect(close).toContainText('資金先備好：時機到了再出手，不用急。');
   await openFull();
   await expect(pts.filter({ hasText: '和房子、家人有緣' })).toContainText('房子的事多和家人商量，家人是姑婆的助力。');
   await noBad();
@@ -3430,7 +3434,7 @@ test('第三十輪（2026/12/18）：人生專題看六十歲以上照長輩講�
   await expect(sum.filter({ hasText: '身體要多照顧：2026（36 歲）、2032（42 歲）' })).toContainText('保險先安排好，作息正常、不過勞。');
   await pick.selectOption('money');
   await expect(verdict).toContainText('是正財命，錢靠本業穩穩累積；財來接得住。');
-  await expect(sum.filter({ hasText: '財運旺：2026（36 歲）最旺' })).toContainText('加薪、換工作、投資自己、置產排在這幾年。');
+  await expect(sum.filter({ hasText: '財運旺：2027（37 歲）、2034（44 歲）、2036（46 歲）' })).toContainText('加薪、換工作、投資自己、置產排在這幾年。');
   await expect(combos).toContainText('適合的工作和真實薪資');
   await pick.selectOption('home');
   await expect(verdict).toContainText('命無財庫，買房就是最好的強迫儲蓄。');
@@ -4142,6 +4146,101 @@ test.describe('今日推算過程打開才下載（第十四輪）', () => {
     await expect(body.locator('#retry-ok')).toHaveText('重畫成功');
     await expect(body.locator('p.warn')).toHaveCount(0);
   });
+});
+
+test('第三十七輪（2026/12/18）：人生專題的年份——今年的流年剩不到三個月不排今年：財運、置產、考試從明年起，叮嚀不講「今年就…」，逐年看寫從哪一年起；健康照列今年（和人生時間軸同一套）；沒填出生時間的感情比例算同一組年份；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的人：自己（王小明，36 歲）、小寶（2020/5/5 10:00 男，6 歲）、小舅（1971/5/17 男，55 歲，沒填出生時間）。
+  // 改以前 12/18 看：王小明財運「財運旺：2026（36 歲）最旺」、叮嚀「今年拼一下就有：賺到的先存起來。」，置產「宜買房、搬家：2026（36 歲）」
+  // 「頭期款和緩衝金先備好：看到對的就出手。」，2026 的流年到立春（2027/2/4）只剩七週；小寶考試「考運旺：2026（6 歲）…」
+  // 「想參加的檢定、比賽今年就報名：拼一下就有。」。專題的年份從 2027 起以後，感情的比例也要算同一組年份：
+  // 照舊自己從 2026 起算，小舅專題列的 2036（65 歲）對不到比例，會寫成「不到一成」（其實每個時辰都是）
+  const KID = { id: 'p-3737373737373701', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
+  const UNCLE = { id: 'p-3737373737373702', name: '小舅', gender: '男', createdAt: at, raw: raw(1971, 5, 17) };
+  await seed(page, [ME, KID, UNCLE]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const pick = dv.getByRole('combobox', { name: '選擇專題' });
+  const m = page.locator('#topic-master');
+  const sum = m.locator('ol.master-sum > li');
+  const close = m.locator('.master-close');
+  // 老師看得到的話（斷語、三行結論、叮嚀）不寫今年（2026）的流年
+  const noThisYear = async () => {
+    for (const part of [m.locator('.master-verdict'), m.locator('ol.master-sum'), close]) await expect(part).not.toContainText('2026（');
+    await expect(close).not.toContainText('今年');
+  };
+  // 打開「看完整解讀」裡的逐年看（已經開著就不再按，再按會收起來）
+  const openYears = async (id) => {
+    const full = m.locator('details.master-full');
+    if (!(await full.evaluate((d) => d.open))) await full.locator(':scope > summary').click();
+    const box = m.locator(`#topic-years-${id}`);
+    if (!(await box.evaluate((d) => d.open))) await box.locator(':scope > summary').click();
+    await expect(box).toHaveAttribute('open', '');
+    return box;
+  };
+
+  await tab(page, 'destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('topics');
+
+  // 自己的財運：年份從 2027 起，叮嚀講現在先準備
+  await pick.selectOption('money');
+  await expect(sum.filter({ hasText: '財運旺：' })).toContainText('財運旺：2027（37 歲）、2034（44 歲）、2036（46 歲）');
+  await expect(sum.filter({ hasText: '財運旺：' })).toContainText('加薪、換工作、投資自己、置產排在這幾年。');
+  await expect(close).toContainText('現在把本事練好、存款存好：財運到了才接得住，不用急。');
+  await noThisYear();
+  const moneyYears = await openYears('money');
+  await expect(moneyYears.locator(':scope > summary')).toHaveText('2027（37 歲）起 10 年逐年看');
+  await expect(moneyYears.locator('li')).toHaveCount(10);
+  await expect(moneyYears.locator('li').first()).toContainText(/^2027（37 歲）/);
+  await expect(moneyYears.locator('li').last()).toContainText(/^2036（46 歲）/);
+
+  // 置產：宜買房的年份從 2027 起挑，叮嚀講頭期款先存
+  await pick.selectOption('home');
+  await expect(sum.filter({ hasText: '宜買房、搬家：' })).toContainText('宜買房、搬家：2036（46 歲）');
+  await expect(close).toContainText('頭期款從現在開始存：時機到了再出手，不用急。');
+  await noThisYear();
+
+  // 健康：身體要多照顧是提醒，照列今年，和人生時間軸同一段
+  await pick.selectOption('health');
+  await expect(sum.filter({ hasText: '身體要多照顧：' })).toContainText('身體要多照顧：2026（36 歲）、2032（42 歲）');
+  const healthYears = await openYears('health');
+  await expect(healthYears.locator(':scope > summary')).toHaveText('未來 10 年逐年看');
+  await expect(healthYears.locator('li').first()).toContainText(/^2026（36 歲）/);
+
+  // 感情：年份從 2027 起挑，最旺的那一年照樣標在年份這一行（斷語不講年份）
+  await pick.selectOption('love');
+  await expect(m.locator('.sum-claim', { hasText: '感情運旺：' })).toHaveText(/^感情運旺：2029（39 歲）、2030（40 歲）、2033（43 歲）最旺/);
+  await expect(m.locator('.master-verdict')).not.toContainText('最旺');
+  await noThisYear();
+
+  // 小寶（6 歲）：考試從 2027 起、叮嚀講現在開始準備；財運是長大以後的事，說明行的「今年 6 歲」照今年算
+  await who.selectOption(KID.id);
+  await pick.selectOption('study');
+  await expect(sum.filter({ hasText: '考運旺：' })).toContainText('考運旺：2027（7 歲）、2028（8 歲）、2031（11 歲）');
+  await expect(close).toContainText('現在開始準備：考運一到，拼一下就有。');
+  await noThisYear();
+  await pick.selectOption('money');
+  await expect(m.locator('#topic-lead')).toHaveText('小寶今年 6 歲，賺錢是長大以後的事：財運的年份從 2038（18 歲）起看。');
+  await expect((await openYears('money')).locator(':scope > summary')).toHaveText('2038（18 歲）起 10 年逐年看');
+  await pick.selectOption('health');
+  await expect(sum.filter({ hasText: '身體要多照顧：' })).toContainText('身體要多照顧：2026（6 歲）、2032（12 歲）');
+
+  // 小舅（沒填出生時間）：感情年份從 2027 起，各有幾成的出生時間也是這樣——比例算的是同一組年份
+  await who.selectOption(UNCLE.id);
+  await pick.selectOption('love');
+  await expect(m.locator('#topic-love-share')).toContainText('沒填出生時間，十二個時辰逐一排過，各有幾成的出生時間也是這樣——感情運旺：2027（56 歲）全部、2031（60 歲）九成以上、2036（65 歲）全部；感情要多溝通：2028（57 歲）九成以上。');
+  const loveYears = await openYears('love');
+  await expect(loveYears.locator(':scope > summary')).toHaveText('2027（56 歲）起 10 年逐年看');
+  await expect(loveYears.locator('li', { hasText: '2036（65 歲）' })).toContainText('（每個時辰都是）');
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
 test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒填時間時晚上 11 點會換一類有註明；適量就好不貼在人身上；不存名單、不連外', async ({ page, baseURL }) => {
@@ -8484,8 +8583,9 @@ test('老師解盤先給三行結論（12/8 介面盤點）：斷語下面三點
   // 財運：斷語已經講了正財型，三行是守財、最適合的方式、哪幾年；圖表、8 種方式、逐年表都收進完整解讀
   await tool.selectOption('topics');
   const m = page.locator('#topic-master');
-  // 最旺的那一年標在年份這一行（斷語不再講年份）
-  await expect(m.locator('.sum-claim')).toHaveText(['錢不會自己留下來：要靠方法守', '最適合：本業薪水、專業接案、長期投資', /^財運旺：2026（36 歲）最旺、2027（37 歲）、2034（44 歲）/]);
+  // 年份標在三行結論這一行（斷語不再講年份）。12/8 看，2026 的流年剩不到三個月，財運從 2027 起排（第三十七輪），
+  // 這三年沒有特別旺的一年；「最旺」標在年份這一行，在第三十七輪那條看感情
+  await expect(m.locator('.sum-claim')).toHaveText(['錢不會自己留下來：要靠方法守', '最適合：本業薪水、專業接案、長期投資', /^財運旺：2027（37 歲）、2034（44 歲）、2036（46 歲）/]);
   await expect(m.locator('ol.master-sum > li').first()).toContainText('怎麼做命裡沒有財庫：把「制度」當財庫');
   await expect(m.locator('ol.points')).toBeHidden();
   // 圖表也收在完整解讀裡。十神關係圖自己是打開的 details：WebKit 的 Playwright 只看最近一層 details，用結構判斷

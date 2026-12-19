@@ -15,7 +15,9 @@ import { palaceDomain, mutagenIn } from '../js/core/reading-texts.js';
 import { computeMaya } from '../js/core/maya.js';
 import { buildLifeline } from '../js/core/lifeline.js';
 
-const TODAY = { y: 2026, m: 11, d: 29 };
+// 年中看（第三十七輪以前是寫測試那天 11/29）：11/6 起今年的流年剩不到三個月，年份從明年排（age.js 的 lateInYear），
+// 「今年就旺」的叮嚀、最旺標在今年這些分支在 12 月不會出現。這個檔測年份怎麼挑、怎麼講，用年中照舊測；12 月看在 topics-late.test.js
+const TODAY = { y: 2026, m: 6, d: 15 };
 const INPUT = { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
 const at = (y, m, d) => ({ date: { y, m, d }, time: { h: 10, mi: 0 }, tz: 'Asia/Taipei', place: null, fold: null });
 const table = yearMutagenTable();
@@ -110,7 +112,8 @@ test('人生專題的老師叮嚀：最早的好年份是今年、以後、沒�
   assert.equal(close(at(1950, 3, 2), 'money'), '現在先守住存款：財運到了自然接得住，不用急。');
   assert.equal(close(at(1950, 3, 2), 'home'), '資金先備好：時機到了再出手，不用急。');
   // 共用的年份分支：沒有出生年時年份不黏字
-  const C = { years: Array.from({ length: 10 }, (_, i) => 2026 + i), bazi: null };
+  // thisYear：今年（叮嚀的「今年」看它，不看 years 的第一年；12 月 years 從明年起）
+  const C = { years: Array.from({ length: 10 }, (_, i) => 2026 + i), thisYear: 2026, bazi: null };
   const o = { now: '今年', later: (y) => `${y}起`, none: '沒有' };
   assert.equal(whenClosing(C, [{ year: 2030 }, { year: 2028 }], o), '2028 年起', '挑最早的一年');
   assert.equal(whenClosing(C, [{ year: 2026 }], o), '今年');
