@@ -4404,6 +4404,72 @@ test('第三十九輪（2026/12/18）：孩子的貴人、考試、健康年份�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('第四十輪（2026/12/18）：人生專題逐年看的兩個老問題——最需要朋友的三叔碰上劫財年寫成一句；考試「文書要多檢查」真的會出現，逐年看標要守，15 歲的小晴跨過 18 歲分兩段；王小明沒有那種年份就沒有這一點；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  const at = '2026-12-18T00:00:00.000Z';
+  const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
+  // 虛構的三叔（1976/1/15 06:00 男，今年 50 歲），最需要的人是朋友、同儕。改以前：
+  // 貴人逐年看 2027 寫「劫財年（朋友、同儕相助）、劫財年（合夥、借貸要防）…」，同一列兩個劫財年；
+  // 考試 2030 只有流年化忌進父母宮（扣半分），要守的門檻是 −1 到不了，逐年看標「平」，「文書要多檢查」那一點從來不出現
+  const UNCLE = { id: 'p-4040404040404001', name: '三叔', gender: '男', createdAt: at, raw: raw(1976, 1, 15, '06:00') };
+  // 虛構的小晴（2011/9/9 08:00 女，15 歲）：文書要多檢查的兩年一前一後跨過 18 歲
+  const KID = { id: 'p-4040404040404002', name: '小晴', gender: '女', createdAt: at, raw: raw(2011, 9, 9, '08:00') };
+  await seed(page, [ME, UNCLE, KID]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const pick = dv.getByRole('combobox', { name: '選擇專題' });
+  const m = page.locator('#topic-master');
+  const sum = m.locator('ol.master-sum > li');
+  // 打開「看完整解讀」裡的逐年看（已經開著就不再按，再按會收起來）
+  const openYears = async (id) => {
+    const full = m.locator('details.master-full');
+    if (!(await full.evaluate((d) => d.open))) await full.locator(':scope > summary').click();
+    const box = m.locator(`#topic-years-${id}`);
+    if (!(await box.evaluate((d) => d.open))) await box.locator(':scope > summary').click();
+    await expect(box).toHaveAttribute('open', '');
+    return box;
+  };
+
+  await tab(page, 'destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('topics');
+  await who.selectOption(UNCLE.id);
+
+  // 三叔的考試：2030（54 歲）排進三行結論，照大人講文件、合約；逐年看那一年標要守
+  await pick.selectOption('study');
+  const care = sum.filter({ hasText: '文書要多檢查：' });
+  await expect(care).toContainText('文書要多檢查：2030（54 歲）');
+  await expect(care).toContainText('這幾年文件、合約、報名資料多檢查一次。');
+  const studyYears = await openYears('study');
+  const r2030 = studyYears.locator('li', { hasText: '2030（54 歲）' });
+  await expect(r2030).toContainText('2030（54 歲）　要守');
+  await expect(r2030).toContainText('流年化忌進父母宮（文書多檢查）');
+  await expect(r2030).toHaveClass(/tone-bad/);
+  // 三叔的貴人：2027（51 歲）的劫財年寫成一句（朋友幫得上、錢的事要防），整個逐年看沒有單獨的「劫財年（朋友、同儕相助）」
+  await pick.selectOption('helpers');
+  const helperYears = await openYears('helpers');
+  await expect(helperYears.locator('li', { hasText: '2027（51 歲）' })).toContainText('劫財年（朋友、同儕相助，合夥、借貸要防）');
+  await expect(helperYears).not.toContainText('劫財年（朋友、同儕相助）');
+
+  // 小晴：17 歲那年講報名資料、答案卡，20 歲那年講文件、合約，分兩段
+  await who.selectOption(KID.id);
+  await pick.selectOption('study');
+  await expect(care).toContainText('文書要多檢查：2028（17 歲）、2031（20 歲）');
+  await expect(care).toContainText('18 歲前：報名資料、答案卡多檢查；18 歲起：文件、合約、報名資料多檢查一次。');
+
+  // 王小明的考試沒有只扣分的年份：沒有這一點（不是每個人都多一句要注意）
+  await who.selectOption(ME.id);
+  await pick.selectOption('study');
+  await expect(sum.filter({ hasText: '考運旺：' })).toContainText('考運旺：2027（37 歲）、2029（39 歲）、2031（41 歲）');
+  await expect(m).not.toContainText('文書要多檢查：');
+
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒填時間時晚上 11 點會換一類有註明；適量就好不貼在人身上；不存名單、不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
   const requests = [];

@@ -766,8 +766,10 @@ function helpersTopic(C) {
     const L = lifeOfYear(C, y);
     if (ln) {
       if (TIANYI[day.gan].includes(ln.ganzhi[1])) { s += 1; w.push('地支逢天乙貴人（貴人年）'); }
-      if (groupOf(ln.shishen) === need) { s += 1; w.push(`${ln.shishen}年（${P.year[L]}）`); }
-      if (ln.shishen === '劫財') { s -= 1; w.push(`劫財年（${H.jie[L]}）`); }
+      // 最需要朋友那一型碰上劫財年：加一分又扣一分，照算，括號合成一句（H.jieBoth），不在同一列寫兩次劫財年（第四十輪）
+      const jie = ln.shishen === '劫財';
+      if (groupOf(ln.shishen) === need) { s += 1; if (!jie) w.push(`${ln.shishen}年（${P.year[L]}）`); }
+      if (jie) { s -= 1; w.push(`劫財年（${need === '比劫' ? H.jieBoth[L] : H.jie[L]}）`); }
     }
     const z = C.zyear(y);
     if (z) {
@@ -931,7 +933,7 @@ function studyTopic(C) {
   const W = who(C.name);
   if (!C.bazi) return null;
   // 孩子：年份和大人同一段（考試是現在的事），只把證照、升等、合約換成升學、檢定、比賽。
-  // 考運旺那幾年照那幾年的年紀（spanOf，第三十九輪）；文書要多檢查那一點算不到（最低 −0.5 分，門檻 −1），照舊看今年
+  // 考運旺、文書要多檢查那幾年照那幾年的年紀（spanOf，第三十九、四十輪）
   const Y = C.life === 'young' ? YOUNG_TOPIC.study : null;
   // 六十歲以上：文昌、哪幾年照算，講學新東西、上課（社區大學、長青學苑），不講證照、升等、申請學校、補習、大考（OLD_TOPIC.study）
   const O = isOld(C) ? OLD_TOPIC.study : null;
@@ -995,15 +997,19 @@ function studyTopic(C) {
     }
     return { year: y, gz: ln ? ln.ganzhi : null, score: round(s), why: w };
   });
-  const yp = pickYears(yrs, { goodAt: 1, careAt: -1 });
+  // 要守的門檻 −0.5：考試唯一扣分的記號是流年化忌進父母宮（−0.5），以前門檻 −1 永遠到不了，「文書要多檢查」那一點寫了卻從來不出現
+  // （第四十輪：190 位虛構的人有 41 位碰到那種年份，逐年看標「平」）。那一年只有這個記號、沒有任何加分才算；有加分的照舊抵掉
+  const yp = pickYears(yrs, { goodAt: 1, careAt: -0.5 });
   // 照那幾年的年紀講：考運旺的年份全在 60 歲以後，標題、怎麼做、叮嚀照長輩講（宜進修）；全在 18 歲以後照大人講（第三十九輪）；
   // 跨過一條線時標題照線前（最早那一年在線前），怎麼做分兩段（mixedOf）
   const OS = OLD_TOPIC.study;
   const gs = spanOf(C, yp.good);
+  const cs = spanOf(C, yp.care);
   const ns = spanOf(C, []);
   points.push(...yearPoints(C, yp, {
     good: { label: gs === 'old' ? OS.good.label : '考運旺', mark: gs === 'old' ? OS.good.mark : undefined, so: gs === 'young' ? YOUNG_TOPIC.study.good : gs === 'old' ? OS.good.so : gs === 'mixed' ? mixedOf(C).study : '報考證照、進修、申請學校排在這幾年。' },
-    care: { label: '文書要多檢查', so: Y ? Y.care : '這幾年文件、合約、報名資料多檢查一次。' },
+    // 18 歲前講報名資料、答案卡；18 歲起和長輩照大人講（文件、合約長輩一樣用得上，OLD_TOPIC 不另寫）；跨過 18 歲分兩段
+    care: { label: '文書要多檢查', so: cs === 'young' ? YOUNG_TOPIC.study.care : cs === 'mixed' && C.life === 'young' ? MIXED_18.studyCare : '這幾年文件、合約、報名資料多檢查一次。' },
     none: { claim: ns === 'old' ? OS.none.claim : '未來 10 年考運平穩', because: '這十年沒有集中的印星年、正官年、文昌年，紫微化科也沒有集中進命宮、官祿宮、父母宮。', so: ns === 'old' ? OS.none.so : '以自己的準備為主，想考的時候就排。' },
   }));
   return {
