@@ -36,6 +36,7 @@ export function make(period, { category, type, pillar = null, from = '', to = ''
     pillar,
     severity: score < 0 ? 'notice' : 'info',
     school,
+    cite: category === 'shensha' ? `shensha:${type}` : null, // 出處代號，查 sources.js 的 CITES（打開才載入）
     score,
     sameAs,
     title,

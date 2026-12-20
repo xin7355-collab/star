@@ -205,8 +205,11 @@ export function srNote(sr) {
 export function srSignals(sr, life = 'work') {
   const source = '太陽回歸盤';
   const signals = [];
+  // 規則代號、流派（交叉分析的依據拆欄，V2 第 2 輪 L1）：回歸盤是整宮制，和本命盤的行運分開標
+  const RULE_ID = { rising: 'sr.rising', sun: 'sr.sun-house' };
   const add = (topics, dir, pt) => {
-    for (const topic of topics) signals.push({ topic, dir, rule: `回歸盤${pt.title}`, source, text: `回歸盤${pt.title}：${pt.text}` });
+    const ruleId = RULE_ID[pt.key] || 'sr.angular';
+    for (const topic of topics) signals.push({ topic, dir, rule: `回歸盤${pt.title}`, ruleId, school: 'solar-return', source, text: `回歸盤${pt.title}：${pt.text}` });
   };
   for (const pt of srPoints(sr, life)) {
     if (pt.key === 'rising') add(['overall'], 'info', pt);

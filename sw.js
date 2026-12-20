@@ -165,6 +165,8 @@ const ASSETS = [
   './js/core/solar-return.js',
   './js/core/solar-return-texts.js',
   './js/core/cross-texts.js',
+  './js/core/sources.js',
+  './js/core/contract.js',
   './js/core/places.js',
   './js/core/synastry.js',
   './js/core/tarot.js',

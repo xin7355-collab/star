@@ -9,6 +9,7 @@ import { load, save } from '../ui/storage.js';
 import { DEFAULT_TZ } from '../core/tz.js';
 import { addDays, isoDate, daysInMonth, MAX_YEAR } from '../core/date.js';
 import { DIR_WORD, DATA_NOTE, LEVEL_LABEL, STEP_LABEL, LIMITS, TOPIC_GROUPS, groupTitles } from '../core/cross-texts.js';
+import { SCHOOLS, citeText } from '../core/sources.js';
 import { loadProfile, ziweiOpts } from './profile.js';
 
 const TONE = { good: 'tone-good', bad: 'tone-bad', mixed: 'tone-info', info: 'tone-info' };
@@ -83,6 +84,9 @@ export async function drawCross(p, input, opts, { ctx }) {
   const rules = h('details', { class: 'more', id: 'cross-rules' }, h('summary', { text: '怎麼判斷的' }),
     X.RULES_TEXT.map((t) => h('p', { class: 'small', text: t })),
     h('p', { class: 'muted small', text: `${LIMITS[0]}；命理只是參考，重大決定還是看實際情況。` }));
+  // 第二層：各系統照哪個流派算、引用哪本書、有什麼限制（V2 第 2 輪；字在 core/cross-analysis.js 的 basisOf 組好）
+  const basisBody = h('div', { class: 'cross-basis-body' });
+  const basis = h('details', { class: 'more', id: 'cross-basis' }, h('summary', { text: '各系統的流派、出處與限制' }), basisBody);
   const topicsBox = h('div', { id: 'cross-topics' });
   // 三張主題卡的標題照被看的人在選的那天的年紀（孩子「整體・學校生活・零用錢」、長輩「整體・手上的事・財運」）。
   // 跨過 18 歲、60 歲那天時整張換掉、不只改字：「跳到」和摺疊上的清單看外框換了哪些卡才重新點名（ui/jump-nav.js、ui/fold.js）
@@ -95,7 +99,7 @@ export async function drawCross(p, input, opts, { ctx }) {
     fill(topicsBox, TOPIC_GROUPS.map((g, i) => h('section', { class: 'card', id: `cross-topics-${i + 1}` },
       cardHead(h, 'book', titles[i], i === 0 ? '每個主題：幾個系統一致、誰說順、誰說要小心' : null),
       groupBodies[i],
-      i === last ? rules : null)));
+      i === last ? [rules, basis] : null)));
   }
 
   function go(d) {
@@ -110,8 +114,15 @@ export async function drawCross(p, input, opts, { ctx }) {
     s.available ? null : h('span', { class: 'badge', text: '不能算' }),
     h('span', { class: 'small', text: s.available ? s.period.label : s.reason }));
 
+  // 一條依據的流派和出處（V2 第 2 輪 L1）：流派和這個系統主要的一樣、又沒有古籍出處的不寫，免得每一條都重複同一句
+  // （主要的流派列在最後一張卡的「各系統的流派、出處與限制」）
+  const citeLine = (e, v) => {
+    const parts = [e.school !== v.school ? `流派：${SCHOOLS[e.school]}` : '', e.cite ? `出處：${citeText(e.cite)}` : ''].filter(Boolean);
+    return parts.length ? h('p', { class: 'muted small cross-cite', text: parts.join('｜') }) : null;
+  };
+
   const viewBlock = (v, topic) => {
-    // 依據只有一條、而且就是摘要那一句時不再列一次
+    // 依據只有一條、而且就是摘要那一句時不再列一次（那一條的流派和出處接在摘要下面）
     const extra = v.evidence.length > 1 || v.evidence[0].detail !== v.finding;
     // 每個系統的區塊帶 id（一列裡同一個系統只會出現一次）：「列 > 收合 > 系統 > 依據」有 5 層，
     // 沒有 id 時 design-qa 只往上找 4 層組代號，不同列的「依據」會組成同一個代號、量錯焦點
@@ -119,12 +130,14 @@ export async function drawCross(p, input, opts, { ctx }) {
       h('div', { class: 'hour-head' }, h('b', { text: v.name }), h('span', { class: 'muted small', text: v.period.label }),
         h('span', { class: `ly-level ${LV[v.direction]}`, text: DIR_WORD[v.direction] })),
       h('p', { class: 'small', text: v.finding }),
+      extra ? null : citeLine(v.evidence[0], v),
       DATA_NOTE[v.data] ? h('p', { class: 'muted small', text: DATA_NOTE[v.data] }) : null,
       extra ? h('details', { class: 'cross-evidence' }, h('summary', { text: `依據（${v.evidence.length} 條）` }),
         h('ul', { class: 'reasons' }, v.evidence.map((e) => h('li', { class: TONE[e.dir] },
           h('span', { class: 'small', text: e.detail }),
           // 行運的規則名稱（「行運天王星 合相 本命天頂」）就是那句話的開頭，不再重複一次
-          h('span', { class: 'muted small', text: `（${[DIR_WORD[e.dir], e.detail.includes(e.rule) ? null : e.rule, e.source].filter(Boolean).join('・')}）` }))))) : null);
+          h('span', { class: 'muted small', text: `（${[DIR_WORD[e.dir], e.detail.includes(e.rule) ? null : e.rule, e.source].filter(Boolean).join('・')}）` }),
+          citeLine(e, v))))) : null);
   };
 
   const rowBlock = (row, systems) => {
@@ -158,6 +171,7 @@ export async function drawCross(p, input, opts, { ctx }) {
       fill(periods, h('p', { class: 'warn', text: msg }));
       fill(warnBody);
       groupBodies.forEach((body) => fill(body));
+      fill(basisBody);
       topicCards(shownLife || 'work');
       return;
     }
@@ -171,6 +185,13 @@ export async function drawCross(p, input, opts, { ctx }) {
     topicCards(r.life);
     groupBodies.forEach((body, i) => fill(body, h('ol', { class: 'cross-rows' },
       r.rows.filter((row) => TOPIC_GROUPS[i].ids.includes(row.topic)).map((row) => rowBlock(row, r.systems)))));
+    fill(basisBody, X.basisOf(r).map((b) => h('div', { class: 'cross-basis-sys', id: `cross-basis-${b.id}` },
+      h('h4', { text: b.name }),
+      b.available ? [
+        h('p', { class: 'small', text: `流派：${b.schools.join('、')}` }),
+        b.cites.length ? h('p', { class: 'small', text: `出處：${b.cites.join('；')}` }) : null,
+        b.limits.map((t) => h('p', { class: 'small', text: `限制：${t}` })),
+      ] : h('p', { class: 'muted small', text: b.reason }))));
   }
 
   const head = h('section', { class: 'card feature', id: 'cross-intro' },

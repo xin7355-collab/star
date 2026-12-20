@@ -6,7 +6,7 @@ import { h, s as svg, clear, segmented, fill, nextId } from '../ui/dom.js';
 import { ALT_NAME_KINDS } from '../core/records.js';
 import { load, save } from '../ui/storage.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
-import { isoWeekday } from '../core/date.js';
+import { isoWeekday, addDays } from '../core/date.js';
 import { cardHead } from '../ui/icons.js';
 import { reveal, order, ringTo, playWhenVisible, scrollToEl, motionPolicy } from '../ui/motion.js';
 import { loadProfile } from './profile.js';
@@ -85,18 +85,31 @@ const toneCls = (t) => (!t ? 'tone-info' : t.gan === '忌' && t.zhi === '忌' ? 
 // 原命盤神煞裡偏凶、用中性顏色標示的（不是紅色警告：神煞是輔助）
 const SHA = new Set(['羊刃', '飛刃', '劫煞', '災煞', '魁罡']);
 
+// 「其他傳統說法」的限制（V2 第 2 輪第二層）：神煞不套到流日（warnings-base.js 的 dayWarnings 不查神煞）；
+// 白虎兩種排法並列（warnings.js），不合成一個
+const WARN_LIMIT = '限制：神煞只看流年和流月，流日不看；同一件事有兩種排法的（白虎有古籍和坊間農民曆兩種），兩種都列、不合成一個。';
+
 /**
  * 只提醒、不影響等級的傳統說法（刑害破、半合、神煞、白虎…）收在一個區塊，平常收起來（平衡提醒）。
  * 和另一筆是同一件事的（sameAs，例如天剋地沖已經包含的沖）不重複列。
+ * src：sources.js 的 SCHOOLS、citeText 和 warnings.js 的 warnRule（打開流年才載入）。和子平不同流派、或有古籍出處的那幾條，
+ * 底下多一行流派與出處（V2 第 2 輪 L1）；子平的刑害破合沒有古籍出處，不多寫一行
  */
-function extraWarnings(ws) {
+function extraWarnings(ws, src) {
   const list = (ws || []).filter((w) => w.score === 0 && !w.sameAs);
   if (!list.length) return null;
+  const citeOf = (w) => {
+    const r = src.warnRule(w);
+    const parts = [r.school !== 'ziping' ? `流派：${src.SCHOOLS[r.school]}` : '', r.cite ? `出處：${src.citeText(r.cite)}` : ''].filter(Boolean);
+    return parts.length ? h('div', { class: 'muted warn-cite', text: parts.join('｜') }) : null;
+  };
   return h('details', { class: 'more' },
     h('summary', { text: `其他傳統說法（不影響等級，${list.length} 條）` }),
     h('ul', { class: 'plain small' }, list.map((w) => h('li', {},
       h('b', { text: `${w.title}：` }),
-      h('span', { text: `${w.condition}${w.position ? `（${w.position}）` : ''}。${w.explanation}${w.advice}` })))));
+      h('span', { text: `${w.condition}${w.position ? `（${w.position}）` : ''}。${w.explanation}${w.advice}` }),
+      citeOf(w)))),
+    h('p', { class: 'muted small warn-limit', text: WARN_LIMIT }));
 }
 
 /**
@@ -473,7 +486,7 @@ export function mountDestiny(root, ctx) {
   }
 
   async function drawBazi(p, input, opts) {
-    const [{ buildBazi, WUXING, yongShen, ganzhiTone, shensha }, { dominantShishen }, { DAYMASTER, SHISHEN_GROUPS }, { geju, gejuInfoOf }, { shishenChart }, { tiaohou }] = await Promise.all([import('../core/bazi.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/geju.js'), import('../ui/shishen-chart.js'), import('../core/tiaohou.js')]);
+    const [{ buildBazi, WUXING, yongShen, ganzhiTone, shensha }, { dominantShishen }, { DAYMASTER, SHISHEN_GROUPS }, { geju, gejuInfoOf }, { shishenChart }, { tiaohou }, { basisText }] = await Promise.all([import('../core/bazi.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/geju.js'), import('../ui/shishen-chart.js'), import('../core/tiaohou.js'), import('../core/sources.js')]);
     const b = buildBazi(input, opts);
     if (!b.ok) return warnCard(b.error, true);
     const dom = dominantShishen(b);
@@ -488,12 +501,14 @@ export function mountDestiny(root, ctx) {
     // 老師怎麼看：讀盤版（日主像什麼、喜用是哪一種十神、十神最多的是幫手還是負擔、格局、換運）
     const bm = ys ? baziMaster({
       name: who, ys, gejuStatus: g ? g.status : null,
-      dayun: curYun ? { ganzhi: curYun.ganzhi, tone: ganzhiTone(b, curYun.ganzhi) } : null,
+      // 交運日（起）到下一步交運日的前一天（訖）：「這十年」那一點的期間，和大運卡同一組日子
+      dayun: curYun ? { ganzhi: curYun.ganzhi, tone: ganzhiTone(b, curYun.ganzhi), start: curYun.start, end: addDays(curYun.next, -1) } : null,
       dm: b.dayMaster, image: DAYMASTER[b.dayMaster.gan].text.split('：')[0].replace(`${b.dayMaster.gan}${b.dayMaster.wx}`, ''),
       dom, geju: g, nextYun: nextYun ? { ganzhi: nextYun.ganzhi, startYear: nextYun.startYear, tone: ganzhiTone(b, nextYun.ganzhi) } : null, year: opts.today.y,
       birthYear: b.birthYear,
       life,
       tiao,
+      noHour: !b.pillars[3],
       // 整串大運給老師叮嚀用：連續順的幾步接成「幾歲到幾歲這幾年走順運」
       yunList: b.yun ? b.yun.list.map((d) => ({ startYear: d.startYear, endYear: d.endYear, tone: ganzhiTone(b, d.ganzhi) })) : null,
     }) : null;
@@ -560,7 +575,7 @@ export function mountDestiny(root, ctx) {
     // 外面只留老師怎麼看；十神圖、命盤、五行、格局、神煞、大運是推算過程（使用者 12/13：術語收起來，要看再打開）
     const act = actions(p, 'bazi', '八字命盤', `${gz}；日主${b.dayMaster.gan}${b.dayMaster.wx}`, { title: `${p.name}的八字`, subtitle: b.clockText || '未填時間', private: ['subtitle'], lines: [gz, `日主 ${b.dayMaster.gan}${b.dayMaster.wx}`, b.wuxing.missing.length ? `缺 ${b.wuxing.missing.join('、')}` : '五行俱全'] });
     // 存檔和圖卡跟著老師卡留在外面；排不出喜用、沒有老師卡時整頁不收（splitProcess），留在命盤卡
-    return [bm ? masterOf(bm, { tail: act }) : null, ...[sscCard, h(
+    return [bm ? masterOf(bm, { tail: act, basis: basisText(bm.basis) }) : null, ...[sscCard, h(
       'section',
       { class: 'card', id: 'bazi-chart' },
       h('h2', { text: `${p.name}的八字命盤` }),
@@ -587,11 +602,13 @@ export function mountDestiny(root, ctx) {
 
   /** master-texts 的結果 → 「老師怎麼看」卡片（搭配工具的按鈕切到命盤的其他工具或其他分頁） */
   // tail：存到紀錄、存成圖卡這類對結論的動作。命盤卡收進「看推算過程」後，動作要跟著老師卡留在外面
-  function masterOf(m, { title = '老師怎麼看', sub, tail = [] } = {}) {
+  // basis：依據與限制（字已經用 sources.js 的 basisText 換好；V2 第 2 批先接八字，綜合解讀直接呼叫 masterCard，其餘工具留給第 5 輪）
+  function masterOf(m, { title = '老師怎麼看', sub, tail = [], basis = null } = {}) {
     return masterCard({
       title,
       sub,
       tail,
+      basis,
       badge: m.badge ? { text: m.badge, cls: /順|成格/.test(m.badge) ? 'good' : /小心|注意/.test(m.badge) ? 'danger' : 'alt' } : null,
       verdict: m.verdict,
       closing: m.closing,
@@ -691,8 +708,9 @@ export function mountDestiny(root, ctx) {
 
   // ── 流年・大運・太歲
   async function drawLiunian(p, input, opts) {
-    const [{ buildBazi, liunian, taiSuiList, ZHI, liChunYear, yearGanZhi }, { buildLifeline, monthsAhead, WARN_TAGS, GOOD_TAGS }, { levelText, shishenTextOf, warnTextOf, toneText, ASPECTS, LIFELINE_NOTE }, { baiHu }, { SHENGXIAO }] = await Promise.all([
-      import('../core/bazi.js'), import('../core/lifeline.js'), import('../core/lifeline-texts.js'), import('../core/shensha-rules.js'), import('../core/calendar.js')]);
+    const [{ buildBazi, liunian, taiSuiList, ZHI, liChunYear, yearGanZhi }, { buildLifeline, monthsAhead, WARN_TAGS, GOOD_TAGS }, { levelText, shishenTextOf, warnTextOf, toneText, ASPECTS, LIFELINE_NOTE }, { baiHu }, { SHENGXIAO }, { SCHOOLS, citeText }, { warnRule }] = await Promise.all([
+      import('../core/bazi.js'), import('../core/lifeline.js'), import('../core/lifeline-texts.js'), import('../core/shensha-rules.js'), import('../core/calendar.js'), import('../core/sources.js'), import('../core/warnings.js')]);
+    const src = { SCHOOLS, citeText, warnRule };
     const b = buildBazi(input, opts);
     if (!b.ok) return warnCard(b.error, true);
     const y0 = liChunYear(opts.today); // 八字的「今年」以立春換年
@@ -723,7 +741,7 @@ export function mountDestiny(root, ctx) {
         h('p', { class: 'ly-advice', text: levelText(y.level, y.life) }),
         focusBlock(y.focus, y.level, y.taisui),
         h('ul', { class: 'reasons' }, y.events.map((e) => h('li', { class: `tone-${e.tone}` }, h('span', { class: `sys sys-${e.system}`, text: e.system }), h('span', { text: e.text })))),
-        extraWarnings(y.warnings.map((w) => warnTextOf(w, y.life)))))),
+        extraWarnings(y.warnings.map((w) => warnTextOf(w, y.life)), src)))),
       h('p', { class: 'hint', text: `${LIFELINE_NOTE}八字流年從立春（約 2/4）起算，流年印記從生日起算，年齡是當年生日過後的實歲。` }));
     // ── 接下來 12 個月（以節氣換月）
     // 12 個月全部攤開要 4.5 屏（12/8 介面盤點）：只攤開這個月，其他收成一行（日期、干支月、等級看得到），點了才展開
@@ -736,7 +754,7 @@ export function mountDestiny(root, ctx) {
             h('span', { class: 'muted small', text: `${m.ganzhi}月${m.shishen ? `・${m.shishen}` : ''}` }),
             h('span', { class: `ly-level ${LV[m.level]}`, text: m.level })),
           m.notes.length ? h('ul', { class: 'reasons small' }, m.notes.map((n) => h('li', { class: `tone-${n.tone}`, text: n.text }))) : null,
-          extraWarnings(m.warnings.map((w) => warnTextOf(w, m.life))))))),
+          extraWarnings(m.warnings.map((w) => warnTextOf(w, m.life)), src))))),
       h('p', { class: 'hint', text: `點月份看那個月要注意什麼。流月以節氣換月（例如 12/7 大雪起是子月），和國曆、農曆的月份不一樣。「注意」「小心」的月份，${M.every((m) => m.life === 'young') ? '出遠門、搬家這類安排' : '重要的決定和簽約'}可以避開或多準備。` }));
     // 近 5 年的流年細節照每一年的年紀講（和人生時間軸同一套）：沖哪一柱照算，各柱管的事、十神那一句換成孩子或長輩的
     const lifeOfYear = (y) => lifeAt(input.date.y, y);
@@ -1596,8 +1614,8 @@ export function mountDestiny(root, ctx) {
   }
 
   async function drawReading(p, input, opts) {
-    const [prof, TC, SY, QA, QE] = await Promise.all([loadProfile(ctx, p, input, opts, { mayaTime: mayaTwinTime(p, input) }), import('../core/trait-check.js'), import('../core/synthesis.js'),
-      import('../core/quiz-audit.js'), import('./quiz-edit.js')]);
+    const [prof, TC, SY, QA, QE, { basisText }] = await Promise.all([loadProfile(ctx, p, input, opts, { mayaTime: mayaTwinTime(p, input) }), import('../core/trait-check.js'), import('../core/synthesis.js'),
+      import('../core/quiz-audit.js'), import('./quiz-edit.js'), import('../core/sources.js')]);
     const r = prof.reading;
     const { missing, edgeNote } = prof;
     const who = p.self ? '你' : p.name;
@@ -1606,7 +1624,9 @@ export function mountDestiny(root, ctx) {
     const age = ageToday(input.date, opts.today);
     const quizLater = Number.isInteger(age) && age < QUIZ_AGE;
     // 老師解盤：只採用兩個以上系統一致的說法；有測驗就用測驗當裁判（使用者回饋「綜合解讀只是各別加起來」）
-    const syn = SY.synthesize(r, { quiz: p.quiz || null, name: who, year: opts.today.y, circular, birthYear: input.date.y });
+    // schools：紫微、瑪雅照設定排的派別（loadProfile 用同一組設定），「依據與限制」的流派照它寫
+    const schools = { ziwei: opts.ziweiSchool === 'zhongzhou' ? 'ziwei-zhongzhou' : 'ziwei-default', maya: opts.mayaCount === 'traditional' ? 'maya-traditional' : 'maya-dreamspell' };
+    const syn = SY.synthesize(r, { quiz: p.quiz || null, name: who, year: opts.today.y, circular, birthYear: input.date.y, schools });
     const areas = r.areas.map((a) => h(
       'details',
       { class: 'area' },
@@ -1631,6 +1651,7 @@ export function mountDestiny(root, ctx) {
       remedies: syn.remedies,
       remedyTitle: '要注意的地方',
       boosts: syn.boosts,
+      basis: basisText(syn.basis),
       // 缺資料會讓結論少幾個系統：放在三行結論下面、「看完整解讀」外面，不能跟著收起來
       notice: missing.length ? [
         // 只缺一項時一行講得完（以前「補上這些資料，…：血型（選填）。」折成兩行，卡片多半屏）

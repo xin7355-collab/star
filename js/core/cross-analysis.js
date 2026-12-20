@@ -11,7 +11,7 @@
 
 import { liunian, ganzhiTone, shiShen, liChunYear, yearGanZhi, wenchangLookups } from './bazi.js';
 import { hongLuan } from './shensha-rules.js';
-import { yearWarnings, monthWarnings, dayWarnings } from './warnings.js';
+import { yearWarnings, monthWarnings, dayWarnings, warnRule } from './warnings.js';
 import { personalDay, monthChangesBetween, retrogradePeriods, eclipsesBetween } from './timing.js';
 import { flowReading, palaceLabel } from './ziwei-flow.js';
 import { lifeAt } from './age.js';
@@ -27,7 +27,9 @@ import { personalDayNumber, DAY_NUMBER_TEXT, DAY_NUMBER_WEALTH } from './windfal
 import { NUMBER_DAY } from './daily.js';
 import { almanac } from './calendar.js';
 import { addDays, isoDate, daysInMonth } from './date.js';
-import { TOPICS, CLASS_LABEL, PARTIAL_NOTE, NONE_DO, FEW_NOTE, LIMITS, DAY_NUMBER_YOUNG, TOPIC_LABEL_LIFE, crossWords, topicLabel, shishenFlip } from './cross-texts.js';
+import { makeContract } from './contract.js';
+import { SCHOOLS, citeText } from './sources.js';
+import { TOPICS, CLASS_LABEL, PARTIAL_NOTE, NONE_DO, FEW_NOTE, LIMITS, SYSTEM_LIMITS, DAY_NUMBER_YOUNG, TOPIC_LABEL_LIFE, crossWords, topicLabel, shishenFlip } from './cross-texts.js';
 
 export { TOPICS, PERIOD_TYPES, PERIOD_NOTE, CLASS_LABEL, RULES_TEXT } from './cross-texts.js';
 export { srPlaceFor } from './solar-return.js';
@@ -70,7 +72,9 @@ function off(base, reason, gaps = []) {
 
 /**
  * 同一個系統、同一個主題的訊號合成一筆觀點（規格書的格式）。好壞都有就是 mixed，不在系統內部抵消。
- * @param signals {topic, dir:'good'|'bad'|'mixed'|'info', text, rule, source, advice?}
+ * @param signals {topic, dir:'good'|'bad'|'mixed'|'info', text, rule, ruleId, school?, cite?, source, advice?}
+ *   ruleId：規則代號（同一條規則固定一個）；school：流派代號（沒寫用系統的，名稱在 sources.js 的 SCHOOLS）；
+ *   cite：出處代號（sources.js 的 CITES，沒有就是 null）。三欄是 V2 第 2 輪 L1 從 source 拆出來的，source 照舊留著給畫面。
  */
 function toViews(sys, signals) {
   const out = [];
@@ -85,12 +89,12 @@ function toViews(sys, signals) {
     const both = s.find((x) => x.dir === 'mixed');
     const pick = both ? [both] : good && bad ? [sorted.find((x) => x.dir === 'good'), sorted.find((x) => x.dir === 'bad')] : [sorted[0]];
     out.push({
-      system: sys.id, name: sys.name, method: sys.method, personal: sys.personal, period: sys.period, data: sys.data,
+      system: sys.id, name: sys.name, method: sys.method, school: sys.school, personal: sys.personal, period: sys.period, data: sys.data,
       topic, direction: good && bad ? 'mixed' : good ? 'good' : bad ? 'bad' : 'info',
       finding: pick.map((x) => sentence(x.text)).join(''),
       advice: [...new Set(sorted.map((x) => x.advice).filter(Boolean))],
-      evidence: sorted.map((x) => ({ rule: x.rule, source: x.source, detail: x.text, dir: x.dir })),
-      limits: LIMITS,
+      evidence: sorted.map((x) => ({ rule: x.rule, ruleId: x.ruleId, school: x.school || sys.school, cite: x.cite || null, source: x.source, detail: x.text, dir: x.dir })),
+      limits: [...SYSTEM_LIMITS[sys.id], ...LIMITS],
     });
   }
   return out;
@@ -118,7 +122,7 @@ function jieMonth(date) {
 }
 
 function baziSystem({ type, date, bazi, gender, data, life = 'work' }) {
-  const base = { id: 'bazi', name: '八字', method: '子平', personal: true, data };
+  const base = { id: 'bazi', name: '八字', method: '子平', school: 'ziping', personal: true, data };
   if (!bazi || !bazi.ok) return off(base, '八字排不出來（生日資料不完整）');
   const unit = UNIT[type];
   const signals = [];
@@ -133,7 +137,7 @@ function baziSystem({ type, date, bazi, gender, data, life = 'work' }) {
     const [a, b] = [liChunDate(L), addDays(liChunDate(L + 1), -1)];
     base.period = { type, start: a, end: b, edge: '立春換年', label: `${gz}年（${range(a, b)}，立春換年）` };
     const yun = bazi.yun ? bazi.yun.list.find((d) => d.startYear === L) : null;
-    if (yun) signals.push({ topic: 'change', dir: 'info', rule: '交大運', source: '八字大運', text: `交大運：這一年起換成 ${yun.ganzhi}（${yun.shishen}）大運，接下來十年的重心是「${yearOf(yun.shishen, life).core}」，生活重心會轉換。` });
+    if (yun) signals.push({ topic: 'change', dir: 'info', rule: '交大運', ruleId: 'bazi.dayun-change', source: '八字大運', text: `交大運：這一年起換成 ${yun.ganzhi}（${yun.shishen}）大運，接下來十年的重心是「${yearOf(yun.shishen, life).core}」，生活重心會轉換。` });
   } else if (type === 'month') {
     const m = jieMonth(date);
     gz = m.ganzhi;
@@ -150,7 +154,7 @@ function baziSystem({ type, date, bazi, gender, data, life = 'work' }) {
   // 1. 整體：干支對你的喜忌（綜合解讀的 gzTone：一喜一忌就是好壞參半）
   const tone = ganzhiTone(bazi, gz);
   const t = gzTone(tone);
-  if (tone) signals.push({ topic: 'overall', dir: toneDir(t), rule: '干支喜忌', source: '扶抑法喜用神', text: `${gz}${unit}的${tone.text}` });
+  if (tone) signals.push({ topic: 'overall', dir: toneDir(t), rule: '干支喜忌', ruleId: 'bazi.ganzhi-tone', school: 'fuyi', source: '扶抑法喜用神', text: `${gz}${unit}的${tone.text}` });
   // 2. 十神點名的主題：喜忌明確時照喜忌，一喜一忌或不明顯時看十神本身的性質（綜合解讀同一條規則）
   const ss = shiShen(bazi.dayMaster.gan, gz[0]);
   const st = SHISHEN_THEME[ss];
@@ -170,30 +174,31 @@ function baziSystem({ type, date, bazi, gender, data, life = 'work' }) {
     // 方向被干支翻過來時（第十八輪）：長句換成跟著方向講的（「干支對你是壓力：長輩或主管提拔……」前後相反）；
     // 短句把重心放前面、方向放後面（「干支對你是助力：壓力、挑戰與突破」讀起來像自相矛盾）。方向不變
     if (why) text = long ? `${gz}是你的「${ss}」${unit}${why}：${shishenFlip(pol, ss, life) || say[topic]}` : `${gz}是你的「${ss}」${unit}：${plain.core}這方面${why}。`;
-    signals.push({ topic, dir, rule: `${ss}${unit}`, source: '十神主題（綜合解讀）', text });
+    signals.push({ topic, dir, rule: `${ss}${unit}`, ruleId: 'bazi.shishen-theme', source: '十神主題（綜合解讀）', text });
   }
   // 配偶星：孩子不列（人生時間軸也不講，spouseNoteOf 是 null），長輩講「和伴侶之間的事」，不講交往、結婚
   const sn = spouseNoteOf(gender, ss, life);
-  if (sn) signals.push({ topic: 'love', dir, rule: '配偶星（傳統說法）', source: '十神主題（綜合解讀）', text: type === 'year' ? sn : `${ss}是${gender === '女' ? '女命的夫星' : '男命的妻星'}（傳統說法）：${life === 'old' ? '這段時間和伴侶之間的事比較多' : '這段時間感情的事比較多'}。` });
+  if (sn) signals.push({ topic: 'love', dir, rule: '配偶星（傳統說法）', ruleId: 'bazi.spouse-star', source: '十神主題（綜合解讀）', text: type === 'year' ? sn : `${ss}是${gender === '女' ? '女命的夫星' : '男命的妻星'}（傳統說法）：${life === 'old' ? '這段時間和伴侶之間的事比較多' : '這段時間感情的事比較多'}。` });
   // 文昌（人生專題的考試年份）：神煞不套用到流日，跟預警一樣。日干、年干兩種查法都看，寫明是哪一種查到的
   const wy = type === 'day' ? null : wenchangLookups(bazi).find((x) => x.zhi === gz[1]);
-  if (wy) signals.push({ topic: 'study', dir: 'good', rule: '文昌', source: `神煞（以${wy.by.join('、')}查）`, text: `${gz[1]}是你的文昌（以${wy.by.join('、')}查）：讀書、考試比較順。` });
+  if (wy) signals.push({ topic: 'study', dir: 'good', rule: '文昌', ruleId: 'bazi.wenchang', school: 'wenchang-folk', cite: 'wenchang:坊間', source: `神煞（以${wy.by.join('、')}查）`, text: `${gz[1]}是你的文昌（以${wy.by.join('、')}查）：讀書、考試比較順。` });
   // 紅鸞、天喜（人生專題的感情年份）：只看流年、虛歲 50 以前（〈安紅鸞天喜訣〉「五十年後不相宜」）。
   // 天喜在感情年份只加半分、單獨不算感情年，這裡跟著只列依據、不算方向
   if (type === 'year' && L - bazi.pillarYear + 1 <= 50) {
     const hx = hongLuan(bazi.pillars[0].zhi);
     // 孩子講喜事、不講姻緣（方向照算）
     const hl = life === 'young' ? '（喜事的星）：家裡、身邊容易有喜事。' : '（姻緣、喜事的星）：感情、喜事的機會比較多。';
-    if (gz[1] === hx.紅鸞) signals.push({ topic: 'love', dir: 'good', rule: '紅鸞', source: '神煞（以出生年的地支查）', text: `${gz}年走到你的紅鸞${hl}` });
-    else if (gz[1] === hx.天喜) signals.push({ topic: 'love', dir: 'info', rule: '天喜', source: '神煞（以出生年的地支查）', text: `${gz}年走到你的天喜（喜事的星）：容易有值得慶祝的事。` });
+    if (gz[1] === hx.紅鸞) signals.push({ topic: 'love', dir: 'good', rule: '紅鸞', ruleId: 'bazi.hongluan', school: 'hongluan', cite: 'shensha:紅鸞', source: '神煞（以出生年的地支查）', text: `${gz}年走到你的紅鸞${hl}` });
+    else if (gz[1] === hx.天喜) signals.push({ topic: 'love', dir: 'info', rule: '天喜', ruleId: 'bazi.tianxi', school: 'hongluan', cite: 'shensha:天喜', source: '神煞（以出生年的地支查）', text: `${gz}年走到你的天喜（喜事的星）：容易有值得慶祝的事。` });
   }
   // 3. 地支沖合、太歲、神煞：有計分的才算方向；同一件事已經算過的（sameAs）不重複。
   // 解讀、建議照年紀換（人生時間軸的「其他傳統說法」同一套，warnTextOf），名稱、條件、分數不變
   for (const w0 of ws) {
     if (w0.sameAs) continue;
     const w = warnTextOf(w0, life);
+    const wr = warnRule(w0);
     for (const topic of warningTopics(w, type)) {
-      signals.push({ topic, dir: dirOf(w.score), rule: w.title, source: w.school, advice: w.advice, text: `${w.condition}。${w.explanation}` });
+      signals.push({ topic, dir: dirOf(w.score), rule: w.title, ruleId: wr.id, school: wr.school, cite: wr.cite, source: w.school, advice: w.advice, text: `${w.condition}。${w.explanation}` });
     }
   }
   return finish(base, signals, BAZI_COVER[type]);
@@ -208,13 +213,15 @@ function baziSystem({ type, date, bazi, gender, data, life = 'work' }) {
 const palaceTopics = (name, life = 'work') => (name === '命宮' || (life === 'young' && name === '夫妻') ? [] : [...(THEME_TOPIC[PALACE_THEME[name]] || []), ...(name === '遷移' ? ['travel'] : [])]);
 
 function ziweiSystem({ type, date, ziwei, ziweiError, hasTime, gender, data, life = 'work' }) {
-  const base = { id: 'ziwei', name: '紫微', method: '斗數（流年、斗君流月、流日）', personal: true, data };
+  const base = { id: 'ziwei', name: '紫微', method: '斗數（流年、斗君流月、流日）', school: 'ziwei-default', personal: true, data };
   if (!ziwei) {
     if (!hasTime) return off(base, '沒有出生時間：紫微要知道出生的時辰', [{ topics: ALL, fix: '出生時間', what: '紫微' }]);
     if (gender !== '男' && gender !== '女') return off(base, '沒有填性別：紫微要分男女排盤', [{ topics: ALL, fix: '性別', what: '紫微' }]);
     return off(base, ziweiError || '紫微排不出來：請到「我的」確認生日和出生時間');
   }
   const z = ziwei.chart;
+  // 派別照排盤的設定（通行版、中州派）：依據的流派跟著寫
+  if (z.school === 'zhongzhou') base.school = 'ziwei-zhongzhou';
   const day = z.flows.days.find((x) => sameDay(x.date, date));
   // 畫面要用這一天排流月流日；拿到別天的盤（例如快取沒更新）寧可明講，也不要默默算成別的月份
   if (!day) throw new RangeError(`紫微的流月流日沒有排到 ${isoDate(date)}（buildZiwei 的 flows 要包含這一天）`);
@@ -237,21 +244,21 @@ function ziweiSystem({ type, date, ziwei, ziweiError, hasTime, gender, data, lif
   // 1. 整體：照流月流日卡，化忌進命宮（這段時間的命宮或本命命宮）要小心、化祿進去比較順，兩個都進就是好壞都有
   const into = (m) => m.palace === r.palace || m.palace === '命宮';
   const [lu, , , ji] = r.mutagens;
-  signals.push({ topic: 'overall', dir: into(ji) && into(lu) ? 'mixed' : into(ji) ? 'bad' : into(lu) ? 'good' : 'info', rule: '化祿、化忌進命宮', source: '紫微流月流日', text: r.reason });
+  signals.push({ topic: 'overall', dir: into(ji) && into(lu) ? 'mixed' : into(ji) ? 'bad' : into(lu) ? 'good' : 'info', rule: '化祿、化忌進命宮', ruleId: 'ziwei.lu-ji-ming', source: '紫微流月流日', text: r.reason });
   // 2. 這段時間的命宮走到哪一宮：那一宮管的事比較有感（不分好壞）
-  for (const topic of palaceTopics(r.palace, life)) signals.push({ topic, dir: 'info', rule: '命宮走到哪一宮', source: '紫微流月流日', text: `${unit}的命宮走到本命${palaceLabel(r.palace)}：${r.focus}` });
+  for (const topic of palaceTopics(r.palace, life)) signals.push({ topic, dir: 'info', rule: '命宮走到哪一宮', ruleId: 'ziwei.flow-palace', source: '紫微流月流日', text: `${unit}的命宮走到本命${palaceLabel(r.palace)}：${r.focus}` });
   // 3. 四化落在哪一宮：祿權科算順、忌算要小心（綜合解讀）；化科進命宮、官祿、父母，化忌進父母照人生專題的考試看法
   for (const m of r.mutagens) {
     const d = m.mutagen === '化忌' ? 'bad' : 'good';
-    for (const topic of palaceTopics(m.palace, life)) signals.push({ topic, dir: d, rule: `${m.mutagen}在${palaceLabel(m.palace)}`, source: '四化落宮（綜合解讀）', text: m.text });
-    if (m.mutagen === '化科' && ['命宮', '官祿', '父母'].includes(m.palace)) signals.push({ topic: 'study', dir: 'good', rule: `化科進${palaceLabel(m.palace)}`, source: '人生專題（考試）', text: `化科（${m.star}）進到${palaceLabel(m.palace)}：讀書、考試、證照比較順。` });
-    if (m.mutagen === '化忌' && m.palace === '父母') signals.push({ topic: 'study', dir: 'bad', rule: '化忌進父母宮', source: '人生專題（考試）', text: `化忌（${m.star}）進到父母宮：文書、報名資料多檢查。` });
+    for (const topic of palaceTopics(m.palace, life)) signals.push({ topic, dir: d, rule: `${m.mutagen}在${palaceLabel(m.palace)}`, ruleId: 'ziwei.mutagen-palace', source: '四化落宮（綜合解讀）', text: m.text });
+    if (m.mutagen === '化科' && ['命宮', '官祿', '父母'].includes(m.palace)) signals.push({ topic: 'study', dir: 'good', rule: `化科進${palaceLabel(m.palace)}`, ruleId: 'ziwei.study-ke', source: '人生專題（考試）', text: `化科（${m.star}）進到${palaceLabel(m.palace)}：讀書、考試、證照比較順。` });
+    if (m.mutagen === '化忌' && m.palace === '父母') signals.push({ topic: 'study', dir: 'bad', rule: '化忌進父母宮', ruleId: 'ziwei.study-ji', source: '人生專題（考試）', text: `化忌（${m.star}）進到父母宮：文書、報名資料多檢查。` });
   }
   // 閏月上半月兩派不同：照《全書》整個閏月算下個月的結果也列出來（只當依據，不另外算方向）
   const alt = type === 'month' ? month.leapAlt : type === 'day' && day.leapHead ? month.leapAlt : null;
   if (alt) {
     const ra = flowReading(z, alt, { unit: '這段時間' });
-    signals.push({ topic: 'overall', dir: 'info', rule: '閏月兩派', source: '《紫微斗數全書》', text: `${range(alt.from, alt.to)} 是閏月上半月，兩派算法不同：照《全書》整個閏月算下個月，命宮在本命${palaceLabel(ra.palace)}，${ra.reason}` });
+    signals.push({ topic: 'overall', dir: 'info', rule: '閏月兩派', ruleId: 'ziwei.leap-alt', school: 'ziwei-leap-quanshu', cite: 'ziwei:閏月', source: '《紫微斗數全書》', text: `${range(alt.from, alt.to)} 是閏月上半月，兩派算法不同：照《全書》整個閏月算下個月，命宮在本命${palaceLabel(ra.palace)}，${ra.reason}` });
   }
   return finish(base, signals, ALL);
 }
@@ -262,7 +269,7 @@ const isChange = (h) => (OUTER.includes(h.transit) && LIFE_POINTS.includes(h.poi
   || (h.angle === 0 && h.transit === h.point && (h.transit === 'Saturn' || h.transit === 'Jupiter'));
 
 function transitSystem({ type, date, natal, tz, data, srPlace, timeGuess, life = 'work' }) {
-  const base = { id: 'transit', name: '占星', method: '行運行星對本命盤的角度', personal: true, data };
+  const base = { id: 'transit', name: '占星', method: '行運行星對本命盤的角度', school: 'western', personal: true, data };
   if (!natal) return off(base, '本命盤算不出來（生日資料不完整）');
   // 一年用太陽回歸年（太陽回到出生度數那天換年），加上回歸盤的重點；一天、一個月照國曆。
   // 回歸年的起訖用回歸盤地點的時區（住國外的人，生日那天照當地的日期算），沒選地點用出生地的時區
@@ -282,7 +289,7 @@ function transitSystem({ type, date, natal, tz, data, srPlace, timeGuess, life =
   const res = natalTransits(natal, plan, { tz: ptz, life });
   base.period = { type, start: g.from, end: g.to, edge: sr ? '太陽回歸' : '國曆', label: g.label };
   const signals = res.aspects.flatMap((h) => [...(POINT_TOPICS[h.point] || []), ...(isChange(h) ? ['change'] : [])].map((topic) => ({
-    topic, dir: h.tone === 'good' ? 'good' : h.tone === 'care' ? 'bad' : 'info', rule: h.title, source: '行運對本命', text: `${h.title}（${h.when}）：${h.text}`,
+    topic, dir: h.tone === 'good' ? 'good' : h.tone === 'care' ? 'bad' : 'info', rule: h.title, ruleId: 'transit.aspect', source: '行運對本命', text: `${h.title}（${h.when}）：${h.text}`,
   })));
   if (sr) signals.push(...srSignals(sr, life));
   const keys = new Set(res.keys);
@@ -295,7 +302,7 @@ function transitSystem({ type, date, natal, tz, data, srPlace, timeGuess, life =
 // ── 生命靈數 ──────────────────────────────────────────────────────────────
 
 function numerologySystem({ type, date, birth, life = 'work' }) {
-  const base = { id: 'numerology', name: '生命靈數', method: '流年數、流日數', personal: true, data: 'full' };
+  const base = { id: 'numerology', name: '生命靈數', method: '流年數、流日數', school: 'numerology', personal: true, data: 'full' };
   if (type === 'month') return off(base, '生命靈數在 App 裡只有流年數和流日數，沒有逐月的看法');
   if (type === 'year') {
     const n = personalYearNumber(birth, date.y);
@@ -303,25 +310,25 @@ function numerologySystem({ type, date, birth, life = 'work' }) {
     base.period = { type, start: { y: date.y, m: 1, d: 1 }, end: { y: date.y, m: 12, d: 31 }, edge: '國曆', label: `${date.y} 年（國曆），流年數 ${n}` };
     const text = `流年數 ${n}：${personalYearText(n, birth.y, date.y)}`;
     // 綜合解讀：整體看流年數的好壞（4、5 好壞參半），點名的主題只有「好」才算方向，其他是這一年的重點
-    const signals = [{ topic: 'overall', dir: toneDir(sig.tone), rule: `流年數 ${n}`, source: '生命靈數流年', text }];
+    const signals = [{ topic: 'overall', dir: toneDir(sig.tone), rule: `流年數 ${n}`, ruleId: 'num.year', source: '生命靈數流年', text }];
     // 依據那一行會寫出點名的主題：孩子、長輩用那一列的名字（「流年數 1（學校生活）」），不寫「（工作）」「（錢）」
     const themeWord = (topic) => (TOPIC_LABEL_LIFE[life] && TOPIC_LABEL_LIFE[life][topic]) || sig.theme;
-    for (const topic of THEME_TOPIC[sig.theme] || []) signals.push({ topic, dir: sig.tone === 'good' ? 'good' : 'info', rule: `流年數 ${n}（${themeWord(topic)}）`, source: '生命靈數流年', text });
+    for (const topic of THEME_TOPIC[sig.theme] || []) signals.push({ topic, dir: sig.tone === 'good' ? 'good' : 'info', rule: `流年數 ${n}（${themeWord(topic)}）`, ruleId: 'num.year-theme', source: '生命靈數流年', text });
     return finish(base, signals, ['overall', 'career', 'money']);
   }
   const n = personalDayNumber(birth, date);
   base.period = { type, start: date, end: date, edge: '當天', label: `流日數 ${n}` };
   const text = `流日數 ${n}：${(life === 'young' && DAY_NUMBER_YOUNG[n]) || DAY_NUMBER_TEXT[n]}。`;
-  const overall = { topic: 'overall', dir: dirOf(NUMBER_DAY[n] || 0), rule: `流日數 ${n}`, source: '今日指數', text };
+  const overall = { topic: 'overall', dir: dirOf(NUMBER_DAY[n] || 0), rule: `流日數 ${n}`, ruleId: 'num.day', source: '今日指數', text };
   // 偏財運那一票孩子不列（今日頁看孩子也不放偏財），零用錢這一列就少了生命靈數
   if (life === 'young') return finish(base, [overall], ['overall']);
-  return finish(base, [overall, { topic: 'money', dir: dirOf(DAY_NUMBER_WEALTH[n] || 0), rule: `流日數 ${n}`, source: '偏財運', text }], ['overall', 'money']);
+  return finish(base, [overall, { topic: 'money', dir: dirOf(DAY_NUMBER_WEALTH[n] || 0), rule: `流日數 ${n}`, ruleId: 'num.day-money', source: '偏財運', text }], ['overall', 'money']);
 }
 
 // ── 瑪雅曆 ────────────────────────────────────────────────────────────────
 
 function mayaSystem({ type, date, birth, mayaCount }) {
-  const base = { id: 'maya', name: '瑪雅曆', method: mayaCount === 'traditional' ? '傳統馬雅曆（套用五大神諭）' : '13 月亮曆（五大神諭）', personal: true, data: 'full' };
+  const base = { id: 'maya', name: '瑪雅曆', method: mayaCount === 'traditional' ? '傳統馬雅曆（套用五大神諭）' : '13 月亮曆（五大神諭）', school: mayaCount === 'traditional' ? 'maya-traditional' : 'maya-dreamspell', personal: true, data: 'full' };
   if (type === 'month') return off(base, '瑪雅曆沒有對應國曆月份的看法');
   // 生日在名單裡已經驗過（1900～2100 的合法日期），mayaKin、yearKin 不會是 null
   const me = mayaKin(birth, mayaCount);
@@ -339,7 +346,7 @@ function mayaSystem({ type, date, birth, mayaCount }) {
     base.period = { type, start: yk.from, end: addDays(next, -1), edge: '生日換年', label: `流年印記 KIN ${yk.kin}（${range(yk.from, addDays(next, -1))}，生日換年）` };
     text = `流年印記 KIN ${yk.kin}「${yk.title}」${YEAR_KIN_REL[rel]}：這一年的關鍵字是${SEAL_TEXT[yk.seal.n].keys.join('、')}。`;
   }
-  return finish(base, [{ topic: 'overall', dir: MAYA_DIR[rel] || 'info', rule: '五大神諭的位置', source: base.method, text }], ['overall']);
+  return finish(base, [{ topic: 'overall', dir: MAYA_DIR[rel] || 'info', rule: '五大神諭的位置', ruleId: 'maya.oracle', source: base.method, text }], ['overall']);
 }
 
 // ── 大環境（大家都一樣，不算票） ─────────────────────────────────────────────
@@ -352,7 +359,7 @@ function gregorian(type, date) {
 }
 
 function skySystem({ type, date, tz, life = 'work' }) {
-  const base = { id: 'sky', name: '天象', method: '水星逆行、日月食', personal: false, data: 'full' };
+  const base = { id: 'sky', name: '天象', method: '水星逆行、日月食', school: 'astronomy', personal: false, data: 'full' };
   const { from, to, label } = gregorian(type, date);
   const days = Math.round((Date.UTC(to.y, to.m - 1, to.d) - Date.UTC(from.y, from.m - 1, from.d)) / 86400000) + 1;
   base.period = { type, start: from, end: to, edge: '國曆', label };
@@ -362,26 +369,26 @@ function skySystem({ type, date, tz, life = 'work' }) {
     const text = `水星逆行 ${range(p.start, p.end)}：${MONTH_NOTE[life].水逆}`;
     // 一整年裡的逆行只是其中幾段：年只列出來，月和日碰到才算要小心（一樣不算票）
     const d = type === 'year' ? 'info' : 'bad';
-    for (const topic of ['travel', 'career']) signals.push({ topic, dir: d, rule: '水星逆行', source: '天象（大家都一樣）', text });
+    for (const topic of ['travel', 'career']) signals.push({ topic, dir: d, rule: '水星逆行', ruleId: 'sky.mercury-rx', source: '天象（大家都一樣）', text });
   }
   for (const e of eclipsesBetween(from, days, tz)) {
-    signals.push({ topic: 'overall', dir: 'info', rule: '日月食', source: '天象（大家都一樣）', text: `${e.type}${e.kind === 'lunar' ? '月食' : '日食'}（${md(e.date)}）：傳統上的轉折點，重大決定避開前後幾天。` });
+    signals.push({ topic: 'overall', dir: 'info', rule: '日月食', ruleId: 'sky.eclipse', source: '天象（大家都一樣）', text: `${e.type}${e.kind === 'lunar' ? '月食' : '日食'}（${md(e.date)}）：傳統上的轉折點，重大決定避開前後幾天。` });
   }
   return finish(base, signals, []);
 }
 
 function almanacSystem({ date, life = 'work' }) {
-  const base = { id: 'almanac', name: '農民曆', method: '黃道黑道、宜忌', personal: false, data: 'full' };
+  const base = { id: 'almanac', name: '農民曆', method: '黃道黑道、宜忌', school: 'almanac', personal: false, data: 'full' };
   const a = almanac(date);
   base.period = { type: 'day', start: date, end: date, edge: '當天', label: a.lunarText };
   const black = a.tianShen.includes('黑道');
-  const signals = [{ topic: 'overall', dir: black ? 'bad' : 'good', rule: '黃道黑道', source: '農民曆（大家都一樣）', text: `${a.tianShen}：傳統上${black ? '重要的事宜低調' : '適合辦事'}。` }];
+  const signals = [{ topic: 'overall', dir: black ? 'bad' : 'good', rule: '黃道黑道', ruleId: 'almanac.huangdao', source: '農民曆（大家都一樣）', text: `${a.tianShen}：傳統上${black ? '重要的事宜低調' : '適合辦事'}。` }];
   // 擇日也這樣算：宜或忌寫「諸事不宜」都是大事避開的日子
-  if (a.yi.includes('諸事不宜') || a.ji.includes('諸事不宜')) signals.push({ topic: 'overall', dir: 'bad', rule: '諸事不宜', source: '農民曆（大家都一樣）', text: '農民曆這天諸事不宜：大事能改期就改期。' });
+  if (a.yi.includes('諸事不宜') || a.ji.includes('諸事不宜')) signals.push({ topic: 'overall', dir: 'bad', rule: '諸事不宜', ruleId: 'almanac.zhushi-buyi', source: '農民曆（大家都一樣）', text: '農民曆這天諸事不宜：大事能改期就改期。' });
   for (const [list, d, word] of [[a.yi, 'good', '宜'], [a.ji, 'bad', '忌']]) {
     const by = new Map();
     for (const w of list) if (ALMANAC_TOPICS[w] && (life !== 'young' || ALMANAC_YOUNG.has(ALMANAC_TOPICS[w]))) by.set(ALMANAC_TOPICS[w], [...(by.get(ALMANAC_TOPICS[w]) || []), w]);
-    for (const [topic, ws] of by) signals.push({ topic, dir: d, rule: `${word}${ws.join('、')}`, source: '農民曆（大家都一樣）', text: `農民曆這天${word}${ws.join('、')}。` });
+    for (const [topic, ws] of by) signals.push({ topic, dir: d, rule: `${word}${ws.join('、')}`, ruleId: d === 'good' ? 'almanac.yi' : 'almanac.ji', source: '農民曆（大家都一樣）', text: `農民曆這天${word}${ws.join('、')}。` });
   }
   return finish(base, signals, []);
 }
@@ -491,6 +498,64 @@ function warningText(r, W) {
   if (r.cls === 'insufficient') return `${parts.join('；')}；能判斷${r.label}好壞的系統不到兩個，參考就好。`;
   // 觀點不同卻只有一段：只有一個系統有看法、而且它自己好壞都有
   return r.cls === 'differ' && parts.length === 1 ? `${parts[0]}，其他系統沒有特別的訊號。` : `${parts.join('；')}。`;
+}
+
+// 契約的換年、換日規則（V2 第 2 輪先放進契約，第 6 輪 X6 才在畫面上統一顯示）：照各轉接函式實際的算法寫，改算法時一起改
+const PERIOD_RULE = {
+  bazi: { yearRule: '立春換年', dayRule: '國曆日期當天的干支' },
+  ziwei: { yearRule: '農曆正月初一換年', dayRule: '農曆日期，以白天為準（不碰子時換日）' },
+  transit: { yearRule: '太陽回到出生度數那天換年', dayRule: '國曆日期' },
+  numerology: { yearRule: '國曆 1 月 1 日換年', dayRule: '國曆日期' },
+  maya: { yearRule: '生日換年', dayRule: '國曆日期' },
+  sky: { yearRule: '國曆', dayRule: '國曆日期' },
+  almanac: { yearRule: '農曆', dayRule: '國曆日期當天' },
+};
+
+/** 同一條規則（代號、流派、出處都一樣）在一個觀點裡只記一次 */
+function uniqRules(evidence) {
+  const seen = new Map();
+  for (const e of evidence) seen.set(`${e.ruleId}|${e.school}|${e.cite}`, { id: e.ruleId, school: e.school, cite: e.cite });
+  return [...seen.values()];
+}
+
+/**
+ * 交叉分析轉成資料契約（contract.js）：每個系統、每個主題一份。第二層的流派、出處、限制從這裡取，
+ * 測試檢查每一份都過 checkContract。原本的 systems、rows 不變，畫面其他地方照舊讀。
+ */
+export function toContracts(r) {
+  return r.systems.filter((s) => s.available).flatMap((s) => s.views.map((v) => makeContract({
+    system: s.id, topic: v.topic, subject: 'viewed', scale: r.type,
+    period: { type: v.period.type, start: v.period.start, end: v.period.end, label: v.period.label, ...PERIOD_RULE[s.id] },
+    school: s.school,
+    plain: { summary: v.finding, advice: v.advice },
+    professional: {
+      inputs: { data: v.data, method: v.method },
+      results: { direction: v.direction },
+      rules: uniqRules(v.evidence),
+      reasoning: v.evidence.map((e) => e.detail),
+      limitations: v.limits,
+    },
+    // 記整個系統缺什麼：缺資料少看的主題（沒有出生時間時占星的家庭）本來就沒有觀點可以掛，只按主題過濾會永遠是空的
+    dataGaps: s.gaps.map(({ fix, what }) => ({ fix, what })),
+  })));
+}
+
+/**
+ * 第二層「各系統的流派、出處與限制」：每個系統一筆（照 systems 的順序）。流派、出處從這段期間的契約收集
+ * （系統主要的流派排第一個），限制照系統（cross-texts.js 的 SYSTEM_LIMITS）。字都在這裡組好，畫面只排版。
+ */
+export function basisOf(r) {
+  const cs = toContracts(r);
+  return r.systems.map((s) => {
+    if (!s.available) return { id: s.id, name: s.name, available: false, reason: s.reason, schools: [], cites: [], limits: [] };
+    const rules = cs.filter((c) => c.system === s.id).flatMap((c) => c.professional.rules);
+    return {
+      id: s.id, name: s.name, available: true, reason: '',
+      schools: [...new Set([s.school, ...rules.map((x) => x.school)])].map((k) => SCHOOLS[k]),
+      cites: [...new Set(rules.map((x) => x.cite).filter(Boolean))].map(citeText),
+      limits: SYSTEM_LIMITS[s.id],
+    };
+  });
 }
 
 /**

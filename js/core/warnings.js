@@ -34,6 +34,15 @@ function shenshaWarnings(period, label, zhi, bazi) {
   }));
 }
 
+/**
+ * 一筆預警的規則代號、流派、出處（交叉分析的依據、人生時間軸的「其他傳統說法」用；流派名稱在 sources.js 的 SCHOOLS）。
+ * 白虎兩種排法、太歲（民俗）和子平的沖合刑害、神煞分開標，畫面才看得出哪一條是哪一家的說法。
+ */
+export function warnRule(w) {
+  const school = { 白虎: 'baihu-classic', 白虎坊間: 'baihu-almanac' }[w.trigger.type] || (w.category === 'taisui' ? 'folk-taisui' : 'ziping');
+  return { id: `warn.${w.category}.${w.trigger.type}`, school, cite: w.cite };
+}
+
 const TONE_SCORE = { 喜: 1, 平: 0, 忌: -1 };
 /** 流年干支喜忌加總（喜 +1、平 0、忌 −1，天干地支各算）：人生時間軸和人生專題都用它算預警，兩邊才會一樣 */
 export const toneSumOf = (ln) => (ln && ln.tone ? TONE_SCORE[ln.tone.gan] + TONE_SCORE[ln.tone.zhi] : 0);

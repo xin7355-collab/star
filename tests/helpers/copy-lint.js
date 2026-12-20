@@ -43,8 +43,9 @@ export function lintMaster(m, { minPoints = 2, birthYear = null, year = null } =
   // closing：老師叮嚀（2026-12-13 口吻範本的收尾），和斷語一樣看得到，口吻、術語、年份歲數都要過
   // sumSo：三行結論用的短版「怎麼做」（老師叮嚀講過的換運不再講），一樣看得到
   // lead：斷語上面那一行（人生專題看孩子時講「年份從 18 歲起看」），一樣看得到
+  // basis.limits：「看完整解讀」最後的「依據與限制」（V2 第 2 批），和斷語過同一套口吻檢查（放寬限制欄位的檢查是 L3，要先問使用者）
   const all = [m.lead, m.verdict, m.closing, ...pts.flatMap((p) => [p.claim, p.because, p.so, p.sumSo]), ...(m.why || []).map((w) => w.text),
-    ...(m.remedies || []).flatMap((r) => [r.title, ...(r.steps || [])]), ...(m.boosts || [])].filter((t) => t !== null && t !== undefined && t !== '');
+    ...(m.remedies || []).flatMap((r) => [r.title, ...(r.steps || [])]), ...(m.boosts || []), ...((m.basis && m.basis.limits) || [])].filter((t) => t !== null && t !== undefined && t !== '');
   for (const t of all) if (/undefined|null|NaN|\[object/.test(String(t))) problems.push(`壞掉的字：${t}`);
   for (const t of all) for (const v of voiceProblems(t)) problems.push(`${v.label}「${v.hit}」：${t}`);
   for (const t of all) for (const y of yearsWithoutAge(t, birthYear)) problems.push(`年份要括號歲數「${y}」：${t}`);

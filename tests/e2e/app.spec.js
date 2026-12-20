@@ -754,6 +754,48 @@ test('交叉分析：同一段時間各系統並列（一天、一個月、一�
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('交叉分析第二層（V2 第 2 輪）：依據標出流派和出處（坊間文昌表、坊間農民曆排法的白虎）、最後一張卡列各系統的流派、出處與限制；原本的字不動（2022 年）', async ({ page }) => {
+  await seed(page);
+  await page.clock.setFixedTime(new Date('2026-12-06T10:00:00+08:00'));
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('cross');
+  const intro = dv.locator('#cross-intro');
+  const seg = intro.getByRole('radiogroup', { name: '看多長的一段' });
+  await seg.locator('label', { hasText: '一年' }).click();
+  await intro.getByLabel('選日期').fill('2022-06-01');
+  await expect(intro.locator('#cross-periods h3')).toHaveText('2022/6/1 所在的一年');
+  await openFold(page, 'cross');
+  // 只有一條依據、就是摘要那一句（壬寅年的文昌）：流派和出處接在摘要下面；摘要本身照舊
+  const study = dv.locator('#cross-row-study');
+  await study.locator('.cross-detail > summary').click();
+  const wc = study.locator('#cross-study-bazi');
+  await expect(wc.locator(':scope > p.small').first()).toHaveText('寅是你的文昌（以日干查）：讀書、考試比較順。');
+  await expect(wc.locator('.cross-cite')).toHaveText('流派：坊間文昌表｜出處：坊間通行的文昌表（古籍出處待考證）');
+  // 坊間農民曆排法的白虎（屬馬，壬寅年白虎在午）：流派、出處都和古籍那一種分開寫
+  await expect(dv.locator('#cross-family-bazi .cross-cite')).toHaveText('流派：民俗・坊間農民曆的排法｜出處：坊間多數農民曆的排法（沒有古籍出處）');
+  // 和系統主要流派一樣、又沒有古籍出處的依據不多寫一行（生命靈數、瑪雅曆）；占星的一年多了太陽回歸盤，那幾條標回歸盤的流派
+  await expect(dv.locator('#cross-topics .cross-view[id$="-numerology"] .cross-cite, #cross-topics .cross-view[id$="-maya"] .cross-cite')).toHaveCount(0);
+  const sr = dv.locator('#cross-topics .cross-view[id$="-transit"] .cross-cite');
+  expect(await sr.count()).toBeGreaterThan(0);
+  expect(new Set(await sr.allTextContents())).toEqual(new Set(['流派：西洋占星・太陽回歸盤（整宮制）']));
+  // 最後一張主題卡：每個系統的流派（主要的排第一）、這一年真的用到的出處、限制
+  const basis = dv.locator('#cross-basis');
+  await expect(dv.locator('#cross-topics-3 #cross-basis')).toHaveCount(1);
+  await basis.locator(':scope > summary').click();
+  await expect(basis.locator('.cross-basis-sys h4')).toHaveText(['八字', '紫微', '占星', '生命靈數', '瑪雅曆', '天象']);
+  const bz = basis.locator('#cross-basis-bazi');
+  await expect(bz.locator('p')).toHaveText(['流派：子平、子平・扶抑法取喜用、民俗・坊間農民曆的排法、坊間文昌表', '出處：坊間多數農民曆的排法（沒有古籍出處）；坊間通行的文昌表（古籍出處待考證）', /^限制：喜用神照扶抑法取/, /^限制：文昌、羊刃這類神煞/]);
+  await expect(basis.locator('#cross-basis-transit p').first()).toHaveText('流派：西洋占星（回歸黃道）、西洋占星・太陽回歸盤（整宮制）');
+  await expect(basis.locator('#cross-basis-transit p', { hasText: '出處：' })).toHaveCount(0);
+  await expect(basis).not.toContainText(/undefined|null|NaN/);
+  // 換成一天：多一個農民曆，第二層跟著重畫
+  await seg.locator('label', { hasText: '一天' }).click();
+  await expect(basis.locator('.cross-basis-sys h4')).toHaveText(['八字', '紫微', '占星', '生命靈數', '瑪雅曆', '天象', '農民曆']);
+  await expect(basis.locator('#cross-basis-almanac p').first()).toHaveText('流派：通行農民曆');
+});
+
 test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生命靈數、稱骨都算得出來', async ({ page }) => {
   await seed(page);
   await page.goto('/');
@@ -777,6 +819,19 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(syn.locator('ol.points > li', { hasText: '最明顯的特質：「愛思考、會分析」' })).toContainText('紫微（命宮天機）');
   await expect(syn.locator('ol.points > li', { hasText: '適合的工作方向：' })).toContainText('都指向這一類');
   await expect(syn.locator('ol.points > li', { hasText: /\d{4} 年（\d+ 歲）整體/ })).toBeVisible();
+  // 依據與限制（V2 第 2 批）：排在完整解讀最後；流派照參與的各家和設定的派別寫，出處只有八字的格局有古書可查，
+  // 限制講兩個容易誤會的地方——各家「今年」的起點不同、八字大運和紫微大限的十年起訖不同
+  const synBasis = syn.locator('details.master-full > details.master-basis');
+  await expect(syn.locator('details.master-full > :last-child')).toHaveClass(/master-basis/);
+  await synBasis.locator(':scope > summary').click();
+  await expect(synBasis.locator(':scope > summary')).toHaveText('依據與限制');
+  await expect(synBasis.locator('p')).toHaveText([
+    '流派：西洋占星（回歸黃道）、子平・扶抑法取喜用、子平・月令定格、紫微・通行版、生命靈數、瑪雅・13 月亮曆',
+    '出處：《子平真詮》的取格與成敗救應（待考證）',
+    '限制：「今年」各家的起點不同：八字從立春起、紫微從農曆新年起、生命靈數照國曆 1 月 1 日起、瑪雅從生日起；占星看今天木星和土星所在的星座。',
+    '限制：八字大運照交運日換、紫微大限照虛歲換，兩家的十年起訖不同；兩家都看順或都看守，才寫成這十年的結論。',
+  ]);
+  await expect(synBasis.locator('p').first()).toBeVisible();
   // 只有一個系統說的不進結論，收在摺疊裡
   await expect(syn.locator('#syn-singles summary')).toContainText('只有一家提到的');
   await expect(syn).not.toContainText(/undefined|null|NaN/);
@@ -810,6 +865,19 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(bzm.locator('ol.points > li', { hasText: '怎麼補「火」' })).toContainText('火對日主水來說是「財」');
   await expect(bzm.locator('ol.points > li', { hasText: '格局是偏印格' })).toBeVisible();
   await expect(bzm.locator('details.remedy summary').first()).toHaveText('補運：多接觸「火」，其次是「木」');
+  // 依據與限制（V2 第 2 批）：喜用照扶抑法、格局照月令定格（《子平真詮》沒有逐字核對紀錄，寫待考證）；
+  // 這張盤調候和扶抑法不衝突，不列調候；有出生時間，不寫只看三柱
+  const bzBasis = bzm.locator('details.master-full > details.master-basis');
+  await expect(bzBasis).toHaveCount(1);
+  await bzBasis.locator(':scope > summary').click();
+  await expect(bzBasis.locator('p')).toHaveText([
+    '流派：子平・扶抑法取喜用、子平・月令定格',
+    '出處：《子平真詮》的取格與成敗救應（待考證）',
+    '限制：喜用神照扶抑法取：看日主強弱，取讓五行平衡的那一個。調候法看出生季節的冷暖，兩種取法有時不同；開運佈置、幸運色照扶抑法。',
+    '限制：格局只看月令（出生月份那個字）定一生的主軸，和喜用神是兩套看法；兩者說法不同時，開運佈置、幸運色照喜用神。',
+    '限制：大運的好壞照喜用神看天干、地支各自的喜忌；交運日照出生時間和節氣推算。',
+  ]);
+  await expect(bzBasis.locator('p').last()).toBeVisible();
   // 格局：申月本氣庚透年干 → 偏印格；印章與成敗說明都在
   await expect(dv.locator('.geju-head h3')).toContainText('格局：偏印格');
   await expect(dv.locator('.seal')).toHaveText('偏印格');
@@ -825,6 +893,13 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(life.locator('details.ly').first()).toContainText('工作：');
   // 只提醒、不影響等級的傳統說法（刑害破、神煞、白虎…）收在每一年裡；犯太歲卡列出白虎的兩種算法
   await expect(life.locator('details.more', { hasText: '其他傳統說法（不影響等級' }).first()).toBeAttached();
+  // 第二層（V2 第 2 輪）：神煞那幾條寫出處、白虎兩種排法各寫流派和出處；子平的刑害破合不多寫一行；最後一行是限制
+  const extra2026 = life.locator('details.ly').first().locator('details.more', { hasText: '其他傳統說法' });
+  await expect(extra2026.locator('li')).toHaveCount(3);
+  await expect(extra2026.locator('.warn-cite')).toHaveText(['出處：《三命通會》卷三〈論羊刃〉', '出處：《三命通會》卷三〈論災煞〉']);
+  await expect(extra2026.locator('.warn-limit')).toHaveText(/^限制：神煞只看流年和流月，流日不看；/);
+  await expect(life.locator('details.ly').nth(4).locator('.warn-cite')).toHaveText(['流派：民俗・古籍的歲神排法｜出處：《欽定協紀辨方書》卷三白虎條']);
+  await expect(life.locator('details.ly').nth(8).locator('.warn-cite')).toHaveText(['流派：民俗・坊間農民曆的排法｜出處：坊間多數農民曆的排法（沒有古籍出處）']);
   await expect(dv.getByText('犯白虎（民俗）：').first()).toBeVisible();
   await expect(dv.getByText(/古籍算法（白虎在歲後四辰）是屬.；坊間多數農民曆的排法是屬./).first()).toBeVisible();
   await expect(life.locator('details.ly').first().locator('.sys', { hasText: '生命靈數' })).toBeVisible();

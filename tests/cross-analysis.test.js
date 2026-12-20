@@ -8,11 +8,13 @@ import { buildZiwei, flowYearRange } from '../js/core/ziwei.js';
 import { almanac, solarToLunar } from '../js/core/calendar.js';
 import { personalDayNumber } from '../js/core/windfall.js';
 import { addDays, isoDate } from '../js/core/date.js';
-import { analyzePeriod, compareSystems, buildWarnings, srPlaceFor, TOPICS, PERIOD_TYPES, PERIOD_NOTE, CLASS_LABEL, RULES_TEXT } from '../js/core/cross-analysis.js';
+import { analyzePeriod, compareSystems, buildWarnings, srPlaceFor, toContracts, basisOf, TOPICS, PERIOD_TYPES, PERIOD_NOTE, CLASS_LABEL, RULES_TEXT } from '../js/core/cross-analysis.js';
 import { returnMoment } from '../js/core/solar-return.js';
 import { TOPIC_GROUPS, groupTitles, crossWords, topicLabel, DAY_NUMBER_YOUNG, SHISHEN_FLIP } from '../js/core/cross-texts.js';
 import { wallFields } from '../js/core/tz.js';
-import { GOOD_SAY, BAD_SAY, GOOD_DO, BAD_DO, PARTIAL_NOTE, NONE_DO, FEW_NOTE, LIMITS } from '../js/core/cross-texts.js';
+import { GOOD_SAY, BAD_SAY, GOOD_DO, BAD_DO, PARTIAL_NOTE, NONE_DO, FEW_NOTE, LIMITS, SYSTEM_LIMITS } from '../js/core/cross-texts.js';
+import { checkContract, makeContract, CONTRACT_FIELDS, isRuleId } from '../js/core/contract.js';
+import { SCHOOLS, CITES, citeText } from '../js/core/sources.js';
 import { SHISHEN_YEAR as SHISHEN_PLAIN, SHISHEN_YEAR_YOUNG, SHISHEN_YEAR_OLD, yearOf } from '../js/core/lifeline-texts.js';
 import { DAY_NUMBER_TEXT } from '../js/core/windfall.js';
 
@@ -413,7 +415,7 @@ test('文字檢查：不出現定論、恐嚇、機率的字眼，也沒有斷�
   const BANNED = /一定|必有|必定|必然|注定|血光|車禍|車關|開刀|橫死|喪命|機率|%|剋夫|剋妻|命硬|守寡|短命|早死|保證|絕對會|普通/;
   // 例外：明講「不是機率」的免責句（規格書要求每筆觀點都附）、「不一定」（保留的說法，和打包票相反）
   const ALLOWED = ['不換算機率', '不是事件發生的機率', '不一定'];
-  const texts = [...LIMITS, ...Object.values(GOOD_SAY), ...Object.values(BAD_SAY), ...Object.values(GOOD_DO), ...Object.values(BAD_DO), PARTIAL_NOTE, NONE_DO, FEW_NOTE, ...RULES_TEXT, ...Object.values(PERIOD_NOTE)];
+  const texts = [...LIMITS, ...Object.values(SYSTEM_LIMITS).flat(), ...Object.values(GOOD_SAY), ...Object.values(BAD_SAY), ...Object.values(GOOD_DO), ...Object.values(BAD_DO), PARTIAL_NOTE, NONE_DO, FEW_NOTE, ...RULES_TEXT, ...Object.values(PERIOD_NOTE)];
   // 孩子版、長輩版的列名、卡片標題、結論與做法（第十七輪）
   for (const life of ['young', 'old']) {
     const w = crossWords(life);
@@ -434,6 +436,8 @@ test('文字檢查：不出現定論、恐嚇、機率的字眼，也沒有斷�
           for (const v of [...x.views, ...x.env]) texts.push(v.finding, ...v.advice, ...v.evidence.flatMap((e) => [e.rule, e.source, e.detail]));
         }
         texts.push(...r.warnings.flatMap((w) => [w.label, w.text]));
+        // 第二層「各系統的流派、出處與限制」（V2 第 2 輪）
+        for (const b of basisOf(r)) texts.push(b.reason, ...b.schools, ...b.cites, ...b.limits);
       }
     }
   }
@@ -778,4 +782,196 @@ test('十神被干支喜忌翻過方向時，句子跟著方向講：壓力後�
   }
   // 換掉的每一句都掃得到（沒掃到就測不到）
   for (const [, , , , , text] of cases.slice(0, 15)) assert.ok(flipped.has(text.split('：').slice(1).join('：')) || /日，/.test(text), `沒掃到：${text}`);
+});
+
+// ── V2 第 2 輪：依據拆三欄（L1）、資料契約、第二層的流派出處與限制 ─────────────────────────────
+
+const ruleEv = (r, id) => r.systems.flatMap((s) => s.views.flatMap((v) => v.evidence.filter((e) => e.ruleId === id).map((e) => ({ ...e, system: s.id, topic: v.topic }))));
+
+test('依據拆三欄（V2 L1）：每筆依據都有規則代號、登記過的流派、查得到的出處（沒有古籍出處的是 null）；同一個系統的同一條規則每次都標同一個流派和出處', () => {
+  // 和「文字檢查」同一組虛構的人；一年的地點給出生地（回歸盤的依據才會出來），其中一人用傳統馬雅曆
+  const people = [ME, person({ birth: at(1985, 2, 3), time: { h: 23, mi: 30 }, gender: '女' }), person({ time: null, gender: '女', birth: at(2001, 12, 31) }),
+    person({ birth: at(2020, 5, 5), time: { h: 10, mi: 0 }, gender: '男' }), person({ birth: at(1945, 2, 2), time: { h: 7, mi: 0 }, gender: '女' })];
+  const seen = new Map();
+  const ids = new Set();
+  let n = 0;
+  for (const [i, p] of people.entries()) {
+    for (const [type, start, step, k] of [['day', at(2026, 11, 20), 3, 4], ['month', at(2025, 7, 30), 45, 3], ['year', at(2020, 6, 1), 365, 11]]) {
+      for (let j = 0; j < k; j += 1) {
+        const date = addDays(start, j * step);
+        const extra = type === 'year' ? { srPlace: srPlaceFor(p.input, null), mayaCount: i === 1 ? 'traditional' : 'dreamspell' } : {};
+        const r = run(p, type, date, extra);
+        for (const s of r.systems) {
+          for (const v of s.views) {
+            for (const e of v.evidence) {
+              n += 1;
+              ids.add(e.ruleId);
+              const where = `${p.birth.y} 年生 ${type} ${isoDate(date)} ${s.name}「${e.rule}」`;
+              assert.ok(isRuleId(e.ruleId), `${where}：規則代號 ${e.ruleId} 格式不對`);
+              assert.ok(Object.hasOwn(SCHOOLS, e.school), `${where}：流派 ${e.school} 沒登記`);
+              assert.ok(e.cite === null || citeText(e.cite) !== '', `${where}：出處 ${e.cite} 查不到`);
+              // 系統的流派（紫微派別、瑪雅曆算法）會跟著設定換，所以照「系統的流派＋規則代號」比
+              const key = `${s.school}|${e.ruleId}`;
+              const val = `${e.school}|${e.cite}`;
+              if (seen.has(key)) assert.equal(seen.get(key), val, `${where}：同一條規則標了兩種流派或出處`);
+              seen.set(key, val);
+            }
+          }
+        }
+      }
+    }
+  }
+  assert.ok(n > 1000, `只掃到 ${n} 筆依據`);
+  // 掃到的規則要涵蓋八字、紫微、占星（含回歸盤）、生命靈數、瑪雅、天象、農民曆，以及預警的三類
+  for (const prefix of ['bazi.', 'ziwei.', 'transit.', 'sr.', 'num.', 'maya.', 'sky.', 'almanac.', 'warn.shensha.', 'warn.taisui.', 'warn.branch.']) {
+    assert.ok([...ids].some((id) => id.startsWith(prefix)), `沒掃到 ${prefix} 開頭的規則`);
+  }
+});
+
+test('依據拆三欄（V2 L1）：古籍、坊間、民俗分得出來——羊刃標《三命通會》、太歲是民俗沒有古籍出處、文昌是坊間表（出處待考證）、白虎兩種排法各標各的、紅鸞天喜與閏月標《全書》', () => {
+  const expectRule = (r, id, school, cite) => {
+    const es = ruleEv(r, id);
+    assert.ok(es.length, `${r.label} 要有 ${id}`);
+    for (const e of es) assert.deepEqual([e.school, e.cite], [school, cite], `${r.label} ${id}・${e.topic}`);
+    return es;
+  };
+  // 2020 庚子年：羊刃、災煞、沖太歲、地支相刑
+  const y2020 = run(ME, 'year', at(2020, 6, 1));
+  expectRule(y2020, 'warn.shensha.羊刃', 'ziping', 'shensha:羊刃');
+  expectRule(y2020, 'warn.shensha.災煞', 'ziping', 'shensha:災煞');
+  expectRule(y2020, 'warn.taisui.沖太歲', 'folk-taisui', null);
+  expectRule(y2020, 'warn.branch.相刑', 'ziping', null);
+  // 畫面上原本的「來源」那一格不動（第一批只加資料，不改字）
+  assert.ok(ruleEv(y2020, 'warn.shensha.羊刃').every((e) => typeof e.source === 'string' && e.source !== ''));
+  // 2022 壬寅年：坊間文昌、坊間農民曆排法的白虎
+  const y2022 = run(ME, 'year', at(2022, 6, 1));
+  const wc = expectRule(y2022, 'bazi.wenchang', 'wenchang-folk', 'wenchang:坊間');
+  assert.match(wc[0].source, /^神煞（以.+查）$/);
+  expectRule(y2022, 'warn.shensha.白虎坊間', 'baihu-almanac', 'shensha:白虎坊間');
+  assert.equal(ruleEv(y2022, 'warn.shensha.白虎').length, 0, '古籍排法的白虎 2022 年沒碰到，不能混在一起');
+  // 2023 天喜、2029 紅鸞、2030 古籍排法的白虎
+  expectRule(run(ME, 'year', at(2023, 6, 1)), 'bazi.tianxi', 'hongluan', 'shensha:天喜');
+  expectRule(run(ME, 'year', at(2029, 6, 1)), 'bazi.hongluan', 'hongluan', 'shensha:紅鸞');
+  expectRule(run(ME, 'year', at(2030, 6, 1)), 'warn.shensha.白虎', 'baihu-classic', 'shensha:白虎');
+  // 2025 年閏六月上半月：《全書》的閏月算法
+  expectRule(run(ME, 'month', at(2025, 7, 30)), 'ziwei.leap-alt', 'ziwei-leap-quanshu', 'ziwei:閏月');
+  // 干支喜忌是扶抑法取的喜用神；占星、回歸盤沒有古籍出處
+  expectRule(y2020, 'bazi.ganzhi-tone', 'fuyi', null);
+  const placed = run(ME, 'year', at(2026, 12, 6), { srPlace: srPlaceFor(ME.input, null) });
+  expectRule(placed, 'sr.rising', 'solar-return', null);
+  expectRule(placed, 'transit.aspect', 'western', null);
+  // 出處的字：古籍有書名卷篇；坊間、民俗的寫明沒有古籍出處或待考證（文昌坊間表不能寫成出自《三命通會》）
+  assert.equal(citeText(ruleEv(y2020, 'warn.shensha.羊刃')[0].cite), '《三命通會》卷五〈論陽刃〉');
+  assert.doesNotMatch(citeText(wc[0].cite), /三命通會/);
+  assert.match(citeText(wc[0].cite), /待考證/);
+});
+
+test('資料契約（V2 第 2 輪）：交叉分析每個系統、每個主題轉成一份契約，全部過 checkContract；字和原本的觀點一樣（先加資料，不改字）', () => {
+  const kid = person({ birth: at(2020, 5, 5), time: { h: 10, mi: 0 }, gender: '男' });
+  const noTime = person({ time: null, gender: '女', birth: at(2001, 12, 31) });
+  const cases = [[ME, 'day', at(2026, 12, 6)], [ME, 'month', at(2025, 7, 30)], [ME, 'year', at(2026, 12, 6), { srPlace: srPlaceFor(ME.input, null) }],
+    [ME, 'year', at(2022, 6, 1)], [noTime, 'year', at(2022, 6, 1), { mayaCount: 'traditional' }], [noTime, 'day', at(2026, 3, 10)], [kid, 'day', at(2026, 11, 20)], [kid, 'month', at(2026, 1, 15)]];
+  for (const [p, type, date, extra] of cases) {
+    const r = run(p, type, date, extra);
+    const cs = toContracts(r);
+    const where = `${p.birth.y} 年生 ${type} ${isoDate(date)}`;
+    const views = r.systems.filter((s) => s.available).flatMap((s) => s.views);
+    assert.equal(cs.length, views.length, `${where}：每個能算的系統、每個主題一份`);
+    for (const [i, c] of cs.entries()) {
+      const v = views[i];
+      assert.deepEqual(checkContract(c), [], `${where} ${c.system}・${c.topic}`);
+      assert.deepEqual([c.system, c.topic, c.scale, c.subject], [v.system, v.topic, type, 'viewed']);
+      assert.equal(c.plain.summary, v.finding);
+      assert.deepEqual(c.plain.advice, v.advice);
+      assert.deepEqual(c.professional.reasoning, v.evidence.map((e) => e.detail));
+      assert.equal(c.professional.results.direction, v.direction);
+      // 每一條依據的規則都在契約裡，同一條只記一次
+      assert.deepEqual(new Set(c.professional.rules.map((x) => `${x.id}|${x.school}|${x.cite}`)), new Set(v.evidence.map((e) => `${e.ruleId}|${e.school}|${e.cite}`)));
+      assert.deepEqual(c.professional.limitations, v.limits);
+      assert.ok(c.professional.limitations.length > LIMITS.length, `${where} ${c.system}：要有這個系統自己的限制`);
+    }
+    // 不能算的系統沒有契約（不硬湊一份空的）；缺的資料寫在 dataGaps
+    for (const s of r.systems.filter((x) => !x.available)) assert.ok(!cs.some((c) => c.system === s.id), `${where} ${s.name}`);
+  }
+  // 沒有出生時間：占星的每一份都寫少看了月亮（缺資料的家庭主題本來就沒有觀點，掛在系統上才講得出來）；有時間的沒有
+  const noTimeCs = toContracts(run(noTime, 'day', at(2026, 3, 10)));
+  const astro = noTimeCs.filter((c) => c.system === 'transit');
+  assert.ok(astro.length);
+  for (const c of astro) assert.deepEqual(c.dataGaps, [{ fix: '出生時間', what: '占星的月亮' }]);
+  assert.ok(noTimeCs.filter((c) => c.system !== 'transit').every((c) => !c.dataGaps.length));
+  assert.ok(toContracts(run(ME, 'day', at(2026, 3, 10))).every((c) => !c.dataGaps.length));
+});
+
+test('資料契約（V2 第 2 輪）：少欄、多欄（例如合計分數）、流派亂寫、出處查不到、規則代號格式不對、起訖顛倒、沒寫限制、組字組壞都會被擋', () => {
+  const good = toContracts(run(ME, 'year', at(2020, 6, 1))).find((c) => c.professional.rules.some((x) => x.cite));
+  assert.deepEqual(checkContract(good), []);
+  const broken = (f) => { const c = structuredClone(good); f(c); return checkContract(c); };
+  const has = (msgs, re) => assert.ok(msgs.some((m) => re.test(m)), `沒擋到：${re}（實際：${msgs.join('；') || '合格'}）`);
+  has(broken((c) => { delete c.school; }), /^少了 school$/);
+  has(broken((c) => { c.total = 3; }), /^多了 total（契約沒有這一欄）$/);
+  has(broken((c) => { c.school = 'made-up'; }), /^school 沒有登記：made-up$/);
+  has(broken((c) => { c.subject = 'someone'; }), /^subject 不認得：someone$/);
+  has(broken((c) => { c.scale = 'week'; }), /^scale 不認得：week$/);
+  has(broken((c) => { c.professional.rules[0].school = 'made-up'; }), /流派沒有登記：made-up$/);
+  has(broken((c) => { c.professional.rules.find((x) => x.cite).cite = 'shensha:不存在'; }), /出處查不到：shensha:不存在$/);
+  has(broken((c) => { c.professional.rules[0].id = 'Bazi tone'; }), /^規則代號格式不對/);
+  // 規則代號改用切字比對（不用巢狀重複的正規表示式）：沒有點、點在頭尾、兩個點連在一起、中間有空白都要擋
+  for (const id of ['bazi', 'bazi.', '.tone', 'bazi..tone', 'bazi.ganzhi tone', 'Bazi.tone', undefined]) {
+    has(broken((c) => { c.professional.rules[0].id = id; }), /^規則代號格式不對/);
+  }
+  for (const id of ['bazi.ganzhi-tone', 'warn.shensha.羊刃', 'sr.sun-house']) assert.equal(isRuleId(id), true, id);
+  has(broken((c) => { c.professional.rules = []; }), /^professional\.rules 至少要有一條規則$/);
+  has(broken((c) => { c.period.start = at(2031, 1, 1); }), /^period 的起日晚於訖日$/);
+  has(broken((c) => { c.period.end = null; }), /^period 的起訖要是日期$/);
+  has(broken((c) => { delete c.period.dayRule; }), /^period 少了 dayRule$/);
+  has(broken((c) => { c.professional.limitations = []; }), /^professional\.limitations 至少要有一句限制$/);
+  has(broken((c) => { c.plain.summary = ' '; }), /^plain\.summary 要有一句白話$/);
+  has(broken((c) => { c.plain.advice = ['', '多休息']; }), /^plain\.advice 要是一串文字$/);
+  has(broken((c) => { c.plain.summary = `${c.plain.summary}undefined`; }), /^文字裡有 undefined、NaN 或 null$/);
+  has(broken((c) => { c.dataGaps = [{ fix: '補出生時間' }]; }), /^dataGaps 每一筆/);
+  assert.deepEqual(checkContract(null), ['不是一份契約（要是物件）']);
+  assert.deepEqual(checkContract([good]), ['不是一份契約（要是物件）']);
+  // makeContract 只收契約的欄位：轉接時多帶一欄（例如合計分數）不會被帶進去，欄位順序固定
+  assert.deepEqual(Object.keys(good), CONTRACT_FIELDS);
+  assert.deepEqual(Object.keys(makeContract({ ...good, total: 3 })), CONTRACT_FIELDS);
+});
+
+test('第二層「各系統的流派、出處與限制」（V2 第 2 輪）：每個系統一筆、順序和系統一樣；主要流派排第一個；出處只列這段期間真的用到的；不能算的寫原因', () => {
+  const r = run(ME, 'year', at(2022, 6, 1));
+  const b = basisOf(r);
+  assert.deepEqual(b.map((x) => x.id), r.systems.map((s) => s.id));
+  for (const [i, s] of r.systems.entries()) {
+    assert.equal(b[i].name, s.name);
+    assert.equal(b[i].available, true);
+    assert.equal(b[i].schools[0], SCHOOLS[s.school], `${s.name}：主要流派排第一個`);
+    assert.equal(new Set(b[i].schools).size, b[i].schools.length);
+    assert.deepEqual(b[i].limits, SYSTEM_LIMITS[s.id]);
+  }
+  const bazi = b.find((x) => x.id === 'bazi');
+  // 2022：坊間文昌、坊間農民曆排法的白虎、扶抑法的干支喜忌都列；沒走到紅鸞、羊刃，就不列那兩個出處
+  for (const k of ['wenchang-folk', 'baihu-almanac', 'fuyi']) assert.ok(bazi.schools.includes(SCHOOLS[k]), k);
+  assert.ok(bazi.cites.includes('坊間通行的文昌表（古籍出處待考證）'));
+  assert.ok(bazi.cites.includes('坊間多數農民曆的排法（沒有古籍出處）'));
+  assert.ok(!bazi.cites.some((c) => /紅鸞|陽刃/.test(c)), bazi.cites.join('、'));
+  assert.equal(new Set(bazi.cites).size, bazi.cites.length, '同一個出處只列一次');
+  assert.deepEqual(b.find((x) => x.id === 'transit').cites, [], '占星沒有古籍出處');
+  // 閏月上半月：紫微多列《全書》的閏月算法和出處
+  const zw = basisOf(run(ME, 'month', at(2025, 7, 30))).find((x) => x.id === 'ziwei');
+  assert.deepEqual(zw.schools, [SCHOOLS['ziwei-default'], SCHOOLS['ziwei-leap-quanshu']]);
+  assert.deepEqual(zw.cites, ['《紫微斗數全書》安身命的閏月規則（待考證）']);
+  // 一天多一個農民曆；沒有出生時間、沒有性別：紫微不能算，寫原因、不列流派和限制
+  const day = basisOf(run(person({ time: null, gender: '女', birth: at(2001, 12, 31) }), 'day', at(2026, 12, 6)));
+  assert.equal(day.at(-1).id, 'almanac');
+  assert.deepEqual(day.at(-1).schools, [SCHOOLS.almanac]);
+  const off = day.find((x) => x.id === 'ziwei');
+  assert.equal(off.available, false);
+  assert.match(off.reason, /出生時間/);
+  assert.deepEqual([off.schools, off.cites, off.limits], [[], [], []]);
+  // 每個系統都有自己的限制，而且不重複講共用的那幾句
+  for (const [id, lines] of Object.entries(SYSTEM_LIMITS)) {
+    assert.ok(lines.length >= 1, id);
+    for (const t of lines) assert.ok(!LIMITS.includes(t), `${id}：${t}`);
+  }
+  // 出處代號都查得到（CITES 刪掉一筆，這裡和上面的依據測試會紅）
+  for (const id of Object.keys(CITES)) assert.notEqual(citeText(id), '');
 });

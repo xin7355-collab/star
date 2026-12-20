@@ -1016,6 +1016,22 @@ const GAP_STEPS = {
   old: ['大運走到喜用的十年多走動、做想做的事；走到忌神的十年放慢腳步、顧好身體。', '興趣專心一兩樣，比到處補洞有效。'],
 };
 
+// 時間尺度（V2 第 2 批 L2）：每一點講的是一生（本命）、這十年還是今年。先只加資料、畫面不顯示，
+// 之後契約和交叉比對照這個欄位只比同一個尺度（代號同 contract.js 的 SCALES；不 import 它，免得老師卡多載出處表）
+const natalSpan = () => ({ scale: 'natal', period: { type: 'natal', label: '本命' } });
+/** 這步大運：有交運日就記起訖（起＝這步的交運日，訖＝下一步交運日的前一天），和大運卡同一組日子 */
+const decadeSpan = (gz, start, end) => ({ scale: 'decade', period: { type: 'decade', label: `${gz}大運`, ...(start && end ? { start, end } : {}) } });
+
+// 八字老師卡「依據與限制」的限制句（V2 第 2 批）：只寫事實、不用猜測語，和斷語過同一套文案檢查
+// （限制欄位放寬檢查是 L3，等於縮小品質底線的範圍，要先問使用者，還沒做）
+const BAZI_LIMITS = {
+  fuyi: '喜用神照扶抑法取：看日主強弱，取讓五行平衡的那一個。調候法看出生季節的冷暖，兩種取法有時不同；開運佈置、幸運色照扶抑法。',
+  geju: '格局只看月令（出生月份那個字）定一生的主軸，和喜用神是兩套看法；兩者說法不同時，開運佈置、幸運色照喜用神。',
+  special: '外格一派順勢取五行，和扶抑法的取法不同；兩派並列，不合成一個答案。',
+  yun: '大運的好壞照喜用神看天干、地支各自的喜忌；交運日照出生時間和節氣推算。',
+  noHour: '沒有出生時間：時柱不排，喜用和格局只看年、月、日三柱，交運日前後差幾個月。',
+};
+
 /**
  * @param {{name?:string, ys:object, gejuStatus?:string|null, dayun?:{ganzhi:string, tone:object|null}|null,
  *   dm?:{gan:string, wx:string}|null, image?:string, dom?:{group:string}|null, geju?:object|null,
@@ -1024,9 +1040,11 @@ const GAP_STEPS = {
  *   dm、image、dom、geju、nextYun：有給就逐點讀盤（日主強弱、喜用是哪一種十神、十神最多的是幫手還是負擔、格局主軸、換運）；
  *   birthYear：國曆出生年（bazi.birthYear），有給才在換運的年份後面括號實歲；
  *   life：被看的人今年的年紀段（age.js 的 lifeAt）。young、old 的「怎麼補」、化解、這十年怎麼走、叮嚀
- *   換成孩子、長輩做得到的事（ROLE_NEED_LIFE、REMEDY_LIFE、YUN_DO_LIFE、kidClosing），判斷（喜用、強弱、格局、運的好壞）不變
+ *   換成孩子、長輩做得到的事（ROLE_NEED_LIFE、REMEDY_LIFE、YUN_DO_LIFE、kidClosing），判斷（喜用、強弱、格局、運的好壞）不變；
+ *   noHour：沒有出生時間（時柱沒排），「依據與限制」寫明只看三柱；
+ *   dayun.start、dayun.end：這步大運的交運日和下一步交運日的前一天（有給才記進「這十年」那一點的期間）
  */
-export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, dm = null, image = '', dom = null, geju = null, nextYun = null, year = null, birthYear = null, yunList = null, life = 'work', tiao = null }) {
+export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, dm = null, image = '', dom = null, geju = null, nextYun = null, year = null, birthYear = null, yunList = null, life = 'work', tiao = null, noHour = false }) {
   const W = who(name);
   const p = ys.primary;
   const b = WX_BOOST[p];
@@ -1052,17 +1070,19 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
   // 1. 日主像什麼、適合站哪個位置（結論），強弱的證據（為什麼），強弱兩面講（怎麼做）。
   // 「能量足、扛得住」這種強弱的結論已經在斷語裡，這一點的結論改講比喻代表的位置。
   // 斷語已經用了比喻（「壬水像大江大海」）時不再講一次：12/13 截圖總結和第一點開頭同一句；DM_ROLE 每句都從比喻的主體講起，單獨讀得通
-  if (dm) points.push({ tone: 'info', claim: image && DM_ROLE[dm.gan] ? dmRole(dm.gan, life) : `${dm.gan}${dm.wx}${image || ''}：${dmRole(dm.gan, life) || st.claim}`, because: strengthWhy(W, dm, ys), so: strengthSo(st, ys.strength, life) });
+  if (dm) points.push({ ...natalSpan(), tone: 'info', claim: image && DM_ROLE[dm.gan] ? dmRole(dm.gan, life) : `${dm.gan}${dm.wx}${image || ''}：${dmRole(dm.gan, life) || st.claim}`, because: strengthWhy(W, dm, ys), so: strengthSo(st, ys.strength, life) });
   // 2. 喜用：換成十神講白話，做法是兩件做得到的事。「最需要什麼」斷語已經講了（總評），這一點講怎麼補
   // （2026-12-15：斷語「最需要「火」——資源、金錢和實際成果」下面第一行又是「最需要「火」：資源、金錢和實際成果」）
   if (N) {
     points.push({
+      ...natalSpan(),
       tone: 'good', claim: `怎麼補「${p}」：${N.how}`,
       because: `${(NEED_LEAD[ys.strength] || NEED_LEAD.中和)(p, W)}；${p}對日主${dm.wx}來說是「${need}」（${ROLE_GLOSS[need]}）${sec}。`,
       so: N.act.join(''),
     });
   } else {
     points.push({
+      ...natalSpan(),
       tone: 'good', claim: `怎麼補「${p}」：${b.act}`,
       because: `喜用（對${W}最有幫助的五行）取讓命盤平衡的那一個：${([ys.reasons && ys.reasons[1], ys.reason].filter(Boolean)[0] || `${W}是${ys.strength}`).replace(/。?$/, '。')}`,
       so: `${b.habit}${ys.secondary !== p && b2 ? `；其次多接觸「${ys.secondary}」：${b2.act}` : ''}。`,
@@ -1072,9 +1092,9 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
   if (dm && dom && dom.group) {
     const domWx = WX_OF_ROLE(dm.wx, dom.group);
     if (dom.group === need || domWx === ys.secondary) {
-      points.push({ tone: 'good', claim: domPlain(dom.group, life).good, because: `八字十神裡${dom.group}（${ROLE_GLOSS[dom.group]}）最多，五行屬「${domWx}」，正是${domWx === p ? '喜用' : '次要的喜用'}：天生的資源站在${W}這邊。`, so: `把${assetOf(dom.group, life)}當成主要的武器。` });
+      points.push({ ...natalSpan(), tone: 'good', claim: domPlain(dom.group, life).good, because: `八字十神裡${dom.group}（${ROLE_GLOSS[dom.group]}）最多，五行屬「${domWx}」，正是${domWx === p ? '喜用' : '次要的喜用'}：天生的資源站在${W}這邊。`, so: `把${assetOf(dom.group, life)}當成主要的武器。` });
     } else if (ys.avoid.includes(domWx)) {
-      points.push({ tone: 'bad', claim: domPlain(dom.group, life).bad, because: `八字十神裡${dom.group}（${ROLE_GLOSS[dom.group]}）最多，五行屬「${domWx}」，是忌神（對${W}不利的五行）；${dom.group}太多，主${tooMuchOf(dom.group, life)}。`, so: tooMuchFix(dom.group, life) });
+      points.push({ ...natalSpan(), tone: 'bad', claim: domPlain(dom.group, life).bad, because: `八字十神裡${dom.group}（${ROLE_GLOSS[dom.group]}）最多，五行屬「${domWx}」，是忌神（對${W}不利的五行）；${dom.group}太多，主${tooMuchOf(dom.group, life)}。`, so: tooMuchFix(dom.group, life) });
     }
   }
   // 4. 格局：主軸和成敗（因為看的是出生月份那個字）
@@ -1092,18 +1112,18 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
     const look = `以月令（出生月份那個字）的十神定格${geju ? `，格局是${geju.name}` : ''}`;
     const plainSo = kid ? `從小把這一面養起來，長大順著「${core}」的方向走。` : elder ? `晚年照這個長處過日子：${elder}。` : `順著「${core}」的方向發展。`;
     if (special) {
-      if (core) points.push({ tone: 'info', claim: kid ? `天生${kid}` : `一生的主軸：${core}`, because: `${look}；這張盤合「${special.name}」（外格）的條件，外格不照一般的成敗看。`, so: plainSo });
+      if (core) points.push({ ...natalSpan(), tone: 'info', claim: kid ? `天生${kid}` : `一生的主軸：${core}`, because: `${look}；這張盤合「${special.name}」（外格）的條件，外格不照一般的成敗看。`, so: plainSo });
     } else if (status === '成格') {
       const so = kid ? `從小把這一面養起來，長大往「${core}」的方向走，最順手。` : elder ? `晚年照這個長處過日子：${elder}。` : core ? `往「${core}」的方向發展，最順手。` : '順著先天的優勢走。';
-      points.push({ tone: 'good', claim: kid ? `天生${kid}，先天條件好` : core ? `主軸是${core}，先天條件好` : '格局成格，先天條件好', because: `${look}，命盤裡沒有破壞它的字（成格）。`, so });
+      points.push({ ...natalSpan(), tone: 'good', claim: kid ? `天生${kid}，先天條件好` : core ? `主軸是${core}，先天條件好` : '格局成格，先天條件好', because: `${look}，命盤裡沒有破壞它的字（成格）。`, so });
     } else if (status === '破格' || status === '成中帶忌') {
-      gapPoint = { tone: 'bad', claim: kid ? `天生${kid}，但有缺口` : core ? `主軸是${core}，但有缺口` : '格局有缺口，要靠後天補', because: `${look}，但命盤裡有破壞它的字（${status}），先天的優勢打了折扣。`, so: GAP_SO[life] || GAP_SO.work };
+      gapPoint = { ...natalSpan(), tone: 'bad', claim: kid ? `天生${kid}，但有缺口` : core ? `主軸是${core}，但有缺口` : '格局有缺口，要靠後天補', because: `${look}，但命盤裡有破壞它的字（${status}），先天的優勢打了折扣。`, so: GAP_SO[life] || GAP_SO.work };
       points.push(gapPoint);
       remedies.push({ title: '化解：格局有缺口', steps: [R.gap, ...(GAP_STEPS[life] || GAP_STEPS.work)] });
     } else if (core) {
       // 敗中有救是「有破壞的字、也有化解的字」：以前和平常一起寫成「沒有特別幫它或破壞它的字」，講反了
       const why = status === '敗中有救' ? `${look}；命盤裡有破壞它的字，也有把它化解的字（敗中有救），結果還是成局。` : `${look}；命盤裡沒有特別幫它或破壞它的字（${status}）。`;
-      points.push({ tone: 'info', claim: kid ? `天生${kid}` : `一生的主軸：${core}`, because: why, so: plainSo });
+      points.push({ ...natalSpan(), tone: 'info', claim: kid ? `天生${kid}` : `一生的主軸：${core}`, because: why, so: plainSo });
     }
   }
   // 5. 現在的大運，五年內換運就一起講（講了哪一年轉運記在 turnYear，叮嚀用得到）
@@ -1117,6 +1137,7 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
     const nw = change ? gzWord(nextYun.tone) : null;
     const ny = change ? yearIn(nextYun.startYear, birthYear) : '';
     yunPoint = {
+      ...decadeSpan(dayun.ganzhi, dayun.start, dayun.end),
       tone: w === 'good' ? 'good' : w === 'bad' ? 'bad' : 'info',
       claim: `現在這十年是${YUN_WORD[w]}${change ? `，${ny}轉為${YUN_WORD[nw]}` : ''}`,
       because: `大運（每 10 年換一次的運勢）現在走${dayun.ganzhi}運，${dayun.tone.text || YUN_PLAIN[w]}${change ? `${ny}交${nextYun.ganzhi}運，${(nextYun.tone && nextYun.tone.text) || YUN_PLAIN[nw]}` : ''}`,
@@ -1151,6 +1172,15 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
   const said = turnYear !== null && shown.includes(yunPoint) ? turnYear : null;
   const deep = gapPoint !== null && shown.includes(gapPoint);
   const closing = yunList && year ? yunClosing(yunList.map((d) => ({ startYear: d.startYear, endYear: d.endYear, w: gzWord(d.tone) })), year, birthYear, life, { said, deep }) : '';
+  // 依據與限制（V2 第 2 批，放在「看完整解讀」最後）：這張卡的話照哪一派算、出處在哪、有什麼限制。
+  // 流派、出處給代號（sources.js 的 SCHOOLS、CITES），畫面用 basisText 換成字；只列這張卡真的用到的
+  //（總評照格局成敗，所以有格局就列子平真詮；調候只在兩派相反、細節裡寫了的時候列）
+  const basis = { schools: ['fuyi'], cites: [], limits: [BAZI_LIMITS.fuyi] };
+  if (status) { basis.schools.push('geju'); basis.cites.push('bazi:格局'); basis.limits.push(BAZI_LIMITS.geju); }
+  if (special) { basis.schools.push('waige'); basis.limits.push(BAZI_LIMITS.special); }
+  if (t0) { basis.schools.push('tiaohou'); basis.cites.push('bazi:調候'); }
+  if (yunPoint) basis.limits.push(BAZI_LIMITS.yun);
+  if (noHour) basis.limits.push(BAZI_LIMITS.noHour);
   return {
     badge: `喜${p}`,
     verdict,
@@ -1159,6 +1189,7 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
     why,
     remedies: remedies.slice(0, 5),
     boosts: [],
+    basis,
     combos: [
       { label: '工作與未來方向', why: R.careerWhy, go: ['destiny', { tool: 'career' }] },
       { label: '開運佈置', why: R.fengshuiWhy, go: ['destiny', { tool: 'fengshui' }] },

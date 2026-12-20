@@ -4,8 +4,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readRaw } from '../js/ui/birthform.js';
 import { buildBazi, branchRelations, liunian, liChunYear, ZHI } from '../js/core/bazi.js';
-import { YANGREN, FEIREN, jieSha, zaiSha, baiHu, shenshaHits, SHENSHA_SOURCE } from '../js/core/shensha-rules.js';
-import { yearWarnings, monthWarnings, dayWarnings, strongestRelations } from '../js/core/warnings.js';
+import { YANGREN, FEIREN, jieSha, zaiSha, baiHu, shenshaHits } from '../js/core/shensha-rules.js';
+import { SHENSHA_SOURCE, SCHOOLS, citeText } from '../js/core/sources.js';
+import { yearWarnings, monthWarnings, dayWarnings, strongestRelations, warnRule } from '../js/core/warnings.js';
 import { buildLifeline, monthsAhead } from '../js/core/lifeline.js';
 import { buildReading } from '../js/core/reading.js';
 import { dailyIndex } from '../js/core/daily.js';
@@ -260,4 +261,38 @@ test('每筆預警都有代號、類別、期間、觸發條件、命盤位置�
   // 文字檔本身也掃一次（包含現在沒觸發到的類型）
   const all = JSON.stringify([TEXT.RELATION, TEXT.TRIGGER, TEXT.POSITION_TEXT, TEXT.SCHOOL, SHENSHA_SOURCE]);
   assert.doesNotMatch(all, BANNED);
+});
+
+test('出處與流派（V2 第 2 輪 L1）：每種神煞都查得到出處、其他類別沒有古籍出處；白虎兩種排法、太歲（民俗）、子平的沖合刑害標不同流派', () => {
+  // 加一個屬狗的（1982 壬戌年）：坊間排法的白虎才掃得到
+  const people = [baziOf(1990, 8, 15, '06:20'), baziOf(1972, 3, 1, '10:00'), baziOf(1986, 5, 1, null), baziOf(1982, 5, 1, '10:00')];
+  const rules = new Map();
+  for (const b of people) {
+    const lists = [
+      ...liunian(b, Array.from({ length: 24 }, (_, i) => 2020 + i)).map((ln) => yearWarnings(b, ln)),
+      ...monthsAhead({ bazi: b, today: TODAY, months: 12 }).map((m) => m.warnings),
+      ...Array.from({ length: 60 }, (_, i) => { const dt = new Date(Date.UTC(2026, 11, 4 + i)); return dayWarnings({ y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1, d: dt.getUTCDate() }, b); }),
+    ];
+    for (const w of lists.flat()) {
+      const r = warnRule(w);
+      assert.equal(r.id, `warn.${w.category}.${w.trigger.type}`);
+      assert.ok(Object.hasOwn(SCHOOLS, r.school), `${r.id}：流派 ${r.school} 沒登記`);
+      if (w.category === 'shensha') {
+        assert.equal(w.cite, `shensha:${w.trigger.type}`);
+        assert.notEqual(citeText(w.cite), '', `${r.id} 的出處查不到`);
+      } else assert.equal(w.cite, null, `${r.id}：沖合刑害、太歲、大運這幾類不掛古籍出處`);
+      if (rules.has(r.id)) assert.deepEqual(rules.get(r.id), r, `${r.id} 每次都要標一樣的流派和出處`);
+      rules.set(r.id, r);
+    }
+  }
+  for (const k of ['羊刃', '飛刃', '劫煞', '災煞', '白虎', '白虎坊間']) assert.ok(rules.has(`warn.shensha.${k}`), `沒掃到 ${k}`);
+  assert.equal(rules.get('warn.shensha.白虎').school, 'baihu-classic');
+  assert.equal(rules.get('warn.shensha.白虎坊間').school, 'baihu-almanac');
+  assert.equal(rules.get('warn.shensha.羊刃').school, 'ziping');
+  const ids = [...rules.keys()];
+  for (const cat of ['taisui', 'branch', 'ganzhi']) assert.ok(ids.some((id) => id.startsWith(`warn.${cat}.`)), `沒掃到 ${cat}`);
+  for (const [id, r] of rules) {
+    if (id.startsWith('warn.taisui.')) assert.equal(r.school, 'folk-taisui', id);
+    if (/^warn\.(branch|ganzhi|cycle)\./.test(id)) assert.equal(r.school, 'ziping', id);
+  }
 });

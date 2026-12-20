@@ -1,0 +1,120 @@
+// 共用出處表（V2 第 2 輪 L4）：古書出處、流派名稱集中在這裡；交叉分析的「依據」、人生時間軸的「其他傳統說法」都從這裡取，
+// 同一本書寫法一致，也能自動檢查（tests/sources.test.js：畫面字串裡的《》書名都要登記；依據引用的出處、流派都要查得到）。
+//
+// 查證規則：verified 只在 docs/DECISIONS.md 有逐字核對紀錄時才是 true（log 寫是哪一段）；沒有紀錄的寫 false，畫面寫「待考證」。
+// 不憑印象補原文、卷篇或作者（.claude/rules/wenchang.md 第 4 條同一個原則）。只給打開才載入的模組用，不進首次下載
+// （神煞出處以前放在 shensha-rules.js，那是首次下載的檔，2026-12-20 搬來這裡）。
+
+/** 古書：system 哪個系統用；verified 有沒有逐字核對過；log 核對紀錄在 DECISIONS 哪一段（或為什麼還沒核對） */
+export const BOOKS = {
+  三命通會: { system: '八字', verified: true, log: '2026-12-04 命理預警 V1.0、2026-12-07 文昌兩張表並列（維基文庫四庫全書本）' },
+  子平真詮: { system: '八字', verified: false, log: '2026-11-24（深夜 3）月令格局：照通行做法整理，沒有逐字核對紀錄' },
+  窮通寶鑑: { system: '八字', verified: true, log: '2026-12-07 八字補強（兩份錄文逐字核對）' },
+  紫微斗數全書: {
+    system: '紫微', verified: false,
+    log: '引文記在工作包 6（〈安斗君訣〉、閏月）和 2026-12-07 八字補強（〈安紅鸞天喜訣〉），算法和 iztro 逐一比對過；沒有記錄對的是哪一個版本。2026-12-20 想補查，維基文庫限流沒查成',
+  },
+  欽定協紀辨方書: { system: '擇日', verified: true, log: '2026-12-04 命理預警 V1.0、2026-12-19 第五十六輪（卷三，維基文庫四庫全書本）' },
+  周易: { system: '易經', verified: true, log: '2026-12-06 工作包 2（維基文庫、阮刻本、宋本三份逐字對齊）' },
+  易傳: { system: '易經', verified: true, log: '2026-12-06 工作包 2（只收彖傳、大象、小象，和經文一起對齊）' },
+  易學啟蒙: { system: '易經', verified: true, log: '2026-12-06 工作包 1（維基文庫的易學啟蒙通釋，四庫全書本卷下）' },
+  梅花易數: { system: '梅花', verified: true, log: '2026-12-06 工作包 4（維基文庫《梅花易數》卷一、卷三）' },
+  增刪卜易: { system: '六爻', verified: true, log: '2026-12-06 工作包 3（維基文庫《增刪卜易》各章錄文）' },
+};
+
+/** 畫面上的簡稱 → 書名 */
+export const ALIAS = { 全書: '紫微斗數全書', 協紀辨方書: '欽定協紀辨方書', 易經: '周易' };
+
+/** 《》裡的字 → 登記的書名（「三命通會・論陽刃」取「・」前面；簡稱換成全名）；沒登記的回 null */
+export function bookOf(raw) {
+  const name = String(raw || '').split(/[・·]/)[0];
+  const key = ALIAS[name] || name;
+  return Object.hasOwn(BOOKS, key) ? key : null;
+}
+
+/** 每種神煞的起算基準與出處（第二層「出處」那一行的說明；改查法時和 shensha-rules.js 一起改） */
+export const SHENSHA_SOURCE = {
+  羊刃: '以日干查，只論陽干（甲卯、丙午、戊午、庚酉、壬子）：《三命通會》卷五〈論陽刃〉。',
+  飛刃: '羊刃的對沖，只論陽干（甲酉、丙子、戊子、庚卯、壬午）：《三命通會》卷三〈論羊刃〉「對衝為飛刃」。',
+  劫煞: '以年支或日支所在的三合局查（申子辰見巳、寅午戌見亥、巳酉丑見寅、亥卯未見申）：《三命通會》卷三〈論刼煞亡神〉。',
+  災煞: '以年支或日支所在的三合局查（申子辰見午、寅午戌見子、巳酉丑見卯、亥卯未見酉）：《三命通會》卷三〈論災煞〉。',
+  白虎: '流年地支往回數四位（子年在申）：《欽定協紀辨方書》卷三「白虎…常居歲後四辰」。生肖落在這一位，民俗叫犯白虎。',
+  白虎坊間: '坊間多數農民曆把十二歲神反方向排，白虎落在流年地支往前數四位（子年在辰）；和古籍不同，列出來對照廟裡的公告。',
+  紅鸞: '以出生年的地支查，從卯位起子年往回數（子年在卯、丑年在寅）：《紫微斗數全書》卷二〈安紅鸞天喜訣〉。流年走到這一支叫紅鸞星動。',
+  天喜: '紅鸞的對宮（子年在酉、丑年在申）：同一首〈安紅鸞天喜訣〉「對宮天喜不差移」。',
+};
+
+/**
+ * 規則代號 → 出處。book 是 null 的沒有古籍出處（民俗、坊間通行）；pending：古籍出處待考證。
+ * 程式裡寫到的出處代號都要在這裡（tests/sources.test.js 逐一檢查），刪掉一筆、用到的地方就查不到。
+ */
+export const CITES = {
+  'shensha:羊刃': { book: '三命通會', part: '卷五〈論陽刃〉', note: SHENSHA_SOURCE.羊刃 },
+  'shensha:飛刃': { book: '三命通會', part: '卷三〈論羊刃〉', note: SHENSHA_SOURCE.飛刃 },
+  'shensha:劫煞': { book: '三命通會', part: '卷三〈論刼煞亡神〉', note: SHENSHA_SOURCE.劫煞 },
+  'shensha:災煞': { book: '三命通會', part: '卷三〈論災煞〉', note: SHENSHA_SOURCE.災煞 },
+  'shensha:白虎': { book: '欽定協紀辨方書', part: '卷三白虎條', note: SHENSHA_SOURCE.白虎 },
+  'shensha:白虎坊間': { book: null, part: '坊間多數農民曆的排法', note: SHENSHA_SOURCE.白虎坊間 },
+  'shensha:紅鸞': { book: '紫微斗數全書', part: '卷二〈安紅鸞天喜訣〉', note: SHENSHA_SOURCE.紅鸞 },
+  'shensha:天喜': { book: '紫微斗數全書', part: '卷二〈安紅鸞天喜訣〉', note: SHENSHA_SOURCE.天喜 },
+  'wenchang:坊間': {
+    book: null, part: '坊間通行的文昌表', pending: true,
+    note: '坊間通行的文昌表（甲巳、乙午、丙戊申、丁己酉、庚亥、辛子、壬寅、癸卯）：古籍出處待考證；年干查法依《三命通會》錄文推定（待考證）。',
+  },
+  'ziwei:閏月': { book: '紫微斗數全書', part: '安身命的閏月規則', note: '「閏月正月生者要在二月內起安身命，凡有閏月俱要依此為例」：整個閏月算下個月。' },
+  // 八字老師卡的「依據與限制」（V2 第 2 批）：卷篇照畫面原本的講法寫，不補沒核對過的篇名
+  'bazi:格局': { book: '子平真詮', part: '的取格與成敗救應', note: '以月令（出生月份那個字）的十神定格，再看命盤裡有沒有破壞它、化解它的字；geju.js 照通行做法整理成白話。' },
+  'bazi:調候': { book: '窮通寶鑑', part: '依日干和出生月查的調候用神', note: '十天干各分十二個月，逐條寫先用哪幾個天干；tiaohou.js 的引文逐字對過兩份錄文。' },
+};
+
+/** 出處那一行的字：「《三命通會》卷五〈論陽刃〉」；沒核對過的書加「（待考證）」，沒有古籍出處的寫明 */
+export function citeText(id) {
+  const c = Object.hasOwn(CITES, id) ? CITES[id] : null;
+  if (!c) return '';
+  if (!c.book) return `${c.part}（${c.pending ? '古籍出處待考證' : '沒有古籍出處'}）`;
+  return `《${c.book}》${c.part}${BOOKS[c.book].verified ? '' : '（待考證）'}`;
+}
+
+/**
+ * 流派：同一件事有不同算法時，分得出是哪一種。交叉分析、預警的每一條依據都要標一個登記過的（tests/cross-analysis.test.js）。
+ * 名稱是第二層「流派」那一行的字。
+ */
+export const SCHOOLS = {
+  ziping: '子平',
+  fuyi: '子平・扶抑法取喜用',
+  'wenchang-folk': '坊間文昌表',
+  hongluan: '紅鸞天喜訣（以八字年柱查）',
+  'folk-taisui': '民俗・生肖對照太歲',
+  'baihu-classic': '民俗・古籍的歲神排法',
+  'baihu-almanac': '民俗・坊間農民曆的排法',
+  'ziwei-default': '紫微・通行版',
+  'ziwei-zhongzhou': '紫微・中州派',
+  'ziwei-leap-quanshu': '紫微・《全書》的閏月算法',
+  western: '西洋占星（回歸黃道）',
+  'solar-return': '西洋占星・太陽回歸盤（整宮制）',
+  numerology: '生命靈數',
+  'maya-dreamspell': '瑪雅・13 月亮曆',
+  'maya-traditional': '瑪雅・傳統馬雅曆（套用五大神諭）',
+  astronomy: '天文計算',
+  almanac: '通行農民曆',
+  // 八字老師卡、綜合解讀的「依據與限制」（V2 第 2 批）
+  geju: '子平・月令定格',
+  tiaohou: '子平・調候法（看出生季節的冷暖）',
+  waige: '子平・外格（化氣、從格、專旺）',
+  blood: '血型性格（流行文化，算半家）',
+};
+
+/**
+ * 老師卡「依據與限制」那一段的字（V2 第 2 批）：core 回傳流派、出處的代號，這裡換成畫面上的字。
+ * 代號查不到的不顯示（寫錯代號由各工具的單元測試擋：每個代號都要查得到），限制是 core 組好的事實句，照原樣。
+ * @param {{schools?:string[], cites?:string[], limits?:string[]}|null} b
+ * @returns {{schools:string[], cites:string[], limits:string[]}|null}
+ */
+export function basisText(b) {
+  if (!b) return null;
+  return {
+    schools: [...new Set(b.schools || [])].map((k) => (Object.hasOwn(SCHOOLS, k) ? SCHOOLS[k] : '')).filter(Boolean),
+    cites: [...new Set(b.cites || [])].map(citeText).filter(Boolean),
+    limits: [...(b.limits || [])],
+  };
+}

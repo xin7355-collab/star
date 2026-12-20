@@ -34,6 +34,13 @@ const WEALTH = {
   zheng: { claim: '財運：正財型', meaning: '正財是穩定、可預期的錢（薪水、固定客戶），錢主要靠它慢慢累積。', so: '宜守穩定收入、做長期理財，忌投機；細節看「人生專題」的財運。' },
 };
 const TONE_WORD = { good: '順', bad: '辛苦', mixed: '好壞參半', neutral: '平穩' };
+// 時間尺度（V2 第 2 批 L2）：每一點講的是一生（本命）、今年還是這十年；先只加資料、畫面不顯示（代號同 contract.js 的 SCALES）
+const natalSpan = () => ({ scale: 'natal', period: { type: 'natal', label: '本命' } });
+// 依據與限制（V2 第 2 批）：參與的每一家照哪一派算（代號見 sources.js 的 SCHOOLS）；紫微、瑪雅照設定的派別，由呼叫端傳 schools
+// 八字這一家：特質用月令格局（GEJU_TAGS）、這十年和今年的好壞照扶抑法的喜忌，和八字老師卡同兩個流派
+const SYS_SCHOOLS = { 占星: ['western'], 八字: ['fuyi', 'geju'], 生命靈數: ['numerology'], 血型: ['blood'] };
+// 「今年」各家從哪天算起（reading.js 的 yearSignals：八字排月曆這一年的流年、紫微流年從農曆新年換、流年數照國曆年、流年印記從生日起）
+const YEAR_START = [['八字', '八字從立春起'], ['紫微', '紫微從農曆新年起'], ['生命靈數', '生命靈數照國曆 1 月 1 日起'], ['瑪雅', '瑪雅從生日起']];
 const NUM = ['', '一', '兩', '三', '四', '五', '六', '七', '八', '九'];
 /** 「三家同斷」：老師的講法。以前寫「3 個系統各自算」，使用者覺得像在講程式（2026-12-12） */
 export const agree = (n) => `${NUM[n] || n}家同斷`;
@@ -181,11 +188,12 @@ export function traitConsensus(said, quiz = null, life = 'work') {
 
 /**
  * @param reading buildReading 的結果（要有 said、signals）
- * @param {{quiz?:object|null, name?:string, year?:number, circular?:boolean, birthYear?:number|null}} o quiz：興趣與性格測驗（sanitizeQuiz 過的）；
+ * @param {{quiz?:object|null, name?:string, year?:number, circular?:boolean, birthYear?:number|null, schools?:{ziwei?:string, maya?:string}}} o quiz：興趣與性格測驗（sanitizeQuiz 過的）；
  *   circular：出生時辰是用測驗推的（跟著時辰變的說法不算）；
- *   birthYear：國曆出生年（bazi.birthYear），有給才在年份後面寫「（42 歲）」。不能傳 pillarYear：1 月出生的人會多一歲
+ *   birthYear：國曆出生年（bazi.birthYear），有給才在年份後面寫「（42 歲）」。不能傳 pillarYear：1 月出生的人會多一歲；
+ *   schools：紫微、瑪雅照設定排的是哪一派（sources.js 的 SCHOOLS 代號），「依據與限制」的流派照它寫；沒給就是預設的派別
  */
-export function synthesize(reading, { quiz = null, name = '你', year = null, circular = false, birthYear = null } = {}) {
+export function synthesize(reading, { quiz = null, name = '你', year = null, circular = false, birthYear = null, schools = {} } = {}) {
   const W = name && name !== '你' ? name : '你';
   // 看別人時，「說法不一致」的裁判是平常相處看到的樣子（以前寫死「以你自己的經驗為準」，看媽媽的盤也叫你用自己的經驗判斷）
   const judge = W === '你' ? '以你自己的經驗為準' : '以平常相處看到的為準';
@@ -326,6 +334,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   // 錢、感情、今年怎麼做（12/8 介面盤點 #231；2026-12-15 特質和工作方向不再進三行）
   for (const e of core) {
     points.push({
+      ...natalSpan(),
       inVerdict: true,
       tone: 'good',
       claim: `最明顯的特質：「${e.label}」`,
@@ -335,6 +344,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   }
   for (const x of quizOnly) {
     points.push({
+      ...natalSpan(),
       inVerdict: true,
       tone: 'info',
       claim: `測驗最明顯：「${x.label}」`,
@@ -345,6 +355,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   if (careerTop.length) {
     const [c, c2] = careerTop;
     points.push({
+      ...natalSpan(),
       inVerdict: saysJob,
       tone: 'info',
       claim: `${AGE ? AGE.career.lead : '適合的工作方向：'}${TAGS[c.tag].career}`,
@@ -354,6 +365,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     });
   } else {
     points.push({
+      ...natalSpan(),
       // 斷語已經用個性給了工作方向時，這一點留在完整解讀，不在三行結論和斷語唱反調
       inVerdict: saysJob,
       tone: 'info',
@@ -367,7 +379,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   if (wealth) {
     // 孩子：財運照講、標明是長大以後，怎麼做講現在學存錢（大人版講停損、閒錢、長期理財）；長輩講退休金、存款守穩
     const w = AGE ? { ...WEALTH[wealth.kind], ...AGE.wealth[wealth.kind] } : WEALTH[wealth.kind];
-    points.push({ top: true, tone: 'info', claim: w.claim, because: `八字和紫微都這樣看（${wealth.by.map((x) => `${x.system}：${x.source}`).join('；')}）。${w.meaning}`, so: w.so });
+    points.push({ ...natalSpan(), top: true, tone: 'info', claim: w.claim, because: `八字和紫微都這樣看（${wealth.by.map((x) => `${x.system}：${x.source}`).join('；')}）。${w.meaning}`, so: w.so });
   }
   if (loveTop || fate) {
     // 愛的方式是斷語點名過的特質時，標題不再寫一次特質名稱，改講它在感情裡的樣子（2026-12-15：斷語「最明顯的是「愛思考、會分析」」
@@ -382,6 +394,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     // 孩子：感情是長大以後的事（以前看六歲小孩寫「專一是功課；兩個人合不合，用「占卜 → 配對」一起看」）
     const lead2 = kid ? YOUNG_SYN.love.lead : named ? '感情：' : '感情裡';
     points.push({
+      ...natalSpan(),
       tone: fate && fate.level === 'low' ? 'info' : 'good',
       claim: style && fate ? `${lead2}${style}，${FATE_CLAIM[fate.level]}` : style ? `${lead2}${style}` : `${kid ? YOUNG_SYN.love.lead : '感情：'}${FATE_CLAIM[fate.level]}`,
       because: `${[loveTop && `愛的方式：${spaceAfter(sourcesText(loveTop.sources))}都說到這一點`, fate && `緣分：${fate.by.map((f) => `${f.system}${f.source}`).join('、')}，${agree(fate.by.length)}`].filter(Boolean).join('；')}。`,
@@ -405,6 +418,9 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
       : pointers.length ? `只有${pointers[0]}點到具體的事，沒有第二家印證。` : '沒有哪一件事被特別點名。';
     const useTheme = !hotBad.length && hotGood.length && useOf(hotGood[0].theme) ? hotGood[0].theme : null;
     yearPoint = {
+      // 標題的「2026 年（36 歲）」就是這個期間；各家的一年從哪天起不同，寫在依據與限制
+      scale: 'year',
+      period: year ? { type: 'year', start: { y: year, m: 1, d: 1 }, end: { y: year, m: 12, d: 31 }, label: yearLabel, yearRule: '各家起點不同' } : { type: 'year', label: yearLabel, yearRule: '各家起點不同' },
       top: true,
       tone: overall === 'bad' ? 'bad' : overall === 'good' ? 'good' : 'info',
       claim: `${yearLabel}${yearWord}${hotBad.length ? `，最該花心思的是「${tn(hotBad[0].theme)}」` : hotGood.length ? `，最有機會的是「${tn(hotGood[0].theme)}」` : ''}`,
@@ -431,7 +447,12 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
       parts.push(`八字的大運是每 10 年換一次的運勢階段：現在這步大運${TONE_WORD[nextYun.tone]}，${Y}起換${yunName(nextYun.next.source)}，轉為${TONE_WORD[nextYun.next.tone]}`);
       todo.push(turnTodo);
     }
+    // 這十年的期間照八字這步大運的交運日（紫微大限照虛歲換，起訖和它不同，寫在依據與限制）
+    const d8 = dec.find((d) => d.system === '八字');
+    const decadePeriod = { type: 'decade', label: d8 ? decadeText(d8, birthYear) : '這十年', ...(d8 && d8.start && d8.end ? { start: d8.start, end: d8.end } : {}) };
     const dp = {
+      scale: 'decade',
+      period: decadePeriod,
       tone: decade ? (decade.tone === 'good' ? 'good' : 'bad') : nextYun.next.tone === 'bad' ? 'bad' : nextYun.next.tone === 'good' ? 'good' : 'info',
       claim: decade ? `這十年${decade.tone === 'good' ? '整體順' : '以守為主'}${nextYun ? `，${Y}起換運` : ''}` : `${Y}起換大運，${NEXT_WORD[nextYun.next.tone] || '運勢有變化'}`,
       because: `${parts.join('；')}。`,
@@ -452,6 +473,8 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
       if (rest.length < todo.length) yearPoint.sumSo = rest.length ? `${yearPoint.so}${sep}${rest.join('；')}。` : yearPoint.so;
       yearPoint.because += `另外，${dp.because}`;
       yearPoint.so += `${sep}${dp.so}`;
+      // 標題講的是今年（scale 照舊是年），併進來的換大運另外記十年的期間
+      yearPoint.also = [{ scale: 'decade', period: decadePeriod }];
     }
   }
 
@@ -486,6 +509,18 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   const singles = traits.filter((e) => e.weight < 2).sort(byStrength((e) => e.weight))
     .map((e) => ({ label: e.label, text: `${sourcesText(e.sources)}${e.systems.length > 1 ? '（血型只算一半，不足兩家同斷）' : ''}` }));
 
+  // ── 依據與限制（V2 第 2 批，放在「看完整解讀」最後）：兩家同斷、血型算半家、測驗當裁判已經寫在「老師解盤怎麼整合的」，
+  // 這裡只寫各家的流派，和兩個容易誤會的地方：「今年」各家的起點不同、八字大運和紫微大限的十年起訖不同
+  const schoolOf = { ...SYS_SCHOOLS, 紫微: [schools.ziwei || 'ziwei-default'], 瑪雅: [schools.maya || 'maya-dreamspell'] };
+  const yearSys = new Set(sig.year.map((s) => s.system));
+  const starts = [YEAR_START.filter(([s]) => yearSys.has(s)).map(([, t]) => t).join('、'), yearSys.has('占星') ? '占星看今天木星和土星所在的星座' : ''].filter(Boolean);
+  const limits = [];
+  // 只有一家講今年時沒有起點不一樣的問題（生命靈數每個人都有，實際上一定有兩家以上）
+  if (yearSys.size > 1) limits.push(`「今年」各家的起點不同：${starts.join('；')}。`);
+  if (dec.some((d) => d.system === '八字') && dec.some((d) => d.system === '紫微')) limits.push('八字大運照交運日換、紫微大限照虛歲換，兩家的十年起訖不同；兩家都看順或都看守，才寫成這十年的結論。');
+  // 出處：只有八字的格局有古書可查（其餘各家沒有古籍出處，不硬湊）
+  const basis = { schools: [...new Set(systems.flatMap((s) => schoolOf[s] || []))], cites: systems.includes('八字') ? ['bazi:格局'] : [], limits };
+
   const notes = circular && (reading.said || []).some((x) => x.hour)
     ? ['出生時間是用測驗推的：上升星座、紫微命宮就是照測驗挑出來的，本來就會像測驗，這裡不拿來當證據。']
     : [];
@@ -504,6 +539,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     systems,
     core: core.map((e) => e.tag),
     posterLines,
+    basis,
     year: { overall, hotBad: hotBad.map((t) => t.theme), hotGood: hotGood.map((t) => t.theme), focus: hotFocus.map((t) => t.theme) },
     // 畫面用：看孩子、長輩時「搭配看」的說明也跟著換（工作與未來方向講將來或擅長的領域，不講薪水）
     young: kid,

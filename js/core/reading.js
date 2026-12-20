@@ -10,6 +10,7 @@
 // 全部在手機上計算；解讀文字由本 App 撰寫，僅供參考。
 
 import { SIGNS, signAspect } from './zodiac.js';
+import { addDays } from './date.js';
 import { positionsAt } from './astro.js';
 import { MEANINGS, lifePath } from './numerology.js';
 import { SHISHEN_TEXT, liunian, WUXING, yongShen, ganzhiTone, liChunYear, wuxingExtremes, yunPending } from './bazi.js';
@@ -442,7 +443,8 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   if (curYun) {
     const idx = bazi.yun.list.indexOf(curYun);
     const next = bazi.yun.list[idx + 1] || null;
-    decade.push({ system: '八字', tone: gzTone(ganzhiTone(bazi, curYun.ganzhi)), source: `大運${curYun.ganzhi}（${curYun.startYear}–${curYun.endYear}）`, next: next ? { source: `大運${next.ganzhi}`, startYear: next.startYear, start: next.start, tone: gzTone(ganzhiTone(bazi, next.ganzhi)) } : null });
+    // start、end：這步大運的交運日到下一步交運日（curYun.next，最後一步也有）的前一天，老師解盤「這十年」那一點的期間（V2 第 2 批）
+    decade.push({ system: '八字', tone: gzTone(ganzhiTone(bazi, curYun.ganzhi)), source: `大運${curYun.ganzhi}（${curYun.startYear}–${curYun.endYear}）`, start: curYun.start, end: addDays(curYun.next, -1), next: next ? { source: `大運${next.ganzhi}`, startYear: next.startYear, start: next.start, tone: gzTone(ganzhiTone(bazi, next.ganzhi)) } : null });
   }
   // 童限（還沒走第一步大限）沒有「這十年」的大限，紫微這一家不出聲
   const zwDecade = zw ? decadalNow(zw) : null;
