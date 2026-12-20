@@ -46,6 +46,7 @@ test('CI 真的有跑 CONSTRAINTS.md 標「CI」的檢查，而且沒有讓失�
   assert.ok(!/continue-on-error/.test(yml), 'CI 不能有 continue-on-error');
   assert.ok(yml.includes('node scripts/code-scan.mjs'), 'CI 少了：程式碼弱點掃描');
   assert.ok(yml.includes('node scripts/perf-budget.mjs'), 'CI 少了：效能預算');
+  assert.ok(yml.includes('node scripts/design-tokens.mjs'), 'CI 少了：設計變數（css 寫死的值）');
   // 第三方 action 固定到完整的 commit（標籤可以被改指到別的程式）
   const uses = [...yml.matchAll(/uses:\s*(\S+)/g)].map((m) => m[1]);
   assert.ok(uses.length >= 5);
@@ -194,7 +195,8 @@ test('package.json：npm run check 跑底線和覆蓋率；npm test 照舊（快
   const { scripts } = JSON.parse(read('package.json'));
   assert.equal(scripts['check:floor'], 'node scripts/floor-guard.mjs');
   assert.equal(scripts['test:coverage'], 'node scripts/coverage-gate.mjs');
-  assert.equal(scripts.check, 'npm run check:floor && npm run check:perf && npm run test:coverage');
+  assert.equal(scripts.check, 'npm run check:floor && npm run check:perf && npm run check:tokens && npm run test:coverage');
   assert.equal(scripts['check:perf'], 'node scripts/perf-budget.mjs');
+  assert.equal(scripts['check:tokens'], 'node scripts/design-tokens.mjs');
   assert.equal(scripts.test, 'node --test "tests/*.test.js"');
 });

@@ -155,6 +155,25 @@
   --lucky-water: #4f8fe0;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-spring: cubic-bezier(0.2, 1.35, 0.4, 1);
+  /* 字級、間距、動畫時長（V2 U12、M2）：一律用變數，scripts/design-tokens.mjs 擋寫死的值 */
+  --fs-title: 19px;
+  --fs-lead: 17px;
+  --fs-body: 16px;
+  --fs-body-s: 15px;
+  --fs-note: 14px;
+  --fs-label: 13px;
+  --fs-min: 12px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-card: 14px;
+  --sp-4: 16px;
+  --dur-micro: 150ms;
+  --dur-fast: 250ms;
+  --dur-enter: 380ms;
+  --dur-draw: 900ms;
+  --dur-reveal: 1200ms;
+  --dur-ritual-step: 1800ms;
 
   /* AR 星空：全螢幕的夜空，不跟著主題變（數值和 js/ui/palette.js 的 AR_SKY 對應） */
   --ar-sky: #050814;

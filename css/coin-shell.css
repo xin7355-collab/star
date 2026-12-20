@@ -1,15 +1,15 @@
 /* 擲銅錢的龜殼（全畫面、俯瞰）：從上往下看紅絨布桌面，龜殼擺在靠近自己的這一頭、殼口朝前，銅錢從殼口往前滑出散在桌上。
    打開龜殼時才載入（js/ui/coin-shell.js 先載好再打開），第一次開 App 不用下載。只動 transform／opacity。
    用到的 fade、rt-out 動畫定義在 app.css（一直都在）。 */
-.cs { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: calc(12px + var(--safe-t)) 16px calc(16px + var(--safe-b)); overflow-x: hidden; overflow-y: auto; color: var(--text); background: radial-gradient(ellipse at 50% 30%, var(--rt-bg-1) 0%, var(--rt-bg-2) 55%, var(--bg) 100%); animation: fade 0.25s ease-out both; }
+.cs { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: calc(var(--sp-3) + var(--safe-t)) var(--sp-4) calc(var(--sp-4) + var(--safe-b)); overflow-x: hidden; overflow-y: auto; color: var(--text); background: radial-gradient(ellipse at 50% 30%, var(--rt-bg-1) 0%, var(--rt-bg-2) 55%, var(--bg) 100%); animation: fade var(--dur-fast) ease-out both; }
 .cs.closing { animation: rt-out 0.22s ease-in both; }
-.cs-top { width: 100%; max-width: 520px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.cs-title { margin: 0; font-size: 17px; }
-.cs-count { margin-left: 8px; color: var(--gold-2); font-size: 14px; font-weight: 600; }
+.cs-top { width: 100%; max-width: 520px; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); }
+.cs-title { margin: 0; font-size: var(--fs-lead); }
+.cs-count { margin-left: var(--sp-2); color: var(--gold-2); font-size: var(--fs-note); font-weight: 600; }
 .cs-close { min-width: 44px; min-height: 44px; font-size: 20px; color: var(--muted); }
 /* 提示到按鈕這一段在畫面上下置中（上下 margin auto）；內容比畫面高時 auto 變 0，可以捲動、不會被切掉 */
 /* 提示留三行的高度：「搖……」只有一行、說明有三行，高度不固定的話桌面會跟著上下跳 */
-.cs-hint { margin: auto 0 0; max-width: 520px; text-align: center; text-wrap: balance; font-size: 14px; line-height: 1.5; color: var(--muted); min-height: 4.5em; }
+.cs-hint { margin: auto 0 0; max-width: 520px; text-align: center; text-wrap: balance; font-size: var(--fs-note); line-height: 1.5; color: var(--muted); min-height: 4.5em; }
 
 /* 窄螢幕的說明會排成四行 */
 @media (max-width: 359px) { .cs-hint { min-height: 6em; } }
@@ -67,10 +67,10 @@
 .cs-face .b { bottom: 11%; left: 0; right: 0; text-align: center; }
 .cs-face .r { right: 12%; top: calc(50% - var(--cs-coin) * 0.105); }
 .cs-face .l { left: 12%; top: calc(50% - var(--cs-coin) * 0.105); }
-.cs-tag { position: absolute; left: calc(50% - 22px); top: calc(100% + 6px); width: 44px; padding: 2px 0; border-radius: 999px; background: var(--bg2); color: var(--gold-2); font-size: 13px; font-weight: 700; text-align: center; }
+.cs-tag { position: absolute; left: calc(50% - 22px); top: calc(100% + 6px); width: 44px; padding: 2px 0; border-radius: 999px; background: var(--bg2); color: var(--gold-2); font-size: var(--fs-label); font-weight: 700; text-align: center; }
 
 .cs-result { margin: 0; max-width: 520px; min-height: 3em; text-align: center; font-weight: 700; }
 .cs-result span { display: block; }
-.cs-which { color: var(--gold-2); font-size: 15px; }
-.cs-what { font-size: 16px; }
-.cs-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: auto; }
+.cs-which { color: var(--gold-2); font-size: var(--fs-body-s); }
+.cs-what { font-size: var(--fs-body); }
+.cs-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); margin-bottom: auto; }

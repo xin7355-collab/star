@@ -56,6 +56,9 @@ jobs:
       # 第一次打開要下載的量（gzip）不能超過 CONSTRAINTS.md 的預算（量大小不量時間：CI 量時間不穩）
       - name: 效能預算（首次開啟下載量）
         run: node scripts/perf-budget.mjs
+      # css 寫死的字級、間距、動畫時長：剛好等於設計變數的要寫變數，其他的數量不能比 CONSTRAINTS.md 的上限多
+      - name: 設計變數（css 寫死的值）
+        run: node scripts/design-tokens.mjs
       # 外部漏洞資料庫的判斷（AI 改程式騙不過它）：high 以上就紅燈。npm 連不上也會紅燈，重跑一次通常就好
       - name: 套件沒有 high 以上的已知漏洞
         run: npm audit --audit-level=high
