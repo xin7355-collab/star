@@ -48,3 +48,11 @@ test('connect-src：只有自己、手機上產生的 blob，以及設定了才�
   assert.deepEqual(csp.directives['connect-src'], ["'self'", 'blob:', ...extra],
     AI_ENDPOINT ? `js/config.js 設了 AI_ENDPOINT：index.html 的 connect-src 要加上 ${new URL(AI_ENDPOINT).origin}（只加這一個）` : '沒有設定 AI 時 connect-src 只能是自己和 blob:');
 });
+
+test('E2E 一律在整個瀏覽器（context）監聽請求：只聽單一頁面會漏掉彈出視窗、service worker 發的請求（V2 L6）', () => {
+  const spec = readFileSync(new URL('./e2e/app.spec.js', import.meta.url), 'utf8');
+  const listeners = [...spec.matchAll(/(\S*)\.on\('(request|requestfailed|requestfinished)'/g)].map((m) => m[1]);
+  assert.ok(listeners.length > 50, `應該找得到大部分測試的請求監聽（現在 ${listeners.length} 個）`);
+  const pageLevel = listeners.filter((who) => !who.endsWith('.context()'));
+  assert.deepEqual(pageLevel, [], '改成 page.context().on(\'request\', …)；要比較單頁和整個瀏覽器的差別，在測試裡另外寫清楚');
+});

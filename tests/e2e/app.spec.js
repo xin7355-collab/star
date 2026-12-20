@@ -119,7 +119,7 @@ test.beforeEach(async ({ page }) => {
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   // 附上來源網址：「Failed to load resource」本身不說是哪個檔案，CI 偶發失敗時才查得出原因
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()} @ ${m.location().url || '?'}`); });
-  page.on('requestfailed', (r) => failedRequests.push(`${r.url()}（${r.failure()?.errorText || '?'}）`));
+  page.context().on('requestfailed', (r) => failedRequests.push(`${r.url()}（${r.failure()?.errorText || '?'}）`));
 });
 test.afterEach(() => {
   expect(errors, `不應有執行期錯誤；失敗的請求：${failedRequests.join('、') || '無'}`).toEqual([]);
@@ -533,7 +533,7 @@ test('時運：我的行運（天上的行星對本命盤的角度）影響大�
 
 test('時運：今年加太陽回歸盤（回歸時刻、這一年的起訖、重點分好壞、完整的盤），可以看下一次；換回歸盤地點會記住，交叉分析的一年跟著換；不連網（固定 2026-12-06）', async ({ page, baseURL }) => {
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   await seed(page);
   await page.clock.setFixedTime(new Date('2026-12-06T10:00:00+08:00'));
   await page.goto('/');
@@ -652,7 +652,7 @@ test('紫微流月流日：預設看這個流月（四化、逐日要小心和�
 
 test('交叉分析：同一段時間各系統並列（一天、一個月、一年各用自己的換期界線），看法相反兩邊都列、大環境不算票；前後翻頁、選日期、回到今天；選擇會記住；不連網（固定 2026-12-06）', async ({ page, baseURL }) => {
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   await seed(page);
   await page.clock.setFixedTime(new Date('2026-12-06T10:00:00+08:00'));
   await page.goto('/');
@@ -932,7 +932,7 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
 test('生命靈數：生日加總 30（天賦數有 0）照常算得出來；天賦數只列 3，另一派圈進九宮格也不寫 0；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的舅公：1950/5/19（1+9+5+0+0+5+1+9 = 30 → 3）
@@ -1077,7 +1077,7 @@ test('家人關係：關係圖、誰幫誰、從你的命盤看家人、其他�
 test('我需要的人（12/15）：貴人專題點過來；老師總評、五種人名單（適量就好的不列名字、名字旁邊是優點、點名字開卡片）、人生階段、弱點要誰補、卡關找誰；看媽媽時換說法、最上面寫你是她的哪一種人、沒填時間有註明；只在手機上算', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-15T00:00:00.000Z';
   const raw = (y, m, d) => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: false, time: '', placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的朋友（都沒填出生時間，照出生那天比對）：阿傑丁火（對王小明的壬水是財）、小美和小陳甲木（食傷）、阿姨庚金（印，屬羊是貴人生肖）；
@@ -1243,7 +1243,7 @@ test('我需要的人（12/15）：貴人專題點過來；老師總評、五種
 test('看孩子（12/15）：未滿 18 歲用孩子的講法——五種人的名字、老師卡、卡關選項（讀書、才藝）、弱點、推算過程、貴人專題；卡片「反過來」照孩子的年紀；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   // 虛構的小寶：2020/5/5 10:00 生（今年 6 歲，戊土身強喜水）；王小明壬水對他是財，正是他最需要的那一類
   const KID = {
     id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: '2026-12-15T00:00:00.000Z',
@@ -1313,7 +1313,7 @@ test('看孩子（12/15）：未滿 18 歲用孩子的講法——五種人的�
 test('看孩子第二輪（12/15）：孩子不列成大人的幫手（名單對照、卡關、貴人生肖），卡片第一段用孩子的講法；長輩卡關沒有「工作」；孩子的財運從 18 歲起、不提彩券，工作方向只講天賦和將來；紫微交友宮不寫部屬；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-15T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：小寶（2020/5/5，6 歲）戊土，對王小明的壬水是官殺、對媽媽（壬水）也是；小安（2011/9/9，15 歲，屬兔）日主是火，
@@ -1412,7 +1412,7 @@ test('看孩子第二輪（12/15）：孩子不列成大人的幫手（名單對
 test('看孩子第三輪（12/16）：看媽媽時講的是媽媽，不把她寫成「你」；小寶的綜合解讀用孩子的講法；孩子的卡片不標貴人生肖', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-16T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-16T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：小寶（2020/5/5，6 歲）；小安（2011/9/9，15 歲，屬兔：在王小明的天乙貴人表上）
@@ -1474,7 +1474,7 @@ test('看孩子第三輪（12/16）：看媽媽時講的是媽媽，不把她寫
 test('看別人第四輪（12/17）：看媽媽時今日、時運、命盤上的「你」都換成媽媽（含收起來的推算過程），自己分清楚看的人的工具不換，換回自己變回「你」；長輩的綜合解讀講平常做的事、孩子的流年換講法', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-16T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-16T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：小寶（2020/5/5，6 歲）、阿嬤（1945/2/2，81 歲）
@@ -1572,7 +1572,7 @@ test('看別人第四輪（12/17）：看媽媽時今日、時運、命盤上的
 test('看孩子第五輪（12/17）：6 歲的小寶工作方向不推基層工作、新興產業講將來和現在做得到的、測驗等 12 歲本人作答；紫微老師卡、大限、地圖、流年講孩子的事，還沒走第一步大限的孩子不標「現在」；15 歲的小安自己做測驗；自己的盤照大人講法；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-16T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-16T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：小寶（2020/5/5，6 歲）、小安（2011/9/9，15 歲）、小豆（2023/8/22 01:00，3 歲：紫微火六局，虛歲 6 歲才走第一步大限）
@@ -1670,7 +1670,7 @@ test('看孩子第五輪（12/17）：6 歲的小寶工作方向不推基層工�
 test('看孩子第六輪（12/17）：名單上的「我」15 歲，大人卡片的「反過來」和看大人的「我需要的人」用孩子的講法（不叫孩子介紹人脈、回報、大事陪他商量），名單註記寫「你」；兩個孩子之間照五種人；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-17T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-17T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：名單上的「我」是 15 歲的林小安（2011/9/9，丁火）。媽媽（壬水）、爸爸（1975/4/4，庚金、屬兔，2026 破太歲）、
@@ -1749,7 +1749,7 @@ test('看孩子第六輪（12/17）：名單上的「我」15 歲，大人卡片
 test('看孩子第七輪（12/17）：家人關係裡大人和孩子之間講大人做得到的相處（孩子有主見、搬家轉學先說清楚、先退一步），今年家裡要注意孩子寫家人多陪伴；八字老師卡看 6 歲的小寶、81 歲的阿嬤講他們做得到的事；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-17T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-17T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：「我」王小明（壬水、屬馬）的三個孩子小寶（2020/5/5，6 歲，戊土、屬鼠）、小安（2011/9/9，15 歲，丁火）、
@@ -1827,7 +1827,7 @@ test('看孩子第七輪（12/17）：家人關係裡大人和孩子之間講大
 test('看孩子第八輪（12/17）：人生時間軸、接下來 12 個月、八字流年細節、流年老師卡、今日的今年要注意照每一年的年紀講——6 歲的小寶講學習和相處、不叫他開車，81 歲的阿嬤講生活和家人；上班年紀照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-17T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-17T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：小寶（2020/5/5，6 歲）、小豆（2023/8/22，3 歲）、阿嬤（1945/2/2，81 歲）。
@@ -1911,7 +1911,7 @@ test('看孩子第八輪（12/17）：人生時間軸、接下來 12 個月、�
 test('看孩子第九輪（12/17）：八字格局照年紀講——6 歲的小寶講天生的樣子、長大往哪走，格局卡不寫祖業、合夥；81 歲的阿嬤講晚年照這個長處過，格局卡不寫上司、體制；斷語不跟孩子講金錢、不跟長輩講長輩的支持；上班年紀照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-17T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-17T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：「我」王小明（偏印格）、孩子小寶（2020/5/5 10:00，6 歲，建祿格、格局有缺口）、阿嬤（1945/2/2 07:00，81 歲，正官格）。
@@ -1969,7 +1969,7 @@ test('看孩子第九輪（12/17）：八字格局照年紀講——6 歲的小�
 test('看孩子第十輪（12/22）：今日的老師說今天和老師卡照年紀講——6 歲的小寶沖生肖講出遠門改期、吉時見老師長輩、不講財運，81 歲的阿嬤吉時講處理錢的事、財運講穩；上班年紀照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-22T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-22T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：小寶（2020/5/5 10:00，6 歲，屬鼠：12/22 庚午日沖他的生肖）、阿嬤（1945/2/2 07:00，81 歲，屬猴）。
@@ -2029,7 +2029,7 @@ test('看孩子第十輪（12/22）：今日的老師說今天和老師卡照年
 test('看孩子第十一輪（2027/1/9）：時運的老師說照年紀講——6 歲的小寶講人緣、學業、零用錢，81 歲的阿嬤講辦事；分數條和總結跟著換名稱；上班年紀照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2027-01-09T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-22T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：小寶（2020/5/5 10:00，6 歲，金牛座）、阿嬤（1945/2/2 07:00，81 歲，水瓶座）。
@@ -2104,7 +2104,7 @@ test('看孩子第十一輪（2027/1/9）：時運的老師說照年紀講——
 test('看孩子第十二輪（2027/1/30）：今日的推算過程和時運的近期提醒、農民曆時辰照年紀講——6 歲的小寶吉時見老師長輩、不放偏財卡、提醒講學業和零用錢，81 歲的阿嬤吉時講處理錢的事、財運講穩；上班年紀照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2027-01-30T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-22T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：小寶（2020/5/5 10:00，6 歲，屬鼠）、阿嬤（1945/2/2 07:00，81 歲，屬猴）。
@@ -2187,7 +2187,7 @@ test('看孩子第十二輪（2027/1/30）：今日的推算過程和時運的�
 test('看孩子第十三輪（2026/12/24）：擇日的選項、日子改不了、和日支相合的那一句照年紀講；占卜樂透看孩子不給號碼、看別人寫名字——6 歲的小寶挑考試入學、相合講跟人相處，81 歲的阿嬤沒有面試約會、偏財講穩；上班年紀照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-24T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-22T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：小寶（2020/5/5 10:00，6 歲）、阿嬤（1945/2/2 07:00，81 歲）、媽媽（1962/11/20，64 歲）。
@@ -2290,7 +2290,7 @@ test('看孩子第十三輪（2026/12/24）：擇日的選項、日子改不了�
 test('解惑看別人（第十四輪，2026/12/24）：命盤那幾段寫頁首選的人的名字、「今年」照年紀講——64 歲的媽媽不寫跑業務、6 歲的小寶不寫升遷；你問的事照寫你；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-24T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：媽媽（1962/11/20 09:00，64 歲）、小寶（2020/5/5 10:00，6 歲）。
   // 改以前頁首選媽媽起卦：老師解卦寫「你的命盤」「對你有幫助的五行是「土」」「今年的運勢也幫你」（都是媽媽的命盤），
@@ -2371,7 +2371,7 @@ test('解惑看別人（第十四輪，2026/12/24）：命盤那幾段寫頁首�
 
 test('解惑六爻用神看問的是誰、問事的人（V2 第 1 輪 C1）：頁首選媽媽時，男生問感情照男生取妻財；問家人選子女取子孫爻；不連外', async ({ page, baseURL }) => {
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   // 以前問事的人的性別跟著頁首選的人（選著媽媽，拿手機的男生問自己的感情也照女生取官鬼），問家人一律看父母爻
   await seed(page, [ME, MOM]);
   await page.goto('/');
@@ -2418,7 +2418,7 @@ test('解惑六爻用神看問的是誰、問事的人（V2 第 1 輪 C1）：�
 test('綜合解讀「各系統怎麼說」看孩子與長輩（第十五輪，2026/12/24）：事業、財運、感情、人際、今年照年紀講——6 歲的小寶標明長大後、不寫重大變動先規劃，81 歲的阿嬤不寫升遷、正職、工作與兄弟同儕；解惑命盤那一段跟著換；自己照原句；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-24T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-22T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：小寶（2020/5/5 10:00，6 歲）、阿嬤（1945/2/2 07:00，81 歲）。改以前各面向的第一行照上班族寫：
@@ -2500,7 +2500,7 @@ test('綜合解讀「各系統怎麼說」看孩子與長輩（第十五輪，20
 test('交叉分析與太陽回歸盤看孩子與長輩（第十七輪，2026/12/24）：卡片標題、列名、結論、做法照選的那天的年紀講——6 歲的小寶講學校生活、零用錢、心情與人緣，15 歲的小安往後翻到滿 18 歲那年整張換回大人的、「跳到」和摺疊上的清單跟著換，81 歲的阿嬤講手上的事、學習；回歸盤講功課和朋友；自己照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-24T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-22T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：小寶（2020/5/5 10:00，6 歲）、小安（2011/9/9 08:00，2029 年滿 18）、阿嬤（1945/2/2 07:00，81 歲）。
@@ -2622,7 +2622,7 @@ test('交叉分析與太陽回歸盤看孩子與長輩（第十七輪，2026/12/
 test('第十八輪（2026/12/12）：交叉分析的十神被干支翻過方向時，短句重心放前面、方向放後面；媽媽 2031 年月柱伏吟不再寫「手上的事方面的事」；身強的小寶八字老師卡講自己的事、紫微子女宮講學弟妹和才藝；自己的老師卡照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-12T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-12T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：小寶（2020/5/5 10:00，6 歲，身強）。改以前：自己這一天寫「庚申是你的「偏印」日，干支對你是壓力：學習、研究與轉型。」；
@@ -2681,7 +2681,7 @@ test('第十八輪（2026/12/12）：交叉分析的十神被干支翻過方向�
 test('第十九輪（2026/12/18）：紫微工具看 81 歲的阿嬤講長輩的事（12 宮地圖、宮位說明、官祿和財帛宮的星、身宮、大限、老師卡、叮嚀），看 6 歲的小寶身宮、格局、地圖子女、官祿財帛的星講孩子的事；自己照原本', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：阿嬤（1945/2/2 07:00，81 歲）、小寶（2020/5/5 10:00，6 歲）。改以前阿嬤的紫微：老師卡「長輩和上司是福氣，出外發展是功課」
@@ -2764,7 +2764,7 @@ test('第十九輪（2026/12/18）：紫微工具看 81 歲的阿嬤講長輩的
 test('第二十輪（2026/12/18）：紫微 12 宮放大說明的雙星組合照年紀和宮位講——小寶、阿嬤不寫適合什麼工作；王小明只在命宮、官祿、財帛寫「適合……」', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：小寶（2020/5/5 10:00，6 歲）、阿嬤（1945/2/2 07:00，81 歲）、自己（王小明，36 歲）。改以前：
@@ -2815,7 +2815,7 @@ test('第二十輪（2026/12/18）：紫微 12 宮放大說明的雙星組合照
 test('第二十一輪（2026/12/18）：紫微 12 宮放大說明的星白話照年紀講、兄弟宮不寫「之間上」——孩子不寫次桃花、慾望、長者風範，長輩不寫次桃花，太陽不寫「適合公眾舞台」', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：小寶（2020/5/5 10:00，6 歲）、小安（2011/9/9 08:00，15 歲）、阿嬤（1945/2/2 07:00，81 歲）、自己（王小明，36 歲）。改以前：
@@ -2893,7 +2893,7 @@ test('第二十一輪（2026/12/18）：紫微 12 宮放大說明的星白話照
 test('第二十二輪（2026/12/18）：特質名稱照年紀講——孩子不寫「有魅力、桃花多」「有財運、懂理財」，長輩不寫「桃花多」；個性、健康、老師卡、說中與不像、我需要的人的優點都換，大人照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：小寶（2020/5/5 10:00，6 歲）、小安（2011/9/9 08:00，15 歲，做過測驗）、小晴（2016/3/3 09:00，10 歲）、
@@ -2987,7 +2987,7 @@ test('第二十二輪（2026/12/18）：特質名稱照年紀講——孩子不�
 test('第二十三輪（2026/12/18）：長輩的感情照長輩講——阿公的人生專題感情、綜合解讀感情區、紫微夫妻宮不寫想認識人、談婚嫁、挑對象的話；判斷照算、大人照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：阿公（1948/6/6 14:00 男，78 歲）、自己（王小明，36 歲）。改以前阿公的人生專題感情寫「配偶星是阿公的忌神…選對人比早結婚重要」
@@ -3069,7 +3069,7 @@ test('第二十三輪（2026/12/18）：長輩的感情照長輩講——阿公�
 test('第二十四輪（2026/12/18）：家人關係看孩子不寫「慾望強」、血型照年紀講、長輩的愛的方式不寫追求、長輩事業區紫微講手上的工作與活動；判斷照算、大人照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：自己（王小明，36 歲，O 型）、小寶（6 歲，O 型）、舅公（1950/5/19 09:00 男，76 歲，O 型）、阿公（1948/6/6 14:00 男，78 歲）。
@@ -3171,7 +3171,7 @@ test('第二十四輪（2026/12/18）：家人關係看孩子不寫「慾望強�
 test('第二十五輪（2026/12/18）：化權句先斷句再接名字、長輩的血型與生命靈數工具講擅長的領域（不列職業）、兩人裡有孩子時血型相處不寫家事和錢；判斷照算、大人照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：自己（王小明，36 歲，B 型）、小寶（6 歲，B 型）、阿傑（1988/3/3 08:00 男，38 歲，B 型）、
@@ -3259,7 +3259,7 @@ test('第二十五輪（2026/12/18）：化權句先斷句再接名字、長輩�
 test('第二十七輪（2026/12/18）：工作頁「幾個系統」同一個系統只算一次、依據標出借對宮、同一宮名只寫一次、系統之間用「；」；數字後面空一格；紫微老師卡借來的命宮主星標「借」；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：自己（王小明，36 歲，O 型；官祿宮沒有主星，借對宮的太陽、巨門）、小寶（2020/5/5 10:00 男，6 歲；命宮、官祿宮都沒有主星）、
@@ -3329,7 +3329,7 @@ test('第二十七輪（2026/12/18）：工作頁「幾個系統」同一個系�
 test('第二十八輪（2026/12/18）：血型只算半家——工作頁票數寫「1 個系統＋血型」「只有血型」、靠血型湊的不算天賦；個性區、人生專題的「同斷」不靠血型湊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：自己（王小明，O 型）、舅公（1950/5/19 09:00 男，O 型）、阿傑（1988/3/3 08:00 男，B 型）、小安（2011/9/9 08:00 女，AB 型）。
@@ -3403,7 +3403,7 @@ test('第二十八輪（2026/12/18）：血型只算半家——工作頁票數�
 test('第二十九輪（2026/12/18）：工作頁沒有一型兩家同斷時不說「天賦屬…」、標「說法分散」，只有一型同斷時不叫「第一名」；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：姨婆（1956/12/24 20:00 女，A 型）穩定制度型只有占星說、專業技術型只有八字說；小凱（2018/6/24 08:00 男，AB 型）也沒有一型兩家同斷；
@@ -3468,7 +3468,7 @@ test('第二十九輪（2026/12/18）：工作頁沒有一型兩家同斷時不�
 test('第三十輪（2026/12/18）：人生專題看六十歲以上照長輩講——姑婆的財運、置產、考試與進修、健康不寫加薪、副業創業、買房強迫儲蓄、報考證照、保險先安排、過勞；判斷照算、大人照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：姑婆（1948/3/12 10:00 女，78 歲，B 型）、自己（王小明，36 歲）。改以前姑婆的財運寫「偏財旺，本業以外的財路多」
@@ -3568,7 +3568,7 @@ test('第三十輪（2026/12/18）：人生專題看六十歲以上照長輩講�
 test('第三十一輪（2026/12/18）：工作與未來方向看六十歲以上照長輩講——姑婆的總評、深入說明、時間軸不寫轉行、面試、遞辭呈、升官年，不列新興產業、AI 時代，表單不問年資、能撐多久、想何時換；大人照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：姑婆（1948/3/12 10:00 女，78 歲，B 型）、阿成（1979/12/16 21:00 男，47 歲，AB 型）、自己（王小明，36 歲）。
@@ -3672,7 +3672,7 @@ test('第三十一輪（2026/12/18）：工作與未來方向看六十歲以上�
 test('第三十二輪（2026/12/18）：大人的工作時間軸排到 60 歲以後——那幾年講成動、穩、守，不標升官年，「要等到哪一年」只算 60 歲前；大運、前三年的做法照那一年的年紀；準備度提示寫名字；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：大舅（1971/5/17 20:00 男，55 歲，「讓分析更準」只填了學歷）、姑丈（1967/1/3 12:00 男，59 歲）、
@@ -3788,7 +3788,7 @@ test('第三十二輪（2026/12/18）：大人的工作時間軸排到 60 歲以
 test('第三十三輪（2026/12/18）：老師總評不把 60 歲以後的年份講成換工作；今年滿 60 的三叔整頁照長輩講（總評、深入說明、表單和時間軸同一套）；大人照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：三叔（1966/12/25 10:00 男，今天 59 歲、今年滿 60）、姑丈（1967/1/3 12:00 男，59 歲）、
@@ -3884,7 +3884,7 @@ test('第三十三輪（2026/12/18）：老師總評不把 60 歲以後的年份
 test('第三十四輪（2026/12/18）：長輩工作頁剩下的求職字——測驗卡的六型和五大性格講平常的事、選項比一比寫「上手」和長輩的 AI 影響、補充想法不寫錄用；今年滿 60 的四嬸同一套；大人照舊，測驗卡不寫「是你的強項」；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   const quizOf = (riasec, big5) => ({ v: 1, at: '2026-12-01', riasec, big5 });
@@ -3967,7 +3967,7 @@ test('第三十四輪（2026/12/18）：長輩工作頁剩下的求職字——�
 test('第三十五輪（2026/12/18）：長輩的選項比一比不列怎麼入行、要補的能力，準備度不叫人回去讀書，擺攤照講法規；「本事能去哪裡」整張不出現；大人照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：姑婆（1948/3/12 10:00 女，78 歲；現在「會計」，想做「記帳士／稅務」「AI 應用開發」「內容創作者」；高中、會 Office、有會計證照）、
@@ -4028,7 +4028,7 @@ test('第三十五輪（2026/12/18）：長輩的選項比一比不列怎麼入�
 test('第三十六輪（2026/12/18）：工作頁總評的時機——今年的流年剩不到三個月不排今年；「好時機」只講時間軸標「衝」的年份，標「穩」的照計畫、標「守」的宜守；長輩從明年看起；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：阿成（1979/12/16 21:00 男，47 歲，沒填工作）、媽媽（1975/4/2 09:00 女，51 歲；現在「會計」，想做「AI 工程師」，想半年內換）、
@@ -4115,7 +4115,7 @@ test.describe('我需要的人：名單比對跑完前標忙碌中、出錯時�
   test('第一輪填完名字時：三張卡標忙碌中、沒填出生時間的註明已經在（以前第二輪算完才補，把下面幾張卡往下推）；第二輪跑完拿掉忙碌中；不連外', async ({ page, baseURL }) => {
     await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
     const requests = [];
-    page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+    page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
     // 五種人卡底下第一次出現字（第一輪填完）的那一刻記下來：那時第二輪（名字旁的優點）還沒開始
     await page.addInitScript(() => {
       new MutationObserver((recs, ob) => {
@@ -4193,7 +4193,7 @@ test.describe('今日推算過程打開才下載（第十四輪）', () => {
   test('平常打開 App 不下載畫推算卡的程式；打開後的卡和摺疊上列的一樣；換人時直接做好，孩子沒有偏財卡；收起來再換人就不做；不連外', async ({ page, baseURL }) => {
     await page.clock.setFixedTime(new Date('2026-12-24T10:00:00+08:00'));
     const requests = [];
-    page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+    page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
     const at = '2026-12-22T00:00:00.000Z';
     const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
     const BAO = { id: 'p-9999999999999999', name: '小寶', gender: '男', relation: 'child', createdAt: at, raw: raw(2020, 5, 5, '10:00') };
@@ -4287,7 +4287,7 @@ test.describe('今日推算過程打開才下載（第十四輪）', () => {
 test('第三十七輪（2026/12/18）：人生專題的年份——今年的流年剩不到三個月不排今年：財運、置產、考試從明年起，叮嚀不講「今年就…」，逐年看寫從哪一年起；健康照列今年（和人生時間軸同一套）；沒填出生時間的感情比例算同一組年份；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：自己（王小明，36 歲）、小寶（2020/5/5 10:00 男，6 歲）、小舅（1971/5/17 男，55 歲，沒填出生時間）。
@@ -4382,7 +4382,7 @@ test('第三十七輪（2026/12/18）：人生專題的年份——今年的流�
 test('第三十八輪（2026/12/18）：人生專題的年份排到 60 歲以後照長輩講——59 歲的二伯整串都在 60 歲以後（標題、怎麼做、叮嚀、逐年看的原因都換），55 歲的大舅跨過 60 歲分兩段講；王小明照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：二伯（1967/1/1 12:00 男，今年 59 歲）、大舅（1971/5/17 20:00 男，55 歲）。
@@ -4473,7 +4473,7 @@ test('第三十八輪（2026/12/18）：人生專題的年份排到 60 歲以後
 test('第三十九輪（2026/12/18）：孩子的貴人、考試、健康年份排到 18 歲以後照大人講——17 歲的小華整串都在 18 歲以後（怎麼做、逐年看的原因都換）、健康跨過 18 歲分兩段，16 歲的小安貴人年分兩段；命盤看的點照孩子講；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的孩子：小華（2009/1/15 06:00 男，今年 17 歲）、小安（2010/2/3 08:00 男，16 歲）。
@@ -4543,7 +4543,7 @@ test('第三十九輪（2026/12/18）：孩子的貴人、考試、健康年份�
 test('第四十輪（2026/12/18）：人生專題逐年看的兩個老問題——最需要朋友的三叔碰上劫財年寫成一句；考試「文書要多檢查」真的會出現，逐年看標要守，15 歲的小晴跨過 18 歲分兩段；王小明沒有那種年份就沒有這一點；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的三叔（1976/1/15 06:00 男，今年 50 歲），最需要的人是朋友、同儕。改以前：
@@ -4609,7 +4609,7 @@ test('第四十輪（2026/12/18）：人生專題逐年看的兩個老問題—�
 test('第四十一輪（2026/12/18）：工作運卡最上面一句——今年的流年剩不到兩個月，升官年、要動挑的衝年、長輩適合開始新的事都從明年看，跳過的今年講一句為什麼；時間軸照舊列今年；王小明不受影響；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-18T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人。改以前 12 月看：小芸寫「近 5 年就有升官年：2026（26 歲）七殺年、2027（27 歲）正官年。」；
@@ -4677,7 +4677,7 @@ test('第四十一輪（2026/12/18）：工作運卡最上面一句——今年�
 test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒填時間時晚上 11 點會換一類有註明；適量就好不貼在人身上；不存名單、不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   await seed(page, [ME]);
   await page.goto('/');
   await tab(page, 'destiny');
@@ -4745,7 +4745,7 @@ test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒�
 test('每個人的卡片（#284）：他是你的哪一種人、優點（四家兩家以上同斷）、怎麼說話、喜好筆記（只存手機、重新整理還在、編輯表單不會蓋掉）、什麼時候找他、反過來；一次開一張；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-15T00:00:00.000Z';
   const raw = (y, m, d) => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: false, time: '', placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的朋友（沒填出生時間）：阿傑丁火（對王小明的壬水是財、最需要）、小美甲木（食傷；反過來王小明是她最需要的印）
@@ -5435,7 +5435,7 @@ test.describe('動畫開啟時', () => {
     await seed(page);
     await fakeMotion(page, 'granted');
     const urls = [];
-    page.on('request', (r) => urls.push(r.url()));
+    page.context().on('request', (r) => urls.push(r.url()));
     await page.goto('/');
     await oracle(page, '解惑');
     const jv = page.locator('#oracle-jiehuo');
@@ -5580,7 +5580,7 @@ test.describe('動畫開啟時', () => {
     await fakeMotion(page, 'granted');
     await recordAnimate(page);
     const urls = [];
-    page.on('request', (r) => urls.push(r.url()));
+    page.context().on('request', (r) => urls.push(r.url()));
     await page.goto('/');
     await oracle(page, '樂透');
     const lv = page.locator('#oracle-lotto');
@@ -6824,7 +6824,7 @@ test('軍職海巡：通電資訊專長、身分與年資（月退門檻）、�
 test('第四十六輪（2026/12/19）：軍職已經是以前的工作——68 歲的王大同、59 歲的堂哥填了軍職，摘要寫「以前」、老師總評和選項比一比不當現在的工作比；堂哥的民間對應工作照列；36 歲的自己照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-19T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-19T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   const career = { current: 'mil_comm', service: 'mil', rank: 'nco', svcYears: '15', targets: ['2512'] };
@@ -6880,7 +6880,7 @@ test('第四十六輪（2026/12/19）：軍職已經是以前的工作——68 �
 test('第四十七輪（2026/12/19）：要升階才撐得到服滿 20 年——46 歲的表哥填士官 13 年，總評的斷語、結論、原因、步驟講「前提是 50 歲前升上士官長」和沒升上去那一年的備案；表姊（軍官）先換環境的原因帶「前提是升上校官」；36 歲的自己照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-19T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-19T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   const mil = (rank, svcYears, target) => ({ current: 'mil_comm', service: 'mil', rank, svcYears, targets: [target] });
@@ -6928,7 +6928,7 @@ test('第四十七輪（2026/12/19）：要升階才撐得到服滿 20 年——
 test('第四十八輪（2027/1/15）：建議路線的第一步在今年的流年快過完時不寫年份——隔年 1 月（立春前）看，王小明、阿珍（準備好再換）、阿凱（先試做）的第一步和「怎麼做」不寫已經過去的 2026；阿德、阿珍的補充想法講 2026 的流年到 2027 年 2 月初才結束；阿惠（留下往上走）講「現在就開始學會用 AI」；換到年中照舊寫「2026（36 歲）：」；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2027-01-15T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2027-01-15T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   const prep = { current: 'accountant', targets: ['ai_eng'], runway: 'half' };
@@ -6998,7 +6998,7 @@ test('第四十八輪（2027/1/15）：建議路線的第一步在今年的流�
 
 test('第四十九輪：沒在上班的大人——待業的阿美、學生小傑、全職照顧家庭的淑芬、52 歲退休的老陳，工作頁不寫談升遷、轉行、遞辭呈、下班試做、在公司爭取；王小明（會計）照舊；不連外', async ({ page, baseURL }) => {
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人。改以前四個人的老師總評都寫「面試、寫履歷、談升遷時，把「…」講具體」「轉行也可以考慮：…」、擇日「面試、簽約、遞辭呈挑順的日子」；
@@ -7067,7 +7067,7 @@ test('第四十九輪：沒在上班的大人——待業的阿美、學生小�
 test('第五十輪（2027/1/15）：軍職的年齡上限、服滿 20 年看日曆的今年——隔年 1 月（立春前）看，59 歲的老周補充想法講軍職是以前的工作、路線從頭開始；小林、阿忠服滿 20 年的年份和歲數從 2027 起算；換回 12 月照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2027-01-15T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2027-01-15T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   const mil = (rank, svcYears) => ({ current: 'mil_comm', service: 'mil', rank, svcYears, targets: ['2512'] });
@@ -7126,7 +7126,7 @@ test('第五十輪（2027/1/15）：軍職的年齡上限、服滿 20 年看日�
 test('第五十一輪（2027/1/20）：人生專題的年紀段看日曆的今年——隔年 1 月（立春前）看，今年滿 18 的小美照大人講（和工作頁一致）、阿翔寫今年 17 歲、滿 60 的大伯照長輩講；換回 12 月照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2027-01-20T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2027-01-20T00:00:00.000Z';
   const raw = (y) => ({ calendar: 'solar', era: 'ad', year: y, month: 6, day: 1, leap: false, knowTime: true, time: '10:00', placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人（6/1 10:00 生）：小美 2009 女、阿翔 2010 男、大伯 1967 男。
@@ -7187,7 +7187,7 @@ test('第五十一輪（2027/1/20）：人生專題的年紀段看日曆的今�
 test('第五十二輪（2027/1/20）：人生專題老師叮嚀的「今年」看月曆——隔年 1 月（立春前）看，王小明的財運、考試和立春後同一句，健康寫「健康檢查現在就排好」；阿公不寫已經到了的「2027 年前」；換回 12 月照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2027-01-20T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2027-01-20T00:00:00.000Z';
   const raw = (y, m, d, time) => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: true, time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人：阿公（1950/9/9 22:00 男）最早要照顧身體的是 2027；阿嬤（1951/6/1 10:00 女）是還沒過完的 2026 流年。
@@ -7242,7 +7242,7 @@ test('第五十二輪（2027/1/20）：人生專題老師叮嚀的「今年」�
 test('第五十三輪（2027/1/20）：綜合解讀的「2027 年重點」和紫微的「今年」排月曆上的這一年——隔年 1 月（立春、春節前）看，八字排 2027 丁未並點明 2 月初立春起、紫微點明農曆新年（2/6）起，老師解盤不把丙午的偏財、值太歲講成 2027 年的；紫微的流年四化、流年命宮、今年的流月跟著換；換回 12 月照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2027-01-20T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   // 王小明（1990 庚午屬馬）：2026 丙午是偏財年、值太歲、刑太歲；2027 丁未是正財年，午未六合不犯太歲。
   // 改以前 1 月看：八字照立春換年排 2026 丙午、紫微照農曆正月初一換年排丙午（丙年四化），標題卻是「2027 年重點」「2027 年的紫微流年」，
   // 老師解盤寫「2027 年（37 歲）只有八字提到：…變動要小心（值太歲、刑太歲、天剋地沖）」
@@ -7309,7 +7309,7 @@ test('第五十三輪（2027/1/20）：綜合解讀的「2027 年重點」和紫
 test('第五十四輪（2027/1/20）：今日卡、人生時間軸的老師卡不把還沒過完的丙午年講成今年——隔年 1 月（立春前）看，今日卡寫「立春（2/4）前還是丙午年」，人生時間軸的老師卡講月曆上的 2027 年（2 月初立春起）、不犯太歲，存到紀錄和近 5 年細節跟著換；換回 12 月照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2027-01-20T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   // 王小明（1990 庚午屬馬）：2026 丙午值太歲、刑太歲；2027 丁未是午未六合，不犯太歲。八字流年照立春換年，1/20 還是丙午年。
   // 改以前 1 月看：今日寫「今年提醒｜今年犯太歲（值太歲、刑太歲）…」、今天要注意寫「今年（丙午年）值太歲、刑太歲…」，
   // 人生時間軸的老師卡是「老師怎麼看 2026 年（36 歲）」，寫「今年值太歲」「2027 年（37 歲）起放手做：今年穩穩走」「農曆正月到廟裡安太歲」
@@ -7458,7 +7458,7 @@ test('人生專題：財運逐點講（結論＋為什麼＋怎麼做）、看�
   await page.clock.setFixedTime(new Date('2026-11-29T10:00:00+08:00'));
   await seed(page);
   const urls = [];
-  page.on('request', (r) => urls.push(r.url()));
+  page.context().on('request', (r) => urls.push(r.url()));
   await page.goto('/');
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
@@ -7906,7 +7906,7 @@ const readPrefs = (page) => page.evaluate((keys) => Object.fromEntries(keys.map(
 
 test('備份：換手機——舊手機匯出備份檔和牌組 zip，新手機（全新的瀏覽器）匯入後名單、紀錄、各工具的選擇、牌圖都在', async ({ page, browser, baseURL }) => {
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   await page.clock.setFixedTime(new Date('2026-11-25T10:00:00+08:00'));
   await seed(page, [ME, MOM]);
   // 各工具的選擇：宅盤、媽媽的回歸盤地點、分享時匿名、塔羅今日一張的心得（以前都不在備份檔裡，換手機要重設）
@@ -7956,7 +7956,7 @@ test('備份：換手機——舊手機匯出備份檔和牌組 zip，新手機�
   const errors2 = [];
   p2.on('pageerror', (e) => errors2.push(`pageerror: ${e.message}`));
   p2.on('console', (m) => { if (m.type() === 'error') errors2.push(`console: ${m.text()}`); });
-  p2.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  p2.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   await p2.clock.setFixedTime(new Date('2026-11-25T10:00:00+08:00'));
   await p2.goto('/');
   const me2 = p2.locator('#view-me');
@@ -8089,7 +8089,7 @@ test('塔羅：匯入牌圖可以直接選牌組 zip（壓縮過、放在資料�
 
 test('隱私：所有請求都在同網域、沒有送出任何資料，網址不含生日', async ({ page, baseURL }) => {
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method(), post: r.postData() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method(), post: r.postData() }));
   await seed(page);
   await page.goto('/');
   await expect(page.locator('#today-hero')).toBeVisible();
@@ -8111,6 +8111,24 @@ test('隱私：所有請求都在同網域、沒有送出任何資料，網址�
   expect(foreign, '不可連到其他網站').toEqual([]);
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
   expect(requests.filter((r) => /1990|0815|06(%3A|:)20/.test(r.url)), '網址不可帶生日').toEqual([]);
+});
+
+// V2 L6：E2E 的請求一律在整個瀏覽器（context）監聽。只聽單一頁面的話，彈出視窗、service worker 發的請求收不到——
+// 那兩種剛好是 CSP 管不到或容易漏看的地方（window.open 是整頁換過去）。App 不准新增 window.open（floor-guard 擋），
+// 這裡是測試自己開一個同網站的視窗，確認監聽收得到。
+test('隱私守門（V2 L6）：彈出視窗發出的請求，在整個瀏覽器層的監聽也收得到', async ({ page }) => {
+  const urls = [];
+  page.context().on('request', (r) => urls.push(r.url()));
+  await page.goto('/');
+  await page.waitForLoadState('load');
+  const [popup] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.evaluate(() => { window.open('/version.json?l6=popup'); }),
+  ]);
+  await popup.waitForLoadState();
+  // service worker 接手時同一個網址會記到兩次（頁面一次、service worker 去抓一次），所以只看有沒有收到
+  expect(urls.some((u) => u.endsWith('/version.json?l6=popup')), '彈出視窗的請求要收得到').toBe(true);
+  await popup.close();
 });
 
 // 不用 context.setOffline：CI 的 WebKit 在模擬離線後重新整理直接失敗（WebKit encountered an internal error），
@@ -8430,7 +8448,7 @@ test('命盤：工作與方向、開運佈置（財庫、財位、九宮飛星�
 test('占卜：解惑（選困擾、起卦、命盤、好日子、具體做法、存紀錄；問題文字不送出）', async ({ page }) => {
   await seed(page);
   const urls = [];
-  page.on('request', (r) => urls.push(r.url()));
+  page.context().on('request', (r) => urls.push(r.url()));
   await page.goto('/');
   await oracle(page, '解惑');
   const jv = page.locator('#oracle-jiehuo');
@@ -8500,7 +8518,7 @@ test('占卜：解惑（選困擾、起卦、命盤、好日子、具體做法�
 test('占卜：解惑擲銅錢（手機代擲、自己選幾個背面；沒擲滿不起卦；兩個動爻讀哪兩爻、以上爻為主；六爻排出兩個動爻；不連網）', async ({ page }) => {
   await seed(page);
   const urls = [];
-  page.on('request', (r) => urls.push(r.url()));
+  page.context().on('request', (r) => urls.push(r.url()));
   await page.goto('/');
   await oracle(page, '解惑');
   const jv = page.locator('#oracle-jiehuo');
@@ -8563,7 +8581,7 @@ test('占卜：解惑六爻細看三合局、原神忌神仇神、八宮資訊�
   await page.clock.setFixedTime(new Date('2026-05-14T10:00:00+08:00'));
   await seed(page);
   const urls = [];
-  page.on('request', (r) => urls.push(r.url()));
+  page.context().on('request', (r) => urls.push(r.url()));
   await page.goto('/');
   await oracle(page, '解惑');
   const jv = page.locator('#oracle-jiehuo');
@@ -8611,7 +8629,7 @@ test('占卜：解惑看到聽到（外應）：老人往東南、卯時邊走�
   await page.clock.setFixedTime(new Date('2026-12-06T06:00:00+08:00'));
   await seed(page);
   const urls = [];
-  page.on('request', (r) => urls.push(r.url()));
+  page.context().on('request', (r) => urls.push(r.url()));
   await page.goto('/');
   await oracle(page, '解惑');
   const jv = page.locator('#oracle-jiehuo');
@@ -8683,7 +8701,7 @@ test('占卜：解惑起卦紀錄（存參數、篩選、重開照現在的規�
     }
   });
   const urls = [];
-  page.on('request', (r) => urls.push(r.url()));
+  page.context().on('request', (r) => urls.push(r.url()));
   await page.goto('/');
   await oracle(page, '解惑');
   const jv = page.locator('#oracle-jiehuo');
@@ -8893,7 +8911,7 @@ test('今日：今天的瑪雅印記、和主印記的關係、下次銀河生�
 test('人生時間軸：把要注意的日子加到手機行事曆（service worker 回 text/calendar、勾選會記住、內容不含生日、不連外）', async ({ page, browserName, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-11-25T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   await seed(page);
   await page.goto('/');
   // 等 service worker 接手這一頁：iPhone 要靠它回 text/calendar 才會問要不要加入行事曆
@@ -9022,7 +9040,7 @@ test('開運佈置：宅盤（選坐向和入住年排出山星向星、疊上�
     window.DeviceOrientationEvent.requestPermission = () => Promise.resolve('granted');
   });
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   await seed(page);
   await page.goto('/');
   const open = async () => {
@@ -9264,7 +9282,7 @@ test('開運佈置：生氣、天醫、延年碰上太歲不叫人面向，吉�
 
 test('奇門遁甲：選時辰排出九宮盤（上南下北，逐宮和外部排盤一致）、點格子看說明不重畫；年命落宮和這一天 13 個時辰；節氣交接的時辰可以看另一邊；換時辰、換日期、回到現在；不存東西、不連外（固定 2026-12-07 14:35）', async ({ page, baseURL }) => {
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   await seed(page);
   await page.clock.setFixedTime(new Date('2026-12-07T14:35:00+08:00'));
   await page.goto('/');
@@ -9368,7 +9386,7 @@ test('AR 星空：跟著手機轉、對準月亮看說明、iPhone 指南針換�
     window.DeviceOrientationEvent.requestPermission = () => Promise.resolve(window.__deny ? 'denied' : 'granted');
   });
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   await seed(page);
   await page.goto('/');
   await tab(page, 'me');
@@ -9713,7 +9731,7 @@ test('拆大卡（12/8 介面盤點）：人生時間軸的接下來 12 個月�
 test('交運日（V2 A4）：2028/3/1 王小明還在走丁亥、8/10 才交戊子——大運卡的「目前」是丁亥並寫交運日，流年細節寫交接日，時運近期提醒寫 8/10 交戊子（以前交運那一年整年都算新運、提醒整個漏掉）；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2028-03-01T10:00:00+08:00'));
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   await seed(page);
   await page.addInitScript(() => localStorage.setItem('star.v1.destinyTool', JSON.stringify('bazi')));
   await page.goto('/');
@@ -9743,7 +9761,7 @@ test('交運日（V2 A4）：2028/3/1 王小明還在走丁亥、8/10 才交戊�
 
 test('上升交界（V2 G2）：06:15 出生早 7 分鐘上升就換成獅子座——「我的」星盤在上升底下提醒、綜合解讀開頭點出上升星座；06:40 出生不提醒（以前本命盤沒有交界提醒，八字、紫微、回歸盤都有）；不連外', async ({ page, baseURL }) => {
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   // 審查原文的例子 06:20 離換座（06:08）有 12 分鐘，不在和八字一樣的 10 分鐘範圍內，改用 06:15
   const early = { ...ME, raw: { ...ME.raw, time: '06:15' } };
   const late = { ...ME, id: 'p-0123456789abcdee', name: '小明', self: false, raw: { ...ME.raw, time: '06:40' } };
@@ -9926,9 +9944,9 @@ test('老師解盤先給三行結論（12/8 介面盤點）：斷語下面三點
 test('內容安全政策：程式就算想把生日送到別的網站或執行字串程式，瀏覽器也會擋下（請求根本沒送出）', async ({ page }) => {
   // 往外的請求最後怎麼了：Chromium 會先發出「要請求」的事件再擋下，所以看的是結果——一定要是被 CSP 擋、沒有真的連出去
   const outside = new Map();
-  page.on('request', (q) => { if (!q.url().startsWith('http://127.0.0.1')) outside.set(q.url(), '還沒結束'); });
-  page.on('requestfailed', (q) => { if (outside.has(q.url())) outside.set(q.url(), q.failure()?.errorText || '?'); });
-  page.on('requestfinished', (q) => { if (outside.has(q.url())) outside.set(q.url(), '送出去了'); });
+  page.context().on('request', (q) => { if (!q.url().startsWith('http://127.0.0.1')) outside.set(q.url(), '還沒結束'); });
+  page.context().on('requestfailed', (q) => { if (outside.has(q.url())) outside.set(q.url(), q.failure()?.errorText || '?'); });
+  page.context().on('requestfinished', (q) => { if (outside.has(q.url())) outside.set(q.url(), '送出去了'); });
   await seed(page);
   await page.goto('/');
   await expect(page.locator('#today-hero')).toBeVisible();
@@ -10194,7 +10212,7 @@ test('版面：320px 寬的手機，各分頁與面板都沒有水平捲動、�
 test('掌紋：看圖選線形（含斷掌）、拍照描線自動判斷、左右手比較、存進名單；照片不上傳', async ({ page, baseURL }) => {
   await seed(page);
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   await page.goto('/');
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
@@ -10517,7 +10535,7 @@ test('塔羅：自訂牌組（檔名認牌、對不到的看縮圖指定是哪�
   await page.clock.setFixedTime(new Date('2026-11-25T10:00:00+08:00'));
   await seed(page);
   const requests = [];
-  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   await page.goto('/');
   await oracle(page, '塔羅');
   const tv = page.locator('#oracle-tarot');
@@ -10737,7 +10755,7 @@ test.describe('掌紋自動定位（手部辨識模型）', () => {
     test.skip(browserName !== 'chromium', 'Linux 版 WebKit 沒有 WebGL，跑不了 MediaPipe；iPhone 要實機驗證');
     test.setTimeout(120_000);
     const requests = [];
-    page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+    page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
     const photo = await openWithPhoto(page, 'left');
     expect(requests.filter((r) => r.url.includes('/vendor/mediapipe/'))).toEqual([]); // 還沒按：一個位元組都不抓
     await expect(photo.getByText(/第一次要下載約 22MB/)).toBeVisible();

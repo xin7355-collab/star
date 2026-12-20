@@ -46,8 +46,13 @@ const STUBS = new RegExp(alt('throw new \\w*Error\\([^)]*[Nn]ot ' + 'implemented
 // skipped-test：測試變簡單（only 也算：其他測試就不跑了）
 const SKIPS = new RegExp(alt('\\.(sk' + 'ip|on' + 'ly|to' + 'do|fix' + 'me)\\s*\\(', '\\{\\s*(sk' + 'ip|to' + 'do)\\s*:', '\\bx' + 'it\\s*\\(',
   '\\bx' + 'describe\\s*\\(', '\\bt\\.sk' + 'ip\\s*\\(', '@pytest\\.mark\\.sk' + 'ip'));
-// new-network-request：前端送出資料的方法
-const NETWORK = new RegExp(alt('\\bfe' + 'tch\\s*\\(', 'send' + 'Beacon\\s*\\(', 'new\\s+Web' + 'Socket\\s*\\(', 'new\\s+Event' + 'Source\\s*\\(', 'XMLHttp' + 'Request'));
+// new-network-request：前端送出資料的方法。WebRTC 不受 CSP 的 connect-src 管；彈出視窗、寫死的外站網址是整頁導過去，
+// CSP 也擋不到（網址可以帶上生日）。所以這三種在程式碼這一層就擋，不靠瀏覽器。
+const NETWORK = new RegExp(alt('\\bfe' + 'tch\\s*\\(', 'send' + 'Beacon\\s*\\(', 'new\\s+Web' + 'Socket\\s*\\(', 'new\\s+Event' + 'Source\\s*\\(', 'XMLHttp' + 'Request',
+  'RTCPeer' + 'Connection', '\\bwindow\\.op' + 'en\\s*\\('));
+// 寫死的外站網址（字串開頭就是 http(s)://）。SVG、XML 的命名空間（www.w3.org）是識別字、不會連線，不算；只有註解的那一行也不算
+const EXTERNAL_URL = new RegExp(`['"\`]https?:/` + `/(?!www\\.w3\\.org/)`);
+const COMMENT_ONLY = /^\s*(\/\/|\/?\*)/;
 const ASSERT = /\b(expect|assert)\b/;
 
 const isTest = (f) => /\.(test|spec)\.[cm]?[jt]s$/.test(f) || /(^|\/)test_[^/]*\.py$|_test\.py$/.test(f);
@@ -152,7 +157,9 @@ export function findLoosening({ added, removed, deleted }) {
     if (scan(file) && SUPPRESSIONS.test(text)) flag('silenced-checker', file, text);
     if (scan(file) && STUBS.test(text)) flag('unfinished-work', file, text);
     if (scan(file) && isTest(file) && SKIPS.test(text)) flag('skipped-test', file, text);
-    if (scan(file) && isFrontend(file) && NETWORK.test(text)) flag('new-network-request', file, text);
+    if (scan(file) && isFrontend(file) && (NETWORK.test(text) || (EXTERNAL_URL.test(text) && !COMMENT_ONLY.test(text)))) {
+      flag('new-network-request', file, text);
+    }
     if (isWaiverList(file) && text.trim() && !/^id,code,reason$/.test(text.trim())) flag('new-waiver', file, text);
     if (isConstraints(file) && isException(text)) flag('new-exception', file, text);
   }
