@@ -86,6 +86,34 @@ export const TOPICS = [
   },
 ];
 
+/**
+ * 問誰（起卦卡的下拉，V2 第 1 輪 C1）：家人、人際兩類問的是哪一種人，六爻照那個人取用神（liuyao.js 的 TARGET）。
+ * 以前問家人一律看父母爻（說明卻寫「問子女改看子孫」），問子女的事也拿父母爻斷。第一個是預設，和以前的取法一樣，
+ * 舊紀錄（沒有這一欄）重開結果不變。id 存進起卦紀錄，iching-log.js 的白名單照這張表收
+ */
+export const WHOM = {
+  family: [
+    { id: 'elder', label: '父母、長輩' },
+    { id: 'child', label: '子女、晚輩' },
+    { id: 'sibling', label: '兄弟姊妹' },
+    { id: 'spouse', label: '另一半' },
+  ],
+  people: [
+    { id: 'peer', label: '同事、朋友' },
+    { id: 'boss', label: '上司、主管' },
+    { id: 'rival', label: '競爭對手' },
+  ],
+};
+
+/**
+ * 問事的人的性別（起卦卡「問事的人」的預設）：拿手機的本人（名單裡標「我」的那位），不是頁首正在看的人。
+ * 占卜的「你」是拿手機的人（.claude/rules/who-voice.md）；以前用頁首選的人，選著媽媽時男生問自己的感情也照女生取官鬼
+ */
+export function askerGender(people) {
+  const me = (Array.isArray(people) ? people : []).find((p) => p && p.self);
+  return me && (me.gender === '男' || me.gender === '女') ? me.gender : null;
+}
+
 const TONE_RANK = { good: 2, mid: 1, care: 0 };
 const LIUYAO_LEVEL = { good: '吉', mid: '中平', care: '凶' };
 

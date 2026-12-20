@@ -18,7 +18,7 @@ import { partsList } from '../ui/parts.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 import { yearAge } from '../core/age.js';
 import { youTo } from '../core/you-name.js';
-import { TOPICS, overall, liuyaoVerdict } from '../core/jiehuo.js';
+import { TOPICS, WHOM, askerGender, overall, liuyaoVerdict } from '../core/jiehuo.js';
 import { loadProfile } from './profile.js';
 import { failureText, STALE_TEXT } from '../ui/stale-module.js';
 import { jumpNav } from '../ui/jump-nav.js';
@@ -204,8 +204,31 @@ export function mountJiehuo(root, ctx) {
   if (!TOPICS.some((t) => t.id === topicId)) topicId = 'work';
   let method = 'time';
   const out = h('div', {});
-  const topicSel = h('select', { 'aria-label': '困擾的類型', onchange: (e) => { topicId = e.target.value; save('jiehuoTopic', topicId); } }, TOPICS.map((t) => h('option', { value: t.id, text: t.label })));
+  const topicSel = h('select', { 'aria-label': '困擾的類型', onchange: (e) => { topicId = e.target.value; save('jiehuoTopic', topicId); fillWhom(); } }, TOPICS.map((t) => h('option', { value: t.id, text: t.label })));
   topicSel.value = topicId;
+  // 問的是誰、問事的人（V2 第 1 輪 C1）：六爻照這兩個取用神。以前問家人一律看父母爻（問子女也一樣），
+  // 性別用頁首選的人（選著媽媽時，男生問自己的感情也照女生取）。問事的人預設是拿手機的本人：占卜的「你」是拿手機的人。
+  // 問的是誰每一類記上次選的（和困擾類型一樣只是畫面偏好）；問事的人沒動過就跟著「我的」裡本人的性別
+  const whomPick = load('jiehuoWhom', {});
+  const whomSel = h('select', { 'aria-label': '問的是誰', onchange: (e) => { whomPick[topicId] = e.target.value; save('jiehuoWhom', whomPick); paintGender(); } });
+  const whomField = h('div', { class: 'field', hidden: true }, h('span', { class: 'field-label', text: '問的是誰' }), whomSel);
+  let genderTouched = false;
+  const genderSel = h('select', { 'aria-label': '問事的人', onchange: () => { genderTouched = true; } }, [['男', '男生'], ['女', '女生'], ['', '不填（對方看應爻）']].map(([value, text]) => h('option', { value, text })));
+  const genderField = h('div', { class: 'field', hidden: true }, h('span', { class: 'field-label', text: '問事的人' }), genderSel);
+  function paintGender() {
+    if (!genderTouched) genderSel.value = askerGender(ctx.getPeople()) || '';
+    genderField.hidden = !(topicId === 'love' || (topicId === 'family' && whomSel.value === 'spouse'));
+  }
+  function fillWhom() {
+    const list = WHOM[topicId];
+    whomField.hidden = !list;
+    if (list) {
+      fill(whomSel, list.map((x) => h('option', { value: x.id, text: x.label })));
+      whomSel.value = list.some((x) => x.id === whomPick[topicId]) ? whomPick[topicId] : list[0].id;
+    }
+    paintGender();
+  }
+  fillWhom();
   const question = h('textarea', { rows: 2, maxlength: 200, 'aria-label': '想問的事（可不填）', placeholder: '例如：要不要接下新的主管職？（可不填，只存在這支手機）' });
   const nums = [1, 2, 3].map((i) => h('input', { type: 'number', inputmode: 'numeric', min: 1, max: 9999, 'aria-label': `第 ${i} 個數字`, placeholder: String([3, 8, 5][i - 1]) }));
   const numBox = h('div', { class: 'num-row', hidden: true }, nums);
@@ -438,6 +461,8 @@ export function mountJiehuo(root, ctx) {
       // 對照的是頁首選的人的命盤（不一定是拿手機的人），這裡不寫「你的」
       cardHead(h, 'sparkle', '遇到困難？問一卦', '梅花看大勢、六爻看細節，再對照命盤與時機'),
       h('div', { class: 'field' }, h('span', { class: 'field-label', text: '困擾的類型' }), topicSel),
+      whomField,
+      genderField,
       h('div', { class: 'field' }, h('span', { class: 'field-label', text: '想問的事（可不填）' }), question),
       h('p', { class: 'field-label', text: '起卦方式' }),
       methodSeg,
@@ -446,7 +471,7 @@ export function mountJiehuo(root, ctx) {
       omenBox,
       h('div', { class: 'actions' }, castBtn),
       h('details', { class: 'more' }, h('summary', { text: '怎麼問比較準' }),
-        h('p', { class: 'hint', text: '一次只問一件事，心裡想清楚再按。同一件事不要一直重抽，第一次的結果最有參考價值：24 小時內再問同一件事（同一個困擾類型、同一句問題），會先提醒你並拿出第一次的結果。「現在時間」依農曆年、月、日、時起卦；「三個數字」是第一個取上卦、第二個取下卦、第三個取動爻；「擲銅錢」是三枚硬幣擲六次，常有好幾個動爻，吉凶改看六爻；「看到聽到」是《梅花易數》的外應起卦：看到幾個、聽到幾聲，或什麼人、什麼動物在哪個方向，換成卦再加上現在的時辰。問感情時，到「我的」填上性別，六爻才知道對方要看哪一爻。' })),
+        h('p', { class: 'hint', text: '一次只問一件事，心裡想清楚再按。同一件事不要一直重抽，第一次的結果最有參考價值：24 小時內再問同一件事（同一個困擾類型、同一句問題），會先提醒你並拿出第一次的結果。「現在時間」依農曆年、月、日、時起卦；「三個數字」是第一個取上卦、第二個取下卦、第三個取動爻；「擲銅錢」是三枚硬幣擲六次，常有好幾個動爻，吉凶改看六爻；「看到聽到」是《梅花易數》的外應起卦：看到幾個、聽到幾聲，或什麼人、什麼動物在哪個方向，換成卦再加上現在的時辰。問感情、問另一半時，六爻照「問事的人」是男生或女生決定對方看哪一爻（預設是「我的」裡本人的性別，不是頁首選的人）；問家人、人際時選「問的是誰」，六爻照那個人取爻，問子女和問長輩看的爻不同。' })),
     ),
     out,
     // 紀錄放在結果下面：起卦後結果緊接在輸入卡之後；紀錄重開時結果出現在上面，畫面會捲上去
@@ -496,8 +521,8 @@ export function mountJiehuo(root, ctx) {
     castBtn.textContent = '起卦中…';
     try {
       const mods = await loadMods();
-      const active = ctx.getActive();
-      const raw = { method, when: taiwanNow(), topic: topicId, g: active ? active.gender || null : null };
+      const raw = { method, when: taiwanNow(), topic: topicId, g: genderSel.value || null };
+      if (WHOM[topicId]) raw.whom = whomSel.value;
       let focusEl = null;
       if (method === 'numbers') {
         raw.nums = nums.map((x) => x.value);
@@ -525,7 +550,7 @@ export function mountJiehuo(root, ctx) {
       const q = question.value.trim();
       const now = Date.now();
       const recent = load(RECENT, []);
-      const rep = mods.Log.findRepeat(recent, { topic: r.params.topic, q }, now);
+      const rep = mods.Log.findRepeat(recent, { topic: r.params.topic, whom: r.params.whom, q }, now);
       // 古書「初筮告，再三瀆」：同一件事又問，先不給新結果，讓使用者先看第一次的
       if (rep && !force) {
         show([repeatCard(rep, now, mods, q)]);
@@ -551,7 +576,7 @@ export function mountJiehuo(root, ctx) {
   /** 一卦的六爻、吉凶、應期：新起的卦、紀錄重開、看第一次的結果都走這裡 */
   function analyze(params, cast, { I, L }) {
     const topic = TOPICS.find((x) => x.id === params.topic);
-    const ly = L.analyzeLiuyao(cast, { when: params.when, topic: topic.id, gender: params.g });
+    const ly = L.analyzeLiuyao(cast, { when: params.when, topic: topic.id, gender: params.g, whom: params.whom || null });
     const v = cast.method === 'coins' ? liuyaoVerdict(ly) : cast.verdict;
     // 梅花的應期看體用（生體、剋體的卦），金錢卦沒有體用，應期只看六爻
     const timing = cast.method === 'coins' ? null : I.timingOf(cast, params.when);
@@ -631,7 +656,8 @@ export function mountJiehuo(root, ctx) {
     const days = T.chooseDays(topic.activity, { from: today, days: 30, bazi: prof.bazi, signIndex, gender: p.gender || null }).best.slice(0, 3);
     const thisYear = career.future.years[0];
     const ys = prof.bazi ? (await import('../core/bazi.js')).yongShen(prof.bazi) : null;
-    return { p, who, area, days, thisYear, birthYear: input.date.y, yearTone: thisYear.tone, blood: BLOOD[p.bloodType] || null, ys, items: ys ? F.ELEMENT_ITEMS[ys.primary] : null };
+    // walk：老師解卦「往哪個方位走走」避開這一年的煞位（和開運佈置同一張表，V2 第 1 輪 F2）
+    return { p, who, area, days, thisYear, birthYear: input.date.y, yearTone: thisYear.tone, blood: BLOOD[p.bloodType] || null, ys, items: ys ? F.ELEMENT_ITEMS[ys.primary] : null, walk: F.walkDirs(ys, today) };
   }
 
   /** 換個角度看：互卦、錯卦、綜卦。梅花的互卦遇乾坤改取變卦的互卦，和上面體用四階段用的是同一個 */
@@ -774,6 +800,9 @@ export function mountJiehuo(root, ctx) {
     const coins = cast.method === 'coins';
     const mv = coins ? cast.movingLines : [cast.moving];
     const s = r.mods.S.jiehuoStory(r, R);
+    // 問的是誰（家人、人際兩類）寫在問題下面：六爻照那個人取用神，紀錄重開時也看得出當時問的是誰
+    const whom = r.params.whom ? (WHOM[topic.id] || []).find((x) => x.id === r.params.whom) : null;
+    const asked = [q ? `你問：${q}` : '', whom ? `問的是${whom.label}` : ''].filter(Boolean).join('　');
     // 存紀錄只存參數（重開時重算）；按過就鎖住，免得連按存成兩筆一樣的。
     // 看第一次的結果時，第一次如果已經存過，直接標「已存到紀錄」
     const saved = mode === 'first' && r.mods.Log.isSaved(ctx.getHistory(), r.params);
@@ -800,7 +829,7 @@ export function mountJiehuo(root, ctx) {
       'section',
       { class: 'card feature story', id: 'jh-story' },
       cardHead(h, 'sparkle', `${topic.label}：${cast.base.name}${mv.length ? ` → ${cast.bian.name}` : ''}`, '老師解卦'),
-      q ? h('p', { class: 'muted', text: `你問：${q}` }) : null,
+      asked ? h('p', { class: 'muted', text: asked }) : null,
       // 卦名下面寫「現在／之後」：寫「本卦／變卦」的話這張卡會多一顆「名詞白話」（這兩個詞在推算過程的卦圖裡）
       h('div', { class: 'hexa-row' },
         hexaEl(cast.base, mv, '現在'),

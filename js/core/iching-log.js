@@ -1,7 +1,7 @@
 // 解惑的起卦紀錄：存什麼、怎麼驗證、怎麼重算，以及「同一件事 24 小時內又問」怎麼認。
 //
-// ・只存重算不出來的東西：起卦方式、起卦時間（台灣時間）、困擾類型、性別（問感情時六爻要看哪一爻）、
-//   三個數字／六次銅錢／看到聽到的選項。卦、吉凶、應期都不存，打開時用現在的規則重算：
+// ・只存重算不出來的東西：起卦方式、起卦時間（台灣時間）、困擾類型、問事的人的性別（問感情、問另一半時六爻要看哪一爻）、
+//   問誰（家人、人際兩類；沒有這一欄的舊紀錄照以前的取法）、三個數字／六次銅錢／看到聽到的選項。卦、吉凶、應期都不存，打開時用現在的規則重算：
 //   存結果的話，規則修正後舊紀錄會一直留著舊答案（規格報告第 6 節）。
 // ・RULES 是規則的版本。同一組參數算出來的卦、吉凶、用神、應期只要有變，就要換下一版——
 //   tests/iching-log.test.js 用一組固定參數的結果當指紋，規則變了卻忘了換版本，測試會失敗。
@@ -13,9 +13,10 @@
 
 import { castByTime, castByNumbers, castByOmen, OMEN_PEOPLE, OMEN_ANIMALS, OMEN_DIRECTIONS, OMEN_POSTURES } from './iching.js';
 import { castByCoins } from './iching-coins.js';
-import { TOPICS } from './jiehuo.js';
+import { TOPICS, WHOM } from './jiehuo.js';
 
-export const RULES = 'iching-1';
+// iching-2（V2 第 1 輪）：23 點以後起卦，六爻應期從隔天找（C2）；家人、人際可以選問誰（C1，沒選的照舊）
+export const RULES = 'iching-2';
 export const DAY_MS = 24 * 60 * 60 * 1000;
 export const RECENT_MAX = 20;
 export const Q_MAX = 200;
@@ -84,7 +85,9 @@ function sanitizeOmen(o) {
 
 /**
  * 起卦參數白名單：畫面的輸入、紀錄、備份檔都走這裡。不合法回傳 null。
- * @returns {{method:string, when:{y,m,d,h,mi}, topic:string, g:'男'|'女'|null, nums?:number[], coins?:number[], omen?:object}|null}
+ * whom（問誰）只在家人、人際兩類、而且是那一類的選項時才收，其他情況不放這一欄：舊紀錄白名單後的樣子和以前一模一樣，
+ * 「存過沒有」比對 JSON 時不會因為多一個 null 欄位就認不出來
+ * @returns {{method:string, when:{y,m,d,h,mi}, topic:string, g:'男'|'女'|null, whom?:string, nums?:number[], coins?:number[], omen?:object}|null}
  */
 export function sanitizeCast(d) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
@@ -93,6 +96,8 @@ export function sanitizeCast(d) {
   const when = sanitizeWhen(d.when);
   if (!method || !topic || !when) return null;
   const out = { method, when, topic, g: d.g === '男' || d.g === '女' ? d.g : null };
+  const whom = pick(WHOM[topic] || [], d.whom);
+  if (whom) out.whom = whom;
   if (method === 'numbers') {
     const nums = Array.isArray(d.nums) && d.nums.length === 3 ? d.nums.map((n) => toInt(n, 1, 9999)) : [null];
     if (nums.includes(null)) return null;
@@ -174,12 +179,13 @@ export function pushRecent(list, { params, q }, now) {
 }
 
 /**
- * 24 小時內有沒有問過同一件事：回傳第一次（古書「初筮告」以第一次為準）和這段時間問了幾次
+ * 24 小時內有沒有問過同一件事：回傳第一次（古書「初筮告」以第一次為準）和這段時間問了幾次。
+ * 問誰也要一樣：都沒寫問題時，問子女、問長輩是兩件事（以前會把第二次當成重問、拿出第一次問子女的結果）
  * @returns {{first:{at:number, params:object}, count:number}|null}
  */
-export function findRepeat(list, { topic, q }, now) {
+export function findRepeat(list, { topic, whom = null, q }, now) {
   const qk = questionKey(q);
-  const same = pruneRecent(list, now).filter((e) => e.params.topic === topic && e.qk === qk);
+  const same = pruneRecent(list, now).filter((e) => e.params.topic === topic && (e.params.whom || null) === (whom || null) && e.qk === qk);
   if (!same.length) return null;
   return { first: same[same.length - 1], count: same.length };
 }

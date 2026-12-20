@@ -45,6 +45,27 @@ test('參數白名單：四種起卦方式都收，型別、範圍、日期不�
   assert.equal({}.polluted, undefined);
 });
 
+test('問誰（V2 第 1 輪 C1）：家人、人際兩類才收，值要在那一類的選項裡；舊紀錄沒有這一欄照舊重開', () => {
+  const base = { method: 'time', when: W, g: '男' };
+  assert.equal(sanitizeCast({ ...base, topic: 'family', whom: 'child' }).whom, 'child');
+  assert.equal(sanitizeCast({ ...base, topic: 'people', whom: 'boss' }).whom, 'boss');
+  // 不屬於這一類、亂填、別的類型：不收這一欄（整筆照收，用神照舊）
+  for (const [topic, whom] of [['family', 'boss'], ['people', 'child'], ['family', '<img>'], ['work', 'child'], ['family', 3]]) {
+    const p = sanitizeCast({ ...base, topic, whom });
+    assert.ok(p, `${topic} ${whom}`);
+    assert.equal('whom' in p, false, `${topic} ${whom}`);
+  }
+  // 舊紀錄（沒有 whom）白名單後的樣子和以前一模一樣：存過沒有、重複起卦照舊認得
+  assert.deepEqual(sanitizeCast({ ...base, topic: 'family' }), { method: 'time', when: W, topic: 'family', g: '男' });
+  // 同一類問的是不同人，不算同一件事（以前問子女、問長輩都沒寫問題時，第二次會被當成重問）
+  const now = Date.UTC(2026, 11, 6, 2, 0);
+  let list = pushRecent([], { params: sanitizeCast({ ...base, topic: 'family', whom: 'child' }), q: '' }, now - 60000);
+  assert.equal(findRepeat(list, { topic: 'family', whom: 'elder', q: '' }, now), null);
+  assert.equal(findRepeat(list, { topic: 'family', whom: 'child', q: '' }, now).count, 1);
+  list = pushRecent([], { params: sanitizeCast({ ...base, topic: 'family' }), q: '' }, now - 60000);
+  assert.equal(findRepeat(list, { topic: 'family', q: '' }, now).count, 1);
+});
+
 test('照參數重算：四種方式和直接起卦一模一樣；輸入錯誤給白話的訊息', () => {
   const same = (a, b) => assert.deepEqual([a.base.name, a.bian.name, a.moving, a.movingLines, a.basis], [b.base.name, b.bian.name, b.moving, b.movingLines, b.basis]);
   same(castOf({ method: 'time', when: W }), castByTime(W));
@@ -197,7 +218,8 @@ test('提醒引用的原文和《周易》蒙卦卦辭一字不差', () => {
 // 一組固定參數（384 種數字起卦、39 個時間、66 種銅錢、7 種看到聽到）用現在的規則算出卦、吉凶、用神、應期日子、
 // 讀哪幾句，雜湊成指紋。改了規則卻沒換 RULES，舊紀錄重開時不會標「用新規則重算」，使用者會把新答案當成當時的答案。
 // 只取結構化的結果，不取白話文字：改文案不用換版本。
-const FINGERPRINTS = { 'iching-1': 'ee16219d' };
+// iching-1 是前 496 個樣本（還沒有「問誰」）的指紋；iching-2 起加了 18 個問誰的樣本
+const FINGERPRINTS = { 'iching-1': 'ee16219d', 'iching-2': 'c2764e8d' };
 const G = ['男', '女', null];
 
 function samples() {
@@ -223,13 +245,19 @@ function samples() {
     [{ kind: 'person', who: 'oldMan', dir: 'SE', posture: 'walk' }, MAO], [{ kind: 'person', who: 'boy', dir: 'S', posture: 'stand' }, YOU],
     [{ kind: 'animal', who: 'cattle', dir: 'N', posture: 'sit' }, MAO], [{ kind: 'animal', who: 'fowl', dir: 'NW', posture: 'stand' }, MAO],
   ]) next({ method: 'omen', when, omen });
+  // 問誰（iching-2 起）：家人四種 × 三種性別、人際三種，各用一個多動爻的銅錢卦和一個時間卦
+  for (const [topic, whom] of [['family', 'elder'], ['family', 'child'], ['family', 'sibling'], ['family', 'spouse'], ['people', 'peer'], ['people', 'boss'], ['people', 'rival']]) {
+    for (const g of topic === 'family' && whom === 'spouse' ? G : [null]) {
+      out.push({ method: 'coins', when: W, topic, whom, g, coins: [9, 8, 7, 6, 8, 7] }, { method: 'time', when: W, topic, whom, g });
+    }
+  }
   return out;
 }
 
 function outcome(p) {
   const cast = castOf(p);
   const mv = cast.movingLines || [cast.moving];
-  const ly = analyzeLiuyao(cast, { when: p.when, topic: p.topic, gender: p.g });
+  const ly = analyzeLiuyao(cast, { when: p.when, topic: p.topic, gender: p.g, whom: p.whom });
   const R = interpret(cast.lines, mv);
   const t = cast.method === 'coins' ? null : timingOf(cast, p.when);
   return [
@@ -253,7 +281,7 @@ function fnv(s) {
 
 test('規則指紋：起卦、吉凶、用神、應期、讀哪幾句的結果變了，就要換 RULES 版本', () => {
   const list = samples();
-  assert.equal(list.length, 496);
+  assert.equal(list.length, 496 + 18);
   const lines = list.map(outcome);
   assert.equal(new Set(lines.map((l) => l.split('|')[0])).size, 64, '樣本涵蓋 64 卦');
   const fp = fnv(lines.join('\n'));

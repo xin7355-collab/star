@@ -9,8 +9,9 @@ import { castByCoins } from '../js/core/iching-coins.js';
 import { analyzeLiuyao } from '../js/core/liuyao.js';
 import { interpret } from '../js/core/iching-interpret.js';
 import { TOPICS, overall, liuyaoVerdict } from '../js/core/jiehuo.js';
-import { ELEMENT_ITEMS } from '../js/core/fengshui.js';
+import { ELEMENT_ITEMS, walkDirs } from '../js/core/fengshui.js';
 import { jargonIn, voiceProblems } from '../scripts/copy-rules.mjs';
+import { termsIn } from '../js/core/glossary.js';
 
 const WHEN = { y: 2026, m: 12, d: 13, h: 10, mi: 0 };
 
@@ -107,8 +108,9 @@ test('有填生日：加上命盤怎麼看這件事、今年是什麼樣的一�
     area: { id: 'career', summary: '適合的方向：需要專業判斷的工作' },
     thisYear: { headline: '升遷、責任與名聲的一年', tone: 'good', doList: ['爭取升遷、考公職或證照、進制度完整的公司'], watchList: ['責任變重，別一口氣答應太多'] },
     days: [{ date: { y: 2026, m: 12, d: 16 } }, { date: { y: 2026, m: 12, d: 15 } }],
-    ys: { primary: '水' },
+    ys: { primary: '水', secondary: '金' },
     items: ELEMENT_ITEMS.水,
+    walk: walkDirs({ primary: '水', secondary: '金' }, WHEN),
   };
   const s = storyOf(castByTime(WHEN), 'work', { extra });
   const p = by(s);
@@ -118,7 +120,8 @@ test('有填生日：加上命盤怎麼看這件事、今年是什麼樣的一�
   assert.equal(p.你的命盤.text, '適合的方向：需要專業判斷的工作。今年是「升遷、責任與名聲的一年」：爭取升遷、考公職或證照、進制度完整的公司；責任變重，別一口氣答應太多。');
   assert.equal(p.你的命盤.tone, 'good');
   const it = ELEMENT_ITEMS.水;
-  assert.equal(p.開運.text, `對你有幫助的五行是「水」：這段時間多用${it.colors}，往${it.direction}方走走；桌上可以放${it.desk.split('、')[0]}。`);
+  // 2026 年北方是太歲的正對面（歲破）：改推次要的金，西北是二黑，只剩西（V2 第 1 輪 F2，下面那條測試細看）
+  assert.equal(p.開運.text, `對你有幫助的五行是「水」：這段時間多用${it.colors}；北方今年有煞，不要特地往那邊，改往西方走走（金的方位，也對你有幫助）；桌上可以放${it.desk.split('、')[0]}。`);
   // 「今年重點」那一區的摘要是怎麼看的說明（「把下面幾個系統的提醒合起來看…」），不放進老師的話
   const yearArea = by(storyOf(castByTime(WHEN), 'decide', { extra: { ...extra, area: { id: 'year', summary: '把下面幾個系統的提醒合起來看。' } } }));
   assert.match(yearArea.你的命盤.text, /^今年是「升遷、責任與名聲的一年」/);
@@ -135,6 +138,7 @@ test('看別人（頁首選媽媽）：命盤、今年、好日子、開運都�
     days: [{ date: { y: 2026, m: 12, d: 16 } }],
     ys: { primary: '土' },
     items: ELEMENT_ITEMS.土,
+    walk: walkDirs({ primary: '土' }, WHEN),
   };
   const s = storyOf(castByTime(WHEN), 'work', { extra });
   const p = by(s);
@@ -142,7 +146,8 @@ test('看別人（頁首選媽媽）：命盤、今年、好日子、開運都�
   assert.deepEqual(s.paras.slice(-3).map((x) => x.k), ['哪幾天', '媽媽的命盤', '開運']);
   assert.match(p.哪幾天.text, /；照媽媽的命盤，最適合處理這件事的是12\/16（三）。$/);
   assert.equal(p.媽媽的命盤.text, '貴人常出現在媽媽願意主動交流、分享專業的場合。今年是「人緣好、活動和機會多的一年」：朋友、聚會、活動多，人脈活絡；別把運氣當實力，留意詐騙和推銷。');
-  assert.equal(p.開運.text, `對媽媽有幫助的五行是「土」：這段時間多用${ELEMENT_ITEMS.土.colors}，往${ELEMENT_ITEMS.土.direction}方走走；桌上可以放${ELEMENT_ITEMS.土.desk.split('、')[0]}。`);
+  // 土的「中央」是房子中央，不是能往那邊走的方向，不寫
+  assert.equal(p.開運.text, `對媽媽有幫助的五行是「土」：這段時間多用${ELEMENT_ITEMS.土.colors}，往東北、西南方走走；桌上可以放${ELEMENT_ITEMS.土.desk.split('、')[0]}。`);
   // 問事的人還是拿手機的人
   assert.match(p.現在.text, /^你問的事正處在「/);
   for (const x of [s.lead, ...s.paras.filter((q) => ['哪幾天', '媽媽的命盤', '開運'].includes(q.k)).map((q) => q.text)]) {
@@ -156,6 +161,38 @@ test('看別人（頁首選媽媽）：命盤、今年、好日子、開運都�
   assert.equal(overall({ tone: 'good', level: '吉' }, 'good').text, '卦象吉、今年的運勢也幫你：放心往前，把握接下來幾週。');
   assert.equal(overall({ tone: 'good', level: '吉' }, 'good', '你').text, '卦象吉、今年的運勢也幫你：放心往前，把握接下來幾週。');
   assert.match(overall({ tone: 'care', level: '凶' }, 'good').text, /^卦象凶，好在今年的運勢撐得住：/);
+});
+
+test('開運「往哪個方位走走」避開那一年的煞位，和開運佈置同一張煞位表（V2 第 1 輪 F2）', () => {
+  // 以前直接寫有利五行的方位：2026 年喜火的人被叫去「往南方走走」，同一年開運佈置寫南方是五黃、太歲；
+  // 2026 喜水往北是歲破、2027 喜水往北是五黃、2029 喜木往東是五黃加歲破
+  const lucky = (ys, today, who = '你', walk = walkDirs(ys, today)) => {
+    const extra = { who, yearTone: 'mid', ys, items: ELEMENT_ITEMS[ys.primary], walk };
+    return by(storyOf(castByTime(WHEN), 'work', { extra })).開運.text;
+  };
+  const head = (el, who = '你') => `對${who}有幫助的五行是「${el}」：這段時間多用${ELEMENT_ITEMS[el].colors}`;
+  const tail = (el) => `；桌上可以放${ELEMENT_ITEMS[el].desk.split('、')[0]}。`;
+  const d = (y, m, dd) => ({ y, m, d: dd });
+  const texts = [];
+  const check = (got, want) => { texts.push(got); assert.equal(got, want); };
+  // 有利的方位全碰上：講出那邊有煞，改推次要的五行沒碰上的方位
+  check(lucky({ primary: '火', secondary: '木' }, d(2026, 12, 13)), `${head('火')}；南方今年有煞，不要特地往那邊，改往東、東南方走走（木的方位，也對你有幫助）${tail('火')}`);
+  check(lucky({ primary: '水', secondary: '金' }, d(2026, 6, 1)), `${head('水')}；北方今年有煞，不要特地往那邊，改往西方走走（金的方位，也對你有幫助）${tail('水')}`);
+  check(lucky({ primary: '水', secondary: '木' }, d(2027, 6, 1)), `${head('水')}；北方今年有煞，不要特地往那邊，改往東、東南方走走（木的方位，也對你有幫助）${tail('水')}`);
+  // 同一個五行還有沒碰上的方位：往那邊走，碰上的那個寫在括號裡
+  check(lucky({ primary: '木', secondary: '水' }, d(2029, 6, 1)), `${head('木')}，往東南方走走（東方今年有煞，不要特地往那邊）${tail('木')}`);
+  check(lucky({ primary: '金', secondary: '土' }, d(2029, 6, 1)), `${head('金')}，往西北方走走（西方今年有煞，不要特地往那邊）${tail('金')}`);
+  // 都沒碰上：照有利五行的方位
+  check(lucky({ primary: '土', secondary: '火' }, d(2026, 12, 13)), `${head('土')}，往東北、西南方走走${tail('土')}`);
+  // 1 月立春前：接下來幾週會跨過立春，立春起那一年的煞位也算，寫「立春前」「立春後」不寫「今年」
+  check(lucky({ primary: '水', secondary: '木' }, d(2027, 1, 20)), `${head('水')}；北方立春前後都有煞，不要特地往那邊，改往東、東南方走走（木的方位，也對你有幫助）${tail('水')}`);
+  // 有利的方位和次要的方位全碰上：不給方位（看媽媽寫名字）；同一種講法的方位合成一句
+  check(lucky({ primary: '土', secondary: '金' }, d(2027, 1, 20), '媽媽'), `${head('土', '媽媽')}；東北、西南方立春後有煞，先不要特地往那邊${tail('土')}`);
+  // 沒有算方位（舊的呼叫方式）：寧可不寫方位，也不叫人往煞位走
+  check(lucky({ primary: '火', secondary: '木' }, d(2026, 12, 13), '你', null), `${head('火')}${tail('火')}`);
+  assert.equal(walkDirs(null, d(2026, 12, 13)), null);
+  // 不寫是哪一種煞：五黃、太歲在名詞白話的名詞表裡，寫了這張卡就冒出「名詞白話」按鈕（E2E「占卜：解惑」擋的就是這個），這裡先擋
+  for (const t of texts) assert.deepEqual([...jargonIn(t), ...voiceProblems(t).map((v) => v.hit), ...termsIn(t).map((x) => x.term)], [], t);
 });
 
 test('先做這幾件事：困擾類型的做法全部列出，求助專線（113、1925、法律扶助、1966）不會被截掉', () => {

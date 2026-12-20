@@ -257,14 +257,35 @@ function changeOf(row, t) {
   return { type, backKe, text: [TEXT[type] || '變化平順', ...extra].join('；') };
 }
 
+// 問家人、人際時問的是誰（jiehuo.js 的 WHOM；V2 第 1 輪 C1）。只放資料、只認表上自己的鍵：
+// 「用變數查表再呼叫函式」會被程式碼掃描擋（unsafe-dynamic-method），whom 是 constructor 這類內建名字時也會叫到不該叫的
+const BY_WHOM = {
+  family: {
+    elder: { qin: '父母', why: '問父母、長輩看父母爻' },
+    child: { qin: '子孫', why: '問子女、晚輩看子孫爻' },
+    sibling: { qin: '兄弟', why: '問兄弟姊妹看兄弟爻' },
+  },
+  people: {
+    peer: { qin: '兄弟', why: '問同事、朋友看兄弟爻' },
+    boss: { qin: '官鬼', why: '問上司、主管看官鬼爻（管你的人）' },
+    rival: { qin: '兄弟', why: '問競爭對手看兄弟爻（和你爭同一樣東西的人）' },
+  },
+};
+const byWhom = (table, whom, fallback) => ({ ...(Object.hasOwn(table, whom) ? table[whom] : fallback) });
+// 另一半和問感情同一套：男生問妻看妻財、女生問夫看官鬼
+const spouseOf = (g) => (g === '男' ? { qin: '妻財', why: '男生問另一半，看妻財爻' }
+  : g === '女' ? { qin: '官鬼', why: '女生問另一半，看官鬼爻' }
+    : { at: 'ying', why: '沒有填性別，用應爻代表另一半' });
+
+// 沒選「問誰」（舊紀錄）照以前的取法；家人那句以前多寫「問子女改看子孫」，但畫面選不到、算的也不是，拿掉
 const TARGET = {
   work: () => ({ qin: '官鬼', why: '問工作、職位看官鬼爻' }),
   money: () => ({ qin: '妻財', why: '問錢財看妻財爻' }),
   love: (g) => (g === '男' ? { qin: '妻財', why: '男生問感情，對方看妻財爻' }
     : g === '女' ? { qin: '官鬼', why: '女生問感情，對方看官鬼爻' }
       : { at: 'ying', why: '沒有填性別，用應爻代表對方' }),
-  family: () => ({ qin: '父母', why: '問家裡、長輩看父母爻（問子女改看子孫、兄弟姊妹看兄弟）' }),
-  people: () => ({ qin: '兄弟', why: '問同事、朋友、競爭對手看兄弟爻' }),
+  family: (g, whom) => (whom === 'spouse' ? spouseOf(g) : byWhom(BY_WHOM.family, whom, { qin: '父母', why: '問家裡、長輩看父母爻' })),
+  people: (g, whom) => byWhom(BY_WHOM.people, whom, { qin: '兄弟', why: '問同事、朋友、競爭對手看兄弟爻' }),
   health: () => ({ at: 'shi', why: '自己問健康看世爻；官鬼是病，子孫是醫藥' }),
   study: () => ({ qin: '父母', why: '問考試、讀書看父母爻（文書）' }),
   decide: () => ({ at: 'shi', why: '問自己的決定看世爻' }),
@@ -430,10 +451,13 @@ function dateText({ y, m, d }, i) {
   return `${m}/${d}（${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}）`;
 }
 
-/** 接下來 days 天內，每個條件最先符合的兩天 */
-function datesFor(conds, start, days = 30) {
+/**
+ * 接下來 days 天內，每個條件最先符合的兩天。first＝1：23 點以後起卦，日辰已經是隔天（晚子時，和時間起卦、梅花應期同一套），
+ * 從隔天開始找——以前 12/1 23:30 起卦（日辰庚戌）還把當天的酉日列成「今天」，那一天只剩半小時、日辰也已經換了
+ */
+function datesFor(conds, start, days = 30, first = 0) {
   const list = [];
-  for (let i = 0; i <= days; i += 1) {
+  for (let i = first; i <= days + first; i += 1) {
     const day = addDays(start, i);
     list.push({ ...day, i, zhi: Solar.fromYmd(day.y, day.m, day.d).getLunar().getDayZhi() });
   }
@@ -508,9 +532,10 @@ const SHI_YING_NOTE = {
 
 /**
  * @param {object} cast castHexagram / castByTime / castByNumbers 的結果（lines 由下往上、moving 1～6）
- * @param {{when:{y,m,d,h,mi}, topic:string, gender?:'男'|'女'|null}} opts when 是起卦的台灣時間
+ * @param {{when:{y,m,d,h,mi}, topic:string, gender?:'男'|'女'|null, whom?:string|null}} opts when 是起卦的台灣時間；
+ *   gender 是問事的人的性別（不是頁首選的人）；whom 是家人、人際問的是誰（jiehuo.js 的 WHOM）
  */
-export function analyzeLiuyao(cast, { when, topic, gender = null }) {
+export function analyzeLiuyao(cast, { when, topic, gender = null, whom = null }) {
   const lunar = Solar.fromYmdHms(when.y, when.m, when.d, when.h ?? 12, when.mi ?? 0, 0).getLunar();
   // 日辰以子時（23 點）換日，和梅花時間起卦的時辰一致
   const t = { monthZhi: lunar.getMonthZhiExact(), dayGan: lunar.getDayGanExact(), dayZhi: lunar.getDayZhiExact(), kong: lunar.getDayXunKongExact() };
@@ -573,7 +598,7 @@ export function analyzeLiuyao(cast, { when, topic, gender = null }) {
   }
 
   // 取用神
-  const target = (TARGET[topic] || TARGET.decide)(gender);
+  const target = (TARGET[topic] || TARGET.decide)(gender, whom);
   let yong;
   let pickNote = '';
   if (target.at) {
@@ -749,7 +774,7 @@ export function analyzeLiuyao(cast, { when, topic, gender = null }) {
   const castDate = { y: when.y, m: when.m, d: when.d };
   const nextJie = lunar.getNextJie(true).getSolar();
   const jieAfter = Math.round((Date.UTC(nextJie.getYear(), nextJie.getMonth() - 1, nextJie.getDay()) - Date.UTC(when.y, when.m - 1, when.d)) / 86400000);
-  const timing = datesFor([...timingOf(yong, t, jieAfter), ...juTiming], castDate);
+  const timing = datesFor([...timingOf(yong, t, jieAfter), ...juTiming], castDate, 30, when.h === 23 ? 1 : 0);
   const godOf = (role, wx, why) => ({
     role, wx, why, qin: qinOf(palace.wx, wx),
     acting: near.filter((f) => f.wx === wx).map((f) => f.label),

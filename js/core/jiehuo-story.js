@@ -120,11 +120,41 @@ function chartPara(extra) {
   return bits.length ? { k: `${who}的命盤`, tone: (y && YEAR_TONE[y.tone]) || 'info', text: bits.join('') } : null;
 }
 
+// 方位碰上的煞（fengshui.js walkDirs）只寫「有煞」，不寫是哪一種：五黃、太歲在名詞白話的名詞表裡、歲破是 copy-rules 的術語，
+// 寫出來這張卡就冒出「名詞白話」按鈕（術語只放推算過程）；是哪一種寫在開運佈置（卡片下面那顆按鈕）。
+// 立春前寫「立春前／後有煞」：1 月月曆上已經是新的一年，寫「今年」分不清是哪一年。同一種講法的方位合成一句
+const whenOf = (c, before) => (!before ? '今年有煞'
+  : c.now.length && c.next.length ? '立春前後都有煞' : c.now.length ? '立春前有煞' : '立春後有煞');
+function avoidOf(w) {
+  const groups = [];
+  for (const c of w.clash) {
+    const t = whenOf(c, w.before);
+    const g = groups.find((x) => x.t === t);
+    if (g) g.dirs.push(c.dir); else groups.push({ t, dirs: [c.dir] });
+  }
+  return groups.map((g) => `${g.dirs.join('、')}方${g.t}`).join('，');
+}
+
+/**
+ * 往哪個方位走（extra.walk＝fengshui.js walkDirs）：有利的方位碰上那一年的煞就講出來、改推沒碰上的方位，和開運佈置同一張煞位表。
+ * 以前直接寫有利五行的方位（2026 年喜火的人「往南方走走」，南方是五黃、太歲）。沒有 walk 時不寫方位，寧可少講也不叫人往煞位走
+ */
+function walkOf(extra, who) {
+  const w = extra.walk;
+  if (!w) return '';
+  if (!w.clash.length) return `，往${w.to}方走走`;
+  const avoid = avoidOf(w);
+  if (w.to && w.el === extra.ys.primary) return `，往${w.to}方走走（${avoid}，不要特地往那邊）`;
+  if (w.to) return `；${avoid}，不要特地往那邊，改往${w.to}方走走（${w.el}的方位，也對${who}有幫助）`;
+  return `；${avoid}，先不要特地往那邊`;
+}
+
 /** 開運：對這個人有幫助的五行（不講「喜用」兩個字）和做得到的小事 */
 function luckyPara(extra) {
   if (!extra || !extra.ys || !extra.items) return null;
   const it = extra.items;
-  return { k: '開運', tone: 'good', text: `對${whoOf(extra)}有幫助的五行是「${extra.ys.primary}」：這段時間多用${it.colors}，往${it.direction}方走走；桌上可以放${String(it.desk).split('、')[0]}。` };
+  const who = whoOf(extra);
+  return { k: '開運', tone: 'good', text: `對${who}有幫助的五行是「${extra.ys.primary}」：這段時間多用${it.colors}${walkOf(extra, who)}；桌上可以放${String(it.desk).split('、')[0]}。` };
 }
 
 /**

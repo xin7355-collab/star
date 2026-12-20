@@ -2296,6 +2296,8 @@ test('解惑看別人（第十四輪，2026/12/24）：命盤那幾段寫頁首�
   await expect(para('媽媽的命盤')).toContainText('貴人常出現在媽媽願意主動交流');
   await expect(para('媽媽的命盤')).toContainText(/今年是「[^」]+的一年」/);
   await expect(para('開運')).toContainText('對媽媽有幫助的五行是「土」');
+  // V2 第 1 輪 F2：方位照這一年的煞位挑（畫面要把 walk 傳給老師解卦，沒傳就不寫方位）；土的「中央」不寫成「往中央方走走」
+  await expect(para('開運')).toContainText('往東北、西南方走走；');
   for (const k of ['媽媽的命盤', '開運']) await expect(para(k)).not.toContainText('你');
   await expect(para('哪幾天')).not.toContainText('照你的命盤');
   await expect(story.locator('.story-lead')).not.toContainText('幫你');
@@ -2345,6 +2347,52 @@ test('解惑看別人（第十四輪，2026/12/24）：命盤那幾段寫頁首�
   await openFold(page, 'jiehuo');
   const timeMe = jv.locator('section.card', { has: page.getByRole('heading', { name: '什麼時候比較順' }) });
   await expect(timeMe.locator('li.tone-bad', { hasText: '太歲：' })).toHaveText('值太歲、刑太歲：重大變動前多規劃');
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
+test('解惑六爻用神看問的是誰、問事的人（V2 第 1 輪 C1）：頁首選媽媽時，男生問感情照男生取妻財；問家人選子女取子孫爻；不連外', async ({ page, baseURL }) => {
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  // 以前問事的人的性別跟著頁首選的人（選著媽媽，拿手機的男生問自己的感情也照女生取官鬼），問家人一律看父母爻
+  await seed(page, [ME, MOM]);
+  await page.goto('/');
+  await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(MOM.id);
+  await oracle(page, '解惑');
+  const jv = page.locator('#oracle-jiehuo');
+  const topic = jv.getByRole('combobox', { name: '困擾的類型' });
+  const whom = jv.getByRole('combobox', { name: '問的是誰' });
+  const asker = jv.getByRole('combobox', { name: '問事的人' });
+  // 問感情：只出現「問事的人」，預設是「我的」裡本人（王小明，男）
+  await topic.selectOption('love');
+  await expect(asker).toBeVisible();
+  await expect(asker).toHaveValue('男');
+  await expect(whom).toBeHidden();
+  await jv.getByRole('button', { name: '起卦' }).click();
+  await expect(jv.locator('#jh-story')).toBeVisible();
+  await openFold(page, 'jiehuo');
+  await expect(jv.getByText(/^男生問感情，對方看妻財爻。/)).toBeVisible();
+  // 問家人：出現「問的是誰」，選子女；「問事的人」只有問另一半才出現
+  await topic.selectOption('family');
+  await expect(whom).toBeVisible();
+  await expect(asker).toBeHidden();
+  await expect(whom.locator('option')).toHaveText(['父母、長輩', '子女、晚輩', '兄弟姊妹', '另一半']);
+  await whom.selectOption('child');
+  await jv.getByRole('button', { name: '起卦' }).click();
+  // 剛剛問過感情、這次問家人：不是同一件事，不會跳重複提醒
+  await expect(jv.getByRole('heading', { name: '這件事 24 小時內問過了', exact: true })).toHaveCount(0);
+  await expect(jv.locator('#jh-story')).toContainText('問的是子女、晚輩');
+  await openFold(page, 'jiehuo');
+  await expect(jv.getByText(/^問子女、晚輩看子孫爻。/)).toBeVisible();
+  // 另一半：「問事的人」出現，女生問另一半看官鬼
+  await whom.selectOption('spouse');
+  await expect(asker).toBeVisible();
+  await asker.selectOption('女');
+  await jv.getByRole('button', { name: '起卦' }).click();
+  await expect(jv.locator('#jh-story')).toContainText('問的是另一半');
+  await openFold(page, 'jiehuo');
+  await expect(jv.getByText(/^女生問另一半，看官鬼爻。/)).toBeVisible();
   const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
   expect(foreign, '不可連到其他網站').toEqual([]);
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);

@@ -318,6 +318,34 @@ function spotOf(fs, items) {
   return { clash, by: 'desk', to: null, skipped };
 }
 
+/**
+ * 這段時間往哪個方位走走（困境解惑「開運」那一句）：和開運擺設同一套煞位（badDirs），有利的方位碰上五黃、二黑、太歲、歲破
+ * 就不叫人往那邊走，依序改走：同一個五行沒碰上的方位 → 次要喜用沒碰上的方位；全都碰上就不給方位。
+ * 以前解惑直接寫有利五行的方位：2026 年喜火的人被叫去「往南方走走」，同一年開運佈置寫南方是五黃、太歲（V2 第 1 輪 F2）。
+ * 財星方位、書桌是擺東西用的，走路不用；土的「中央」是房子中央，不是能往那邊走的方向，不寫。
+ * 1 月立春前：接下來幾週會跨過立春，立春起那一年的煞位也算（next 只放立春前沒有的）。
+ * @returns {null|{to:string|null, el:string|null, before:boolean, clash:{dir:string, now:string[], next:string[]}[]}}
+ */
+export function walkDirs(ys, today) {
+  if (!ys || !ELEMENT_ITEMS[ys.primary]) return null;
+  const year = liChunYear(today);
+  const before = !!beforeLiChun(today);
+  const now = badDirs(flyingStars(year));
+  const next = before ? badDirs(flyingStars(year + 1)) : {};
+  const hit = (dir) => {
+    const a = now[dir] || [];
+    const b = (next[dir] || []).filter((w) => !a.includes(w));
+    return a.length || b.length ? { dir, now: a, next: b } : null;
+  };
+  const walkable = (el) => (ELEMENT_ITEMS[el] ? ELEMENT_ITEMS[el].direction.split('、').filter((d) => d !== '中央') : []);
+  const clash = walkable(ys.primary).map(hit).filter(Boolean);
+  for (const el of [ys.primary, ys.secondary]) {
+    const free = walkable(el).filter((d) => !hit(d));
+    if (free.length) return { to: free.join('、'), el, before, clash };
+  }
+  return { to: null, el: null, before, clash };
+}
+
 const dirsOf = (clash) => clash.map((c) => c.dir).join('、');
 const whatsOf = (clash) => clash.flatMap((c) => c.what).join('、');
 // 兩個方位各有不同的煞時逐一寫（「東北」有二黑、「西南」有五黃），合在一起寫會看不出哪個在哪
