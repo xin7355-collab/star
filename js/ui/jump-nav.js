@@ -70,13 +70,26 @@ export function mountToTop() {
   let raf = 0;
   // 累積同一個方向滑了多少才切換（24px）：手指慢慢拖或 iPhone 回彈的幾 px 不會讓按鈕一直閃
   let anchor = window.scrollY;
+  // 有焦點的元素（外接鍵盤、讀螢幕軟體移過去的，或正在填的欄位）在按鈕的位置上時，按鈕不出來、出來了就收起：
+  // 固定在右下角的按鈕會整個蓋住那裡的小元素（WCAG 2.4.11）。2026-12-20 CI：工作頁「跳到」第 5 顆只在列裡橫向捲到右下角，
+  // 頁面沒有上下捲，按鈕照舊亮著把它蓋住。iPhone 點按鈕不會把焦點給按鈕，點一般按鈕不受影響
+  const coversFocus = () => {
+    const a = document.activeElement;
+    if (!a || a === document.body || a === btn || btn.hidden) return false;
+    const r = a.getBoundingClientRect();
+    const b = btn.getBoundingClientRect();
+    return r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
+  };
   const update = () => {
     raf = 0;
     const y = window.scrollY;
     if (y < window.innerHeight * 2) { btn.hidden = true; anchor = y; return; }
-    if (y - anchor <= -24) { btn.hidden = false; anchor = y; } else if (y - anchor >= 24) { btn.hidden = true; anchor = y; }
+    if (y - anchor <= -24) { btn.hidden = false; btn.hidden = coversFocus(); anchor = y; } else if (y - anchor >= 24) { btn.hidden = true; anchor = y; }
   };
   window.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(update); }, { passive: true });
+  // 焦點移過去不一定會上下捲（像上面那顆只在列裡橫向捲），等不到捲動事件：焦點一換就看一次，
+  // 等下一格畫面再量（focusin 在瀏覽器把元素捲進畫面之前就發出）
+  document.addEventListener('focusin', () => { if (!btn.hidden) requestAnimationFrame(() => { if (coversFocus()) btn.hidden = true; }); });
   update();
   return btn;
 }

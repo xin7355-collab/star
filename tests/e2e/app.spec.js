@@ -9498,6 +9498,76 @@ test('找東西更快：每頁的「跳到」標籤、往上滑才出現的回�
   await expect(dv.locator('.palace-detail h3')).toBeInViewport();
 });
 
+test('回到頂端不蓋住有焦點的元素（2026-12-20 CI：工作頁「跳到」第 5 顆橫向捲到右下角被蓋住）：亮著時焦點移到它的位置就收起；焦點在那裡時往上滑也不出來；焦點在別處照常出來', async ({ page }) => {
+  await seed(page);
+  await page.goto('/');
+  const toTop = page.locator('.to-top');
+  // 測試用的一排兩顆按鈕：左邊一顆、右邊一顆（右邊那顆和回到頂端在同一條直線上），前後墊高讓頁面夠長。
+  // 放在 body 最後面：今日頁開 App 後還會重畫，放在分頁裡會被洗掉
+  await expect(page.locator('#view-today .card.feature h2')).toBeVisible();
+  await page.evaluate(() => {
+    const gap = (h) => { const d = document.createElement('div'); d.style.height = `${h}px`; return d; };
+    const btn = (id) => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.textContent = id; b.style.width = '44px'; b.style.height = '44px'; return b; };
+    const row = document.createElement('div');
+    row.style.display = 'flex';
+    row.style.justifyContent = 'space-between';
+    row.append(btn('qa-left'), btn('qa-right'));
+    document.body.append(gap(3000), row, gap(2000));
+  });
+  // 右邊那顆的上緣要停在畫面的哪個高度 → 頁面捲到多少
+  const place = (top) => page.evaluate((t) => Math.round(document.getElementById('qa-right').getBoundingClientRect().top + window.scrollY - t), top);
+  const overlap = () => page.evaluate(() => {
+    const a = document.getElementById('qa-right').getBoundingClientRect();
+    const b = document.querySelector('.to-top').getBoundingClientRect();
+    return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  });
+  // 使用者看不看得到：右邊那顆正中間點到的是誰
+  const atCenter = () => page.evaluate(() => {
+    const r = document.getElementById('qa-right').getBoundingClientRect();
+    return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).id || document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2).className;
+  });
+
+  // 1) 按鈕亮著，焦點移到它的位置、頁面不上下捲（CI 那次「跳到」第 5 顆只在列裡橫向捲）：下一格畫面就收起
+  const edge = await page.evaluate(() => innerHeight - parseFloat(getComputedStyle(document.documentElement).scrollPaddingBottom));
+  const y1 = await place(edge - 44 - 4); // 貼著「捲進畫面」的下緣上方：焦點移過去瀏覽器不用捲
+  await page.evaluate((y) => window.scrollTo(0, y + 200), y1);
+  await frames(page);
+  await page.evaluate((y) => window.scrollTo(0, y), y1);
+  await expect(toTop).toBeVisible();
+  expect(await overlap()).toBe(true);
+  const tt = await toTop.boundingBox();
+  // 焦點先在左邊那顆（不在按鈕的位置）：按鈕照常亮著
+  await page.evaluate(() => document.getElementById('qa-left').focus());
+  await frames(page);
+  await expect(toTop).toBeVisible();
+  await page.evaluate(() => document.getElementById('qa-right').focus());
+  await frames(page);
+  expect(await page.evaluate(() => Math.round(window.scrollY))).toBe(y1);
+  await expect(toTop).toBeHidden();
+  expect(await atCenter()).toBe('qa-right');
+
+  // 2) 焦點在右邊那顆，往上滑 30px 讓它移到按鈕的位置：按鈕不出來
+  const y2 = await place(tt.y - 44 - 4);
+  await page.evaluate((y) => window.scrollTo(0, y - 300), y2);
+  await frames(page);
+  await page.evaluate((y) => window.scrollTo(0, y), y2);
+  await frames(page);
+  await expect(toTop).toBeHidden();
+  await page.evaluate(() => window.scrollBy(0, -30));
+  await frames(page);
+  // 右邊那顆現在在按鈕的位置上（第 1 段亮著時量的位置）：按鈕出來就會蓋住它
+  const r2 = await page.locator('#qa-right').boundingBox();
+  expect(r2.y < tt.y + tt.height && r2.y + r2.height > tt.y && r2.x < tt.x + tt.width && r2.x + r2.width > tt.x).toBe(true);
+  await expect(toTop).toBeHidden();
+  expect(await atCenter()).toBe('qa-right');
+
+  // 3) 焦點換到左邊那顆再往上滑：按鈕照常出來（不是一律不出來）
+  await page.evaluate(() => document.getElementById('qa-left').focus());
+  await frames(page);
+  await page.evaluate(() => window.scrollBy(0, -30));
+  await expect(toTop).toBeVisible();
+});
+
 test('「跳到」補齊（12/8 介面盤點）：時運有跳到、不分期間的三張卡另外標；工作頁跟著選擇重畫的卡、時辰不確定的兩張都在，重畫或多出卡後點了還跳得到；解惑起卦後也有', async ({ page }) => {
   await seed(page);
   await page.goto('/');
