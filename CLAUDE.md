@@ -78,7 +78,7 @@
   `worker/dist/star-ai-worker.js` 到 Cloudflare。
 - 特別注意：
   - 使用者的生日、名單、紀錄只存在手機本機（localStorage／IndexedDB），不得新增任何會把個資送出去的請求；
-    `tests/e2e` 會攔截網路請求檢查。
+    `tests/e2e` 會監聽網路請求、有對外連線就失敗（真正擋住請求的是 `index.html` 的 CSP）。
   - 新增前端檔案要加進 `sw.js` 的快取清單並改 `APP_VER`（`tests/pwa.test.js` 會檢查）。
   - 命理文字一律台灣繁中；函式庫輸出的簡體字要轉換（`js/core/zh.js`）。
   - 第三方程式只用 MIT 等相容授權；沒有授權的專案只能參考做法、不能複製程式或文案。
