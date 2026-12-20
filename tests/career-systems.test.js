@@ -153,3 +153,25 @@ test('隨機 60 位虛構的人（長輩、大人、孩子）：幾個系統就�
   // 抽到的人裡要真的有借對宮的，才驗得到
   for (const [name, n] of Object.entries(seen)) assert.ok(n >= 3, `${name}借對宮只有 ${n} 位`);
 });
+
+// V2 B6：工作頁的紫微只拿官祿宮主星投票，依據也只寫那一宮；判斷工作要連三方四正和生年、大限、流年三層四化一起看。
+// 先只在依據加一行，投票照舊（改投票會動到上面幾條的天賦判斷，要不要改等使用者決定）
+test('工作依據：紫微多一行官祿宮三方四正，列出生年、大限、流年四化落在哪裡；投票照舊只看官祿宮主星（V2 B6）', () => {
+  const me = person(mk(1990, 8, 15, 6, 20), '男', 'O');
+  const zw = me.career.points.filter((p) => p.system === '紫微').map((p) => p.text);
+  assert.equal(zw.length, 3, zw.join('\n'));
+  assert.equal(zw[2], '官祿宮三方四正（官祿、夫妻、財帛、命宮）吉凶參半。落在這四宮的四化，生年：太陽化祿在夫妻、太陰化科在財帛、天同化忌在財帛；大限（田宅，癸干）：巨門化權在夫妻、太陰化科在財帛；流年（丙午）：天同化祿在財帛、天機化權在命宮。');
+  // 「各系統怎麼說（依據）」看得到這一行
+  const m = workFitReport({ career: me.career, pool: [], name: '王小明' });
+  assert.ok(m.why.some((w) => w.text.startsWith('紫微：官祿宮三方四正（官祿、夫妻、財帛、命宮）')), JSON.stringify(m.why));
+  // 不投票：每一型的票都不是從三方四正來的，紫微的票照舊只有官祿宮借對宮的太陽、巨門
+  for (const n of me.career.ranked) assert.ok(n.sources.every((s) => !s.includes('三方四正')), n.label);
+  const zwVotes = me.career.ranked.flatMap((n) => n.sources).filter((s) => s.startsWith('紫微'));
+  assert.ok(zwVotes.length && zwVotes.every((s) => /^紫微：官祿宮借對宮(太陽|巨門|太陽、巨門)$/.test(s)), zwVotes.join('、'));
+  // 童限（2023-01-17 16:00 女孩）沒有大限那一段；1945-02-02 07:00 的阿嬤生年四化沒有落在這四宮，照實寫「沒有」
+  const girl = person(mk(2023, 1, 17, 16), '女').career.points.find((p) => p.text.startsWith('官祿宮三方四正')).text;
+  assert.doesNotMatch(girl, /大限/);
+  assert.match(girl, /；流年（丙午）：/);
+  const gran = person(mk(1945, 2, 2, 7), '女').career.points.find((p) => p.text.startsWith('官祿宮三方四正')).text;
+  assert.match(gran, /。落在這四宮的四化，生年：沒有；大限（僕役，丙干）：天同化祿在官祿、天機化權在財帛；/);
+});

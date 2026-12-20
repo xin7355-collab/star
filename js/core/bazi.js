@@ -373,16 +373,28 @@ export function buildBazi(input, { gender = null, sect = 1, solarTime = 'standar
     // 起運用出生的絕對時刻計算（與節氣距離），以分鐘數換算（sect 2，同 lilith-diviner）
     const yun = yearMonthEc.getYun(gender === '男' ? 1 : 0, 2);
     const nowYear = (today || {}).y || new Date().getFullYear();
-    const list = yun.getDaYun(10).slice(1).map((dy) => {
+    // 交運日（V2 A4）：函式庫的起運時刻（出生時刻加起運的年、月、日、時），之後每步加 10 年。大運卡、流年、近期提醒、
+    // 行事曆都用這一個日期：以前大運卡和流年只比年份（交運那一年整年都算新運），近期提醒固定寫 1 月 1 日，
+    // 行事曆自己用出生日加起運年月日算（沒算起運的時辰，跨過半夜會早一天）
+    const first = yun.getStartSolar();
+    const ymd = (s) => ({ y: s.getYear(), m: s.getMonth(), d: s.getDay() });
+    const key = (x) => x.y * 10000 + x.m * 100 + x.d;
+    const list = yun.getDaYun(10).slice(1).map((dy, i) => {
       const gz = dy.getGanZhi();
+      const start = ymd(first.nextYear(i * 10));
+      const next = ymd(first.nextYear((i + 1) * 10));
       return {
         ganzhi: gz,
         startYear: dy.getStartYear(),
         endYear: dy.getEndYear(),
         startAge: dy.getStartAge(),
         endAge: dy.getEndAge(),
+        // start：交運當天（含）；next：下一步的交運日（不含）
+        start,
+        next,
         shishen: shiShen(dayGan, gz[0]),
-        current: nowYear >= dy.getStartYear() && nowYear <= dy.getEndYear(),
+        // 有今天的月日就照交運日算（交運那一年，交運日之前還是上一步）；只給年份時照舊比年份
+        current: today && today.m ? key(today) >= key(start) && key(today) < key(next) : nowYear >= dy.getStartYear() && nowYear <= dy.getEndYear(),
       };
     });
     result.yun = {
@@ -431,7 +443,14 @@ function pickByStrength(strength, dm, weight) {
       : { primary: OFFICER_OF[dm], secondary: WEALTH_OF[dm], avoid: [MOTHER[dm], dm], reason: `身強而且主要是比劫（同類的${dm}）多：取「${OFFICER_OF[dm]}」（官殺）為主，用規矩與目標約束過旺的自己；「${WEALTH_OF[dm]}」（財）為輔，財生官殺。` };
   }
   const sorted = [...WUXING].sort((a, b) => weight[a] - weight[b]);
-  return { primary: sorted[0], secondary: sorted[1], avoid: [sorted[4]], reason: `日主力量中和：取最弱的「${sorted[0]}」補平衡，其次是「${sorted[1]}」。` };
+  const primary = sorted[0];
+  // 次要喜用不取和主要喜用互剋的：只從「生主要的」和「主要生的」兩個裡挑較弱的。最旺的（忌）只有一個，
+  // 這兩個至少一個不是忌，所以一定挑得到。以前直接取第二弱的，中和盤約一半主次互剋（己丑、丙子、戊戌、癸丑：
+  // 主木次金，金剋木），幸運色、姓名搭配、樂透尾數同時推兩個互剋的五行（V2 A3）
+  const secondary = sorted.slice(1, 4).find((w) => w === MOTHER[primary] || w === CHILD[primary]);
+  const skip = sorted[1] === secondary ? ''
+    : `（第二弱的「${sorted[1]}」${sorted[1] === WEALTH_OF[primary] ? `被「${primary}」剋` : `剋「${primary}」`}，不一起補）`;
+  return { primary, secondary, avoid: [sorted[4]], reason: `日主力量中和：取最弱的「${primary}」補平衡，其次是「${secondary}」${skip}。` };
 }
 
 /**
@@ -493,7 +512,8 @@ function specialPattern(bazi, dm, weight, ratio) {
  *    1950–2010 年取 4032 個樣本盤：身強 32%、中和 15%、身弱 53%（比劫＋印只占五行中的兩種，所以身弱較多）。
  * 3. 身弱喜印、比劫；身強時幫身主要來自印就喜財（財制印）、食傷為輔（食傷生財），
  *    主要來自比劫就喜官殺（官殺制比劫）、財為輔（財生官殺）。輔助的五行要和主要的相生，不能互剋（例如官殺配食傷會互相抵消）；
- *    中和取最弱的五行。調候（看出生季節的寒暖）是另一種取法，在 tiaohou.js 照《窮通寶鑑》查，不改這裡的結果。
+ *    中和取最弱的五行，輔助的從「生它的」和「它生的」兩個裡挑較弱的（同樣不取互剋的，V2 A3）。
+ *    調候（看出生季節的寒暖）是另一種取法，在 tiaohou.js 照《窮通寶鑑》查，不改這裡的結果。
  * 4. 落在門檻 ±2% 內的盤（樣本中 14.8%）標成「分界附近」，並列另一種看法；可能是化氣、從格、專旺的盤（合計約 1.5%），
  *    也並列另一派的喜用。主要的喜用仍取扶抑法，其他模組（開運、幸運色、姓名）不會因為「可能」而整套翻轉。
  */
@@ -682,7 +702,8 @@ const SHENSHA_TEXT = {
 };
 
 /**
- * 文昌的兩種查法：子平法以日干查，古法以出生年為主（《三命通會》卷三列「文昌貴」寫「甲人」，指甲年生的人）。
+ * 文昌的兩種查法：子平法以日干查；年干查法依《三命通會》錄文推定（待考證）——卷三「文昌貴」錄文 A 寫「甲人」（甲年生的人）、
+ * 錄文 B 寫「甲乙」，沒有刻本可對，不能說成出自《三命通會》（.claude/rules/wenchang.md 第 4 條、docs/specs/wenchang.md §5）。
  * 兩種分開回傳、各自標明，畫面和文昌年才不會把「年干查到的」說成「日干查到的」；
  * 年干、日干查到同一個地支（同干，或丙戊同在申、丁己同在酉）時合成一筆。
  * @returns {Array<{by:string[], zhi:string, at:string[]}>} zhi：文昌在哪一支；at：命盤上落在哪幾柱（可能是空的）
@@ -772,6 +793,15 @@ export function ganzhiTone(bazi, gz) {
  * @param {number[]} years 西元年
  * @param {{scope?:object, careful?:string}} [opt] 看孩子時換各柱管的事和提醒（age.js 的 YOUNG_LIUNIAN），判斷不變
  */
+/**
+ * 交運那一年、交運日之前（V2 A4）：目前大運還是上一步，它的年份範圍卻已經過完（今天 2028 年 3 月，寫「2018–2027」），
+ * 回傳「今年 8/10 才換戊子」補在年份後面；其他時候回傳空字串
+ */
+export function yunPending(yun, d, today) {
+  const nx = yun && d ? yun.list[yun.list.indexOf(d) + 1] : null;
+  return nx && d.current && today && today.y === nx.start.y ? `今年 ${nx.start.m}/${nx.start.d} 才換${nx.ganzhi}` : '';
+}
+
 export function liunian(bazi, years, { scope = RELATION_SCOPE, careful = '重大決定多想一步' } = {}) {
   const dayGan = bazi.dayMaster.gan;
   const personZhi = ZHI[bazi.zodiac.index];
@@ -787,6 +817,9 @@ export function liunian(bazi, years, { scope = RELATION_SCOPE, careful = '重大
       }
     }
     const dayun = bazi.yun ? bazi.yun.list.find((d) => year >= d.startYear && year <= d.endYear) || null : null;
+    // 交運那一年：交運日之前還是上一步大運，列出交接日和上一步（V2 A4；第一步之前是童限，from 是 null）
+    const prev = dayun ? bazi.yun.list[bazi.yun.list.indexOf(dayun) - 1] : null;
+    const dayunSwitch = dayun && dayun.start.y === year ? { date: dayun.start, from: prev ? prev.ganzhi : null } : null;
     // 台灣命理最常提醒的四種：伏吟、天剋地沖（反吟）、歲運並臨、流年沖大運
     const triggers = [];
     for (const p of bazi.pillars.filter(Boolean)) {
@@ -811,6 +844,7 @@ export function liunian(bazi, years, { scope = RELATION_SCOPE, careful = '重大
       relations,
       taisui: taiSui(personZhi, zhi),
       dayun,
+      dayunSwitch,
       triggers,
     };
   });

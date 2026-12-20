@@ -89,11 +89,11 @@ export function mountLotto(root, ctx) {
     return h(
       'section',
       { class: 'card' },
-      cardHead(h, 'coin', '偏財走勢・未來 7 天', `最好的一天：${best.date.m}/${best.date.d}（${best.level}）`),
+      cardHead(h, 'coin', '偏財走勢・未來 7 天', `偏財指數最高：${best.date.m}/${best.date.d}（${best.level}）`),
       h('ol', { class: 'days' }, rows),
       h('p', { class: 'summary', text: best.advice }),
       best.parts.length ? h('details', { class: 'more' }, h('summary', { text: `${best.date.m}/${best.date.d} 的依據` }), partsList(best.parts)) : h('p', { class: 'hint', text: '填上生日後會加入八字、星座與生命靈數的看法。' }),
-      h('p', { class: 'hint', text: '偏財＝薪水以外的錢（獎金、中獎、投資、副業）。指數是命理推算，不是投資建議。' }),
+      h('p', { class: 'hint', text: '偏財＝薪水以外的錢（獎金、中獎、投資、副業）。指數是命理推算，不是投資建議；哪一天買彩券，中獎機率都一樣。' }),
     );
   }
 
@@ -109,7 +109,8 @@ export function mountLotto(root, ctx) {
     const show = (r, random, { still = false } = {}) => {
       last = r;
       fill(ballsBox, ballsRow(r, { still }));
-      meta.textContent = `${r.game.rule}。${random ? '這組是用手機加密亂數另外抽的。' : '這是你今天固定的幸運號碼，重新整理也不會變。'}`;
+      // 隨機一組也照命盤加權（luckyNumbers 的權重不分今日號碼或隨機），以前只寫加密亂數，看起來像完全隨機
+      meta.textContent = `${r.game.rule}。${random ? `這組是用手機加密亂數另外抽的${r.reasons.length ? '，一樣照下面的依據加權' : ''}。` : '這是你今天固定的幸運號碼，重新整理也不會變。'}`;
       fill(reasons, ...(r.reasons.length ? r.reasons : ['目前沒有生日資料，號碼沒有加權。']).map((t) => h('li', { class: 'tone-info', text: t })));
     };
     const draw = (random) => show(numbers(random), random);
@@ -195,7 +196,7 @@ export function mountLotto(root, ctx) {
       h('div', { class: 'table-wrap' }, h('table', { class: 'compare' },
         h('thead', {}, h('tr', {}, h('th', { text: '彩券' }), h('th', { text: '玩法' }), h('th', { text: '頭獎機率' }))),
         h('tbody', {}, Object.values(W.GAMES).map((g) => h('tr', {}, h('th', { scope: 'row', text: g.name }), h('td', { style: { whiteSpace: 'normal' }, text: g.rule }), h('td', { text: `1/${g.odds.toLocaleString('en-US')}` })))))),
-      h('p', { class: 'warn', text: '任何一組號碼中獎的機率都一樣，幸運號碼只是好玩，不會提高中獎機率。' }),
+      h('p', { class: 'warn', text: '任何一組號碼、哪一天買，中獎的機率都一樣；幸運號碼只是好玩，不會提高中獎機率。' }),
       h('p', { class: 'hint', text: '未滿 18 歲不得購買彩券。請量力而為，把買彩券當娛樂，不要當投資。' }),
     );
   }

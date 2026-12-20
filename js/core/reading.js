@@ -11,8 +11,8 @@
 
 import { SIGNS, signAspect } from './zodiac.js';
 import { positionsAt } from './astro.js';
-import { MEANINGS } from './numerology.js';
-import { SHISHEN_TEXT, liunian, WUXING, yongShen, ganzhiTone, liChunYear, wuxingExtremes } from './bazi.js';
+import { MEANINGS, lifePath } from './numerology.js';
+import { SHISHEN_TEXT, liunian, WUXING, yongShen, ganzhiTone, liChunYear, wuxingExtremes, yunPending } from './bazi.js';
 import { natalWealth, ziweiWealth } from './windfall.js';
 import { geju } from './geju.js';
 import { bloodFor } from './blood.js';
@@ -163,12 +163,9 @@ export function personalYearNumber(birth, year) {
  *          today:{y,m,d}, gender?:string, birthOrder?:number, twinMethod?:'sibling'|'travel', bloodType?:string}} input
  */
 export function buildReading({ natal = null, bazi = null, ziwei = null, birth, maya = null, name = null, chenggu = null, today, gender = null, birthOrder = 0, twinMethod = 'sibling', bloodType = '', mayaCount = 'dreamspell' }) {
-  const lp = (() => {
-    const digits = `${birth.y}${String(birth.m).padStart(2, '0')}${String(birth.d).padStart(2, '0')}`.split('').map(Number);
-    let n = digits.reduce((a, b) => a + b, 0);
-    while (n > 9) n = String(n).split('').reduce((a, c) => a + Number(c), 0);
-    return n;
-  })();
+  // 主命數和生命靈數工具、名詞白話同一套（numerology.js lifePath：加到剩一位數，不保留 11、22、33）；
+  // 以前這裡自己重算一次，改算法時兩邊會分開
+  const lp = lifePath(birth).number;
   const twins = twinsInfo({ birthOrder, natal, hasTime: !!(natal && natal.mode === 'timed'), method: twinMethod });
   // 瑪雅曆銀河印記只看日期，生日一定有，所以直接在這裡算（瑪雅密碼要看多胞胎時分，由呼叫的地方傳進來）
   const kin = mayaKin(birth, mayaCount);
@@ -255,7 +252,8 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
     ge && { system: '八字', text: `格局是${ge.name}${ge.use ? `（${ge.use}）` : ''}、${ge.status}：一生的主軸在「${ge.info.core}」，適合${ge.info.work}` },
     dom && { system: '八字', text: `${dom.group}較多：${SHISHEN_GROUPS[dom.group].career}` },
     // 這十年的十神照年紀講（和人生時間軸的流年細節同一套）：八十一歲的人不寫「責任、考核與升遷相關的事變多」
-    curYun && { system: '八字', text: `目前大運 ${curYun.ganzhi}（${curYun.startYear}–${curYun.endYear}）是「${curYun.shishen}」運：${shishenTextOf(curYun.shishen, life) || SHISHEN_TEXT[curYun.shishen]}` },
+    // 交運那一年的交運日之前補上換運日（V2 A4），不然年份範圍看起來已經過完
+    curYun && { system: '八字', text: `目前大運 ${curYun.ganzhi}（${curYun.startYear}–${curYun.endYear}${yunPending(bazi.yun, curYun, today) ? `，${yunPending(bazi.yun, curYun, today)}` : ''}）是「${curYun.shishen}」運：${shishenTextOf(curYun.shishen, life) || SHISHEN_TEXT[curYun.shishen]}` },
     // 長輩的四化講「手上的工作與活動」（和感情區、紫微工具同一條年紀線）；星的白話是各系統的原話，照列。
     // 孩子這一區講將來的工作，照大人的原句
     zw && { system: '紫微', text: starLine(zw, '官祿', 'career', life === 'old' ? 'old' : 'work') },
@@ -444,7 +442,7 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   if (curYun) {
     const idx = bazi.yun.list.indexOf(curYun);
     const next = bazi.yun.list[idx + 1] || null;
-    decade.push({ system: '八字', tone: gzTone(ganzhiTone(bazi, curYun.ganzhi)), source: `大運${curYun.ganzhi}（${curYun.startYear}–${curYun.endYear}）`, next: next ? { source: `大運${next.ganzhi}`, startYear: next.startYear, tone: gzTone(ganzhiTone(bazi, next.ganzhi)) } : null });
+    decade.push({ system: '八字', tone: gzTone(ganzhiTone(bazi, curYun.ganzhi)), source: `大運${curYun.ganzhi}（${curYun.startYear}–${curYun.endYear}）`, next: next ? { source: `大運${next.ganzhi}`, startYear: next.startYear, start: next.start, tone: gzTone(ganzhiTone(bazi, next.ganzhi)) } : null });
   }
   // 童限（還沒走第一步大限）沒有「這十年」的大限，紫微這一家不出聲
   const zwDecade = zw ? decadalNow(zw) : null;

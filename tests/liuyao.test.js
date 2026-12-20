@@ -9,6 +9,7 @@ import { analyzeLiuyao, palaceOf, branchesOf, qinOf, ORDER_NAME } from '../js/co
 import { hexagram, flipLines } from '../js/core/iching-hexagram.js';
 import { castByCoins } from '../js/core/iching-coins.js';
 import { WHOM, askerGender } from '../js/core/jiehuo.js';
+import { termsIn } from '../js/core/glossary.js';
 
 const linesOf = (hx) => [...hx.lower.lines, ...hx.upper.lines];
 // 2026-11-24 15:00 壬寅日、亥月、旬空辰巳；11-25 癸卯日；11-26 甲辰日、旬空寅卯
@@ -336,4 +337,14 @@ test('問事的人的性別預設拿手機的本人，不是頁首正在看的�
   const love = analyzeLiuyao(castByTime(when), { when, topic: 'love', gender: askerGender([mom, me]) });
   assert.equal(love.target.qin, '妻財');
   assert.equal(love.yong.qin, '妻財');
+});
+
+test('名詞白話：六爻卡的「忌神」要講六爻的意思（剋用神的那一爻），不能只講八字的五行', () => {
+  // 六爻卡「原神、忌神、仇神」那一段的說明（views/jiehuo.js godsBlock）；名詞白話按鈕照這張卡的字比對
+  const card = '用神代表你問的事；原神生用神（幫手），忌神剋用神（阻力），仇神生忌神又剋原神（幫倒忙）。';
+  const ji = termsIn(card).find((x) => x.term === '忌神');
+  assert.ok(ji, '六爻卡要比對得到忌神');
+  // 同一個詞兩派意思不同（比照「伏吟」）：八字的五行、六爻剋用神的爻都要寫到
+  assert.match(ji.text, /六爻是剋用神/);
+  assert.match(ji.text, /八字是.*五行/);
 });

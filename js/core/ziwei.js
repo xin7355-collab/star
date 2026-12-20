@@ -7,6 +7,7 @@ import { baziClock, clockEdge, clockEdgeLead, hhmm } from './bazi.js';
 import { solarToLunar, leapMonthOf, lunarMonthDays, lunarToSolar } from './calendar.js';
 import { addDays } from './date.js';
 import { memo } from './memo.js';
+import { tw } from './zh.js';
 
 // 命盤格子位置：傳統排法，寅在左下、依逆時針排列地支；4×4 的外圈 12 格
 export const GRID = {
@@ -67,8 +68,9 @@ function star(s) {
 
 /**
  * 紫微的派別（iztro 本身支援的設定；選項清單在 schools.js）：
- * - school：default 通行版／zhongzhou 中州派（實測 504 張盤：主星、四化相同，差在劫殺、大耗、龍德、截空、天使天傷這些雜曜）
- * - yearDivide：normal 農曆正月初一換年（預設）／exact 立春換年（立春到春節之間出生的人年干不同，四化跟著變）
+ * - school：default 通行版／zhongzhou 中州派（實測主星、四化相同，只差劫殺、截路、截空、空亡、龍德、大耗、天傷、天使 8 顆雜曜）
+ * - yearDivide：normal 農曆正月初一換年（預設）／exact 立春換年（立春到春節之間出生的人年干支不同：四化、大限順逆、五行局
+ *   一定換，主星位置多半跟著換）
  * - sect：和八字的「子時換日」一致——1＝23 點起算隔天（iztro 的 forward），2＝0 點換日（current）
  */
 // iztro 的設定是全域的：每次排盤前設好、排完改回預設，不讓一次的選擇影響到別的畫面
@@ -93,6 +95,24 @@ function withConfig({ school = 'default', yearDivide = 'normal', sect = 1 }, fn)
 const CHARTS = memo(12);
 function solarChart(date, timeIndex, gender) {
   return CHARTS.get(`${configKey}|${date}|${timeIndex}|${gender}`, () => astro.bySolar(date, timeIndex, gender, true, 'zh-TW'));
+}
+// 照農曆日期排（閏月的《全書》算法用）：日期已經是 iztro 實際用的那一天，呼叫的地方負責別讓晚子時再跨一次日
+function lunarChart(date, timeIndex, gender) {
+  return CHARTS.get(`${configKey}|L${date}|${timeIndex}|${gender}`, () => astro.byLunar(date, timeIndex, gender, false, true, 'zh-TW'));
+}
+// 在排盤當中換另一種設定排一張（設定交界提醒）：排完改回「這次」的設定，不是預設——後面流年、流月還要照這次的設定算
+function withOther(patch, fn) {
+  const [algorithm, yearDivide, dayDivide] = configKey.split('|');
+  const cur = { algorithm, yearDivide, dayDivide };
+  const other = { ...cur, ...patch };
+  astro.config(other);
+  configKey = keyOfConfig(other);
+  try {
+    return fn();
+  } finally {
+    astro.config(cur);
+    configKey = keyOfConfig(cur);
+  }
 }
 
 /**
@@ -263,6 +283,59 @@ function flowsOf(chart, { from, to }, table) {
   return { months, days };
 }
 
+const SETTING_NAME = { normal: '農曆正月初一換年', exact: '立春換年', forward: '23 點換日', current: '0 點換日' };
+const mutagensOf = (c) => c.palaces.flatMap((p) => [...p.majorStars, ...p.minorStars].filter((s) => s.mutagen).map((s) => `${s.name}${s.mutagen}`)).sort().join();
+function stepOf(c) {
+  const i = c.palaces.findIndex((p) => p.name === '命宮');
+  return c.palaces[(i + 1) % 12].decadal.range[0] === c.palaces[i].decadal.range[1] + 1 ? '順' : '逆';
+}
+
+/**
+ * 設定交界提醒（V2 B4）：立春到春節之間、23 點後、閏月上半月出生的人，換一種排盤設定（或《紫微斗數全書》的閏月算法），
+ * 命宮、五行局、大限順逆會變，以前畫面一句都沒提（1985-02-10、23:30、2020-05-30 都是空的）。
+ * 比照時辰交界：用另一種設定真的再排一張來比，不自己推算；只有可能變的日子才多排（約一成三的生日，每張約 20 毫秒）。
+ * 年分界的窗口抓 1/20～2/21：春節最早 1/21、最晚 2/20，立春在 2/3～2/5，兩者之間一定落在這段。
+ */
+function settingEdges(chart, { y, m, d, h, gender, ming }) {
+  const out = [];
+  const [, yd, dd] = configKey.split('|');
+  const ti = timeIndexOf(h);
+  const what = (alt, all) => {
+    const list = [];
+    if (ming(alt) !== ming(chart)) list.push(`命宮會在${ming(alt)}，不是現在的${ming(chart)}`);
+    if (!all) return list;
+    if (alt.fiveElementsClass !== chart.fiveElementsClass) list.push(`五行局變成${alt.fiveElementsClass}（現在是${chart.fiveElementsClass}）`);
+    if (stepOf(alt) !== stepOf(chart)) list.push(`大限改成${stepOf(alt)}行`);
+    if (mutagensOf(alt) !== mutagensOf(chart)) list.push('生年四化整組換掉');
+    return list;
+  };
+  const tail = '兩種算法都有老師用，兩張盤都參考。';
+  // 年分界：年干支不同，四化、大限順逆、五行局一定換，命宮一樣也要講
+  if ((m === 1 && d >= 20) || (m === 2 && d <= 21)) {
+    const ny = yd === 'exact' ? 'normal' : 'exact';
+    const alt = withOther({ yearDivide: ny }, () => solarChart(`${y}-${m}-${d}`, ti, gender));
+    const list = what(alt, true);
+    if (list.length) out.push(`出生在立春和農曆新年之間，這張盤照「${SETTING_NAME[yd]}」排；改用「${SETTING_NAME[ny]}」（排盤設定的「紫微年分界」），${list.join('，')}。${tail}`);
+  }
+  // 子時換日：23 點後出生差一天，命宮不同才提醒（同一個農曆年，四化不變）
+  if (ti === 12) {
+    const nd = dd === 'current' ? 'forward' : 'current';
+    const alt = withOther({ dayDivide: nd }, () => solarChart(`${y}-${m}-${d}`, ti, gender));
+    const list = what(alt, false);
+    if (list.length) out.push(`23 點後出生，這張盤照「${SETTING_NAME[dd]}」排；改用「${SETTING_NAME[nd]}」（排盤設定的「子時換日」），${list.join('，')}。${tail}`);
+  }
+  // 閏月上半月：iztro 以十五日為界算上個月；《全書》「閏月正月生者要在二月內起安身命」，整個閏月算下個月。
+  // 日期用 iztro 實際排的那一天（23 點換日時晚子時已經算隔天），時辰就用早子時，免得再跨一次日。閏十二月沒有下個月，不比
+  const L = chart.rawDates.lunarDate;
+  if (L.isLeap && L.lunarDay <= 15 && L.lunarMonth < 12) {
+    const t = ti === 12 && dd === 'forward' ? 0 : ti;
+    const alt = lunarChart(`${L.lunarYear}-${L.lunarMonth + 1}-${L.lunarDay}`, t, gender);
+    const list = what(alt, false);
+    if (list.length) out.push(`出生在閏${MONTH_NAME[L.lunarMonth]}月上半月（初一到十五），這張盤照通行的算法以十五日為界、算${MONTH_NAME[L.lunarMonth]}月；《紫微斗數全書》整個閏月算下個月（${MONTH_NAME[L.lunarMonth + 1]}月），那樣${list.join('，')}。${tail}`);
+  }
+  return out;
+}
+
 function chartOf(input, { gender, solarTime, at, school, flows = null, table = null }) {
   const clk = baziClock(input, { solarTime });
   if (!clk.ok) return clk;
@@ -291,6 +364,7 @@ function chartOf(input, { gender, solarTime, at, school, flows = null, table = n
       uncertain.push(`出生時台灣用的是日本的中央標準時（UTC+9），這裡照當時的鐘面時間排；有些老師會先減 1 小時（${o.d !== clk.clock.d ? '前一天 ' : ''}${hhmm(o)}）再排，那樣是${alt.time}，命宮會在${ming(alt)}，不是現在的${ming(chart)}。`);
     }
   }
+  uncertain.push(...settingEdges(chart, { y, m, d, h, gender, ming }));
   const palaces = chart.palaces.map((p) => ({
     index: p.index,
     name: p.name,
@@ -315,6 +389,9 @@ function chartOf(input, { gender, solarTime, at, school, flows = null, table = n
     horoscope = {
       age: hs.age ? hs.age.nominalAge : null,
       decadalIndex: hs.decadal.index,
+      // 大限四化（這步大限的宮干帶出的四化）：iztro 已經算好，以前沒帶出來，只有生年和流年兩層（V2 B5）
+      decadalStem: hs.decadal.heavenlyStem,
+      decadalMutagen: hs.decadal.mutagen,
       yearlyIndex: yr.yearly.index,
       yearlyMutagen: yr.yearly.mutagen,
       yearlyStemBranch: `${yr.yearly.heavenlyStem}${yr.yearly.earthlyBranch}`,
@@ -329,7 +406,9 @@ function chartOf(input, { gender, solarTime, at, school, flows = null, table = n
     uncertain,
     gender,
     solarDate: chart.solarDate,
-    lunarDate: chart.lunarDate,
+    // iztro 的農曆日期是簡體（閏月寫「闰」、十二月寫「腊月」），命盤中間那一格直接顯示，要轉台灣繁體；
+    // 只轉這一欄：星名本來就是繁體，整盤套 tw() 會把雜曜「台輔」轉成「臺輔」
+    lunarDate: tw(chart.lunarDate),
     chineseDate: chart.chineseDate,
     time: `${chart.time}（${chart.timeRange}）`,
     zodiac: chart.zodiac,

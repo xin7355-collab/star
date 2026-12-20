@@ -1,7 +1,7 @@
 // 偏財指數與樂透號碼：分數範圍、各系統依據、號碼合法、可重現、加權有效、機率正確。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { windfallDay, windfallOutlook, natalWealth, ziweiWealth, personalDayNumber, luckyNumbers, luckyProfile, GAMES } from '../js/core/windfall.js';
+import { windfallDay, windfallOutlook, natalWealth, ziweiWealth, personalDayNumber, luckyNumbers, luckyProfile, GAMES, LEVELS } from '../js/core/windfall.js';
 import { buildBazi, yongShen } from '../js/core/bazi.js';
 import { buildZiwei } from '../js/core/ziwei.js';
 
@@ -112,4 +112,20 @@ test('扶抑：身弱的人偏財日不加分、劫財日反而加分（己未 �
   assert.ok(part(gui).delta > 0, `劫財日 ${part(gui).delta}`);
   assert.match(part(bing).text, /身弱/);
   assert.match(part(dailyIndex({ date: { y: 2026, m: 11, d: 28 }, bazi: b })).text, /忌神/);
+});
+
+test('偏財文案不暗示選日子能提高中獎：等級建議不寫「小額嘗試」，說明寫「哪一天買，中獎機率都一樣」（G6）', () => {
+  for (const [, level, advice] of LEVELS) assert.doesNotMatch(advice, /小額嘗試|試試手氣|買彩券/, level);
+  const r = luckyNumbers('lotto649', { seedKey: 'x', date: { y: 2026, m: 12, d: 18 } });
+  assert.match(r.disclaimer, /哪一天買，中獎的機率都一樣/);
+  // 隨機一組也照命盤加權：同一組權重，生日數字被抽中的次數明顯比其他號碼多
+  const profile = { digits: [1, 6], birthDay: 15, lifePath: 6 };
+  let hit15 = 0; let hit44 = 0;
+  for (let i = 0; i < 3000; i += 1) {
+    const x = luckyNumbers('lotto649', { random: true, profile });
+    if (x.main.includes(15)) hit15 += 1;
+    if (x.main.includes(44)) hit44 += 1;
+  }
+  assert.ok(hit15 > hit44 * 2, `15 號 ${hit15} 次、44 號 ${hit44} 次`);
+  assert.ok(luckyNumbers('lotto649', { random: true, profile }).reasons.length > 0);
 });

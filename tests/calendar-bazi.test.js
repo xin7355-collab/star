@@ -269,6 +269,31 @@ test('喜用神：身強比劫多取官殺、印多取財，身弱取印比，�
   assert.equal(yongShen({ ok: false }), null);
 });
 
+test('喜用神：中和盤的次要喜用一定和主要喜用相生，第二弱的五行剋主要喜用（或被它剋）時跳過並寫出來（V2 A3）', () => {
+  // 以前直接取第二弱的：主木次金（金剋木），幸運色、方位、樂透尾數同時推兩個互剋的五行。
+  // 1950–2009 年每 7 天 × 12 個時辰共 37570 張盤，中和 6087 張裡主次互剋 3196 張（中和盤的 52.5%）
+  const mother = yongShen(fakeBazi(['甲子', '己巳', '丙午', '戊申']));
+  assert.deepEqual([mother.strength, mother.borderline, mother.special], ['中和', false, null]);
+  assert.deepEqual([mother.primary, mother.secondary, mother.avoid], ['木', '水', ['火']]);
+  assert.ok(mother.reasons.includes('日主力量中和：取最弱的「木」補平衡，其次是「水」（第二弱的「金」剋「木」，不一起補）。'), mother.reasons.join('\n'));
+  const child = yongShen(fakeBazi(['甲子', '甲戌', '丁卯', '甲子']));
+  assert.deepEqual([child.strength, child.primary, child.secondary], ['中和', '火', '土']);
+  assert.ok(child.reasons.includes('日主力量中和：取最弱的「火」補平衡，其次是「土」（第二弱的「金」被「火」剋，不一起補）。'), child.reasons.join('\n'));
+  // 掃一萬多張手排的盤：中和的主次一定相生（生主要喜用的，或主要喜用生的），最旺的（忌）不會被當成喜用
+  const SHENG = { 木: '火', 火: '土', 土: '金', 金: '水', 水: '木' };
+  const JZ = Array.from({ length: 60 }, (_, i) => '甲乙丙丁戊己庚辛壬癸'[i % 10] + '子丑寅卯辰巳午未申酉戌亥'[i % 12]);
+  let mid = 0;
+  for (let a = 0; a < 60; a += 7) for (let b = 0; b < 60; b += 5) for (let c = 0; c < 60; c += 3) for (let d = 0; d < 60; d += 11) {
+    const g = [JZ[a], JZ[b], JZ[c], JZ[d]];
+    const r = yongShen(fakeBazi(g));
+    if (r.strength !== '中和') continue;
+    mid += 1;
+    assert.ok(SHENG[r.primary] === r.secondary || SHENG[r.secondary] === r.primary, `${g.join(' ')}：主${r.primary}次${r.secondary}`);
+    assert.ok(!r.avoid.includes(r.secondary), g.join(' '));
+  }
+  assert.ok(mid > 1000, String(mid));
+});
+
 test('喜用神：剛好 40% 算中和（不會因為小數誤差判成身弱），門檻附近並列另一種看法', () => {
   // 幫身 4.2、總和 10.5：小數相加會算成 0.39999…，以前被判成身弱、畫面卻寫「占 40%」
   const r = yongShen(fakeBazi(['乙卯', '丁亥', '丁未', '庚戌']));

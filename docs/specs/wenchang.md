@@ -1,6 +1,6 @@
 # 文昌貴人：兩張表並列（技術規格與開發計畫）
 
-> 狀態：**規格定案，還沒實作**（2026-12-07）。這次只改文件，程式照舊。
+> 狀態：**規格定案**（2026-12-07）；W1 已完成（2026-12-20，V2 第 1 輪 A7），W2～W4 還沒做。
 > 決定：使用者 2026-12-07 選「兩張並列、坊間版為主」，六條要求的原話記在 `docs/DECISIONS.md` 同日的〈文昌兩張表並列〉。
 > 改到文昌相關程式時，`.claude/rules/wenchang.md` 會自動載入這份規格的硬規則。
 
@@ -220,7 +220,7 @@ export const WENCHANG_RULESETS = [
 | 包 | 內容 | 檔案 | 工作量 |
 |---|---|---|---|
 | W0 | 規格與計畫（這份） | `docs/specs/wenchang.md`、DECISIONS、DEVELOPMENT、`.claude/rules/wenchang.md` | 已完成 |
-| W1 | 修掉現有沒核實的說法（不改計算） | `destiny.js` 說明、`bazi.js` 註解、GUIDE、測試開頭註解；APP_VER 升版 | 0.2 次 |
+| W1 | 修掉現有沒核實的說法（不改計算） | `destiny.js` 說明、`bazi.js` 註解、GUIDE、測試開頭註解；APP_VER 升版 | 已完成（2026-12-20） |
 | W2 | 規則集核心、出處核對腳本（不動現有計算） | 新增 `wenchang-rules.js`、`wenchang.js`、`scripts/check-wenchang.py`、`tests/wenchang-rulesets.test.js`；`bazi.js` 只把 `WENCHANG` 加上 export | 0.5 次 |
 | W3 | 畫面 | `destiny.js` 神煞與說明、`topics.js` 考試專題一點；`sw.js` 快取清單、APP_VER；E2E 加 1 項 | 0.7 次 |
 | W4 | 文件與收尾 | GUIDE、DECISIONS、NOTICE（引文出處）、`requirements-dev.txt` 註解；design-qa、文案稽核 | 0.3 次 |

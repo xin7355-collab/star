@@ -1,6 +1,6 @@
 // 工作與未來方向：把各系統對「適合什麼工作」的看法放在一起投票，再排出未來三年與十年的方向。
 //
-// 1. 工作性質：八字（月令格局；十神最多的一組只當補充說明、不投票）、紫微（官祿宮主星）、占星（天頂與太陽星座）、生命靈數、血型
+// 1. 工作性質：八字（月令格局；十神最多的一組只當補充說明、不投票）、紫微（官祿宮主星；官祿宮三方四正和三層四化只列依據、不投票）、占星（天頂與太陽星座）、生命靈數、血型
 //    各投兩種「工作性質」，兩個以上系統都投的才列為最適合；每一票都標出依據。
 //    興趣與性格測驗不在這裡投票：它是另外的「興趣相符」「性格相符」指標，和每個工作直接比（jobs.js 的綜合分數），
 //    混在命理的票裡，使用者看不出測驗有沒有算進去。
@@ -13,13 +13,13 @@ import { SIGNS } from './zodiac.js';
 import { NATURES, GO_TAGS } from './jobs.js';
 import { emergingFit, AI_ADVICE, AI_ADVICE_YOUNG } from './emerging.js';
 import { positionsAt } from './astro.js';
-import { liunian, yongShen, ganzhiTone, liChunYear } from './bazi.js';
+import { liunian, yongShen, ganzhiTone, liChunYear, yunPending } from './bazi.js';
 import { geju } from './geju.js';
 import { dominantShishen, personalYearNumber, personalYearText } from './reading.js';
 import { SHISHEN_GROUPS, ZIWEI_STARS, LIFEPATH_DETAIL, SIGN_DETAIL, decadeFocus, joinParts } from './reading-texts.js';
 import { BLOOD } from './blood.js';
 import { lifeAt, liunianWords } from './age.js';
-import { decadalNow } from './ziwei-pattern.js';
+import { decadalNow, sanFang } from './ziwei-pattern.js';
 import { yearOf } from './lifeline-texts.js';
 
 // 工作性質的定義搬到 jobs.js（工作選單也要用；jobs.js 不能依賴這個比較重的模組，名單存檔會用到它）
@@ -74,6 +74,26 @@ const HOUSE_AREA = ['自我與形象', '收入與價值觀', '學習與溝通', 
 
 const GAN_WX = { 甲: '木', 乙: '木', 丙: '火', 丁: '火', 戊: '土', 己: '土', 庚: '金', 辛: '金', 壬: '水', 癸: '水' };
 
+// V2 B6：紫微只拿官祿宮主星投票，依據也只寫那一宮；判斷工作要連官祿宮的三方四正（本宮、對宮、兩個三合宮）
+// 和生年、大限、流年三層四化一起看。先只把這些列進依據，投票照舊（改投票會動到第二十七～二十九輪的天賦判斷，等使用者決定）
+const FOUR = ['化祿', '化權', '化科', '化忌'];
+const SF_TONE = { good: '吉多於凶', mid: '吉凶參半', bad: '凶多於吉' };
+function guanluBasis(z) {
+  const pal = z.palaces.find((p) => p.name === '官祿');
+  if (!pal) return null;
+  const sf = sanFang(z, pal);
+  const at = (star) => (sf.list.find((x) => [...x.palace.major, ...x.palace.minor].some((s) => s.name === star)) || {}).palace;
+  const layer = (stars) => FOUR.map((m, i) => ({ star: (stars || [])[i], m })).filter((x) => x.star && at(x.star)).map((x) => `${x.star}${x.m}在${at(x.star).name}`);
+  const natal = [...sf.mutagens].sort((a, b) => FOUR.indexOf(a.mutagen) - FOUR.indexOf(b.mutagen)).map((x) => `${x.star}${x.mutagen}在${x.palace}`);
+  const hs = z.horoscope;
+  // 童限（還沒走第一步大限）沒有大限四化；沒有流運資料（沒給今天）就只列生年
+  const now = decadalNow(z);
+  const parts = [`生年：${natal.length ? natal.join('、') : '沒有'}`];
+  if (now) parts.push(`大限（${now.name}，${hs.decadalStem}干）：${layer(hs.decadalMutagen).join('、') || '沒有'}`);
+  if (hs) parts.push(`流年（${hs.yearlyStemBranch}）：${layer(hs.yearlyMutagen).join('、') || '沒有'}`);
+  return `官祿宮三方四正（${sf.list.map((x) => x.palace.name).join('、')}）${SF_TONE[sf.tone]}。落在這四宮的四化，${parts.join('；')}。`;
+}
+
 function mainStars(ziwei, name) {
   const p = ziwei.palaces.find((x) => x.name === name);
   if (!p) return { stars: [], borrowed: false };
@@ -126,6 +146,9 @@ export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bl
       vote(BY_STAR[s.name], `紫微：官祿宮${borrowed ? '借對宮' : ''}${s.name}`, '紫微');
       points.push({ system: '紫微', text: `官祿宮${borrowed ? '（無主星，借對宮）' : ''}${s.name}${s.mutagen ? `${s.mutagen}` : ''}：${ZIWEI_STARS[s.name].career}` });
     }
+    // 只列依據、不投票（V2 B6）
+    const sf = guanluBasis(ziwei);
+    if (sf) points.push({ system: '紫微', text: sf });
   }
   const mc = natal && natal.angles ? Math.floor(natal.angles.MC / 30) : null;
   if (mc !== null) {
@@ -260,7 +283,8 @@ function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null, who = 
     // 大人的大運從 60 歲以後才開始的，也照長輩講（第三十二輪：以前 59 歲的人寫「2030 年起換大運：可以提早準備：找夥伴、組團隊」）
     const oldAt = (d) => old || lifeAt(birth.y, d.startYear) === 'old';
     const wordsOf = (ss, o) => (o ? (({ core, life, watch }) => ({ focus: core, life, watch }))(yearOf(ss, 'old')) : SHISHEN_CAREER[ss]);
-    const describe = (d) => d && { ganzhi: d.ganzhi, startYear: d.startYear, endYear: d.endYear, shishen: d.shishen, old: oldAt(d), ...wordsOf(d.shishen, oldAt(d)), good: ys ? toneFromGz(ganzhiTone(bazi, d.ganzhi)) === 'good' : null };
+    // pending：交運那一年的交運日之前，現在這一步的年份範圍已經過完，補「今年 8/10 才換戊子」（V2 A4）
+    const describe = (d) => d && { ganzhi: d.ganzhi, startYear: d.startYear, endYear: d.endYear, shishen: d.shishen, old: oldAt(d), ...wordsOf(d.shishen, oldAt(d)), good: ys ? toneFromGz(ganzhiTone(bazi, d.ganzhi)) === 'good' : null, pending: yunPending(bazi.yun, d, today) };
     dayun = { current: describe(list[idx]), next: describe(list[idx + 1]) };
   }
 

@@ -183,6 +183,7 @@ export function palaceReading(chart, p) {
     p,
     gua: c.gua,
     dir: c.dir,
+    kong: !!c.kong,
     score,
     tone,
     word: TONE_WORD[tone],
@@ -203,9 +204,13 @@ export function yearLife(chart, yearGz) {
   return { gz: yearGz, stem, hidden, ...palaceReading(chart, p) };
 }
 
-/** 這個時辰比較順的方向：順的宮由好到差（同分照八宮的順序），中宮不算 */
+/**
+ * 這個時辰比較順的方向：順的宮由好到差（同分照八宮的順序），中宮不算。
+ * 旬空的宮排到最後：分數只加門、星、神，沒算旬空（好的事容易落空），以前 2026 全年判成「順」的宮約兩成是旬空，
+ * 預設打開的「最順方向」常是一個自己都寫著「好事容易落空」的宮。格局、十干克應、門迫、擊刑、入墓也沒算進去（說明裡寫明）
+ */
 export function goodDirections(chart) {
-  return RING.map((p) => palaceReading(chart, p)).filter((r) => r.tone === 'good').sort((a, b) => b.score - a.score);
+  return RING.map((p) => palaceReading(chart, p)).filter((r) => r.tone === 'good').sort((a, b) => (a.kong - b.kong) || (b.score - a.score));
 }
 
 /** 整張盤的提醒：伏吟（原地踏步）、反吟（反覆來回） */

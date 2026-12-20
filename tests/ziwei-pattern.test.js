@@ -190,3 +190,37 @@ test('紫微重點：命宮、身宮、命主身主、生年四化、強弱宮�
   assert.equal(Object.keys(SOUL_STAR_TEXT).length, 7);
   assert.equal(Object.keys(BODY_STAR_TEXT).length, 7);
 });
+
+// V2 B5：以前紫微只有生年和流年兩層四化，現在這步大限的四化（大限那一宮的天干帶出來的）沒列。
+// 先只列出來放推算過程；大限「順或辛苦」照舊只看本命三方四正，要不要把大限四化算進去等使用者決定
+test('大限四化：王小明現在走田宅大限（癸干），貪狼化忌在子女宮；童限、沒有流運時不列；大限順或辛苦不變（V2 B5）', async () => {
+  const { ziweiSummary } = await import('../js/core/ziwei-summary.js');
+  const me = { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
+  const z = buildZiwei(me, { gender: '男', at: { y: 2026, m: 12, d: 18 } });
+  const s = ziweiSummary(z);
+  assert.equal(s.decade.palace, '田宅');
+  assert.equal(s.decade.stem, '癸');
+  assert.equal(palace(z, '田宅').stem, '癸', '宮干就是大限那一宮的天干');
+  // 癸干：破軍化祿、巨門化權、太陰化科、貪狼化忌
+  assert.deepEqual(s.decade.mutagens.map((m) => `${m.star}${m.mutagen}在${m.palace}`), ['破軍化祿在僕役', '巨門化權在夫妻', '太陰化科在財帛', '貪狼化忌在子女']);
+  // 只列出來：大限的順或辛苦還是只看本命三方四正
+  for (const d of s.decades) assert.equal(d.tone, sanFang(z, palace(z, d.palace)).tone, d.palace);
+  assert.equal(ziweiSummary(buildZiwei(me, { gender: '男' })).decade, null, '沒有 at 就沒有流運');
+  // 童限（2023-01-17 16:00 女孩，火六局 6 歲才起運）不列；同一天 10:00 已經在命宮大限（戊干）
+  const girl = (h) => buildZiwei({ date: { y: 2023, m: 1, d: 17 }, time: { h, mi: 0 }, tz: 'Asia/Taipei', place: null, fold: null }, { gender: '女', at: { y: 2026, m: 12, d: 20 } });
+  assert.equal(ziweiSummary(girl(16), { life: 'young' }).decade, null);
+  const g10 = ziweiSummary(girl(10), { life: 'young' }).decade;
+  assert.deepEqual([g10.palace, g10.stem], ['命宮', '戊']);
+  assert.deepEqual(g10.mutagens.map((m) => `${m.star}${m.mutagen}在${m.palace}`), ['貪狼化祿在兄弟', '太陰化權在夫妻', '右弼化科在田宅', '天機化忌在福德']);
+  // 掃一批：宮干都等於大限那一宮的天干，四顆星都找得到宮
+  let n = 0;
+  for (let y = 1940; y <= 2020; y += 8) for (const m of [3, 9]) for (const h of [2, 14]) {
+    const c = buildZiwei({ date: { y, m, d: 10 }, time: { h, mi: 0 }, tz: 'Asia/Taipei', place: null, fold: null }, { gender: (y + m) % 2 ? '男' : '女', at: { y: 2026, m: 12, d: 18 } });
+    const { decade } = ziweiSummary(c);
+    if (!decade) continue;
+    n += 1;
+    assert.equal(palace(c, decade.palace).stem, decade.stem, `${y}-${m} ${h}`);
+    assert.equal(decade.mutagens.filter((x) => x.palace).length, 4, `${y}-${m} ${h}`);
+  }
+  assert.ok(n >= 30, `掃到 ${n} 張有大限的盤`);
+});

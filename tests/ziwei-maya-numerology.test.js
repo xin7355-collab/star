@@ -6,13 +6,17 @@ import { MAYA_KEYWORD_TEXT } from '../js/core/reading-texts.js';
 import { lifePath, grid, gridWithTalent, LINES, MISSING_TEXT, MANY_TEXT } from '../js/core/numerology.js';
 import { chengGu, shichenIndex, formatWeight } from '../js/core/chenggu.js';
 import { computeFortune } from '../js/core/fortune.js';
+import { GLOSSARY } from '../js/core/glossary.js';
+import { buildReading } from '../js/core/reading.js';
+import { ziweiMethod } from '../js/core/schools.js';
 
 test('紫微交界提醒：離換時辰 10 分鐘內列出另一邊的命宮；晚子時和隔天早子時是同一張盤，不提醒', () => {
   const z = (date, h, mi) => buildZiwei({ date, time: { h, mi }, tz: 'Asia/Taipei', place: null }, { gender: '男' });
   const d = { y: 1990, m: 8, d: 15 };
   assert.match(z(d, 13, 5).uncertain.join(''), /早 6 分鐘，就是午時，命宮會在「丑」宮（紫微、破軍），不是現在的「子」宮（天機）/);
   assert.match(z(d, 22, 55).uncertain.join(''), /晚 5 分鐘，就是晚子時，命宮會在「未」宮（天府）/);
-  assert.deepEqual(z(d, 23, 55).uncertain, []);
+  // 23:55 靠近 0 點那條線：兩邊是同一張盤，不出時辰交界提醒；子時換日的設定交界提醒（V2 B4）另外一條測
+  assert.deepEqual(z(d, 23, 55).uncertain.filter((t) => !t.startsWith('23 點後出生，')), []);
   assert.deepEqual(z({ y: 1990, m: 8, d: 16 }, 0, 5).uncertain, []);
   assert.deepEqual(z(d, 12, 30).uncertain, []);
 });
@@ -29,6 +33,94 @@ test('紫微：14 主星位置與 tianji 交叉驗算一致（1990-08-15 06:20 �
   assert.equal(new Set(z.palaces.map((p) => p.grid.join(','))).size, 12);
   assert.ok(z.horoscope && z.horoscope.yearlyMutagen.length === 4);
   assert.ok(z.palaces.some((p) => p.name === '命宮'));
+});
+
+test('紫微：命盤中間的農曆日期是台灣繁體（閏月、臘月），雜曜「台輔」不跟著轉', () => {
+  const z = (y, m, d) => buildZiwei({ date: { y, m, d }, time: { h: 10, mi: 0 }, tz: 'Asia/Taipei', place: null }, { gender: '男' });
+  // 2020-05-30 是農曆閏四月初八；2021-01-20 是農曆二〇二〇年十二月（臘月）初八
+  assert.equal(z(2020, 5, 30).lunarDate, '二〇二〇年閏四月初八');
+  assert.equal(z(2021, 1, 20).lunarDate, '二〇二〇年臘月初八');
+  // iztro 的星名本來就是繁體，只轉日期那一欄：有台輔的盤不能變成「臺輔」
+  const all = [z(2020, 5, 30), z(2021, 1, 20), z(1990, 8, 15)].flatMap((c) => c.palaces.flatMap((p) => [...p.minor.map((x) => x.name), ...p.adjective]));
+  assert.ok(all.includes('台輔') && !all.includes('臺輔'));
+});
+
+// V2 B3：命盤卡、存紀錄沒標用了哪一種排法；設定提示說年分界「四化跟著變」、中州派漏列截路與空亡，實際影響和提示不符
+test('紫微排法：排法字樣照設定換；中州派只差 8 顆雜曜（主星、四化一樣）；年分界讓四化、大限順逆、五行局一定換（V2 B3）', () => {
+  assert.equal(ziweiMethod(), '通行版・正月初一換年・23 點換日');
+  assert.equal(ziweiMethod({ school: 'zhongzhou', yearDivide: 'exact', sect: 2 }), '中州派・立春換年・0 點換日');
+  // 命盤分頁直接把排盤用的那份設定（還有性別、時間校正等欄位）丟進來
+  assert.equal(ziweiMethod({ gender: '女', solarTime: 'true', sect: 1, school: 'default', yearDivide: 'exact' }), '通行版・立春換年・23 點換日');
+  const z = (date, h, gender, o = {}) => buildZiwei({ date, time: { h, mi: 0 }, tz: 'Asia/Taipei', place: null }, { gender, ...o });
+  // 中州派：主星、輔星、四化逐宮一樣，差的雜曜全部列在提示裡（以前漏了截路、空亡）
+  const diff = new Set();
+  for (let y = 1950; y <= 2010; y += 6) {
+    for (const m of [1, 4, 7, 10]) {
+      const d = { y, m, d: 1 + ((y * m) % 27) };
+      const g = m % 2 ? '男' : '女';
+      const a = z(d, (y + m) % 24, g);
+      const b = z(d, (y + m) % 24, g, { school: 'zhongzhou' });
+      assert.deepEqual(b.palaces.map((p) => [p.major, p.minor]), a.palaces.map((p) => [p.major, p.minor]), `${y}/${m}`);
+      a.palaces.forEach((p, i) => {
+        const q = b.palaces[i].adjective;
+        for (const x of p.adjective) if (!q.includes(x)) diff.add(x);
+        for (const x of q) if (!p.adjective.includes(x)) diff.add(x);
+      });
+    }
+  }
+  assert.deepEqual([...diff].sort(), ['劫殺', '截路', '截空', '空亡', '龍德', '大耗', '天傷', '天使'].sort());
+  // 年分界：虛構 1985-02-10 08:00 女（立春後、春節前）從金四局、命宮空宮、大限逆行，變成水二局、命宮天相、順行
+  const ming = (c) => c.palaces.find((p) => p.name === '命宮');
+  const step = (c) => {
+    const i = c.palaces.indexOf(ming(c));
+    const next = c.palaces.findIndex((p) => p.decadal[0] === ming(c).decadal[1] + 1);
+    return next === (i + 1) % 12 ? '順' : '逆';
+  };
+  const look = (c) => [c.fiveElementsClass, ming(c).major.map((s) => s.name).join('') || '空宮', step(c)];
+  assert.deepEqual(look(z({ y: 1985, m: 2, d: 10 }, 8, '女')), ['金四局', '空宮', '逆']);
+  assert.deepEqual(look(z({ y: 1985, m: 2, d: 10 }, 8, '女', { yearDivide: 'exact' })), ['水二局', '天相', '順']);
+  // 其他年份立春到春節之間（1966 年春節在立春前，反過來的那段也算）：四化、大限順逆、五行局一定換
+  const muts = (c) => c.palaces.flatMap((p) => [...p.major, ...p.minor].filter((s) => s.mutagen).map((s) => `${s.name}${s.mutagen}`)).sort().join();
+  const days = [[1948, 2, 7], [1958, 2, 12], [1966, 1, 28], [1975, 2, 8], [1994, 2, 7], [2002, 2, 8], [2013, 2, 7], [2021, 2, 8], [2029, 2, 10]];
+  for (const [y, m, d] of days) {
+    for (const g of ['男', '女']) {
+      const a = z({ y, m, d }, 10, g);
+      const b = z({ y, m, d }, 10, g, { yearDivide: 'exact' });
+      assert.notEqual(muts(a), muts(b), `${y}/${m}/${d} ${g}：四化`);
+      assert.notEqual(step(a), step(b), `${y}/${m}/${d} ${g}：大限順逆`);
+      assert.notEqual(a.fiveElementsClass, b.fiveElementsClass, `${y}/${m}/${d} ${g}：五行局`);
+    }
+  }
+  // 平常日子兩種年分界排出來一樣（提示說「只影響立春到農曆新年之間出生的人」）
+  assert.deepEqual(look(z({ y: 1985, m: 3, d: 10 }, 8, '女')), look(z({ y: 1985, m: 3, d: 10 }, 8, '女', { yearDivide: 'exact' })));
+});
+
+// V2 B4：立春到春節之間、23 點後、閏月上半月出生，換一種設定（或《全書》的閏月算法）命宮就變，以前提醒是空的
+test('紫微設定交界提醒：年分界、子時換日、閏月兩種算法會讓命宮變的生日要提醒，平常的日子不提醒（V2 B4）', () => {
+  const z = (date, h, mi, gender, o = {}) => buildZiwei({ date, time: { h, mi }, tz: 'Asia/Taipei', place: null }, { gender, ...o });
+  const edges = (c) => c.uncertain.filter((t) => /排盤設定|紫微斗數全書/.test(t));
+  // 虛構 1985-02-10 08:00 女（立春後、春節前）：命宮主星、五行局、大限順逆、四化全換；切到立春換年後反過來提醒
+  assert.deepEqual(edges(z({ y: 1985, m: 2, d: 10 }, 8, 0, '女')), ['出生在立春和農曆新年之間，這張盤照「農曆正月初一換年」排；改用「立春換年」（排盤設定的「紫微年分界」），命宮會在「酉」宮（天相），不是現在的「酉」宮（沒有主星），五行局變成水二局（現在是金四局），大限改成順行，生年四化整組換掉。兩種算法都有老師用，兩張盤都參考。']);
+  assert.match(edges(z({ y: 1985, m: 2, d: 10 }, 8, 0, '女', { yearDivide: 'exact' })).join(''), /照「立春換年」排；改用「農曆正月初一換年」.+命宮會在「酉」宮（沒有主星），不是現在的「酉」宮（天相），五行局變成金四局（現在是水二局），大限改成逆行/);
+  // 23:30 出生：兩種子時設定的命宮主星分別是天府、天同巨門
+  assert.deepEqual(edges(z({ y: 1990, m: 8, d: 15 }, 23, 30, '男')), ['23 點後出生，這張盤照「23 點換日」排；改用「0 點換日」（排盤設定的「子時換日」），命宮會在「未」宮（天同、巨門），不是現在的「未」宮（天府）。兩種算法都有老師用，兩張盤都參考。']);
+  assert.match(edges(z({ y: 1990, m: 8, d: 15 }, 23, 30, '男', { sect: 2 })).join(''), /照「0 點換日」排；改用「23 點換日」.+命宮會在「未」宮（天府），不是現在的「未」宮（天同、巨門）/);
+  // 2020-05-30（閏四月初八）：iztro 以十五日為界算四月，命宮在子（巨門）；照《全書》整個閏月算五月，命宮在丑（天相）
+  assert.deepEqual(edges(z({ y: 2020, m: 5, d: 30 }, 10, 0, '男')), ['出生在閏四月上半月（初一到十五），這張盤照通行的算法以十五日為界、算四月；《紫微斗數全書》整個閏月算下個月（五月），那樣命宮會在「丑」宮（天相），不是現在的「子」宮（巨門）。兩種算法都有老師用，兩張盤都參考。']);
+  // 閏月下半月兩派都算下個月、不提醒；晚子時在 23 點換日時已經算隔天（閏四月十五 → 十五還是上半月），日期不能再跨一次
+  assert.deepEqual(edges(z({ y: 2020, m: 6, d: 10 }, 10, 0, '男')), []);
+  assert.match(edges(z({ y: 2020, m: 6, d: 5 }, 23, 30, '男')).join(''), /閏四月上半月/);
+  // 平常的日子：王小明、春節後、立春前沒過春節以外的日子都不提醒，也不多排盤
+  for (const [date, h] of [[{ y: 1990, m: 8, d: 15 }, 6], [{ y: 1985, m: 3, d: 10 }, 8], [{ y: 2011, m: 9, d: 9 }, 8], [{ y: 1962, m: 11, d: 20 }, 9]]) {
+    assert.deepEqual(edges(z(date, h, 20, '男')), [], `${date.y}/${date.m}/${date.d}`);
+  }
+  // 多排的那張盤記在同一份快取（鍵含設定）：兩種設定輪流排同一個生日，各自拿到自己的盤，不會拿到對方的
+  for (let i = 0; i < 2; i += 1) {
+    assert.equal(z({ y: 1985, m: 2, d: 10 }, 8, 0, '女').fiveElementsClass, '金四局');
+    assert.equal(z({ y: 1985, m: 2, d: 10 }, 8, 0, '女', { yearDivide: 'exact' }).fiveElementsClass, '水二局');
+    assert.equal(z({ y: 1990, m: 8, d: 15 }, 23, 30, '男').palaces.find((p) => p.name === '命宮').major.map((x) => x.name).join(''), '天府');
+    assert.equal(z({ y: 1990, m: 8, d: 15 }, 23, 30, '男', { sect: 2 }).palaces.find((p) => p.name === '命宮').major.map((x) => x.name).join(''), '天同巨門');
+  }
 });
 
 test('紫微：沒有時間或性別時給出可行動的錯誤訊息', () => {
@@ -66,6 +158,18 @@ test('生命靈數：1990-08-15 → 33／6；九宮格連線', () => {
   assert.deepEqual(g.missing, [3, 4]);
   const none = grid({ y: 2000, m: 1, d: 1 }); // 只有 1、2
   assert.equal(none.lines.length, 0);
+});
+
+test('生命靈數：名詞白話、綜合解讀和 lifePath 同一套算法（加到剩一位數，不保留 11、22、33）（G1）', () => {
+  // 1990-08-02：加總 29 → 11 → 2，畫面寫 29／11／2、主命數 2；白話以前寫「11、22、33 保留」，同一張卡自相矛盾
+  const lp = lifePath({ y: 1990, m: 8, d: 2 });
+  assert.deepEqual([lp.label, lp.number], ['29／11／2', 2]);
+  assert.doesNotMatch(GLOSSARY.主命數, /11、22、33 保留/);
+  assert.match(GLOSSARY.主命數, /不保留/);
+  // 綜合解讀用的主命數就是 lifePath 的結果（以前自己重算一次）
+  for (const birth of [{ y: 1990, m: 8, d: 2 }, { y: 1990, m: 8, d: 15 }, { y: 2011, m: 9, d: 9 }, { y: 1985, m: 1, d: 1 }]) {
+    assert.equal(buildReading({ birth, today: { y: 2026, m: 12, d: 18 } }).lifePathNumber, lifePath(birth).number);
+  }
 });
 
 test('生命靈數：天賦數、空缺數、重複三次以上、另一派（天賦數與生命數也圈）並列', () => {

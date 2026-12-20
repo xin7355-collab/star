@@ -14,6 +14,7 @@ import { lifePath, grid, MEANINGS, MISSING_TEXT, MANY_TEXT } from '../js/core/nu
 import { LIFEPATH_DETAIL } from '../js/core/reading-texts.js';
 import { dailyIndex, luckyItems } from '../js/core/daily.js';
 import { buildBazi, yongShen } from '../js/core/bazi.js';
+import { tiaohou } from '../js/core/tiaohou.js';
 import { hourGuide } from '../js/core/timing.js';
 import { PALACE_SEQ, personalYearNumber, personalYearText } from '../js/core/reading.js';
 import { DAYMASTER } from '../js/core/reading-texts.js';
@@ -227,7 +228,7 @@ test('八字讀盤版：喜用五行換成十神講白話（需要貴人、夥�
     yunList: b.yun.list.map((d) => ({ startYear: d.startYear, endYear: d.endYear, tone: ganzhiTone(b, d.ganzhi) })),
   });
   // 先總評（口吻範本）：成格才說「底子不錯」，有計算依據
-  assert.equal(m.verdict, '你的命底子不錯：壬水像大江大海、能量足，最需要「火」——資源、金錢和實際成果。');
+  assert.equal(m.verdict, '你的命底子不錯：壬水像大江大海、能量足，最需要「火」（扶抑法）——資源、金錢和實際成果。');
   // 逐點：日主強弱 → 喜用換成十神講白話 → 十神最多的是負擔 → 格局 → 大運和換運
   assert.deepEqual(m.points.map((p) => p.claim), [
     // 總評已經講「壬水像大江大海」：第一點只講這個比喻代表什麼（2026-12-13：同一個比喻在總評和三行結論看兩遍）
@@ -257,6 +258,60 @@ test('八字讀盤版：喜用五行換成十神講白話（需要貴人、夥�
   assert.match(baziMaster({ ys, dm: b.dayMaster, image: '像大江大海', year: 2026 }).verdict, /^你是壬水像大江大海/, '沒有格局資料時不下總評');
   // 沒有比喻（總評沒講日主是什麼）：第一點要自己點名日主，不然讀的人不知道「大江」從哪來
   assert.equal(baziMaster({ ys, dm: b.dayMaster, year: 2026 }).points[0].claim, '壬水：大江要流動，適合變化多、格局大的舞台');
+});
+
+test('八字老師卡標明「最需要」是扶抑法；調候先用的五行是扶抑法要少碰的時，細節兩派並列，不合併成一個答案（V2 A5）', () => {
+  const today = { y: 2026, m: 12, d: 18 };
+  // 虛構的阿嬤（1945/2/2 07:00 女，壬水）：扶抑法身弱喜金、水，忌土、火；調候（十二月生的壬水）卻先用丙火
+  const b = buildBazi({ date: { y: 1945, m: 2, d: 2 }, time: { h: 7, mi: 0 }, tz: 'Asia/Taipei', place: null, fold: null }, { gender: '女', today });
+  const ys = yongShen(b);
+  const tiao = tiaohou(b, ys);
+  assert.deepEqual([ys.primary, ys.avoid, tiao.use[0], tiao.agree], ['金', ['土', '火'], '丙', 'differ']);
+  const m = baziMaster({ name: '阿嬤', ys, dm: b.dayMaster, image: '像大江大海', year: 2026, birthYear: b.birthYear, life: 'old', tiao });
+  assert.match(m.verdict, /，最需要「金」（扶抑法）——/);
+  assert.equal(m.why.at(-1).text, '從出生季節的冷暖看（調候，《窮通寶鑑》）：十二月（丑月）生的壬水先用丙火，而火在扶抑法裡是要少碰的五行。兩派取法不同，並列參考；開運佈置、幸運色照扶抑法。');
+  assert.deepEqual(lintMaster(m, { birthYear: b.birthYear }), []);
+  // 兩派一致、相近或不衝突時不多寫（王小明：調候先用戊土，扶抑法不喜不忌；沒傳調候也一樣）
+  const me = buildBazi({ date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: null, fold: null }, { gender: '男', today });
+  const ys2 = yongShen(me);
+  const t2 = tiaohou(me, ys2);
+  assert.equal(t2.agree, 'neutral');
+  for (const x of [baziMaster({ ys: ys2, dm: me.dayMaster, year: 2026, tiao: t2 }), baziMaster({ ys: ys2, dm: me.dayMaster, year: 2026 })]) {
+    assert.deepEqual(x.why.map((w) => w.text), ys2.reasons.slice(2));
+    assert.match(x.verdict, /，最需要「火」（扶抑法）——/);
+  }
+  // 沒有日主資料的短版斷語也標
+  assert.match(baziMaster({ ys: ys2 }).verdict, /^你的八字最需要「火」（扶抑法），其次是「木」：/);
+});
+
+test('可能是外格的盤（化氣、從格、專旺）：老師卡不下成敗、斷語兩派並列，和格局卡「外格不照一般的成敗看」一致（V2 A6）', () => {
+  const today = { y: 2026, m: 12, d: 18 };
+  const mk = (y, m, d, h) => buildBazi({ date: { y, m, d }, time: { h, mi: 0 }, tz: 'Asia/Taipei', place: null, fold: null }, { gender: '女', today });
+  const card = (b, name, life) => {
+    const ys = yongShen(b);
+    const image = DAYMASTER[b.dayMaster.gan].text.split('：')[0].replace(`${b.dayMaster.gan}${b.dayMaster.wx}`, '');
+    return { ys, m: baziMaster({ name, ys, dm: b.dayMaster, image, geju: geju(b), year: 2026, birthYear: b.birthYear, life, tiao: tiaohou(b, ys) }) };
+  };
+  // 虛構的三姨（1954/6/7 13:00 女，72 歲）：傷官格、成格，但合「從兒格」——扶抑法取水，順勢那一派取火。
+  // 以前斷語「三姨的命底子不錯」、格局那一點「先天條件好」，格局卡卻寫外格不照一般的成敗看、僅供參考
+  const a = mk(1954, 6, 7, 13);
+  const { ys, m } = card(a, '三姨', 'old');
+  assert.deepEqual([ys.special.name, geju(a).status], ['從兒格', '成格']);
+  assert.equal(m.verdict, '三姨的命格局特殊，兩派看法不同：甲木像大樹、能量偏弱，照扶抑法最需要「水」——貴人、學習和家人的照顧；照外格看，反而要「火」。');
+  const g = m.points.find((p) => p.claim.includes('主軸'));
+  assert.equal(g.claim, '一生的主軸：表達、創新與挑戰規則');
+  assert.match(g.because, /這張盤合「從兒格」（外格）的條件，外格不照一般的成敗看。$/);
+  assert.ok(!m.points.some((p) => /先天條件好|有缺口/.test(p.claim)), JSON.stringify(m.points.map((p) => p.claim)));
+  assert.deepEqual(lintMaster(m, { birthYear: 1954 }), []);
+  // 虛構的四姨（1958/6/18 13:00 女）：羊刃格、破格，但合「專旺格」——不給「格局有缺口」的化解
+  const b4 = mk(1958, 6, 18, 13);
+  const { m: m4 } = card(b4, '四姨', 'old');
+  assert.equal(geju(b4).status, '破格');
+  assert.match(m4.verdict, /^四姨的命格局特殊，兩派看法不同：丙火像太陽、能量足，照扶抑法最需要「水」——.+；照外格看，反而要「火」。$/);
+  assert.ok(!m4.remedies.some((r) => r.title === '化解：格局有缺口'));
+  // 外格那一派也取同一個五行（虛構的 1995/8/12 07:00 女，化金格）：不說「看法不同」「反而」
+  const { m: same } = card(mk(1995, 8, 12, 7), '你', 'work');
+  assert.match(same.verdict, /^你的命格局特殊：乙木.+照扶抑法最需要「金」——.+；照外格看，一樣要「金」。$/);
 });
 
 test('大運叮嚀：現在順就叫人趁現在、現在有壓力講哪一年起鬆、後面才順講不用急；太老的段不講；沒出生年不寫歲數', () => {

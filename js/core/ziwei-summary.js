@@ -95,14 +95,17 @@ export function ziweiSummary(z, { maxAge = 95, life = 'work' } = {}) {
     .map((p) => ({ palace: p.name, from: p.decadal[0], to: p.decadal[1], focus: decadeFocus(p.name, p.decadal[0], isNow(p) ? life : 'work'), tone: tones.find((t) => t.palace === p.name).tone, current: isNow(p) }))
     .sort((a, b) => a.from - b.from);
   let year = null;
+  const where = (star) => z.palaces.find((p) => [...p.major, ...p.minor].some((s) => s.name === star))?.name || null;
+  const fourOf = (list) => ['化祿', '化權', '化科', '化忌'].map((m, i) => ({ mutagen: m, star: (list || [])[i], palace: where((list || [])[i]) })).filter((x) => x.star);
+  // 這步大限的四化落在本命哪一宮：只列出來（V2 B5），還沒算進大限「順、辛苦」的判斷（要不要算進去等使用者決定）。
+  // 童限（還沒走第一步大限）沒有大限，不列
+  const decade = nowPal && hs.decadalMutagen ? { palace: nowPal.name, stem: hs.decadalStem, mutagens: fourOf(hs.decadalMutagen) } : null;
   if (hs) {
     const yp = z.palaces.find((p) => p.index === hs.yearlyIndex);
-    const where = (star) => z.palaces.find((p) => [...p.major, ...p.minor].some((s) => s.name === star))?.name || null;
-    const [lu, quan, ke, ji] = hs.yearlyMutagen || [];
     year = {
       palace: yp ? yp.name : null,
       domain: yp ? palaceDomain(yp.name, life) : '',
-      mutagens: [['化祿', lu], ['化權', quan], ['化科', ke], ['化忌', ji]].filter(([, s]) => s).map(([m, s]) => ({ mutagen: m, star: s, palace: where(s) })),
+      mutagens: fourOf(hs.yearlyMutagen),
     };
   }
   return {
@@ -116,6 +119,8 @@ export function ziweiSummary(z, { maxAge = 95, life = 'work' } = {}) {
     decades,
     // 還沒走第一步大限（童限）：{ age：今年虛歲, first：第一步大限從虛歲幾歲起 }
     preDecade: age !== null && decades.length && age < decades[0].from ? { age, first: decades[0].from } : null,
+    // 現在這步大限的四化：{ palace：大限在哪一宮, stem：宮干, mutagens：[{ mutagen, star, palace }] }；童限是 null
+    decade,
     year,
   };
 }

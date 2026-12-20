@@ -168,24 +168,27 @@ function person(I, gender, name) {
 // 時機那一點：結論以年份開頭（第三十六輪起講法照時間軸那一年的衝、穩、守換：好時機、照計畫、宜守…，不能只認「時機」兩個字）
 const timing = (m) => m.points.find((p) => /^\d{4}(?: 年)?（\d+ 歲）/.test(p.claim));
 
-test('二伯（1967/1/1，59 歲）：留下往上走不再寫「2028（61 歲）是衝的年份」，準備好再換不再「正式離職排在 2028（61 歲）」', () => {
-  const p = person(mk(1967, 1, 1, 12), '男', '二伯');
+// V2 A3（中和盤的次要喜用不取和主要互剋的）後換人：以前用二伯（1967/1/1 12:00），次要喜用從金換成火，
+// 2026（59 歲）變成衝的年份，「60 歲前排不到好年份」的情境不成立。姑丈也是今年 59 歲，身強的盤不受中和規則影響
+test('姑丈（1967/1/3，59 歲）：60 歲前排不到好年份，照長輩講「2028（61 歲）適合開始新的事」——留下往上走不寫衝的年份，準備好再換不寫正式離職排哪年', () => {
+  const p = person(mk(1967, 1, 3, 12), '男', '姑丈');
   const NEW = {
     tone: 'good',
     claim: '2028（61 歲）適合開始新的事',
-    because: '2028（61 歲）流年「小順」，逢正財年（主安穩、守成）、交大運（換下一個十年運）：宜學新東西、出門走走，想做的事可以開始。',
-    so: '2032（65 歲）、2033（66 歲）流年「小心」，那幾年新的事先緩，顧好身體。',
+    because: '2028（61 歲）流年「小順」，逢傷官年（主改變、表現）：宜學新東西、出門走走，想做的事可以開始。',
+    so: '2035（68 歲）流年「小心」，那一年新的事先緩，顧好身體。',
   };
+  assert.equal(p.years[0].level, '小心', '60 歲前只有 2026 一年，而且不順');
   const stay = p.master(FORMS.stay);
-  assert.equal(stay.verdict, '二伯天賦屬專業技術型，宜留在「會計」，往上走。');
+  assert.equal(stay.verdict, '姑丈天賦屬管理決策型，宜留在「會計」，往上走。');
   assert.deepEqual(timing(stay), NEW);
   assert.ok(stay.remedies[0].steps.includes('每年檢查一次：能力、收入、成就感是不是在進步。'));
-  assert.equal(stay.closing, '升遷要自己開口爭取；真的待不下去，「硬體研發工程師」也走得通。');
+  assert.equal(stay.closing, '升遷要自己開口爭取；真的待不下去，「主管／經理」也走得通。');
   const prep = p.master(FORMS.prep);
-  assert.equal(prep.verdict, '二伯天賦屬專業技術型，宜準備好再換到「AI 工程師」。');
+  assert.equal(prep.verdict, '姑丈天賦屬管理決策型，宜準備好再換到「AI 工程師」。');
   assert.deepEqual(timing(prep), NEW);
   assert.equal(prep.remedies[0].steps.at(-1), '正式轉換到「AI 工程師」。');
-  assert.equal(prep.closing, '準備好再轉「AI 工程師」：這之前補能力、存生活費；沒成，「資安工程師」也走得通。');
+  assert.equal(prep.closing, '準備好再轉「AI 工程師」：這之前補能力、存生活費；沒成，「供給、配送及倉儲經理人員」也走得通。');
   assert.deepEqual(timing(p.master({})), NEW);
   for (const [fk, form] of Object.entries(FORMS)) {
     const plan = p.plan(form);
@@ -195,14 +198,18 @@ test('二伯（1967/1/1，59 歲）：留下往上走不再寫「2028（61 歲�
   }
 });
 
-test('大舅、小舅（1971/5/17，55 歲）：轉換的時機排在 60 歲前（以前是 2035（64 歲）、2031（60 歲））', () => {
+// V2 A3 後大舅換成表舅：大舅（1971/5/17 20:00）中和盤的次要喜用從土換成水，2026–2030 都「注意」，60 歲前沒有能轉換的年份，
+// 情境不成立。表舅 60 歲前有「平」的 2030，60 歲以後有更順的 2032（61 歲），時機照樣排在 60 歲前；小舅沒填出生時間，喜用沒變
+test('表舅（1971/3/9）、小舅（1971/5/17 沒填出生時間），55 歲：轉換的時機排在 60 歲前（第三十三輪前小舅排在 2031（60 歲））', () => {
   // 2030 流年「平」、工作時間軸標「穩」：第三十六輪起講「可以考慮轉換」，不講「好時機」（和時間軸同一個判斷）
-  const dajiu = person(mk(1971, 5, 17, 20), '男', '大舅').master({ edu: 'hs' });
-  assert.equal(timing(dajiu).claim, '2030（59 歲）可以考慮轉換');
-  assert.equal(timing(dajiu).so, '面試、簽約、遞辭呈的日子，用「時運 → 擇日」挑順的。');
+  const p = person(mk(1971, 3, 9, 12), '男', '表舅');
+  assert.deepEqual(['2030', '2032'].map((y) => p.years.find((x) => x.year === Number(y)).level), ['平', '順']);
+  const biaojiu = p.master({ edu: 'hs' });
+  assert.equal(timing(biaojiu).claim, '2030（59 歲）可以考慮轉換');
+  assert.equal(timing(biaojiu).so, '面試、簽約、遞辭呈的日子，用「時運 → 擇日」挑順的。');
   const xiaojiu = person(mk(1971, 5, 17, null), '男', '小舅').master({});
   assert.equal(timing(xiaojiu).claim, '2030（59 歲）可以考慮轉換');
-  for (const m of [dajiu, xiaojiu]) assert.deepEqual(lintMaster(m, { birthYear: 1971, year: 2026 }), []);
+  for (const m of [biaojiu, xiaojiu]) assert.deepEqual(lintMaster(m, { birthYear: 1971, year: 2026 }), []);
 });
 
 test('三叔（1966/12/25，今天 59 歲、今年滿 60）：整頁照長輩講——總評、深入說明和時間軸同一套（以前總評寫「2031（65 歲）是轉換的好時機」）', () => {

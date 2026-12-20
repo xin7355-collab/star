@@ -385,9 +385,17 @@ test('派別切換：合盤有算法對照（哪一種會被講成不合）；�
   await dv.getByRole('radiogroup', { name: '紫微年分界' }).locator('label', { hasText: '立春' }).click();
   const settings = await page.evaluate(() => JSON.parse(localStorage.getItem('star.v1.settings')));
   expect(settings).toMatchObject({ mayaCount: 'traditional', ziweiSchool: 'zhongzhou', ziweiYear: 'exact' });
+  // 提示照實際影響寫（V2 B3）：中州派差的 8 顆雜曜都列出來、解讀不變；年分界整張盤都會變
+  await expect(dv.locator('#chart-settings')).toContainText('只差劫殺、截路、截空、空亡、龍德、大耗、天傷、天使 8 顆雜曜');
+  await expect(dv.locator('#chart-settings')).toContainText('四化、大限順逆、五行局一定換');
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('ziwei');
   await openFold(page, 'ziwei');
   await expect(dv.locator('.ziwei-grid')).toBeVisible();
+  // 命盤卡標出這張盤用的排法，切了設定字樣跟著換；存到紀錄的摘要也帶排法（V2 B3）
+  await expect(dv.locator('.ziwei-method')).toHaveText('排法：中州派・立春換年・23 點換日');
+  await dv.locator('section.card.master').first().getByRole('button', { name: '存到紀錄' }).click();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('star.v1.history')));
+  expect(saved[0].summary).toMatch(/（排法：中州派・立春換年・23 點換日）$/);
   // 今日的瑪雅印記也用傳統曆：2026-11-27 是 KIN 49 行星紅月（13 月亮曆是 KIN 93）；瑪雅卡在推算過程裡，打開才做
   await tab(page, 'today');
   await openFold(page, 'today');
@@ -790,7 +798,7 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   const bzm = dv.locator('section.master');
   // 身強、身弱是術語：看得到的斷語講成「能量足」，為什麼是身強寫在第 1 點的原因裡；
   // 老師口吻（2026-12-13）：先下總評（偏印格成格「底子不錯」），日主用比喻（壬水像大江大海）
-  await expect(bzm.locator('.master-verdict')).toContainText('你的命底子不錯：壬水像大江大海、能量足，最需要「火」——資源、金錢和實際成果');
+  await expect(bzm.locator('.master-verdict')).toContainText('你的命底子不錯：壬水像大江大海、能量足，最需要「火」（扶抑法）——資源、金錢和實際成果');
   // 比喻在總評講過：三行結論第一行只講這個比喻代表什麼，不再出現「壬水像大江大海」（2026-12-13）
   await expect(bzm.locator('.sum-claim').first()).toHaveText('大江要流動，適合變化多、格局大的舞台');
   // 八字的叮嚀講大運：從今年起哪一段順、哪一段壓力多（年份帶實歲），收著也看得到
@@ -824,12 +832,16 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await tool.selectOption('ziwei');
   await openFold(page, 'ziwei');
   await expect(dv.locator('.ziwei-grid .palace')).toHaveCount(12);
+  // 預設的排法標在命盤卡上（V2 B3）
+  await expect(dv.locator('.ziwei-method')).toHaveText('排法：通行版・正月初一換年・23 點換日');
   // 紫微重點：命宮、身宮、生年四化（庚年：太陽祿、武曲權、太陰科、天同忌）；大限另外一張，只有一步是「現在」
   const zs = dv.locator('section.card.feature', { hasText: '的紫微重點' });
   await expect(zs).toContainText('命宮天機、天梁');
   await expect(zs).toContainText('身宮在遷移宮');
   await expect(zs).toContainText('天同化忌在財帛');
   await expect(dv.locator('#ziwei-decades ol.decades > li.now')).toHaveCount(1);
+  // 大限四化只列出來、不算進順或辛苦（V2 B5）：37 歲走田宅大限（癸干）
+  await expect(dv.locator('#ziwei-decades .decade-mutagens')).toHaveText('現在走田宅大限（癸干）：破軍化祿在僕役宮、巨門化權在夫妻宮、太陰化科在財帛宮、貪狼化忌在子女宮。');
   // 一打開就示範命宮的三方四正：連線、三個被照會的宮；命宮格局列出機月同梁
   await expect(dv.locator('.sf-lines polygon')).toHaveCount(1);
   await expect(dv.locator('.palace.sf-on')).toHaveCount(3);
@@ -1617,6 +1629,9 @@ test('看孩子第五輪（12/17）：6 歲的小寶工作方向不推基層工�
   await expect(decades).toContainText('事業衝刺：升遷、創業、專業成就是主軸。');
   // 流年化權在夫妻宮：不對 6 歲的孩子講感情
   await expect(decades).toContainText('流年化權（天機）在夫妻：這一宮講長大以後的感情，今年先不用看。');
+  // 大限四化（V2 B5）的化忌也在夫妻宮：一樣說明現在先不用看
+  await expect(decades.locator('.decade-mutagens')).toHaveText('現在走命宮大限（戊干）：貪狼化祿在疾厄宮、太陰化權在遷移宮、右弼化科在疾厄宮、天機化忌在夫妻宮。');
+  await expect(decades).toContainText('上面的順或辛苦還沒把它算進去；夫妻宮講長大以後的感情，現在先不用看。');
   // 12 宮地圖和放大說明：零用錢、讀書（以前「賺錢花錢」「工作」「長輩上司」）
   const map = dv.locator('.pal-map');
   await expect(map).toContainText('零用錢');
@@ -1795,7 +1810,9 @@ test('看孩子第七輪（12/17）：家人關係裡大人和孩子之間講大
   await expect(master).not.toContainText(/接案|副業|績效|理財計畫|出差|找工作|辦公桌|進修|考證照/);
   // 阿嬤（81 歲）：做法是長輩做得到的
   await who.selectOption(GRAN.id);
-  await expect(master.locator('.master-verdict')).toContainText('最需要「金」');
+  await expect(master.locator('.master-verdict')).toContainText('最需要「金」（扶抑法）');
+  // 調候先用火、扶抑法卻要少碰火：細節兩派並列（V2 A5；以前只寫在收起來的調候區塊）
+  await expect(master).toContainText('從出生季節的冷暖看（調候，《窮通寶鑑》）：十二月（丑月）生的壬水先用丙火，而火在扶抑法裡是要少碰的五行。兩派取法不同，並列參考');
   await expect(master).toContainText('遇到不懂的事先問家人或信得過的人，不要自己硬撐。學一樣新東西：書法、樂器、用手機都好，腦筋越用越靈活。');
   await expect(master).toContainText('方位：床頭、常坐的位子朝西方。');
   await expect(master).not.toContainText(/接案|副業|績效|理財計畫|出差|找工作|辦公桌|進修|考證照|創業|換跑道/);
@@ -1913,7 +1930,7 @@ test('看孩子第九輪（12/17）：八字格局照年紀講——6 歲的小�
   await tool.selectOption('bazi');
   // 老師卡（textContent 連收起來的完整解讀一起比）：斷語前面有等級徽章，用 toContainText
   const master = dv.locator('section.card.master').first();
-  await expect(master.locator('.master-verdict')).toContainText('小寶的命要靠後天補：戊土像高山、能量足，最需要「水」——資源和看得到的成果。');
+  await expect(master.locator('.master-verdict')).toContainText('小寶的命要靠後天補：戊土像高山、能量足，最需要「水」（扶抑法）——資源和看得到的成果。');
   await expect(master).toContainText('天生有主見、自己的事自己來，但有缺口');
   await expect(master).toContainText('先把一兩樣拿手的學紮實，缺的靠環境和家人的引導慢慢補。');
   await expect(master).toContainText('大運走到喜用的十年是發揮期，多學多試；走到忌神的十年把身體和讀書的底子顧好。');
@@ -1928,7 +1945,7 @@ test('看孩子第九輪（12/17）：八字格局照年紀講——6 歲的小�
   await expect(gj).not.toContainText(/祖業與長輩的幫助通常不多|朋友借錢、合夥分利/);
   // 阿嬤（81 歲）：晚年照這個長處過；格局卡講晚年的樣子
   await who.selectOption(GRAN.id);
-  await expect(master.locator('.master-verdict')).toContainText('最需要「金」——貴人、學習和家人的照顧。');
+  await expect(master.locator('.master-verdict')).toContainText('最需要「金」（扶抑法）——貴人、學習和家人的照顧。');
   await expect(master).toContainText('主軸是名分、規矩與責任，先天條件好');
   await expect(master).toContainText('晚年照這個長處過日子：守信用、按部就班，家人晚輩信得過。');
   await expect(master).not.toContainText(/往「名分、規矩與責任」的方向發展|貴人、學習和長輩的支持/);
@@ -1939,7 +1956,7 @@ test('看孩子第九輪（12/17）：八字格局照年紀講——6 歲的小�
   await expect(gj).not.toContainText(/容易得到上司和制度的信任|在體制裡一步步往上|說話衝撞上司/);
   // 看自己（36 歲）照原本的說法
   await who.selectOption(ME.id);
-  await expect(master.locator('.master-verdict')).toContainText('最需要「火」——資源、金錢和實際成果。');
+  await expect(master.locator('.master-verdict')).toContainText('最需要「火」（扶抑法）——資源、金錢和實際成果。');
   await expect(master).toContainText('往「專精、偏門學問與獨到見解」的方向發展，最順手。');
   await expect(gj.locator('.seal')).toHaveText('偏印格');
   await expect(gj).toContainText('思考和一般人不同，適合鑽研冷門或高門檻的技術');
@@ -3275,8 +3292,12 @@ test('第二十七輪（2026/12/18）：工作頁「幾個系統」同一個系�
   // 票數下面的說明照新的算法講（以前寫「各投兩型」）
   await expect(fit.locator('#job-votes p.hint')).toContainText('紫微兩顆星、占星天頂和太陽投到同一型時，只算一票。');
   await expect(fit.locator('ol.points > li').first()).toContainText('紫微：官祿宮借對宮太陽、巨門；占星：天頂雙子座、太陽獅子座，都指向這一型。');
-  // 「紫微：官祿宮」後面要嘛接「借對宮」（票數、天賦），要嘛接「（無主星，借對宮）」（各系統逐條的依據），不能直接接星名
-  await expect(fit).not.toContainText(/\d 個依據|紫微：官祿宮(?!借對宮|（無主星，借對宮）)/);
+  // 「紫微：官祿宮」後面要嘛接「借對宮」（票數、天賦），要嘛接「（無主星，借對宮）」（各系統逐條的依據），不能直接接星名；
+  // 「官祿宮三方四正」是 V2 B6 加的依據（不是星名）
+  await expect(fit).not.toContainText(/\d 個依據|紫微：官祿宮(?!借對宮|（無主星，借對宮）|三方四正（)/);
+  // V2 B6：依據多一行官祿宮三方四正和生年、大限、流年四化落點；只當參考、不投票（票數說明講清楚）
+  await expect(fit.locator('ul.reasons > li', { hasText: '紫微：官祿宮三方四正' })).toHaveText('紫微：官祿宮三方四正（官祿、夫妻、財帛、命宮）吉凶參半。落在這四宮的四化，生年：太陽化祿在夫妻、太陰化科在財帛、天同化忌在財帛；大限（田宅，癸干）：巨門化權在夫妻、太陰化科在財帛；流年（丙午）：天同化祿在財帛、天機化權在命宮。');
+  await expect(fit.locator('#job-votes p.hint')).toContainText('紫微的依據另外列出官祿宮三方四正，和生年、大限、流年四化落在哪裡，只當參考，不投票。');
 
   // 小寶：工作頁研究分析型是官祿宮借對宮的兩顆星，算一個系統；綜合解讀、紫微老師卡的命宮標出借對宮
   await who.selectOption(BAO.id);
@@ -3485,7 +3506,9 @@ test('第三十輪（2026/12/18）：人生專題看六十歲以上照長輩講�
   await pick.selectOption('money');
   await expect(verdict).toContainText('姑婆偏財旺，固定收入以外的進帳多；財來接得住。');
   await expect(sum.filter({ hasText: '最適合：兼差、專長變現、做生意' })).toHaveCount(1);
-  await expect(sum.filter({ hasText: '財運旺：2030（82 歲）、2031（83 歲）' })).toContainText('資產安排、大筆的錢要動，排在這幾年。');
+  // V2 A3（中和盤的次要喜用改取和主要喜用相生的）後姑婆的次要喜用從金換成土：2030 的分數比 2031 高、標「最旺」
+  // （單元測試 topics-old 同一句已改）；長輩講法和年份都沒變
+  await expect(sum.filter({ hasText: '財運旺：2030（82 歲）最旺、2031（83 歲）' })).toContainText('資產安排、大筆的錢要動，排在這幾年。');
   await expect(close).toContainText('現在先守住存款：財運到了自然接得住，不用急。');
   await expect(combos).toContainText('擅長的事、想找點事做時參考');
   await openFull();
@@ -3592,7 +3615,8 @@ test('第三十一輪（2026/12/18）：工作與未來方向看六十歲以上�
 
   // 時間軸：未來 10 年、動穩守，標出適合開始新的事的年份，不排升官年；大運照長輩的十年講
   await expect(tl.locator('.card-head h2')).toHaveText('做事的時機：未來 10 年');
-  await expect(tl.locator('#job-go')).toHaveText('未來 10 年適合開始新的事：2028（80 歲）、2030（82 歲）、2031（83 歲）。');
+  // V2 A3 後姑婆的次要喜用從金換成土，2033（癸丑，85 歲）也標「動」；長輩講法（適合開始新的事、不排升官年）照舊
+  await expect(tl.locator('#job-go')).toHaveText('未來 10 年適合開始新的事：2028（80 歲）、2030（82 歲）、2031（83 歲）、2033（85 歲）。');
   await expect(tl.locator('#job-promo')).toHaveCount(0);
   await expect(tl.locator('ol.career-years > li')).toHaveCount(10);
   await expect(tl.locator('#job-years-later')).toHaveCount(0);
@@ -3651,17 +3675,22 @@ test('第三十二輪（2026/12/18）：大人的工作時間軸排到 60 歲以
   page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
-  // 虛構的人：大舅（1971/5/17 20:00 男，55 歲，「讓分析更準」只填了學歷）、二伯（1967/1/1 12:00 男，59 歲）、自己（王小明，36 歲）。
+  // 虛構的人：大舅（1971/5/17 20:00 男，55 歲，「讓分析更準」只填了學歷）、姑丈（1967/1/3 12:00 男，59 歲）、
+  // 堂叔（1971/5/3 13:00 男，55 歲）、自己（王小明，36 歲）。
   // 改以前大舅的工作運寫「近 5 年沒有升官年，要等到 2039（68 歲）正官年。」「之後的升官年：2048（77 歲）七殺年。」，
   // 60 歲以後的年份照樣標衝、寫「機會與副業」「穩定收入」；2035 年起的大運寫「可以提早準備：跑業務、開發客戶、經營副業」；
-  // 「本事能去哪裡」原樣印出「再補幾項${who}會的」。二伯寫「近 5 年就有升官年：2030（63 歲）正官年。」，
+  // 「本事能去哪裡」原樣印出「再補幾項${who}會的」。二伯（1967/1/1 12:00）寫「近 5 年就有升官年：2030（63 歲）正官年。」，
   // 2027（60 歲）「這一年做什麼」寫「做作品、經營個人品牌、享受工作」。
+  // V2 A3（中和盤的次要喜用改取和主要喜用相生的）後，大舅的次要喜用從土換成水、二伯從金換成火：大舅 68、77 歲那兩年變成「穩」，
+  // 二伯今年變成衝的年份，上面的情境示範不到。以前標升官的那兩列改看堂叔（64 歲 2035 正官、73 歲 2044 七殺，照大人版算是衝的官殺年），
+  // 二伯換成晚兩天生的姑丈（前三年一樣是守、守、動）；大舅其他斷言不受喜用影響、照舊。單元 career-timeline-old 同一批人
   const DAJIU = { id: 'p-323232323232323b', name: '大舅', gender: '男', createdAt: at, raw: raw(1971, 5, 17, '20:00'), career: { edu: 'hs' } };
-  const ERBO = { id: 'p-323232323232323c', name: '二伯', gender: '男', createdAt: at, raw: raw(1967, 1, 1, '12:00') };
+  const GUZHANG = { id: 'p-323232323232323c', name: '姑丈', gender: '男', createdAt: at, raw: raw(1967, 1, 3, '12:00') };
+  const TANGSHU = { id: 'p-323232323232323f', name: '堂叔', gender: '男', createdAt: at, raw: raw(1971, 5, 3, '13:00') };
   // 小舅：和大舅同一天生、沒填出生時間（各時辰的比例）；三叔：1966/12/25 10:00 男，今天 59 歲、今年就滿 60（整條時間軸都在 60 歲以後）
   const XIAOJIU = { id: 'p-323232323232323e', name: '小舅', gender: '男', createdAt: at, raw: raw(1971, 5, 17, '') };
   const SANSHU = { id: 'p-323232323232323d', name: '三叔', gender: '男', createdAt: at, raw: raw(1966, 12, 25, '10:00') };
-  await seed(page, [ME, DAJIU, ERBO, XIAOJIU, SANSHU]);
+  await seed(page, [ME, DAJIU, GUZHANG, TANGSHU, XIAOJIU, SANSHU]);
   await page.goto('/');
   const who = page.getByRole('combobox', { name: '目前查看的人' });
   const dv = page.locator('#view-destiny');
@@ -3681,15 +3710,13 @@ test('第三十二輪（2026/12/18）：大人的工作時間軸排到 60 歲以
   await who.selectOption(DAJIU.id);
   await tool.selectOption('career');
   await expect(tl.locator('.card-head h2')).toHaveText('工作運：未來 30 年');
-  // 60 歲前（2026–2030）沒有官星年，也沒有衝的年份；68、77 歲那兩年不再標升官
+  // 60 歲前（2026–2030）沒有官星年，也沒有衝的年份；60 歲以後的年份講成動、穩、守
   await expect(tl.locator('#job-promo')).toHaveText('60 歲前沒有升官年，也沒有衝的年份：以累積實力、守住位子為主。');
   await expect(tl.locator('.cy-promo')).toHaveCount(0);
   const r1 = await rows();
   expect(r1).toHaveLength(30);
   expect(r1.filter((y) => y.age < 60).map((y) => y.mode).filter((m) => !/^(衝|穩|守)$/.test(m))).toEqual([]);
   expect(r1.filter((y) => y.age >= 60).map((y) => y.mode).filter((m) => !/^(動|穩|守)$/.test(m))).toEqual([]);
-  expect(r1.find((y) => y.age === 68)).toEqual({ age: 68, mode: '動', promo: false, focus: '名聲與責任', share: '' });
-  expect(r1.find((y) => y.age === 77)).toEqual({ age: 77, mode: '動', promo: false, focus: '壓力與挑戰', share: '' });
   await expect(tl.locator('p.muted.small', { hasText: '升官＝' })).toContainText(LEGEND);
   // 大運：2035 年起（虛歲 65 歲）那一步照長輩講
   const nextYun = tl.locator('ul.reasons > li', { hasText: '起換「偏財」大運' });
@@ -3700,23 +3727,35 @@ test('第三十二輪（2026/12/18）：大人的工作時間軸排到 60 歲以
   await expect(hint).toHaveText('目前選的技能、證照還沒有準備度到 60 的工作：再補幾項大舅會的（軍中、興趣學的都算），或看想做的工作「可以考的證照」。');
   await expect(dv.locator('#job-ability')).not.toContainText('${');
 
-  // 二伯（59 歲）：60 歲前只剩今年；60、61 歲那兩年「這一年做什麼」照長輩講，59 歲那年照舊
-  await who.selectOption(ERBO.id);
+  // 堂叔（55 歲）：60 歲前（2026–2030）都是守；64 歲（2035 正官）、73 歲（2044 七殺）照大人版算是衝的官殺年，
+  // 以前標升官，60 歲起標「動」、不標升官，重點換長輩的講法（名聲與責任、壓力與挑戰）
+  await who.selectOption(TANGSHU.id);
+  await expect(tl.locator('#job-promo')).toHaveText('60 歲前沒有升官年，也沒有衝的年份：以累積實力、守住位子為主。');
+  await expect(tl.locator('.cy-promo')).toHaveCount(0);
+  const r6 = await rows();
+  expect(r6.find((y) => y.age === 64)).toEqual({ age: 64, mode: '動', promo: false, focus: '名聲與責任', share: '' });
+  expect(r6.find((y) => y.age === 73)).toEqual({ age: 73, mode: '動', promo: false, focus: '壓力與挑戰', share: '' });
+
+  // 姑丈（59 歲）：60 歲前只剩今年；60、61 歲那兩年「這一年做什麼」照長輩講，59 歲那年照舊
+  await who.selectOption(GUZHANG.id);
   await expect(tl.locator('#job-promo')).toHaveText('60 歲前沒有升官年，也沒有衝的年份：以累積實力、守住位子為主。');
   await expect(tl.locator('.cy-promo')).toHaveCount(0);
   const r2 = await rows();
   expect(r2.slice(0, 3).map((y) => [y.age, y.mode])).toEqual([[59, '守'], [60, '守'], [61, '動']]);
   const first3 = tl.locator('ol.career-years').first().locator(':scope > li');
-  await expect(first3.nth(0).locator('details.more').first()).toContainText('轉職、創業、提出新做法');
-  await expect(first3.nth(1).locator('details.more').first()).toContainText('適合培養興趣、出門走走，日子過得輕鬆');
-  await expect(first3.nth(1)).not.toContainText('做作品、經營個人品牌');
-  await expect(first3.nth(2).locator('details.more').first()).toContainText('日子安穩，適合把作息和家裡的事打理好');
-  await expect(tl.locator('ul.reasons > li', { hasText: '起換「食神」大運' })).toContainText('2028 年（虛歲 62 歲）起換「食神」大運 丁未：重點轉為享受生活與興趣，適合培養興趣、出門走走，日子過得輕鬆。');
+  // 59 歲（2026 劫財）照大人版；60 歲（2027 比肩）、61 歲（2028 傷官）換長輩版，不寫大人版的「找夥伴、組團隊」「轉職、創業」
+  await expect(first3.nth(0).locator('details.more').first()).toContainText('強化自己的不可取代性');
+  await expect(first3.nth(1).locator('details.more').first()).toContainText('想照自己的步調過日子，時間和興趣自己安排');
+  await expect(first3.nth(1)).not.toContainText('找夥伴、組團隊、獨立接案');
+  await expect(first3.nth(2).locator('details.more').first()).toContainText('想法多、想改變現狀，適合學新東西、做有興趣的事');
+  await expect(first3.nth(2)).not.toContainText('轉職、創業、提出新做法');
+  await expect(tl.locator('ul.reasons > li', { hasText: '起換「比肩」大運' })).toContainText('2027 年（虛歲 61 歲）起換「比肩」大運 丁未：重點轉為自主、獨立，想照自己的步調過日子，時間和興趣自己安排。');
 
   // 小舅（沒填出生時間）：各時辰的比例 60 歲起寫「是動」、不寫升官年；第一個升官年只看 60 歲前
   await who.selectOption(XIAOJIU.id);
   await expect(tl.locator('#job-promo')).toContainText('60 歲前沒有升官年，也沒有衝的年份：以累積實力、守住位子為主。');
-  await expect(tl.locator('#job-promo')).toContainText('沒填出生時間，第一個升官年看時辰：2028（57 歲）占不到一成、60 歲前都沒有的占九成以上。');
+  // V2 A3 後 13 種出生時間裡有 5 種（丑、申、酉、戌、亥時）的次要喜用改了，2028 從占不到一成變成近兩成；照樣只列 60 歲前的年份
+  await expect(tl.locator('#job-promo')).toContainText('沒填出生時間，第一個升官年看時辰：2028（57 歲）占近兩成、60 歲前都沒有的占八成多。');
   const r4 = await rows();
   const oldShares = r4.filter((y) => y.age >= 60 && y.share).map((y) => y.share);
   expect(oldShares.length).toBeGreaterThan(0);
@@ -3752,22 +3791,24 @@ test('第三十三輪（2026/12/18）：老師總評不把 60 歲以後的年份
   page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   const at = '2026-12-18T00:00:00.000Z';
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
-  // 虛構的人（和第三十二輪同一組）：三叔（1966/12/25 10:00 男，今天 59 歲、今年滿 60）、二伯（1967/1/1 12:00 男，59 歲）、
-  // 大舅（1971/5/17 20:00 男，55 歲，只填了學歷）、小舅（同一天生、沒填出生時間）、自己（王小明，36 歲）。
+  // 虛構的人：三叔（1966/12/25 10:00 男，今天 59 歲、今年滿 60）、姑丈（1967/1/3 12:00 男，59 歲）、
+  // 表舅（1971/3/9 12:00 男，55 歲，只填了學歷）、小舅（1971/5/17、沒填出生時間）、自己（王小明，36 歲）；三叔、姑丈、小舅和第三十二輪同一組。
   // 改以前三叔的時間軸是長輩版（做事的時機：未來 10 年），老師總評、深入說明、表單卻是大人版：
   // 「三叔天賦屬穩定制度型，最合「供給、配送及倉儲經理人員」；先填…」「2031（65 歲）是轉換的好時機」「面試、簽約、遞辭呈的日子…」、
   // 綜合推薦、AI 時代、「行業挑屬水、金的」「具體的工作」。其他人的總評把 60 歲以後的年份講成換工作：
-  // 二伯「2028（61 歲）是轉換的好時機」、大舅「2035（64 歲）是轉換的好時機」、小舅「2031（60 歲）是轉換的好時機」，
-  // 同一頁的時間軸那幾年是動、穩、守（第三十二輪）
-  const DAJIU = { id: 'p-323232323232323b', name: '大舅', gender: '男', createdAt: at, raw: raw(1971, 5, 17, '20:00'), career: { edu: 'hs' } };
-  const ERBO = { id: 'p-323232323232323c', name: '二伯', gender: '男', createdAt: at, raw: raw(1967, 1, 1, '12:00') };
+  // 二伯（1967/1/1 12:00）「2028（61 歲）是轉換的好時機」、大舅（1971/5/17 20:00）「2035（64 歲）是轉換的好時機」、
+  // 小舅「2031（60 歲）是轉換的好時機」，同一頁的時間軸那幾年是動、穩、守（第三十二輪）。
+  // V2 A3（中和盤的次要喜用改取和主要喜用相生的）後二伯的次要喜用從金換成火（今年變成衝的年份）、大舅從土換成水（2030 變成「注意」，
+  // 60 歲前沒有能轉換的年份），上面的情境不成立：二伯換成姑丈、大舅換成表舅（單元 career-plan-60 同樣換人）
+  const BIAOJIU = { id: 'p-323232323232323a', name: '表舅', gender: '男', createdAt: at, raw: raw(1971, 3, 9, '12:00'), career: { edu: 'hs' } };
+  const GUZHANG = { id: 'p-323232323232323c', name: '姑丈', gender: '男', createdAt: at, raw: raw(1967, 1, 3, '12:00') };
   const XIAOJIU = { id: 'p-323232323232323e', name: '小舅', gender: '男', createdAt: at, raw: raw(1971, 5, 17, '') };
   const SANSHU = { id: 'p-323232323232323d', name: '三叔', gender: '男', createdAt: at, raw: raw(1966, 12, 25, '10:00') };
   // 四嬸（1966/12/31 08:00 女，今天 59 歲、今年滿 60，做過測驗、外向性 30＝I 人）：改以前測驗卡照大人講——
   // 「專業技術、幕後、研究型的位置比較順」「本 App 不用四個字母推薦工作，綜合推薦用的是上面的分數」，同一頁卻沒有綜合推薦
   const SISHEN = { id: 'p-323232323232323f', name: '四嬸', gender: '女', createdAt: at, raw: raw(1966, 12, 31, '08:00'),
     quiz: { v: 1, at: '2026-12-01', riasec: { R: 30, I: 70, A: 55, S: 60, E: 40, C: 50 }, big5: { E: 30, A: 60, C: 55, S: 50, O: 65 } } };
-  await seed(page, [ME, DAJIU, ERBO, XIAOJIU, SANSHU, SISHEN]);
+  await seed(page, [ME, BIAOJIU, GUZHANG, XIAOJIU, SANSHU, SISHEN]);
   await page.goto('/');
   const who = page.getByRole('combobox', { name: '目前查看的人' });
   const dv = page.locator('#view-destiny');
@@ -3813,15 +3854,15 @@ test('第三十三輪（2026/12/18）：老師總評不把 60 歲以後的年份
   await expect(quiz).not.toContainText(/綜合推薦|對外窗口|帶團隊/);
   await expect(tl.locator('.card-head h2')).toHaveText('做事的時機：未來 10 年');
 
-  // 二伯（59 歲）：60 歲前只剩今年（流年「小心」），改講 60 歲以後哪一年適合開始新的事，和時間軸 61 歲那年的「動」對得上
-  await who.selectOption(ERBO.id);
-  await expect(fit.locator('.card-head h2')).toHaveText('二伯適合什麼工作（深入說明）');
-  await expect(sum.filter({ hasText: '2028（61 歲）適合開始新的事' })).toContainText('2032（65 歲）、2033（66 歲）流年「小心」，那幾年新的事先緩，顧好身體。');
+  // 姑丈（59 歲）：60 歲前只剩今年（流年「小心」），改講 60 歲以後哪一年適合開始新的事，和時間軸 61 歲那年的「動」對得上
+  await who.selectOption(GUZHANG.id);
+  await expect(fit.locator('.card-head h2')).toHaveText('姑丈適合什麼工作（深入說明）');
+  await expect(sum.filter({ hasText: '2028（61 歲）適合開始新的事' })).toContainText('2035（68 歲）流年「小心」，那一年新的事先緩，顧好身體。');
   await expect(sum.filter({ hasText: '好時機' })).toHaveCount(0);
   expect(await workAt60()).toEqual([]);
-  // 大舅、小舅（55 歲）：轉換的時機排在 60 歲前。2030 在時間軸標「穩」（流年平），
-  // 第三十六輪起只有標「衝」的年份才叫好時機，穩的年份講「可以考慮轉換」
-  await who.selectOption(DAJIU.id);
+  // 表舅、小舅（55 歲）：轉換的時機排在 60 歲前。2030 在時間軸標「穩」（流年平），
+  // 第三十六輪起只有標「衝」的年份才叫好時機，穩的年份講「可以考慮轉換」；表舅 60 歲以後有更順的 2032（61 歲），時機照樣排在 60 歲前
+  await who.selectOption(BIAOJIU.id);
   await expect(sum.filter({ hasText: '可以考慮轉換' })).toContainText('2030（59 歲）可以考慮轉換');
   expect(await workAt60()).toEqual([]);
   await who.selectOption(XIAOJIU.id);
@@ -4573,14 +4614,16 @@ test('第四十一輪（2026/12/18）：工作運卡最上面一句——今年�
   const raw = (y, m, d, time = '') => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   // 虛構的人。改以前 12 月看：小芸寫「近 5 年就有升官年：2026（26 歲）七殺年、2027（27 歲）正官年。」；
   // 阿珍寫「近 5 年就有升官年：2026（41 歲）正官年。」；阿德寫「60 歲前沒有升官年；要動就挑衝的年份，最近的是 2026（56 歲）。」；
-  // 伯公寫「未來 10 年適合開始新的事：2026（77 歲）、2028（79 歲）、2030（81 歲）。」——2026 的流年到 2027 年 2 月初就結束
+  // 伯公寫「未來 10 年適合開始新的事：2026（77 歲）、2028（79 歲）、2030（81 歲）。」——2026 的流年到 2027 年 2 月初就結束。
+  // V2 A3（中和盤的次要喜用改取和主要喜用相生的）後阿德（1970/11/11 11:00）的次要喜用從金換成火，60 歲前沒有衝的年份了，
+  // 換成阿輝（1968/11/11 11:00 男，58 歲：今年、明年都是衝的年份；單元 career-promo-late 同樣換人）
   const YUN = { id: 'p-4141414141414101', name: '小芸', gender: '女', createdAt: at, raw: raw(2000, 9, 9, '08:00') };
   const ZHEN = { id: 'p-4141414141414102', name: '阿珍', gender: '女', createdAt: at, raw: raw(1985, 3, 3, '08:00') };
-  const DE = { id: 'p-4141414141414103', name: '阿德', gender: '男', createdAt: at, raw: raw(1970, 11, 11, '11:00') };
+  const HUI = { id: 'p-4141414141414103', name: '阿輝', gender: '男', createdAt: at, raw: raw(1968, 11, 11, '11:00') };
   const BOGONG = { id: 'p-4141414141414104', name: '伯公', gender: '男', relation: 'elder', createdAt: at, raw: raw(1949, 11, 11, '11:00') };
-  // 阿珍的同一天、沒填時辰：六成多的時辰排出來今年是升官年
+  // 阿珍的同一天、沒填時辰：四成多的時辰排出來今年是升官年（V2 A3 前六成多）
   const ZHEN0 = { id: 'p-4141414141414105', name: '小珍', gender: '女', createdAt: at, raw: raw(1985, 3, 3) };
-  await seed(page, [ME, YUN, ZHEN, DE, BOGONG, ZHEN0]);
+  await seed(page, [ME, YUN, ZHEN, HUI, BOGONG, ZHEN0]);
   await page.goto('/');
   const who = page.getByRole('combobox', { name: '目前查看的人' });
   const dv = page.locator('#view-destiny');
@@ -4603,10 +4646,10 @@ test('第四十一輪（2026/12/18）：工作運卡最上面一句——今年�
   await expect(promo.locator('.gold')).toHaveText('近 5 年沒有別的升官年，要等到 2037（52 歲）七殺年。');
   await expect(promo.locator('p.small').first()).toHaveText('2026（41 歲）標「升官」，但流年到 2027 年 2 月初就結束，剩不到兩個月，所以從 2027（42 歲）起看。');
 
-  // 阿德：60 歲前沒有升官年，要動挑的衝年從明年看
-  await who.selectOption(DE.id);
-  await expect(promo.locator('.gold')).toHaveText('60 歲前沒有升官年；要動就挑衝的年份，最近的是 2028（58 歲）。');
-  await expect(promo.locator('p.small').first()).toHaveText('2026（56 歲）標「衝」，但流年到 2027 年 2 月初就結束，剩不到兩個月，所以從 2027（57 歲）起看。');
+  // 阿輝：60 歲前沒有升官年，要動挑的衝年從明年看
+  await who.selectOption(HUI.id);
+  await expect(promo.locator('.gold')).toHaveText('60 歲前沒有升官年；要動就挑衝的年份，最近的是 2027（59 歲）。');
+  await expect(promo.locator('p.small').first()).toHaveText('2026（58 歲）標「衝」，但流年到 2027 年 2 月初就結束，剩不到兩個月，所以從 2027（59 歲）起看。');
   await expect(firstRow.locator('.cy-head .badge').first()).toHaveText('衝');
 
   // 伯公（77 歲）：適合開始新的事也從明年看（總評第三十六輪起就從明年看）
@@ -6145,7 +6188,7 @@ test.describe('動畫開啟時、沒有離線快取', () => {
     await randomBtn.click();
     await expect(page.locator('#toast')).toContainText('星落畫面需要網路下載一次，先直接幫你抽。');
     await expect(lv.locator('.balls')).not.toHaveAttribute('aria-label', before);
-    await expect(lv.getByText('這組是用手機加密亂數另外抽的。')).toBeVisible();
+    await expect(lv.getByText('這組是用手機加密亂數另外抽的，一樣照下面的依據加權。')).toBeVisible();
     await expect(page.locator('.lr')).toHaveCount(0);
     expect(await page.evaluate(() => [...document.body.children].some((el) => el.inert)), '背後的頁面沒有被鎖住').toBe(false);
     // 網路回來：再按一次就重新下載、打開星落（下載失敗的不記住）
@@ -8486,7 +8529,7 @@ test('占卜：解惑擲銅錢（手機代擲、自己選幾個背面；沒擲�
   // 照考變占以上面那一爻（上六）為主，九三是「另一句」
   await expect(story.locator('.story-lead')).toHaveText(/^卦象(吉|中平|凶)(、今年的運勢也幫你)?[：，]/);
   await expect(story.locator('.story-k')).toHaveText(['現在', '往哪裡走', '卦裡最要緊的一句', '另一句', '細看這件事', '哪幾天', '你的命盤', '開運']);
-  await expect(story.locator('.story-p', { hasText: '卦裡最要緊的一句' }).locator('span')).toHaveText('「濡其首，厲。」放在你問的事上：過頭了，要趕快收手。');
+  await expect(story.locator('.story-p', { hasText: '卦裡最要緊的一句' }).locator('span')).toHaveText('「濡其首，厲。」這句話的意思：過頭了，要趕快收手。');
   await expect(story.locator('.story-p', { hasText: '另一句' }).locator('span')).toHaveText(/^「高宗伐鬼方，三年克之，小人勿用。」提醒你：/);
   // 原文、白話、小象、六爻表是推算過程
   await openFold(page, 'jiehuo');
@@ -9019,7 +9062,7 @@ test('開運佈置：宅盤（選坐向和入住年排出山星向星、疊上�
   await expect(advice.first()).toContainText('這是八運的盤；現在是九運');
   await expect(advice.filter({ hasText: '財星（當運的向星九紫）在東北' })).toHaveClass(/tone-good/);
   await expect(advice.filter({ hasText: '西北：二黑向星、五黃山星' })).toContainText('2026 年的二黑又飛到這裡');
-  await expect(advice.filter({ hasText: '2026 年五黃到向首（南）' })).toHaveClass(/tone-bad/);
+  await expect(advice.filter({ hasText: '2026 年向首（南）有五黃、太歲' })).toHaveClass(/tone-bad/);
   expect(JSON.parse(await page.evaluate(() => localStorage.getItem('star.v1.fsHouse')))).toEqual({ sit: '子', year: 2010, deg: null });
   // 重開還在
   await page.reload();
@@ -9081,7 +9124,7 @@ test('開運佈置：隔年 1 月（立春前）講「立春前還是 2026 年�
     Object.defineProperty(window.screen, 'orientation', { configurable: true, value: { angle: 0, type: 'portrait-primary', addEventListener() {}, removeEventListener() {} } });
     if (!window.DeviceOrientationEvent) window.DeviceOrientationEvent = class extends Event {};
     window.DeviceOrientationEvent.requestPermission = () => Promise.resolve('granted');
-    // 宅盤先選好：子山午向、2010 年入住（2026 年五黃到向首「南」）
+    // 宅盤先選好：子山午向、2010 年入住（2026 年五黃、太歲在向首「南」）
     if (!localStorage.getItem('star.v1.fsHouse')) localStorage.setItem('star.v1.fsHouse', JSON.stringify({ sit: '子', year: 2010, deg: null }));
   });
   await seed(page);
@@ -9116,7 +9159,7 @@ test('開運佈置：隔年 1 月（立春前）講「立春前還是 2026 年�
   await expect(fly.locator('.card-head .sub')).toHaveText('九宮飛星：用到 2/3，立春（2/4）起換 2027 年');
   await expect(fly.locator('p.warn')).toHaveText('太歲在南（午）、歲破在北：這兩個方位立春前避免動土、裝修，座位不要面向太歲。立春（2/4）起太歲換到西南、歲破換到東北。');
   const advice = dv.locator('#fs-house ul.reasons').first().locator('li');
-  await expect(advice.filter({ hasText: '2026 年五黃到向首（南）' })).toContainText('大門這一邊立春（2/4）前別動工、別換門');
+  await expect(advice.filter({ hasText: '2026 年向首（南）有五黃、太歲' })).toContainText('大門這一邊立春（2/4）前別動工、別換門');
   await expect(advice.filter({ hasText: '西北：二黑向星、五黃山星' })).toContainText('2026 年的二黑又飛到這裡，和宅盤疊在一起，立春（2/4）前特別別動工、少久待。');
 
   // 換回 12 月：一字照舊
@@ -9131,7 +9174,7 @@ test('開運佈置：隔年 1 月（立春前）講「立春前還是 2026 年�
   await expect(dv.locator('p.warn', { hasText: '開運擺設改放' })).toHaveText('2026 年「南」有五黃、太歲，今年開運擺設改放「東、東南」。');
   await openFold(page, 'fengshui');
   await expect(fly.locator('.card-head .sub')).toHaveText('九宮飛星：今年財星、五黃、太歲各在哪個方向');
-  await expect(advice.filter({ hasText: '2026 年五黃到向首（南）' })).toContainText('大門這一邊今年別動工、別換門');
+  await expect(advice.filter({ hasText: '2026 年向首（南）有五黃、太歲' })).toContainText('大門這一邊今年別動工、別換門');
 });
 
 test('開運佈置：有利方位在歲破也提醒，改放的方位跳過碰上二黑的；飛星卡寫「座位不要面向太歲」；王小明照舊（第五十六輪）', async ({ page }) => {
@@ -9202,8 +9245,10 @@ test('開運佈置：生氣、天醫、延年碰上太歲不叫人面向，吉�
   await expect(dv.locator('section.card.feature .card-head .sub')).toHaveText('對小寶有幫助的五行「水」・2026 年');
   await expect(dv.locator('section.card', { hasText: '養魚：很適合養魚' }).locator('li', { hasText: '放在客廳或辦公室' })).toHaveText('放在客廳或辦公室的明亮處，最好在「東南」（今年九紫的方位）；不要放臥室、灶台旁、神桌下。今年「西北」（小寶的生氣方）有二黑，先不放。');
   await btn.click();
-  // 羅盤面板在分頁外面，生氣方那一項還寫「你的」（既有的，另案處理）：這裡不鎖死稱呼
-  await expect(pick.locator('option')).toHaveText(['今年財星（九紫）：東南', '今年財星（八白）：東', /^(你|小寶)的生氣方（個人財位）：西北$/, '次要喜用「金」的方位：西', '要避開：五黃：南', '要避開：太歲：南', '要避開：歲破：北']);
+  // 羅盤面板開在分頁外面（#sheet），畫面層換名字管不到：生氣方那一項、圖例要自己寫小寶，整個面板不能剩「你」（V2 F3）
+  await expect(pick.locator('option')).toHaveText(['今年財星（九紫）：東南', '今年財星（八白）：東', '小寶的生氣方（個人財位）：西北', '次要喜用「金」的方位：西', '要避開：五黃：南', '要避開：太歲：南', '要避開：歲破：北']);
+  await expect(page.locator('#sheet-body .cp-legend')).toContainText('小寶的生氣方');
+  await expect(page.locator('#sheet-body')).not.toContainText('你');
   await page.locator('#sheet-close').click();
   // 2032 年九紫在北是太歲、八白在南是歲破：羅盤不把它們當財位指過去；這個月九紫到西北（今年五黃）不叫人加強
   await page.clock.setFixedTime(new Date('2032-03-01T10:00:00+08:00'));
@@ -9593,6 +9638,73 @@ test('拆大卡（12/8 介面盤點）：人生時間軸的接下來 12 個月�
   await expect(y2.locator(':scope > p').first()).toBeHidden();
   await y2.locator(':scope > summary').click();
   await expect(y2.locator(':scope > p').first()).toBeVisible();
+});
+
+test('交運日（V2 A4）：2028/3/1 王小明還在走丁亥、8/10 才交戊子——大運卡的「目前」是丁亥並寫交運日，流年細節寫交接日，時運近期提醒寫 8/10 交戊子（以前交運那一年整年都算新運、提醒整個漏掉）；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2028-03-01T10:00:00+08:00'));
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  await seed(page);
+  await page.addInitScript(() => localStorage.setItem('star.v1.destinyTool', JSON.stringify('bazi')));
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  await openFold(page, 'bazi');
+  const cur = dv.locator('#bazi-dayun ol.dayun > li.current');
+  await expect(cur).toHaveCount(1);
+  await expect(cur.locator('b')).toHaveText('丁亥');
+  await expect(cur).toContainText('29–38 歲（虛歲，2018/8/10 交運）');
+  await expect(dv.locator('#bazi-dayun ol.dayun > li', { hasText: '戊子' })).toContainText('39–48 歲（虛歲，2028/8/10 交運）');
+  // 流年細節：「目前大運」寫交運日和下一步什麼時候換；2028 年那一列寫交接日
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('liunian');
+  await openFold(page, 'liunian');
+  const ln = dv.locator('#life-liunian');
+  await expect(ln.locator(':scope > p').first()).toHaveText('目前大運：丁亥（正財） 2018/8/10 交運（虛歲 29–38 歲），2028/8/10 換戊子');
+  await expect(ln.locator('ol.liunian > li', { hasText: '2028（' }).locator('p.muted.small', { hasText: '大運' })).toHaveText('所在大運：丁亥，8/10 起換戊子');
+  // 時運的近期提醒：一年內要交的大運寫交運日（排在最後，要按「顯示全部」）
+  await tab(page, 'fortune');
+  await openFold(page, 'fortune-tools');
+  const remind = page.locator('#reminders');
+  await remind.getByRole('button', { name: /^顯示全部/ }).click();
+  await expect(remind.locator('ol.timeline')).toContainText('2028/8/10（四）起換大運：戊子（虛歲 39 歲）');
+  expect(requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url)), '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
+test('上升交界（V2 G2）：06:15 出生早 7 分鐘上升就換成獅子座——「我的」星盤在上升底下提醒、綜合解讀開頭點出上升星座；06:40 出生不提醒（以前本命盤沒有交界提醒，八字、紫微、回歸盤都有）；不連外', async ({ page, baseURL }) => {
+  const requests = [];
+  page.on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  // 審查原文的例子 06:20 離換座（06:08）有 12 分鐘，不在和八字一樣的 10 分鐘範圍內，改用 06:15
+  const early = { ...ME, raw: { ...ME.raw, time: '06:15' } };
+  const late = { ...ME, id: 'p-0123456789abcdee', name: '小明', self: false, raw: { ...ME.raw, time: '06:40' } };
+  // 時柱、紫微命宮和上升星座都在交界：綜合解讀要同時指到命盤上方和「我的」星盤
+  const both = { ...ME, id: 'p-0123456789abcded', name: '阿明', self: false, raw: { ...ME.raw, day: 3, time: '09:05' } };
+  await seed(page, [early, late, both]);
+  await page.goto('/');
+  await tab(page, 'me');
+  const natal = page.locator('#me-natal');
+  await expect(natal.getByText('上升：處女座')).toBeVisible();
+  await expect(natal.locator('p.warn')).toHaveText('出生時間 06:15 只要早 7 分鐘（06:08 以前），上升就是獅子座，不是現在的處女座：十顆星的宮位全部差一格。出生證明的時間如果是約略記的，兩種都參考。');
+  // 綜合解讀用到上升星座：開頭的交界提醒要點出來，並指到「我的」星盤（這張盤八字、紫微都不在交界）
+  await tab(page, 'destiny');
+  await expect(page.locator('#view-destiny section.master p.warn', { hasText: '出生時間靠近交界' })).toHaveText('出生時間靠近交界：上升星座可能不同，下面的解讀也會跟著變；細節看「我的」星盤的提醒。');
+  // 06:40 離換座 31 分鐘：星盤和綜合解讀都不提醒
+  await tab(page, 'me');
+  await natal.getByRole('combobox', { name: '切換查看的人' }).selectOption(late.id);
+  await expect(natal.locator('.person-switch select')).toHaveValue(late.id);
+  await expect(natal.getByText('上升：處女座')).toBeVisible();
+  await expect(natal.locator('p.warn')).toHaveCount(0);
+  await tab(page, 'destiny');
+  await expect(page.getByRole('heading', { name: '小明的老師解盤' })).toBeVisible();
+  await expect(page.locator('#view-destiny section.master p.warn', { hasText: '出生時間靠近交界' })).toHaveCount(0);
+  await tab(page, 'me');
+  await natal.getByRole('combobox', { name: '切換查看的人' }).selectOption(both.id);
+  await expect(natal.locator('p.warn')).toHaveText(/^出生時間 09:05 只要晚 4 分鐘（09:09 以後），上升就是天秤座，不是現在的處女座：/);
+  await tab(page, 'destiny');
+  await expect(page.getByRole('heading', { name: '阿明的老師解盤' })).toBeVisible();
+  await expect(page.locator('#view-destiny section.master p.warn', { hasText: '出生時間靠近交界' })).toHaveText('出生時間靠近交界：時柱、紫微命宮、上升星座可能不同，下面的解讀也會跟著變；細節看八字、紫微命盤上方和「我的」星盤的提醒。');
+  expect(requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url)), '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
 test('拆大卡（12/8 介面盤點）：姓名、開運佈置的方位、紫微重點和命盤、交叉分析的 9 個主題拆成一個主題一張，每張都不超過 3 屏、拆出來的卡都在「跳到」裡', async ({ page }) => {

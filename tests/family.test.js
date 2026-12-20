@@ -95,7 +95,8 @@ test('全家：五行分布、家裡的貴人、全家最需要的五行、今�
   assert.deepEqual(o.missing, ['土', '金']);
   assert.deepEqual(o.byWx.火, ['爸爸', '妹妹']);
   assert.equal(o.helpers[0].name, '爸爸');
-  assert.deepEqual(o.helpers[0].helps, ['我', '媽媽', '妹妹']);
+  // 老婆是中和盤：V2 A3 起次要喜用不取和主要（木）互剋的金，改成火，爸爸的火也幫得上她
+  assert.deepEqual(o.helpers[0].helps, ['我', '媽媽', '老婆', '妹妹']);
   assert.equal(o.topNeed.wx, '木');
   assert.deepEqual(o.watch.map((w) => w.name), ['我', '爸爸']);
   assert.match(o.watch[0].items.join(''), /值太歲.*天剋地沖/);

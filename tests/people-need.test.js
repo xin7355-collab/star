@@ -462,10 +462,11 @@ test('弱點要誰補：太多又是忌神的找剋它的那一類、喜用太�
   // 兩個都是太少：少的先（印 0.5 比比劫 1 少）
   const b = chart(at(1975, 1, 17, { h: 14, mi: 0 }));
   assert.deepEqual(blindSpots(b.bazi, b.ys).map((x) => [x.kind, x.role, x.count]), [['lack', '印', 0.5], ['lack', '比劫', 1]]);
-  // 一樣少：最需要的先，不照五種人的固定順序（印排在食傷前面，但食傷是第一喜用）
-  const c = chart(at(1956, 11, 12));
-  assert.deepEqual(needLevels(c.bazi.dayMaster.wx, c.ys).食傷, 'need');
-  assert.deepEqual(blindSpots(c.bazi, c.ys).map((x) => [x.kind, x.role, x.count]), [['lack', '食傷', 1], ['lack', '印', 1]]);
+  // 一樣少：最需要的先，不照五種人的固定順序（食傷排在財前面，但財是第一喜用）。
+  // V2 A3 前用 1956/11/12（中和盤，喜食傷又喜印：印剋食傷），次要喜用不取互剋的以後換成身強的 1962/12/3
+  const c = chart(at(1962, 12, 3));
+  assert.deepEqual(needLevels(c.bazi.dayMaster.wx, c.ys).財, 'need');
+  assert.deepEqual(blindSpots(c.bazi, c.ys).map((x) => [x.kind, x.role, x.count]), [['lack', '財', 1], ['lack', '食傷', 1]]);
   // 太多和太少要找同一類：財 3 太多找比劫來制，比劫（第二喜用）一個都沒有也找比劫
   const d = chart(at(1975, 2, 13, { h: 14, mi: 0 }));
   assert.deepEqual(blindSpots(d.bazi, d.ys).map((x) => [x.kind, x.role, x.count, x.fix]), [['much', '財', 3, '比劫'], ['lack', '比劫', 0, '比劫']]);

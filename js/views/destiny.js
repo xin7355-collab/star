@@ -19,7 +19,7 @@ import { scrollToSection } from '../ui/scroll-to.js';
 import { GUESS_BY } from '../core/hour-windows.js';
 import { yearAge, spanAge, ageToday, QUIZ_AGE, lifeAt, liunianWords, OLD_WORK } from '../core/age.js';
 import { baziMaster, ziweiMaster, yearMaster, numerologyMaster } from '../core/master-texts.js';
-import { MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS } from '../core/schools.js';
+import { MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS, ziweiMethod } from '../core/schools.js';
 import { failureText, STALE_TEXT } from '../ui/stale-module.js';
 
 // 匿名試算的名字：只放在這次開著的 App 記憶體裡，不存檔、不進紀錄，換人也保留（不屬於任何人）；重開 App 就清掉
@@ -335,7 +335,8 @@ export function mountDestiny(root, ctx) {
           segmented({ name: 'ziwei-school', label: '紫微派別', value: settings.ziweiSchool, options: ZIWEI_SCHOOLS, onChange: (v) => ctx.saveSettings({ ziweiSchool: v }) }),
           h('p', { class: 'field-label', text: '紫微年分界' }),
           segmented({ name: 'ziwei-year', label: '紫微年分界', value: settings.ziweiYear, options: ZIWEI_YEARS, onChange: (v) => ctx.saveSettings({ ziweiYear: v }) }),
-          h('p', { class: 'hint', text: '中州派（iztro 的排法）主星、四化和通行版一樣，差在劫殺、大耗、龍德、截空、天使天傷這些雜曜。年分界只影響立春到農曆新年之間出生的人（年干不同，四化跟著變）。紫微的子時跟著上面的「子時換日」。' }),
+          // 照實測寫會變多少（V2 B3）：以前寫「年分界…四化跟著變」，實際上整張盤都會變；中州派漏列截路、空亡，也沒說解讀不變
+          h('p', { class: 'hint', text: '中州派（iztro 的排法）主星、四化和通行版一樣，只差劫殺、截路、截空、空亡、龍德、大耗、天傷、天使 8 顆雜曜（命盤格子裡的小字）；本 App 的解讀不看這 8 顆，切換後解讀不變。年分界只影響立春到農曆新年之間出生的人，但整張盤都會變：年干支不同，四化、大限順逆、五行局一定換，主星位置多半跟著換。紫微的子時跟著上面的「子時換日」：23 點後出生的人兩種設定差一天，主星位置多半不同。紫微命盤卡會標出用的是哪一種排法。' }),
           h('p', { class: 'field-label', text: '瑪雅曆算法' }),
           segmented({ name: 'maya-count', label: '瑪雅曆算法', value: settings.mayaCount, options: MAYA_COUNTS, onChange: (v) => ctx.saveSettings({ mayaCount: v }) }),
           h('p', { class: 'hint', text: '13 月亮曆是台灣多數老師用的；傳統馬雅曆是瓜地馬拉 K\'iche\' 族的日曆，同一天的圖騰常不同。五大神諭、波符、流年印記、合盤是 13 月亮曆的規則，用傳統曆時是套用（混合做法）。今日、人生時間軸、綜合解讀的瑪雅一起換。' }),
@@ -477,6 +478,7 @@ export function mountDestiny(root, ctx) {
     if (!b.ok) return warnCard(b.error, true);
     const dom = dominantShishen(b);
     const ys = yongShen(b);
+    const tiao = tiaohou(b, ys);
     const g = geju(b);
     const who = p.self ? '你' : p.name;
     // 孩子、六十歲以上的「怎麼補」、化解、叮嚀、格局講他們做得到的事（判斷照算）
@@ -491,6 +493,7 @@ export function mountDestiny(root, ctx) {
       dom, geju: g, nextYun: nextYun ? { ganzhi: nextYun.ganzhi, startYear: nextYun.startYear, tone: ganzhiTone(b, nextYun.ganzhi) } : null, year: opts.today.y,
       birthYear: b.birthYear,
       life,
+      tiao,
       // 整串大運給老師叮嚀用：連續順的幾步接成「幾歲到幾歲這幾年走順運」
       yunList: b.yun ? b.yun.list.map((d) => ({ startYear: d.startYear, endYear: d.endYear, tone: ganzhiTone(b, d.ganzhi) })) : null,
     }) : null;
@@ -525,7 +528,8 @@ export function mountDestiny(root, ctx) {
     const yunCard = h('section', { class: 'card', id: 'bazi-dayun' },
       cardHead(h, 'calendar', '大運', b.yun ? `每 10 年換一步運；${b.yun.forward ? '順行' : '逆行'}，${b.yun.approx ? '約' : ''}${b.yun.start.years} 年 ${b.yun.start.months} 個月後起運` : '每 10 年換一步運'),
       b.yun ? [
-        h('ol', { class: 'dayun' }, b.yun.list.map((d) => h('li', { class: d.current ? 'current' : '' }, h('b', { text: d.ganzhi }), h('span', { text: ` ${d.startAge}–${d.endAge} 歲（虛歲，${d.startYear}–${d.endYear}）` }), h('span', { class: 'badge', text: d.shishen }), (() => { const t = ganzhiTone(b, d.ganzhi); return t ? h('span', { class: `badge ${t.gan === '忌' && t.zhi === '忌' ? 'danger' : 'alt'}`, text: `干${t.gan}・支${t.zhi}` }) : null; })(), d.current ? h('span', { class: 'badge alt', text: '目前' }) : null))),
+        // 寫交運日（V2 A4）：以前寫「2018–2027」，交運那一年看起來整年都是新運
+        h('ol', { class: 'dayun' }, b.yun.list.map((d) => h('li', { class: d.current ? 'current' : '' }, h('b', { text: d.ganzhi }), h('span', { text: ` ${d.startAge}–${d.endAge} 歲（虛歲，${b.yun.approx ? '約 ' : ''}${d.start.y}/${d.start.m}/${d.start.d} 交運）` }), h('span', { class: 'badge', text: d.shishen }), (() => { const t = ganzhiTone(b, d.ganzhi); return t ? h('span', { class: `badge ${t.gan === '忌' && t.zhi === '忌' ? 'danger' : 'alt'}`, text: `干${t.gan}・支${t.zhi}` }) : null; })(), d.current ? h('span', { class: 'badge alt', text: '目前' }) : null))),
         h('p', { class: 'hint', text: `歲數是傳統的虛歲（出生就算 1 歲，比實歲多 1）；起運是出生後實際經過的時間。${b.yun.approx ? '沒有出生時間，起運歲數可能差幾個月。' : ''}` }),
       ] : h('p', { class: 'hint', text: '在「我的」幫這個人選性別，就能排大運。' }));
     // 「字面上缺土」和「缺的不一定要補」放同一張：分開的話，只看到缺什麼的人會以為要趕快補
@@ -539,13 +543,13 @@ export function mountDestiny(root, ctx) {
       ys ? h('p', { class: 'muted small center', text: '外圈箭頭是相生、內圈的線是相剋；圈越大，這個五行在命盤裡的份量越重（月令加三倍）。綠底是喜用，紅底是忌神。' }) : null,
       ys ? h('ul', { class: 'reasons' }, ys.reasons.map((t) => h('li', { class: 'tone-info', text: t }))) : null,
       h('p', { class: 'hint', text: '字面上缺的五行不一定要補；喜用神看的是日主強弱（扶抑法），開運佈置、幸運色、姓名搭配都用這個結果。' }),
-      tiaohouBlock(tiaohou(b, ys)));
+      tiaohouBlock(tiao));
     const gejuCard = g ? h('section', { class: 'card', id: 'bazi-geju' }, cardHead(h, 'gem', '格局', '一生的主軸、靠什麼成事'), gejuBlock(g, gejuInfoOf(g.kind, life))) : null;
     const ss = shensha(b);
     const shaCard = h('section', { class: 'card', id: 'bazi-shensha' },
       cardHead(h, 'shield', '神煞', ss.length ? `${who}的盤上有：${ss.map((x) => x.name).join('、')}` : '盤上沒有常見的神煞'),
       ss.length ? h('ul', { class: 'reasons' }, ss.map((x) => h('li', { class: SHA.has(x.name) ? 'tone-info' : 'tone-good' }, h('b', { text: `${x.name}（${shaWhere(x)}）：` }), h('span', { text: x.text })))) : null,
-      h('p', { class: 'hint', text: '神煞是輔助參考：天乙貴人、文昌看日干和年干（文昌兩種查法分開寫：子平看日干，《三命通會》以出生年的天干為主），羊刃、飛刃看日干，桃花、驛馬、華蓋、劫煞、災煞看年支和日支。羊刃、飛刃只論陽干（《三命通會・論陽刃》）。吉凶還是以日主強弱和喜用神為主，有吉神不代表都好、有凶神也不代表都壞。' }));
+      h('p', { class: 'hint', text: '神煞是輔助參考：天乙貴人、文昌看日干和年干，羊刃、飛刃看日干，桃花、驛馬、華蓋、劫煞、災煞看年支和日支。文昌兩種查法分開寫：子平看日干，年干查法依《三命通會》錄文推定（待考證）。羊刃、飛刃只論陽干（《三命通會・論陽刃》）。吉凶還是以日主強弱和喜用神為主，有吉神不代表都好、有凶神也不代表都壞。' }));
     const gz = cols.filter(Boolean).map((c) => c.gan + c.zhi).join(' ');
     // 十神關係圖：老師解盤講的「財、官、印、食傷、比劫」是哪一類字，一張圖看懂（使用者回饋：財星、喜用看字不懂）
     const ssc = shishenChart(b, { who });
@@ -744,12 +748,14 @@ export function mountDestiny(root, ctx) {
     const LM = L.years.find((y) => y.year === opts.today.y) || L.years[0];
     const lnM = years.find((ln) => ln.year === LM.year) || years[0];
     const current = b.yun ? b.yun.list.find((d) => d.current) : null;
+    const nextYun = current ? b.yun.list[b.yun.list.indexOf(current) + 1] : null;
+    const ymdText = (d) => `${d.y}/${d.m}/${d.d}`;
     // 5 年全部攤開要 3.6 屏（12/8 介面盤點）：今年（月曆上的，和老師卡同一年）攤開，其他收成一行（年份、十神、喜忌、太歲徽章看得到）
     const yearCard = h(
       'section',
       { class: 'card', id: 'life-liunian' },
       h('h2', { text: `${p.name}的八字流年細節（近 5 年）` }),
-      current ? h('p', {}, h('b', { text: `目前大運：${current.ganzhi}（${current.shishen}）` }), h('span', { class: 'muted', text: ` ${current.startYear}–${current.endYear}（虛歲 ${current.startAge}–${current.endAge} 歲）` })) : h('p', { class: 'hint', text: b.yun ? '' : '在「我的」幫這個人選性別，就能顯示大運。' }),
+      current ? h('p', {}, h('b', { text: `目前大運：${current.ganzhi}（${current.shishen}）` }), h('span', { class: 'muted', text: ` ${ymdText(current.start)} 交運（虛歲 ${current.startAge}–${current.endAge} 歲）${nextYun ? `，${ymdText(current.next)} 換${nextYun.ganzhi}` : ''}` })) : h('p', { class: 'hint', text: b.yun ? '' : '在「我的」幫這個人選性別，就能顯示大運。' }),
       h(
         'ol',
         { class: 'liunian' },
@@ -763,7 +769,8 @@ export function mountDestiny(root, ctx) {
             ln.triggers.length ? h('ul', { class: 'reasons' }, ln.triggers.map((t) => h('li', { class: 'tone-bad', text: t.text }))) : null,
             ln.relations.length ? h('ul', { class: 'plain small' }, ln.relations.map((r) => h('li', { text: r.text }))) : null,
             shaLine(L.years.find((x) => x.year === ln.year)),
-            ln.dayun ? h('p', { class: 'muted small', text: `所在大運：${ln.dayun.ganzhi}` }) : null),
+            // 交運那一年寫出交接日和上一步（V2 A4）
+            ln.dayun ? h('p', { class: 'muted small', text: !ln.dayunSwitch ? `所在大運：${ln.dayun.ganzhi}` : ln.dayunSwitch.from ? `所在大運：${ln.dayunSwitch.from}，${ln.dayunSwitch.date.m}/${ln.dayunSwitch.date.d} 起換${ln.dayun.ganzhi}` : `${ln.dayunSwitch.date.m}/${ln.dayunSwitch.date.d} 起運，第一步大運是${ln.dayun.ganzhi}` }) : null),
         )),
       ),
       h('p', { class: 'hint', text: '流年以立春為界（每年約 2/4 起算）。「干喜・支忌」是流年的天干、地支各自對照你的喜用神（扶抑法）：喜是助力、忌是壓力、平是不偏不倚，這比只看十神名稱更準。十神看日主與流年天干的關係，地支看與四柱的沖合刑害破；伏吟是流年和某一柱完全相同，天剋地沖（反吟）是天干相沖（甲庚、乙辛、丙壬、丁癸）、地支又相沖，歲運並臨是流年和大運相同。皆為傳統說法，僅供參考。' }),
@@ -830,6 +837,8 @@ export function mountDestiny(root, ctx) {
     // 孩子的夫妻宮講的是長大以後的感情：今年、這個月走到這一宮時不叫孩子去看
     const later = (palace) => life === 'young' && palace === '夫妻';
     const zopts = { gender: p.gender, solarTime: opts.solarTime, at: opts.today, sect: opts.sect, school: opts.ziweiSchool, yearDivide: opts.ziweiYear };
+    // 命盤卡和存紀錄標出排法（V2 B3）：切過設定之後的盤和以前存的紀錄才對得起來
+    const method = `排法：${ziweiMethod(zopts)}`;
     // 排盤時順便排這個流月（今天也在裡面）：多算的時間很少；「今年」要排整年，切過去才算
     const z0 = buildZiwei(input, { ...zopts, flows: flowMonthRange(opts.today) });
     if (!z0.ok) return input.time ? warnCard(z0.error, true) : noTimeCard(z0.error);
@@ -991,6 +1000,12 @@ export function mountDestiny(root, ctx) {
         h('div', { class: 'dc-head' }, h('b', { text: `${d.from}–${d.to} 歲` }), h('span', { text: `${d.palace}大限` }), d.current ? h('span', { class: 'badge', text: '現在' }) : null, h('span', { class: `ly-level ${TONE_CLS[d.tone]}`, text: TONE_WORD[d.tone] })),
         h('div', { class: 'muted small', text: d.focus })))),
       h('p', { class: 'muted small', text: '歲數是虛歲；順或辛苦看那一宮的三方四正。更細的逐年重點在「人生時間軸」。' }),
+      // 大限四化只列出來（V2 B5）：本命、大限、流年三層補齊；要不要算進順或辛苦，等使用者決定
+      S.decade ? [
+        h('h3', { text: '這十年的大限四化' }),
+        h('p', { class: 'decade-mutagens', text: `現在走${S.decade.palace}大限（${S.decade.stem}干）：${S.decade.mutagens.map((m) => `${m.star}${m.mutagen}在${!m.palace ? '盤外' : m.palace === '命宮' ? '命宮' : `${m.palace}宮`}`).join('、')}。` }),
+        h('p', { class: 'muted small', text: `大限四化是這一步大限那一宮的天干帶出來的四化，先列出來參考，上面的順或辛苦還沒把它算進去${S.decade.mutagens.some((m) => later(m.palace)) ? '；夫妻宮講長大以後的感情，現在先不用看' : ''}。` }),
+      ] : null,
       S.year ? [
         h('h3', { text: `${opts.today.y} 年的紫微流年` }),
         // 流年排月曆上的這一年（ziwei.js chartOf）：春節前點明從哪天起
@@ -1019,10 +1034,11 @@ export function mountDestiny(root, ctx) {
         : h('p', { text: '命宮沒有符合常見的特殊格局：照主星與三方四正的吉凶看即可，一般格局反而少大起大落。' }),
       h('p', { class: 'hint', text: '格局取各派共通、條件明確的說法；同一張盤常同時有吉格和凶格，兩邊都要看。' }));
     // 外面只留老師怎麼看；命盤摘要、大限、流月流日、12 宮命盤、格局收進「看推算過程」
-    return [masterOf(zm, { tail: actions(p, 'ziwei', '紫微命盤', `命宮${z.soulBranch}・${z.fiveElementsClass}・命主${z.soul}`) }), ...[summaryCard, decadesCard, ziweiFlowCard(p, z, { today: opts.today, yearChart, F, life }), h(
+    return [masterOf(zm, { tail: actions(p, 'ziwei', '紫微命盤', `命宮${z.soulBranch}・${z.fiveElementsClass}・命主${z.soul}（${method}）`) }), ...[summaryCard, decadesCard, ziweiFlowCard(p, z, { today: opts.today, yearChart, F, life }), h(
       'section',
       { class: 'card' },
       h('h2', { text: `${p.name}的紫微命盤` }),
+      h('p', { class: 'small muted ziwei-method', text: method }),
       z.uncertain.map((t) => h('p', { class: 'warn', text: t })),
       z.notes.map((t) => h('p', { class: 'hint', text: t })),
       twins && twins.shift ? h('p', { class: 'warn', text: `多胞胎第 ${p.birthOrder} 個出生：依「${ctx.getSettings().twinMethod === 'travel' && p.birthOrder === 2 ? '老二借遷移宮' : '弟妹借兄弟宮'}」的看法，宮名已輪轉（點宮位可看原本是哪一宮）。兩派沒有定論，可在上方「排盤設定」切換。` }) : null,
@@ -1688,9 +1704,9 @@ export function mountDestiny(root, ctx) {
     const analyze = () => {
       const r = NM.analyzeName(nameInput.value, data, { surnameLength: Number(surSel.value), bazi, overrides });
       if (!r.ok) {
-        fill(out, h('p', { class: 'warn', text: r.error }), r.needStrokes ? h('div', {}, r.needStrokes.map((ch) => {
+        fill(out, h('p', { class: 'warn', text: r.error }), r.hint ? h('p', { class: 'hint', text: r.hint }) : null, r.needStrokes ? h('div', {}, r.needStrokes.map((ch) => {
           const box = h('input', { type: 'text', inputmode: 'numeric', maxlength: 2, 'aria-label': `「${ch}」的康熙筆畫`, placeholder: `「${ch}」幾畫`, onchange: (e) => { const n = parseInt(e.target.value, 10); if (n > 0) overrides[ch] = n; } });
-          return h('div', { class: 'field' }, h('span', { class: 'field-label', text: `「${ch}」的康熙筆畫（可查教育部異體字字典）` }), box);
+          return h('div', { class: 'field' }, h('span', { class: 'field-label', text: `「${ch}」的康熙筆畫` }), box);
         }), h('button', { type: 'button', class: 'btn small', text: '用這些筆畫分析', onclick: analyze })) : null);
         fill(results);
         return;
@@ -1838,6 +1854,7 @@ export function mountDestiny(root, ctx) {
     return [
       h('div', { class: 'name-score' },
         h('div', { class: 'name-chars' }, chars),
+        r.manual && r.manual.length ? h('p', { class: 'muted small', text: `「${r.manual.join('、')}」是手動填的筆畫（手動筆畫），分數照填的筆畫算，沒有和康熙筆畫資料核對。` }) : null,
         h('div', { class: 'score-hero' }, ring, h('ul', { class: 'reasons' }, r.plain.slice(0, 4).map((t) => h('li', { class: 'tone-info', text: t })))),
         // 存檔、圖卡留在外面的分數區：五格、三才、唸法收進摺疊後，以前要打開才存得了
         actions(p, 'name', `姓名分析（${r.fullName}）`, `人格${r.grids.人格.value}${r.grids.人格.gradeText}、總格${r.grids.總格.value}${r.grids.總格.gradeText}、三才${r.sancai.elements}${r.sancai.gradeText}`, { title: `${r.fullName}・姓名分析`, big: String(r.score), bigScore: r.score, bigLabel: '綜合分', lines: r.plain.slice(0, 4) })),

@@ -137,14 +137,16 @@ test('真的盤：12 月看四個虛構的人，今年（2026）的升官年、�
   assert.equal(zhou.first, null);
   assert.equal(zhou.fallback, null);
   assert.equal(zhou.passed.year, 2026);
-  // 阿德（1970/11/11 11:00 男，56 歲）：60 歲前沒有升官年，改前要動挑今年，改後挑 2028
-  const de = chart(1970, 11, 11, 11, '男');
+  // 阿輝（1968/11/11 11:00 男，58 歲）：60 歲前沒有升官年，改前要動挑今年，改後挑 2027。
+  // V2 A3 前用阿德（1970/11/11 11:00），中和盤的次要喜用改了以後今年不再是衝的年份，換人
+  const de = chart(1968, 11, 11, 11, '男');
+  assert.equal(promotionOutlook(de).first, null);
   assert.equal(promotionOutlook(de).fallback.year, 2026);
   const deL = promotionOutlook(de, { late: true });
-  assert.equal(deL.fallback.year, 2028);
+  assert.equal(deL.fallback.year, 2027);
   assert.equal(deL.passed.year, 2026);
   // 年中看同一個人：late 為假，和以前一樣排今年
-  const deMid = chart(1970, 11, 11, 11, '男', MID);
+  const deMid = chart(1968, 11, 11, 11, '男', MID);
   assert.equal(lateInYear(MID, deMid[0]), false);
   assert.equal(promotionOutlook(deMid, { late: lateInYear(MID, deMid[0]) }).fallback.year, 2026);
 });
@@ -170,8 +172,9 @@ test('掃 120 個虛構的大人（12 月看）：late 時最上面一句的年�
 });
 
 test('沒填出生時間：late 時各時辰的第一個升官年也從明年看；每一年的比例照舊含今年（時間軸那一列用）', () => {
-  // 虛構的阿珍沒填時辰（1985/3/3 女）：六成多的時辰排出來今年是升官年
-  const input = { date: { y: 1985, m: 3, d: 3 }, time: null, tz: 'Asia/Taipei', place: null, fold: null };
+  // 虛構的阿蓉沒填時辰（1983/10/10 女）：九成多的時辰排出來今年是升官年。
+  // V2 A3 前用阿珍（1985/3/3），中和盤的次要喜用改了以後只剩四成多，換一個今年明顯是升官年的人
+  const input = { date: { y: 1983, m: 10, d: 10 }, time: null, tz: 'Asia/Taipei', place: null, fold: null };
   const vs = birthVariants(input, { gender: '女', today: DEC });
   const a = careerShares(vs, { birth: input.date, today: DEC, gender: '女', years: 30 });
   const b = careerShares(vs, { birth: input.date, today: DEC, gender: '女', years: 30, late: true });

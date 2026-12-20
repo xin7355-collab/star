@@ -169,6 +169,10 @@ export function nameVsBazi(grids, bazi) {
 
 const GRADE_POINT = { good: 100, mixed: 65, bad: 35 };
 
+// 查不到筆畫、要手動填的字：一般字典寫的是現代筆畫，照抄進來就和其他字的康熙筆畫混用（「江」寫 6 畫，五格整個差一畫）。
+// 以前只叫人去查教育部異體字字典，沒講要換算
+export const MANUAL_STROKES_HINT = '要填康熙筆畫：一般字典寫的是現代筆畫（「江」6 畫），康熙筆畫把部首還原成本字（氵算 4，「江」就是 7 畫）。常見的還原：氵、扌、忄各算 4，艹算 6，阝在左算 8、在右算 7，王字旁算 5。';
+
 /**
  * 完整分析。
  * @param {string} fullName
@@ -183,8 +187,10 @@ export function analyzeName(fullName, data, { surnameLength = 0, bazi = null, ov
   const all = [...surname, ...given];
   const missing = all.filter((c) => !c.strokes).map((c) => c.char);
   if (missing.length) {
-    return { ok: false, needStrokes: missing, chars: all, error: `查不到「${missing.join('、')}」的康熙筆畫（罕用字），請手動輸入筆畫數再分析。` };
+    return { ok: false, needStrokes: missing, chars: all, error: `查不到「${missing.join('、')}」的康熙筆畫（罕用字），請手動輸入筆畫數再分析。`, hint: MANUAL_STROKES_HINT };
   }
+  // 手動填的字標出來（手動筆畫）：分數照填的筆畫算，沒有和康熙筆畫資料核對
+  const manual = all.filter((c) => c.source === '手動輸入').map((c) => c.char);
   const grids = wuge(surname.map((c) => c.strokes), given.map((c) => c.strokes));
   const sc = sancai(grids.天格.element, grids.人格.element, grids.地格.element);
   const sound = phonetics(all);
@@ -232,5 +238,6 @@ export function analyzeName(fullName, data, { surnameLength = 0, bazi = null, ov
     wealthGrids,
     summary,
     plain,
+    manual,
   };
 }

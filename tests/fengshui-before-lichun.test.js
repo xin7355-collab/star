@@ -9,7 +9,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBazi } from '../js/core/bazi.js';
-import { buildFengshui, flyingStars } from '../js/core/fengshui.js';
+import { buildFengshui, flyingStars, badDirs } from '../js/core/fengshui.js';
 import { houseChart, houseAdvice } from '../js/core/xuankong.js';
 
 const inputOf = (date, time) => ({ date, time, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null });
@@ -99,16 +99,16 @@ test('有利方位碰上五黃、太歲、歲破的另外兩種情況：只有�
 
 test('宅盤：立春前把「今年」「這一年」改講「立春（2/4）前」，其他一字不變', () => {
   const c = houseChart({ sit: '子', period: 8 });
-  const ys = flyingStars(2026).at; // 五黃到南（這間的向首）、二黑到西北（宅盤的二黑向星、五黃山星）
+  const bad = badDirs(flyingStars(2026)); // 五黃、太歲在南（這間的向首）、二黑到西北（宅盤的二黑向星、五黃山星）
   const monthAt = flyingStars(2025).at;
-  const plain = houseAdvice(c, { now: 9, yearAt: ys, monthAt, year: 2026 });
-  const jan = houseAdvice(c, { now: 9, yearAt: ys, monthAt, year: 2026, before: { m: 2, d: 4 } });
+  const plain = houseAdvice(c, { now: 9, bad, monthAt, year: 2026 });
+  const jan = houseAdvice(c, { now: 9, bad, monthAt, year: 2026, before: { m: 2, d: 4 } });
   const by = (list) => Object.fromEntries(list.map((x) => [x.key, x]));
   assert.match(by(plain)['bad-西北'].text, /2026 年的二黑又飛到這裡，和宅盤疊在一起，這一年特別別動工、少久待。/);
   assert.match(by(jan)['bad-西北'].text, /2026 年的二黑又飛到這裡，和宅盤疊在一起，立春（2\/4）前特別別動工、少久待。/);
   assert.equal(by(plain)['year-door'].text, '大門這一邊今年別動工、別換門；門口放一個金屬擺件，出入保持安靜整齊。');
   assert.equal(by(jan)['year-door'].text, '大門這一邊立春（2/4）前別動工、別換門；門口放一個金屬擺件，出入保持安靜整齊。');
-  assert.equal(by(jan)['year-door'].title, '2026 年五黃到向首（南）');
+  assert.equal(by(jan)['year-door'].title, '2026 年向首（南）有五黃、太歲');
   assert.doesNotMatch(jan.map((x) => x.title + x.text).join(''), /今年|這一年/);
   const norm = (list) => JSON.stringify(list).replace(/立春（2\/4）前|今年|這一年/g, 'X');
   assert.equal(norm(jan), norm(plain));

@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LunarYear } from '../vendor/lunar.js';
 import { MOUNTAINS, mountainOf } from '../js/core/compass.js';
-import { flyingStars } from '../js/core/fengshui.js';
+import { flyingStars, badDirs } from '../js/core/fengshui.js';
 import { houseChart, periodOfYear, facingFromDegree, facingNote, avoidStars, houseAdvice, HOUSE_HELP, HOUSE_MEASURE, STAR_NAME } from '../js/core/xuankong.js';
 
 const PATH = ['中', '西北', '西', '東北', '南', '北', '西南', '東', '東南'];
@@ -176,9 +176,10 @@ test('要小心的星：平常是五黃、二黑；當運或下一運的那一�
 
 test('建議：舊運的盤提醒退氣、當運財星與人丁星在哪、未來財星、宅盤的五黃二黑和今年飛星疊上去', () => {
   const c = houseChart({ sit: '子', period: 8 });
-  const ys = flyingStars(2026).at; // 2026 年一白入中：五黃到南（這間的向首）、二黑到西北
+  const ys = flyingStars(2026).at; // 2026 年一白入中：五黃到南（這間的向首）、二黑到西北；丙午年太歲也在南、歲破在北
   assert.deepEqual([ys['中'], ys['南'], ys['西北']], [1, 5, 2]);
-  const list = houseAdvice(c, { now: 9, yearAt: ys, monthAt: flown(4, true), year: 2026 });
+  const bad = badDirs(flyingStars(2026));
+  const list = houseAdvice(c, { now: 9, bad, monthAt: flown(4, true), year: 2026 });
   const by = Object.fromEntries(list.map((x) => [x.key, x]));
   assert.equal(by.formation.title, '子山午向・雙星到向');
   assert.match(by.formation.text, /這是八運的盤；現在是九運，原本當運的八白已經退氣/);
@@ -192,25 +193,52 @@ test('建議：舊運的盤提醒退氣、當運財星與人丁星在哪、未�
   assert.equal(by['bad-西北'].title, '西北：二黑向星、五黃山星');
   assert.match(by['bad-西北'].text, /2026 年的二黑又飛到這裡/);
   assert.doesNotMatch(by['bad-東'].text, /又飛到這裡/);
-  assert.deepEqual([by['year-door'].dir, by['year-door'].title], ['南', '2026 年五黃到向首（南）']);
+  assert.deepEqual([by['year-door'].dir, by['year-door'].title], ['南', '2026 年向首（南）有五黃、太歲']);
   assert.equal(by['month-door'], undefined, '這個月四綠入中，五黃不在南');
   assert.ok(list.every((x) => ['good', 'bad', 'info'].includes(x.tone) && x.title && x.text));
 
   // 這個月一白入中：五黃也到大門
-  assert.equal(houseAdvice(c, { now: 9, yearAt: ys, monthAt: flown(1, true), year: 2026 }).find((x) => x.key === 'month-door').dir, '南');
-  // 同一個運：不提醒退氣；今年五黃不在大門就不提
-  const same = houseAdvice(c, { now: 8, yearAt: flown(3, true), monthAt: flown(3, true), year: 2010 });
+  assert.equal(houseAdvice(c, { now: 9, bad, monthAt: flown(1, true), year: 2026 }).find((x) => x.key === 'month-door').dir, '南');
+  // 同一個運：不提醒退氣；今年的年煞不在大門就不提（2010 年庚寅：二黑、太歲在東北，五黃、歲破在西南，南沒有）
+  const same = houseAdvice(c, { now: 8, bad: badDirs(flyingStars(2010)), monthAt: flown(3, true), year: 2010 });
   assert.doesNotMatch(same[0].text, /退氣/);
   assert.ok(!same.some((x) => x.key === 'year-door'));
   // 有特殊格局的盤：格局緊接在第一條後面
   const c9 = houseChart({ sit: '子', period: 9 });
-  assert.deepEqual(houseAdvice(c9, { now: 9, yearAt: ys, monthAt: ys, year: 2026 }).slice(0, 2).map((x) => x.title), ['子山午向・雙星到坐', '山星反吟']);
+  assert.deepEqual(houseAdvice(c9, { now: 9, bad, monthAt: ys, year: 2026 }).slice(0, 2).map((x) => x.title), ['子山午向・雙星到坐', '山星反吟']);
+});
+
+test('建議：向首碰上今年的太歲、歲破、二黑也要提，宅盤的五黃二黑碰上太歲也要講（和同一頁的飛星卡同一份年煞；V2 F4）', () => {
+  // 以前只疊今年的五黃：飛星卡寫「南有五黃、太歲」，宅盤只寫五黃；大門朝今年的太歲、歲破、二黑都不提
+  // 2027 年（丁未）：九紫入中，五黃在北、二黑在西；太歲在西南（未）、歲破在東北（丑）
+  const b27 = badDirs(flyingStars(2027));
+  assert.deepEqual(b27, { 北: ['五黃'], 西: ['二黑'], 西南: ['太歲'], 東北: ['歲破'] });
+  const list = (sit, bad, year) => houseAdvice(houseChart({ sit, period: 8 }), { now: 9, bad, monthAt: {}, year });
+  const door = (sit, bad, year) => list(sit, bad, year).find((x) => x.key === 'year-door');
+  // 丑山未向：大門朝西南，2027 年太歲在那裡。金屬是化五黃、二黑的，只有太歲時不叫人擺
+  const t = door('丑', b27, 2027);
+  assert.deepEqual([t.dir, t.tone, t.title, t.text], ['西南', 'bad', '2027 年向首（西南）有太歲', '大門這一邊今年別動工、別換門；出入保持安靜整齊。']);
+  assert.equal(door('未', b27, 2027).title, '2027 年向首（東北）有歲破');
+  // 卯山酉向：大門朝西，二黑是土星，照樣擺金屬
+  const e = door('卯', b27, 2027);
+  assert.equal(e.title, '2027 年向首（西）有二黑');
+  assert.match(e.text, /門口放一個金屬擺件/);
+  // 2026 年（丙午）：南同時有五黃和太歲，子山午向兩個都講
+  assert.equal(door('子', badDirs(flyingStars(2026)), 2026).title, '2026 年向首（南）有五黃、太歲');
+  // 宅盤的五黃二黑（子山午向八運：東、西北）碰上年煞。2023 年（癸卯）：四綠入中，二黑飛到東、太歲也在東
+  const by23 = Object.fromEntries(list('子', badDirs(flyingStars(2023)), 2023).map((x) => [x.key, x]));
+  assert.match(by23['bad-東'].text, /2023 年的二黑又飛到這裡，太歲也在這一邊，和宅盤疊在一起，這一年特別別動工、少久待。$/);
+  // 2035 年（乙卯）：太歲在東（沒有飛星），二黑在西北
+  const by35 = Object.fromEntries(list('子', badDirs(flyingStars(2035)), 2035).map((x) => [x.key, x]));
+  assert.match(by35['bad-東'].text, /2035 年的太歲在這一邊，和宅盤疊在一起，這一年特別別動工、少久待。$/);
+  assert.match(by35['bad-西北'].text, /2035 年的二黑又飛到這裡，和宅盤疊在一起/);
 });
 
 test('建議：當運星在房子中央另外講；當運和下一運的星（五運的五黃、一運的二黑）不叫人避開', () => {
   const c = houseChart({ sit: '子', period: 8 }); // 山星 4、向星 3 入中
   const quiet = flown(9, true);
-  const at = (now) => Object.fromEntries(houseAdvice(c, { now, yearAt: quiet, monthAt: quiet, year: 2026 }).map((x) => [x.key, x]));
+  // 這裡只看宅盤本身：今年沒有年煞疊上來
+  const at = (now) => Object.fromEntries(houseAdvice(c, { now, bad: {}, monthAt: quiet, year: 2026 }).map((x) => [x.key, x]));
   assert.equal(at(3).wealth.dir, '中');
   assert.match(at(3).wealth.title, /在房子中央/);
   assert.match(at(3).wealth.text, /^在房子中央/);
@@ -243,13 +271,18 @@ test('宅盤的文字：不出現宿命、恐嚇、打包票的字眼（216 張�
   for (let d = 0; d < 360; d += 0.5) texts.add(facingNote(facingFromDegree(d)).text);
   for (const { c } of ALL) {
     for (let now = 1; now <= 9; now += 1) {
-      // 今年、這個月的五黃都排在向首，讓「疊上去」和「到大門」的句子都會出現
+      // 這個月的五黃排在向首；今年的年煞每個方位都放（飛星和太歲一起、只有歲破、只有二黑），「疊上去」「到大門」的各種句子都會出現
       const five = flown(((5 - PATH.indexOf(c.faceDir) - 1 + 18) % 9) + 1, true);
-      for (const x of houseAdvice(c, { now, yearAt: five, monthAt: five, year: 2026 })) texts.add(x.title).add(x.text);
+      for (const kinds of [['五黃', '太歲'], ['歲破'], ['二黑']]) {
+        const bad = Object.fromEntries(PATH.map((d) => [d, kinds]));
+        for (const x of houseAdvice(c, { now, bad, monthAt: five, year: 2026 })) texts.add(x.title).add(x.text);
+      }
     }
   }
   assert.ok(texts.size > 200, `只收到 ${texts.size} 段文字`);
-  assert.ok([...texts].some((t) => /又飛到這裡/.test(t)) && [...texts].some((t) => /這個月五黃到向首/.test(t)), '疊上去的句子要掃到');
+  for (const re of [/又飛到這裡，太歲也在這一邊/, /年的歲破在這一邊/, /二黑又飛到這裡，和宅盤/, /這個月五黃到向首/, /向首（.+）有五黃、太歲/, /向首（.+）有歲破/]) {
+    assert.ok([...texts].some((t) => re.test(t)), `疊上去的句子要掃到：${re}`);
+  }
   for (const t of texts) {
     for (const w of WORDS) assert.ok(!t.includes(w), `「${w}」出現在：${t}`);
     assert.doesNotMatch(t, RE);

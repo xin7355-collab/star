@@ -120,6 +120,11 @@ test('錯誤處理：非中文、太短、罕用字要手動輸入筆畫', () =>
   const fixed = analyzeName('王𠀋', data, { overrides: { '𠀋': 3 } });
   assert.equal(fixed.ok, true);
   assert.equal(fixed.given[0].source, '手動輸入');
+  // G3：要手動填時提示部首還原規則（一般字典是現代筆畫，照抄會和康熙筆畫混用）；填了的字標成手動筆畫
+  assert.match(rare.hint, /現代筆畫/);
+  for (const rule of ['氵、扌、忄各算 4', '艹算 6', '阝在左算 8、在右算 7', '王字旁算 5']) assert.ok(rare.hint.includes(rule), rule);
+  assert.deepEqual(fixed.manual, ['𠀋']);
+  assert.deepEqual(analyzeName('王小明', data).manual, []);
 });
 
 test('與八字搭配：用喜用神判斷名字有沒有補到', () => {

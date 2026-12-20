@@ -205,6 +205,8 @@ export function mountMe(root, ctx) {
         ),
       ),
       h('ul', { class: 'plain' }, placements.map((t) => h('li', { text: t })), lunarLine),
+      // 上升差幾分鐘就換星座（宮位全部差一格）和八字的交界提醒一樣放在外面，不收進「說明」
+      natal.risingEdge ? h('p', { class: 'warn', text: natal.risingEdge.text }) : null,
       notes.length ? h('details', { class: 'more' }, h('summary', { text: `說明（${notes.length}）` }), notes.map((t) => h('p', { class: 'hint', text: t }))) : null,
       natal.mode === 'timed' ? renderChart(natal) : renderRanges(natal),
       natal.mode === 'timed' ? renderBalance(natal) : null,

@@ -44,7 +44,7 @@ export async function loadProfile(ctx, p, input, opts, { mayaTime = null, withNa
   });
   // 多胞胎借宮後的紫微盤（綜合解讀內部也用這張）
   const ziwei = zw && zw.ok ? (reading.twins && reading.twins.shift ? R.rotateZiwei(zw, reading.twins.shift) : zw) : null;
-  // 綜合解讀用到月柱、時柱和紫微命宮：出生時間靠近交界時先講一句，細節在八字、紫微命盤上方
+  // 綜合解讀用到月柱、時柱、紫微命宮和上升星座：出生時間靠近交界時先講一句，細節在八字、紫微命盤上方和「我的」星盤
   const edgeParts = [];
   if (bazi && bazi.edges.month && !bazi.edges.month.byDay) edgeParts.push(bazi.edges.month.pillars.年柱 ? '年柱、月柱' : '月柱');
   // jst：台灣日本時代出生，減 1 小時排（有些老師這樣排）日柱或時柱不同
@@ -52,7 +52,10 @@ export async function loadProfile(ctx, p, input, opts, { mayaTime = null, withNa
   if (pillarEdge('日柱')) edgeParts.push('日柱');
   if (pillarEdge('時柱') || (bazi && bazi.edges.solar)) edgeParts.push('時柱');
   if (zw && zw.ok && zw.uncertain.length) edgeParts.push('紫微命宮');
-  const edgeNote = edgeParts.length ? `出生時間靠近交界：${edgeParts.join('、')}可能不同，下面的解讀也會跟著變；細節看八字、紫微命盤上方的提醒。` : null;
+  const risingEdge = natal && natal.risingEdge;
+  if (risingEdge) edgeParts.push('上升星座');
+  const where = [edgeParts.length > (risingEdge ? 1 : 0) && '八字、紫微命盤上方', risingEdge && '「我的」星盤'].filter(Boolean).join('和');
+  const edgeNote = edgeParts.length ? `出生時間靠近交界：${edgeParts.join('、')}可能不同，下面的解讀也會跟著變；細節看${where}的提醒。` : null;
   const missing = [];
   if (!input.time) missing.push('出生時間（上升星座、紫微、稱骨）');
   if (!p.gender) missing.push('性別（紫微、大運、個人吉方）');

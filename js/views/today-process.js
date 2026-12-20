@@ -114,7 +114,7 @@ function luckCard(data, ctx, W, TITLE) {
     ballsBox,
     meta,
     h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: '再換一組', onclick: () => drawBalls(true) }), h('button', { type: 'button', class: 'btn ghost', text: '選號說明', onclick: () => ctx.go('oracle', { panel: 'lotto' }) })),
-    h('p', { class: 'hint', text: '任何一組號碼中獎機率都一樣，幸運號碼只是好玩，不會提高中獎機率。未滿 18 歲不得購買彩券，請量力而為。' }),
+    h('p', { class: 'hint', text: '任何一組號碼、哪一天買，中獎的機率都一樣；幸運號碼只是好玩，不會提高中獎機率。未滿 18 歲不得購買彩券，請量力而為。' }),
   );
 }
 

@@ -714,6 +714,7 @@ test('十神被干支喜忌翻過方向時，句子跟著方向講：壓力後�
   // 適合拿學位或證照。」；阿嬤 2023 年「癸卯是你的「劫財」年，干支對你是助力：開銷變多，容易被借錢……」；
   // 流日「戊寅是你的「七殺」日，干支對你是助力：壓力、挑戰與突破。」冒號前後方向相反
   const MOM = person({ birth: at(1962, 11, 20), time: { h: 9, mi: 0 }, gender: '女' }); // 媽媽
+  const HAN = person({ birth: at(2009, 9, 9), time: { h: 8, mi: 0 }, gender: '女' }); // 小涵，2027 年滿 18
   const SHI = /^(比肩|劫財|食神|傷官|正財|偏財|正官|七殺|正印|偏印)[日月年]$/;
   const shi = (p, type, d) => {
     const r = analyzePeriod({ type, date: d, birth: p.birth, gender: p.gender, hasTime: true, timeGuess: false, bazi: p.bazi, ziwei: null, natal: null, tz: TZ });
@@ -729,12 +730,14 @@ test('十神被干支喜忌翻過方向時，句子跟著方向講：壓力後�
     [ME, 'year', at(2021, 6, 1), 'study', 'bad', '辛丑是你的「正印」年，干支對你是壓力：進修、考試要多花力氣，能靠長輩、主管提拔的少一點；自己按部就班準備。'],
     [ME, 'year', at(2029, 6, 1), 'career', 'bad', '己酉是你的「正官」年，干支對你是壓力：責任和要求變多，升遷、名分不一定跟著來；規矩照走，別為了面子勉強自己。'],
     [TEEN, 'year', at(2030, 6, 1), 'money', 'bad', '庚戌是你的「正財」年，干支對你是壓力：收入要多花力氣才穩得住，開銷也跟著變多；先存再花，大筆支出先做好規劃。'],
-    [TEEN, 'year', at(2036, 6, 1), 'money', 'good', '丙辰是你的「劫財」年，干支對你是助力：朋友、同事幫得上忙，合作比單打獨鬥有利；錢的往來還是講清楚。'],
+    // 大人的劫財翻成助力：V2 A3 前用小安 2036 丙辰（次要喜用是火）；次要喜用改成木以後丙辰不再是助力，改看 2046 丙寅
+    [TEEN, 'year', at(2046, 6, 1), 'money', 'good', '丙寅是你的「劫財」年，干支對你是助力：朋友、同事幫得上忙，合作比單打獨鬥有利；錢的往來還是講清楚。'],
     // 孩子
     [KID, 'year', at(2027, 6, 1), 'study', 'bad', '丁未是你的「正印」年，干支對你是壓力：讀書要多花力氣，不能只靠老師、長輩幫；每天複習一點，自己動手做。'],
     [KID, 'year', at(2025, 6, 1), 'career', 'bad', '乙巳是你的「正官」年，干支對你是壓力：規矩和要求變多，考試、比賽要多花力氣；按部就班，別為了面子勉強自己。'],
     [KID, 'year', at(2022, 6, 1), 'money', 'good', '壬寅是你的「偏財」年，干支對你是助力：人緣好、活動多，零用錢比較有餘裕；想買的東西還是先想好再花。'],
-    [TEEN, 'year', at(2026, 6, 1), 'money', 'good', '丙午是你的「劫財」年，干支對你是助力：同學、朋友之間互相幫忙，借東西、零用錢的往來都順；借出去的還是先講清楚。'],
+    // V2 A3 前用小安 2026；小安的次要喜用從火改成木以後丙午不再是助力，改看身弱、喜木火的小涵（今年 17 歲）
+    [HAN, 'year', at(2026, 6, 1), 'money', 'good', '丙午是你的「劫財」年，干支對你是助力：同學、朋友之間互相幫忙，借東西、零用錢的往來都順；借出去的還是先講清楚。'],
     // 長輩
     [GRANNY, 'year', at(2027, 6, 1), 'money', 'bad', '丁未是你的「正財」年，干支對你是壓力：錢守得辛苦一點，開銷和人情往來變多；照計畫花用，大筆支出先和家人商量。'],
     [GRANNY, 'year', at(2023, 6, 1), 'money', 'good', '癸卯是你的「劫財」年，干支對你是助力：親友之間互相幫忙，人情往來順；大筆的錢還是先和家人商量。'],
@@ -757,12 +760,12 @@ test('十神被干支喜忌翻過方向時，句子跟著方向講：壓力後�
     const e = one(p, type, d);
     assert.deepEqual([e.topic, e.dir, e.detail], [topic, dir, text], `${p.birth.y} 年生、${JSON.stringify(d)}`);
   }
-  // 掃五個虛構的人從出生隔年到 2045 年：壓力後面不接十神本來的好話、助力後面不接本來的壞話，短句不出現「助力：壓力」
+  // 掃六個虛構的人從出生隔年到 2045 年：壓力後面不接十神本來的好話、助力後面不接本來的壞話，短句不出現「助力：壓力」
   const job = (ss, life) => { const x = yearOf(ss, life); return { young: x.study, old: x.life }[life] || x.work; };
   const GOOD_TALK = [yearOf('正財', 'work').money, yearOf('正財', 'old').money, ...['work', 'young', 'old'].flatMap((l) => [job('正官', l), job('正印', l)]), job('偏印', 'old')];
   const BAD_TALK = [...['work', 'young', 'old'].map((l) => yearOf('劫財', l).money), job('七殺', 'old'), yearOf('偏財', 'young').money];
   const flipped = new Set();
-  for (const p of [ME, MOM, KID, TEEN, GRANNY]) {
+  for (const p of [ME, MOM, KID, TEEN, HAN, GRANNY]) {
     for (let y = p.birth.y + 1; y <= 2045; y += 1) {
       for (const e of shi(p, 'year', at(y, 6, 1))) {
         const m = e.detail.match(/干支對你是(壓力|助力)：(.*)$/);

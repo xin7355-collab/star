@@ -1026,7 +1026,7 @@ const GAP_STEPS = {
  *   life：被看的人今年的年紀段（age.js 的 lifeAt）。young、old 的「怎麼補」、化解、這十年怎麼走、叮嚀
  *   換成孩子、長輩做得到的事（ROLE_NEED_LIFE、REMEDY_LIFE、YUN_DO_LIFE、kidClosing），判斷（喜用、強弱、格局、運的好壞）不變
  */
-export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, dm = null, image = '', dom = null, geju = null, nextYun = null, year = null, birthYear = null, yunList = null, life = 'work' }) {
+export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, dm = null, image = '', dom = null, geju = null, nextYun = null, year = null, birthYear = null, yunList = null, life = 'work', tiao = null }) {
   const W = who(name);
   const p = ys.primary;
   const b = WX_BOOST[p];
@@ -1079,6 +1079,9 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
   }
   // 4. 格局：主軸和成敗（因為看的是出生月份那個字）
   const status = geju ? geju.status : gejuStatus;
+  // 可能是外格（化氣、從格、專旺）：格局卡寫「外格不照一般的成敗看」，老師卡也不下成敗、只講主軸，
+  // 斷語兩派並列。以前格局卡說僅供參考，老師卡卻說「命底子不錯」「先天條件好」（V2 A6；約 2% 的盤）
+  const special = ys.special || null;
   let gapPoint = null;
   if (status) {
     const core = geju && geju.info ? geju.info.core : '';
@@ -1087,7 +1090,10 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
     const kid = life === 'young' ? say : '';
     const elder = life === 'old' ? say : '';
     const look = `以月令（出生月份那個字）的十神定格${geju ? `，格局是${geju.name}` : ''}`;
-    if (status === '成格') {
+    const plainSo = kid ? `從小把這一面養起來，長大順著「${core}」的方向走。` : elder ? `晚年照這個長處過日子：${elder}。` : `順著「${core}」的方向發展。`;
+    if (special) {
+      if (core) points.push({ tone: 'info', claim: kid ? `天生${kid}` : `一生的主軸：${core}`, because: `${look}；這張盤合「${special.name}」（外格）的條件，外格不照一般的成敗看。`, so: plainSo });
+    } else if (status === '成格') {
       const so = kid ? `從小把這一面養起來，長大往「${core}」的方向走，最順手。` : elder ? `晚年照這個長處過日子：${elder}。` : core ? `往「${core}」的方向發展，最順手。` : '順著先天的優勢走。';
       points.push({ tone: 'good', claim: kid ? `天生${kid}，先天條件好` : core ? `主軸是${core}，先天條件好` : '格局成格，先天條件好', because: `${look}，命盤裡沒有破壞它的字（成格）。`, so });
     } else if (status === '破格' || status === '成中帶忌') {
@@ -1097,8 +1103,7 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
     } else if (core) {
       // 敗中有救是「有破壞的字、也有化解的字」：以前和平常一起寫成「沒有特別幫它或破壞它的字」，講反了
       const why = status === '敗中有救' ? `${look}；命盤裡有破壞它的字，也有把它化解的字（敗中有救），結果還是成局。` : `${look}；命盤裡沒有特別幫它或破壞它的字（${status}）。`;
-      const so = kid ? `從小把這一面養起來，長大順著「${core}」的方向走。` : elder ? `晚年照這個長處過日子：${elder}。` : `順著「${core}」的方向發展。`;
-      points.push({ tone: 'info', claim: kid ? `天生${kid}` : `一生的主軸：${core}`, because: why, so });
+      points.push({ tone: 'info', claim: kid ? `天生${kid}` : `一生的主軸：${core}`, because: why, so: plainSo });
     }
   }
   // 5. 現在的大運，五年內換運就一起講（講了哪一年轉運記在 turnYear，叮嚀用得到）
@@ -1106,7 +1111,8 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
   let turnYear = null;
   if (dayun && dayun.tone) {
     const w = gzWord(dayun.tone);
-    const change = nextYun && year && nextYun.startYear > year && nextYun.startYear - year <= 5 && gzWord(nextYun.tone) !== w;
+    // 下一步在今年交運也要講（V2 A4）：目前大運照交運日算以後，交運那一年的交運日之前還是上一步，下一步的起運年就是今年
+    const change = nextYun && year && nextYun.startYear >= year && nextYun.startYear - year <= 5 && gzWord(nextYun.tone) !== w;
     if (change) turnYear = nextYun.startYear;
     const nw = change ? gzWord(nextYun.tone) : null;
     const ny = change ? yearIn(nextYun.startYear, birthYear) : '';
@@ -1121,11 +1127,22 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
   }
   // 細節：取用的理由（重點已經講了強弱和喜用，這裡放「為什麼取這個五行」的原句和派別差異）
   const why = (ys.reasons || []).slice(2).map((text) => ({ tone: 'info', text }));
-  // 斷語：先總評（格局成不成）→ 比喻 → 最需要什麼（口吻範本：先給整體評價，再講重點）
+  // 調候（tiaohou.js）先用的五行是扶抑法要少碰的：兩派並列寫進細節，不合併成一個答案。以前只寫在收起來的調候區塊，
+  // 老師卡說「最需要「金」」、調候卻先用火，看的人以為只有一種答案（V2 A5；約兩成的盤兩者相反）
+  const t0 = tiao && tiao.agree === 'differ' ? tiao.found[0] : null;
+  if (t0) why.push({ tone: 'info', text: `從出生季節的冷暖看（調候，《窮通寶鑑》）：${tiao.born}先用${t0.gan}${t0.wx}，而${t0.wx}在扶抑法裡是要少碰的五行。兩派取法不同，並列參考；開運佈置、幸運色照扶抑法。` });
+  // 斷語：先總評（格局成不成）→ 比喻 → 最需要什麼（口吻範本：先給整體評價，再講重點）。
+  // 「最需要」標明是扶抑法：用神有扶抑、調候等取法，不能講成唯一答案（V2 A5）。徽章「喜火」和斷語在同一行，只標一次
   const open = OPENING[status];
-  const verdict = dm
-    ? `${open ? `${W}的命${open}：` : `${W}是`}${dm.gan}${dm.wx}${image || ''}${STRENGTH_WORD[ys.strength] || ''}，最需要「${p}」——${N.what}。`
-    : `${W}的八字最需要「${p}」${sec}：缺的補得到，往順的方向走，事半功倍。`;
+  const dmText = dm ? `${dm.gan}${dm.wx}${image || ''}${STRENGTH_WORD[ys.strength] || ''}` : '';
+  // 外格那一派取的主要五行和扶抑法相同時（約百分之一的外格盤）不說「看法不同」「反而」
+  const sameWx = special && special.alt.primary === p;
+  const other = special ? `照外格看，${sameWx ? '一樣' : '反而'}要「${special.alt.primary}」` : '';
+  const verdict = special
+    ? `${W}的命格局特殊${sameWx ? '' : '，兩派看法不同'}：${dm ? `${dmText}，照扶抑法最需要「${p}」——${N.what}` : `照扶抑法最需要「${p}」${sec}`}；${other}。`
+    : dm
+      ? `${open ? `${W}的命${open}：` : `${W}是`}${dmText}，最需要「${p}」（扶抑法）——${N.what}。`
+      : `${W}的八字最需要「${p}」（扶抑法）${sec}：缺的補得到，往順的方向走，事半功倍。`;
   // 老師叮嚀：大運接成一段一段（沒給整串大運時不講，不硬湊）。
   // 大運那一點（「2028 年（38 歲）轉為逆風運」）、格局缺口那一點（「先把一兩個強項做深」）進了三行結論時，
   // 叮嚀和它們一起看得到：不再報那一年（said）、不再叫人把強項做深（deep）。只在完整解讀裡時照舊講——

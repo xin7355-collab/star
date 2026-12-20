@@ -156,13 +156,15 @@ const nextStar = (n) => (n % 9) + 1;
 export const avoidStars = (now) => [5, 2].filter((x) => x !== now && x !== nextStar(now));
 
 /**
- * 這間房子要注意的地方：格局、當運的財星與人丁星在哪裡、未來的財星、宅盤和今年／這個月的五黃二黑。
+ * 這間房子要注意的地方：格局、當運的財星與人丁星在哪裡、未來的財星、宅盤的五黃二黑，疊上今年的年煞和這個月的五黃。
  * @param c houseChart 的結果
- * @param {{now:number, yearAt:object, monthAt:object, year:number, before?:{m:number,d:number}|null}} o now 是現在的運；yearAt／monthAt 是今年、這個月飛星的 {方位: 星}；
- *   before 是隔年 1 月到立春前（bazi.js 的 beforeLiChun）：那時的年飛星還是上一年的，「今年」「這一年」改講「立春前」
+ * @param {{now:number, bad:Record<string,string[]>, monthAt:object, year:number, before?:{m:number,d:number}|null}} o now 是現在的運；
+ *   bad 是今年的年煞（fengshui.js 的 badDirs：五黃、二黑、太歲、歲破），和同一頁的佈置重點、飛星卡同一份；
+ *   以前只疊今年的五黃，飛星卡寫南方有五黃、太歲，宅盤只講五黃，沒提太歲、歲破和今年的二黑到大門（V2 F4）。
+ *   monthAt 是這個月飛星的 {方位: 星}；before 是隔年 1 月到立春前（bazi.js 的 beforeLiChun）：那時的年飛星還是上一年的，「今年」「這一年」改講「立春前」
  * @returns {{key:string, dir?:string, tone:'good'|'bad'|'info', title:string, text:string}[]}
  */
-export function houseAdvice(c, { now, yearAt, monthAt, year, before = null }) {
+export function houseAdvice(c, { now, bad, monthAt, year, before = null }) {
   const out = [];
   const f = c.formation;
   const stale = c.period !== now
@@ -188,13 +190,20 @@ export function houseAdvice(c, { now, yearAt, monthAt, year, before = null }) {
       flagged.get(d).push(`${STAR_NAME[n]}${ROLE[role]}`);
     }
   }
+  // 飛星（五黃、二黑）是飛到那裡的；太歲、歲破是那一年地支的方位，沒有「飛」，分開講
+  const isStar = (w) => w === '五黃' || w === '二黑';
   for (const [d, what] of flagged) {
-    const y5 = yearAt[d] === 5 || yearAt[d] === 2;
-    const extra = y5 ? `${year} 年的${STAR_NAME[yearAt[d]]}又飛到這裡，和宅盤疊在一起，${before ? `立春（${before.m}/${before.d}）前` : '這一年'}特別別動工、少久待。` : '';
+    const yb = bad[d] || [];
+    const fly = yb.filter(isStar);
+    const sit = yb.filter((w) => !isStar(w));
+    const parts = [fly.length ? `${fly.join('、')}又飛到這裡` : '', sit.length ? `${sit.join('、')}${fly.length ? '也' : ''}在這一邊` : ''].filter(Boolean);
+    const extra = parts.length ? `${year} 年的${parts.join('，')}，和宅盤疊在一起，${before ? `立春（${before.m}/${before.d}）前` : '這一年'}特別別動工、少久待。` : '';
     out.push({ key: `bad-${d}`, dir: d, tone: 'bad', title: `${place(d)}：${what.join('、')}`, text: `宜靜：別放常用的東西、別動工裝修；可以擺金屬（銅葫蘆、六帝錢）化解，別放紅色和燈。${extra}` });
   }
-  // 今年、這個月的五黃到大門這一邊（向首）：最常進出的地方，提醒一次
-  if (yearAt[c.faceDir] === 5) out.push({ key: 'year-door', dir: c.faceDir, tone: 'bad', title: `${year} 年五黃到向首（${c.faceDir}）`, text: `大門這一邊${before ? `立春（${before.m}/${before.d}）前` : '今年'}別動工、別換門；門口放一個金屬擺件，出入保持安靜整齊。` });
+  // 今年的年煞到大門這一邊（向首）：最常進出的地方，提醒一次。太歲、歲破的地方不動土（《欽定協紀辨方書》卷三，出處見 fengshui.js badDirs），
+  // 金屬擺件是化五黃、二黑（土）的，只碰上太歲、歲破時不叫人擺（和飛星卡「保持明亮乾淨就好，不另外擺東西」一致）
+  const door = bad[c.faceDir] || [];
+  if (door.length) out.push({ key: 'year-door', dir: c.faceDir, tone: 'bad', title: `${year} 年向首（${c.faceDir}）有${door.join('、')}`, text: `大門這一邊${before ? `立春（${before.m}/${before.d}）前` : '今年'}別動工、別換門；${door.some(isStar) ? '門口放一個金屬擺件，' : ''}出入保持安靜整齊。` });
   if (monthAt[c.faceDir] === 5) out.push({ key: 'month-door', dir: c.faceDir, tone: 'bad', title: `這個月五黃到向首（${c.faceDir}）`, text: '這個月大門這一邊別動工，門口保持整齊安靜。' });
   return out;
 }

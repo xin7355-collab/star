@@ -280,8 +280,10 @@ export function ziweiWealthStore(ziwei) {
  * 那一年開運擺設不放的方位：飛星的五黃、二黑，地支的太歲、歲破。
  * 歲破照《欽定協紀辨方書》卷三歲破條：引《廣聖曆》「歲破者，太歲所衝之辰也，其地不可興造、移徙」，按語「歲破為最凶之神」，和太歲一起算；
  * 以前只算五黃、二黑、太歲，有利方位落在歲破時不提醒，同一張表上面叫人避開、下面又叫人擺。
+ * 宅盤建議（xuankong.js houseAdvice）也用這一份：以前宅盤只疊五黃，同一頁飛星卡寫南方有五黃、太歲，宅盤只寫五黃（V2 F4）。
+ * @returns {Record<string, string[]>} {方位: ['五黃'|'二黑'|'太歲'|'歲破', …]}，五黃、二黑入中時方位是「中」
  */
-function badDirs(fs) {
+export function badDirs(fs) {
   const bad = {};
   const add = (dir, what) => (bad[dir] ||= []).push(what);
   add(fs.stars.find((s) => s.star === 5).dir, '五黃');
@@ -295,10 +297,13 @@ const badAt = (bad, dir) => bad[dir === '中央' ? '中' : dir];
 
 /**
  * 那一年開運擺設放哪裡。有利方位碰上五黃、二黑、太歲、歲破時，那個方位只做化解，依序挑：
- * 同一個喜用沒碰上的方位 → 次要喜用沒碰上的方位 → 財星（九紫、八白）沒碰上的方位 → 書桌。
+ * 同一個喜用沒碰上的方位 → 次要喜用沒碰上的方位 → 財星（九紫、八白）沒碰上的方位。
  * 以前碰上一個就整組改放次要方位：明明還有沒碰上的有利方位卻跳過，改放的方位自己也可能碰上
  * （2029 年喜火的人被叫去放「東、東南」，同一張表上「東」是五黃）。
- * @returns {{clash:{dir:string,what:string[]}[], by:null|'primary'|'secondary'|'wealth'|'desk', to:string|null, skipped:{dir:string,what:string[]}[]}}
+ * 財星一定有一顆沒碰上：主次喜用一定相生（bazi.js pickByStrength），主次方位會全碰上的只有金水兩種、每 18 年一次
+ * （2036、2054…），那幾年財星不在煞位。以前中和盤主次會互剋（喜火又喜水），才會連財星都碰上、改叫人放書桌（V2 A3 後拿掉；
+ * tests/fengshui-spot.test.js 掃 10 種喜用 × 36 年一整輪）。
+ * @returns {{clash:{dir:string,what:string[]}[], by:null|'primary'|'secondary'|'wealth', to:string|null, skipped:{dir:string,what:string[]}[]}}
  */
 function spotOf(fs, items) {
   if (!items) return { clash: [], by: null, to: null, skipped: [] };
@@ -314,15 +319,14 @@ function spotOf(fs, items) {
   const skipped = sec.filter((d) => badAt(bad, d)).map(hit);
   if (skipped.length < sec.length) return { clash, by: 'secondary', to: free(sec).join('、'), skipped };
   const wealth = free([9, 8].map((n) => fs.stars.find((s) => s.star === n).dir));
-  if (wealth.length) return { clash, by: 'wealth', to: wealth.map(place).join('、'), skipped };
-  return { clash, by: 'desk', to: null, skipped };
+  return { clash, by: 'wealth', to: wealth.map(place).join('、'), skipped };
 }
 
 /**
  * 這段時間往哪個方位走走（困境解惑「開運」那一句）：和開運擺設同一套煞位（badDirs），有利的方位碰上五黃、二黑、太歲、歲破
  * 就不叫人往那邊走，依序改走：同一個五行沒碰上的方位 → 次要喜用沒碰上的方位；全都碰上就不給方位。
  * 以前解惑直接寫有利五行的方位：2026 年喜火的人被叫去「往南方走走」，同一年開運佈置寫南方是五黃、太歲（V2 第 1 輪 F2）。
- * 財星方位、書桌是擺東西用的，走路不用；土的「中央」是房子中央，不是能往那邊走的方向，不寫。
+ * 財星方位是擺東西用的，走路不用；土的「中央」是房子中央，不是能往那邊走的方向，不寫。
  * 1 月立春前：接下來幾週會跨過立春，立春起那一年的煞位也算（next 只放立春前沒有的）。
  * @returns {null|{to:string|null, el:string|null, before:boolean, clash:{dir:string, now:string[], next:string[]}[]}}
  */
@@ -350,16 +354,14 @@ const dirsOf = (clash) => clash.map((c) => c.dir).join('、');
 const whatsOf = (clash) => clash.flatMap((c) => c.what).join('、');
 // 兩個方位各有不同的煞時逐一寫（「東北」有二黑、「西南」有五黃），合在一起寫會看不出哪個在哪
 const hasOf = (clash) => clash.map((c) => `「${c.dir}」有${c.what.join('、')}`).join('、');
-// 放哪裡的短寫法（擺什麼卡、立春起那一行）；全都碰上時沒有方位可寫，放書桌
-const whereOf = (spot) => (spot.by === 'desk' ? '書桌或常坐的位置旁' : `「${spot.to}」`);
+// 放哪裡的短寫法（擺什麼卡、立春起那一行）
+const whereOf = (spot) => `「${spot.to}」`;
 // 放哪裡的完整寫法（佈置重點「注意」那一行）：寫出放的是哪一種方位，跳過的方位碰上什麼也寫出來，
 // 不然讀的人對不上（「金的方位是西、西北，怎麼只放西」）
 function whereLong(spot, ys) {
   if (spot.by === 'primary') return `同樣有利的「${spot.to}」`;
   if (spot.by === 'secondary') return `次要喜用「${ys.secondary}」的方位「${spot.to}」${spot.skipped.length ? `（${hasOf(spot.skipped)}）` : ''}`;
-  if (spot.by === 'wealth') return `財星的方位「${spot.to}」（次要喜用「${ys.secondary}」的方位${hasOf(spot.skipped)}）`;
-  // 九紫、八白不會是五黃、二黑：兩顆都碰上，就是一顆在太歲、一顆在歲破
-  return `書桌或常坐的位置旁（次要喜用「${ys.secondary}」的方位${hasOf(spot.skipped)}，九紫、八白也剛好在太歲、歲破）`;
+  return `財星的方位「${spot.to}」（次要喜用「${ys.secondary}」的方位${hasOf(spot.skipped)}）`;
 }
 
 /**

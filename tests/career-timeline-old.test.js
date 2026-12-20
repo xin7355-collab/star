@@ -3,6 +3,7 @@
 // 59 歲的二伯寫「近 5 年就有升官年：2030（63 歲）正官年」），60 歲以後的年份還寫「找夥伴、組團隊」「加薪、存錢與理財」；
 // 大運從 60 歲以後才開始的，也寫「可以提早準備：跑業務、開發客戶」。
 // 改成和人生時間軸同一套：每一年照那一年的年紀，60 歲以後照長輩講、不算升官年；60 歲前一個字都不變。離線可跑。
+// V2 A3（中和盤的次要喜用不取和主要互剋的）後，大舅、二伯的流年好壞變了，「以前標的升官年」那條改用堂叔、姑丈（身強的盤）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBazi } from '../js/core/bazi.js';
@@ -28,6 +29,8 @@ const yearAge = (y) => `${y.year}（${y.age}）`;
 
 const DAJIU = () => mk(1971, 5, 17, 20); // 大舅：55 歲，男
 const ERBO = () => mk(1967, 1, 1, 12); // 二伯：59 歲，男
+const TANGSHU = () => mk(1971, 5, 3, 13); // 堂叔：55 歲，男
+const GUZHANG = () => mk(1967, 1, 3, 12); // 姑丈：59 歲，男
 const CHENG = () => mk(1979, 12, 16, 21); // 阿成：47 歲，男
 const XIAOMING = () => mk(1990, 8, 15, 6); // 王小明：36 歲，男
 
@@ -86,10 +89,10 @@ test('升官年只算 60 歲前：近 5 年、要等到哪一年、退而求其�
   assert.deepEqual([e.all, e.fallback, e.workYears, e.soonYears], [[], null, 0, 0]);
 });
 
-test('大舅（55 歲）、二伯（59 歲）：以前 60 歲以後標的升官年都不算了，60 歲前沒有升官年也沒有衝的年份', () => {
+test('堂叔（55 歲）、姑丈（59 歲）：以前 60 歲以後標的升官年都不算了，60 歲前沒有升官年也沒有衝的年份', () => {
   for (const [I, gender, name, before, work] of [
-    [DAJIU(), '男', '大舅', ['2039（68）', '2048（77）'], 5],
-    [ERBO(), '男', '二伯', ['2030（63）', '2040（73）', '2041（74）'], 1],
+    [TANGSHU(), '男', '堂叔', ['2034（63）', '2035（64）', '2044（73）', '2054（83）', '2055（84）'], 5],
+    [GUZHANG(), '男', '姑丈', ['2042（75）', '2043（76）', '2052（85）', '2053（86）'], 1],
   ]) {
     const L = lifeOf(I, gender);
     const tl = careerTimeline(L.years);
@@ -151,8 +154,9 @@ test('120 位虛構的大人（18～59 歲）：60 歲前每一年和改之前�
     const o = promotionOutlook(tl);
     for (const y of [...o.all, o.first, o.waitUntil, o.fallback].filter(Boolean)) assert.ok(y.age < OLD_AGE, `${tag} ${y.year}（${y.age}）`);
   }
-  // 掃描真的有掃到問題：改之前 28 位在 60 歲以後標了 59 個升官年，12 位「要等到」的升官年在 60 歲以後
-  assert.deepEqual([people.length, cross, oldPromoPeople, oldPromoYears, waitOld], [120, 87, 28, 59, 12]);
+  // 掃描真的有掃到問題：改之前 26 位在 60 歲以後標了 56 個升官年，11 位「要等到」的升官年在 60 歲以後
+  // （V2 A3 前是 28 位、59 個、12 位：中和盤的次要喜用改了，有幾位的流年好壞跟著變）
+  assert.deepEqual([people.length, cross, oldPromoPeople, oldPromoYears, waitOld], [120, 87, 26, 56, 11]);
 });
 
 test('沒填出生時間：各時辰「是升官年」「第一個升官年」也只算 60 歲前（大舅不填時辰）', () => {

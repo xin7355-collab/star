@@ -270,7 +270,7 @@ export async function drawQimen(p, input, opts) {
     painted = true;
     cells = cells.filter((b) => b.dataset.p);
     fill(goodLine, goods.length
-      ? `這個時辰比較順的方向：${goods.map((r) => `${r.dir}（${r.gua}）`).join('、')}。點格子看為什麼。`
+      ? `這個時辰比較順的方向：${goods.map((r) => `${r.dir}（${r.gua}${r.kong ? '，空' : ''}）`).join('、')}。${goods.some((r) => r.kong) ? '標「空」的是旬空，好事容易落空、拖延，排在最後。' : ''}點格子看為什麼。`
       : '這個時辰八個方向都沒有特別順的：重要的事可以換一個時辰（下面有年命的時辰表）。');
     pick(picked);
     fill(lifeBody, ...lifeEl(c, timeText));

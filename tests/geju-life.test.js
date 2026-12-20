@@ -95,13 +95,13 @@ test('重現的兩個人：小寶（建祿格）、阿嬤（正官格）的格�
 
 test('八字老師卡格局那一點：小寶講天生的樣子和長大往哪走，阿嬤講晚年照這個長處過；你照原句', () => {
   const bao = card({ y: 2020, m: 5, d: 5 }, { h: 10, mi: 0 }, '男', 'young').m;
-  assert.equal(bao.verdict, '小寶的命要靠後天補：戊土像高山、能量足，最需要「水」——資源和看得到的成果。');
+  assert.equal(bao.verdict, '小寶的命要靠後天補：戊土像高山、能量足，最需要「水」（扶抑法）——資源和看得到的成果。');
   const bp = gejuPoint(bao);
   assert.equal(bp.claim, '天生有主見、自己的事自己來，但有缺口');
   assert.equal(bp.so, '先把一兩樣拿手的學紮實，缺的靠環境和家人的引導慢慢補。');
   assert.deepEqual(gapRemedy(bao).steps.slice(1), ['大運走到喜用的十年是發揮期，多學多試；走到忌神的十年把身體和讀書的底子顧好。', '專心培養一兩個強項，比樣樣都補有效。']);
   const ma = card({ y: 1945, m: 2, d: 2 }, { h: 7, mi: 0 }, '女', 'old').m;
-  assert.equal(ma.verdict, '小寶的命底子不錯：壬水像大江大海、能量偏弱，最需要「金」——貴人、學習和家人的照顧。');
+  assert.equal(ma.verdict, '小寶的命底子不錯：壬水像大江大海、能量偏弱，最需要「金」（扶抑法）——貴人、學習和家人的照顧。');
   const mp = gejuPoint(ma);
   assert.equal(mp.claim, '主軸是名分、規矩與責任，先天條件好');
   assert.equal(mp.so, '晚年照這個長處過日子：守信用、按部就班，家人晚輩信得過。');
@@ -111,7 +111,7 @@ test('八字老師卡格局那一點：小寶講天生的樣子和長大往哪�
   assert.equal(gejuPoint(mom).so, '把拿手的事顧好，缺的部分靠家人和環境補。');
   assert.deepEqual(gapRemedy(mom).steps.slice(1), ['大運走到喜用的十年多走動、做想做的事；走到忌神的十年放慢腳步、顧好身體。', '興趣專心一兩樣，比到處補洞有效。']);
   const me = card({ y: 1990, m: 8, d: 15 }, { h: 6, mi: 20 }, '男', 'work').m;
-  assert.equal(me.verdict, '小寶的命底子不錯：壬水像大江大海、能量足，最需要「火」——資源、金錢和實際成果。');
+  assert.equal(me.verdict, '小寶的命底子不錯：壬水像大江大海、能量足，最需要「火」（扶抑法）——資源、金錢和實際成果。');
   assert.equal(gejuPoint(me).claim, '主軸是專精、偏門學問與獨到見解，先天條件好');
   assert.equal(gejuPoint(me).so, '往「專精、偏門學問與獨到見解」的方向發展，最順手。');
   // 孩子成格、平常也照年紀講（15 歲的小安偏財格成格、3 歲的小豆偏印格平常）
@@ -149,7 +149,8 @@ test('孩子掃一批：格局那一點講天生的樣子、不講「發展」�
     if (gap) assert.doesNotMatch(gap.steps.join(''), /守成|提早準備|補洞/, label);
     if (ys.primary && w.verdict.includes('——資源、金錢和實際成果')) {
       money += 1;
-      assert.match(m.verdict, /——資源和看得到的成果。$/, label);
+      // 可能是外格的盤（V2 A6）斷語後面接「；照外格看，反而要「X」。」，孩子版白話一樣要在
+      assert.match(m.verdict, /——資源和看得到的成果(。|；照外格看，(反而|一樣)要「.」。)$/, label);
     }
   }
   assert.ok(kinds.size >= 9, `碰到的格局：${[...kinds].join('、')}`);
@@ -179,7 +180,7 @@ test('長輩掃一批：格局那一點講晚年照這個長處過、不講「�
     if (gap) assert.doesNotMatch(gap.steps.join(''), /發揮期|提早準備|守成/, label);
     if (w.verdict.includes('——貴人、學習和長輩的支持')) {
       elders += 1;
-      assert.match(m.verdict, /——貴人、學習和家人的照顧。$/, label);
+      assert.match(m.verdict, /——貴人、學習和家人的照顧(。|；照外格看，(反而|一樣)要「.」。)$/, label);
     }
   }
   assert.ok(kinds.size >= 9, `碰到的格局：${[...kinds].join('、')}`);

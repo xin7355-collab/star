@@ -123,7 +123,7 @@ function houseCard({ X, F, r, sheet, today }) {
       return;
     }
     const c = X.houseChart({ sit: house.sit, period: X.periodOfYear(house.year) });
-    const advice = X.houseAdvice(c, { now, yearAt: r.flying.at, monthAt: r.month.at, year: r.year, before: r.before });
+    const advice = X.houseAdvice(c, { now, bad: r.bad, monthAt: r.month.at, year: r.year, before: r.before });
     const f = house.deg == null ? null : X.facingFromDegree(house.deg);
     const note = f && f.sit === house.sit ? X.facingNote(f) : null;
     const mark = (dir) => (dir === c.sitDir ? '・坐' : dir === c.faceDir ? '・向' : '');
@@ -253,10 +253,13 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
       : r.spot.by === 'secondary'
         ? { id: 'ys', label: `次要喜用「${ys.secondary}」的方位`, name: `次要喜用${ys.secondary}方位`, legend: `次要喜用${ys.secondary}的方位`, mark: ys.secondary, dir: firstDir(r.spot.to), kind: 'good' }
         : null;
+  // 羅盤面板開在分頁外面的面板（#sheet），畫面層換名字（ui/you-watch.js）管不到：看別人時自己寫名字，
+  // 以前看小寶也寫「你的生氣方」（V2 F3；稱呼規則見 .claude/rules/who-voice.md）
+  const who = !p.self && p.name ? p.name : '你';
   const compassTargets = [
     wealthTarget(9, 'nine'),
     wealthTarget(8, 'eight'),
-    r.personal ? { id: 'sheng', label: '你的生氣方（個人財位）', name: '生氣方', legend: '你的生氣方', mark: '生', dir: r.personal.stars.find((x) => x.key === '生氣').dir, kind: 'good' } : null,
+    r.personal ? { id: 'sheng', label: `${who}的生氣方（個人財位）`, name: '生氣方', legend: `${who}的生氣方`, mark: '生', dir: r.personal.stars.find((x) => x.key === '生氣').dir, kind: 'good' } : null,
     ysTarget,
     { id: 'five', label: '要避開：五黃', name: '五黃煞（要避開）', legend: '五黃煞（避開）', mark: '煞', dir: starAt(5).dir, kind: 'bad' },
     { id: 'taisui', label: '要避開：太歲', name: '太歲（要避開）', legend: '太歲（避開）', mark: '太', dir: fs.taisui.dir, kind: 'bad' },

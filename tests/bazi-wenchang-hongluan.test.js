@@ -1,7 +1,8 @@
-// 八字補強：文昌的兩種查法（子平看日干、《三命通會》以出生年的天干為主）並列，
+// 八字補強：文昌的兩種查法（子平看日干；年干查法依《三命通會》錄文推定，待考證）並列，
 // 流年紅鸞、天喜進感情年份（只算到虛歲 50）。查證與出處：docs/DECISIONS.md（2026-12-07 八字補強）。生日都是虛構的。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { buildBazi, shensha, wenchangLookups, yearGanZhi } from '../js/core/bazi.js';
 import { hongLuan, SHENSHA_SOURCE } from '../js/core/shensha-rules.js';
 import { buildZiwei } from '../js/core/ziwei.js';
@@ -105,4 +106,13 @@ test('交叉分析的一年：文昌寫明以哪一種查；紅鸞算感情的�
   assert.equal(run(BIRTH, { y: 2035, m: 6, d: 1 })('love').find((e) => e.rule === '天喜').dir, 'info');
   // 1978 戊午年生：2029 己酉年虛歲 52，紅鸞不列
   assert.ok(!run({ y: 1978, m: 8, d: 15 }, { y: 2029, m: 6, d: 1 })('love').some((e) => e.rule === '紅鸞'));
+});
+
+test('W1：年干查法沒核實，說明、註解、使用說明不能說成出自《三命通會》（.claude/rules/wenchang.md 第 4 條）', () => {
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  // docs/specs/wenchang.md §7.4 列的沒核實寫法：年干查法只是依錄文推定（錄文 A 作「甲人」、B 作「甲乙」）
+  const banned = /以出生年的天干為主|古法以出生年為主|《三命通會》以年干查/;
+  for (const f of ['js/views/destiny.js', 'js/core/bazi.js', 'docs/GUIDE.md']) assert.doesNotMatch(read(f), banned, f);
+  // 八字神煞的說明要照 W1 的講法，寫出「待考證」
+  assert.match(read('js/views/destiny.js'), /年干查法依《三命通會》錄文推定（待考證）/);
 });

@@ -497,9 +497,12 @@ export function upcoming({ from, days = 45, bazi = null, birth = null, signIndex
     }
   }
   if (bazi && bazi.yun) {
-    const next = bazi.yun.list.find((d) => d.startYear > from.y && d.startYear <= from.y + 1);
+    // 一年內要交的大運，日期用 buildBazi 的交運日（V2 A4：以前固定寫隔年 1 月 1 日，交運日在今年後半年的也漏掉）；
+    // 沒有出生時間時起運差幾個月，標「約」
+    const until = isoDate(addDays(from, 366));
+    const next = bazi.yun.list.find((d) => isoDate(d.start) > isoDate(from) && isoDate(d.start) <= until);
     if (next) {
-      items.push({ date: { y: next.startYear, m: 1, d: 1 }, kind: 'dayun', level: 'info', title: `${next.startYear} 年（虛歲 ${next.startAge} 歲）起換大運：${next.ganzhi}`, text: `接下來十年的主題是「${next.shishen}」：${SHISHEN_TEXT[next.shishen]}`, basis: '八字：大運每十年換一次。' });
+      items.push({ date: next.start, kind: 'dayun', level: 'info', title: `${bazi.yun.approx ? '約 ' : ''}${next.start.y}/${dateText(next.start)}起換大運：${next.ganzhi}（虛歲 ${next.startAge} 歲）`, text: `接下來十年的主題是「${next.shishen}」：${SHISHEN_TEXT[next.shishen]}`, basis: '八字：大運每十年換一次，交運日是出生時刻加上起運的歲數。' });
     }
   }
   return items.sort((a, b) => isoDate(a.date).localeCompare(isoDate(b.date)));

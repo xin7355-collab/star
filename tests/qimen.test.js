@@ -328,9 +328,18 @@ test('一宮順不順：門 ±2（景門 +1、杜門 −1）加星、神各 ±1�
   assert.throws(() => palaceReading(c, 10), /中宮/);
   for (const { c: x } of charts) {
     const good = goodDirections(x);
-    assert.ok(good.every((r, i) => r.tone === 'good' && (i === 0 || good[i - 1].score >= r.score)));
+    // 沒空的在前、旬空的在後；同一群裡分數由高到低
+    assert.ok(good.every((r, i) => r.tone === 'good' && r.kong === x.palaces[r.p].kong && (i === 0 || good[i - 1].kong < r.kong || (good[i - 1].kong === r.kong && good[i - 1].score >= r.score))));
     assert.equal(good.length, RING.filter((p) => palaceReading(x, p).tone === 'good').length);
   }
+});
+
+test('比較順的方向：旬空的宮排到最後（分數沒算旬空，好事容易落空）；說明寫出沒算進去的項目（E1）', () => {
+  // 2026-12-01 05:10：西北（乾）分數 4 但旬空，東北（艮）2 沒空。以前照分數把旬空的西北排第一
+  const c = qimenChart({ y: 2026, m: 12, d: 1, h: 5, mi: 10 });
+  assert.deepEqual(goodDirections(c).map((r) => [r.dir, r.score, r.kong]), [['東北', 2, false], ['西北', 4, true]]);
+  assert.ok(palaceReading(c, 6).notes.some((n) => n.startsWith('這一宮旬空')));
+  assert.match(QIMEN_HELP.join(''), /格局（吉格、凶格）、十干克應、門迫、擊刑、入墓都沒有算進去/);
 });
 
 test('文字：九宮、九星、八門、八神、三奇六儀齊全，說明不空白', () => {

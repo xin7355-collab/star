@@ -4,22 +4,26 @@
 //   （做法參考 lilith-diviner astrology.py date_ranges() 的 97 點抽樣，MIT，以 JS 重寫並加上換座時刻搜尋）
 
 import { addDays, formatDate } from './date.js';
-import { localToUtc, localToUtcLenient, formatZoneTime, offsetMinutes, formatOffset } from './tz.js';
+import { localToUtc, localToUtcLenient, formatZoneTime, offsetMinutes, formatOffset, wallFields } from './tz.js';
 import { BODIES, positionsAt, anglesAt, findAspects, searchSunLongitude, findIngress, bodyLongitude } from './astro.js';
 import { SIGNS, signOfLongitude } from './zodiac.js';
 
 const SAMPLES = 96;
+// 上升交界提醒的範圍和八字換時辰一樣（bazi.js HOUR_EDGE_MIN）：出生證明的時間常是約略值，
+// 差 10 分鐘內上升就換星座時，整宮制下十顆星的宮位全部差一格，不講的話使用者無從得知（V2 G2，台北約 16% 的時刻）
+const RISING_EDGE_MIN = 10;
 
 /**
  * @param {{date:{y,m,d}, time?:{h,mi}|null, tz:string, place?:{lat:number, lon:number, name?:string}|null, fold?:0|1}} input
  */
 export function buildNatal(input) {
   const { date, time, tz, place, fold } = input;
-  if (time) return buildTimed(date, time, tz, place, fold);
+  // 推測的時辰（timeGuess）本身就差到一兩個小時，「早幾分鐘就換上升」的提醒沒有意義，不算
+  if (time) return buildTimed(date, time, tz, place, fold, !input.timeGuess);
   return buildDateOnly(date, tz);
 }
 
-function buildTimed(date, time, tz, place, fold) {
+function buildTimed(date, time, tz, place, fold, edge) {
   const conv = localToUtc({ ...date, h: time.h, mi: time.mi }, tz, fold);
   if (conv.status === 'nonexistent') {
     return {
@@ -51,6 +55,7 @@ function buildTimed(date, time, tz, place, fold) {
     aspects: findAspects(positions),
     angles: null,
     houses: null,
+    risingEdge: null,
     warnings: [],
   };
   result.cusp = sunCuspNote(positions.Sun.lon);
@@ -64,6 +69,7 @@ function buildTimed(date, time, tz, place, fold) {
       for (const body of Object.values(positions)) {
         body.house = Math.floor((((body.lon - first) % 360) + 360) % 360 / 30) + 1;
       }
+      result.risingEdge = edge ? risingEdge(utcMs, place, result.rising, tz, date, time) : null;
     } catch (err) {
       result.warnings.push(err.message);
     }
@@ -85,6 +91,31 @@ export function natalPoints(natal, keys) {
     const delta = ((((bodyLongitude(k, natal.dayEndUtc) - a) % 360) + 540) % 360) - 180;
     return [k, { lon: (((a + delta / 2) % 360) + 360) % 360, margin: Math.abs(delta) / 2 }];
   }));
+}
+
+/**
+ * 出生時間前後 10 分鐘內上升會換星座時，回傳另一邊的星座、要早或晚幾分鐘（出生時間只記到分，取第一個換過去的整分）、
+ * 那個時刻，和畫面上的提醒；不在交界是 null。
+ */
+function risingEdge(utcMs, place, rising, tz, date, time) {
+  const alts = [];
+  for (const dir of [-1, 1]) {
+    for (let k = 1; k <= RISING_EDGE_MIN; k += 1) {
+      const t = utcMs + dir * k * 60000;
+      const sign = signOfLongitude(anglesAt(t, place.lat, place.lon).ASC);
+      if (sign === rising) continue;
+      // 跨過午夜時標前一天／隔天，免得 23:58 被看成同一天晚上
+      const day = wallFields(t, tz).d === date.d ? '' : dir < 0 ? '前一天 ' : '隔天 ';
+      alts.push({ sign, minutes: k, earlier: dir < 0, at: `${day}${formatZoneTime(t, tz)}` });
+      break;
+    }
+  }
+  if (!alts.length) return null;
+  const hm = `${String(time.h).padStart(2, '0')}:${String(time.mi).padStart(2, '0')}`;
+  const said = alts.map((a, i) => `${i ? '；' : '只要'}${a.earlier ? '早' : '晚'} ${a.minutes} 分鐘（${a.at} ${a.earlier ? '以前' : '以後'}）${i ? '就是' : '，上升就是'}${SIGNS[a.sign].name}`).join('');
+  // 整宮制的宮位差幾格＝上升差幾個星座；接近極圈時上升走得快，一分鐘可能跳過兩三個星座
+  const gap = [...new Set(alts.map((a) => { const d = (a.sign - rising + 12) % 12; return Math.min(d, 12 - d); }))].sort().map((n) => '一兩三四五六'[n - 1]).join('或');
+  return { alts, text: `出生時間 ${hm} ${said}，不是現在的${SIGNS[rising].name}：十顆星的宮位全部差${gap}格。出生證明的時間如果是約略記的，兩種都參考。` };
 }
 
 function sunCuspNote(lon) {

@@ -85,15 +85,12 @@ export function reminderEvents({ bazi = null, natal = null, birth, today, gender
       const why = WARN_TAGS.filter((t) => y.tags.includes(t)).slice(0, 3).join('、') || y.tags[0] || '';
       add('years', lichunOf(y.year), { title: `${y.year} 年${y.level}${who}${why ? `：${why}` : ''}`, desc: `${levelText(y.level, lifeOf(y.year))}細節在「人生時間軸」的 ${y.year} 年。`, alarm: 'morning' });
     }
-    // 交大運：出生日加上起運的年月日是第一步，之後每 10 年一步（和萬年曆函式庫的起運年核對過）
-    if (bazi.yun && bazi.yun.start) {
-      const s = bazi.yun.start;
-      bazi.yun.list.forEach((d, i) => {
-        const t = new Date(Date.UTC(birth.y + s.years + i * 10, birth.m - 1 + s.months, birth.d + s.days));
-        const date = { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() };
-        if (date.y > today.y + 10) return;
-        add('years', date, { title: `交大運${who}：${d.ganzhi}（${d.shishen}）`, desc: `接下來十年的重心是「${yearOf(d.shishen, lifeOf(d.startYear)).core}」，生活重心會轉換。`, alarm: 'dayBefore' });
-      });
+    // 交大運：用 buildBazi 的交運日（和大運卡、流年、近期提醒同一個日期，V2 A4）
+    if (bazi.yun) {
+      for (const d of bazi.yun.list) {
+        if (d.start.y > today.y + 10) continue;
+        add('years', d.start, { title: `交大運${who}：${d.ganzhi}（${d.shishen}）`, desc: `接下來十年的重心是「${yearOf(d.shishen, lifeOf(d.startYear)).core}」，生活重心會轉換。`, alarm: 'dayBefore' });
+      }
     }
   }
   return out.sort((a, b) => isoDate(a.date).localeCompare(isoDate(b.date)) || a.kind.localeCompare(b.kind));

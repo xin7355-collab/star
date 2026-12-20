@@ -239,7 +239,7 @@ test('偏財：孩子不看（偏財卡不放），長輩換掉副業、本業�
   assert.equal(rich.score, 50);
   assert.doesNotMatch(rich.advice, /副業/);
   assert.equal(windfallFor(w('平穩', '偏財普通，把力氣放在本業與正財上比較划算。'), 'old').advice, '偏財普通，錢放在穩的地方就好。');
-  const keep = w('小有偏財', '有小確幸的機會，適合小額嘗試，見好就收。');
+  const keep = w('小有偏財', '有小確幸的機會，見好就收。');
   assert.equal(windfallFor(keep, 'old'), keep);
 });
 

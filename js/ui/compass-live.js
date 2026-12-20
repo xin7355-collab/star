@@ -137,7 +137,8 @@ export function openCompass({ sheet, personal, targets, pick = null }) {
   for (const t of targets) if (!keys.has(t.mark + t.kind)) keys.set(t.mark + t.kind, t);
   const legend = [...keys.values()].map((t) => h('span', { class: `cp-key ${t.kind}` }, h('b', { text: t.mark }), h('span', { text: t.legend || t.label })));
   if (target) dial.focusMark(target.id);
-  // 轉身體時要一直看得到「往哪轉」：提示放在羅盤上面，說明放最後
+  // 轉身體時要一直看得到「往哪轉」：提示放在羅盤上面，說明放最後。
+  // 說明是對拿手機的人講的操作，不帶主詞：看別人的盤時「你的座位」會變成在講拿手機的人（.claude/rules/who-voice.md）
   fill(sheet.body,
     targets.length ? h('div', { class: 'field' }, h('span', { class: 'field-label', text: '要找' }), select) : null,
     now,
@@ -147,7 +148,7 @@ export function openCompass({ sheet, personal, targets, pick = null }) {
     warn,
     dial,
     legend.length ? h('div', { class: 'cp-legend' }, legend) : null,
-    h('p', { class: 'hint', text: pick ? pick.hint : '站在家裡的中心點（或你的座位），手機平放、螢幕朝上。轉動身體，讓目標的記號轉到最上面的金色三角形下面。' }),
+    h('p', { class: 'hint', text: pick ? pick.hint : '站在家裡的中心點（或坐在座位上），手機平放、螢幕朝上。轉動身體，讓目標的記號轉到最上面的金色三角形下面。' }),
     h('p', { class: 'hint', text: '用的是磁北，和傳統羅盤一樣。方位感測器的資料只用來轉動畫面，不會存起來或送出去。' }));
   sheet.open(() => {
     stop();

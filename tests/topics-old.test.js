@@ -91,14 +91,16 @@ test('虛構的姑婆（1948/3/12 10:00 女，78 歲）：財運逐句照長輩�
   assert.deepEqual([m.points[0].claim, m.points[0].so], ['偏財型：固定收入以外的進帳比一般人多', O.so.pian]);
   assert.ok(m.points[0].because.startsWith(O.what), m.points[0].because);
   assert.ok(m.points[0].because.includes(`是「才華生財」的格局：${O.talentWhy}`), m.points[0].because);
-  assert.equal(m.points[1].claim, '財來接得住：錢的事姑婆處理得順手');
-  assert.equal(m.points[1].so, a.points[1].so);
+  // 財星不喜不忌、身不弱：走「精力足」，怎麼做換長輩講法。V2 A3（中和盤的次要喜用改取和主要喜用相生的）前姑婆的財星是喜用，
+  // 走「財來接得住」（換標題、怎麼做和大人一樣），那一支改由下面 1945/5/21 的阿嬤驗
+  assert.deepEqual([m.points[1].claim, m.points[1].so], ['精力足、撐得起財：機會來了接得住', O.carry.strong]);
+  assert.equal(a.points[1].so, '財運旺的年份大膽接機會，其他年份穩穩累積。');
   // 沒有財庫、財帛宮有空劫：兩句守財做法，前一句換長輩講，記帳那句不分年紀
   assert.equal(m.points[2].so, `${O.keep.noVault}${KEEP_TIPS.leak}`);
   assert.equal(m.points[3].claim, '最適合：兼差、專長變現、做生意');
   assert.equal(m.points[3].because, '最合姑婆的三種：兼差（偏財型：固定收入以外的機會多）；專長變現（才華生財：命裡才華和財都有）；做生意（偏財型又撐得起財：敢衝也接得住）。');
   assert.equal(a.points[3].claim, '最適合：副業、專業接案、創業');
-  assert.deepEqual([m.points[4].claim, m.points[4].so], ['財運旺：2030（82 歲）、2031（83 歲）', O.good]);
+  assert.deepEqual([m.points[4].claim, m.points[4].so], ['財運旺：2030（82 歲）最旺、2031（83 歲）', O.good]);
   assert.equal(a.points[4].so, '加薪、換工作、投資自己、置產排在這幾年。');
   assert.equal(m.points[5].so, a.points[5].so);
   assert.equal(m.closing, O.closing.later);
@@ -192,7 +194,7 @@ test('其他分支：正財、錢多事也多、有財庫、沒有文昌、老�
   }
 });
 
-test('其他分支：財庫已沖開、田宅宮平穩、水最弱（1949/5/17 08:00 女）；精力足、朋友分走、沒有不建議的財路（1945/5/21 08:00 女）', () => {
+test('其他分支：財庫已沖開、田宅宮平穩、水最弱（1949/5/17 08:00 女）；財來接得住、朋友分走、沒有不建議的財路（1945/5/21 08:00 女）', () => {
   const { money: O, home: H } = OLD_TOPIC;
   const C1 = ctxOf(inputOf(1949, 5, 17, 8), '女');
   const m1 = of('money', C1, '阿嬤');
@@ -206,8 +208,11 @@ test('其他分支：財庫已沖開、田宅宮平穩、水最弱（1949/5/17 0
   assert.equal(of('health', C1, '阿嬤').verdict.endsWith('：別憋尿、多喝水、別累過頭，腰部保暖。'), true);
   const C2 = ctxOf(inputOf(1945, 5, 21, 8), '女');
   const m2 = of('money', C2, '阿嬤');
-  sameJudgement(m2, adultOf('money', C2, '阿嬤'), 'money2');
-  assert.equal(m2.points[1].so, O.carry.strong);
+  const a2 = adultOf('money', C2, '阿嬤');
+  sameJudgement(m2, a2, 'money2');
+  // 財星是喜用：換標題，怎麼做和大人一樣。V2 A3 前這位阿嬤的財星不喜不忌、走「精力足」，那一支改由姑婆驗
+  const take = '機會來了就接，同時把守財的規則定好。';
+  assert.deepEqual([m2.points[1].claim, m2.points[1].so, a2.points[1].so], [O.carryGood('阿嬤'), take, take]);
   assert.ok(m2.points[2].so.includes(O.keep.bijie), m2.points[2].so);
   assert.equal(m2.points[3].so, O.grow);
   for (const [x, y] of [[m1, 1949], [h1, 1949], [m2, 1945], [of('home', C2, '阿嬤'), 1945]]) {

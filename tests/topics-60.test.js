@@ -106,8 +106,13 @@ test('虛構的大舅（1971/5/17 20:00 男，55 歲）12/18：好年份跨過 6
   const at = chartOf(inputOf(1971, 5, 17, 20), '男');
   const of = (id) => buildTopic(id, at(DEC), { name: '大舅' });
 
-  const money = of('money');
-  assert.ok(topOf(money).includes('財運旺：2030（59 歲）、2035（64 歲）最旺'));
+  // 財運：V2 A3（中和盤的次要喜用改取和主要喜用相生的）後大舅次要喜用換了，財運年份變成整串在 60 歲以後，照長輩講；
+  // 跨過 60 歲的財運改看虛構的三舅（1971/5/21 12:00 男，身強，不受中和規則影響）。A3 前大舅是「2030（59 歲）、2035（64 歲）最旺」
+  const late = of('money');
+  assert.ok(topOf(late).includes('財運旺：2032（61 歲）、2035（64 歲）最旺'));
+  assert.deepEqual([pointOf(late, GOOD).so, late.closing], [OLD_TOPIC.money.good, OLD_TOPIC.money.closing.later]);
+  const money = buildTopic('money', chartOf(inputOf(1971, 5, 21, 12), '男')(DEC), { name: '三舅' });
+  assert.ok(topOf(money).includes('財運旺：2030（59 歲）最旺、2031（60 歲）'));
   assert.equal(pointOf(money, GOOD).so, '60 歲前：加薪、換工作、投資自己、置產；60 歲起：資產安排、大筆的錢要動。');
   assert.equal(money.closing, '現在把本事練好、存款存好：財運到了才接得住，不用急。');
   const love = of('love');

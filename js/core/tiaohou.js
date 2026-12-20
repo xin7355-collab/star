@@ -212,7 +212,7 @@ const BRIEF = {
  * @param {object} bazi buildBazi 的結果（要有四柱與藏干）
  * @param {object|null} ys yongShen 的結果；有的話和扶抑法的喜用比一比
  * @returns {null|{gan:string, month:string, monthName:string, use:string[], quote:string, note:string,
- *   rule:string, found:Array<{gan:string, wx:string, how:'透'|'藏'|'無', at:string[], text:string}>,
+ *   born:string, rule:string, found:Array<{gan:string, wx:string, how:'透'|'藏'|'無', at:string[], text:string}>,
  *   alt:null|{gan:string, wx:string, how:string, at:string[], text:string}, noHour:boolean,
  *   agree:null|'same'|'near'|'differ'|'neutral', compareText:string, brief:string}}
  */
@@ -235,6 +235,8 @@ export function tiaohou(bazi, ys = null) {
     alt = { ...f, text: `沒有${name(use[0])}時，書上說${name(altGan)}可以暫代：${howText(f, noHour).slice(name(altGan).length + 1)}` };
   }
   const cmp = ys ? compare(use[0], ys) : null;
+  // 「十二月（丑月）生的壬水」：調候的規則句和八字老師卡的兩派並列（master-texts.js baziMaster）共用
+  const born = `${MONTH_NAME[i]}（${month}月）生的${name(gan)}`;
   return {
     gan,
     month,
@@ -242,7 +244,8 @@ export function tiaohou(bazi, ys = null) {
     use,
     quote,
     note,
-    rule: `${MONTH_NAME[i]}（${month}月）生的${name(gan)}：${useText(use)}`,
+    born,
+    rule: `${born}：${useText(use)}`,
     found,
     alt,
     noHour,
