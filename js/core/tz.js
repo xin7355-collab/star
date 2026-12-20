@@ -1,6 +1,6 @@
 // 時區換算：當地鐘錶時間 → UTC，處理夏令時「不存在」與「重複」的時刻。
 // 依賴瀏覽器內建的 IANA 時區資料（iPhone Safari / Chrome / Node 皆內建），
-// 因此台灣 1945–1979 年的日光節約時間、1937–1945 年的 UTC+9 都會自動套用。
+// 因此台灣 1946–1979 年的日光節約時間、1937-10-01～1945-09-20 的 UTC+9（日本中央標準時）都會自動套用。
 // 絕對不要把台灣寫死成 +8。
 // 設計參考 lilith-diviner scripts/astrology.py parse_datetime()（MIT），以 JS 重寫。
 
@@ -53,6 +53,31 @@ export function offsetMinutes(utcMs, tz) {
   const wallAsUtc = Date.UTC(f.y, f.m - 1, f.d, f.h, f.mi, f.s);
   const truncated = Math.floor(utcMs / 1000) * 1000;
   return Math.round((wallAsUtc - truncated) / 60000);
+}
+
+const MONTH_MS = 30.436875 * 86400000;
+
+/**
+ * 那個時刻在該時區的標準時間偏移（分鐘）：日光節約扣回去，其餘照當時的法定時間。
+ * 不用「那年 1/1、7/1 取小的」：年中改過基準的地方會錯（台灣 1945-09-21 起改回 +8，之後出生的多算 1 小時）。
+ * 前後 12 個月逐月看，比前後都高、連續不到 10 個月才算日光節約（理由見 docs/DECISIONS.md V2 第 1 輪 A1）。
+ */
+export function standardOffsetMinutes(utcMs, tz) {
+  const off = offsetMinutes(utcMs, tz);
+  const y = new Date(utcMs + off * 60000).getUTCFullYear();
+  // 多數人那年 1/1、7/1 都和出生時一樣，不用前後找（每次排盤都會叫到）
+  if (offsetMinutes(Date.UTC(y, 0, 1, 12), tz) === off && offsetMinutes(Date.UTC(y, 6, 1, 12), tz) === off) return off;
+  const lower = (dir) => {
+    for (let k = 1; k <= 12; k++) {
+      const o = offsetMinutes(utcMs + dir * k * MONTH_MS, tz);
+      if (o < off) return { o, k };
+    }
+    return null;
+  };
+  const before = lower(-1);
+  const after = lower(1);
+  if (!before || !after || before.k + after.k - 1 >= 10) return off;
+  return Math.max(before.o, after.o);
 }
 
 /**

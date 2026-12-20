@@ -3,14 +3,15 @@
 // 時間處理（命理排盤最容易錯的地方）：
 // ・年柱、月柱看「節氣」這個絕對時刻：把出生時刻換成 UTC+8（函式庫的節氣以東八區計算）再排，
 //   海外出生也不會錯月（參考 lilith-diviner / tianji 的作法）。
-// ・日柱、時柱看當地時間：出生在日光節約時間時，自動扣回標準時間（台灣 1945–1979 年夏季要減 1 小時）；
+// ・日柱、時柱看當地時間：出生在日光節約時間時，自動扣回標準時間（台灣 1946–1979 年部分夏季要減 1 小時）；
+//   台灣 1937-10-01～1945-09-20 的日本中央標準時（UTC+9）是當時的法定時間，照鐘面排、提醒減 1 小時的時辰；
 //   可選用真太陽時（經度時差＋均時差，均時差公式參考 tianji，MIT）。
 // ・23:00 起算隔天的子時（sect 1，同 lilith-diviner 的選擇）；可改成 0 點換日（sect 2）。
 // 五行統計只看字面；喜用神用 yongShen（扶抑法簡化版）。解說文字為本 App 撰寫，僅供參考。
 
 import { Solar, LunarUtil } from '../../vendor/lunar.js';
 import { tw } from './zh.js';
-import { localToUtc, offsetMinutes, formatOffset } from './tz.js';
+import { localToUtc, localToUtcLenient, offsetMinutes, standardOffsetMinutes, formatOffset } from './tz.js';
 import { folkZodiac, SHENGXIAO, ZHI } from './calendar.js';
 import { YANGREN, FEIREN, jieSha, zaiSha } from './shensha-rules.js';
 
@@ -159,8 +160,9 @@ export function equationOfTime(utcMs) {
 
 /**
  * 排盤用的時間。
- * @returns {{ok:true, instantUtc:number, clock:{y,m,d,h,mi}, notes:string[], warnings:string[]} | {ok:false, error:string, needFold?:boolean}}
+ * @returns {{ok:true, instantUtc:number, clock:{y,m,d,h,mi}, notes:string[], warnings:string[], jstAlt:{y,m,d,h,mi}|null} | {ok:false, error:string, needFold?:boolean}}
  * warnings：會讓時柱、命宮不同的情況（標準時間與真太陽時落在不同時辰），畫面要顯眼提醒
+ * jstAlt：台灣日本時代照鐘面排時，減 1 小時（換回 UTC+8）的時刻；八字、紫微各自比對結果，不同才提醒
  */
 export function baziClock({ date, time, tz, place, fold }, { solarTime = 'standard' } = {}) {
   const conv = localToUtc({ ...date, h: time.h, mi: time.mi }, tz, fold);
@@ -169,7 +171,7 @@ export function baziClock({ date, time, tz, place, fold }, { solarTime = 'standa
   const utc = conv.utcMs;
   const notes = [];
   const off = offsetMinutes(utc, tz);
-  const std = Math.min(offsetMinutes(Date.UTC(date.y, 0, 1, 12), tz), offsetMinutes(Date.UTC(date.y, 6, 1, 12), tz));
+  const std = standardOffsetMinutes(utc, tz);
   if (off > std) {
     notes.push(`出生時是日光節約時間（${formatOffset(off)}），已換回標準時間（${formatOffset(std)}）排盤，也就是減 ${(off - std) / 60} 小時。`);
   }
@@ -193,7 +195,9 @@ export function baziClock({ date, time, tz, place, fold }, { solarTime = 'standa
   } else if (solarTime === 'true') {
     notes.push('沒有出生地，無法換算真太陽時，改用標準時間。');
   }
-  return { ok: true, instantUtc: utc, clock: fieldsOf(clockMs), notes, warnings };
+  // 台灣日本時代的 UTC+9 照鐘面排；只比時辰不夠（00:30 減 1 小時仍是子時，日柱卻可能不同），交給八字、紫微各自重排比對
+  const jstAlt = tz === 'Asia/Taipei' && std === 540 && clockMs === stdMs ? fieldsOf(utc + 480 * 60000) : null;
+  return { ok: true, instantUtc: utc, clock: fieldsOf(clockMs), notes, warnings, jstAlt };
 }
 
 function pillar(label, gan, zhi, dayGan) {
@@ -253,8 +257,8 @@ export function buildBazi(input, { gender = null, sect = 1, solarTime = 'standar
   let dayFields;
 
   // 交界：hour＝離換時辰的時刻很近；month＝離換月的節氣很近（byDay：沒填時間、出生當天交節氣）；
-  // solar＝標準時間和真太陽時落在不同時辰
-  const edges = { hour: null, month: null, solar: false };
+  // solar＝標準時間和真太陽時落在不同時辰；jst＝台灣日本時代減 1 小時排，日柱或時柱不同
+  const edges = { hour: null, month: null, solar: false, jst: null };
   if (input.time) {
     const clk = baziClock(input, { solarTime });
     if (!clk.ok) return clk;
@@ -275,6 +279,19 @@ export function buildBazi(input, { gender = null, sect = 1, solarTime = 'standar
         uncertain.push(`${clockEdgeLead(dayFields, ce)}${diffText(diff)}。${why}；出生證明的時間如果是約略記的，兩種都參考。`);
       }
     }
+    if (clk.jstAlt) {
+      const alt = clk.jstAlt;
+      const there = eightChar(alt, sect);
+      const diff = pillarDiff([['日柱', dayTimeEc.getDay(), there.getDay()], ['時柱', dayTimeEc.getTime(), there.getTime()]]);
+      const lead = '出生時台灣用的是日本的中央標準時（UTC+9），比台灣平常的時間快 1 小時，這裡照當時的鐘面時間排';
+      if (!diff.length) notes.push(`${lead}；換回 UTC+8 也是同一個時辰。`);
+      else {
+        edges.jst = { pillars: Object.fromEntries(diff.map((x) => [x[0], x[1]])) };
+        const [zhi, altZhi] = [zhiOfHour(dayFields.h), zhiOfHour(alt.h)];
+        const when = `${alt.d !== dayFields.d ? '前一天 ' : ''}${hhmm(alt)}`;
+        uncertain.push(`${lead}。有些老師會先減 1 小時（${when}）再排，那樣${zhi !== altZhi ? `是${altZhi}時，不是${zhi}時，` : ''}${diffText(diff)}。`);
+      }
+    }
     const je = jieEdge(instantFields);
     if (je) {
       const there = eightChar(je.other, sect);
@@ -285,12 +302,14 @@ export function buildBazi(input, { gender = null, sect = 1, solarTime = 'standar
       }
     }
   } else {
-    // 沒有時間：用當天中午排三柱；若當天交節氣，列出另一個可能的月柱／年柱
+    // 沒有時間：用當天中午排三柱；若當天交節氣，列出另一個可能的月柱／年柱。
+    // 年、月柱先把出生地的時刻換成 UTC+8（函式庫的節氣以東八區算），不然海外出生的交節提醒會放錯天；日柱照出生地的日期
+    const utc8 = (h, mi) => fieldsOf(localToUtcLenient({ ...input.date, h, mi }, input.tz) + 8 * 3600000);
     dayFields = { ...input.date, h: 12, mi: 0 };
-    instantFields = dayFields;
-    yearMonthEc = eightChar(dayFields, sect);
-    const early = eightChar({ ...input.date, h: 0, mi: 0 }, sect);
-    const late = eightChar({ ...input.date, h: 23, mi: 59 }, 2);
+    instantFields = utc8(12, 0);
+    yearMonthEc = eightChar(instantFields, sect);
+    const early = eightChar(utc8(0, 0), sect);
+    const late = eightChar(utc8(23, 59), 2);
     if (early.getMonth() !== late.getMonth()) {
       edges.month = { byDay: true, pillars: { 月柱: [early.getMonth(), late.getMonth()] } };
       uncertain.push(`出生當天交節氣，月柱可能是 ${early.getMonth()} 或 ${late.getMonth()}，補上出生時間才能確定。`);
@@ -299,7 +318,7 @@ export function buildBazi(input, { gender = null, sect = 1, solarTime = 'standar
     notes.push('沒有出生時間：只排年、月、日三柱，時柱與起運歲數無法確定。');
   }
 
-  const dayEc = dayTimeEc || yearMonthEc;
+  const dayEc = dayTimeEc || eightChar(dayFields, sect);
   const yearGz = yearMonthEc.getYear();
   const monthGz = yearMonthEc.getMonth();
   const dayGz = dayEc.getDay();

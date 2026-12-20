@@ -1,7 +1,7 @@
 // 時辰不確定模式的時辰候選、「大概時段」、推測時辰與人生大事的存檔格式。
 // 只 import 時區換算（tz.js）：records.js、app.js（App 一開就載入）要用它驗證存檔、套用推測的時辰，不能把八字、紫微函式庫一起拉進來。
 
-import { offsetMinutes } from './tz.js';
+import { offsetMinutes, standardOffsetMinutes, localToUtcLenient } from './tz.js';
 
 /**
  * 13 個候選：子時跨午夜，0–1 點（早子）和 23–24 點（晚子）在「23 點換日」的派別是不同的日柱，紫微也分成兩個序號，所以分開列。
@@ -54,8 +54,9 @@ export const sanitizeHourWindow = (v) => (typeof v === 'string' && v && HOUR_WIN
 
 // ── 候選時辰換成排盤用的出生資料（時辰對照、推測時辰都用）
 
-/** 出生那年的標準時差（分鐘）：冬、夏各取一次，小的那個是標準時間（同 bazi.js baziClock） */
-const stdOffset = (y, tz) => Math.min(offsetMinutes(Date.UTC(y, 0, 1, 12), tz), offsetMinutes(Date.UTC(y, 6, 1, 12), tz));
+/** 出生那天當地中午的 UTC 毫秒與標準時差（分鐘）：和 bazi.js baziClock 同一套（tz.js standardOffsetMinutes） */
+const noonOf = (date, tz) => localToUtcLenient({ ...date, h: 12, mi: 0 }, tz);
+const stdOfDay = (date, tz) => standardOffsetMinutes(noonOf(date, tz), tz);
 
 /**
  * 候選時辰的出生資料：h、mi 是排盤用的標準時間。出生那天如果是日光節約時間，換成當時的鐘面時間再交給排盤
@@ -63,7 +64,7 @@ const stdOffset = (y, tz) => Math.min(offsetMinutes(Date.UTC(y, 0, 1, 12), tz), 
  */
 export function slotInput(input, slot) {
   const { y, m, d } = input.date;
-  const std = stdOffset(y, input.tz);
+  const std = stdOfDay(input.date, input.tz);
   const utcMs = Date.UTC(y, m - 1, d, slot.h, slot.mi) - std * 60000;
   const off = offsetMinutes(utcMs, input.tz);
   const local = new Date(utcMs + off * 60000);
@@ -81,8 +82,8 @@ export function slotInput(input, slot) {
 
 /** 出生那天是不是日光節約時間（畫面要提醒：出生證明上的鐘面時間要減 1 小時才是這裡的範圍） */
 export function isDstDay(input) {
-  const { y, m, d } = input.date;
-  return offsetMinutes(Date.UTC(y, m - 1, d, 4), input.tz) > stdOffset(y, input.tz);
+  const noon = noonOf(input.date, input.tz);
+  return offsetMinutes(noon, input.tz) > standardOffsetMinutes(noon, input.tz);
 }
 
 // ── 推測的時辰（使用者要求：早期常晚報戶口、沒有出生紀錄，想用推測的）

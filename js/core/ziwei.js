@@ -3,7 +3,7 @@
 // 這個模組只在使用者打開紫微命盤時才被載入（iztro 約 51KB gzip）。
 
 import { astro } from '../../vendor/iztro.js';
-import { baziClock, clockEdge, clockEdgeLead } from './bazi.js';
+import { baziClock, clockEdge, clockEdgeLead, hhmm } from './bazi.js';
 import { solarToLunar, leapMonthOf, lunarMonthDays, lunarToSolar } from './calendar.js';
 import { addDays } from './date.js';
 import { memo } from './memo.js';
@@ -271,16 +271,24 @@ function chartOf(input, { gender, solarTime, at, school, flows = null, table = n
   const uncertain = [...clk.warnings];
   // 命宮看時辰：出生時間靠近換時辰的時刻，差幾分鐘命宮就移一格、主星全換。用另一邊的時間重排一次來比，
   // 不自己推算：iztro 把 23 點後的晚子時當成隔天，0 點那條線兩邊其實是同一張盤，比過才知道要不要提醒。
+  const ming = (c) => {
+    const p = c.palaces.find((q) => q.name === '命宮');
+    return `「${c.earthlyBranchOfSoulPalace}」宮（${p && p.majorStars.length ? p.majorStars.map((s) => s.name).join('、') : '沒有主星'}）`;
+  };
+  const chartAt = (o) => solarChart(`${o.y}-${o.m}-${o.d}`, timeIndexOf(o.h), gender);
   const ce = clockEdge(clk.clock);
   if (ce) {
-    const o = ce.other;
-    const alt = solarChart(`${o.y}-${o.m}-${o.d}`, timeIndexOf(o.h), gender);
-    const ming = (c) => {
-      const p = c.palaces.find((q) => q.name === '命宮');
-      return `「${c.earthlyBranchOfSoulPalace}」宮（${p && p.majorStars.length ? p.majorStars.map((s) => s.name).join('、') : '沒有主星'}）`;
-    };
+    const alt = chartAt(ce.other);
     if (ming(alt) !== ming(chart)) {
       uncertain.push(`${clockEdgeLead(clk.clock, ce)}就是${alt.time}，命宮會在${ming(alt)}，不是現在的${ming(chart)}。出生證明的時間如果是約略記的，兩張盤都參考。`);
+    }
+  }
+  // 台灣日本時代照鐘面排（同八字）；有些老師先減 1 小時，命宮不同才提醒
+  if (clk.jstAlt) {
+    const o = clk.jstAlt;
+    const alt = chartAt(o);
+    if (ming(alt) !== ming(chart)) {
+      uncertain.push(`出生時台灣用的是日本的中央標準時（UTC+9），這裡照當時的鐘面時間排；有些老師會先減 1 小時（${o.d !== clk.clock.d ? '前一天 ' : ''}${hhmm(o)}）再排，那樣是${alt.time}，命宮會在${ming(alt)}，不是現在的${ming(chart)}。`);
     }
   }
   const palaces = chart.palaces.map((p) => ({
