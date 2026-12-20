@@ -80,6 +80,16 @@ async function settled(page, view) {
 }
 /** 等瀏覽器畫三個畫面：捲動事件和 requestAnimationFrame 裡的處理都跑完了（驗「沒出現」之前要先確定處理過，不然一定會過） */
 const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
+/**
+ * 等有限長度的動畫都播完再量尺寸：減少動態時動畫只播 0.01ms，但 WebKit 要等下一次畫面更新才開始算時間，在那之前元件停在動畫起點——
+ * 浮上來的卡縮成 0.985 倍（CI 的 WebKit 量到 133×43 的按鈕）、吉時格壓扁成兩成高。settled() 只等 DOM 不再變動，等不到這個。
+ * 每次查之前先等一格畫面，WebKit 才會往下算；一直在動的（星空）不等
+ */
+async function animationsDone(page) {
+  await expect.poll(() => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(document.getAnimations()
+    .filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity)
+    .every((a) => a.playState !== 'running'))))), { message: '有限長度的動畫播完' }).toBe(true);
+}
 
 // 沒自己設時鐘的測試，頁面裡的「現在」一律從 2026-12-18 10:00（台北）開始、照樣會走。斷言寫死的年紀、年份、輸入範圍和那一年的好壞
 // （推測時辰「年份請填西元 1983～2026 之間」、小清「（31 歲）」、綜合解讀今年那一點寫「整體」）才不會跟著真的日期過期：
@@ -10347,6 +10357,7 @@ test('觸控 ≥44px（V2 U2）：390 寬 16 個畫面裡看得到的可點元�
   for (const stop of UI_STOPS) {
     await stop.go(page);
     await settled(page, stop.view);
+    await animationsDone(page);
     small.push(...(await page.evaluate(smallTargets)).map((x) => `${stop.name}：${x}`));
     bar = Math.max(bar, await page.locator('.topbar').evaluate((el) => el.getBoundingClientRect().height));
   }
@@ -10472,6 +10483,7 @@ test('吉時格（V2 U4）：320 寬改成一排 5 格、每格至少 44 寬，3
     await tab(page, 'destiny');
     await page.getByRole('combobox', { name: '選擇命理工具' }).selectOption('qimen');
     await settled(page, 'destiny');
+    await animationsDone(page);
     // 奇門的「這一天 13 個時辰」預設就看得到
     const cells = await page.locator('#view-destiny .hours .hour').evaluateAll((els) => els.filter((el) => el.getClientRects().length).map((el) => {
       const r = el.getBoundingClientRect();
@@ -10492,12 +10504,23 @@ test.describe('版面不跳（V2 M4，動畫開著）', () => {
   test('結論卡在出現的那一刻和進場動畫播完後，排版位置差不到 1px：今日、命盤第一次進來、八字、工作方向、配對（量排版位置，不算浮上來的位移）', async ({ page }) => {
     test.setTimeout(180_000);
     await seed(page, [ME, MOM]);
-    // 結論卡第一次看得到時記下它在頁面上的排版位置（offsetTop 一路加上去：不含 transform，進場浮上來的位移不算跳動）
+    // 結論卡第一次看得到時記下它在頁面上的排版位置：暫時用 !important 把 transform 全部關掉再量（!important 蓋得過動畫），
+    // 進場浮上來的位移不算跳動。不用 offsetTop 一路加：每一層都捨入成整數，CI 的 WebKit（字型和本機不同）實際差不到 1px 也量成 765→766
     await page.addInitScript(() => {
       const SEL = '#today-hero, section.master, .match-result > section.card';
       const first = new Map();
       window.__firstTop = first;
-      window.__layoutTop = (el) => { let y = 0; for (let n = el; n; n = n.offsetParent) y += n.offsetTop; return y; };
+      // 建構的樣式表走 CSSOM：index.html 的 CSP 擋 <style> 和 style 屬性，不擋這個（Chromium、WebKit 都沒有 CSP 錯誤）
+      const flat = new CSSStyleSheet();
+      flat.replaceSync('*, *::before, *::after { transform: none !important; translate: none !important; scale: none !important; rotate: none !important; }');
+      flat.disabled = true;
+      document.adoptedStyleSheets = [...document.adoptedStyleSheets, flat];
+      window.__layoutTop = (el) => {
+        flat.disabled = false;
+        const y = el.getBoundingClientRect().top + scrollY;
+        flat.disabled = true;
+        return y;
+      };
       const scan = () => document.querySelectorAll(SEL).forEach((el) => {
         if (!first.has(el) && el.getClientRects().length) first.set(el, window.__layoutTop(el));
       });
@@ -10515,7 +10538,7 @@ test.describe('版面不跳（V2 M4，動畫開著）', () => {
         .map(([el, y]) => ({ y, now: window.__layoutTop(el), text: el.textContent.replace(/\s+/g, ' ').trim().slice(0, 14) })));
       expect(r.length, `${where}：沒有量到結論卡`).toBeGreaterThan(0);
       seen += r.length;
-      jumps.push(...r.filter((x) => Math.abs(x.now - x.y) >= 1).map((x) => `${where}「${x.text}」出現時 ${x.y}px、動畫播完 ${x.now}px`));
+      jumps.push(...r.filter((x) => Math.abs(x.now - x.y) >= 1).map((x) => `${where}「${x.text}」出現時 ${x.y.toFixed(2)}px、動畫播完 ${x.now.toFixed(2)}px`));
     };
     await page.goto('/');
     await settled(page, 'today');
