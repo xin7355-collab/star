@@ -824,7 +824,7 @@ export function mountDestiny(root, ctx) {
 
   // ── 紫微命盤
   async function drawZiwei(p, input, opts) {
-    const [{ buildZiwei, starTextOf, flowMonthRange, flowYearRange }, { rotateZiwei, twinsInfo }, { palaceText, zwStar, palaceDomain, onDomain, BRIGHTNESS_TEXT, mutagenIn }, { pairText, sanFang, mingPatterns }, { ziweiSummary }, F] = await Promise.all([import('../core/ziwei.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/ziwei-pattern.js'), import('../core/ziwei-summary.js'), import('../core/ziwei-flow.js')]);
+    const [{ buildZiwei, starTextOf, flowMonthRange, flowYearRange }, { rotateZiwei, twinsInfo }, { palaceText, zwStar, palaceDomain, onDomain, BRIGHTNESS_TEXT, mutagenIn }, { pairText, sanFang, mingPatterns, decadalNow }, { ziweiSummary }, F] = await Promise.all([import('../core/ziwei.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/ziwei-pattern.js'), import('../core/ziwei-summary.js'), import('../core/ziwei-flow.js')]);
     // 看孩子（未滿 18 歲）：宮管的事、生年四化、大限、流年、流月流日、老師卡講孩子會碰到的事；判斷不變（12/17）
     const life = lifeAt(input.date.y, opts.today.y);
     // 孩子的夫妻宮講的是長大以後的感情：今年、這個月走到這一宮時不叫孩子去看
@@ -845,6 +845,8 @@ export function mountDestiny(root, ctx) {
     };
     const detail = h('div', { class: 'palace-detail' });
     const hs = z.horoscope;
+    // 童限（還沒走第一步大限）：格子標的是童限那一宮，圖例寫「童限」，不寫「目前大限」（V2 第 1 輪 B1）
+    const childhood = !!hs && !decadalNow(z);
     const btnOf = new Map();
     const cells = order(z.palaces.map((pal) => {
       const cls = ['palace'];
@@ -1040,7 +1042,7 @@ export function mountDestiny(root, ctx) {
           }),
           h('div', { class: 'pal-map-center', 'aria-hidden': 'true' }, h('b', { text: '12 宮' }), h('span', { text: '每一宮管人生的一件事；點一宮看放大說明' })))),
       grid,
-      h('div', { class: 'legend small' }, h('span', { class: 'mg mg-lu', text: '祿' }), ' 化祿 ', h('span', { class: 'mg mg-quan', text: '權' }), ' 化權 ', h('span', { class: 'mg mg-ke', text: '科' }), ' 化科 ', h('span', { class: 'mg mg-ji', text: '忌' }), ' 化忌・', h('span', { class: 'legend-box decadal' }), ' 目前大限・', h('span', { class: 'legend-box yearly' }), ' 今年流年'),
+      h('div', { class: 'legend small' }, h('span', { class: 'mg mg-lu', text: '祿' }), ' 化祿 ', h('span', { class: 'mg mg-quan', text: '權' }), ' 化權 ', h('span', { class: 'mg mg-ke', text: '科' }), ' 化科 ', h('span', { class: 'mg mg-ji', text: '忌' }), ' 化忌・', h('span', { class: 'legend-box decadal' }), childhood ? ' 童限・' : ' 目前大限・', h('span', { class: 'legend-box yearly' }), ' 今年流年'),
       hs ? h('p', { class: 'small', text: `今年流年四化：${hs.yearlyMutagen.map((s, i) => `${s}化${'祿權科忌'[i]}`).join('、')}` }) : null,
       h('p', { class: 'hint', text: '點任一宮：下方放大顯示星曜解說，命盤上畫出它的三方四正。' }),
       detail,

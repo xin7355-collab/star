@@ -90,6 +90,18 @@ function majorOf(z, p) {
 }
 
 /**
+ * 現在走的大限那一宮；還沒走第一步大限（童限：虛歲小於五行局數）或沒有流運資料時是 null。
+ * iztro 童限時的 decadalIndex 指童限那一宮（四歲看夫妻宮），那一宮的大限歲數是幾十年後的事，不能當「現在這十年」：
+ * 綜合解讀寫過虛歲 5 歲的孩子「福德大限（106–115 歲）」（V2 第 1 輪 B1）。紫微工具、工作頁、綜合解讀、命盤格子共用這一個判斷
+ */
+export function decadalNow(z) {
+  const hs = z && z.horoscope;
+  const p = hs ? z.palaces.find((q) => q.index === hs.decadalIndex) : null;
+  if (!p || !p.decadal) return null;
+  return !Number.isInteger(hs.age) || (hs.age >= p.decadal[0] && hs.age <= p.decadal[1]) ? p : null;
+}
+
+/**
  * 三方四正：本宮、對宮、兩個三合宮。
  * @returns {{list, mutagens, lucky, sha, score, tone, text}}
  */

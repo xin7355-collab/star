@@ -19,6 +19,7 @@ import { dominantShishen, personalYearNumber, personalYearText } from './reading
 import { SHISHEN_GROUPS, ZIWEI_STARS, LIFEPATH_DETAIL, SIGN_DETAIL, decadeFocus, joinParts } from './reading-texts.js';
 import { BLOOD } from './blood.js';
 import { lifeAt, liunianWords } from './age.js';
+import { decadalNow } from './ziwei-pattern.js';
 import { yearOf } from './lifeline-texts.js';
 
 // 工作性質的定義搬到 jobs.js（工作選單也要用；jobs.js 不能依賴這個比較重的模組，名單存檔會用到它）
@@ -265,11 +266,9 @@ function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null, who = 
 
   let decade = null;
   if (ziwei && ziwei.ok && ziwei.horoscope) {
-    // 起運前（童限）iztro 的 decadalIndex 是童限那一宮，那一宮的大限歲數對不上現在的年紀：當成還沒進大限，下一步是第一步大限
-    // （和紫微工具 ziweiSummary 同一個判斷，12/17）
+    // 起運前（童限）還沒進大限，下一步是第一步大限（decadalNow，和紫微工具、綜合解讀同一個判斷）
     const age = Number.isInteger(ziwei.horoscope.age) ? ziwei.horoscope.age : null;
-    const inRange = (p) => p.decadal && (age === null || (age >= p.decadal[0] && age <= p.decadal[1]));
-    const cur = ziwei.palaces.find((p) => p.index === ziwei.horoscope.decadalIndex && inRange(p)) || null;
+    const cur = decadalNow(ziwei);
     const first = ziwei.palaces.filter((p) => p.decadal).sort((x, y) => x.decadal[0] - y.decadal[0])[0];
     const next = cur ? ziwei.palaces.find((p) => p.decadal && p.decadal[0] === cur.decadal[1] + 1) : first && age !== null && age < first.decadal[0] ? first : null;
     // 現在這一步照今年的年紀講（和紫微工具 ziweiSummary 同一句：長輩那一步可能五十幾歲就開始）

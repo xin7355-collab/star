@@ -2,7 +2,7 @@
 // 十二宮的強項與要多花心力的宮、大限（十年一步）走勢、今年流年命宮與流年四化。
 // 原本的命盤是「點一宮看細節」，沒有總結，看完不知道重點在哪。文字由本 App 撰寫。純函式，可在 Node 測試。
 
-import { sanFang } from './ziwei-pattern.js';
+import { sanFang, decadalNow } from './ziwei-pattern.js';
 import { mutagenIn, zwStar, palaceDomain, decadeFocus } from './reading-texts.js';
 
 /** 身宮只會落在命、夫妻、財帛、遷移、官祿、福德六宮：代表後天（中年以後）的重心 */
@@ -84,11 +84,11 @@ export function ziweiSummary(z, { maxAge = 95, life = 'work' } = {}) {
   const strong = tones.filter((t) => t.tone === 'good').map((t) => t.palace);
   const weak = tones.filter((t) => t.tone === 'bad').map((t) => t.palace);
   // 大限走勢：依起始歲數排，標出現在這一步。
-  // 歲數要落在那一步裡面才算現在：還沒走第一步大限時（虛歲小於五行局數，紫微叫童限），iztro 的 decadalIndex 是童限那一宮
-  // （四歲看夫妻宮），2026-12-17 掃到三歲的孩子被寫成「現在這十年（虛歲 26–35 歲）」
+  // 歲數要落在那一步裡面才算現在（decadalNow）：2026-12-17 掃到三歲的孩子被寫成「現在這十年（虛歲 26–35 歲）」
   const hs = z.horoscope;
   const age = hs && Number.isInteger(hs.age) ? hs.age : null;
-  const isNow = (p) => !!hs && p.index === hs.decadalIndex && (age === null || (age >= p.decadal[0] && age <= p.decadal[1]));
+  const nowPal = decadalNow(z);
+  const isNow = (p) => p === nowPal;
   const decades = z.palaces
     .filter((p) => p.decadal && p.decadal[0] <= maxAge)
     // 現在這一步照被看的人今年的年紀講（長輩那一步可能五十幾歲就開始），其他步照開始的歲數

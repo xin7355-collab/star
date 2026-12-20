@@ -1605,6 +1605,8 @@ test('看孩子第五輪（12/17）：6 歲的小寶工作方向不推基層工�
   await expect(zm).toContainText('2026 年（6 歲）家裡的事要多花心力');
   await openAll('destiny');
   await expect(zm).toContainText('從小學管零用錢、存錢');
+  // 命盤格子的圖例：已經走第一步大限（6–15 歲）照常寫「目前大限」（V2 第 1 輪 B1）
+  await expect(dv.locator('.legend')).toContainText('目前大限・');
   // 看得到的字（名詞白話是名詞本來的定義，例如「父母宮：管父母、長輩、上司和文書的宮」，收著不算）
   await expect(zm).not.toContainText(/買房|裝修|合約|事業|上司|個人品牌/, { useInnerText: true });
   // 大限：小時候那兩步講孩子的事（以前「6–15 歲…建立個人品牌」「16–25 歲…和主管與制度打交道」），長大以後那幾步照原本
@@ -1630,6 +1632,9 @@ test('看孩子第五輪（12/17）：6 歲的小寶工作方向不推基層工�
   await expect(decades.locator('ol.decades li.now')).toHaveCount(0);
   await openAll('destiny');
   await expect(zm).not.toContainText('現在這十年', { useInnerText: true });
+  // 圖例：童限那一宮（iztro 的 decadalIndex）框起來的是童限，不是「目前大限」（V2 第 1 輪 B1）
+  await expect(dv.locator('.legend')).toContainText('童限・');
+  await expect(dv.locator('.legend')).not.toContainText('目前大限');
   // 15 歲的小安：題目合用，請她自己作答
   await who.selectOption(TEEN.id);
   await tool.selectOption('career');

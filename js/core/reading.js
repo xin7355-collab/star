@@ -17,7 +17,7 @@ import { natalWealth, ziweiWealth } from './windfall.js';
 import { geju } from './geju.js';
 import { bloodFor } from './blood.js';
 import { mayaKin, yearKin, kinInfo, dayRelation } from './maya-kin.js';
-import { sanFang } from './ziwei-pattern.js';
+import { sanFang, decadalNow } from './ziwei-pattern.js';
 import { GEJU_TAGS, PALACE_THEME, PILLAR_THEME, SHISHEN_YEAR, PERSONAL_YEAR_SIGNAL, YOUNG_SYN, OLD_SYN } from './synthesis-texts.js';
 import { SEAL_TEXT, TONE_TEXT } from './maya-texts.js';
 import { roleOf } from './master-texts.js';
@@ -446,12 +446,11 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
     const next = bazi.yun.list[idx + 1] || null;
     decade.push({ system: '八字', tone: gzTone(ganzhiTone(bazi, curYun.ganzhi)), source: `大運${curYun.ganzhi}（${curYun.startYear}–${curYun.endYear}）`, next: next ? { source: `大運${next.ganzhi}`, startYear: next.startYear, tone: gzTone(ganzhiTone(bazi, next.ganzhi)) } : null });
   }
-  if (zw && zw.horoscope) {
-    const pal = zw.palaces.find((p) => p.index === zw.horoscope.decadalIndex);
-    if (pal) {
-      const sf = sanFang(zw, pal);
-      decade.push({ system: '紫微', tone: sf.tone === 'good' ? 'good' : sf.tone === 'bad' ? 'bad' : 'neutral', source: `${pal.name}大限（${pal.decadal[0]}–${pal.decadal[1]} 歲）` });
-    }
+  // 童限（還沒走第一步大限）沒有「這十年」的大限，紫微這一家不出聲
+  const zwDecade = zw ? decadalNow(zw) : null;
+  if (zwDecade) {
+    const sf = sanFang(zw, zwDecade);
+    decade.push({ system: '紫微', tone: sf.tone === 'good' ? 'good' : sf.tone === 'bad' ? 'bad' : 'neutral', source: `${zwDecade.name}大限（${zwDecade.decadal[0]}–${zwDecade.decadal[1]} 歲）` });
   }
   const signals = { year: yearSignals, career, loveStyle, loveFate, wealth: wealthSig, decade };
 
