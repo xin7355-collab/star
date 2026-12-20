@@ -10284,6 +10284,263 @@ test('版面：320px 寬的手機，各分頁與面板都沒有水平捲動、�
   }
 });
 
+// ── V2 第 3 輪：UI 量測（V2 驗收文件第 3 節第 1、4、7、8 條）。判準和 V2 規劃時實測的一樣，寫在下面的函式裡。
+// 規劃時量到：390 寬只有右上角換人選單 36px 高（U2）、命盤結果區相鄰的卡 0px（U1）、320 和 1440 寬的吉時格字 11px（U4）。
+/** 走一遍的 16 個畫面：四個分頁、命盤常用的 9 個工具、占卜按一下才有結果的三個面板（塔羅在減少動態時不進儀式） */
+const UI_STOPS = [
+  { name: '今日', view: 'today', go: (page) => expect(page.locator('#today-hero')).toBeVisible() },
+  { name: '時運', view: 'fortune', go: (page) => tab(page, 'fortune') },
+  { name: '命盤（第一次進來）', view: 'destiny', go: (page) => tab(page, 'destiny') },
+  ...['bazi', 'ziwei', 'reading', 'topics', 'liunian', 'cross', 'career', 'fengshui', 'qimen'].map((id) => ({
+    name: `命盤／${id}`, view: 'destiny', go: (page) => page.getByRole('combobox', { name: '選擇命理工具' }).selectOption(id),
+  })),
+  { name: '解惑', view: 'oracle', go: async (page) => {
+    await oracle(page, '解惑');
+    await page.locator('#oracle-jiehuo').getByRole('button', { name: '起卦', exact: true }).click();
+    await expect(page.locator('#jh-story')).toBeVisible();
+  } },
+  { name: '塔羅', view: 'oracle', go: async (page) => {
+    await oracle(page, '塔羅');
+    await page.locator('#oracle-tarot').getByRole('button', { name: '洗牌並抽牌' }).click();
+    await expect(page.locator('#oracle-tarot ol.tarot-list li').first()).toBeVisible();
+  } },
+  { name: '配對', view: 'oracle', go: async (page) => {
+    await oracle(page, '配對');
+    const mv = page.locator('#oracle-match');
+    await mv.locator('.seg label', { hasText: '精準' }).click();
+    await mv.getByRole('combobox', { name: '第 2 位' }).selectOption(MOM.id);
+    await mv.getByRole('button', { name: '開始配對' }).click();
+    await expect(mv.locator('.match-result h2').first()).toBeVisible();
+  } },
+  { name: '我的', view: 'me', go: (page) => tab(page, 'me') },
+];
+
+/**
+ * 頁面上看得到、不到 44×44 的可點元件。判準照規劃時的實測：radio、checkbox 量外面的 label（點的是它）；
+ * 由旁邊按鈕觸發的隱藏檔案選擇器不算；寬高四捨五入到整數 px。行內連結也算（目前一個都沒有；有了再談例外）
+ */
+function smallTargets() {
+  const shown = (el) => !el.closest('[hidden]') && el.getClientRects().length > 0 && (!el.checkVisibility || el.checkVisibility({ visibilityProperty: true }));
+  const seen = new Set();
+  const out = [];
+  for (const el of document.querySelectorAll('button, a, select, input:not([type=hidden]), textarea, [role=button], summary')) {
+    if (el.tagName === 'INPUT' && el.type === 'file') continue;
+    const t = el.tagName === 'INPUT' && /^(radio|checkbox)$/.test(el.type) && el.labels && el.labels[0] ? el.labels[0] : el;
+    if (seen.has(t) || !shown(t)) continue;
+    seen.add(t);
+    const r = t.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) continue;
+    const [w, hh] = [Math.round(r.width), Math.round(r.height)];
+    if (w >= 44 && hh >= 44) continue;
+    const cls = typeof t.className === 'string' && t.className.trim() ? `.${t.className.trim().split(/\s+/).join('.')}` : '';
+    out.push(`${t.tagName.toLowerCase()}${cls}「${(t.getAttribute('aria-label') || t.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 12)}」${w}×${hh}`);
+  }
+  return out;
+}
+
+test('觸控 ≥44px（V2 U2）：390 寬 16 個畫面裡看得到的可點元件都至少 44×44——以前右上角的換人選單只有 36px 高；頁首變高後，捲動留給頁首的空間還夠', async ({ page }) => {
+  test.setTimeout(240_000);
+  await seed(page, [ME, MOM]);
+  await page.goto('/');
+  const small = [];
+  let bar = 0;
+  for (const stop of UI_STOPS) {
+    await stop.go(page);
+    await settled(page, stop.view);
+    small.push(...(await page.evaluate(smallTargets)).map((x) => `${stop.name}：${x}`));
+    bar = Math.max(bar, await page.locator('.topbar').evaluate((el) => el.getBoundingClientRect().height));
+  }
+  expect(small, '390 寬不到 44×44 的可點元件').toEqual([]);
+  // 頁首不能比捲動時留給它的空間（css/app.css 的 scroll-padding-top）高：不然 Tab 移到的元素、找功能捲過去的段落會躲在頁首底下
+  const pad = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop));
+  expect(bar, `頁首最高 ${bar}px，捲動留給頁首 ${pad}px`).toBeLessThanOrEqual(pad);
+});
+
+/**
+ * 照畫面順序相鄰的兩張卡之間的距離。推算過程摺疊量它看得到的那一條（打開時下面接裡面的卡）；
+ * 卡外面包了幾層 div 都算（工作方向的總評、深入說明各包一層，只比同一個外框裡的兄弟元素會漏掉）。
+ * 只量上下排（左緣、寬度都對齊）、中間沒有別的看得到的東西的：夾著「跳到」的不算，它自己有下邊距
+ */
+function cardGaps() {
+  const shown = (el) => el.getClientRects().length > 0 && (!el.checkVisibility || el.checkVisibility());
+  const title = (el) => (el.querySelector('h2, h3, .pf-label') || el).textContent.replace(/\s+/g, ' ').trim().slice(0, 12);
+  const name = (el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${typeof el.className === 'string' && el.className.trim() ? `.${el.className.trim().split(/\s+/).join('.')}` : ''}`;
+  const after = (x) => { let n = x; while (n && !n.nextElementSibling) n = n.parentElement; return n && n.nextElementSibling; };
+  // a 的內容結束後、b 開始前的元素（b 的外框不算）：有看得到、有高度的，兩張卡就不算相鄰
+  const between = (a, b) => {
+    let n = after(a);
+    while (n && n !== b) {
+      if (n.contains(b)) { n = n.firstElementChild; continue; }
+      if (shown(n) && n.getBoundingClientRect().height >= 1) return n;
+      n = after(n);
+    }
+    return null;
+  };
+  const boxes = [...document.querySelectorAll('.view:not([hidden]) .card, .view:not([hidden]) details.process-fold > summary')]
+    .filter((el) => shown(el) && !el.parentElement.closest('.card'));
+  const out = [];
+  for (let i = 1; i < boxes.length; i += 1) {
+    const [a, b] = [boxes[i - 1], boxes[i]];
+    const [ra, rb] = [a.getBoundingClientRect(), b.getBoundingClientRect()];
+    if (Math.abs(ra.left - rb.left) >= 1 || Math.abs(ra.width - rb.width) >= 1 || between(a, b)) continue;
+    const gap = Math.round(rb.top - ra.bottom);
+    let box = b.parentElement;
+    while (box && !box.contains(a)) box = box.parentElement;
+    out.push({ gap, text: `「${title(a)}」→「${title(b)}」${gap}px（外框 ${name(box)}）` });
+  }
+  return out;
+}
+
+test('卡片間距 14px（V2 U1）：命盤 18 個工具（預設和打開推算過程）、解惑結果、配對的人物卡，相鄰的卡都隔 14px——以前結果區沒有排版設定，開運佈置、工作方向、家人關係、我需要的人、交叉分析、奇門、掌紋…的卡邊框黏在一起', async ({ page }) => {
+  test.setTimeout(300_000);
+  await seed(page, [ME, MOM]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  await settled(page, 'destiny');
+  const picker = page.getByRole('combobox', { name: '選擇命理工具' });
+  const tools = await picker.locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
+  expect(tools.length).toBeGreaterThanOrEqual(18);
+  const bad = [];
+  let pairs = 0;
+  const measure = async (where) => {
+    // 等進場動畫播完再量：WebKit 剛加進來的卡會停在動畫起點一格（見配對間距那條，CI 曾量到 37px）
+    await expect.poll(() => page.evaluate(() => document.getAnimations().every((a) => a.playState !== 'running'))).toBe(true);
+    const found = await page.evaluate(cardGaps);
+    pairs += found.length;
+    bad.push(...found.filter((x) => x.gap !== 14).map((x) => `${where}：${x.text}`));
+  };
+  for (const id of tools) {
+    await picker.selectOption(id);
+    await settled(page, 'destiny');
+    await measure(id);
+    if (await page.locator(`#fold-${id}`).count()) {
+      await openFold(page, id);
+      await settled(page, 'destiny');
+      await measure(`${id}（打開推算過程）`);
+    }
+  }
+  // 占卜也有同樣的外框：解惑的老師解卦和推算過程摺疊、配對精準模式的兩張人物卡
+  await oracle(page, '解惑');
+  await page.locator('#oracle-jiehuo').getByRole('button', { name: '起卦', exact: true }).click();
+  await expect(page.locator('#jh-story')).toBeVisible();
+  await settled(page, 'oracle');
+  await measure('解惑');
+  await oracle(page, '配對');
+  await page.locator('#oracle-match .seg label', { hasText: '精準' }).click();
+  await settled(page, 'oracle');
+  await measure('配對');
+  expect(bad, '相鄰的卡不是隔 14px').toEqual([]);
+  // 量到的對數：防止選擇器改名後什麼都沒量到也通過
+  expect(pairs).toBeGreaterThanOrEqual(40);
+});
+
+test('減少動態時結果都看得到（V2 動畫規格第 6 節）：16 個畫面裡浮上來的卡（.rv）不透明度都是 1、沒有一直在動的動畫', async ({ page }) => {
+  test.setTimeout(240_000);
+  await seed(page, [ME, MOM]);
+  await page.goto('/');
+  let checked = 0;
+  for (const stop of UI_STOPS) {
+    await stop.go(page);
+    await settled(page, stop.view);
+    // 一直在動的（星空、現在時辰的脈動點、轉圈）：系統設了減少動態效果就要停
+    const forever = await page.evaluate(() => document.getAnimations()
+      .filter((a) => a.effect && a.effect.getComputedTiming().endTime === Infinity)
+      .map((a) => `${a.animationName || '程式做的動畫'}@${a.effect.target ? a.effect.target.tagName.toLowerCase() + (a.effect.target.id ? `#${a.effect.target.id}` : '') : '?'}${a.effect.pseudoElement || ''}`));
+    expect(forever, `${stop.name}：減少動態時還在一直動`).toEqual([]);
+    await expect.poll(() => page.evaluate(() => document.getAnimations().every((a) => a.playState !== 'running'))).toBe(true);
+    const { n, faded } = await page.evaluate(() => {
+      const shown = (el) => el.getClientRects().length > 0 && (!el.checkVisibility || el.checkVisibility());
+      const list = [...document.querySelectorAll('.rv')].filter(shown);
+      return {
+        n: list.length,
+        faded: list.filter((el) => getComputedStyle(el).opacity !== '1')
+          .map((el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}「${el.textContent.replace(/\s+/g, ' ').trim().slice(0, 12)}」不透明度 ${getComputedStyle(el).opacity}`),
+      };
+    });
+    expect(faded, `${stop.name}：減少動態時停在半透明的卡`).toEqual([]);
+    checked += n;
+  }
+  // 量到的卡數：防止 .rv 改名後什麼都沒量到也通過
+  expect(checked).toBeGreaterThanOrEqual(40);
+});
+
+test('吉時格（V2 U4）：320 寬改成一排 5 格、每格至少 44 寬，320 和 1440 寬的字都至少 12px——以前 320 寬一排 7 格只有 35 寬、字 11px，1440 寬也是 11px', async ({ page }) => {
+  await seed(page);
+  for (const width of [320, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto('/');
+    await tab(page, 'destiny');
+    await page.getByRole('combobox', { name: '選擇命理工具' }).selectOption('qimen');
+    await settled(page, 'destiny');
+    // 奇門的「這一天 13 個時辰」預設就看得到
+    const cells = await page.locator('#view-destiny .hours .hour').evaluateAll((els) => els.filter((el) => el.getClientRects().length).map((el) => {
+      const r = el.getBoundingClientRect();
+      return { w: Math.round(r.width * 10) / 10, top: Math.round(r.top), font: parseFloat(getComputedStyle(el).fontSize) };
+    }));
+    expect(cells, `${width} 寬`).toHaveLength(13);
+    expect(cells.filter((c) => c.font < 12), `${width} 寬的吉時格字小於 12px`).toEqual([]);
+    if (width === 320) {
+      expect(Math.min(...cells.map((c) => c.w)), '320 寬每格的寬度').toBeGreaterThanOrEqual(44);
+      expect(new Set(cells.map((c) => c.top)).size, '320 寬 13 格排成幾排（一排 5 格＝3 排）').toBe(3);
+    }
+  }
+});
+
+test.describe('版面不跳（V2 M4，動畫開著）', () => {
+  test.use({ reducedMotion: 'no-preference' });
+
+  test('結論卡在出現的那一刻和進場動畫播完後，排版位置差不到 1px：今日、命盤第一次進來、八字、工作方向、配對（量排版位置，不算浮上來的位移）', async ({ page }) => {
+    test.setTimeout(180_000);
+    await seed(page, [ME, MOM]);
+    // 結論卡第一次看得到時記下它在頁面上的排版位置（offsetTop 一路加上去：不含 transform，進場浮上來的位移不算跳動）
+    await page.addInitScript(() => {
+      const SEL = '#today-hero, section.master, .match-result > section.card';
+      const first = new Map();
+      window.__firstTop = first;
+      window.__layoutTop = (el) => { let y = 0; for (let n = el; n; n = n.offsetParent) y += n.offsetTop; return y; };
+      const scan = () => document.querySelectorAll(SEL).forEach((el) => {
+        if (!first.has(el) && el.getClientRects().length) first.set(el, window.__layoutTop(el));
+      });
+      new MutationObserver(scan).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'open'] });
+    });
+    const jumps = [];
+    let seen = 0;
+    const check = async (where) => {
+      // 有限長度的動畫都播完（星空一直在閃，不等它）
+      await expect.poll(() => page.evaluate(() => document.getAnimations()
+        .filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity)
+        .every((a) => a.playState !== 'running' && a.playState !== 'pending'))).toBe(true);
+      await frames(page);
+      const r = await page.evaluate(() => [...window.__firstTop].filter(([el]) => el.isConnected && el.getClientRects().length)
+        .map(([el, y]) => ({ y, now: window.__layoutTop(el), text: el.textContent.replace(/\s+/g, ' ').trim().slice(0, 14) })));
+      expect(r.length, `${where}：沒有量到結論卡`).toBeGreaterThan(0);
+      seen += r.length;
+      jumps.push(...r.filter((x) => Math.abs(x.now - x.y) >= 1).map((x) => `${where}「${x.text}」出現時 ${x.y}px、動畫播完 ${x.now}px`));
+    };
+    await page.goto('/');
+    await settled(page, 'today');
+    await check('今日');
+    await tab(page, 'destiny');
+    await settled(page, 'destiny');
+    await check('命盤第一次進來');
+    for (const id of ['bazi', 'career']) {
+      await page.getByRole('combobox', { name: '選擇命理工具' }).selectOption(id);
+      await settled(page, 'destiny');
+      await check(`命盤／${id}`);
+    }
+    await oracle(page, '配對');
+    const mv = page.locator('#oracle-match');
+    await mv.locator('.seg label', { hasText: '精準' }).click();
+    await mv.getByRole('combobox', { name: '第 2 位' }).selectOption(MOM.id);
+    await mv.getByRole('button', { name: '開始配對' }).click();
+    await expect(mv.locator('.match-result h2').first()).toBeVisible();
+    await settled(page, 'oracle');
+    await check('配對');
+    expect(jumps, '結論卡被推動').toEqual([]);
+    expect(seen).toBeGreaterThanOrEqual(5);
+  });
+});
+
 test('掌紋：看圖選線形（含斷掌）、拍照描線自動判斷、左右手比較、存進名單；照片不上傳', async ({ page, baseURL }) => {
   await seed(page);
   const requests = [];

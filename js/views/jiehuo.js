@@ -203,7 +203,7 @@ export function mountJiehuo(root, ctx) {
   let topicId = load('jiehuoTopic', 'work');
   if (!TOPICS.some((t) => t.id === topicId)) topicId = 'work';
   let method = 'time';
-  const out = h('div', {});
+  const out = h('div', { class: 'jiehuo-out' });
   const topicSel = h('select', { 'aria-label': '困擾的類型', onchange: (e) => { topicId = e.target.value; save('jiehuoTopic', topicId); fillWhom(); } }, TOPICS.map((t) => h('option', { value: t.id, text: t.label })));
   topicSel.value = topicId;
   // 問的是誰、問事的人（V2 第 1 輪 C1）：六爻照這兩個取用神。以前問家人一律看父母爻（問子女也一樣），

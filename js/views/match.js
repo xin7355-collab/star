@@ -90,7 +90,7 @@ export function mountMatch(root, ctx) {
     return h(
       'div',
       {},
-      cards,
+      h('div', { class: 'person-list' }, cards),
       h(
         'div',
         { class: 'actions' },
@@ -126,7 +126,7 @@ export function mountMatch(root, ctx) {
       'div',
       {},
       h('p', { class: 'hint', text: '從「我的」名單選人最快；有出生時間會更準（月亮位置）。' }),
-      cards,
+      h('div', { class: 'person-list' }, cards),
       h(
         'div',
         { class: 'actions' },

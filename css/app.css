@@ -66,9 +66,9 @@ body[data-view="fortune"] { padding-bottom: calc(var(--tabbar-h) + var(--period-
 .topbar-inner { max-width: 640px; margin: 0 auto; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .topbar h1 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: 0.08em; }
 .topbar .top-sub { color: var(--muted); font-size: 13px; letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* 頁首的「目前查看的人」：每一頁同一個位置，換人所有頁面一起換 */
+/* 頁首的「目前查看的人」：每一頁同一個位置，換人所有頁面一起換。高 44px（V2 U2）；頁首跟著變高，仍在 scroll-padding-top 72px 內 */
 .top-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.topbar select.who { width: auto; max-width: 9.5em; min-height: 36px; padding: 4px 28px 4px 10px; font-size: 15px; border-radius: 999px; background-position: right 10px center; }
+.topbar select.who { width: auto; max-width: 9.5em; min-height: 44px; padding: 4px 28px 4px 10px; font-size: 15px; border-radius: 999px; background-position: right 10px center; }
 
 main { max-width: 640px; margin: 0 auto; padding: 14px 16px 0; }
 .view { display: flex; flex-direction: column; gap: 14px; }
@@ -76,6 +76,9 @@ main { max-width: 640px; margin: 0 auto; padding: 14px 16px 0; }
 .view.entering, .subview.entering { animation: view-in 0.38s var(--ease-out) both; }
 .subview { display: flex; flex-direction: column; gap: 14px; }
 @keyframes view-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+/* 裝卡片的外框也隔 14px（V2 U1，以前卡片黏在一起）：用 gap 不靠每張卡的外距；空外框不佔位，不然那裡變 28px */
+.destiny-out, #cross-topics, .hours-body, .jiehuo-out, .person-list { display: flex; flex-direction: column; gap: 14px; }
+.destiny-out > :empty { display: none; }
 
 h2 { font-size: 19px; margin: 0 0 8px; font-weight: 800; letter-spacing: 0.02em; }
 h3 { font-size: 16px; margin: 6px 0 8px; font-weight: 700; }
@@ -376,7 +379,7 @@ body:not([data-view="fortune"]) .period-slot { display: none; }
   display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px;
   border: 1px solid transparent; border-radius: 9px;
   background: var(--bg2); color: var(--muted);
-  font-family: inherit; font-size: 11px; cursor: pointer;
+  font-family: inherit; font-size: 12px; cursor: pointer;
   transform-origin: bottom;
   animation: hour-in 0.5s var(--ease-spring) both;
   animation-delay: calc(var(--i, 0) * 35ms);
@@ -777,13 +780,13 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
   /* 欄距 2px：390 寬（iPhone 12～16）每格 44.6pt，達到 Apple 建議的 44pt（3px 時 43.7） */
   .hours { grid-template-columns: repeat(7, minmax(0, 1fr)); column-gap: 2px; row-gap: 6px; }
   .heat { column-gap: 2px; }
-  .hour { min-height: 52px; font-size: 12px; }
+  .hour { min-height: 52px; }
 }
 @media (max-width: 359px) {
   .pal-minor { display: none; }
   .palace { min-height: 84px; font-size: 11px; }
-  .hours { gap: 2px; }
-  .hour { font-size: 11px; }
+  /* 320 寬一排 7 格只有 35 寬（V2 U4）：改一排 5 格 */
+  .hours { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .name-char { width: 64px; }
   .grids .gv { font-size: 19px; }
 }
