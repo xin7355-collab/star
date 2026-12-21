@@ -106,7 +106,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     cardHead(h, 'twins', '五種人，名單上誰是', `照對${W}多重要排；名字旁邊是優點和好記號${p.self ? '，點名字打開卡片' : ''}`),
     cards.map((c) => h('div', { class: `need-role lv-${c.level}` },
       h('div', { class: 'need-role-head' }, h('h3', { text: c.title }), h('span', { class: `badge ${LV_BADGE[c.level]}`, text: T.LEVEL_TEXT[c.level] })),
-      h('p', { class: 'small need-helps', text: `幫得上：${c.helps}` }),
+      h('p', { class: 'say need-helps', text: `幫得上：${c.helps}` }),
       slots[c.role])),
     tail,
     h('p', { class: 'muted small', text: `怎麼分：對方天生的五行（出生那天的天干）對${W}是哪一類；名字旁邊的優點是兩家以上同斷的長處（和每個人的卡片同一套）。「幫得上」是 App 整理的生活經驗對照，不是古書原文。` }));
@@ -164,13 +164,13 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     fill(qOut,
       h('div', { class: 'need-role-head' }, h('h3', { text: t.title }), t.badge ? h('span', { class: `badge ${LV_BADGE[q.level]}`, text: t.badge }) : null),
       h('p', { class: 'need-marks' }, h('span', { class: 'small', text: t.animal }), t.marks.map(([text, cls]) => h('span', { class: `badge ${cls}`, text }))),
-      t.helps ? h('p', { class: 'small need-helps', text: `幫得上：${t.helps}` }) : null,
+      t.helps ? h('p', { class: 'say need-helps', text: `幫得上：${t.helps}` }) : null,
       h('p', { text: t.tip }),
       // 優點自成一小段：每一項本身是「「細膩敏感」：…」，前面再接「優點：」會連兩個冒號
-      h('p', { class: 'small' }, h('b', { text: '優點' })),
+      h('p', { class: 'say' }, h('b', { text: '優點' })),
       st.lines.map((s) => h('p', { text: s })),
       st.cusp ? h('p', { class: 'hint', text: st.cusp }) : null,
-      h('p', { class: 'small' }, h('b', { text: '怎麼跟對方說話：' }), t.talk.join('')),
+      h('p', { class: 'say' }, h('b', { text: '怎麼跟對方說話：' }), t.talk.join('')),
       t.late ? h('p', { class: 'hint', text: t.late }) : null);
   };
   const quickCard = h('section', { class: 'card', id: 'people-quick' },
@@ -230,7 +230,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
           h('p', { text: t.text }),
           h('p', {}, h('b', { text: '要找：' }), same ? `一樣是${t.want}：找對一個人，兩個盲點一起補。` : `${t.want}。`),
           slot,
-          dy ? h('p', { class: 'small', text: dy }) : null,
+          dy ? h('p', { class: 'say', text: dy }) : null,
           spotNote(N.spotKey(s)));
       }),
     shareFail ? h('p', { class: 'warn', text: '各時辰的比較這次沒算出來；上面的盲點照常看，重新整理再試一次。' }) : null,
@@ -254,8 +254,8 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     fill(answer,
       h('p', {}, h('b', { text: `先找${titleOf[k.role]}` }), `：${k.help}。`),
       !matched ? (matchFailed ? h('p', { class: 'warn', text: MATCH_FAIL }) : h('p', { class: 'muted small', text: '名單比對中…' }))
-        : names.length ? h('p', { class: 'small', text: `名單上是：${names.join('、')}` })
-          : h('p', { class: 'small', text: `名單上還沒有。${T.say(T.ROLE_PEOPLE[k.role].find, life, W)}` }));
+        : names.length ? h('p', { class: 'say', text: `名單上是：${names.join('、')}` })
+          : h('p', { class: 'say', text: `名單上還沒有。${T.say(T.ROLE_PEOPLE[k.role].find, life, W)}` }));
   };
   const sel = h('select', { 'aria-label': '卡在哪一件事', onchange: (e) => { domain = e.target.value; save('peopleStuck', domain); paintStuck(); } },
     domains.map((d) => h('option', { value: d.id, text: d.label })));
@@ -328,12 +328,12 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     };
     for (const c of cards) {
       const list = byRole[c.role];
-      fill(slots[c.role], c.level === 'enough' ? h('p', { class: 'muted small', text: '這一類不必刻意多找；名單上的人照平常相處。' })
+      fill(slots[c.role], c.level === 'enough' ? h('p', { class: 'muted say', text: '這一類不必刻意多找；名單上的人照平常相處。' })
         : list.length ? h('ul', { class: 'need-chips' }, list.map((e) => chip(slots[c.role], e)))
-          : h('p', { class: 'small' }, h('span', { class: 'muted', text: '名單上還沒有。' }), c.find));
+          : h('p', { class: 'say' }, h('span', { class: 'muted', text: '名單上還沒有。' }), c.find));
     }
     fill(tail,
-      h('p', { class: 'small', text: `貴人生肖：屬${tianyi.animals.join('、')}的人${tyNames.length ? `，名單上是${tyNames.join('、')}` : '，名單上還沒有'}。` }),
+      h('p', { class: 'say', text: `貴人生肖：屬${tianyi.animals.join('、')}的人${tyNames.length ? `，名單上是${tyNames.join('、')}` : '，名單上還沒有'}。` }),
       !others.length ? [
         h('p', { class: 'hint', text: `名單上只有${p.self ? '你自己' : p.name}：到「我的」新增家人朋友（填生日），這裡就會標出誰是哪一種人。` }),
         h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small', text: '去新增', onclick: () => ctx.go('me') })),
@@ -368,7 +368,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
       }
     }
     for (const { spot, slot } of weakSlots) {
-      fill(slot, N.fillLines(N.whoFills(spot, people), spot, { name: W, pron: P, life }).map((t) => h('p', { class: 'small', text: t })));
+      fill(slot, N.fillLines(N.whoFills(spot, people), spot, { name: W, pron: P, life }).map((t) => h('p', { class: 'say', text: t })));
     }
     // 註明放在名字第一次出現的五種人卡底下（優點也是在那裡第一次看到）
     if (failed.length) tail.append(h('p', { class: 'warn', text: `${failed.join('、')}的優點這次沒算出來，名字旁邊和弱點要誰補只看八字；重新整理再試一次。` }));

@@ -18,6 +18,7 @@ import { lifeAt } from '../core/age.js';
 import { ringTo, scrollToEl, reveal, playWhenVisible } from '../ui/motion.js';
 import { revealResult, announce } from '../ui/reveal.js';
 import { FATE, fateLayout, signLabel, sparklePath, constellation } from '../core/fate-thread.js';
+import { legible } from '../ui/svg-fit.js';
 
 const ROWS = [
   ['Sun', '太陽'],
@@ -219,7 +220,7 @@ export function mountMatch(root, ctx) {
           aspects.length > 5 ? h('details', { class: 'more' }, h('summary', { text: `其他 ${aspects.length - 5} 個相位` }), h('ul', { class: 'reasons' }, aspects.slice(5).map(aspectLi))) : null,
         ] : null,
         h('p', { class: 'hint', text: `計分依據：${r.basis}。` }),
-        r.story && aspects.length ? h('p', { class: 'muted small', text: `太陽星座：${r.story.summary}${r.story.flavor}` }) : null,
+        r.story && aspects.length ? h('p', { class: 'muted say', text: `太陽星座：${r.story.summary}${r.story.flavor}` }) : null,
         bm ? h('div', { class: 'point' }, h('span', { class: 'sys sys-血型', text: '血型' }), h('span', { text: `${bm.pair}：${bm.text}（流行文化說法，不計分）` })) : null,
         shareButton(`${people[0].name} × ${people[1].name}`, r.total, r.label, aspects.length ? aspects.slice(0, 3).map((x) => `${x.title}（差 ${x.dev}°）`) : [r.story ? r.story.summary : '', ...(r.story ? r.story.tips : [])]),
       );
@@ -297,12 +298,12 @@ export function mountMatch(root, ctx) {
         h('p', { text: m.path.lead }),
         h('ul', { class: 'reasons' }, m.path.checklist.map((t) => h('li', { class: 'tone-info', text: t }))),
         h('p', { class: 'gold', text: m.path.rule }),
-        m.path.help ? h('p', { class: 'small', text: m.path.help }) : null,
+        m.path.help ? h('p', { class: 'say', text: m.path.help }) : null,
         h('details', { class: 'more red-flags' },
           h('summary', { text: RED_FLAGS.title }),
           h('ul', { class: 'reasons' }, RED_FLAGS.items.map((t) => h('li', { class: 'tone-bad', text: t }))),
           h('p', { text: RED_FLAGS.note }),
-          h('p', { class: 'small', text: RED_FLAGS.help })));
+          h('p', { class: 'say', text: RED_FLAGS.help })));
       const extra = [
         m.thisYear.length ? [h('h3', { text: '今年要多體諒對方的地方' }), h('ul', { class: 'reasons' }, m.thisYear.map((t) => h('li', { class: 'tone-info', text: t })))] : null,
         days ? [
@@ -446,14 +447,14 @@ export function mountMatch(root, ctx) {
     const short = (n) => (n.length > 6 ? `${n.slice(0, 5)}…` : n);
     const col = (side, x) => SYN_BODIES.map((k, i) => s('g', { class: 'fam-pop', style: { '--i': String(i) } },
       s('circle', { cx: x, cy: yOf(k), r: used[side].has(k) ? 6 : 4, class: 'fam-dot', style: { color: used[side].has(k) ? 'var(--gold)' : 'var(--hairline-strong)' } }),
-      s('text', { x: side === 'a' ? x - 12 : x + 12, y: yOf(k) + 4, 'text-anchor': side === 'a' ? 'end' : 'start', class: 'fam-sub', text: SYN_NAME[k] })));
+      s('text', { x: side === 'a' ? x - 12 : x + 12, y: yOf(k), dy: '0.36em', 'text-anchor': side === 'a' ? 'end' : 'start', class: 'fam-sub', text: SYN_NAME[k] })));
     const count = (tone) => shown.filter((x) => x.tone === tone).length;
-    return s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'fam-map syn-map', role: 'img', 'aria-label': `兩張星盤的連線圖：${shown.length} 條主要相位，互相加分 ${count('good')} 條、容易摩擦 ${count('hard')} 條、有好有壞 ${count('mixed')} 條。逐條說明在下面的相位清單。` },
+    return legible(s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'fam-map syn-map', role: 'img', 'aria-label': `兩張星盤的連線圖：${shown.length} 條主要相位，互相加分 ${count('good')} 條、容易摩擦 ${count('hard')} 條、有好有壞 ${count('mixed')} 條。逐條說明在下面的相位清單。` },
       s('text', { x: xa, y: 16, 'text-anchor': 'middle', class: 'fam-name', text: short(names[0]) }),
       s('text', { x: xb, y: 16, 'text-anchor': 'middle', class: 'fam-name', text: short(names[1]) }),
       shown.map((x, i) => s('line', { x1: xa + 7, y1: yOf(x.x), x2: xb - 7, y2: yOf(x.y), pathLength: 1, class: `fam-edge ${TONE[x.tone] || 'mid'}`, style: { '--i': String(i), strokeWidth: i < 3 ? '3' : '1.8' } })),
       col('a', xa),
-      col('b', xb));
+      col('b', xb)));
   }
 
   function aspectLi(x) {

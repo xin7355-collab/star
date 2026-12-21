@@ -65,11 +65,11 @@ export function masterCard({ title = '老師怎麼看', sub = '斷語、原因�
     boosts.length ? h('details', { class: 'more' }, h('summary', { text: boostTitle }), h('ul', { class: 'reasons' }, boosts.map((t) => h('li', { class: 'tone-good', text: t })))) : null,
   ];
   // 依據與限制：照哪一派算、出處、限制（第二層，和交叉分析的「各系統的流派、出處與限制」同一種寫法），排在完整解讀的最後面。
-  // 用段落不用 ul.reasons：清單的字級會蓋過 small，限制句看起來比依據還大
+  // 用段落不用 ul.reasons：清單的字級會蓋過 fine，限制句看起來比依據還大
   const basisBox = hasBasis ? h('details', { class: 'more master-basis' }, h('summary', { text: '依據與限制' }),
-    basis.schools.length ? h('p', { class: 'small', text: `流派：${basis.schools.join('、')}` }) : null,
-    basis.cites.length ? h('p', { class: 'small', text: `出處：${basis.cites.join('；')}` }) : null,
-    basis.limits.map((t) => h('p', { class: 'small', text: `限制：${t}` }))) : null;
+    basis.schools.length ? h('p', { class: 'fine', text: `流派：${basis.schools.join('、')}` }) : null,
+    basis.cites.length ? h('p', { class: 'fine', text: `出處：${basis.cites.join('；')}` }) : null,
+    basis.limits.map((t) => h('p', { class: 'fine', text: `限制：${t}` }))) : null;
   return h(
     inline ? 'div' : 'section',
     { class: inline ? 'master master-inline' : 'card master', id },
@@ -93,7 +93,7 @@ export function masterCard({ title = '老師怎麼看', sub = '斷語、原因�
       h('h3', { text: '搭配看，看得更準' }),
       h('ul', { class: 'combos' }, combos.map((c) => h('li', {},
         h('button', { type: 'button', class: 'btn small', text: c.label, onclick: () => onGo(...c.go) }),
-        h('span', { class: 'muted small', text: c.why })))),
+        h('span', { class: 'muted note', text: c.why })))),
     ] : null,
     // 存到紀錄、存成圖卡、加到行事曆：對這份結論的動作，放在卡底、不收進「看完整解讀」。
     // 以前跟著命盤卡一起收進「看推算過程」，要先打開推算過程才存得了（12/13 E2E 抓到）

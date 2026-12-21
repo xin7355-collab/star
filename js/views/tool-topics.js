@@ -63,7 +63,7 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
     h('ul', { class: 'reasons' }, yp.all.map((y) => {
       const lv = y.score >= yp.goodAt ? ['旺', 'tone-good', 'good'] : y.score <= yp.careAt ? ['要守', 'tone-bad', 'care'] : ['平', 'tone-info', ''];
       const x = topic === 'love' && love && lv[2] ? shareX(y.year, lv[2]) : null;
-      return h('li', { class: lv[1] }, h('b', { text: `${ya(y.year)}　${lv[0]}` }), h('span', { class: 'small', text: y.why.length ? `：${y.why.join('、')}` : '：流年平穩' }),
+      return h('li', { class: lv[1] }, h('b', { text: `${ya(y.year)}　${lv[0]}` }), h('span', { class: 'note', text: y.why.length ? `：${y.why.join('、')}` : '：流年平穩' }),
         x !== null ? h('span', { class: 'muted small', text: x >= 0.995 ? '（每個時辰都是）' : `（${BV.shareWord(x)}的出生時間也是）` }) : null);
     })),
     h('p', { class: 'muted small', text: '依據：八字流年的十神、喜忌、沖合，紫微流年的命宮與四化。命理講趨勢，事情還是看人怎麼做。' }));
@@ -76,7 +76,7 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
     const pct = (x) => (x >= 0.995 ? '全部' : BV.shareWord(x));
     const line = (list, kind, label) => (list.length ? `${label}：${list.map((y) => `${ya(y.year)}${pct(shareX(y.year, kind))}`).join('、')}` : '');
     const rows = [line(yp.good, 'good', '感情運旺'), line(yp.care, 'care', '感情要多溝通')].filter(Boolean);
-    return rows.length ? h('div', { class: 'small', id: 'topic-love-share' },
+    return rows.length ? h('div', { class: 'say', id: 'topic-love-share' },
       h('p', { text: `${input.timeGuess ? '時辰是推測的' : '沒填出生時間'}，${love.window ? '記得的時段裡的' : '十二個'}時辰逐一排過，各有幾成的出生時間也是這樣——${rows.join('；')}。` }),
       h('p', { class: 'muted small', text: '每個時辰各排一次盤（交節氣那天，節氣前後分開排）；「九成」＝九成的出生時間排出來，那一年都是。' })) : null;
   };

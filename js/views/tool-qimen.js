@@ -173,10 +173,10 @@ export async function drawQimen(p, input, opts) {
     const stem = (label, x) => h('li', { class: 'tone-info' }, h('b', { text: `${label}${x}（${STEM[x].name}）：` }), h('span', { text: STEM[x].text }));
     fill(detail,
       h('h3', {}, h('span', { text: `${q.dir}（${q.gua}${n}宮）` }), ' ', h('span', { class: `badge ${TONE_BADGE[r.tone]}`, text: r.word })),
-      life && life.p === n ? h('p', { class: 'gold small', text: `${p.name}的年命在這一宮。` }) : null,
+      life && life.p === n ? h('p', { class: 'gold say', text: `${p.name}的年命在這一宮。` }) : null,
       h('ul', { class: 'reasons' }, r.lines.map((t, i) => h('li', { class: LUCK_CLASS[lucks[i]], text: t }))),
       h('ul', { class: 'reasons' }, stem('天盤', q.sky), q.sky2 ? stem('天禽帶的天盤', q.sky2) : null, stem('地盤', q.earth)),
-      r.notes.map((t) => h('p', { class: 'muted small', text: t })));
+      r.notes.map((t) => h('p', { class: 'muted say', text: t })));
   }
 
   function lifeEl(c, timeText) {
@@ -188,7 +188,7 @@ export async function drawQimen(p, input, opts) {
       h('p', {}, h('span', { text: `${yearGz}年生，年命是「${life.stem}」${life.hidden ? `（甲年的甲不上盤，藏在${life.stem}下面）` : ''}；${timeText}落在${life.dir}（${life.gua}宮）` }), ' ',
         h('span', { class: `badge ${TONE_BADGE[life.tone]}`, text: life.word })),
       h('ul', { class: 'reasons' }, life.lines.map((t, i) => h('li', { class: LUCK_CLASS[lucks[i]], text: t }))),
-      life.notes.map((t) => h('p', { class: 'muted small', text: t })),
+      life.notes.map((t) => h('p', { class: 'muted say', text: t })),
       alt ? h('p', { class: 'warn', text: `出生時刻靠近立春：年柱也可能是${altYear}，那樣年命是「${alt.stem}」，這個時辰落在${alt.dir}（${alt.word}）。` }) : null,
       lichunNote ? h('p', { class: 'warn', text: `${lichunNote}年命也跟著不同，補上出生時間才能確定。` }) : null,
       h('h3', { text: `${when.m} 月 ${when.d} 日的 13 個時辰，年命順不順` }),
@@ -219,7 +219,7 @@ export async function drawQimen(p, input, opts) {
     order(buttons);
     return h('div', {},
       h('div', { class: 'hours qm-hours', role: 'group', 'aria-label': '這一天各時辰年命順不順' }, buttons),
-      h('p', { class: 'small muted' },
+      h('p', { class: 'fine muted' },
         h('span', { class: 'legend-dot', style: { background: 'var(--good)' } }), '順',
         h('span', { class: 'legend-dot', style: { background: 'var(--track)' } }), '平',
         h('span', { class: 'legend-dot', style: { background: 'var(--poor)' } }), '卡'),
@@ -257,7 +257,7 @@ export async function drawQimen(p, input, opts) {
       h('p', { class: 'small', text: `四柱：${c.pillars.year}年 ${c.pillars.month}月 ${c.pillars.day}日 ${c.pillars.hour}時` }),
       h('p', { class: 'small', text: `${c.term}在 ${c.termAt} 交接；這天的符頭是${c.futou}（${c.yuan}元），旬首${c.xun}藏在${c.xunYi}下面。` }),
       h('p', { class: 'small', text: `值符${c.zhifu.star}轉到${at(c.zhifu.at)}、值使${c.zhishi.door}轉到${at(c.zhishi.at)}；旬空${c.kong.join('')}，驛馬在${c.horse}。` }),
-      chartNotes(c).map((t) => h('p', { class: 'muted small', text: t })),
+      chartNotes(c).map((t) => h('p', { class: 'muted say', text: t })),
       edgeEl(c));
     cells = LAYOUT.map((n) => cellEl(c, n));
     order(cells);

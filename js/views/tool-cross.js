@@ -112,13 +112,13 @@ export async function drawCross(p, input, opts, { ctx }) {
   const sysLine = (s) => h('li', { class: s.available ? '' : 'off' },
     h('b', { text: s.name }), s.personal ? null : h('span', { class: 'badge', text: '大環境' }),
     s.available ? null : h('span', { class: 'badge', text: '不能算' }),
-    h('span', { class: 'small', text: s.available ? s.period.label : s.reason }));
+    h('span', { class: s.available ? 'small' : 'note', text: s.available ? s.period.label : s.reason }));
 
   // 一條依據的流派和出處（V2 第 2 輪 L1）：流派和這個系統主要的一樣、又沒有古籍出處的不寫，免得每一條都重複同一句
   // （主要的流派列在最後一張卡的「各系統的流派、出處與限制」）
   const citeLine = (e, v) => {
     const parts = [e.school !== v.school ? `流派：${SCHOOLS[e.school]}` : '', e.cite ? `出處：${citeText(e.cite)}` : ''].filter(Boolean);
-    return parts.length ? h('p', { class: 'muted small cross-cite', text: parts.join('｜') }) : null;
+    return parts.length ? h('p', { class: 'muted fine cross-cite', text: parts.join('｜') }) : null;
   };
 
   const viewBlock = (v, topic) => {
@@ -134,7 +134,7 @@ export async function drawCross(p, input, opts, { ctx }) {
       DATA_NOTE[v.data] ? h('p', { class: 'muted small', text: DATA_NOTE[v.data] }) : null,
       extra ? h('details', { class: 'cross-evidence' }, h('summary', { text: `依據（${v.evidence.length} 條）` }),
         h('ul', { class: 'reasons' }, v.evidence.map((e) => h('li', { class: TONE[e.dir] },
-          h('span', { class: 'small', text: e.detail }),
+          h('span', { class: 'note', text: e.detail }),
           // 行運的規則名稱（「行運天王星 合相 本命天頂」）就是那句話的開頭，不再重複一次
           h('span', { class: 'muted small', text: `（${[DIR_WORD[e.dir], e.detail.includes(e.rule) ? null : e.rule, e.source].filter(Boolean).join('・')}）` }),
           citeLine(e, v))))) : null);
@@ -148,7 +148,7 @@ export async function drawCross(p, input, opts, { ctx }) {
     return h('li', { class: `cross-row cls-${row.cls}${row.direction ? ` dir-${row.direction}` : ''}`, id: `cross-row-${row.topic}` },
       h('div', { class: 'hour-head' }, h('b', { text: row.label }), h('span', { class: `badge ${badgeClass(row)}`, text: row.badge })),
       h('p', { class: 'cross-conclusion', text: row.conclusion }),
-      h('ul', { class: 'cross-advice' }, row.advice.map((a) => h('li', { class: 'small', text: a }))),
+      h('ul', { class: 'cross-advice' }, row.advice.map((a) => h('li', { text: a }))),
       count ? h('details', { class: 'more cross-detail' }, h('summary', { text: `各系統怎麼說（${count}）` }),
         row.views.map((v) => viewBlock(v, row.topic)),
         silent.length ? h('p', { class: 'muted small', text: `${silent.join('、')}：這段期間在這個主題沒有好壞的訊號。` }) : null,
@@ -179,7 +179,7 @@ export async function drawCross(p, input, opts, { ctx }) {
     fill(warnBody, r.warnings.length
       ? h('ul', { class: 'reasons cross-warn-list' }, r.warnings.map((w) => h('li', { class: 'tone-bad' },
         h('div', { class: 'hour-head' }, h('b', { text: w.label }), h('span', { class: `badge ${LEVEL_BADGE[w.level]}`, text: LEVEL_LABEL[w.level] })),
-        h('span', { class: 'small', text: w.text }))))
+        h('span', { text: w.text }))))
       : h('p', { class: 'muted', text: '這段期間沒有系統說要小心的主題。' }));
     // 每個主題都分到一張（tests/cross-analysis.test.js 檢查），換期間時三張一起重畫
     topicCards(r.life);
@@ -188,9 +188,9 @@ export async function drawCross(p, input, opts, { ctx }) {
     fill(basisBody, X.basisOf(r).map((b) => h('div', { class: 'cross-basis-sys', id: `cross-basis-${b.id}` },
       h('h4', { text: b.name }),
       b.available ? [
-        h('p', { class: 'small', text: `流派：${b.schools.join('、')}` }),
-        b.cites.length ? h('p', { class: 'small', text: `出處：${b.cites.join('；')}` }) : null,
-        b.limits.map((t) => h('p', { class: 'small', text: `限制：${t}` })),
+        h('p', { class: 'fine', text: `流派：${b.schools.join('、')}` }),
+        b.cites.length ? h('p', { class: 'fine', text: `出處：${b.cites.join('；')}` }) : null,
+        b.limits.map((t) => h('p', { class: 'fine', text: `限制：${t}` })),
       ] : h('p', { class: 'muted small', text: b.reason }))));
   }
 

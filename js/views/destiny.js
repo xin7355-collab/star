@@ -101,7 +101,7 @@ function extraWarnings(ws, src) {
   const citeOf = (w) => {
     const r = src.warnRule(w);
     const parts = [r.school !== 'ziping' ? `流派：${src.SCHOOLS[r.school]}` : '', r.cite ? `出處：${src.citeText(r.cite)}` : ''].filter(Boolean);
-    return parts.length ? h('div', { class: 'muted warn-cite', text: parts.join('｜') }) : null;
+    return parts.length ? h('div', { class: 'muted fine warn-cite', text: parts.join('｜') }) : null;
   };
   return h('details', { class: 'more' },
     h('summary', { text: `其他傳統說法（不影響等級，${list.length} 條）` }),
@@ -109,7 +109,7 @@ function extraWarnings(ws, src) {
       h('b', { text: `${w.title}：` }),
       h('span', { text: `${w.condition}${w.position ? `（${w.position}）` : ''}。${w.explanation}${w.advice}` }),
       citeOf(w)))),
-    h('p', { class: 'muted small warn-limit', text: WARN_LIMIT }));
+    h('p', { class: 'muted fine warn-limit', text: WARN_LIMIT }));
 }
 
 /**
@@ -140,7 +140,7 @@ function tiaohouBlock(t) {
   return [
     h('h3', { text: `調候用神：${t.found.map((f) => f.gan + f.wx).join('、')}（《窮通寶鑑》）` }),
     h('p', { text: `${t.rule}。` }),
-    h('p', { class: 'muted small', text: `原文：「${t.quote}」` }),
+    h('p', { class: 'muted fine', text: `原文：「${t.quote}」` }),
     t.note ? h('p', { class: 'small', text: `補充：${t.note}。` }) : null,
     h('ul', { class: 'reasons' },
       t.found.map((f) => h('li', { class: f.how === '透' ? 'tone-good' : 'tone-info', text: f.text })),
@@ -1076,7 +1076,7 @@ export function mountDestiny(root, ctx) {
           }),
           h('div', { class: 'pal-map-center', 'aria-hidden': 'true' }, h('b', { text: '12 宮' }), h('span', { text: '每一宮管人生的一件事；點一宮看放大說明' })))),
       grid,
-      h('div', { class: 'legend small' }, h('span', { class: 'mg mg-lu', text: '祿' }), ' 化祿 ', h('span', { class: 'mg mg-quan', text: '權' }), ' 化權 ', h('span', { class: 'mg mg-ke', text: '科' }), ' 化科 ', h('span', { class: 'mg mg-ji', text: '忌' }), ' 化忌・', h('span', { class: 'legend-box decadal' }), childhood ? ' 童限・' : ' 目前大限・', h('span', { class: 'legend-box yearly' }), ' 今年流年'),
+      h('div', { class: 'legend fine' }, h('span', { class: 'mg mg-lu', text: '祿' }), ' 化祿 ', h('span', { class: 'mg mg-quan', text: '權' }), ' 化權 ', h('span', { class: 'mg mg-ke', text: '科' }), ' 化科 ', h('span', { class: 'mg mg-ji', text: '忌' }), ' 化忌・', h('span', { class: 'legend-box decadal' }), childhood ? ' 童限・' : ' 目前大限・', h('span', { class: 'legend-box yearly' }), ' 今年流年'),
       hs ? h('p', { class: 'small', text: `今年流年四化：${hs.yearlyMutagen.map((s, i) => `${s}化${'祿權科忌'[i]}`).join('、')}` }) : null,
       h('p', { class: 'hint', text: '點任一宮：下方放大顯示星曜解說，命盤上畫出它的三方四正。' }),
       detail,
@@ -1213,7 +1213,7 @@ export function mountDestiny(root, ctx) {
       { class: 'card' },
       fill(codeBox, summary,
         h('p', { class: 'hint', text: '用生日數字加總的另一套算法（V1 規則），和上面的 13 月亮曆銀河印記不是同一個系統，兩邊的數字不用互相對照。' }),
-        h('div', { class: 'maya-grid' }, r.items.map((it) => h('div', { class: `maya-cell${it.key === 'C' ? ' wide' : ''}` }, h('div', { class: 'muted small', text: it.label }), h('div', { class: 'maya-value', text: it.value === null ? '—' : String(it.value) }), h('div', { text: it.keyword ? `${it.value % 10}｜${it.keyword}` : '不適用' })))),
+        h('div', { class: 'maya-grid' }, r.items.map((it) => h('div', { class: `maya-cell${it.key === 'C' ? ' wide' : ''}` }, h('div', { class: 'muted fine', text: it.label }), h('div', { class: 'maya-value', text: it.value === null ? '—' : String(it.value) }), h('div', { text: it.keyword ? `${it.value % 10}｜${it.keyword}` : '不適用' })))),
         r.exception ? h('p', { class: 'hint', text: '1910–1921、2010–2021 年出生：依規則 A、B 不適用，C 為 10。' }) : null,
         (() => {
           const cm = MM.mayaCodeMaster(r, { name: p.self ? '你' : p.name });
@@ -1379,7 +1379,7 @@ export function mountDestiny(root, ctx) {
       h('p', { text: `波符的主題是${ws.seal.name}（${wst.keys.join('、')}）：${wst.gist}` }),
       h('p', { class: 'muted small', text: MT.WAVESPELL_TEXT }),
       playWhenVisible(h('div', { class: 'tz-wrap' }, MG.tzolkinGrid({ kin, today, label: `卓爾金曆 260 格：你的 KIN ${kin} 在第 ${Math.ceil(kin / 20)} 欄第 ${((kin - 1) % 20) + 1} 列；今天是 KIN ${today}` }))),
-      h('div', { class: 'tz-legend small' },
+      h('div', { class: 'tz-legend fine' },
         h('span', { class: 'k-me', text: `你：KIN ${kin}` }),
         h('span', { class: 'k-today', text: `今天：KIN ${today} ${name(today)}` }),
         h('span', { class: 'k-ws', text: '你的波符' })),
@@ -1530,7 +1530,7 @@ export function mountDestiny(root, ctx) {
       h('div', { class: 'cg-hero' },
         h('b', { class: 'cg-weight', text: r.text }),
         h('span', { class: 'badge', text: `骨重${band.name}` }),
-        h('span', { class: 'muted small', text: pct <= 0 ? '幾乎是最輕的組合' : pct >= 99 ? '幾乎是最重的組合' : `所有年月日時的組合裡，比你輕的約占 ${pct}%` })),
+        h('span', { class: 'muted note', text: pct <= 0 ? '幾乎是最輕的組合' : pct >= 99 ? '幾乎是最重的組合' : `所有年月日時的組合裡，比你輕的約占 ${pct}%` })),
       h('div', { class: 'cg-bar', role: 'img', 'aria-label': `骨重的組成：${parts.map(([k, , q]) => `${k} ${formatWeight(q)}`).join('、')}` },
         parts.map(([k, , q], i) => h('span', { class: `cg-seg s${i}`, style: { flexGrow: String(q) } }, h('b', { text: k }), h('small', { text: formatWeight(q) })))),
       h('p', { class: 'muted small', text: `${parts.map(([k, label, q]) => `${k}（${label}）${formatWeight(q)}`).join('、')}，合計 ${r.text}。` }),
@@ -1667,7 +1667,7 @@ export function mountDestiny(root, ctx) {
           p.quiz ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small ghost', text: '看測驗哪幾題不一樣', onclick: () => scrollToSection('tc-diff') })) : null] : null,
         syn.singles.length ? h('details', { class: 'more', id: 'syn-singles' }, h('summary', { text: `只有一家提到的（${syn.singles.length} 項，沒寫進結論）` }),
           h('ul', { class: 'plain small' }, syn.singles.map((x) => h('li', {}, h('b', { text: `${x.label}：` }), h('span', { text: x.text }))))) : null,
-        !p.quiz ? h('div', { class: 'actions' }, h('span', { class: 'muted small', text: `做了興趣與性格測驗${quizLater ? `（${QUIZ_AGE} 歲以後本人作答）` : ''}，這裡會用測驗當裁判：命盤說${who}有、測驗說不像的，不寫成${who}的特質。` }),
+        !p.quiz ? h('div', { class: 'actions' }, h('span', { class: 'muted note', text: `做了興趣與性格測驗${quizLater ? `（${QUIZ_AGE} 歲以後本人作答）` : ''}，這裡會用測驗當裁判：命盤說${who}有、測驗說不像的，不寫成${who}的特質。` }),
           quizLater ? null : h('button', { type: 'button', class: 'btn small ghost', text: '去做測驗', onclick: () => switchTool('career', 'quiz-card') })) : null,
         h('details', { class: 'more', id: 'syn-how' }, h('summary', { text: '老師解盤怎麼整合的' }),
           h('ul', { class: 'plain small' },
@@ -1772,7 +1772,7 @@ export function mountDestiny(root, ctx) {
       return h('div', { class: 'table-wrap' }, h('table', { class: 'compare name-cmp' },
         h('thead', {}, h('tr', {}, ['名字', '綜合分', '人格', '總格', '三才', baziCol ? '補到喜用' : null].filter(Boolean).map((t) => h('th', { scope: 'col', text: t })))),
         h('tbody', {}, items.map(({ label, name, r, tools }) => h('tr', { class: r.ok && r.score === best && items.length > 1 ? 'best' : '' },
-          h('th', { scope: 'row' }, h('div', { text: name }), label ? h('div', { class: 'muted small', text: label }) : null, tools ? h('div', { class: 'cmp-tools' }, tools) : null),
+          h('th', { scope: 'row' }, h('div', { text: name }), label ? h('div', { class: 'muted fine', text: label }) : null, tools ? h('div', { class: 'cmp-tools' }, tools) : null),
           ...(r.ok
             ? [
               h('td', { text: `${r.score}${r.score === best && items.length > 1 ? ' ★' : ''}` }),

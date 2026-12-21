@@ -7,6 +7,7 @@ import { cardHead } from '../ui/icons.js';
 import { relationLabel } from '../core/records.js';
 import { loadProfile } from './profile.js';
 import { playWhenVisible } from '../ui/motion.js';
+import { legible } from '../ui/svg-fit.js';
 import { ageAt } from '../core/age.js';
 
 const MAX = 8; // 關係圖最多放 8 個人，再多手機上看不清楚
@@ -36,19 +37,19 @@ function relationMap(center, others) {
     'g',
     { class: `fam-node${big ? ' center' : ''}`, transform: `translate(${x.toFixed(1)} ${y.toFixed(1)})`, style: { '--i': String(big ? 0 : i + 1) } },
     s('g', { class: 'fam-pop' },
-      s('circle', { r: big ? 30 : 24, class: `fam-dot wx-${WX_VAR[m.dm]}` }),
-      s('text', { y: big ? -2 : -3, 'text-anchor': 'middle', class: 'fam-name', text: m.short }),
-      s('text', { y: big ? 13 : 11, 'text-anchor': 'middle', class: 'fam-sub', text: `${m.dayGan}${m.dm}` })),
+      s('circle', { r: big ? 32 : 28, class: `fam-dot wx-${WX_VAR[m.dm]}` }),
+      s('text', { dy: big ? '-0.15em' : '-0.25em', 'text-anchor': 'middle', class: 'fam-name', text: m.short }),
+      s('text', { dy: big ? '1.1em' : '0.95em', 'text-anchor': 'middle', class: 'fam-sub', text: `${m.dayGan}${m.dm}` })),
   );
   const label = `${center.short}和${others.map((o) => `${o.short}：${o.pair.label}`).join('；')}`;
-  return s(
+  return legible(s(
     'svg',
     { viewBox: `0 0 ${W} ${H}`, class: 'fam-map', role: 'img', 'aria-label': `家人關係圖。${label}` },
     s('circle', { cx, cy, r: R, class: 'fam-orbit' }),
     edges,
     others.map((o, i) => node(o, pos[i].x, pos[i].y, i, false)),
     node(center, cx, cy, 0, true),
-  );
+  ));
 }
 
 export async function drawFamily(p, input, opts, { ctx, actions }) {

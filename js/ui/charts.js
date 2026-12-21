@@ -4,6 +4,7 @@
 
 import { h, s } from './dom.js';
 import { DIR_DEG, MOUNTAINS } from '../core/compass.js';
+import { legible } from './svg-fit.js';
 
 const RAD = Math.PI / 180;
 /** 角度以「正上方＝0°、順時針」計（北在上，和九宮格、地圖一致） */
@@ -41,13 +42,13 @@ export function luopan(personal) {
   const C = 150;
   const byDir = personal ? Object.fromEntries(personal.stars.map((st) => [st.dir, st])) : {};
   const dial = s('g', { class: 'lp-dial' });
-  dial.append(s('circle', { cx: C, cy: C, r: 146, class: 'lp-rim' }), s('circle', { cx: C, cy: C, r: 118, class: 'lp-ring' }), s('circle', { cx: C, cy: C, r: 76, class: 'lp-ring' }));
+  dial.append(s('circle', { cx: C, cy: C, r: 146, class: 'lp-rim' }), s('circle', { cx: C, cy: C, r: 118, class: 'lp-ring' }), s('circle', { cx: C, cy: C, r: 72, class: 'lp-ring' }));
   // 二十四山
   [...MOUNTAINS].forEach((ch, i) => {
     const deg = i * 15;
     const [x, y] = pt(C, C, 132, deg);
     const main = i % 2 === 0 && '子卯午酉'.includes(ch);
-    dial.append(s('text', { x: f(x), y: f(y + 4.5), 'text-anchor': 'middle', class: `lp-mt${main ? ' main' : ''}`, transform: `rotate(${deg} ${f(x)} ${f(y)})`, text: ch }));
+    dial.append(s('text', { x: f(x), y: f(y), dy: '0.37em', 'text-anchor': 'middle', class: `lp-mt${main ? ' main' : ''}`, transform: `rotate(${deg} ${f(x)} ${f(y)})`, text: ch }));
     const [a, b] = pt(C, C, 118, deg + 7.5);
     const [c, d] = pt(C, C, 146, deg + 7.5);
     dial.append(s('line', { x1: f(a), y1: f(b), x2: f(c), y2: f(d), class: 'lp-tick' }));
@@ -56,11 +57,11 @@ export function luopan(personal) {
   Object.entries(DIR_DEG).forEach(([dir, deg], i) => {
     const st = byDir[dir];
     const kind = st ? (st.good ? 'good' : 'bad') : 'plain';
-    dial.append(s('path', { d: sector(C, C, 76, 118, deg - 22.5, deg + 22.5), class: `lp-sector ${kind}`, style: { '--i': String(i) } }));
+    dial.append(s('path', { d: sector(C, C, 72, 118, deg - 22.5, deg + 22.5), class: `lp-sector ${kind}`, style: { '--i': String(i) } }));
     // 方位名在上、八宅星在下，疊成兩行：以前沿著半徑排，東西兩側會黏成「西禍害」「天醫東」
-    const [x, y] = pt(C, C, 97, deg);
-    dial.append(s('text', { x: f(x), y: f(st ? y - 2 : y + 4), 'text-anchor': 'middle', class: 'lp-dir', text: dir }));
-    if (st) dial.append(s('text', { x: f(x), y: f(y + 12), 'text-anchor': 'middle', class: `lp-star ${kind}`, text: st.key }));
+    const [x, y] = pt(C, C, 95, deg);
+    dial.append(s('text', { x: f(x), y: f(y), dy: st ? '-0.17em' : '0.36em', 'text-anchor': 'middle', class: 'lp-dir', text: dir }));
+    if (st) dial.append(s('text', { x: f(x), y: f(y), dy: '0.95em', 'text-anchor': 'middle', class: `lp-star ${kind}`, text: st.key }));
     dial.append(trigram(C, C, 52, deg, HOUTIAN[dir]));
   });
   const needle = s('g', { class: 'lp-needle' },
@@ -69,13 +70,13 @@ export function luopan(personal) {
     s('circle', { cx: C, cy: C, r: 3.5, class: 'lp-pin' }));
   const good = personal ? personal.stars.filter((st) => st.good).map((st) => `${st.key}${st.dir}`).join('、') : '';
   const bad = personal ? personal.stars.filter((st) => !st.good).map((st) => `${st.key}${st.dir}`).join('、') : '';
-  return s(
+  return legible(s(
     'svg',
     { viewBox: '0 0 300 300', class: 'luopan', role: 'img', 'aria-label': personal ? `羅盤（北在上）：吉方 ${good}；凶方 ${bad}` : '羅盤（北在上）：二十四山與後天八卦' },
     dial,
     s('circle', { cx: C, cy: C, r: 36, class: 'lp-pool' }),
     needle,
-  );
+  ));
 }
 
 /**
@@ -97,7 +98,7 @@ export function liveCompass(personal, marks = []) {
     list.forEach((m, i) => {
       const deg = DIR_DEG[m.dir] + (i - (list.length - 1) / 2) * 13;
       const [x, y] = pt(C, C, 166, deg);
-      const text = s('text', { x: f(x), y: f(y + 5), 'text-anchor': 'middle', text: m.label });
+      const text = s('text', { x: f(x), y: f(y), dy: '0.37em', 'text-anchor': 'middle', text: m.label });
       labels.push({ text, x: f(x), y: f(y) });
       rot.append(s('g', { class: `lp-mark ${m.kind}`, 'data-id': m.id }, s('circle', { cx: f(x), cy: f(y), r: 13 }), text));
     });
@@ -143,8 +144,10 @@ export function wuxingWheel(ys, dm) {
   const role = (w) => (w === ys.primary || w === ys.secondary ? 'xi' : ys.avoid.includes(w) ? 'ji' : '');
   const arcs = WX.map((w, i) => {
     const next = WX[(i + 1) % 5];
-    const a0 = i * 72 + 15;
-    const a1 = i * 72 + 57;
+    // 最下面那條（金生水）兩頭多縮一點：兩個圈的標籤就在那個高度，箭頭會壓到「日主」
+    const cut = i === 2 ? 21 : 15;
+    const a0 = i * 72 + cut;
+    const a1 = (i + 1) * 72 - cut;
     const [x0, y0] = pt(C, C, R + 26, a0);
     const [x1, y1] = pt(C, C, R + 26, a1);
     return s('path', { d: `M${f(x0)} ${f(y0)} A${R + 26} ${R + 26} 0 0 1 ${f(x1)} ${f(y1)}`, pathLength: 1, class: 'wx-sheng', 'marker-end': 'url(#wx-arrow)', style: { '--i': String(i) }, 'aria-label': `${w}生${next}` });
@@ -165,14 +168,14 @@ export function wuxingWheel(ys, dm) {
         s('text', { y: 5, 'text-anchor': 'middle', class: 'wx-char', text: w }),
         tag ? s('text', { y: f(r + 15), 'text-anchor': 'middle', class: `wx-tag ${tagClass}`, text: tag }) : null));
   });
-  return s(
+  return legible(s(
     'svg',
     { viewBox: '0 0 260 270', class: 'wx-wheel', role: 'img', 'aria-label': `五行生剋圖：日主${dm}，喜用${ys.primary}、${ys.secondary}，忌${ys.avoid.join('、')}；份量 ${WX.map((w) => `${w}${ys.weight[w]}`).join('、')}` },
     s('defs', {}, s('marker', { id: 'wx-arrow', viewBox: '0 0 8 8', refX: 6, refY: 4, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, s('path', { d: 'M0 0 L8 4 L0 8Z', class: 'wx-arrowhead' }))),
     kes,
     arcs,
     nodes,
-  );
+  ));
 }
 
 /** 載入中：一圈八卦慢慢轉，取代「計算中…」純文字（轉的是整個 svg，見 app.css .loader-svg） */

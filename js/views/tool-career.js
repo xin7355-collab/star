@@ -265,10 +265,10 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     return h('div', { class: 'opt' },
       h('div', { class: 'opt-head' }, h('b', { text: job.name }), h('span', { class: 'badge', text: tag }), h('span', { class: `badge ${FIT_CLASS[fit.level]}`, text: `命理${fit.level}` }),
         item && item.distance !== 'start' ? h('span', { class: 'muted small', text: old ? `上手：${UPTAKE[item.distance]}` : `轉換：${DISTANCE[item.distance]}` }) : null),
-      h('p', { class: 'muted small opt-meta', text: jobMeta(job, { detail: true }) }),
+      h('p', { class: 'muted fine opt-meta', text: jobMeta(job, { detail: true }) }),
       refineBlock(job),
       scoreBar('綜合', overall.score),
-      h('p', { class: 'muted small opt-parts', text: partsText(overall) }),
+      h('p', { class: 'muted fine opt-parts', text: partsText(overall) }),
       h('p', { class: 'small opt-wage' }, h('b', { text: '收入：' }), h('span', { text: wageText(job) })),
       item && item.readiness ? h('p', { class: 'small ready-line' }, h('b', { text: '準備度：' }), h('span', { text: readyLine(item.readiness) })) : null,
       traitChips(job),
@@ -346,9 +346,9 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       s.distance ? h('span', { class: 'muted small', text: ` 轉換：${DISTANCE[s.distance]}` }) : null,
       h('ul', { class: 'rec-why' }, s.reasons.map((t) => h('li', { class: 'small', text: t }))),
       h('div', { class: 'small' }, h('b', { text: '收入：' }), h('span', { text: wageText(s.job) })),
-      h('div', { class: 'muted small', text: partsText(s.overall) }),
+      h('div', { class: 'muted fine', text: partsText(s.overall) }),
       s.similar.length ? h('div', { class: 'muted small', text: `同一類還有：${s.similar.map((x) => x.name).join('、')}` }) : null,
-      h('div', { class: 'muted small', text: jobMeta(s.job) }),
+      h('div', { class: 'muted fine', text: jobMeta(s.job) }),
       addTarget(s.job.id));
     // 還沒算進來的指標：講清楚去哪裡補（「做適合自己的事」不對應工作傾向，選了就不算缺）
     const missing = [
@@ -374,7 +374,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     const abilityItem = (s) => h('li', { class: 'tone-good' },
       h('b', { text: s.job.name }), ' ', h('span', { class: `badge ${FIT_CLASS[s.fit.level]}`, text: s.fit.level }),
       s.readiness ? h('span', { class: 'badge alt', text: `準備度 ${s.readiness.pct}` }) : null,
-      h('div', { class: 'muted small', text: jobMeta(s.job) }),
+      h('div', { class: 'muted fine', text: jobMeta(s.job) }),
       s.readiness && (s.readiness.haveSkills.length || s.readiness.haveCerts.length)
         ? h('div', { class: 'small', text: `${who}已經有：${[...s.readiness.haveSkills, ...s.readiness.haveCerts].join('、')}` }) : null,
       addTarget(s.job.id));
@@ -439,7 +439,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
   const voteList = h('ul', { class: 'reasons' }, r.ranked.map((n) => h('li', { class: n.count >= 2 ? 'tone-good' : 'tone-info' },
     h('b', { text: `${n.label}：` }),
     h('span', { class: 'count', text: n.count ? `${n.count} 個系統${n.blood ? '＋血型' : ''}` : '只有血型' }),
-    h('span', { class: 'muted small', text: n.count ? `（${sourceList(n.blood ? [...n.sources, n.blood] : n.sources)}）` : '（流行文化）' }))));
+    h('span', { class: 'muted fine', text: n.count ? `（${sourceList(n.blood ? [...n.sources, n.blood] : n.sources)}）` : '（流行文化）' }))));
   const emList = h('div', { class: 'em-list' }, r.emerging.map((e) => h('details', { class: 'em' },
     h('summary', {}, h('b', { text: e.name }), h('span', { class: `em-level ${EM_FIT[e.level]}`, text: e.level })),
     h('p', { class: 'muted small', text: e.desc }),
@@ -557,12 +557,12 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     old ? cardHead(h, 'calendar', `做事的時機：${span(timeline.length || 10)}`, '動、穩、守：哪幾年適合開始新的事')
       : cardHead(h, 'calendar', `工作運：${span(timeline.length || 30)}`, '衝、穩、守、升官年：哪一年做什麼'),
     old && goHead ? h('div', { class: 'promo-box', id: 'job-go' }, h('p', { class: 'gold', text: goHead }),
-      goPassed ? h('p', { class: 'small', text: passedLine(goPassed, C.TIMELINE_MODE_OLD.go.label) }) : null) : null,
+      goPassed ? h('p', { class: 'say', text: passedLine(goPassed, C.TIMELINE_MODE_OLD.go.label) }) : null) : null,
     !old && promoHead ? h('div', { class: 'promo-box', id: 'job-promo' },
       h('p', { class: 'gold', text: promoHead }),
-      promoPassed ? h('p', { class: 'small', text: promoPassed }) : null,
-      promoMore ? h('p', { class: 'small', text: promoMore }) : null,
-      firstLine ? h('p', { class: 'small', text: firstLine }) : null) : null,
+      promoPassed ? h('p', { class: 'say', text: promoPassed }) : null,
+      promoMore ? h('p', { class: 'say', text: promoMore }) : null,
+      firstLine ? h('p', { class: 'say', text: firstLine }) : null) : null,
     decadeLines.length ? h('ul', { class: 'reasons' }, decadeLines) : null,
     timeline.length ? timelineList : h('p', { class: 'muted', text: '時間軸需要八字：到「我的」確認生日資料。' }),
     later.length ? h('details', { class: 'more', id: 'job-years-later' },

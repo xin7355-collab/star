@@ -80,7 +80,7 @@ export function quizCard({ p, who, ctx, today, age = null, young: kid = null, ol
     const done = Math.round((i / QUESTIONS.length) * 100);
     const qText = q.part === 'interest' ? `你喜不喜歡：${q.text}？` : `${q.text}。`;
     fill(body,
-      h('p', { class: 'quiz-progress muted small', text: `第 ${i + 1}／${QUESTIONS.length} 題・${q.part === 'interest' ? '職業興趣' : '性格'}` }),
+      h('p', { class: 'quiz-progress muted fine', text: `第 ${i + 1}／${QUESTIONS.length} 題・${q.part === 'interest' ? '職業興趣' : '性格'}` }),
       h('div', { class: 'quiz-track', role: 'progressbar', 'aria-label': '作答進度', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(done) },
         h('div', { class: 'quiz-fill', style: { width: `${done}%` } })),
       h('h3', { class: 'quiz-q', id: `quiz-q-${i}`, text: qText }),

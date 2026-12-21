@@ -108,7 +108,7 @@ function luckCard(data, ctx, W, TITLE) {
     'section',
     { class: 'card feature', id: 'today-luck' },
     cardHead(h, 'coin', TITLE.luck, `財神方位：${windfall.caiPosition}`),
-    h('div', { class: 'score-hero' }, h('div', { class: 'center', style: { minWidth: '92px' } }, num, h('div', { class: `small ${LEVEL_CLASS[windfall.level] || ''}`, text: windfall.level })), h('p', { class: 'summary', text: windfall.advice })),
+    h('div', { class: 'score-hero' }, h('div', { class: 'center', style: { minWidth: '92px' } }, num, h('div', { class: `fine ${LEVEL_CLASS[windfall.level] || ''}`, text: windfall.level })), h('p', { class: 'summary', text: windfall.advice })),
     windfall.parts.length ? h('details', { class: 'more' }, h('summary', { text: '偏財指數的依據' }), partsList(windfall.parts)) : null,
     h('div', { class: 'field' }, h('span', { class: 'field-label', text: '今日幸運號碼' }), gameSel),
     ballsBox,

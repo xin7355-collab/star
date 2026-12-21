@@ -78,8 +78,28 @@ async function settled(page, view) {
     mo.observe(el, { subtree: true, childList: true, characterData: true, attributes: true });
   }), `#view-${view}`);
 }
-/** 等瀏覽器畫三個畫面：捲動事件和 requestAnimationFrame 裡的處理都跑完了（驗「沒出現」之前要先確定處理過，不然一定會過） */
-const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
+/**
+ * 等瀏覽器畫三個畫面：捲動事件和 requestAnimationFrame 裡的處理都跑完了（驗「沒出現」之前要先確定處理過，不然一定會過）。
+ * 每一格多等一次 ResizeObserver：測試用了 page.clock 之後 requestAnimationFrame 是假的計時器，三格會在畫面更新之前就跑完
+ * （手機羅盤換寬度後量到舊的補字級 10.8px），ResizeObserver 不歸它管，一定要真的更新一次才會回呼
+ */
+const frames = (page) => page.evaluate(async () => {
+  for (let i = 0; i < 3; i += 1) {
+    await new Promise((r) => requestAnimationFrame(r));
+    await new Promise((r) => { const ro = new ResizeObserver(() => { ro.disconnect(); r(); }); ro.observe(document.documentElement); });
+  }
+});
+/**
+ * 換寬度，等頁面真的換過去、圖的縮放比例也跟上（ui/svg-fit.js 在畫面更新時才算）：
+ * WebKit 的 setViewportSize 回來時頁面可能還是舊的寬度，馬上量會拿新的寬度配舊的補字級。
+ * 減少動態時字級改變也是一段 0.01ms 的轉場，下一格才到新的大小，所以最後還要等轉場結束
+ */
+async function resizeTo(page, width) {
+  await page.setViewportSize({ width, height: page.viewportSize().height });
+  await page.waitForFunction((w) => window.innerWidth === w, width);
+  await frames(page);
+  await animationsDone(page);
+}
 /**
  * 等有限長度的動畫都播完再量尺寸：減少動態時動畫只播 0.01ms，但 WebKit 要等下一次畫面更新才開始算時間，在那之前元件停在動畫起點——
  * 浮上來的卡縮成 0.985 倍（CI 的 WebKit 量到 133×43 的按鈕）、吉時格壓扁成兩成高。settled() 只等 DOM 不再變動，等不到這個。
@@ -4721,7 +4741,7 @@ test('第四十一輪（2026/12/18）：工作運卡最上面一句——今年�
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('career');
   // 小芸：今年是扛責升，最上面一句講明年起「還有」的；下一行講為什麼今年不算
   await expect(promo.locator('.gold')).toHaveText('近 5 年還有升官年：2027（27 歲）正官年。');
-  await expect(promo.locator('p.small').first()).toHaveText('2026（26 歲）標「扛責升」，但流年到 2027 年 2 月初就結束，剩不到兩個月，所以從 2027（27 歲）起看。');
+  await expect(promo.locator('p.say').first()).toHaveText('2026（26 歲）標「扛責升」，但流年到 2027 年 2 月初就結束，剩不到兩個月，所以從 2027（27 歲）起看。');
   // 時間軸照舊從今年列起，今年那一列照樣標扛責升
   await expect(firstRow.locator('.cy-head')).toContainText('2026（26 歲）');
   await expect(firstRow.locator('.cy-promo')).toHaveText('扛責升');
@@ -4729,19 +4749,19 @@ test('第四十一輪（2026/12/18）：工作運卡最上面一句——今年�
   // 阿珍：今年是近 5 年唯一的升官年，改講要等到哪一年
   await who.selectOption(ZHEN.id);
   await expect(promo.locator('.gold')).toHaveText('近 5 年沒有別的升官年，要等到 2037（52 歲）七殺年。');
-  await expect(promo.locator('p.small').first()).toHaveText('2026（41 歲）標「升官」，但流年到 2027 年 2 月初就結束，剩不到兩個月，所以從 2027（42 歲）起看。');
+  await expect(promo.locator('p.say').first()).toHaveText('2026（41 歲）標「升官」，但流年到 2027 年 2 月初就結束，剩不到兩個月，所以從 2027（42 歲）起看。');
 
   // 阿輝：60 歲前沒有升官年，要動挑的衝年從明年看
   await who.selectOption(HUI.id);
   await expect(promo.locator('.gold')).toHaveText('60 歲前沒有升官年；要動就挑衝的年份，最近的是 2027（59 歲）。');
-  await expect(promo.locator('p.small').first()).toHaveText('2026（58 歲）標「衝」，但流年到 2027 年 2 月初就結束，剩不到兩個月，所以從 2027（59 歲）起看。');
+  await expect(promo.locator('p.say').first()).toHaveText('2026（58 歲）標「衝」，但流年到 2027 年 2 月初就結束，剩不到兩個月，所以從 2027（59 歲）起看。');
   await expect(firstRow.locator('.cy-head .badge').first()).toHaveText('衝');
 
   // 伯公（77 歲）：適合開始新的事也從明年看（總評第三十六輪起就從明年看）
   await who.selectOption(BOGONG.id);
   await expect(tl.locator('.card-head h2')).toHaveText('做事的時機：未來 10 年');
   await expect(tl.locator('#job-go .gold')).toHaveText('未來 10 年適合開始新的事：2028（79 歲）、2030（81 歲）。');
-  await expect(tl.locator('#job-go p.small')).toHaveText('2026（77 歲）標「動」，但流年到 2027 年 2 月初就結束，剩不到兩個月，所以從 2027（78 歲）起看。');
+  await expect(tl.locator('#job-go p.say')).toHaveText('2026（77 歲）標「動」，但流年到 2027 年 2 月初就結束，剩不到兩個月，所以從 2027（78 歲）起看。');
   await expect(firstRow.locator('.cy-head .badge').first()).toHaveText('動');
 
   // 小珍（沒填時辰）：各時辰的第一個升官年也從明年看，寫明從哪一年起
@@ -5502,6 +5522,7 @@ test.describe('動畫開啟時', () => {
     await expect(page.locator('.rt-count')).toHaveText('已選 2／3'); // 放開不會多抽一張
     await page.getByRole('button', { name: '幫我隨機挑' }).click();
     await expect(page.locator('.rt-slot .tc')).toHaveCount(3);
+    expect((await page.evaluate(textSizes, { root: '.rt' })).tiny, '抽牌儀式小於 12px 的字').toEqual([]);
     await page.getByRole('button', { name: '看完整解讀' }).click();
     await expect(page.locator('.rt')).toHaveCount(0);
     await expect(tv.locator('ol.tarot-list > li')).toHaveCount(3);
@@ -9092,6 +9113,12 @@ test('開運佈置：手機羅盤（iPhone 要權限、跟著轉、往哪轉、�
   await expect(guide).toHaveText('往右轉 35°，就會對準東南的今年財星（九紫）');
   await expect(page.locator('.lp-rot')).toHaveAttribute('transform', 'rotate(-100.0 150 150)');
   await expect(page.locator('.lp-mark.on')).toHaveCount(1);
+  // 羅盤縮到手機寬度，上面的字還是至少 12px（V2 U10）
+  await resizeTo(page, 320);
+  const { tiny, count } = await page.evaluate(textSizes, { root: '#sheet-body' });
+  expect(tiny, '320 寬手機羅盤小於 12px 的字').toEqual([]);
+  expect(count).toBeGreaterThan(40);
+  await resizeTo(page, 390);
   await ios(200); // 一次轉超過 60° 直接跳過去
   await expect(guide).toHaveText('往左轉 65°，就會對準東南的今年財星（九紫）');
   await ios(135);
@@ -10294,7 +10321,7 @@ test('版面：320px 寬的手機，各分頁與面板都沒有水平捲動、�
   }
 });
 
-// ── V2 第 3 輪：UI 量測（V2 驗收文件第 3 節第 1、4、7、8 條）。判準和 V2 規劃時實測的一樣，寫在下面的函式裡。
+// ── V2 第 3 輪：UI 量測（V2 驗收文件第 3 節第 1～4、7、8 條）。判準和 V2 規劃時實測的一樣，寫在下面的函式裡。
 // 規劃時量到：390 寬只有右上角換人選單 36px 高（U2）、命盤結果區相鄰的卡 0px（U1）、320 和 1440 寬的吉時格字 11px（U4）。
 /** 走一遍的 16 個畫面：四個分頁、命盤常用的 9 個工具、占卜按一下才有結果的三個面板（塔羅在減少動態時不進儀式） */
 const UI_STOPS = [
@@ -10443,6 +10470,102 @@ test('卡片間距 14px（V2 U1）：命盤 18 個工具（預設和打開推算
   expect(bad, '相鄰的卡不是隔 14px').toEqual([]);
   // 量到的對數：防止選擇器改名後什麼都沒量到也通過
   expect(pairs).toBeGreaterThanOrEqual(40);
+});
+
+/** 第一層：老師說的結論和建議（V2 U3：不小於 15px）。每一個都要在走過的畫面裡真的出現過，改名後才不會什麼都沒量到也通過 */
+const FIRST_LAYER = ['.story-lead', '.story-p', '.master-verdict', '.sum-claim', '.sum-do', '.master-close', '.pt-claim', '.pt-line', '.plan > li',
+  '.cross-conclusion', '.cross-advice > li', '.need-helps', '.fix-alt', '.say'];
+/**
+ * 看得到的每一段字在畫面上有幾 px（圖裡的字乘上圖縮放的比例），挑出三種不合規格的：
+ * tiny：小於 12px；low：第一層小於 15px（裡面的「怎麼做」、吉凶徽章是標籤，不算）；
+ * long：一整句話（15 個字以上、有逗號或句號）小於 14px，而且不在標籤、副標、依據、出處、頁尾的位置——說明句要用 .note 或段落的 .small。
+ * 塔羅牌面（svg.ta-face）的數字和牌名是牌圖的一部分，不量
+ */
+function textSizes({ root = 'body', first = [] } = {}) {
+  const shown = (el) => !el.closest('[hidden]') && el.getClientRects().length > 0 && (!el.checkVisibility || el.checkVisibility({ visibilityProperty: true }));
+  const name = (el) => { const c = el.getAttribute('class'); return `${el.tagName.toLowerCase()}${c && c.trim() ? `.${c.trim().split(/\s+/).join('.')}` : ''}`; };
+  const out = { count: 0, seen: [], tiny: [], low: [], long: [] };
+  const seen = new Set();
+  const known = new Map();
+  const add = (list, el, px, text) => {
+    const line = `${name(el.parentElement)} > ${name(el)} ${px}px「${text.slice(0, 14)}」`;
+    if (!list.includes(line)) list.push(line);
+  };
+  for (const box of document.querySelectorAll(root)) {
+    const walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const text = n.textContent.replace(/\s+/g, '');
+      const el = n.parentElement;
+      if (!text || !el) continue;
+      if (!known.has(el)) known.set(el, !el.closest('svg.ta-face, script, style, noscript, option') && shown(el));
+      if (!known.get(el)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      const r = range.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) continue; // 給朗讀用的隱藏字
+      let px = parseFloat(getComputedStyle(el).fontSize);
+      if (el instanceof SVGElement) { const m = el.getScreenCTM(); px *= Math.hypot(m.a, m.b); }
+      px = Math.round(px * 10) / 10;
+      out.count += 1;
+      if (px < 12) add(out.tiny, el, px, text);
+      const layer = el.closest('.pt-k, .badge') ? undefined : first.find((sel) => el.closest(sel));
+      if (layer) {
+        seen.add(layer);
+        if (px < 15) add(out.low, el, px, text);
+      } else if (px < 14 && text.length >= 15 && /[，。；]/.test(text) && !el.closest('.fine, .sub, .pf-list, .tl-basis, .footnote, small')) add(out.long, el, px, text);
+    }
+  }
+  out.seen = [...seen];
+  return out;
+}
+
+test.describe('1 倍像素', () => {
+  // 量的是 css 的 px，和像素密度無關：照 iPhone 的 3 倍像素畫 1440 寬，WebKit 一個畫面要 4～9 秒
+  test.use({ deviceScaleFactor: 1 });
+
+  test('字級（V2 U3、U4、U10）：25 個畫面摺疊全打開，320、390、1440 寬的字都至少 12px（圖裡的字照縮放後算）；老師說的結論和建議至少 15px；整句的說明至少 14px', async ({ page }) => {
+    test.setTimeout(300_000);
+    await seed(page, [ME, MOM]);
+    await page.goto('/');
+    await tab(page, 'destiny');
+    await settled(page, 'destiny'); // 選單還沒畫出來就讀會拿到空的清單，下面只走 16 個畫面
+    const tools = await page.getByRole('combobox', { name: '選擇命理工具' }).locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
+    expect(tools.length).toBeGreaterThanOrEqual(18);
+    const others = tools.filter((id) => !UI_STOPS.some((stop) => stop.name === `命盤／${id}`)).map((id) => ({
+      name: `命盤／${id}`, view: 'destiny', go: async () => { await tab(page, 'destiny'); await page.getByRole('combobox', { name: '選擇命理工具' }).selectOption(id); },
+    }));
+    const found = { tiny: [], low: [], long: [] };
+    const seen = new Set();
+    let least = Infinity;
+    for (const stop of [...UI_STOPS.slice(1), ...others, { name: '今日', view: 'today', go: () => tab(page, 'today') }]) {
+      await stop.go(page);
+      await settled(page, stop.view);
+      // 打開到沒有收著的為止：打開之後才做卡的摺疊，裡面還有摺疊
+      await expect.poll(async () => {
+        const n = await page.evaluate(() => {
+          const shut = [...document.querySelectorAll('details:not([open])')].filter((d) => !d.closest('[hidden]') && d.getClientRects().length > 0);
+          shut.forEach((d) => { d.open = true; });
+          return shut.length;
+        });
+        await settled(page, stop.view);
+        return n;
+      }, { message: `${stop.name}：摺疊全打開`, timeout: 30_000 }).toBe(0);
+      for (const width of [390, 320, 1440]) {
+        await resizeTo(page, width);
+        const res = await page.evaluate(textSizes, { first: FIRST_LAYER });
+        least = Math.min(least, res.count);
+        res.seen.forEach((sel) => seen.add(sel));
+        for (const kind of Object.keys(found)) found[kind].push(...res[kind].map((x) => `${stop.name}（${width} 寬）${x}`));
+      }
+      await resizeTo(page, 390);
+    }
+    expect.soft(found.tiny, '小於 12px 的字').toEqual([]);
+    expect.soft(found.low, '老師說的結論和建議小於 15px').toEqual([]);
+    expect.soft(found.long, '整句的說明小於 14px').toEqual([]);
+    // 防止選擇器改名、頁面沒畫出來就量，什麼都沒量到也通過
+    expect.soft(FIRST_LAYER.filter((sel) => !seen.has(sel)), '走完都沒看到的第一層元素').toEqual([]);
+    expect.soft(least, '一個畫面最少量到幾段字').toBeGreaterThanOrEqual(20);
+  });
 });
 
 test('減少動態時結果都看得到（V2 動畫規格第 6 節）：16 個畫面裡浮上來的卡（.rv）不透明度都是 1、沒有一直在動的動畫', async ({ page }) => {
@@ -10793,6 +10916,12 @@ test('掌紋描線：範例手掌練習（示範圖、對答案、不填選項�
   await photo.getByRole('button', { name: '用範例手掌練習' }).click();
   await expect(photo.getByText(/練習模式：這是畫出來的範例手掌，描的線不會填進你的選項/)).toBeVisible();
   await expect(photo.getByRole('img', { name: '示範：第 1 個點在食指根部的中間' })).toBeVisible();
+  // 示範圖很小，三個點的編號以前在畫面上只有 5.4px（V2 U10）
+  await frames(page); // 圖的縮放比例是 ResizeObserver 算的，要等畫面更新過
+  await animationsDone(page);
+  const guide = await page.evaluate(textSizes, { root: '.palm-guide' });
+  expect(guide.tiny, '示範圖小於 12px 的編號').toEqual([]);
+  expect(guide.count).toBe(3);
   const left = await points('left');
   await calibrate(left);
   await expect(photo.getByRole('img', { name: '示範：生命線的位置，從圓點描到箭頭' })).toBeVisible();

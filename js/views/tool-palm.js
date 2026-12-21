@@ -777,7 +777,7 @@ export function drawPalm(p, { ctx, actions }) {
       resultBox,
       h('div', { class: 'palm-figure' },
         playWhenVisible(palmDiagram({ hand, picks: cur, traces, label: `${HAND_NAME[hand]}掌紋示意：${summary}` })),
-        h('div', { class: 'palm-legend small' }, present.map((f) => h('span', { class: `pl-key pl-${f}`, text: { life: '生命線', head: '智慧線', heart: '感情線', fate: '事業線', simian: cur.simian === 'full' ? '斷掌線' : '相連處' }[f] })))),
+        h('div', { class: 'palm-legend fine' }, present.map((f) => h('span', { class: `pl-key pl-${f}`, text: { life: '生命線', head: '智慧線', heart: '感情線', fate: '事業線', simian: cur.simian === 'full' ? '斷掌線' : '相連處' }[f] })))),
       h('p', { class: 'muted small', text: roleText(hand, session.school, view(), role) }),
       items.map((it) => h('div', { class: 'palm-item' },
         h('h3', {}, h('span', { class: 'badge', text: it.label }), ' ', h('span', { text: it.title })),

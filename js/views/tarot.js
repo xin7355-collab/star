@@ -60,7 +60,7 @@ export function mountTarot(root, ctx) {
       c.position ? h('p', {}, h('b', { text: `${optionName(c.position)}：` }), h('span', { text: c.frame })) : null,
       c.topicText ? h('p', { class: 'tarot-topic', text: c.topicText }) : null,
       revBlock(c),
-      c.person ? h('p', { class: 'muted small', text: c.person }) : null,
+      c.person ? h('p', { class: 'muted say', text: c.person }) : null,
     ];
   }
   function zoom(c) {
@@ -110,7 +110,7 @@ export function mountTarot(root, ctx) {
         h('div', {},
           h('h2', { text: `今日一張${p ? `・${p.name}` : ''}` }),
           h('div', { class: 'tarot-name' }, h('b', { text: c.card }), h('span', { class: 'badge', text: c.orientation })),
-          h('p', { class: 'small', text: c.frame }))),
+          h('p', { class: 'say', text: c.frame }))),
       h('div', { class: 'row-input' }, note, h('button', {
         type: 'button',
         class: 'btn small',
@@ -239,7 +239,7 @@ export function mountTarot(root, ctx) {
         h('p', { text: c.frame }),
         c.topicText ? h('p', { class: 'tarot-topic', text: c.topicText }) : null,
         revBlock(c),
-        c.person ? h('p', { class: 'muted small', text: c.person }) : null),
+        c.person ? h('p', { class: 'muted say', text: c.person }) : null),
     ))));
     fill(resultBox, h(
       'section',

@@ -146,7 +146,7 @@ export function mountFortune(root, ctx) {
     const hero = h(
       'section',
       { class: 'card feature', id: 'fortune-hero' },
-      h('div', { class: 'score-hero' }, ring, h('div', {}, h('h2', { text: `${sign.glyph} ${sign.name}` }), h('p', { class: 'muted small', text: periodLabel(period, f.dates) }))),
+      h('div', { class: 'score-hero' }, ring, h('div', {}, h('h2', { text: `${sign.glyph} ${sign.name}` }), h('p', { class: 'muted fine', text: periodLabel(period, f.dates) }))),
       storyBox,
       // 講的是誰：時運只看星座、同星座都一樣，和今日（再加八字）講法不同時以今日為準。放在老師說外面，行運載入後重畫老師說不會洗掉
       h('p', { class: 'muted small', id: 'fortune-scope', text: scopeNote({ sign: sign.name, period, own, name }) }),
@@ -282,7 +282,7 @@ export function mountFortune(root, ctx) {
             ? h('p', { text: `${label}有 ${r.aspects.length} 個相位：順的 ${r.counts.good} 個、要小心的 ${r.counts.care} 個${r.counts.mid ? `、看情況的 ${r.counts.mid} 個` : ''}，影響大的排前面。` })
             : h('p', { class: 'muted', text: `${label}天上的行星沒有和${who}的本命盤形成明顯的角度，照自己的步調就好。` }),
           shown.length ? h('ul', { class: 'reasons transit-list' }, shown.map((a) => h('li', { class: TRANSIT_TONE[a.tone] },
-            h('div', { class: 'tr-head' }, h('b', { text: a.title }), h('span', { class: 'muted small', text: a.when })),
+            h('div', { class: 'tr-head' }, h('b', { text: a.title }), h('span', { class: 'muted note', text: a.when })),
             h('div', { text: a.text })))) : null,
           r.aspects.length > 6 ? h('button', { type: 'button', class: 'link', text: showAllTransits ? '收起' : `顯示全部 ${r.aspects.length} 個`, onclick: () => { showAllTransits = !showAllTransits; render(); } }) : null,
           h('details', { class: 'more' }, h('summary', { text: '和上面的星座運勢有什麼不同？' }),
@@ -452,7 +452,7 @@ export function mountFortune(root, ctx) {
             'div',
             { class: 'almanac-head' },
             h('button', { type: 'button', class: 'link', 'aria-label': '前一天', text: '‹ 前一天', onclick: () => { almanacOffset -= 1; render(); } }),
-            h('div', { class: 'center' }, h('b', { text: `${a.solar.m}/${a.solar.d}（${a.weekday}）` }), h('div', { class: 'muted small', text: `${a.lunarText}・${a.ganzhi.day}日` })),
+            h('div', { class: 'center' }, h('b', { text: `${a.solar.m}/${a.solar.d}（${a.weekday}）` }), h('div', { class: 'muted fine', text: `${a.lunarText}・${a.ganzhi.day}日` })),
             h('button', { type: 'button', class: 'link', 'aria-label': '後一天', text: '後一天 ›', onclick: () => { almanacOffset += 1; render(); } }),
           ),
           almanacOffset !== 0 ? h('div', { class: 'center' }, h('button', { type: 'button', class: 'link', text: '回到今天', onclick: () => { almanacOffset = 0; render(); } })) : null,

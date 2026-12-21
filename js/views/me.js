@@ -309,7 +309,7 @@ export function mountMe(root, ctx) {
       { class: p.id === active?.id ? 'active' : '' },
       h('div', { class: 'people-main' }, h('b', { text: p.name }), p.self ? h('span', { class: 'badge', text: '我' }) : null, p.relation ? h('span', { class: 'badge', text: relationLabel(p.relation, p.gender) }) : null, p.gender ? h('span', { class: 'badge alt', text: p.gender }) : null, p.birthOrder ? h('span', { class: 'badge', text: `多胞胎第 ${p.birthOrder}` }) : null,
         // 推測的時辰（時辰不確定工具採用的）：名單上也標出來，免得忘了不是真的出生時間
-        p.hourGuess && !p.raw.knowTime ? h('span', { class: 'badge alt', text: `時辰推測：${HOUR_SLOTS.find((x) => x.id === p.hourGuess.slot).name}時` }) : null, h('div', { class: 'muted small', text: `${p.fullName ? `本名 ${p.fullName}・` : ''}${(p.altNames || []).map((a) => `${a.kind} ${a.name}・`).join('')}${p.bloodType ? `${p.bloodType} 型・` : ''}${describeRaw(p.raw)}` })),
+        p.hourGuess && !p.raw.knowTime ? h('span', { class: 'badge alt', text: `時辰推測：${HOUR_SLOTS.find((x) => x.id === p.hourGuess.slot).name}時` }) : null, h('div', { class: 'muted fine', text: `${p.fullName ? `本名 ${p.fullName}・` : ''}${(p.altNames || []).map((a) => `${a.kind} ${a.name}・`).join('')}${p.bloodType ? `${p.bloodType} 型・` : ''}${describeRaw(p.raw)}` })),
       h(
         'div',
         { class: 'people-actions' },

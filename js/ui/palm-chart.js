@@ -3,6 +3,7 @@
 // 動畫只動 stroke-dashoffset（pathLength=1，線從頭畫到尾）與端點的 transform／opacity；減少動態效果時直接顯示畫好的圖。
 
 import { s, h } from './dom.js';
+import { legible } from './svg-fit.js';
 import { TEMPLATES, HEAD_APART_START } from '../core/palm.js';
 import { PALM_PRACTICE } from './palette.js';
 
@@ -205,11 +206,11 @@ export function traceGuide({ hand, calibDone, target = '', label }) {
   CALIB_ORDER.forEach((key, i) => {
     const [x, y] = mirrorX(hand, CALIB_XY[key]);
     const state = i < calibDone ? 'done' : i === calibDone ? 'cur' : 'todo';
-    if (state === 'cur') marks.append(s('circle', { cx: x, cy: y, r: 15, class: 'guide-ring' }));
-    marks.append(s('circle', { cx: x, cy: y, r: 9, class: `guide-dot ${state}` }));
+    if (state === 'cur') marks.append(s('circle', { cx: x, cy: y, r: 21, class: 'guide-ring' }));
+    marks.append(s('circle', { cx: x, cy: y, r: 15, class: `guide-dot ${state}` }));
     marks.append(s('text', { x, y: y + 0.5, class: `guide-num ${state}`, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, String(i + 1)));
   });
-  return s('svg', { viewBox: `0 0 ${VB_W} 260`, class: 'palm-guide', role: 'img', 'aria-label': label }, body, marks);
+  return legible(s('svg', { viewBox: `0 0 ${VB_W} 260`, class: 'palm-guide', role: 'img', 'aria-label': label }, body, marks));
 }
 
 /** 拍照範例：好的、太遠、手腕沒拍到（三張小圖並排） */

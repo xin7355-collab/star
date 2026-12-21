@@ -17,8 +17,8 @@ function varyItem(f, count, slotNames) {
   return h('li', { class: 'tone-info' },
     h('b', { text: `${f.system}・${f.label}` }),
     f.groups.length === count && count > 4
-      ? h('div', { class: 'small', text: `${count} 個時辰各不相同（逐一看下面的對照表）。` })
-      : f.groups.map((g) => h('div', { class: 'small', text: `${g.value}：${slotNames(g.slots)}` })));
+      ? h('div', { text: `${count} 個時辰各不相同（逐一看下面的對照表）。` })
+      : f.groups.map((g) => h('div', { text: `${g.value}：${slotNames(g.slots)}` })));
 }
 
 /**
@@ -163,7 +163,7 @@ export async function drawHours(p, guessedInput, opts, { ctx, focus = () => {}, 
       ? h('p', { class: 'small', text: `用${p.quiz.at ? ` ${p.quiz.at} ` : ''}做的測驗：每個時辰的上升星座、紫微命宮說的個性，和測驗逐句比。` })
       // 未滿 12 歲不叫人去做：測驗的題目給國中以上的人自己作答（age.js 的 QUIZ_AGE）
       : quizLater ? h('p', { class: 'muted small', text: `還沒做測驗：題目給國中以上的人自己作答，${QUIZ_AGE} 歲以後再做。` })
-        : h('div', { class: 'actions' }, h('span', { class: 'muted small', text: '還沒做測驗（56 題、約 6 分鐘）。' }),
+        : h('div', { class: 'actions' }, h('span', { class: 'muted note', text: '還沒做測驗（56 題、約 6 分鐘）。' }),
           onTool ? h('button', { type: 'button', class: 'btn small ghost', text: '去做測驗', onclick: () => onTool('career', 'quiz-card') }) : null),
     !hasSources ? h('p', { class: 'muted small', text: '要有性別（紫微命宮）或出生地（上升星座）才比得了個性。' }) : null,
     h('h3', { text: '線索二：人生大事' }),

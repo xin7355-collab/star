@@ -45,7 +45,7 @@
 | 程式碼弱點（Semgrep WARNING） | ≤ 34 個 | `node scripts/code-scan.mjs` | CI |
 | 程式碼弱點（Semgrep 掃不了的） | ≤ 0 個 | `node scripts/code-scan.mjs` | CI |
 | 首次開啟下載量（gzip） | ≤ 360 KB | `node scripts/perf-budget.mjs` | 收尾、CI |
-| 寫死的字級（css） | 剛好等於設計變數的寫變數；其他 ≤ 49 個 | `node scripts/design-tokens.mjs` | 收尾、CI |
+| 寫死的字級（css） | 剛好等於設計變數的寫變數；其他 ≤ 39 個 | `node scripts/design-tokens.mjs` | 收尾、CI |
 | 寫死的間距（css） | 剛好等於設計變數的寫變數；其他 ≤ 361 個 | `node scripts/design-tokens.mjs` | 收尾、CI |
 | 寫死的動畫時長（css） | 剛好等於設計變數的寫變數；其他 ≤ 84 個 | `node scripts/design-tokens.mjs` | 收尾、CI |
 
@@ -75,7 +75,7 @@
 
 | 指標 | 今天 | 方向 |
 |---|---|---|
-| E2E 測試數（iphone-chromium） | 180 | 不能變少（刪測試由 floor-guard 擋） |
+| E2E 測試數（iphone-chromium） | 181 | 不能變少（刪測試由 floor-guard 擋） |
 
 ## 例外
 
