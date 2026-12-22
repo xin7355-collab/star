@@ -227,6 +227,9 @@ export function windfallFor(windfall, life) {
   return same ? windfall : { ...windfall, advice, parts };
 }
 
+/** 天生靠哪一種財（windfall.js natalWealth 的 lines）照年紀換：樂透老師卡的「為什麼」用 */
+export const natalWealthText = (natal, life) => (life === 'old' ? swap(natal.lines.join(''), NATAL_WEALTH_OLD) : natal.lines.join(''));
+
 /** 今日分數依據（dailyIndex 的 parts）八字那一行照年紀換：十神白話、沖生肖、沖日支、刑害的做法 */
 export function partsFor(parts, life) {
   if (!SOON_LIFE[life] || !parts) return parts;

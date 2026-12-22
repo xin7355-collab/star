@@ -2405,11 +2405,12 @@ test('看孩子第十三輪（2026/12/24）：擇日的選項、日子改不了�
   await oracle(page, '樂透');
   const lv = page.locator('#oracle-lotto');
   const young = lv.locator('#lotto-young');
-  // 號碼依據（號碼卡）；偏財走勢的「…的依據」也是 ul.reasons
-  const numWhy = lv.locator('section.feature ul.reasons');
+  // 號碼依據（「號碼怎麼選的」）；偏財走勢的「…的依據」也是 ul.reasons
+  const numWhy = lv.locator('#lotto-how ul.reasons');
   await expect(young.locator('p.summary')).toHaveText('小寶未滿 18 歲，不看偏財走勢、不選幸運號碼：零用錢不是偏財，彩券也要滿 18 歲才能買。');
   await expect(lv.locator('.balls')).toHaveCount(0);
   await expect(lv.locator('ol.days')).toHaveCount(0);
+  await expect(lv.locator('#lotto-master')).toHaveCount(0);
   await expect(lv).not.toContainText(/副業、投資機會|今日號碼/);
   await young.getByRole('button', { name: '看我的號碼' }).click();
   await expect(who).toHaveValue(ME.id);
@@ -2419,8 +2420,16 @@ test('看孩子第十三輪（2026/12/24）：擇日的選項、日子改不了�
   await expect(numWhy).toContainText('你的喜用五行是「火」');
   // 看阿嬤、媽媽：號碼和依據是她們的命盤，「你」換成名字；阿嬤的偏財建議不講本業與正財
   await who.selectOption(GRAN.id);
-  await expect(lv.locator('p.summary').first()).toHaveText('偏財普通，錢放在穩的地方就好。');
+  await expect(lv.locator('#lotto-days p.summary')).toHaveText('偏財普通，錢放在穩的地方就好。');
   await expect(lv).toContainText('這是阿嬤今天固定的幸運號碼，重新整理也不會變。');
+  // 老師的話也照長輩講：不叫八十歲的人請款、接案，「你」換成名字
+  const lotto = lv.locator('#lotto-master');
+  await expect(lotto.locator('.sum-claim')).toHaveCount(3);
+  // 只查老師的話；標題旁的「名詞白話」是名詞定義（偏財的例子有「副業」），不分年紀
+  for (const part of ['.master-verdict', 'ol.master-sum', '.master-close', 'details.master-full']) {
+    await expect(lotto.locator(part)).not.toContainText(/副業|本業|正職|求財|請的款|接一件/);
+    await expect(lotto.locator(part)).not.toContainText('你');
+  }
   await expect(numWhy).toContainText('阿嬤的喜用五行是「金」');
   await expect(lv).toContainText('依阿嬤的幸運五行');
   // 第十四輪：偏財走勢的依據也照長輩講（以前阿嬤寫「合作的帳要算清楚」「主要還是靠正職與累積」，
@@ -6432,7 +6441,10 @@ test.describe('動畫開啟時、沒有離線快取', () => {
     await randomBtn.click();
     await expect(page.locator('#toast')).toContainText('星落畫面需要網路下載一次，先直接幫你抽。');
     await expect(lv.locator('.balls')).not.toHaveAttribute('aria-label', before);
-    await expect(lv.getByText('這組是用手機加密亂數另外抽的，一樣照下面的依據加權。')).toBeVisible();
+    // 副標換成「隨機號碼」；怎麼抽出來的收在「號碼怎麼選的」
+    await expect(lv.locator('#lotto-pick .sub')).toHaveText('我的隨機號碼');
+    await openFold(page, 'lotto');
+    await expect(lv.getByText('這組是用手機加密亂數另外抽的，一樣照你的命盤加重。')).toBeVisible();
     await expect(page.locator('.lr')).toHaveCount(0);
     expect(await page.evaluate(() => [...document.body.children].some((el) => el.inert)), '背後的頁面沒有被鎖住').toBe(false);
     // 網路回來：再按一次就重新下載、打開星落（下載失敗的不記住）
@@ -7989,21 +8001,51 @@ test('老師解盤的「看測驗哪幾題不一樣」：推算過程收著也�
   await expect(page.locator('#tc-diff')).toBeInViewport();
 });
 
-test('占卜：樂透選號（今日固定、隨機一組、機率表、存紀錄）', async ({ page }) => {
+test('占卜：樂透選號（今日固定、隨機一組、機率表、存紀錄）；號碼底下就寫頭獎機率，老師講這七天哪天旺、哪天要守，走勢和機率表收著；沒填生日只請人填，不亂講哪天旺', async ({ page }) => {
   await seed(page);
   await page.goto('/');
   await oracle(page, '樂透');
   const lv = page.locator('#oracle-lotto');
+  // 中獎機率不收進摺疊：跟著選的彩券換
+  const odds = lv.locator('#lotto-pick p.hint');
+  await expect(odds).toBeVisible();
+  await expect(odds).toHaveText('頭獎機率 1/13,983,816：哪一組、哪一天買都一樣。未滿 18 歲不得購買彩券。');
+  // 固定 12/18（週五）：這七天是 12/18～12/24。老師說的最旺、要守，就是走勢裡最長、最短的那兩天
+  const teacher = lv.locator('#lotto-master');
+  await expect(teacher.locator('.sum-claim')).toHaveCount(3);
+  await expect(lv.locator('ol.days li').first()).toBeHidden();
+  await openFold(page, 'lotto');
   await expect(lv.locator('ol.days li')).toHaveCount(7);
+  await expect(lv.locator('ol.days li').first()).toBeVisible();
+  const days = await lv.locator('ol.days li').evaluateAll((els) => els.map((li) => ({ day: li.querySelector('.day-label').textContent.split('（')[0], n: Number(li.querySelector('b').textContent) })));
+  const by = [...days].sort((a, b) => b.n - a.n || days.indexOf(a) - days.indexOf(b));
+  const low = days.find((d) => d.n === Math.min(...days.map((x) => x.n)));
+  expect(by[0].n).toBeGreaterThan(low.n);
+  await expect(teacher.locator('.sum-claim').nth(0)).toContainText(by[0].day);
+  await expect(teacher.locator('.sum-claim').nth(1)).toContainText(low.day);
   const first = await lv.locator('.balls').getAttribute('aria-label');
+  const sub = lv.locator('#lotto-pick .sub');
+  await expect(sub).toHaveText('我的今日號碼');
   await lv.getByRole('button', { name: '隨機抽一組' }).click();
+  await expect(sub).toHaveText('我的隨機號碼');
   await lv.getByRole('button', { name: '今日號碼' }).click();
+  await expect(sub).toHaveText('我的今日號碼');
   await expect(lv.locator('.balls')).toHaveAttribute('aria-label', first); // 今日號碼固定
   await lv.getByRole('combobox', { name: '選擇彩券' }).selectOption('dailycash');
   await expect(lv.locator('.balls .ball')).toHaveCount(5);
+  await expect(odds).toContainText('頭獎機率 1/575,757：');
   await expect(lv.locator('table.compare tbody tr')).toHaveCount(3);
   await lv.getByRole('button', { name: '存到紀錄' }).click();
   await expect(page.locator('#toast')).toContainText('已存到');
+  // 沒有生日：號碼照給，七天的偏財每天都一樣，不挑一天說它旺；按鈕帶去填生日
+  await page.evaluate(() => localStorage.setItem('star.v1.people', '[]'));
+  await page.reload();
+  await oracle(page, '樂透');
+  await expect(lv.locator('.balls')).toHaveCount(1);
+  await expect(teacher).toHaveCount(0);
+  await expect(lv.locator('ol.days')).toHaveCount(0);
+  await lv.locator('#lotto-birth').getByRole('button', { name: '去填生日' }).click();
+  await expect(page.locator('#view-me')).toBeVisible();
 });
 
 /** 第一次使用的生日表單填「農曆」生日（會用到延後載入的農曆函式庫） */
@@ -10446,7 +10488,7 @@ const onScreen = (loc) => loc.evaluate((el) => {
   return { top: Math.round(r.top), bottom: Math.round(r.bottom), bar: Math.round(document.querySelector('.tabbar').getBoundingClientRect().top) };
 });
 
-test('長頁結論在第一屏（V2 第 5 輪 U7、U9、5B）：工作方向一打開就是老師總評，表單收在下面；奇門一打開就是老師講這個時辰，不是九宮盤；配對按下「開始配對」就看到分數和老師怎麼看——以前要再滑兩三屏', async ({ page }) => {
+test('長頁結論在第一屏（V2 第 5 輪 U7、U9、5B）：工作方向一打開就是老師總評，表單收在下面；奇門一打開就是老師講這個時辰，不是九宮盤；樂透一打開就是號碼和老師的話；配對按下「開始配對」就看到分數和老師怎麼看——以前要再滑兩三屏', async ({ page }) => {
   const MOM_P = { ...MOM, self: false, relation: 'parent' };
   await seed(page, [ME, WIFE, MOM_P]);
   const mv = page.locator('#oracle-match');
@@ -10481,6 +10523,12 @@ test('長頁結論在第一屏（V2 第 5 輪 U7、U9、5B）：工作方向一�
     await expect(page.locator('#match-not-couple')).toBeVisible();
     await settled(page, 'oracle');
     seen['配對（家人）'] = await onScreen(mv.locator('.match-result .score-hero .summary'));
+    // 樂透先給號碼，老師的話在下面一張：320×568 只放得下號碼
+    await oracle(page, '樂透');
+    await expect(page.locator('#lotto-master .master-verdict')).toBeVisible();
+    await settled(page, 'oracle');
+    seen['樂透（號碼）'] = await onScreen(page.locator('#oracle-lotto .balls'));
+    if (width === 390) seen['樂透（老師）'] = await onScreen(page.locator('#lotto-master .master-verdict'));
     for (const [where, { top, bottom, bar }] of Object.entries(seen)) {
       expect(top, `${width} 寬 ${where}：結論不能躲在頁首後面`).toBeGreaterThan(60);
       expect(top, `${width} 寬 ${where}：結論在第一屏`).toBeLessThan(bar);

@@ -72,7 +72,7 @@ export function natalWealth(bazi) {
   else if (strength !== '身弱') lines.push(`日主「${dm}${dmWx}」${strength}，撐得起財星，屬於「身能擔財」：機會來時接得住。`);
   else if (wealth >= self) lines.push(`日主「${dm}${dmWx}」偏弱、財星又旺，屬於「財多身弱」：機會多但容易累，量力而為、別貪多。`);
   else lines.push(`日主「${dm}${dmWx}」偏弱：求財前先把自己顧好（體力、專業、人脈），機會來了才接得住。`);
-  return { pian, zheng, self, wealth, lines };
+  return { pian, zheng, self, wealth, strength, lines };
 }
 
 /** 紫微：財帛宮的偏財看法（有命盤才算） */
@@ -137,6 +137,9 @@ export const LEVELS = [
 export function windfallDay(date, { bazi = null, ziwei = null, signIndex = null, birth = null, tz = DEFAULT_TZ } = {}) {
   const parts = [];
   let score = 50;
+  // 老師的話（lotto-master.js）要講那天為什麼旺：十神（那一天自己加減多少，不含流月）和流日數另外給，不用從 parts 的句子裡拆
+  let ss = null;
+  let dayNumber = null;
   const lunar = Solar.fromYmd(date.y, date.m, date.d).getLunar();
   if (bazi && bazi.ok) {
     const dm = bazi.dayMaster.gan;
@@ -146,6 +149,7 @@ export function windfallDay(date, { bazi = null, ziwei = null, signIndex = null,
     const ssMonth = shiShen(dm, monthGan);
     const weak = yongShen(bazi)?.strength === '身弱';
     const dDay = wealthDelta(ssDay, weak);
+    ss = { name: ssDay, delta: dDay };
     const dMonth = Math.round(wealthDelta(ssMonth, weak) / 2);
     score += dDay + dMonth;
     const line = (weak && WEAK_LINE[ssDay]) || SHISHEN_LINE[ssDay] || `是你的「${ssDay}」，和錢財關係不大`;
@@ -169,6 +173,7 @@ export function windfallDay(date, { bazi = null, ziwei = null, signIndex = null,
   }
   if (birth) {
     const n = personalDayNumber(birth, date);
+    dayNumber = n;
     const d = DAY_NUMBER_WEALTH[n] || 0;
     score += d;
     parts.push({ system: '生命靈數', delta: d, text: `今天的流日數是 ${n}：${DAY_NUMBER_TEXT[n]}。` });
@@ -180,6 +185,8 @@ export function windfallDay(date, { bazi = null, ziwei = null, signIndex = null,
     score,
     level,
     advice,
+    ss,
+    dayNumber,
     parts,
     caiPosition: tw(lunar.getDayPositionCaiDesc()),
   };

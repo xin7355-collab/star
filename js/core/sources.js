@@ -67,6 +67,7 @@ export const CITES = {
   'bazi:格局': { book: '子平真詮', part: '的取格與成敗救應', note: '以月令（出生月份那個字）的十神定格，再看命盤裡有沒有破壞它、化解它的字；geju.js 照通行做法整理成白話。' },
   'qimen:局數': { book: '煙波釣叟歌', part: '的節氣歌訣', note: '每個節氣上、中、下三元各用哪一局（qimen.js 的局數表）；排出來的盤和外部排盤逐盤比對過。' },
   'tarot:牌義': { book: null, part: '坊間通行的韋特系牌義，白話是這個 App 自己寫的', note: '78 張的正位、逆位關鍵字在 tarot.js，逐張白話在 tarot-say.js。' },
+  'windfall:指數': { book: null, part: '偏財指數是這個 App 把八字、星座、生命靈數三邊的看法合起來的算法', note: '各家沒有公認的合併方式；每一項加減多少寫在 windfall.js，畫面的依據逐項列出' },
   'bazi:調候': { book: '窮通寶鑑', part: '依日干和出生月查的調候用神', note: '十天干各分十二個月，逐條寫先用哪幾個天干；tiaohou.js 的引文逐字對過兩份錄文。' },
 };
 

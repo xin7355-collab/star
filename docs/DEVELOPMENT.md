@@ -213,6 +213,7 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   jiehuo.js                   解惑的困擾類型與具體步驟
   blood.js                    血型性格與相處（流行文化）
   windfall.js                 偏財指數、樂透幸運號碼
+  lotto-master.js             樂透的老師怎麼看這七天：最旺、要守的一天、天生靠哪一種財（只換講法，高低照 windfall.js）；不能寫成挑日子買彩券
   star-fall.js                樂透星落：星空裡每顆號碼星的位置、道符和托盤（畫面矮時道符縮小）、光的角度、流星的關鍵影格（只管演出，號碼由 windfall.js 決定）
   daily.js                    今日綜合指數（星座、八字、生命靈數；農民曆只當背景、不算分）、各系統說順還是要守（sidesOf）、幸運色與方位
   reading.js reading-texts.js 多系統綜合解讀、多胞胎、各系統白話內容

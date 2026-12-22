@@ -105,6 +105,7 @@ b, strong { font-weight: 700; }
 .card-head { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: 10px; }
 .card-head h2 { margin: 0; font-size: 18px; }
 .card-head .sub { color: var(--muted); font-size: var(--fs-label); }
+.card-head > select { flex: none; width: auto; margin-left: auto; }
 .ico {
   width: 36px; height: 36px; flex: none;
   display: inline-grid; place-items: center;
@@ -1417,6 +1418,8 @@ details.ics .checks { display: grid; }
 /* 兩個選擇都要看清楚的按鈕列（重複起卦提醒）：上下排、整列寬。並排時主要按鈕（flex: 1）會被擠到只剩幾個字寬 */
 .actions.stack { flex-direction: column; }
 .actions.stack > .btn { flex: none; width: 100%; }
+/* 三顆按鈕字數不一樣：照字數分寬度，不然「隨機抽一組」會折成兩行 */
+.actions.fit > .btn { flex: 1 1 auto; padding-inline: var(--sp-3); }
 .luopan.live { max-width: 320px; margin-top: var(--sp-1); }
 .lp-pointer { fill: var(--gold); }
 .lp-mark circle { stroke-width: 1.5; }

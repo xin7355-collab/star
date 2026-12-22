@@ -1,5 +1,6 @@
-// 樂透選號（在「占卜」分頁裡）：未來 7 天偏財走勢、三種彩券的今日幸運號碼與隨機一組、選號依據、真實中獎機率。
-// 號碼只在手機上產生，不會送出；中獎機率不會因為「幸運號碼」改變，畫面上一定要講清楚。
+// 樂透選號（在「占卜」分頁裡）：今日幸運號碼（三種彩券、可以隨機再抽一組）→ 老師怎麼看這七天的偏財 →
+// 收起來的：號碼怎麼選的、七天走勢、中獎機率表（V2 第 5 輪 5B；以前一打開是七條長度差不多的進度條，號碼在第二屏）。
+// 號碼只在手機上產生，不會送出；中獎機率不會因為「幸運號碼」改變：號碼底下就寫頭獎機率和「哪一組、哪一天買都一樣」，不收進摺疊。
 
 import { h, clear, scoreClass, fill } from '../ui/dom.js';
 import { load, save } from '../ui/storage.js';
@@ -10,9 +11,12 @@ import { failureText } from '../ui/stale-module.js';
 import { revealResult } from '../ui/reveal.js';
 import { ballsRow } from '../ui/widgets.js';
 import { partsList } from '../ui/parts.js';
+import { masterCard } from '../ui/master.js';
+import { processFold } from '../ui/fold.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 import { mainSunSign } from '../core/zodiac.js';
 import { lifeAt } from '../core/age.js';
+import { basisText } from '../core/sources.js';
 
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 
@@ -26,13 +30,13 @@ export function mountLotto(root, ctx) {
     root.append(h('section', { class: 'card' }, h('div', { class: 'skeleton', style: { height: '90px' } })));
     let mods;
     try {
-      mods = await Promise.all([import('../core/bazi.js'), import('../core/windfall.js'), import('../core/numerology.js'), import('../core/timing-life.js')]);
+      mods = await Promise.all([import('../core/bazi.js'), import('../core/windfall.js'), import('../core/numerology.js'), import('../core/timing-life.js'), import('../core/lotto-master.js')]);
     } catch {
       if (my === token) fill(root, h('section', { class: 'card' }, h('p', { class: 'warn', text: '選號元件載入失敗，請確認網路後重新開啟 App。' })));
       return;
     }
     if (my !== token) return;
-    const [{ buildBazi }, W, NUM, TL] = mods;
+    const [{ buildBazi }, W, NUM, TL, { lottoMaster }] = mods;
     const person = ctx.getActive();
     const natal = ctx.getNatal();
     const input = person ? ctx.inputOf(person) : null;
@@ -52,10 +56,28 @@ export function mountLotto(root, ctx) {
     const signIndex = mainSunSign(natal);
     const birth = input ? input.date : null;
     const profile = W.luckyProfile({ bazi, birth, lifePathNumber: birth ? NUM.lifePath(birth).number : null });
+    const pick = pickCard(W, person, today, profile);
+    // 沒有生日：七天都是 50，講哪天旺就是亂講，只說填了會多什麼
+    if (!bazi) {
+      fill(root, ...reveal([pick.card, birthCard(), folded([pick.how, oddsCard(W)])]));
+      return;
+    }
     const outlook = W.windfallOutlook(today, 7, { bazi, signIndex, birth });
+    const natal7 = W.natalWealth(bazi);
+    const m = lottoMaster({ list: outlook.list, natal: natal7, life, natalText: TL.natalWealthText(natal7, life) });
+    const teacher = masterCard({ id: 'lotto-master', sub: '這七天的偏財', verdict: m.verdict, points: m.points, closing: m.closing, basis: basisText(m.basis) });
     // 長輩的建議不講「副業、投資機會」「本業與正財」（和今日頁同一份 WINDFALL_OLD）；等級、分數不變
     const best = TL.windfallFor(outlook.best, life);
-    fill(root, ...reveal([outlookCard({ list: outlook.list, best }), pickCard(W, person, today, profile), oddsCard(W)]));
+    fill(root, ...reveal([pick.card, teacher, folded([pick.how, outlookCard({ list: outlook.list, best }), oddsCard(W)])]));
+  }
+
+  const folded = (cards) => processFold(cards, { key: 'lotto' });
+
+  function birthCard() {
+    return h('section', { class: 'card', id: 'lotto-birth' },
+      cardHead(h, 'coin', '這七天的偏財', '要有生日才看得出來'),
+      h('p', { text: '填上生日，老師會講這七天哪一天偏財最旺、哪一天要把錢看緊，號碼也會照你的五行加重。' }),
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: '去填生日', onclick: () => ctx.go('me') })));
   }
 
   // 為什麼孩子不給號碼（第十三輪）：以前選到 6 歲的小寶（虛構），這裡照大人的講法寫「可以留意獎金、副業、投資機會」，
@@ -88,11 +110,11 @@ export function mountLotto(root, ctx) {
     order(rows);
     return h(
       'section',
-      { class: 'card' },
+      { class: 'card', id: 'lotto-days' },
       cardHead(h, 'coin', '偏財走勢・未來 7 天', `偏財指數最高：${best.date.m}/${best.date.d}（${best.level}）`),
       h('ol', { class: 'days' }, rows),
       h('p', { class: 'summary', text: best.advice }),
-      best.parts.length ? h('details', { class: 'more' }, h('summary', { text: `${best.date.m}/${best.date.d} 的依據` }), partsList(best.parts)) : h('p', { class: 'hint', text: '填上生日後會加入八字、星座與生命靈數的看法。' }),
+      h('details', { class: 'more' }, h('summary', { text: `${best.date.m}/${best.date.d} 的依據` }), partsList(best.parts)),
       h('p', { class: 'hint', text: '偏財＝薪水以外的錢（獎金、中獎、投資、副業）。指數是命理推算，不是投資建議；哪一天買彩券，中獎機率都一樣。' }),
     );
   }
@@ -103,14 +125,21 @@ export function mountLotto(root, ctx) {
     const ballsBox = h('div', { 'aria-live': 'polite' });
     const reasons = h('ul', { class: 'reasons' });
     const meta = h('p', { class: 'muted small' });
+    const odds = h('p', { class: 'hint' });
+    const todaySub = person ? `${person.name}的今日號碼` : '填生日後會依你的命盤加權';
+    const head = cardHead(h, 'balls', '幸運號碼', todaySub);
     let last = null;
     const numbers = (random) => W.luckyNumbers(game, { seedKey: person ? person.id : 'guest', date: today, profile, random });
     // still：星落畫面裡已經看過星落進托盤，回到頁面時不再播一次彩球掉下來
     const show = (r, random, { still = false } = {}) => {
       last = r;
       fill(ballsBox, ballsRow(r, { still }));
+      // 這組是今天固定的還是另外抽的，副標講一次就好；怎麼抽出來的寫在「號碼怎麼選的」（收著）。
+      // 整句放在號碼下面會多一行，名單有兩個人以上時（頁首多了換人選單）老師的話就掉出第一屏
+      head.querySelector('.sub').textContent = random ? `${person ? `${person.name}的` : ''}隨機號碼` : todaySub;
       // 隨機一組也照命盤加權（luckyNumbers 的權重不分今日號碼或隨機），以前只寫加密亂數，看起來像完全隨機
-      meta.textContent = `${r.game.rule}。${random ? `這組是用手機加密亂數另外抽的${r.reasons.length ? '，一樣照下面的依據加權' : ''}。` : '這是你今天固定的幸運號碼，重新整理也不會變。'}`;
+      meta.textContent = random ? `這組是用手機加密亂數另外抽的${r.reasons.length ? '，一樣照你的命盤加重' : ''}。` : '這是你今天固定的幸運號碼，重新整理也不會變。';
+      odds.textContent = `${r.odds}：哪一組、哪一天買都一樣。未滿 18 歲不得購買彩券。`;
       fill(reasons, ...(r.reasons.length ? r.reasons : ['目前沒有生日資料，號碼沒有加權。']).map((t) => h('li', { class: 'tone-info', text: t })));
     };
     const draw = (random) => show(numbers(random), random);
@@ -163,14 +192,14 @@ export function mountLotto(root, ctx) {
     const sel = h('select', { 'aria-label': '選擇彩券', onchange: (e) => { game = e.target.value; save('lottoGame', game); draw(false); } }, Object.values(W.GAMES).map((g) => h('option', { value: g.id, text: g.name })));
     sel.value = game;
     draw(false);
-    return h(
+    // 選彩券放在標題右邊：多一列「彩券」，老師的話就掉出第一屏
+    head.append(sel);
+    const card = h(
       'section',
-      { class: 'card feature' },
-      cardHead(h, 'balls', '幸運號碼', person ? `${person.name}的今日號碼` : '填生日後會依你的命盤加權'),
-      h('div', { class: 'field' }, h('span', { class: 'field-label', text: '彩券' }), sel),
+      { class: 'card feature', id: 'lotto-pick' },
+      head,
       ballsBox,
-      meta,
-      h('div', { class: 'actions' },
+      h('div', { class: 'actions fit' },
         randomBtn,
         h('button', { type: 'button', class: 'btn', text: '今日號碼', onclick: () => draw(false) }),
         h('button', {
@@ -182,16 +211,20 @@ export function mountLotto(root, ctx) {
             ctx.toast('已存到「我的」的查詢紀錄（只在這支手機）');
           },
         })),
-      h('h3', { text: '號碼怎麼選的' }),
-      reasons,
-      h('p', { class: 'hint', text: '依你的幸運五行（河圖數：水 1、6，火 2、7，木 3、8，金 4、9，土 5、0）、生日與生命靈數，提高那些號碼被抽到的權重，再隨機抽出。' }),
+      odds,
     );
+    const how = h('section', { class: 'card', id: 'lotto-how' },
+      h('h2', { text: '號碼怎麼選的' }),
+      meta,
+      reasons,
+      h('p', { class: 'hint', text: '依你的幸運五行（河圖數：水 1、6，火 2、7，木 3、8，金 4、9，土 5、0）、生日與生命靈數，提高那些號碼被抽到的權重，再隨機抽出。' }));
+    return { card, how };
   }
 
   function oddsCard(W) {
     return h(
       'section',
-      { class: 'card' },
+      { class: 'card', id: 'lotto-odds' },
       cardHead(h, 'shield', '真實中獎機率', '先知道機率，再決定要不要買'),
       h('div', { class: 'table-wrap' }, h('table', { class: 'compare' },
         h('thead', {}, h('tr', {}, h('th', { text: '彩券' }), h('th', { text: '玩法' }), h('th', { text: '頭獎機率' }))),
