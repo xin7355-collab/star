@@ -10524,10 +10524,14 @@ test('第一次進命盤（V2 第 4 輪）：結論在第一屏，工具只露�
 });
 
 /** 某個元件在畫面上的上下緣，和分頁列的上緣（結論要在它上面才看得到） */
-const onScreen = (loc) => loc.evaluate((el) => {
-  const r = el.getBoundingClientRect();
-  return { top: Math.round(r.top), bottom: Math.round(r.bottom), bar: Math.round(document.querySelector('.tabbar').getBoundingClientRect().top) };
-});
+const onScreen = async (loc) => {
+  // settled() 只等內容不再變動：WebKit 忙的時候卡片還停在進場動畫的起點（往下 16px），結論底緣量成 612，停下來其實是 592
+  await animationsDone(loc.page());
+  return loc.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { top: Math.round(r.top), bottom: Math.round(r.bottom), bar: Math.round(document.querySelector('.tabbar').getBoundingClientRect().top) };
+  });
+};
 
 test('長頁結論在第一屏（V2 第 5 輪 U7、U9、5B）：工作方向一打開就是老師總評，表單收在下面；奇門一打開就是老師講這個時辰，不是九宮盤；樂透一打開就是號碼和老師的話；配對按下「開始配對」就看到分數和老師怎麼看——以前要再滑兩三屏', async ({ page }) => {
   const MOM_P = { ...MOM, self: false, relation: 'parent' };
