@@ -7873,6 +7873,11 @@ test('時辰不確定：不知道出生時間的人看 13 個時辰對照，只�
   await expect(dv.getByText('紫微命盤需要出生時間')).toBeVisible();
   await dv.getByRole('button', { name: '不知道時間？看 13 個時辰對照' }).click();
   await expect(tool).toHaveValue('hours');
+  // 老師先講哪些照樣看得準、哪些先別看、去哪裡查（V2 第 5 輪 5C；以前一打開是一段說明和 13 個時辰的對照）
+  const master = page.locator('#hours-master');
+  await expect(master.locator('.master-verdict')).toHaveText(/^13 個時辰.*少了時辰，/);
+  await expect(master.locator('.sum-claim')).toHaveText(['不是半夜十一點後生的，個性就看得準', '紫微和上升星座，先不要看', '老一輩的時辰，寫在紅紙上']);
+  await openFold(page, 'hours');
   const stable = page.locator('#hours-stable');
   const vary = page.locator('#hours-vary');
   await expect(stable.locator('li', { hasText: '八字・年柱' })).toContainText('癸卯');
@@ -7885,6 +7890,8 @@ test('時辰不確定：不知道出生時間的人看 13 個時辰對照，只�
   // 家人記得是上午：存起來，範圍縮到辰、巳兩個時辰；日柱、喜用變成「都一樣」
   await dv.getByRole('combobox', { name: '大概的時段' }).selectOption('morning');
   await expect(page.locator('#toast')).toContainText('已記下大概時段');
+  await expect(master.locator('.master-verdict')).toHaveText(/^剩 2 個時辰.*範圍縮小了，看得清楚的又多了幾樣。$/);
+  await expect(master.locator('.sum-claim').first()).toHaveText('個性和每年的運，照樣看得準');
   await expect(stable.locator('li', { hasText: '八字・日柱' })).toContainText('辛亥');
   await expect(vary.locator('li', { hasText: '八字・時柱' })).toContainText('壬辰：辰時');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('star.v1.people')).find((x) => x.name === '媽媽'));
@@ -7913,7 +7920,11 @@ test('推測時辰：沒有出生時間的人用測驗和人生大事排序（�
   const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
   await tool.selectOption('hours');
   const card = page.locator('#hours-guess');
-  await expect(card).toContainText('線索一：個性');
+  // 測驗做過了，結果直接排出來；要加人生大事，打開「線索」（加完一件還開著，可以接著加）
+  const clues = card.locator('#hours-clues');
+  await expect(clues).not.toHaveAttribute('open', '');
+  await clues.locator(':scope > summary').click();
+  await expect(clues).toContainText('線索一：個性');
   // 人生大事：選種類、填西元年；年份不合理有提示
   await card.getByRole('combobox', { name: '哪一種人生大事' }).selectOption('marry');
   await card.getByRole('spinbutton', { name: '哪一年（西元）' }).fill('1970');
@@ -7928,7 +7939,10 @@ test('推測時辰：沒有出生時間的人用測驗和人生大事排序（�
   // 兩條線索都附「比亂猜好多少」，13 個時辰都排到
   await expect(card.locator('li', { hasText: '個性（測驗）：' })).toContainText('把資料打亂重算 300 次');
   await expect(card.locator('li', { hasText: '人生大事（3 件）：' })).toContainText('把資料打亂重算 300 次');
+  await expect(clues).toHaveAttribute('open', '');
   await expect(card.locator('.guess-row')).toHaveCount(13);
+  // 先列前三名，其他收在「其他 10 個時辰」
+  await expect(card.locator('.guess-row').filter({ visible: true })).toHaveCount(3);
   await card.locator('.guess-row').first().locator('summary', { hasText: '看依據' }).click();
   // 人生大事的年份也帶當年歲數（媽媽 1983 年生）
   await expect(card.locator('.guess-row').first()).toContainText('2008（25 歲）結婚：');
@@ -7937,6 +7951,7 @@ test('推測時辰：沒有出生時間的人用測驗和人生大事排序（�
   const name = (await first.locator('.hour-head b').innerText()).trim();
   await first.getByRole('button', { name: `用${name}當推測時辰` }).click();
   await expect(card.locator('.guess-now')).toContainText(`目前採用的推測：${name}`);
+  await expect(page.locator('#hours-master .master-verdict')).toContainText(`先照${name}打草稿，查到真的再謄一次。`);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('star.v1.people')).find((x) => x.name === '媽媽'));
   expect(saved.hourGuess.by).toEqual(['quiz', 'events']);
   expect(saved.raw.knowTime).toBe(false); // 不改出生資料
@@ -10082,11 +10097,14 @@ test('「跳到」補齊（12/8 介面盤點）：時運有跳到、不分期間
   await expect(page.locator('h2:focus')).toHaveText('你的選項比一比');
   await expect(dv.locator('#job-compare h2')).toBeInViewport();
 
-  // 時辰不確定：「不管哪個時辰都一樣」「會跟著時辰變的」也包在外框裡
+  // 時辰不確定（填了時間的人）：外面只有老師一張，不放「跳到」；推測、怎麼查、逐項比對收在摺疊裡，摺疊有自己的「跳到」
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('hours');
   await settled(page, 'destiny');
-  await expect(dj.locator('.jump-chip')).toHaveText(['你的時辰對照', '推測時辰（參考）', '不管哪個時辰都一樣', '會跟著時辰變的', '怎麼找到真正的出生時間']);
-  await dj.locator('.jump-chip', { hasText: '會跟著時辰變的' }).click();
+  await expect(dj).toHaveCount(0);
+  await openFold(page, 'hours');
+  const hj = dv.locator('#fold-hours nav.jump');
+  await expect(hj.locator('.jump-chip')).toHaveText(['推測時辰（參考）', '怎麼找到真正的出生時間', '不管哪個時辰都一樣', '會跟著時辰變的']);
+  await hj.locator('.jump-chip', { hasText: '會跟著時辰變的' }).click();
   await expect(page.locator('h2:focus')).toHaveText('會跟著時辰變的');
   await expect(dv.locator('#hours-vary h2')).toBeInViewport();
 
@@ -10650,6 +10668,121 @@ test('奇門換時辰（V2 第 5 輪 5B）：點時辰、按上一個下一個�
   }
 });
 
+test('五個工具先講答案（V2 第 5 輪 5C）：稱骨、血型、家人關係、姓名、時辰不確定一打開就是老師的話，整段在第一屏、推算過程收著、頁面不會左右滑；看孩子、看長輩、沒填時間的人都一樣', async ({ page }) => {
+  test.setTimeout(240_000);
+  const raw = (year, month, day, time) => ({ ...ME.raw, era: 'ad', year, month, day, knowTime: Boolean(time), time });
+  // 虛構的人：自己、六歲的小寶、八十一歲的阿嬤、沒填出生時間的阿傑（稱骨要時辰，他那一頁是「需要出生時間」）
+  const PEOPLE = [
+    { ...ME, bloodType: 'O' },
+    { ...ME, id: 'p-00000000000000cc', name: '小寶', fullName: '王小寶', self: false, relation: 'child', bloodType: 'B', raw: raw(2020, 5, 5, '10:00') },
+    { ...ME, id: 'p-00000000000000dd', name: '阿嬤', fullName: '王美玉', gender: '女', self: false, relation: 'elder', bloodType: 'AB', raw: raw(1945, 2, 2, '07:00') },
+    { ...ME, id: 'p-00000000000000ee', name: '阿傑', fullName: '', self: false, relation: 'friend', bloodType: 'A', raw: raw(1988, 3, 3, '') },
+  ];
+  await seed(page, PEOPLE);
+  const dv = page.locator('#view-destiny');
+  const bad = [];
+  let looked = 0;
+  // 320 寬最擠：四個人都看；390 寬看自己
+  for (const [width, height, people] of [[320, 568, PEOPLE], [390, 664, PEOPLE.slice(0, 1)]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await tab(page, 'destiny');
+    for (const p of people) {
+      await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(p.id);
+      for (const id of ['chenggu', 'blood', 'family', 'name', 'hours']) {
+        if (id === 'chenggu' && !p.raw.knowTime) continue;
+        await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption(id);
+        const master = dv.locator(`#${id}-master`);
+        await expect(master.locator('.master-verdict')).toBeVisible();
+        await settled(page, 'destiny');
+        await animationsDone(page);
+        const at = `${width} 寬 ${p.name} ${id}`;
+        const { top, bottom, bar } = await onScreen(master.locator('.master-verdict'));
+        // 整段要在第一屏。最小的 320×568 上，多了「跳到」那一排的頁面（姓名、沒填時間的時辰）放不下三行，第一行要完整露出來
+        const short = width === 320 && await dv.locator('.destiny-out > .jump').isVisible();
+        if (top <= 60 || (short ? top + 38 : bottom) > bar) bad.push(`${at}：老師的話在 ${top}–${bottom}，分頁列在 ${bar}`);
+        // 老師的話是頁面上第一張卡；三行結論、叮嚀都有；推算過程收著
+        expect(await dv.locator('.destiny-out section.card').first().getAttribute('id'), at).toBe(`${id}-master`);
+        expect(await master.locator('.sum-claim').count(), `${at}：結論幾行`).toBeGreaterThanOrEqual(2);
+        await expect(master.locator('.master-close')).toHaveCount(1);
+        await expect(dv.locator(`#fold-${id}`)).not.toHaveAttribute('open', '');
+        const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        if (over > 0) bad.push(`${at}：左右可以滑 ${over}px`);
+        looked += 1;
+      }
+    }
+  }
+  expect(bad).toEqual([]);
+  expect(looked).toBe(24);
+});
+
+test('換血型、換名字看、加人生大事（V2 第 5 輪 5C）：換血型只是預覽、選單停在原地；換名字看會帶回老師的話，查不到筆畫時停在按鈕這裡；加人生大事停在線索這裡，選時段帶回老師的話', async ({ page }) => {
+  const MOM_P = { ...MOM, self: false, relation: 'parent', raw: { ...MOM.raw, knowTime: false, time: '' } };
+  await seed(page, [{ ...ME, bloodType: 'O' }, MOM_P]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  // 血型：上面的老師卡跟著變長變短，選單停在手指下、焦點還在；名單沒有被改掉
+  await tool.selectOption('blood');
+  const blood = page.locator('#blood-master');
+  const pick = dv.getByRole('combobox', { name: '血型' });
+  const a = stayPut(page, blood);
+  await a.near(pick);
+  for (const type of ['A', 'B', 'AB', 'O']) {
+    await a.still(`${type} 型`, pick, () => pick.selectOption(type));
+    await expect(blood.locator('.master-verdict .badge')).toHaveText(`${type} 型`);
+    await expect(blood.getByText(/^這是預覽。我在名單裡填的是 O 型/)).toHaveCount(type === 'O' ? 0 : 1);
+    await expect(pick).toBeFocused();
+  }
+  expect(a.jumps, '換血型，選單跑掉').toEqual([]);
+  expect(JSON.parse(await page.evaluate(() => localStorage.getItem('star.v1.people')))[0].bloodType).toBe('O');
+
+  // 姓名：結果在輸入卡上面，按了要帶回去並唸出來，不然看起來像沒反應
+  await tool.selectOption('name');
+  const name = page.locator('#name-master');
+  const box = dv.getByRole('textbox', { name: '姓名（含姓氏）' });
+  const go = dv.getByRole('button', { name: '分析', exact: true });
+  await box.fill('林小雨');
+  await go.click();
+  await expect(name.locator('.card-head .sub')).toHaveText('林小雨・照你的年紀和八字看');
+  await expect(page.locator('#sr-announce')).toHaveText(/^林小雨，77 分.*越到後面越順。$/);
+  await expect(name.locator('.master-verdict')).toBeInViewport();
+  // 查不到筆畫：上面的老師卡收掉，按鈕留在原地，要填的筆畫就在下面；填了照填的算、標明是手動的
+  const b = stayPut(page, dv.locator('.destiny-out'));
+  await b.near(go);
+  await box.fill('林𠮷');
+  await b.still('查不到筆畫', go, () => go.click());
+  expect(b.jumps).toEqual([]);
+  await expect(name).toHaveCount(0);
+  await expect(dv.getByText(/查不到「𠮷」的康熙筆畫/)).toBeVisible();
+  await dv.getByRole('textbox', { name: '「𠮷」的康熙筆畫' }).fill('6');
+  await dv.getByRole('button', { name: '用這些筆畫分析' }).click();
+  await expect(name).toContainText('「𠮷」是手動填的筆畫（手動筆畫）');
+  await expect(name.locator('.master-verdict')).toBeInViewport();
+  await expect(dv.getByText(/查不到「𠮷」的康熙筆畫/)).toHaveCount(0);
+
+  // 沒有出生時間的人：選了大概的時段，帶回老師的話（範圍變小，講的也變了）
+  await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(MOM.id);
+  await tool.selectOption('hours');
+  const hours = page.locator('#hours-master');
+  await dv.getByRole('combobox', { name: '大概的時段' }).selectOption('dark');
+  await expect(hours.locator('.card-head .sub')).toHaveText(/^家人記得：/);
+  await expect(hours.locator('.master-verdict')).toBeInViewport();
+  // 加人生大事：每加一件整頁重畫，線索那一段還開著、還在畫面上，可以接著加；結果排在上面，先列前三名
+  const clues = page.locator('#hours-clues');
+  await expect(clues).toHaveAttribute('open', '');
+  for (const [type, year] of [['marry', '1986'], ['child', '1989'], ['job', '1995']]) {
+    await clues.getByRole('combobox', { name: '哪一種人生大事' }).selectOption(type);
+    await clues.getByRole('spinbutton', { name: '哪一年（西元）' }).fill(year);
+    await clues.getByRole('button', { name: '加入' }).click();
+    await expect(page.locator('#toast')).toContainText('已記下（只存在這支手機），上面的結果更新了');
+    await expect(clues.locator('.event-list li', { hasText: year })).toBeInViewport();
+    await expect(clues).toHaveAttribute('open', '');
+  }
+  await expect(page.locator('#hours-guess .guess-row').filter({ visible: true })).toHaveCount(3);
+});
+
 test('配對換「你們現在的關係」（V2 第 5 輪 U9）：老師解盤跟著變長變短，那排按鈕停在手指下、鍵盤焦點還在、打開的紅燈照樣開著——以前整張卡拆掉重做，Chrome 往回跳一千多 px，iPhone 跑掉 108px', async ({ page }) => {
   await seed(page, [ME, WIFE]);
   await page.goto('/');
@@ -11051,7 +11184,6 @@ test('卡片間距 14px（V2 U1）：命盤 18 個工具（預設和打開推算
 const LONG_PAGES = {
   '命盤／fengshui': [8.5, '12/13 決定把建議卡留在外面，收起來要使用者同意（V2 U8）'],
   '命盤／people': [7.6, '六張都是結論，和開運佈置同一種情形（V2 規劃沒量到這頁）'],
-  '命盤／hours': [5.6, '第 5 輪 5C 補老師結論時一起收'],
 };
 
 test('頁長（V2 驗收第 6 條）：390 寬每個畫面打開時都不超過 5 屏——以前工作方向 10.2 屏、配對 6.2 屏；還超過的寫明原因，而且不能再變長', async ({ page }) => {

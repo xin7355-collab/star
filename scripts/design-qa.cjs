@@ -838,7 +838,7 @@ async function tour(browser, width, prefix, opts) {
   files.push(await snap(page, `${prefix}ziwei-year`, width));
   // 時辰對照：13 個時辰的對照表（snap 會打開摺疊）、大概時段的下拉
   await tool(page, 'hours');
-  await page.waitForSelector('#hours-stable');
+  await page.waitForSelector('#hours-master .master-verdict');
   files.push(await snap(page, `${prefix}hours`, width));
   // 人生專題：財運（正財偏財的白話、8 種賺錢方式比一比、逐年；snap 會打開摺疊）
   await tool(page, 'topics');

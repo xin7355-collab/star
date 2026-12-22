@@ -71,6 +71,7 @@ export const CITES = {
   'blood:性格': { book: null, part: '血型性格說法', note: '1927 年古川竹二提出、1970 年代能見正比古的書讓它普及；研究上沒有找到血型和個性的關聯（blood.js）。' },
   'family:生剋': { book: null, part: '子平通行的五行生剋、地支合沖與喜用', pending: true, note: '誰生誰、誰剋誰、對方是不是自己需要的五行、生肖與日柱的合沖（family.js 的 pairOf）；合成「互相加分」「容易摩擦」的分法是這個 App 自己訂的。' },
   'name:五格': { book: null, part: '熊崎式五格剖象法；81 數的白話是這個 App 自己寫的', note: '五格怎麼算寫在 name.js 開頭；81 數的名稱是通行名稱，分成吉、吉凶參半、凶三級，各家對其中幾個數說法不一（name-texts.js 的 disputed）。' },
+  'hours:校時': { book: null, part: '用人生大事對照紫微的流年和大限，是命理老師校時辰常用的做法；怎麼計分是這個 App 自己訂的', note: '流年命宮走到相關的宮、流年四化進那一宮、大限在那一宮各加幾分，寫在 hour-guess.js 開頭；每條線索都把資料打亂重算 300 次當對照。' },
   'windfall:指數': { book: null, part: '偏財指數是這個 App 把八字、星座、生命靈數三邊的看法合起來的算法', note: '各家沒有公認的合併方式；每一項加減多少寫在 windfall.js，畫面的依據逐項列出' },
   'bazi:調候': { book: '窮通寶鑑', part: '依日干和出生月查的調候用神', note: '十天干各分十二個月，逐條寫先用哪幾個天干；tiaohou.js 的引文逐字對過兩份錄文。' },
 };

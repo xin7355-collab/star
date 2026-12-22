@@ -192,6 +192,8 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   chenggu-master.js            稱骨的老師怎麼看：這副骨頭怎麼走、現在在哪一段（三段苦順照 chenggu.js 的歌訣）
   name.js name-texts.js zhuyin.js kangxi-data.js  姓名學（康熙筆畫、五格三才、81 數理、注音）
   name-master.js               姓名的老師怎麼看：81 個數各一句、及不及格、前後半段、跟長輩和家人怎麼相處（分數和吉凶照 name.js）
+  hours.js hour-windows.js hour-guess.js  沒有出生時間：13 個時辰各排一次、比出哪些不變；用個性和人生大事推測時辰（附「比亂猜好多少」）
+  hours-master.js              時辰不確定的老師怎麼看：哪些照樣看得準、哪些先別看、去哪裡查；有時間的人講離換時辰幾分鐘
   timing.js                   吉時表、擇日、近期提醒（逆行、日月食、月相、換流月）
   career.js                   工作性質（多系統投票）、喜用行業、未來三年與十年方向
   fengshui.js                 開運佈置：財庫、八宅命卦、九宮飛星、明財位、水晶／魚／植物
@@ -229,7 +231,8 @@ js/ui/                共用元件（生日表單、圖卡、儲存、AI 佇列�
                       吉時條／彩球／時間軸／擇日格／兩端刻度 widgets.js、掌紋圖 palm-chart.js、塔羅牌面與放大 tarot-art.js、
                       全畫面儀式（都用到才載入）：抽牌 tarot-ritual.js、龜殼擲銅錢 coin-shell.js、樂透星落 lotto-ritual.js，
                       背後頁面鎖住與關閉共用 ritual-layer.js、樣式表用到才下載 lazy-style.js；自訂牌圖倉庫 deck-store.js（IndexedDB））
-js/views/             today（今日）、fortune（時運）、destiny（命盤：tool-career、tool-fengshui、tool-family、tool-blood、tool-palm、tool-cross（交叉分析）、tool-qimen（奇門遁甲））、
+js/views/             today（今日）、fortune（時運）、destiny（命盤：tool-career、tool-fengshui、tool-family、tool-blood、tool-palm、tool-cross（交叉分析）、tool-qimen（奇門遁甲）、tool-name（姓名）、
+                      tool-chenggu（稱骨）、tool-hours（時辰不確定）、tool-people（我需要的人）、tool-topics（人生專題））、
                       oracle（占卜：jiehuo（起卦紀錄清單 jiehuo-log.js 打開才載入）、tarot、lotto、match）、me（我的）；profile.js 把一個人的各系統命盤一次算好
 vendor/               打包好的第三方函式庫（來源與授權見 NOTICE.md）
 worker/               Cloudflare Worker（AI 代理，選用）

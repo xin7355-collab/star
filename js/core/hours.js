@@ -145,4 +145,16 @@ export function knownSlot(input, { solarTime = 'standard' } = {}) {
   return clk.ok ? slotOfHour(clk.clock.h) : null;
 }
 
+/** 前一個、自己、後一個時辰（同一個日期裡）：早子前面、晚子後面是別的日期，不算 */
+export function nearSlots(id) {
+  const i = HOUR_SLOTS.findIndex((s) => s.id === id);
+  return HOUR_SLOTS.slice(Math.max(0, i - 1), i + 2).map((s) => s.id);
+}
+
+/** 離換時辰（單數整點）還有幾分鐘，前後取近的：06:20 離 7 點 40 分鐘 */
+export function marginOf({ h, mi }) {
+  const d = (h * 60 + mi + 60) % 120;
+  return Math.min(d, 120 - d);
+}
+
 export { HOUR_SLOTS, HOUR_WINDOWS, slotInput, isDstDay };
