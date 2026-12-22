@@ -406,11 +406,11 @@ export function mountMatch(root, ctx) {
 
   /**
    * 三到五人的「星宿圖」：每個人一顆星排在軌道上，兩兩連線；線越粗越合，顏色和下面清單的分數同一套
-   * （綠＝很合、金＝還不錯、橘＝要磨合、紅＝挑戰多）。最合的先畫。逐對的分數在下面的清單。
+   * （綠＝很合、橘黃＝還不錯、橘＝要磨合、紅＝挑戰多）。最合的先畫。逐對的分數在下面的清單。
    */
   function groupSky(people, pairsInOrder) {
     const C = constellation(people.map((p) => p.name), pairsInOrder.map((p) => p.total));
-    const TONE = { 'lv-high': 'var(--good)', 'lv-mid': 'var(--mid)', 'lv-low': 'var(--low)', 'lv-poor': 'var(--poor)' };
+    const TONE = { 'lv-high': 'var(--c-positive)', 'lv-mid': 'var(--c-caution)', 'lv-low': 'var(--c-low)', 'lv-poor': 'var(--c-risk)' };
     const order = [...C.edges].sort((a, b) => b.score - a.score);
     const best = pairsInOrder.reduce((m, p) => (p.total > m.total ? p : m));
     const worst = pairsInOrder.reduce((m, p) => (p.total < m.total ? p : m));
@@ -430,7 +430,7 @@ export function mountMatch(root, ctx) {
 
   // 一個相位：哪兩顆星、差幾度（越小越強）、白話；沒有出生時間而不確定的標「可能」
   /**
-   * 兩張星盤的連線圖：左邊一排是第一位的 7 顆星、右邊是第二位的，有相位就連一條線（綠＝加分、金＝有好有壞、紅＝容易摩擦），
+   * 兩張星盤的連線圖：左邊一排是第一位的 7 顆星、右邊是第二位的，有相位就連一條線（綠＝加分、橘黃＝有好有壞、紅＝容易摩擦），
    * 最重要的 10 條依重要性一條條畫出來（捲到才畫，最重要的 3 條畫粗）。逐條的說明在下面的相位清單，圖是讓人一眼看出連在哪裡。
    */
   function synastryMap(names, aspects) {

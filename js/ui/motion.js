@@ -114,6 +114,25 @@ export function whenQuiet(fn, { frames = 2, maxWait = 1500, raf = (cb) => reques
   raf(tick);
 }
 
+/**
+ * 量接下來 ms 毫秒的畫面更新：連續 run 格都慢於 slow 毫秒就呼叫 onJank（只叫一次）。
+ * 要「連續」：排命盤卡住是一兩格特別久、之後就順了，每一格都慢才是這支手機跑不動動畫。
+ * 50 毫秒：iPhone 開低耗電模式時 Safari 把畫面更新降到每秒 30 格（33 毫秒一格），那是省電不是卡，不能算進來。
+ */
+export function watchJank(onJank, { run = 6, slow = 50, ms = 1200, raf = (cb) => requestAnimationFrame(cb) } = {}) {
+  let first = null;
+  let last = null;
+  let streak = 0;
+  const tick = (t) => {
+    if (last === null) first = t;
+    else streak = t - last > slow ? streak + 1 : 0;
+    last = t;
+    if (streak >= run) onJank();
+    else if (t - first < ms) raf(tick);
+  };
+  raf(tick);
+}
+
 const RING_MS = 1300;
 const RING_STEPS = 24;
 const easeOutCubic = (k) => 1 - (1 - k) ** 3;

@@ -37,6 +37,10 @@
   或元件自己的樣式）；整句的說明 14px（`.note`、段落的 `.small`）；13px 只給標籤（行內的 `.small`）和日期、圖例、出處、限制（`.fine`）；
   什麼字都不小於 12px。做了新的第一層元素，把選擇器加進那條測試的 `FIRST_LAYER`。塔羅牌面上的字是圖的一部分，不量。
 - 圖（svg）裡的字會跟著圖一起縮小：svg 包 `js/ui/svg-fit.js` 的 `legible()`，字級寫 `calc(var(--fs-min) / var(--k, 1))`，圖縮多小畫面上都是 12px。
+- 顏色照角色用（`css/tokens.css`）。金色 `--gold` 只給四種東西：頁面標題、結果（分數、結論旁邊那條線）、目前選的或「現在」、按得下去的
+  （連結、主按鈕、焦點框）；摺疊標題、小標、圖示用月白 `--c-moon`，記號和裝飾用 `--muted`。到處都金色，就看不出哪個重要。
+  吉凶用 `--c-positive`／`--c-caution`／`--c-low`／`--c-risk`，不要拿金色當「普通」。E2E「字級」那條會擋摺疊標題、小標、圖示用金色；
+  沒人用的變數（顏色也算）`npm run check:tokens` 會擋；分享圖卡的顏色在 `js/ui/palette.js`（Canvas 讀不到變數），兩邊一起改（測試會比對）。
 - 每次改前端都把 `js/version.js`、`version.json`、`sw.js` 的版本號一起改（測試檢查三者一致）；
   手機上的舊頁面看到新版本號會自動更新。
   - 版本號沒改就不會換快取：service worker 的快取裝好就不再改（不在背景更新），改了檔案沒改版本號，手機上永遠是舊檔。
@@ -50,6 +54,9 @@
 - 動畫只動 transform／opacity（線條另可動 stroke-dashoffset）；要尊重「減少動態效果」與「我的 → 動畫強度」
   （`css/app.css` 檔尾、`:root[data-motion]`）。JS 裡一律問 `js/ui/motion.js` 的 `motionPolicy()`（full／lite／off，
   系統的「減少動態效果」已經算進去）：全畫面儀式只在 full 打開；建立時就決定要不要的東西（儀式開關）用 `onMotionChange()` 跟著重畫。
+- 一直動的動畫只給「現在」和「等你、等資料」：現在時辰的脈動點、掌紋描線「點這裡」的光圈、載入圈。背景裝飾播幾輪就停（星空閃三輪停在中間亮度），
+  不然每一頁都一直在重畫（E2E 會擋）。
+  動畫跑不動的手機，打開 App 時會問一次要不要改成輕量（`motion.js` 的 `watchJank()`，連續 6 格都慢於 50 毫秒才算）。
 - `motion.js` 的共用小工具：`scrollToEl()` 捲動（關動畫時直接跳）、`settle()` 回到看過的分頁／子面板時把進場動畫跳到最後一格
   （從 hidden 回來，瀏覽器會把 CSS 動畫從頭再播）、`swapIn()` 換內容時整塊淡入（不讓每格重新浮上來）、
   `pauseWhenHidden()` 切到背景時停掉感測器、相機（CSS 動畫由 html 的 `data-hidden` 統一暫停）。

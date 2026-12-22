@@ -41,9 +41,11 @@ body::after {
   background:
     radial-gradient(1.6px 1.6px at 40% 60%, var(--star), transparent 100%) 0 0 / 260px 260px,
     radial-gradient(1.3px 1.3px at 85% 15%, var(--star), transparent 100%) 0 0 / 320px 320px;
-  animation: twinkle 6s ease-in-out infinite alternate;
+  /* 閃三輪（18 秒）就停在中間亮度：一直閃的話每一頁都有一個停不下來的動畫（V2 M1）。起點、終點都是這裡的 0.65，停下來不會跳一下 */
+  opacity: 0.65;
+  animation: twinkle 6s ease-in-out 3;
 }
-@keyframes twinkle { from { opacity: 0.35; } to { opacity: 0.95; } }
+@keyframes twinkle { 25% { opacity: 0.95; } 75% { opacity: 0.35; } }
 
 /* 鍵盤移動焦點時，不要被固定的頂部標題、底部分頁與期間列擋住（WCAG 2.4.11） */
 html {
@@ -64,7 +66,7 @@ body[data-view="fortune"] { padding-bottom: calc(var(--tabbar-h) + var(--period-
   border-bottom: 1px solid var(--hairline);
 }
 .topbar-inner { max-width: 640px; margin: 0 auto; display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-2); }
-.topbar h1 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: 0.08em; }
+.topbar h1 { margin: 0; color: var(--gold); font-size: 21px; font-weight: 800; letter-spacing: 0.08em; }
 .topbar .top-sub { color: var(--muted); font-size: var(--fs-label); letter-spacing: 0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 頁首的「目前查看的人」：每一頁同一個位置，換人所有頁面一起換。高 44px（V2 U2）；頁首跟著變高，仍在 scroll-padding-top 72px 內 */
 .top-right { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
@@ -108,16 +110,16 @@ b, strong { font-weight: 700; }
   display: inline-grid; place-items: center;
   border-radius: 11px;
   background: var(--ico-bg);
-  color: var(--gold);
+  color: var(--c-moon);
   border: 1px solid var(--hairline);
 }
 .ico svg { width: 20px; height: 20px; }
-.kicker { color: var(--gold); font-size: var(--fs-min); font-weight: 700; letter-spacing: 0.18em; }
+.kicker { color: var(--muted); font-size: var(--fs-min); font-weight: 700; letter-spacing: 0.18em; }
 
 .hint { color: var(--muted); font-size: var(--fs-note); }
 .muted { color: var(--muted); }
 .center { text-align: center; }
-.warn { color: var(--mid); font-size: var(--fs-body-s); }
+.warn { color: var(--c-caution); font-size: var(--fs-body-s); }
 .gold { color: var(--gold); }
 .footnote { color: var(--muted); font-size: var(--fs-min); text-align: center; margin: 20px 0 var(--sp-2); }
 
@@ -148,7 +150,7 @@ select {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  background-image: linear-gradient(45deg, transparent 50%, var(--gold) 50%), linear-gradient(135deg, var(--gold) 50%, transparent 50%);
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
   background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
   background-size: 5px 5px;
   background-repeat: no-repeat;
@@ -214,7 +216,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--gold); outl
 /* 送出中：避免重複按（design-qa submitting／busy） */
 .btn:disabled { opacity: 0.6; cursor: progress; transform: none; }
 .link { background: none; border: 0; color: var(--gold); font-size: var(--fs-body-s); padding: 10px var(--sp-1); min-height: 44px; min-width: 44px; cursor: pointer; font-family: inherit; }
-.link.danger { color: var(--poor); }
+.link.danger { color: var(--c-risk); }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 /* ── 我的 */
@@ -237,7 +239,11 @@ ul.plain li:last-child { border-bottom: 0; }
 .privacy { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-2); color: var(--muted); font-size: var(--fs-note); }
 
 details.more { margin-top: 10px; border-top: 1px solid var(--line); padding-top: var(--sp-1); }
-details.more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--gold); font-size: var(--fs-body-s); }
+details.more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--c-moon); font-size: var(--fs-body-s); }
+/* 摺疊標題右邊的 ＋，打開轉成 ×（可以再收起來）。標題是月白色、不是金色，看得出可以點開就靠這個記號 */
+:where(details.more, .remedy, .cross-evidence, .mo > details, ol.liunian > li > details, details.area, .maya-code, .process-fold) > summary::after { content: '＋'; color: var(--muted); font-weight: 400; transition: transform var(--dur-fast) var(--ease-out); }
+details[open] > summary::after { transform: rotate(45deg); }
+details.more > summary::after, .remedy > summary::after, .cross-evidence > summary::after, ol.liunian > li > details > summary::after { margin-left: auto; }
 .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 table { width: 100%; border-collapse: collapse; font-size: var(--fs-body-s); }
 th, td { padding: var(--sp-2) 6px; text-align: left; border-bottom: 1px solid var(--divider); white-space: nowrap; }
@@ -270,10 +276,10 @@ tbody th { font-weight: 600; }
 .score-ring.big { width: 118px; height: 118px; }
 .score-ring.big b { font-size: 36px; }
 .summary { margin: 0; font-size: var(--fs-body-s); }
-.lv-high { color: var(--good); }
-.lv-mid { color: var(--mid); }
-.lv-low { color: var(--low); }
-.lv-poor { color: var(--poor); }
+.lv-high { color: var(--c-positive); }
+.lv-mid { color: var(--c-caution); }
+.lv-low { color: var(--c-low); }
+.lv-poor { color: var(--c-risk); }
 .lv-flat { color: var(--muted); }
 /* 稱骨：骨重、組成長條（年月日時）、人生三段 */
 .cg-hero { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px var(--sp-3); margin: 6px 0 10px; }
@@ -325,17 +331,14 @@ ol.months { list-style: none; margin: var(--sp-2) 0; padding: 0; display: flex; 
 /* 接下來 12 個月、八字流年細節：只攤開最近的一個，其他收成一行；整行可以點（44px 高），右邊的＋打開後轉成× */
 .mo > details > summary, ol.liunian > li > details > summary { list-style: none; cursor: pointer; min-height: 44px; align-items: center; }
 .mo > details > summary::-webkit-details-marker, ol.liunian > li > details > summary::-webkit-details-marker { display: none; }
-.mo > details > summary::after, ol.liunian > li > details > summary::after { content: '＋'; color: var(--gold); transition: transform 0.3s var(--ease-out); }
-.mo > details[open] > summary::after, ol.liunian > li > details[open] > summary::after { transform: rotate(45deg); }
-ol.liunian > li > details > summary::after { margin-left: auto; }
 
 .bar { margin: 10px 0; }
 .bar-head { display: flex; justify-content: space-between; color: var(--text); font-size: var(--fs-body-s); }
 .bar-head b { color: inherit; font-variant-numeric: tabular-nums; }
-.bar.lv-high .bar-head b { color: var(--good); }
-.bar.lv-mid .bar-head b { color: var(--mid); }
-.bar.lv-low .bar-head b { color: var(--low); }
-.bar.lv-poor .bar-head b { color: var(--poor); }
+.bar.lv-high .bar-head b { color: var(--c-positive); }
+.bar.lv-mid .bar-head b { color: var(--c-caution); }
+.bar.lv-low .bar-head b { color: var(--c-low); }
+.bar.lv-poor .bar-head b { color: var(--c-risk); }
 .bar-track { height: 10px; background: var(--track); border-radius: 6px; overflow: hidden; margin-top: var(--sp-1); }
 .bar-fill { height: 100%; border-radius: 6px; background: currentColor; transform-origin: left; animation: grow var(--dur-draw) var(--ease-out) both; }
 @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
@@ -350,8 +353,8 @@ ol.days b { text-align: right; font-variant-numeric: tabular-nums; }
 ul.reasons { list-style: none; padding: 0; margin: var(--sp-1) 0; }
 ul.reasons li { padding: 6px 0 6px 18px; position: relative; font-size: var(--fs-body-s); }
 ul.reasons li::before { content: ''; position: absolute; left: 2px; top: 14px; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-ul.reasons li.tone-good::before { background: var(--good); }
-ul.reasons li.tone-bad::before { background: var(--poor); }
+ul.reasons li.tone-good::before { background: var(--c-positive); }
+ul.reasons li.tone-bad::before { background: var(--c-risk); }
 ul.reasons li.tone-info::before { background: var(--accent2); }
 
 .period-bar {
@@ -386,9 +389,9 @@ body:not([data-view="fortune"]) .period-slot { display: none; }
 }
 @keyframes hour-in { from { transform: scaleY(0.2); opacity: 0; } to { transform: none; opacity: 1; } }
 .hour::before { content: ''; width: 70%; border-radius: 4px; background: var(--track); height: 16px; }
-.hour.good::before { background: var(--good); height: 28px; }
-.hour.bad::before { background: var(--poor); height: 10px; }
-.hour.clash::before { background: var(--low); height: 10px; }
+.hour.good::before { background: var(--c-positive); height: 28px; }
+.hour.bad::before { background: var(--c-risk); height: 10px; }
+.hour.clash::before { background: var(--c-low); height: 10px; }
 .hour.now { border-color: var(--gold); color: var(--text); }
 .hour.now::after { content: ''; position: absolute; top: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); animation: pulse 1.6s ease-in-out infinite; }
 .hour[aria-pressed="true"] { border-color: var(--accent2); color: var(--text); background: var(--selected-bg); }
@@ -438,8 +441,8 @@ ol.timeline { list-style: none; margin: 6px 0; padding: 0 0 0 18px; position: re
 ol.timeline::before { content: ''; position: absolute; left: 6px; top: 6px; bottom: 6px; width: 2px; background: var(--line); border-radius: 2px; }
 ol.timeline li { position: relative; padding: 6px 0 10px var(--sp-2); }
 ol.timeline li::before { content: ''; position: absolute; left: -17px; top: 12px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent2); border: 2px solid var(--card); }
-ol.timeline li.warn::before { background: var(--low); }
-ol.timeline li.good::before { background: var(--good); }
+ol.timeline li.warn::before { background: var(--c-low); }
+ol.timeline li.good::before { background: var(--c-positive); }
 ol.timeline .tl-title { font-weight: 700; }
 ol.timeline .tl-basis { color: var(--muted); font-size: var(--fs-label); }
 
@@ -448,15 +451,12 @@ ol.timeline .tl-basis { color: var(--muted); font-size: var(--fs-label); }
 details.area { border: 1px solid var(--line); border-radius: 16px; background: var(--bg2); padding: 0 var(--sp-3); margin: var(--sp-2) 0; }
 details.area > summary { min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); cursor: pointer; font-weight: 800; list-style: none; }
 details.area > summary::-webkit-details-marker { display: none; }
-details.area > summary::after { content: '＋'; color: var(--gold); font-weight: 400; transition: transform 0.3s var(--ease-out); }
-details.area[open] > summary::after { transform: rotate(45deg); }
 details.area[open] > .area-body { animation: rise 0.35s var(--ease-out) both; }
 /* 瑪雅工具裡的瑪雅密碼（另一套算法）：標題本身就是開關，預設收起 */
 details.maya-code > summary { position: relative; min-height: 52px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: var(--sp-2) 32px var(--sp-2) 0; cursor: pointer; list-style: none; }
 details.maya-code > summary::-webkit-details-marker { display: none; }
 details.maya-code > summary h2 { margin: 0; }
-details.maya-code > summary::after { content: '＋'; position: absolute; right: 4px; top: 12px; color: var(--gold); transition: transform 0.3s var(--ease-out); }
-details.maya-code[open] > summary::after { transform: rotate(45deg); }
+details.maya-code > summary::after { position: absolute; right: 4px; top: 12px; }
 .area-body { padding-bottom: 10px; }
 .sys { display: inline-block; font-size: var(--fs-min); padding: 1px var(--sp-2); border-radius: 999px; background: var(--badge-bg); color: var(--text); margin-right: 6px; white-space: nowrap; }
 .sys-占星 { background: var(--sys-astro); }
@@ -483,14 +483,14 @@ details.maya-code[open] > summary::after { transform: rotate(45deg); }
 }
 .name-char .zy { color: var(--muted); font-size: var(--fs-label); }
 .name-char .hz { font-size: 34px; font-weight: 800; line-height: 1.2; }
-.name-char .st { color: var(--gold); font-size: var(--fs-label); font-variant-numeric: tabular-nums; }
+.name-char .st { color: var(--c-moon); font-size: var(--fs-label); font-variant-numeric: tabular-nums; }
 .grids { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 10px 0; }
 .grid-cell { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: var(--sp-2) 2px; text-align: center; }
 .grid-cell .gv { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .grid-cell .gl { font-size: var(--fs-min); color: var(--muted); }
-.grid-cell.good .gv { color: var(--good); }
-.grid-cell.mixed .gv { color: var(--mid); }
-.grid-cell.bad .gv { color: var(--poor); }
+.grid-cell.good .gv { color: var(--c-positive); }
+.grid-cell.mixed .gv { color: var(--c-caution); }
+.grid-cell.bad .gv { color: var(--c-risk); }
 
 /* ── 配對 */
 .person { display: flex; flex-direction: column; gap: var(--sp-2); }
@@ -608,6 +608,8 @@ ol.tarot-list li.rev { border-style: dashed; }
 }
 body[data-view="fortune"] .toast { bottom: calc(var(--tabbar-h) + var(--period-h) + var(--safe-b) + 16px); }
 .toast[hidden] { display: none; }
+.toast-acts { display: flex; gap: var(--sp-2); margin-top: var(--sp-2); }
+.toast .btn { border-color: currentColor; background: none; color: inherit; }
 
 /* 載入中的骨架：一道光掃過 */
 .skeleton { border-radius: 12px; background: var(--bg2); position: relative; overflow: hidden; min-height: 18px; margin: var(--sp-2) 0; }
@@ -626,8 +628,8 @@ body[data-view="fortune"] .toast { bottom: calc(var(--tabbar-h) + var(--period-h
 .say { font-size: var(--fs-body-s); }
 .field-label { font-size: var(--fs-note); color: var(--muted); display: block; margin: var(--sp-2) 0 var(--sp-1); }
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.badge.danger { background: var(--danger-bg); }
-.badge.good { background: var(--good-bg); }
+.badge.danger { background: var(--c-risk-bg); }
+.badge.good { background: var(--c-positive-bg); }
 details.more.first { margin-top: 0; border-top: 0; padding-top: 0; }
 .controls .row2 { align-items: end; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--sp-2) 0; }
@@ -660,11 +662,11 @@ ul.history summary { cursor: pointer; min-height: 44px; display: flex; align-ite
 
 /* ── 農民曆 */
 .almanac-head { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--sp-1); }
-.festival { color: var(--mid); margin: var(--sp-1) 0; }
+.festival { color: var(--c-caution); margin: var(--sp-1) 0; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: var(--sp-2) 0; }
 .chip-label { width: 28px; height: 28px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-body-s); flex: none; }
-.chip-row.yi .chip-label { background: var(--good-bg); }
-.chip-row.ji .chip-label { background: var(--danger-bg); }
+.chip-row.yi .chip-label { background: var(--c-positive-bg); }
+.chip-row.ji .chip-label { background: var(--c-risk-bg); }
 .chip { background: var(--bg2); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: var(--fs-note); }
 
 /* ── 八字 */
@@ -684,7 +686,7 @@ ol.dayun li { padding: 6px 0; border-bottom: 1px solid var(--divider); display: 
 ol.dayun li.current { color: var(--gold); }
 ol.liunian li { padding: 10px 0; border-bottom: 1px solid var(--divider); }
 .ln-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.taisui li.mine { color: var(--mid); }
+.taisui li.mine { color: var(--c-caution); }
 blockquote.poem { margin: var(--sp-3) 0; padding: var(--sp-3) var(--sp-card); border-left: 3px solid var(--gold); background: var(--bg2); border-radius: 0 12px 12px 0; line-height: 1.9; }
 
 /* ── 紫微命盤（4×4，外圈 12 宮、中間 2×2 放基本資料） */
@@ -698,7 +700,7 @@ blockquote.poem { margin: var(--sp-3) 0; padding: var(--sp-3) var(--sp-card); bo
 }
 .palace.soul { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
 .palace.decadal { background: var(--highlight-bg); }
-.palace.yearly { outline: 2px dashed var(--mid); outline-offset: -3px; }
+.palace.yearly { outline: 2px dashed var(--c-caution); outline-offset: -3px; }
 .pal-name { display: flex; justify-content: space-between; align-items: center; }
 .pal-name b { font-size: var(--fs-min); }
 .pal-name .tag { background: var(--accent2); color: var(--on-accent); border-radius: 4px; padding: 0 3px; }
@@ -710,14 +712,14 @@ blockquote.poem { margin: var(--sp-3) 0; padding: var(--sp-3) var(--sp-card); bo
 .palace-center { position: relative; z-index: 1; }
 .palace-center > * { text-shadow: 0 0 3px var(--card), 0 0 6px var(--card), 0 0 10px var(--card); }
 .mg { display: inline-block; font-size: var(--fs-min); line-height: 1.25; padding: 0 3px; border-radius: 4px; color: var(--on-accent); font-weight: 700; }
-.mg-lu { background: var(--good); }
+.mg-lu { background: var(--c-positive); }
 .mg-quan { background: var(--accent2); }
-.mg-ke { background: var(--teal); }
-.mg-ji { background: var(--poor); }
+.mg-ke { background: var(--c-moon); }
+.mg-ji { background: var(--c-risk); }
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); color: var(--muted); }
 .legend-box { display: inline-block; width: 14px; height: 10px; border-radius: 2px; }
 .legend-box.decadal { background: var(--highlight-bg); border: 1px solid var(--line); }
-.legend-box.yearly { border: 2px dashed var(--mid); }
+.legend-box.yearly { border: 2px dashed var(--c-caution); }
 .palace-detail { border-top: 1px solid var(--line); margin-top: var(--sp-2); padding-top: var(--sp-2); }
 /* 12 宮各管什麼的大字地圖：位置和命盤一樣（4×4、中間空兩格），字 13px 以上；化祿綠、化忌紅（也有文字） */
 .pal-map { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(4, auto); gap: var(--sp-1); margin: var(--sp-2) 0 var(--sp-1); }
@@ -729,7 +731,7 @@ blockquote.poem { margin: var(--sp-3) 0; padding: var(--sp-3) var(--sp-card); bo
 .pal-map-mg { display: flex; gap: 3px; }
 .pal-map-center { grid-row: 2 / 4; grid-column: 2 / 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-1); padding: var(--sp-2); text-align: center; border: 1px dashed var(--line); border-radius: 10px; }
 .pal-map-center span { font-size: var(--fs-note); color: var(--muted); }
-.palace-detail h4 { margin: var(--sp-4) 0 6px; font-size: var(--fs-body-s); color: var(--gold); }
+.palace-detail h4 { margin: var(--sp-4) 0 6px; font-size: var(--fs-body-s); color: var(--c-moon); }
 /* 三方四正：被選的宮金框、三方三宮淡金底；連線在中央資料區從本宮畫出去（減少動態效果時直接顯示） */
 .palace.sf-self { border-color: var(--gold); box-shadow: 0 0 0 2px var(--accent-ring); }
 .palace.sf-on { border-color: var(--hairline-strong); background: var(--sf-bg); }
@@ -741,8 +743,8 @@ blockquote.poem { margin: var(--sp-3) 0; padding: var(--sp-3) var(--sp-card); bo
 .sf-dot.self { fill: var(--gold-2); animation-delay: 0s; }
 .sf-list li { padding: 2px 0; }
 .sf-verdict { padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-s); background: var(--bg2); border-left: 3px solid var(--accent2); }
-.sf-verdict.good { border-left-color: var(--good); }
-.sf-verdict.bad { border-left-color: var(--poor); }
+.sf-verdict.good { border-left-color: var(--c-positive); }
+.sf-verdict.bad { border-left-color: var(--c-risk); }
 /* 紫微流月流日：過去的日子淡一點，今天加粗（清單一眼看出現在在哪） */
 .zflow-days li.past { opacity: .62; }
 .zflow-days li.now { font-weight: 700; }
@@ -760,8 +762,8 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .cross-systems li.off { color: var(--muted); }
 .cross-rows { list-style: none; margin: 0; padding: 0; }
 .cross-row { margin: 0 0 var(--sp-3); padding: var(--sp-1) 0 var(--sp-1) var(--sp-3); border-left: 3px solid var(--line); }
-.cross-row.cls-agree.dir-good { border-left-color: var(--good); }
-.cross-row.cls-agree.dir-bad { border-left-color: var(--poor); }
+.cross-row.cls-agree.dir-good { border-left-color: var(--c-positive); }
+.cross-row.cls-agree.dir-bad { border-left-color: var(--c-risk); }
 .cross-row.cls-differ { border-left-color: var(--accent2); }
 .cross-row.cls-partial { border-left-style: dashed; }
 .cross-row .hour-head b { font-size: var(--fs-body); }
@@ -770,12 +772,12 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 .cross-advice li { padding: 2px 0; }
 .cross-detail { margin-top: var(--sp-1); }
 .cross-view { margin: var(--sp-2) 0; padding: 2px 0 2px 10px; border-left: 2px solid var(--line); }
-.cross-view.tone-good { border-left-color: var(--good); }
-.cross-view.tone-bad { border-left-color: var(--poor); }
+.cross-view.tone-good { border-left-color: var(--c-positive); }
+.cross-view.tone-bad { border-left-color: var(--c-risk); }
 .cross-view.tone-info { border-left-color: var(--accent2); }
 .cross-view .hour-head .ly-level { margin-left: auto; }
 .cross-view p { margin: 2px 0; }
-.cross-evidence > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--gold); font-size: var(--fs-note); }
+.cross-evidence > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--c-moon); font-size: var(--fs-note); }
 .cross-env h4 { margin: var(--sp-3) 0 2px; font-size: var(--fs-note); color: var(--muted); }
 .cross-warn-list .hour-head b { font-size: var(--fs-body); }
 /* 手機：吉時條改成兩排（7＋6），每格約 44pt 寬。
@@ -836,13 +838,13 @@ ol.plan li { padding: 5px 0; animation: rise 0.45s var(--ease-out) both; animati
 @keyframes spot { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
 .luoshu { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: var(--sp-2) 0 2px; }
 .ls-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: var(--sp-2) var(--sp-1); text-align: center; background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; animation: rise 0.4s var(--ease-out) both; animation-delay: calc(0.15s + var(--i, 0) * 180ms); }
-.ls-cell.good { border-color: var(--good); }
-.ls-cell.bad { border-color: var(--poor); }
-.ls-cell b { font-size: var(--fs-lead); color: var(--gold); }
-.ls-cell.bad b { color: var(--poor); }
+.ls-cell.good { border-color: var(--c-positive); }
+.ls-cell.bad { border-color: var(--c-risk); }
+.ls-cell b { font-size: var(--fs-lead); color: var(--c-moon); }
+.ls-cell.bad b { color: var(--c-risk); }
 .ls-cell small, .ls-cell .small { font-size: var(--fs-min); color: var(--muted); overflow-wrap: anywhere; }
 .ls-month { font-size: var(--fs-min); padding: 0 6px; border-radius: 999px; background: var(--bg); color: var(--text); }
-.ls-month.bad { color: var(--poor); }
+.ls-month.bad { color: var(--c-risk); }
 /* 宅盤（玄空飛星）：每格左邊山星、右邊向星，下面運星與今年、這個月的飛星；坐山、向首那兩格框金色 */
 .xk-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: var(--sp-2) 0 2px; }
 .xk-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: var(--sp-2) var(--sp-1); text-align: center; background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; }
@@ -850,9 +852,9 @@ ol.plan li { padding: 5px 0; animation: rise 0.45s var(--ease-out) both; animati
 .xk-cell > small { font-size: var(--fs-min); color: var(--muted); overflow-wrap: anywhere; }
 .xk-stars { display: flex; justify-content: center; gap: 10px; font-size: 20px; font-weight: 700; line-height: 1.2; }
 .xk-stars small { margin-right: 2px; font-size: var(--fs-min); font-weight: 400; color: var(--muted); }
-.xk-stars .now { color: var(--good); }
-.xk-stars .bad { color: var(--poor); }
-.xk-base { font-size: var(--fs-label); color: var(--gold); }
+.xk-stars .now { color: var(--c-positive); }
+.xk-stars .bad { color: var(--c-risk); }
+.xk-base { font-size: var(--fs-label); color: var(--c-moon); }
 .xk-ym { font-size: var(--fs-min); color: var(--muted); }
 /* 奇門遁甲九宮盤（上南下北）：每格由上到下方位、八神、九星、八門、天盤干／地盤干、標記；順的綠框、要小心的紅框、點選的金框 */
 /* 日期、時辰在手機上上下排：並排時 390 寬的時辰選單會被截成「未時（13–15 …」 */
@@ -862,16 +864,16 @@ ol.plan li { padding: 5px 0; animation: rise 0.45s var(--ease-out) both; animati
 .qm-summary p { margin: 2px 0; }
 .qm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 10px 0 var(--sp-1); }
 .qm-cell { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 1px; min-width: 0; min-height: 128px; padding: var(--sp-2) 2px 6px; text-align: center; font: inherit; font-size: var(--fs-label); line-height: 1.3; color: var(--text); background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; animation: rise 0.4s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 40ms); }
-.qm-cell.good { border-color: var(--good); }
-.qm-cell.bad { border-color: var(--poor); }
+.qm-cell.good { border-color: var(--c-positive); }
+.qm-cell.bad { border-color: var(--c-risk); }
 .qm-cell[aria-pressed="true"] { background: var(--selected-bg); box-shadow: 0 0 0 2px var(--gold); }
 .qm-cell:active { opacity: 0.75; }
 .qm-cell small { font-size: var(--fs-min); color: var(--muted); overflow-wrap: anywhere; }
 .qm-star small { margin-left: 1px; }
 .qm-door { font-size: var(--fs-body); }
-.qm-door.good { color: var(--good); }
-.qm-door.bad { color: var(--poor); }
-.qm-stem { font-size: var(--fs-note); color: var(--gold); letter-spacing: 1px; }
+.qm-door.good { color: var(--c-positive); }
+.qm-door.bad { color: var(--c-risk); }
+.qm-stem { font-size: var(--fs-note); color: var(--c-moon); letter-spacing: 1px; }
 .qm-marks { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; min-height: 18px; }
 .qm-marks i { font-style: normal; font-size: var(--fs-min); line-height: 18px; padding: 0 5px; border-radius: 999px; background: var(--badge-bg); color: var(--text); }
 .qm-marks i.life { background: var(--gold); color: var(--on-accent); }
@@ -889,48 +891,48 @@ ol.plan li { padding: 5px 0; animation: rise 0.45s var(--ease-out) both; animati
 .lp-ring { fill: none; stroke: var(--hairline-strong); stroke-width: 1; }
 .lp-tick { stroke: var(--hairline-strong); stroke-width: 1; }
 .lp-mt { fill: var(--muted); }
-.lp-mt.main { fill: var(--gold); font-weight: 700; }
+.lp-mt.main { fill: var(--c-moon); font-weight: 700; }
 .lp-sector { stroke: var(--line); stroke-width: 1; animation: fade 0.5s ease-out both; animation-delay: calc(0.7s + var(--i, 0) * 80ms); }
 .lp-sector.plain { fill: var(--bg2); }
-.lp-sector.good { fill: var(--good-bg); }
-.lp-sector.bad { fill: var(--danger-bg); }
+.lp-sector.good { fill: var(--c-positive-bg); }
+.lp-sector.bad { fill: var(--c-risk-bg); }
 .lp-dir { fill: var(--text); font-weight: 700; }
 .lp-star { fill: var(--text); }
 /* 圖內字跟著圖縮：--k 是縮放比例（js/ui/svg-fit.js），補回來，畫面上固定 12px */
 .lp-mt, .lp-dir, .lp-star, .wx-tag, .fam-sub { font-size: calc(var(--fs-min) / var(--k, 1)); }
-.lp-yao { fill: var(--gold); }
+.lp-yao { fill: var(--c-moon); }
 .lp-pool { fill: var(--bg); stroke: var(--gold); stroke-width: 1.5; }
 .lp-needle { transform-box: view-box; transform-origin: 50% 50%; animation: lp-swing var(--dur-ritual-step) ease-out both; animation-delay: 0.9s; }
 @keyframes lp-swing { 0% { transform: rotate(-50deg); } 30% { transform: rotate(28deg); } 50% { transform: rotate(-14deg); } 68% { transform: rotate(7deg); } 84% { transform: rotate(-3deg); } 100% { transform: none; } }
-.lp-needle-n { fill: var(--poor); }
+.lp-needle-n { fill: var(--c-risk); }
 .lp-needle-s { fill: var(--text); }
 .lp-pin { fill: var(--gold); }
 .lp-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-1) var(--sp-card); font-size: var(--fs-label); color: var(--muted); margin-bottom: var(--sp-2); }
 .lp-legend span::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; border-radius: 3px; }
-.lp-legend .good::before { background: var(--good-bg); border: 1px solid var(--good); }
-.lp-legend .bad::before { background: var(--danger-bg); border: 1px solid var(--poor); }
+.lp-legend .good::before { background: var(--c-positive-bg); border: 1px solid var(--c-positive); }
+.lp-legend .bad::before { background: var(--c-risk-bg); border: 1px solid var(--c-risk); }
 
-/* 九宮飛星：金線照洛書順序從中宮畫出去，格子依飛到的順序落下（延遲和線同步） */
+/* 九宮飛星：線照洛書順序從中宮畫出去，格子依飛到的順序落下（延遲和線同步） */
 .luoshu-wrap { position: relative; }
 .fly-path { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 /* 不能用 vector-effect: non-scaling-stroke：它讓 pathLength 失效，畫出來變虛線；線寬用 viewBox 單位（格子邊長 1） */
-.fly-line { fill: none; stroke: var(--gold); stroke-width: 0.035; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; opacity: 0.45; animation: fly-draw 1.6s linear both; animation-delay: 0.15s; }
+.fly-line { fill: none; stroke: var(--c-moon); stroke-width: 0.035; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; opacity: 0.45; animation: fly-draw 1.6s linear both; animation-delay: 0.15s; }
 @keyframes fly-draw { from { stroke-dashoffset: 1; opacity: 0.95; } 90% { opacity: 0.95; } to { stroke-dashoffset: 0; opacity: 0.45; } }
 
 /* 五行生剋圖：五個圈依序彈出，外圈相生的箭頭一段段畫出來，再浮現內圈相剋的線 */
 .wx-wheel { display: block; width: 100%; max-width: 280px; height: auto; margin: var(--sp-1) auto; overflow: visible; }
-.wx-sheng { fill: none; stroke: var(--gold); stroke-width: 2; stroke-dasharray: 1; animation: fam-draw 0.5s var(--ease-out) both; animation-delay: calc(0.55s + var(--i, 0) * 160ms); }
-.wx-arrowhead { fill: var(--gold); }
+.wx-sheng { fill: none; stroke: var(--c-moon); stroke-width: 2; stroke-dasharray: 1; animation: fam-draw 0.5s var(--ease-out) both; animation-delay: calc(0.55s + var(--i, 0) * 160ms); }
+.wx-arrowhead { fill: var(--c-moon); }
 .wx-ke { stroke: var(--hairline-strong); stroke-width: 1.5; animation: fade 0.6s ease-out both; animation-delay: calc(1.4s + var(--i, 0) * 70ms); }
 .wx-pop { transform-box: fill-box; transform-origin: center; animation: fam-pop 0.55s var(--ease-spring) both; animation-delay: calc(var(--i, 0) * 100ms); }
 .wx-dot { fill: var(--card-2); stroke: currentColor; stroke-width: 3; }
-.wx-node.xi .wx-dot { fill: var(--good-bg); }
-.wx-node.ji .wx-dot { fill: var(--danger-bg); }
+.wx-node.xi .wx-dot { fill: var(--c-positive-bg); }
+.wx-node.ji .wx-dot { fill: var(--c-risk-bg); }
 .wx-node.dm .wx-dot { stroke-width: 5; }
 .wx-char { fill: var(--text); font-size: var(--fs-body-s); font-weight: 800; }
 .wx-tag { fill: var(--muted); font-weight: 700; }
-.wx-tag.xi { fill: var(--good); }
-.wx-tag.ji { fill: var(--poor); }
+.wx-tag.xi { fill: var(--c-positive); }
+.wx-tag.ji { fill: var(--c-risk); }
 .wx-tag.dm { fill: var(--gold); }
 
 /* 在畫面下方的圖：先停在第一格，滑到眼前才開始播（不然使用者滑到時動畫早就播完了） */
@@ -947,9 +949,9 @@ ol.plan li { padding: 5px 0; animation: rise 0.45s var(--ease-out) both; animati
 .fam-map { display: block; width: 100%; max-width: 360px; height: auto; margin: var(--sp-1) auto 0; overflow: visible; }
 .fam-orbit { fill: none; stroke: var(--hairline); stroke-width: 1; stroke-dasharray: 2 6; }
 .fam-edge { stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 0; animation: fam-draw var(--dur-draw) var(--ease-out) both; animation-delay: calc(0.25s + var(--i, 0) * 120ms); }
-.fam-edge.good { stroke: var(--good); }
-.fam-edge.mid { stroke: var(--gold); }
-.fam-edge.care { stroke: var(--poor); }
+.fam-edge.good { stroke: var(--c-positive); }
+.fam-edge.mid { stroke: var(--c-caution); }
+.fam-edge.care { stroke: var(--c-risk); }
 @keyframes fam-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .fam-pop { transform-box: fill-box; transform-origin: center; animation: fam-pop 0.55s var(--ease-spring) both; animation-delay: calc(var(--i, 0) * 110ms); }
 @keyframes fam-pop { from { transform: scale(0.2); opacity: 0; } to { transform: none; opacity: 1; } }
@@ -962,15 +964,15 @@ ol.plan li { padding: 5px 0; animation: rise 0.45s var(--ease-out) both; animati
 .fam-sub { fill: var(--muted); }
 .fam-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px var(--sp-card); margin: 6px 0 10px; font-size: var(--fs-label); color: var(--muted); }
 .fam-legend span::before { content: ''; display: inline-block; width: 18px; height: 3px; margin-right: 6px; vertical-align: middle; border-radius: 2px; background: currentColor; }
-.fam-legend .good::before { background: var(--good); }
-.fam-legend .mid::before { background: var(--gold); }
-.fam-legend .care::before { background: var(--poor); }
+.fam-legend .good::before { background: var(--c-positive); }
+.fam-legend .mid::before { background: var(--c-caution); }
+.fam-legend .care::before { background: var(--c-risk); }
 .fam-pair { border-top: 1px solid var(--divider); padding: 2px 0 6px; }
 .fam-pair summary { min-height: 48px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-1) 10px; cursor: pointer; }
 .fam-who { font-weight: 700; }
-.badge.fam-good { background: var(--good-bg); color: var(--text); }
+.badge.fam-good { background: var(--c-positive-bg); color: var(--text); }
 .badge.fam-mid { background: var(--badge-bg); color: var(--text); }
-.badge.fam-care { background: var(--danger-bg); color: var(--text); }
+.badge.fam-care { background: var(--c-risk-bg); color: var(--text); }
 /* 我需要的人（tool-people.js）：五種人各一段（照重要度排）、名單上的名字一個一個小方塊（長名字可以換行）、人生階段兩段。
    用 need- 開頭：「我的」名單已經有 .people、.people-main，不要撞名 */
 .need-role { padding: 10px 0 var(--sp-2); }
@@ -1015,11 +1017,11 @@ ol.plan li { padding: 5px 0; animation: rise 0.45s var(--ease-out) both; animati
 .fix-steps { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: var(--sp-2); }
 .fix-steps li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-2); align-items: start; }
 .fix-tag { font-size: var(--fs-min); line-height: 1.6; padding: 1px var(--sp-2); border-radius: 999px; white-space: nowrap; color: var(--text); }
-.fix-tag.move { background: var(--good-bg); }
+.fix-tag.move { background: var(--c-positive-bg); }
 .fix-tag.block { background: var(--badge-bg); }
 .fix-tag.cure { background: var(--badge-alt-bg); }
 .fix-alt { display: block; margin-top: var(--sp-1); color: var(--muted); }
-.fix-alt b { color: var(--gold); font-weight: 700; }
+.fix-alt b { color: var(--c-moon); font-weight: 700; }
 .fix-checks { margin: var(--sp-1) 0 var(--sp-2); }
 .ly-line { display: inline-flex; gap: 5px; width: 30px; height: 9px; vertical-align: middle; }
 .ly-line i { flex: 1; border-radius: 2px; background: var(--text); }
@@ -1071,27 +1073,27 @@ ol.palace-seq li { padding: 3px 0; }
    viewBox 348 寬，字 16.5～18：320 寬的手機卡片內（約 256px）最小約 12px；喜用、忌神除了框線顏色，方框裡也寫字（不只靠顏色）。 */
 .ssc { display: block; width: 100%; max-width: 380px; height: auto; margin: 6px auto; overflow: visible; }
 .ssc-box { fill: var(--card-2); stroke: var(--line); stroke-width: 1.5; }
-.ssc-node.t-xi .ssc-box { stroke: var(--good); stroke-width: 2.5; }
-.ssc-node.t-ji .ssc-box { stroke: var(--poor); stroke-width: 2.5; }
+.ssc-node.t-xi .ssc-box { stroke: var(--c-positive); stroke-width: 2.5; }
+.ssc-node.t-ji .ssc-box { stroke: var(--c-risk); stroke-width: 2.5; }
 .ssc-dm .ssc-box { stroke: var(--gold); stroke-width: 3; }
 .ssc-role { fill: var(--text); font-size: 18px; font-weight: 800; }
 .ssc-you { fill: var(--gold); font-size: 16.5px; font-weight: 800; }
-.ssc-cap { fill: var(--gold); font-size: 16.5px; font-weight: 700; }
+.ssc-cap { fill: var(--c-moon); font-size: 16.5px; font-weight: 700; }
 .ssc-meaning, .ssc-amount { fill: var(--muted); font-size: 16.5px; }
 .ssc-amount { font-variant-numeric: tabular-nums; }
 .ssc-tone { fill: var(--muted); font-size: 16.5px; font-weight: 800; }
-.ssc-node.t-xi .ssc-tone { fill: var(--good); }
-.ssc-node.t-ji .ssc-tone { fill: var(--poor); }
+.ssc-node.t-xi .ssc-tone { fill: var(--c-positive); }
+.ssc-node.t-ji .ssc-tone { fill: var(--c-risk); }
 .ssc-wx-wood { fill: var(--wx-wood); }
 .ssc-wx-fire { fill: var(--wx-fire); }
 .ssc-wx-earth { fill: var(--wx-earth); }
 .ssc-wx-metal { fill: var(--wx-metal); }
 .ssc-wx-water { fill: var(--wx-water); }
 .ssc-link { stroke-width: 2.2; fill: none; }
-.ssc-link.sheng { stroke: var(--gold); }
+.ssc-link.sheng { stroke: var(--c-moon); }
 .ssc-link.ke { stroke: var(--muted); stroke-dasharray: 6 5; }
 .ssc-link.same { stroke: var(--muted); stroke-dasharray: 2 5; stroke-linecap: round; }
-.ssc-head.sheng { fill: var(--gold); }
+.ssc-head.sheng { fill: var(--c-moon); }
 .ssc-head.ke { fill: var(--muted); }
 .ssc-legend { fill: var(--muted); font-size: 16.5px; }
 /* 進場：方框依序彈出、連線淡入（減少動態效果時 app.css 檔尾會把動畫全關） */
@@ -1226,8 +1228,8 @@ path.palm-line.pl-life, path.palm-line.pl-head, path.palm-line.pl-heart, path.pa
 .palm-shot svg { width: 100%; max-width: 112px; height: auto; display: block; }
 .palm-shot figcaption { color: var(--muted); line-height: 1.35; }
 .shot-frame { fill: var(--bg2); stroke: var(--line); stroke-width: 1.5; }
-.shot-ok { fill: var(--good); }
-.shot-bad { fill: var(--poor); }
+.shot-ok { fill: var(--c-positive); }
+.shot-bad { fill: var(--c-risk); }
 .shot-mark { fill: none; stroke: var(--bg); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 /* 兩端刻度：不顯示分數，只看偏哪一邊 */
 .trait-scale { margin: 6px 0 10px; }
@@ -1252,7 +1254,7 @@ path.palm-line.pl-life, path.palm-line.pl-head, path.palm-line.pl-heart, path.pa
 .celtic { position: relative; width: 256px; height: 366px; margin: 6px auto var(--sp-card); }
 .celtic-card { position: absolute; }
 .celtic-card .tc { width: 52px; height: 87px; }
-.celtic-no { position: absolute; top: -7px; left: -7px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--gold); color: var(--on-accent); font-size: var(--fs-min); font-weight: 800; line-height: 20px; text-align: center; box-shadow: 0 2px 6px var(--shadow); }
+.celtic-no { position: absolute; top: -7px; left: -7px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--c-moon); color: var(--on-accent); font-size: var(--fs-min); font-weight: 800; line-height: 20px; text-align: center; box-shadow: 0 2px 6px var(--shadow); }
 .celtic .c1 { left: 60px; top: 139px; }
 .celtic .c2 { left: 60px; top: 139px; transform: rotate(90deg); z-index: 1; }
 .celtic .c2 .celtic-no { transform: rotate(-90deg); }
@@ -1369,7 +1371,6 @@ path.palm-line.pl-life, path.palm-line.pl-head, path.palm-line.pl-heart, path.pa
 /* 輕量也停掉一直在動的裝飾（背景星光閃爍、現在時辰的脈動點、描線下一步的光圈）：省電，東西都還在原位；
    載入中的轉圈和骨架閃光留著，那是在告訴你還在算 */
 :root[data-motion="lite"] body::after, :root[data-motion="lite"] .hour.now::after, :root[data-motion="lite"] .guide-ring { animation: none; }
-:root[data-motion="lite"] body::after { opacity: 0.65; }
 :root[data-motion="lite"] .tc-inner { animation-duration: 0.45s; animation-delay: calc(var(--i, 0) * 110ms); }
 :root[data-motion="lite"] ol.tarot-list li, :root[data-motion="lite"] .rv { animation-duration: var(--dur-fast) !important; animation-delay: 0s !important; }
 /* 結果揭曉的金色描邊＋光暈（js/ui/reveal.js 放上去，亮一下就拿掉） */
@@ -1409,8 +1410,8 @@ details.ics .checks { display: grid; }
 .luopan.live { max-width: 320px; margin-top: var(--sp-1); }
 .lp-pointer { fill: var(--gold); }
 .lp-mark circle { stroke-width: 1.5; }
-.lp-mark.good circle { fill: var(--good-bg); stroke: var(--good); }
-.lp-mark.bad circle { fill: var(--danger-bg); stroke: var(--poor); }
+.lp-mark.good circle { fill: var(--c-positive-bg); stroke: var(--c-positive); }
+.lp-mark.bad circle { fill: var(--c-risk-bg); stroke: var(--c-risk); }
 .lp-mark text { fill: var(--text); font-size: max(var(--fs-label), calc(var(--fs-min) / var(--k, 1))); font-weight: 700; }
 .lp-mark.on circle { stroke: var(--gold); stroke-width: 3.5; }
 .cp-now { font-size: 18px; font-weight: 700; text-align: center; margin: var(--sp-1) 0; font-variant-numeric: tabular-nums; }
@@ -1419,8 +1420,8 @@ details.ics .checks { display: grid; }
 .cp-legend { display: flex; flex-wrap: wrap; gap: 6px var(--sp-card); justify-content: center; font-size: var(--fs-label); color: var(--muted); margin: 6px 0; }
 .cp-key { display: inline-flex; align-items: center; gap: var(--sp-1); }
 .cp-key b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: var(--fs-min); color: var(--text); }
-.cp-key.good b { background: var(--good-bg); border: 1px solid var(--good); }
-.cp-key.bad b { background: var(--danger-bg); border: 1px solid var(--poor); }
+.cp-key.good b { background: var(--c-positive-bg); border: 1px solid var(--c-positive); }
+.cp-key.bad b { background: var(--c-risk-bg); border: 1px solid var(--c-risk); }
 
 /* AR 星空（全螢幕）在 css/ar-sky.css：打開 AR 時才載入（js/ui/ar-sky.js），第一次開 App 不用下載 */
 
@@ -1444,30 +1445,30 @@ details.ics .checks { display: grid; }
 .master .syn-conflicts { margin-top: 6px; }
 .master .master-verdict { margin: var(--sp-2) 0 var(--sp-1); padding: 10px var(--sp-3); border-left: 3px solid var(--gold); border-radius: var(--radius-s); background: var(--track); font-size: var(--fs-body); line-height: 1.75; }
 .master details.remedy { margin-top: var(--sp-2); padding: 0 var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius-s); }
-.master details.remedy summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--gold); font-size: var(--fs-body-s); font-weight: 600; }
+.master details.remedy summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--c-moon); font-size: var(--fs-body-s); font-weight: 600; }
 .master details.remedy[open] { padding-bottom: 6px; }
 .master ul.combos { list-style: none; margin: 6px 0; padding: 0; display: grid; gap: var(--sp-2); }
 .master ul.combos li { display: grid; grid-template-columns: 8.5em 1fr; align-items: center; gap: 10px; }
 .master ul.combos .btn { width: 100%; }
-.master details.red-flags summary { color: var(--poor); }
+.master details.red-flags summary { color: var(--c-risk); }
 /* 老師解盤的重點：每一點＝結論＋為什麼＋怎麼做（原因就寫在結論底下，不用再到依據裡找）；編號圈的顏色是好壞，文字本身也講得出好壞 */
 .master ol.points { list-style: none; margin: 6px 0 var(--sp-1); padding: 0; display: grid; gap: 10px; counter-reset: pt; }
 .master ol.points > li { position: relative; padding: 10px var(--sp-3) 10px 42px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--track); counter-increment: pt; }
 .master ol.points > li::before { content: counter(pt); position: absolute; left: 10px; top: 11px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: var(--fs-label); font-weight: 800; color: var(--on-accent); background: var(--accent2); }
-.master ol.points > li.tone-good::before { background: var(--good); }
-.master ol.points > li.tone-bad::before { background: var(--poor); }
+.master ol.points > li.tone-good::before { background: var(--c-positive); }
+.master ol.points > li.tone-bad::before { background: var(--c-risk); }
 .master .pt-claim { display: block; font-size: var(--fs-body); line-height: 1.55; }
 .master .pt-line { margin: 6px 0 0; font-size: var(--fs-body-s); line-height: 1.75; }
 .master .pt-k { display: inline-block; margin-right: 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; font-size: var(--fs-min); font-weight: 700; line-height: 1.6; color: var(--muted); vertical-align: 1px; }
-.master .pt-k.so { color: var(--gold); border-color: var(--gold); }
+.master .pt-k.so { color: var(--c-moon); border-color: var(--muted); }
 /* 三行結論（#231）：正文色不用 muted；左框和重點圓點同一套顏色，看得出哪行是提醒 */
 .master ol.master-sum { list-style: none; margin: var(--sp-2) 0 var(--sp-1); padding: 0; display: grid; gap: var(--sp-2); }
 .master ol.master-sum > li { padding: var(--sp-2) var(--sp-3); border-left: 3px solid var(--accent2); border-radius: var(--radius-s); background: var(--track); }
-.master ol.master-sum > li.tone-good { border-left-color: var(--good); }
-.master ol.master-sum > li.tone-bad { border-left-color: var(--poor); }
+.master ol.master-sum > li.tone-good { border-left-color: var(--c-positive); }
+.master ol.master-sum > li.tone-bad { border-left-color: var(--c-risk); }
 .master .sum-claim { display: block; font-size: var(--fs-body); line-height: 1.55; }
 .master .sum-do { margin: var(--sp-1) 0 0; font-size: var(--fs-body-s); line-height: 1.7; }
-.master .master-close { margin: 10px 0 var(--sp-1); padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-s); border: 1px dashed var(--gold); font-size: var(--fs-body-s); line-height: 1.7; }
+.master .master-close { margin: 10px 0 var(--sp-1); padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-s); border: 1px dashed var(--hairline-strong); font-size: var(--fs-body-s); line-height: 1.7; }
 .master details.master-full { margin-top: var(--sp-3); }
 .master details.master-full > summary { font-weight: 700; }
 /* 匯入牌圖：檔名對不到牌時，看縮圖指定是哪張牌（縮圖固定 60×100，下拉選單占剩下的寬度） */
@@ -1487,21 +1488,20 @@ summary:active, .seg label:active, .tabbar button:active, .heat button:active, .
    打開後裡面的卡和平常一樣一張一張排（不再包一層框，卡片才不會被擠窄）。＋ 轉成 × 表示可以再收起來。 */
 details.process-fold > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px var(--sp-3); min-height: 56px; padding: 10px var(--sp-4); border: 1px dashed var(--line); border-radius: var(--radius); background: var(--bg2); }
 details.process-fold > summary::-webkit-details-marker { display: none; }
-details.process-fold > summary::after { content: '＋'; grid-column: 2; grid-row: 1 / span 2; color: var(--gold); font-size: 20px; transition: transform 0.3s var(--ease-out); }
+details.process-fold > summary::after { grid-column: 2; grid-row: 1 / span 2; font-size: 20px; }
 details.process-fold[open] > summary { margin-bottom: var(--sp-card); border-style: solid; }
-details.process-fold[open] > summary::after { transform: rotate(45deg); }
-.pf-label { color: var(--gold); font-weight: 700; font-size: var(--fs-body); }
+.pf-label { color: var(--c-moon); font-weight: 700; font-size: var(--fs-body); }
 .pf-list { grid-column: 1; color: var(--muted); font-size: var(--fs-label); line-height: 1.5; }
 .pf-body { display: flex; flex-direction: column; gap: var(--sp-card); }
-/* 「老師說」：一句總結＋幾段白話。每段開頭是金色粗體小標（什麼時候做、要小心…），段落之間留白、不畫框（框多了又像一張張卡）；
+/* 「老師說」：一句總結＋幾段白話。每段開頭是月白粗體小標（什麼時候做、要小心…），段落之間留白、不畫框（框多了又像一張張卡）；
    要小心的那段小標用提醒色，掃過去就知道哪段是提醒 */
 .story-body { display: grid; gap: 10px; margin-top: var(--sp-2); }
 .story-label { margin: var(--sp-1) 0 -4px; }
 .story-lead { margin: 0; font-size: var(--fs-lead); line-height: 1.65; font-weight: 700; }
 .story-p { margin: 0; font-size: var(--fs-body); line-height: 1.75; }
-.story-k { margin-right: 6px; color: var(--gold); font-weight: 800; }
-.story-p.tone-bad .story-k { color: var(--poor); }
-.story-p.tone-good .story-k { color: var(--good); }
+.story-k { margin-right: 6px; color: var(--c-moon); font-weight: 800; }
+.story-p.tone-bad .story-k { color: var(--c-risk); }
+.story-p.tone-good .story-k { color: var(--c-positive); }
 /* 長頁面最上面的「跳到」：一排可以左右滑的標籤（手機一行放不下時橫向捲動，不換很多行占空間） */
 nav.jump { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-3); }
 .jump-label { flex: none; color: var(--muted); font-size: var(--fs-label); }
@@ -1513,7 +1513,7 @@ nav.jump { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var
 .period-note { display: flex; align-items: center; gap: 10px; margin: 20px 0 var(--sp-3); color: var(--muted); font-size: var(--fs-label); }
 .period-note::before, .period-note::after { content: ''; flex: 1; border-top: 1px solid var(--hairline); }
 /* 回到頂端：在分頁列（時運頁還有期間列）上面，往下滑超過兩屏才出現 */
-.to-top { position: fixed; right: 16px; bottom: calc(var(--tabbar-h) + var(--safe-b) + 16px); z-index: 40; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--gold); display: grid; place-items: center; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); cursor: pointer; }
+.to-top { position: fixed; right: 16px; bottom: calc(var(--tabbar-h) + var(--safe-b) + 16px); z-index: 40; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--c-moon); display: grid; place-items: center; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); cursor: pointer; }
 .to-top[hidden] { display: none; }
 body[data-view="fortune"] .to-top { bottom: calc(var(--tabbar-h) + var(--period-h) + var(--safe-b) + 16px); }
 /* 命盤的全部工具：三組標籤，目前的工具是金色 */
@@ -1525,12 +1525,12 @@ body[data-view="fortune"] .to-top { bottom: calc(var(--tabbar-h) + var(--period-
 .tool-chip:active { opacity: 0.7; }
 /* 每張卡的「名詞白話」：標題右邊的小按鈕（點了在標題下面展開）；沒有標題的卡放在最下面（介面健檢 P4-1） */
 .card-head .gloss-btn { margin-left: auto; flex: none; align-self: flex-start; }
-.gloss-btn { min-height: 44px; padding: 0 var(--sp-3); border: 1px solid var(--line); border-radius: 22px; background: transparent; color: var(--gold); font: inherit; font-size: var(--fs-label); cursor: pointer; white-space: nowrap; }
+.gloss-btn { min-height: 44px; padding: 0 var(--sp-3); border: 1px solid var(--line); border-radius: 22px; background: transparent; color: var(--c-moon); font: inherit; font-size: var(--fs-label); cursor: pointer; white-space: nowrap; }
 .gloss-btn[aria-expanded="true"] { background: var(--track); border-color: var(--gold); }
 .gloss-foot { margin-top: 10px; display: grid; justify-items: start; gap: var(--sp-1); }
 .gloss-panel { margin: 0 0 var(--sp-2); padding: 6px var(--sp-3) var(--sp-2); border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg2); }
 dl.gloss { margin: 2px 0 var(--sp-1); display: grid; gap: 2px; font-size: var(--fs-note); line-height: 1.65; }
-dl.gloss dt { margin-top: 6px; font-weight: 700; color: var(--gold); }
+dl.gloss dt { margin-top: 6px; font-weight: 700; color: var(--c-moon); }
 dl.gloss dd { margin: 0; color: var(--text); }
 
 /* 工作與未來方向（js/views/tool-career.js） */
@@ -1541,8 +1541,8 @@ details.job-form > summary {
   border: 1px solid var(--gold); border-radius: 14px; background: var(--accent-soft); color: var(--text); font-weight: 700; font-size: var(--fs-body);
 }
 details.job-form > summary::-webkit-details-marker { display: none; }
-details.job-form > summary::after { content: '▾'; color: var(--gold); }
-details.job-form[open] > summary::after { content: '▴'; }
+details.job-form > summary::after { content: '▾'; margin-left: 0; }
+details.job-form[open] > summary::after { content: '▴'; transform: none; }
 /* 工作挑選器（job-picker.js）：按鈕長得像下拉選單；打開後是搜尋框＋結果＋「從類別找」兩個下拉 */
 .job-pick {
   position: relative; width: 100%; min-height: 46px; padding: var(--sp-2) 30px var(--sp-2) var(--sp-3); text-align: left;
@@ -1551,7 +1551,7 @@ details.job-form[open] > summary::after { content: '▴'; }
   font: inherit; font-size: var(--fs-body); cursor: pointer;
 }
 /* ▼ 用偽元素畫（和下拉選單同大小）：畫在按鈕背景圖上，文字的對比度就量不到（design-qa CONTRAST_UNVERIFIED） */
-.job-pick::after { content: ''; position: absolute; right: 8px; top: 50%; margin-top: -2px; border: 5px solid transparent; border-top-color: var(--gold); border-bottom: 0; }
+.job-pick::after { content: ''; position: absolute; right: 8px; top: 50%; margin-top: -2px; border: 5px solid transparent; border-top-color: var(--muted); border-bottom: 0; }
 .job-pick[aria-expanded="true"] { border-color: var(--gold); }
 .job-pick[aria-expanded="true"]::after { transform: rotate(180deg); }
 .job-pick-name { overflow-wrap: anywhere; }
@@ -1594,7 +1594,7 @@ ul.reasons .rec-why li::before { top: 12px; width: 6px; height: 2px; border-radi
 .event-add select, .event-add input { min-width: 0; min-height: 44px; }
 .guess-list { margin: var(--sp-2) 0 0; padding-left: 1.4em; }
 .guess-row { padding: var(--sp-2) 0; border-top: 1px solid var(--divider); }
-.guess-row.adopted { border-left: 3px solid var(--good); padding-left: 10px; }
+.guess-row.adopted { border-left: 3px solid var(--c-positive); padding-left: 10px; }
 .guess-row > .btn { margin-top: 6px; }
 /* 測驗和命盤不一樣的地方：逐題看答案、直接改 */
 details.tc-diff { margin: var(--sp-2) 0; padding: 0 var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius-s); }
@@ -1603,11 +1603,11 @@ details.tc-diff[open] { padding-bottom: var(--sp-2); }
 .tc-check h4 { margin: 10px 0 var(--sp-1); font-size: var(--fs-body-s); }
 .quiz-items { margin: 0; padding-left: 1.4em; }
 .quiz-items > li { padding: 6px 0; border-top: 1px solid var(--divider); }
-.quiz-items > li.contra { border-left: 3px solid var(--poor); padding-left: var(--sp-2); }
+.quiz-items > li.contra { border-left: 3px solid var(--c-risk); padding-left: var(--sp-2); }
 .quiz-pick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-1); }
 .quiz-pick select { min-height: 44px; max-width: 100%; }
 .hour-row { padding: 10px 0; border-top: 1px solid var(--divider); }
-.hour-row.known { border-left: 3px solid var(--good); padding-left: 10px; }
+.hour-row.known { border-left: 3px solid var(--c-positive); padding-left: 10px; }
 .hour-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 2px; }
 .tc-sys + .tc-sys { margin-top: var(--sp-3); }
 .tc-sys h3 { margin-bottom: var(--sp-1); }

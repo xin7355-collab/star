@@ -17,7 +17,7 @@ const VERDICT_CLASS = { good: 'good', mid: 'mid', care: 'care' };
 const FAMILY_FIRST = ['spouse', 'parent', 'child', 'sibling', 'elder', 'relative', '', 'friend', 'colleague'];
 
 /**
- * 關係圖：中間是選定的人，其他人圍成一圈；連線顏色代表關係（綠＝加分、金＝要磨合或平穩、紅＝容易摩擦）。
+ * 關係圖：中間是選定的人，其他人圍成一圈；連線顏色代表關係（綠＝加分、橘黃＝要磨合或平穩、紅＝容易摩擦）。
  * 線用 pathLength=1 搭配 stroke-dashoffset 畫出來，節點依序彈出（減少動態效果時直接顯示完成的圖）。
  */
 function relationMap(center, others) {

@@ -42,7 +42,7 @@ export function hourTimeline(hours, { markNow = false } = {}) {
     'div',
     {},
     h('div', { class: 'hours', role: 'group', 'aria-label': '各時段吉凶' }, buttons),
-    h('p', { class: 'fine muted' }, h('span', { class: 'legend-dot', style: { background: 'var(--good)' } }), '吉', h('span', { class: 'legend-dot', style: { background: 'var(--poor)' } }), '凶', h('span', { class: 'legend-dot', style: { background: 'var(--low)' } }), '沖你的生肖'),
+    h('p', { class: 'fine muted' }, h('span', { class: 'legend-dot', style: { background: 'var(--c-positive)' } }), '吉', h('span', { class: 'legend-dot', style: { background: 'var(--c-risk)' } }), '凶', h('span', { class: 'legend-dot', style: { background: 'var(--c-low)' } }), '沖你的生肖'),
     detail,
   );
 }

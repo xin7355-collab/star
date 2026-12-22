@@ -1,13 +1,14 @@
 // scripts/design-tokens.mjs（css 寫死的字級、間距、動畫時長）的離線測試。
 // 要確認：剛好等於設計變數的寫死值一定被抓到並指出該寫哪個變數；不在表上的照類別數；
 // 不該算的不算（註解、變數定義、0、減少動態的 0.01ms、動畫延遲、font 簡寫的行高、相對單位）；上限讀得到；
-// 用了沒定義的變數、定義了沒人用的變數會被抓到；實際的 App 通過。
+// 用了沒定義的變數、定義了沒人用的變數（顏色也算）會被抓到；實際的 App 通過；分享圖卡的顏色和 tokens.css 同一套。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scaleOf, hardcoded, tokenNames, tokenRefs, limitsOf, judge, scan, LABELS } from '../scripts/design-tokens.mjs';
+import { scaleOf, hardcoded, tokenNames, tokenRefs, deadTokens, limitsOf, judge, scan, LABELS } from '../scripts/design-tokens.mjs';
+import { POSTER, LEVEL } from '../js/ui/palette.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const TOKENS = ':root { --fs-note: 14px; --fs-min: 12px; --sp-2: 8px; --sp-card: 14px; --dur-fast: 250ms; --dur-reveal: 1.2s; --radius: 20px; }';
@@ -88,6 +89,23 @@ test('變數定義：用了沒定義的（畫面會變回預設值）列出位�
   assert.match(problems[0], /沒定義的變數[\s\S]*css\/x\.css:4 {2}var\(--fs-big\)/);
   assert.match(problems[1], /沒有人用的變數：--fs-display（沒用到就拿掉/);
   assert.deepEqual(judge([], lim, { refs: refs.slice(0, 1), defined: new Set(['--sp-2']) }), []);
+});
+
+test('沒人用的變數連顏色一起查：css、js 都沒有 var(--名字) 才算；只在註解裡提到的不算有用；字級同時被兩邊查到只報一次', () => {
+  const tokens = ':root { --gold: #e9c46a; --accent: #e9c46a; --lucky-wood: #5bbf7a; --glyph-2: #161d45; }';
+  assert.deepEqual(deadTokens(tokens, ['.a { color: var(--gold); } /* var(--accent) */', "const c = { css: 'var(--lucky-wood)' };"]), ['--accent', '--glyph-2']);
+  const lim = { fs: 9, sp: 9, dur: 9 };
+  const problems = judge([], lim, { defined: new Set(['--fs-big']), dead: ['--accent', '--fs-big'] });
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /沒有人用的變數：--accent、--fs-big（/);
+});
+
+test('分享圖卡的顏色（js/ui/palette.js，Canvas 讀不到 css 變數）和 css/tokens.css 同一套：改主題時兩邊一起改', () => {
+  const css = readFileSync(join(ROOT, 'css/tokens.css'), 'utf8');
+  const token = (name) => css.match(new RegExp(`${name}:\\s*(#[0-9a-f]{6});`))?.[1];
+  assert.deepEqual(LEVEL, { high: token('--c-positive'), mid: token('--c-caution'), low: token('--c-low'), poor: token('--c-risk') });
+  const { bgTop, text, muted, accent } = POSTER;
+  assert.deepEqual({ bgTop, text, muted, accent }, { bgTop: token('--bg'), text: token('--text'), muted: token('--muted'), accent: token('--gold') });
 });
 
 test('實際的 App：css 沒有剛好在表上卻寫死的值，三類都沒超過 CONSTRAINTS.md 的上限；用到的變數都有定義、定義的都有人用', () => {

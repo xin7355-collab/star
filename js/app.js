@@ -12,7 +12,7 @@ import { mountToday } from './views/today.js';
 import { startUpdateWatcher, watchControllerChange } from './ui/update.js';
 import { failureText, staleKind } from './ui/stale-module.js';
 import { APP_VER } from './version.js';
-import { enterView, applyMotion, settle } from './ui/motion.js';
+import { enterView, applyMotion, settle, motionPolicy, whenQuiet, watchJank } from './ui/motion.js';
 import { zoneToday, DEFAULT_TZ } from './core/tz.js';
 import { applyHourGuess } from './core/hour-windows.js';
 import { watchGlossary } from './ui/glossary-ui.js';
@@ -39,16 +39,15 @@ const profileListeners = [];
 let current = null;
 const historyListeners = [];
 
-// ── 提示訊息
+// ── 提示訊息。acts：[[按鈕的字, 按了做什麼], …]，有按鈕的等人按，不會自己消失
 let toastTimer = null;
-function toast(message) {
+function toast(message, acts) {
   const el = $('#toast');
-  el.textContent = message;
+  const hide = () => { el.hidden = true; };
+  fill(el, message, acts ? h('div', { class: 'toast-acts' }, acts.map(([text, run]) => h('button', { type: 'button', class: 'btn small', text, onclick: () => { hide(); if (run) run(); } }))) : null);
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    el.hidden = true;
-  }, 3500);
+  if (!acts) toastTimer = setTimeout(hide, 3500);
 }
 
 // ── 分享面板
@@ -324,6 +323,15 @@ viewApis.today = mountToday($('#view-today'), ctx);
 // 有資料就打開上次看的分頁（預設「今日」）；沒有就先填生日
 const lastView = load('view');
 go(state.people.length ? (VIEWS.includes(lastView) && lastView !== 'me' ? lastView : 'today') : 'me');
+
+// 動畫一直掉格的手機：問一次要不要改成輕量（只問、不自己改；問過就記在手機裡，不再問）。
+// 等排盤、畫卡片忙完才開始量：剛打開那一陣子每支手機都會卡一下，那不是動畫跑不動
+if (motionPolicy() === 'full' && !load('motionAsked')) {
+  whenQuiet(() => watchJank(() => {
+    save('motionAsked', true);
+    toast('動畫在這支手機上有點卡，要改成輕量嗎？之後可以在「我的」的「顯示與動畫」改回來。', [['改成輕量', () => ctx.saveSettings({ motion: 'lite' })], ['維持原樣']]);
+  }));
+}
 
 // 各分頁裡沒有自己接錯誤的延後載入（import()）：新舊版檔案混在一起時一樣先自動重新載入一次，不讓畫面卡在載入中
 window.addEventListener('unhandledrejection', (e) => {

@@ -66,7 +66,7 @@ export const capOf = (role, who = '你') => {
   const rel = who === '你' ? r.rel : r.relOther;
   return role === '比劫' ? rel : `${rel}的`;
 };
-// 連線方向和樣式：生（實線金色）、剋（虛線）、同類（點線、沒有箭頭）
+// 連線方向和樣式：生（實線）、剋（虛線）、同類（點線、沒有箭頭）
 const LINKS = { 印: ['in', 'sheng'], 食傷: ['out', 'sheng'], 財: ['out', 'ke'], 官殺: ['in', 'ke'], 比劫: ['out', 'same'] };
 const f = (n) => n.toFixed(1);
 

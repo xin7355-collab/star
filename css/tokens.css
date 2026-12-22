@@ -11,13 +11,15 @@
   --muted: #aab2d6;
   --gold: #e9c46a;
   --gold-2: #f6dc9b;
-  --accent: #e9c46a;
   --accent2: #b9a2ff;
-  --teal: #5fe0c0;
-  --good: #5fe0b5;
-  --mid: #f6c453;
-  --low: #f59e63;
-  --poor: #ff7a8a;
+  /* 月白：摺疊標題、小標、圖示。金色只給頁面標題、結果、目前選的和按得下去的（docs/DEVELOPMENT.md「改前端時的規則」） */
+  --c-moon: #e6ecf5;
+  /* 吉凶四級，由好到差：青綠、琥珀、橘、朱紅。相鄰兩色的色差（CIEDE2000）都在 12 以上；
+     琥珀和金色也差 12——以前的「提醒」只差 4，看起來就是金色 */
+  --c-positive: #4fc4a0;
+  --c-caution: #f2a541;
+  --c-low: #f0854b;
+  --c-risk: #f0644f;
   /* 紫微三方四正被照會的宮：宮格底色疊一層 12% 金色後的實色（design-qa 量不到漸層底的對比，所以用實色） */
   --sf-bg: #272a38;
   --sf-decadal-bg: #363d5c;
@@ -82,8 +84,8 @@
   --track: rgba(255, 255, 255, 0.1);
   --hairline: rgba(233, 196, 106, 0.16);
   --hairline-strong: rgba(233, 196, 106, 0.4);
-  --danger-bg: #5c1f2e;
-  --good-bg: #17503f;
+  --c-risk-bg: #9e2f24;
+  --c-positive-bg: #17503f;
   --highlight-bg: #1d2a5a;
   --selected-bg: #222c63;
   --badge-bg: #252f62;
@@ -91,7 +93,6 @@
   --ico-bg: #1c2552;
   --accent-soft: rgba(233, 196, 106, 0.12);
   --accent-ring: rgba(233, 196, 106, 0.45);
-  --violet-soft: rgba(185, 162, 255, 0.14);
   --glow-1: #2a1f6e66;
   --glow-2: #0f4b5a55;
   --glow-3: #6b4a1a33;
@@ -104,7 +105,6 @@
   --shadow: rgba(0, 0, 0, 0.45);
   --toast-bg: #f6ecd2;
   --glyph-1: #2a3470;
-  --glyph-2: #161d45;
   --ball: #f6e4b0;
   --ball-alt: #cbb8ff;
   --ball-text: #17120a;

@@ -15,6 +15,7 @@ import { shareFile } from '../ui/poster.js';
 import { masterCard } from '../ui/master.js';
 import { jumpNav } from '../ui/jump-nav.js';
 import { processFold, splitProcess, asProcess } from '../ui/fold.js';
+import { revealResult } from '../ui/reveal.js';
 import { scrollToSection } from '../ui/scroll-to.js';
 import { GUESS_BY } from '../core/hour-windows.js';
 import { yearAge, spanAge, ageToday, QUIZ_AGE, lifeAt, liunianWords, OLD_WORK } from '../core/age.js';
@@ -887,7 +888,7 @@ export function mountDestiny(root, ctx) {
           class: cls.join(' '),
           style: { gridRow: String(pal.grid[0] + 1), gridColumn: String(pal.grid[1] + 1) },
           'aria-label': `${pal.name}，${pal.major.map((s) => s.name).join('、') || '無主星'}`,
-          onclick: () => showPalace(pal),
+          onclick: () => showPalace(pal, { glow: true }),
         },
         h('div', { class: 'pal-name' }, h('b', { text: pal.name }), pal.isBody ? h('span', { class: 'tag', text: '身' }) : null),
         h('div', { class: 'pal-stars' }, pal.major.length ? pal.major.map((s) => h('div', { class: 'major' }, h('span', { text: `${s.name}${s.brightness}` }), s.mutagen ? h('span', { class: `mg ${MUTAGEN_CLASS[s.mutagen] || ''}`, text: s.mutagen.slice(1) }) : null)) : h('div', { class: 'muted', text: '（空宮）' })),
@@ -904,6 +905,7 @@ export function mountDestiny(root, ctx) {
     let selected = null;
     let ro = null;
     let shown = false;
+    let toDetail = 0;
     function drawLines() {
       // 盤被換掉（換人、換工具）之後還留著監聽尺寸的話，每換一次就多一個沒人用的監聽器跟著畫面改大小。
       // 要先在畫面上出現過才算「被換掉」：剛建好、還沒放上去時監聽器就會先回報一次
@@ -936,7 +938,7 @@ export function mountDestiny(root, ctx) {
       ro = new ResizeObserver(drawLines);
       ro.observe(grid);
     }
-    function showPalace(pal, { scroll = true } = {}) {
+    function showPalace(pal, { scroll = true, glow = false } = {}) {
       selected = pal;
       for (const [idx, el] of btnOf) {
         const k = (((idx - pal.index) % 12) + 12) % 12;
@@ -945,6 +947,8 @@ export function mountDestiny(root, ctx) {
         el.setAttribute('aria-pressed', String(k === 0));
       }
       drawLines();
+      // 在命盤上點宮：這一宮先亮，兩個三合宮和對宮跟著亮，看得出「看一宮要連哪三宮一起看」（V2 第 3 輪；一打開的示範、從 12 宮地圖點的不亮）
+      if (glow) [0, 4, 8, 6].forEach((k, i) => revealResult(btnOf.get((pal.index + k) % 12), { delay: i ? 200 : 0 }));
       // 命宮、官祿、夫妻、財帛有專屬文案；其他宮用「星的特質表現在這一宮管的事上」，不套命宮的個性
       const field = (FIELD_SKIP[life] || []).includes(pal.name) ? null : PALACE_FIELD[pal.name];
       // 星的白話照被看的人的年紀講（第二十一輪：看孩子不寫次桃花、慾望、長者風範）；兄弟宮管的是「…之間」，不再接「上」
@@ -977,7 +981,10 @@ export function mountDestiny(root, ctx) {
         h('p', { class: `sf-verdict ${sf.tone}`, text: sf.text }),
         h('p', { class: 'hint', text: '看一宮不能只看本宮：對宮、兩個三合宮的星曜與四化都會影響這一宮。吉凶是把吉星、煞星和四化加總的粗略判斷。' }),
       );
-      if (scroll) scrollToEl(detail, 'nearest');
+      // 說明比螢幕高，捲過去時命盤就離開畫面：會亮的時候等亮到最亮再捲，不然看不到亮的是哪幾宮
+      clearTimeout(toDetail);
+      if (scroll && glow && motionPolicy() !== 'off') toDetail = setTimeout(() => scrollToEl(detail, 'nearest'), 600);
+      else if (scroll) scrollToEl(detail, 'nearest');
     }
     const center = h(
       'div',

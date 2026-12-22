@@ -9,6 +9,7 @@
 // 2. 不在表上的值（舊的 11px、6px、0.45s…）數量不能比 CONSTRAINTS.md 的上限多：舊的分批換、不回頭要求一次換完，
 //    換掉幾個就把上限往下調幾個。
 // 另外擋兩種壞掉：用了 tokens.css 沒定義的變數（畫面會變回預設值、看不出錯），定義了卻沒人用的變數（死碼）。
+// 沒人用的連顏色一起查（css、js、index.html 都沒有 var(--名字)）：換過一輪配色，最容易留下的就是舊的顏色名字。
 // 不算的：0（沒有距離、沒有動畫）、≤ 0.01ms（減少動態時關掉動畫的寫法）、動畫延遲（animation-delay、簡寫裡第二個時間：
 // 逐卡錯開的節奏不是時長）、百分比和 em 這類跟著別的東西變的單位、自訂變數的定義本身。
 // 範圍：css/*.css。JS 裡的 style、SVG 的 font-size 屬性不在這裡（docs/DECISIONS.md 2026-12-20 V2 第 3 輪 3B）。
@@ -118,6 +119,12 @@ export function tokenRefs(css) {
   return [...bare.matchAll(/var\(\s*(--(?:fs|sp|dur)-[a-z0-9-]+)/g)].map((m) => ({ name: m[1], line: lineAt(m.index) }));
 }
 
+/** tokens.css 裡（不只字級、間距、時長，顏色也算）sources 都沒有用到的變數 */
+export function deadTokens(tokensCss, sources) {
+  const used = new Set(sources.flatMap((t) => [...strip(t).matchAll(/var\(\s*(--[a-z0-9-]+)/g)].map((m) => m[1])));
+  return [...strip(tokensCss).matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]).filter((n) => !used.has(n));
+}
+
 /** CONSTRAINTS.md 的上限：「| 寫死的字級（css） | …≤ 數字 個 |」 */
 export function limitsOf(text) {
   const lim = {};
@@ -132,10 +139,11 @@ export function limitsOf(text) {
 
 /**
  * 和規則比：回傳要說的問題（空陣列＝通過）。found：[{ file, ...hardcoded() 的一筆 }]；
- * refs：[{ file, name, line }] 用到的變數；defined：tokens.css 定義的變數名稱（沒給就不查定義）
+ * refs：[{ file, name, line }] 用到的變數；defined：tokens.css 定義的變數名稱（沒給就不查定義）；dead：deadTokens() 找到的
  */
-export function judge(found, lim, { refs = [], defined = null } = {}) {
+export function judge(found, lim, { refs = [], defined = null, dead = [] } = {}) {
   const problems = [];
+  const unused = new Set(dead);
   if (defined) {
     const missing = refs.filter((r) => !defined.has(r.name));
     if (missing.length) {
@@ -143,9 +151,9 @@ export function judge(found, lim, { refs = [], defined = null } = {}) {
         + missing.slice(0, 20).map((r) => `  ${r.file}:${r.line}  var(${r.name})`).join('\n'));
     }
     const used = new Set(refs.map((r) => r.name));
-    const unused = [...defined].filter((n) => !used.has(n));
-    if (unused.length) problems.push(`css/tokens.css 定義了沒有人用的變數：${unused.join('、')}（沒用到就拿掉，用到再加）。`);
+    for (const n of defined) if (!used.has(n)) unused.add(n);
   }
+  if (unused.size) problems.push(`css/tokens.css 定義了沒有人用的變數：${[...unused].join('、')}（沒用到就拿掉，用到再加）。`);
   const onScale = found.filter((f) => f.token);
   if (onScale.length) {
     problems.push(`有 ${onScale.length} 個值剛好等於設計變數卻寫死，改寫成變數：\n`
@@ -162,19 +170,22 @@ export function judge(found, lim, { refs = [], defined = null } = {}) {
   return problems;
 }
 
-/** css/ 底下每個檔的寫死值、用到的變數，和 tokens.css 定義的變數 */
+/** css/ 底下每個檔的寫死值、用到的變數，tokens.css 定義的變數，和整個前端都沒人用的變數 */
 export function scan(root) {
   const dir = join(root, 'css');
   const tokens = readFileSync(join(dir, 'tokens.css'), 'utf8');
   const scale = scaleOf(tokens);
   const found = [];
   const refs = [];
+  const sources = [readFileSync(join(root, 'index.html'), 'utf8')];
+  for (const f of readdirSync(join(root, 'js'), { recursive: true })) if (f.endsWith('.js')) sources.push(readFileSync(join(root, 'js', f), 'utf8'));
   for (const f of readdirSync(dir).filter((x) => x.endsWith('.css')).sort()) {
     const css = readFileSync(join(dir, f), 'utf8');
+    sources.push(css);
     for (const h of hardcoded(css, scale)) found.push({ file: `css/${f}`, ...h });
     for (const r of tokenRefs(css)) refs.push({ file: `css/${f}`, ...r });
   }
-  return { found, refs, defined: tokenNames(tokens) };
+  return { found, refs, defined: tokenNames(tokens), dead: deadTokens(tokens, sources) };
 }
 
 function main() {

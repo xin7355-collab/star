@@ -14,7 +14,7 @@ export const POSTER = {
   track: 'rgba(255,255,255,0.12)',
 };
 
-export const LEVEL = { high: '#5fe0b5', mid: '#f6c453', low: '#f59e63', poor: '#ff7a8a' };
+export const LEVEL = { high: '#4fc4a0', mid: '#f2a541', low: '#f0854b', poor: '#f0644f' };
 
 // 塔羅牌面（SVG 漸層的色票；SVG 的 stop-color 不能用 CSS 變數，所以放這裡）：
 // 金箔、牌背，以及四元素各自的底色（上、中、下）與光暈色

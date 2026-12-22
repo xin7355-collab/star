@@ -28,6 +28,8 @@ async function seed(page, people = [ME], settings = {}) {
   await page.addInitScript(([list, extra]) => {
     if (!localStorage.getItem('star.v1.people')) {
       localStorage.setItem('star.v1.people', JSON.stringify(list));
+      // 「動畫有點卡，要改成輕量嗎？」當作問過了：測試機器忙的時候真的會掉格，提示隨機跳出來會擋到別的測試（它有自己的測試）
+      localStorage.setItem('star.v1.motionAsked', 'true');
       localStorage.setItem('star.v1.settings', JSON.stringify({ activeId: list[0].id, sect: 1, solarTime: 'standard', ...extra }));
     }
   }, [people, settings]);
@@ -103,12 +105,12 @@ async function resizeTo(page, width) {
 /**
  * 等有限長度的動畫都播完再量尺寸：減少動態時動畫只播 0.01ms，但 WebKit 要等下一次畫面更新才開始算時間，在那之前元件停在動畫起點——
  * 浮上來的卡縮成 0.985 倍（CI 的 WebKit 量到 133×43 的按鈕）、吉時格壓扁成兩成高。settled() 只等 DOM 不再變動，等不到這個。
- * 每次查之前先等一格畫面，WebKit 才會往下算；一直在動的（星空）不等
+ * 每次查之前先等一格畫面，WebKit 才會往下算；一直在動的（現在時辰的脈動點）和背景星空（閃 18 秒，不影響版面）不等
  */
 async function animationsDone(page) {
   await expect.poll(() => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(document.getAnimations()
-    .filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity)
-    .every((a) => a.playState !== 'running'))))), { message: '有限長度的動畫播完' }).toBe(true);
+    .filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity && a.animationName !== 'twinkle')
+    .every((a) => a.playState !== 'running' && a.playState !== 'pending'))))), { message: '有限長度的動畫播完' }).toBe(true);
 }
 
 // 沒自己設時鐘的測試，頁面裡的「現在」一律從 2026-12-18 10:00（台北）開始、照樣會走。斷言寫死的年紀、年份、輸入範圍和那一年的好壞
@@ -6065,25 +6067,102 @@ test.describe('動畫開啟時', () => {
     await expect.poll(() => page.evaluate(() => window.__animate.filter((a) => a.cls === 'destiny-out').map((a) => [a.keyframes, a.timing.duration]))).toEqual([[[{ opacity: 0 }, { opacity: 1 }], 200]]);
   });
 
-  test('App 進背景（切到別的 App、鎖螢幕）：一直循環的動畫原地暫停，回來接著播', async ({ page }) => {
+  test('背景星空閃三輪就停在中間亮度（V2 M1），五個分頁打開都沒有停不下來的動畫；App 進背景（切到別的 App、鎖螢幕）：動畫原地暫停，回來接著播', async ({ page }) => {
     await seed(page);
     await page.goto('/');
     await settled(page, 'today');
+    const star = () => page.evaluate(() => {
+      const a = document.getAnimations().find((x) => x.animationName === 'twinkle');
+      return a ? { state: a.playState, rounds: a.effect.getComputedTiming().iterations, ms: a.effect.getComputedTiming().duration } : null;
+    });
     // 只數畫得出來的：收起來的摺疊（推算過程）裡的元素不畫、不重算樣式（Chromium 的 content-visibility），
     // 進背景時樣式表的暫停套不到它們，getAnimations 照樣報 running；打開摺疊才會重算、跟著暫停
-    const loops = () => page.evaluate(() => [...new Set(document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().endTime === Infinity && a.effect.target && a.effect.target.checkVisibility()).map((a) => a.playState))]);
+    const loops = () => page.evaluate(() => [...new Set(document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().endTime === Infinity && a.effect.target && a.effect.target.checkVisibility()).map((a) => `${a.animationName} ${a.playState}`))]);
     const background = (hidden) => page.evaluate((v) => {
       Object.defineProperty(document, 'hidden', { configurable: true, get: () => v });
       Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (v ? 'hidden' : 'visible') });
       document.dispatchEvent(new Event('visibilitychange'));
     }, hidden);
-    expect(await loops(), '今日頁有一直循環的動畫（背景星空、現在時辰的脈動點）').toEqual(['running']);
+    expect(await star(), '剛打開：星空在閃，一輪 6 秒、閃三輪').toEqual({ state: 'running', rounds: 3, ms: 6000 });
     await background(true);
     expect(await page.evaluate(() => document.documentElement.hasAttribute('data-hidden'))).toBe(true);
-    expect(await loops(), '進背景：全部暫停').toEqual(['paused']);
+    expect((await star()).state, '進背景：暫停').toBe('paused');
     await background(false);
     expect(await page.evaluate(() => document.documentElement.hasAttribute('data-hidden'))).toBe(false);
-    expect(await loops(), '回來：接著播').toEqual(['running']);
+    expect((await star()).state, '回來：接著播').toBe('running');
+    // 快轉到第三輪播完：停在中間亮度、之後不再有動畫（以前一直閃，每一頁都有一個停不下來的動畫）
+    const rest = await page.evaluate(() => {
+      document.getAnimations().find((x) => x.animationName === 'twinkle').finish();
+      return Number(getComputedStyle(document.body, '::after').opacity);
+    });
+    expect(rest).toBeCloseTo(0.65, 2);
+    expect(await star()).toBeNull();
+    const still = { today: await loops() };
+    for (const view of ['fortune', 'destiny', 'oracle', 'me']) {
+      await tab(page, view);
+      await settled(page, view);
+      still[view] = await loops();
+    }
+    expect(still, '停不下來的動畫').toEqual({ today: [], fortune: [], destiny: [], oracle: [], me: [] });
+    // 打開推算過程：只有吉時表「現在時辰」的脈動點一直在動，進背景也跟著停、回來接著動
+    await tab(page, 'today');
+    await openFold(page, 'today');
+    expect(await loops()).toEqual(['pulse running']);
+    await background(true);
+    expect(await loops(), '進背景：暫停').toEqual(['pulse paused']);
+    await background(false);
+    expect(await loops(), '回來：接著動').toEqual(['pulse running']);
+  });
+
+  test('動畫一直掉格的手機（V2 M3）：打開 App 問一次要不要改成輕量，按了才改；問過就不再問', async ({ page }) => {
+    await seed(page);
+    // 每格隔 90 毫秒：這支手機跑不動動畫（App 量的是 requestAnimationFrame 給的時間）。排在 seed 後面：
+    // seed 平常都當作問過了，第一次打開要拿掉；重新載入時照手機裡存的
+    await page.addInitScript(() => {
+      window.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 90);
+      window.cancelAnimationFrame = (id) => clearTimeout(id);
+      if (!sessionStorage.getItem('opened')) localStorage.removeItem('star.v1.motionAsked');
+      sessionStorage.setItem('opened', '1');
+    });
+    await page.goto('/');
+    const toast = page.locator('#toast');
+    await expect(toast).toContainText('動畫在這支手機上有點卡，要改成輕量嗎？');
+    expect(await page.evaluate(() => document.documentElement.dataset.motion), '只問，不自己改').toBeUndefined();
+    // 等人按，不會像一般提示 3.5 秒就消失；兩顆按鈕都按得到
+    await page.waitForTimeout(4000);
+    for (const name of ['改成輕量', '維持原樣']) {
+      const box = await toast.getByRole('button', { name }).boundingBox();
+      expect(Math.min(box.width, box.height), name).toBeGreaterThanOrEqual(44);
+    }
+    await toast.getByRole('button', { name: '改成輕量' }).click();
+    await expect(toast).toBeHidden();
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'lite');
+    // 改回完整、再打開一次：還是一樣卡，但問過就不再問
+    await page.evaluate(() => localStorage.setItem('star.v1.settings', JSON.stringify({ ...JSON.parse(localStorage.getItem('star.v1.settings')), motion: 'full' })));
+    await page.reload();
+    await settled(page, 'today');
+    await page.waitForTimeout(3500);
+    expect(await page.evaluate(() => document.documentElement.dataset.motion)).toBeUndefined();
+    await expect(toast).toBeHidden();
+  });
+
+  test('紫微點一宮：這一宮的框先亮，兩個三合宮和對宮跟著亮一下就收掉；剛打開示範命宮時不亮', async ({ page }) => {
+    await seed(page);
+    await recordAnimate(page);
+    await page.goto('/');
+    await tab(page, 'destiny');
+    const dv = page.locator('#view-destiny');
+    await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('ziwei');
+    await openFold(page, 'ziwei');
+    await settled(page, 'destiny');
+    const lit = () => page.evaluate(() => window.__animate.filter((a) => a.cls === 'glow-ring').map((a) => a.timing.delay));
+    expect(await lit(), '剛打開不亮').toEqual([]);
+    const cell = dv.locator('.ziwei-grid .palace', { hasText: '財帛' });
+    await cell.click();
+    expect(await lit(), '本宮先亮，另外三宮慢一點').toEqual([0, 200, 200, 200]);
+    // 亮的就是命盤上被照會的那三宮
+    expect(await dv.locator('.ziwei-grid .palace.sf-self, .ziwei-grid .palace.sf-on').count()).toBe(4);
+    await expect(dv.locator('.glow-ring'), '亮完就拿掉，不留東西蓋在命盤上').toHaveCount(0);
   });
 
   test('回到看過的分頁：卡片直接停在最後一格，不再一張張重新浮上來（第一次打開照常浮上來）', async ({ page }) => {
@@ -10053,41 +10132,46 @@ test('老師解盤先給三行結論（12/8 介面盤點）：斷語下面三點
   await expect(card.locator('ol.points > li').first()).toBeVisible();
 });
 
-test('內容安全政策：程式就算想把生日送到別的網站或執行字串程式，瀏覽器也會擋下（請求根本沒送出）', async ({ page }) => {
-  // 往外的請求最後怎麼了：Chromium 會先發出「要請求」的事件再擋下，所以看的是結果——一定要是被 CSP 擋、沒有真的連出去
-  const outside = new Map();
-  page.context().on('request', (q) => { if (!q.url().startsWith('http://127.0.0.1')) outside.set(q.url(), '還沒結束'); });
-  page.context().on('requestfailed', (q) => { if (outside.has(q.url())) outside.set(q.url(), q.failure()?.errorText || '?'); });
-  page.context().on('requestfinished', (q) => { if (outside.has(q.url())) outside.set(q.url(), '送出去了'); });
-  await seed(page);
-  await page.goto('/');
-  await expect(page.locator('#today-hero')).toBeVisible();
-  const r = await page.evaluate(async () => {
-    const seen = [];
-    const both = new Promise((resolve) => {
-      document.addEventListener('securitypolicyviolation', (e) => {
-        seen.push(e.effectiveDirective || e.violatedDirective);
-        if (seen.includes('connect-src') && seen.includes('img-src')) resolve();
+test.describe('內容安全政策', () => {
+  // 離線快取接手頁面之後，page.route 攔不到頁面要的檔案（兩個瀏覽器都一樣）：探測用的 csp-probe.js 會真的去跟伺服器要、拿到 404。
+  // 電腦忙的時候接手剛好排在插入探測檔之前，這條就紅（2026-12-22 WebKit 366 條一起跑時出現一次）；被不被擋和離線快取無關，不用它
+  test.use({ serviceWorkers: 'block' });
+  test('內容安全政策：程式就算想把生日送到別的網站或執行字串程式，瀏覽器也會擋下（請求根本沒送出）', async ({ page }) => {
+    // 往外的請求最後怎麼了：Chromium 會先發出「要請求」的事件再擋下，所以看的是結果——一定要是被 CSP 擋、沒有真的連出去
+    const outside = new Map();
+    page.context().on('request', (q) => { if (!q.url().startsWith('http://127.0.0.1')) outside.set(q.url(), '還沒結束'); });
+    page.context().on('requestfailed', (q) => { if (outside.has(q.url())) outside.set(q.url(), q.failure()?.errorText || '?'); });
+    page.context().on('requestfinished', (q) => { if (outside.has(q.url())) outside.set(q.url(), '送出去了'); });
+    await seed(page);
+    await page.goto('/');
+    await expect(page.locator('#today-hero')).toBeVisible();
+    const r = await page.evaluate(async () => {
+      const seen = [];
+      const both = new Promise((resolve) => {
+        document.addEventListener('securitypolicyviolation', (e) => {
+          seen.push(e.effectiveDirective || e.violatedDirective);
+          if (seen.includes('connect-src') && seen.includes('img-src')) resolve();
+        });
       });
+      const fetched = await fetch('https://example.invalid/collect?birth=1990-08-15').then(() => 'sent', () => 'blocked');
+      new Image().src = 'https://example.invalid/pixel.gif?birth=1990-08-15';
+      // 等兩個違規事件都到（瀏覽器排進工作佇列才送）；5 秒還沒到就照目前結果判斷
+      await Promise.race([both, new Promise((done) => setTimeout(done, 5000))]);
+      return { fetched, seen };
     });
-    const fetched = await fetch('https://example.invalid/collect?birth=1990-08-15').then(() => 'sent', () => 'blocked');
-    new Image().src = 'https://example.invalid/pixel.gif?birth=1990-08-15';
-    // 等兩個違規事件都到（瀏覽器排進工作佇列才送）；5 秒還沒到就照目前結果判斷
-    await Promise.race([both, new Promise((done) => setTimeout(done, 5000))]);
-    return { fetched, seen };
+    expect(r.fetched).toBe('blocked');
+    // 字串當程式執行（eval）：要用一般的 <script> 檔測，page.evaluate 走除錯通道、本來就不受 CSP 管
+    await page.route('**/csp-probe.js', (route) => route.fulfill({
+      contentType: 'text/javascript',
+      body: "try { window.cspProbe = String(eval('1 + 1')); } catch (e) { window.cspProbe = e.name; }",
+    }));
+    await page.addScriptTag({ url: '/csp-probe.js' });
+    expect(await page.evaluate(() => window.cspProbe)).toBe('EvalError');
+    expect(r.seen).toEqual(expect.arrayContaining(['connect-src', 'img-src']));
+    await expect.poll(() => [...outside].filter(([, how]) => !/CSP|Content Security Policy|blocked/i.test(how)), { message: '往外的請求一定要被 CSP 擋下' }).toEqual([]);
+    // 上面是故意的違規：主控台裡這幾筆「被擋下」是預期中的，不算這個測試的錯誤
+    errors = errors.filter((e) => !/example\.invalid|unsafe-eval|CSP 擋下：script-src eval/.test(e));
   });
-  expect(r.fetched).toBe('blocked');
-  // 字串當程式執行（eval）：要用一般的 <script> 檔測，page.evaluate 走除錯通道、本來就不受 CSP 管
-  await page.route('**/csp-probe.js', (route) => route.fulfill({
-    contentType: 'text/javascript',
-    body: "try { window.cspProbe = String(eval('1 + 1')); } catch (e) { window.cspProbe = e.name; }",
-  }));
-  await page.addScriptTag({ url: '/csp-probe.js' });
-  expect(await page.evaluate(() => window.cspProbe)).toBe('EvalError');
-  expect(r.seen).toEqual(expect.arrayContaining(['connect-src', 'img-src']));
-  await expect.poll(() => [...outside].filter(([, how]) => !/CSP|Content Security Policy|blocked/i.test(how)), { message: '往外的請求一定要被 CSP 擋下' }).toEqual([]);
-  // 上面是故意的違規：主控台裡這幾筆「被擋下」是預期中的，不算這個測試的錯誤
-  errors = errors.filter((e) => !/example\.invalid|unsafe-eval|CSP 擋下：script-src eval/.test(e));
 });
 
 /**
@@ -10519,11 +10603,23 @@ function textSizes({ root = 'body', first = [] } = {}) {
   return out;
 }
 
+/** 摺疊標題、小標、圖示裡還是金色的（V2 U11：金色只給頁面標題、結果、目前選的和按得下去的，到處都金色就看不出哪個重要） */
+function goldLabels() {
+  const probe = document.createElement('i');
+  probe.style.color = 'var(--gold)';
+  document.body.append(probe);
+  const gold = getComputedStyle(probe).color;
+  probe.remove();
+  return [...document.querySelectorAll('main summary, main h2, main h3, main h4, main .ico, main .kicker, main .pf-label, main .story-k, main .pt-k, main dt')]
+    .filter((el) => el.getClientRects().length && getComputedStyle(el).color === gold)
+    .map((el) => `${el.tagName.toLowerCase()}.${el.getAttribute('class') || ''}「${el.textContent.trim().slice(0, 12)}」`);
+}
+
 test.describe('1 倍像素', () => {
   // 量的是 css 的 px，和像素密度無關：照 iPhone 的 3 倍像素畫 1440 寬，WebKit 一個畫面要 4～9 秒
   test.use({ deviceScaleFactor: 1 });
 
-  test('字級（V2 U3、U4、U10）：25 個畫面摺疊全打開，320、390、1440 寬的字都至少 12px（圖裡的字照縮放後算）；老師說的結論和建議至少 15px；整句的說明至少 14px', async ({ page }) => {
+  test('字級（V2 U3、U4、U10）：25 個畫面摺疊全打開，320、390、1440 寬的字都至少 12px（圖裡的字照縮放後算）；老師說的結論和建議至少 15px；整句的說明至少 14px；摺疊標題、小標、圖示不是金色（U11）', async ({ page }) => {
     test.setTimeout(300_000);
     await seed(page, [ME, MOM]);
     await page.goto('/');
@@ -10535,6 +10631,7 @@ test.describe('1 倍像素', () => {
       name: `命盤／${id}`, view: 'destiny', go: async () => { await tab(page, 'destiny'); await page.getByRole('combobox', { name: '選擇命理工具' }).selectOption(id); },
     }));
     const found = { tiny: [], low: [], long: [] };
+    const gold = [];
     const seen = new Set();
     let least = Infinity;
     for (const stop of [...UI_STOPS.slice(1), ...others, { name: '今日', view: 'today', go: () => tab(page, 'today') }]) {
@@ -10558,7 +10655,9 @@ test.describe('1 倍像素', () => {
         for (const kind of Object.keys(found)) found[kind].push(...res[kind].map((x) => `${stop.name}（${width} 寬）${x}`));
       }
       await resizeTo(page, 390);
+      gold.push(...(await page.evaluate(goldLabels)).map((x) => `${stop.name} ${x}`));
     }
+    expect.soft(gold, '摺疊標題、小標、圖示用了金色').toEqual([]);
     expect.soft(found.tiny, '小於 12px 的字').toEqual([]);
     expect.soft(found.low, '老師說的結論和建議小於 15px').toEqual([]);
     expect.soft(found.long, '整句的說明小於 14px').toEqual([]);
@@ -10652,10 +10751,7 @@ test.describe('版面不跳（V2 M4，動畫開著）', () => {
     const jumps = [];
     let seen = 0;
     const check = async (where) => {
-      // 有限長度的動畫都播完（星空一直在閃，不等它）
-      await expect.poll(() => page.evaluate(() => document.getAnimations()
-        .filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity)
-        .every((a) => a.playState !== 'running' && a.playState !== 'pending'))).toBe(true);
+      await animationsDone(page);
       await frames(page);
       const r = await page.evaluate(() => [...window.__firstTop].filter(([el]) => el.isConnected && el.getClientRects().length)
         .map(([el, y]) => ({ y, now: window.__layoutTop(el), text: el.textContent.replace(/\s+/g, ' ').trim().slice(0, 14) })));

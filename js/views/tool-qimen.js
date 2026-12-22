@@ -220,9 +220,9 @@ export async function drawQimen(p, input, opts) {
     return h('div', {},
       h('div', { class: 'hours qm-hours', role: 'group', 'aria-label': '這一天各時辰年命順不順' }, buttons),
       h('p', { class: 'fine muted' },
-        h('span', { class: 'legend-dot', style: { background: 'var(--good)' } }), '順',
+        h('span', { class: 'legend-dot', style: { background: 'var(--c-positive)' } }), '順',
         h('span', { class: 'legend-dot', style: { background: 'var(--track)' } }), '平',
-        h('span', { class: 'legend-dot', style: { background: 'var(--poor)' } }), '卡'),
+        h('span', { class: 'legend-dot', style: { background: 'var(--c-risk)' } }), '卡'),
       edges.map((t) => h('p', { class: 'muted small', text: t })));
   }
 

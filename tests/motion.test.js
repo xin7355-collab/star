@@ -1,8 +1,8 @@
-// 動畫小工具（js/ui/motion.js）：等畫面閒下來再開始、分數環兩個半圓的角度，
+// 動畫小工具（js/ui/motion.js）：等畫面閒下來再開始、一直掉格才算跑不動、分數環兩個半圓的角度，
 // 以及用假的 document／matchMedia 測的強度判斷、設定變更通知、進背景暫停、數字跳動、換內容淡入、回到分頁不重播。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { whenQuiet, ringAngles, motionPolicy, applyMotion, onMotionChange, pauseWhenHidden, countUp, swapIn, settle } from '../js/ui/motion.js';
+import { whenQuiet, watchJank, ringAngles, motionPolicy, applyMotion, onMotionChange, pauseWhenHidden, countUp, swapIn, settle } from '../js/ui/motion.js';
 
 // 假的畫面更新：frame(t) 模擬瀏覽器在 t 毫秒畫一格
 function fakeFrames() {
@@ -49,6 +49,36 @@ test('whenQuiet：手機一直很忙也會在 maxWait 後開始，不會永遠�
   assert.equal(ran, 0);
   f.frame(1500);
   assert.equal(ran, 1);
+});
+
+/** 照每格間隔 gaps（毫秒）餵畫面更新，回傳叫了幾次、最後還有沒有在排下一格 */
+function jank(gaps) {
+  const f = fakeFrames();
+  let hits = 0;
+  watchJank(() => {
+    hits += 1;
+  }, { raf: f.raf });
+  let t = 0;
+  f.frame(t);
+  for (const g of gaps) f.frame(t += g);
+  return { hits, pending: f.pending };
+}
+const times = (n, g) => Array(n).fill(g);
+
+test('watchJank：連續 6 格都慢（每格 80 毫秒）才算跑不動，只叫一次、叫完就不再量', () => {
+  assert.deepEqual(jank(times(5, 80)), { hits: 0, pending: 1 }, '慢 5 格還不算');
+  assert.deepEqual(jank(times(6, 80)), { hits: 1, pending: 0 });
+  assert.deepEqual(jank(times(14, 80)), { hits: 1, pending: 0 });
+});
+
+test('watchJank：偶爾卡一格不算（排命盤、載入程式）；慢 5 格、順 1 格、再慢 5 格也不算，要連續', () => {
+  assert.equal(jank([...times(10, 16), 400, ...times(10, 16), 300, ...times(10, 16)]).hits, 0);
+  assert.equal(jank([...times(5, 60), 16, ...times(5, 60)]).hits, 0);
+});
+
+test('watchJank：iPhone 低耗電模式（每秒 30 格）不算卡；量滿 1.2 秒就停，之後再慢也不管', () => {
+  assert.deepEqual(jank(times(60, 34)), { hits: 0, pending: 0 });
+  assert.deepEqual(jank([...times(80, 16), ...times(10, 100)]), { hits: 0, pending: 0 });
 });
 
 test('分數環角度：0 分兩半都藏起來、50 分右半滿、100 分全滿；超出範圍或不是數字就夾在 0–100', () => {
