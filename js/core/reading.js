@@ -11,7 +11,7 @@
 
 import { SIGNS, signAspect } from './zodiac.js';
 import { addDays } from './date.js';
-import { positionsAt } from './astro.js';
+import { signParts, since, overlap, wholeYear, partLabel, partsLabel } from './year-parts.js';
 import { MEANINGS, lifePath } from './numerology.js';
 import { SHISHEN_TEXT, liunian, WUXING, yongShen, ganzhiTone, liChunYear, wuxingExtremes, yunPending } from './bazi.js';
 import { natalWealth, ziweiWealth } from './windfall.js';
@@ -385,31 +385,57 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
       put(sig, 'bad', PALACE_THEME[where(ji)], `流年化忌在${where(ji)}`);
     }
   }
+  // 今年才出生的孩子：出生以前的那幾個月不算
+  const newborn = birth.y === today.y;
   if (sun !== null) {
-    const pos = positionsAt(Date.UTC(today.y, today.m - 1, today.d, 4));
-    const ja = signAspect(sun, pos.Jupiter.sign);
-    const sa = signAspect(sun, pos.Saturn.sign);
-    const good = (a) => a.tone === 'harmony' || a.tone === 'strong';
-    // 土星合太陽（土星走到你的太陽星座）是傳統上最重的考驗之一，運勢計分也給負分，不能歸到「壓力可控」
-    let saText = '影響不大，照自己的節奏走。';
-    if (sa.tone === 'strong') saText = '土星正走過你的太陽（約 29 年一次）：責任變重、考驗變多，也是成長最紮實的時候，穩紮穩打最重要。';
-    else if (sa.tone === 'tension') saText = '責任與考驗變多，穩紮穩打最重要。';
-    else if (sa.tone === 'harmony') saText = '壓力可控，適合長期規劃、累積實力。';
-    yearPoints.push({ system: '占星', text: `木星在${signName(pos.Jupiter.sign)}，和你的太陽成${ja.name}：${good(ja) ? '今年機會與貴人比較多，適合擴展。' : '好運要自己去創造，別只等機會。'}土星在${signName(pos.Saturn.sign)}，和你成${sa.name}：${saText}` });
-    // 木星合太陽是好事，土星合太陽是考驗：同一個「合」對兩顆星意思相反
-    const jGood = good(ja);
-    const sBad = sa.tone === 'strong' || sa.tone === 'tension';
-    signal('占星', jGood && sBad ? 'mixed' : sBad ? 'bad' : jGood || sa.tone === 'harmony' ? 'good' : 'neutral', `木星和你的太陽成${ja.name}、土星成${sa.name}`);
+    // 木星約一年、土星約兩年半換一座：整年照換座的日子分段看（year-parts.js）。以前拿打開 App 那一天的位置說「今年」，
+    // 同一年 3 月和 12 月打開會說成不同的好壞
+    const [jp, sp] = ['Jupiter', 'Saturn'].map((k) => (newborn ? since(signParts(k, today.y), birth) : signParts(k, today.y)));
+    // 木星合太陽是好事，土星合太陽（土星走到你的太陽星座）是傳統上最重的考驗之一，運勢計分也給負分：同一個「合」對兩顆星意思相反
+    const lucky = (a) => a.tone === 'harmony' || a.tone === 'strong';
+    const heavy = (a) => a.tone === 'tension' || a.tone === 'strong';
+    const jupiterText = (a) => (lucky(a) ? '機會與貴人比較多，適合擴展。' : '好運要自己去創造，別只等機會。');
+    const saturnText = (a) => (a.tone === 'strong' ? '土星走過你的太陽（約 29 年一次）：責任變重、考驗變多，也是成長最紮實的時候，穩紮穩打最重要。'
+      : heavy(a) ? '責任與考驗變多，穩紮穩打最重要。'
+        : a.tone === 'harmony' ? '壓力可控，適合長期規劃、累積實力。' : '影響不大，照自己的節奏走。');
+    // 同一個星座只講一次：逆行會退回前一座，「5/11–10/27、12/20 起在牡羊座」合成一句
+    const bySign = (parts) => [...new Set(parts.map((x) => x.sign))].map((sign) => ({ sign, a: signAspect(sun, sign), when: partsLabel(parts.filter((x) => x.sign === sign)) }));
+    const say = (name, parts, textOf) => bySign(parts).map(({ sign, a, when }, i) => `${i ? '' : name}${when ? `${i ? '' : ' '}${when}` : '整年'}在${signName(sign)}，${i ? '' : '和你的太陽'}成${a.name}：${textOf(a)}`).join('');
+    yearPoints.push({ system: '占星', text: `${say('木星', jp, jupiterText)}${say('土星', sp, saturnText)}` });
+    const tone = wholeYear(overlap(jp, sp, (j, t) => {
+      const [ja, sa] = [signAspect(sun, j.sign), signAspect(sun, t.sign)];
+      return { tone: lucky(ja) && heavy(sa) ? 'mixed' : heavy(sa) ? 'bad' : lucky(ja) || sa.tone === 'harmony' ? 'good' : 'neutral' };
+    }));
+    // 依據：看得出好壞的那幾段各是什麼意思，不到四個月、沒算進整年好壞的也列（沒有幫忙的木星、沒有影響的土星不列）
+    const why = (name, parts, word) => {
+      const list = bySign(parts).map((x) => ({ ...x, w: word(x.a) })).filter((x) => x.w);
+      return list.map((x, i) => `${i ? '' : name}${x.when ? `${i ? '' : ' '}${x.when}` : '整年'}${i ? '' : '和你的太陽'}成${x.a.name}（${x.w}）`).join('、');
+    };
+    const text = [why('木星', jp, (a) => (lucky(a) ? '有機會' : '')), why('土星', sp, (a) => (heavy(a) ? '有考驗' : a.tone === 'harmony' ? '穩定' : ''))];
+    signal('占星', tone, text.filter(Boolean).join('，') || '木星、土星和你的太陽沒有明顯的相位');
   }
   const py = personalYearNumber(birth, today.y);
   yearPoints.push({ system: '生命靈數', text: `今年是你的流年數 ${py}：${personalYearText(py, birth.y, today.y)}` });
   const pys = PERSONAL_YEAR_SIGNAL[py];
   put(signal('生命靈數', pys.tone, `流年數 ${py}`), pys.tone === 'good' ? 'good' : 'focus', pys.theme, `流年數 ${py}`);
-  const yk = yearKin(birth, today, mayaCount);
-  if (yk) yearPoints.push({ system: '瑪雅', text: `流年印記是 KIN ${yk.kin}「${yk.title}」（${yk.from.y}/${yk.from.m}/${yk.from.d} 生日起的一年）：關鍵字「${SEAL_TEXT[yk.seal.n].keys.join('、')}」，這一年常問自己：${TONE_TEXT[yk.tone.n].q}` });
-  if (yk && kin) {
-    const rel = dayRelation(yk.kin, kin.kin);
-    signal('瑪雅', ['return', 'analog', 'guide', 'occult'].includes(rel) ? 'good' : rel === 'antipode' ? 'bad' : 'neutral', `流年印記${yk.title}${YEAR_KIN_REL[rel]}`);
+  // 流年印記從生日換：國曆這一年有兩個（生日前是上一輪的），兩個都講，哪一天打開都一樣。
+  // 年底那天所在的一輪就是今年生日起的；生日是 1 月 1 日、或今年才出生，就只有這一個
+  const next = yearKin(birth, { y: today.y, m: 12, d: 31 }, mayaCount);
+  if (next) {
+    const first = { y: today.y, m: 1, d: 1 };
+    const dayBefore = addDays(next.from, -1);
+    const kins = [!newborn && dayBefore.y === today.y ? { ...yearKin(birth, dayBefore, mayaCount), from: first, to: dayBefore } : null,
+      { ...next, to: { y: today.y, m: 12, d: 31 } }].filter(Boolean);
+    yearPoints.push({ system: '瑪雅', text: `流年印記${kins.map((k, i) => `${partLabel(k) && !i ? ' ' : ''}${partLabel(k)}是 KIN ${k.kin}「${k.title}」：關鍵字「${SEAL_TEXT[k.seal.n].keys.join('、')}」，常問自己：${TONE_TEXT[k.tone.n].q}`).join('')}` });
+    if (kin) {
+      const parts = kins.map((k) => {
+        const rel = dayRelation(k.kin, kin.kin);
+        return { from: k.from, to: k.to, tone: ['return', 'analog', 'guide', 'occult'].includes(rel) ? 'good' : rel === 'antipode' ? 'bad' : 'neutral', text: `${partLabel(k)}${partLabel(k) ? '的' : ''}流年印記${k.title}${YEAR_KIN_REL[rel]}` };
+      });
+      // 有一段看得出好壞就只寫那一段（另一段是「沒有直接關係」）
+      const seen = parts.filter((x) => x.tone !== 'neutral');
+      signal('瑪雅', wholeYear(parts), (seen.length ? seen : parts).map((x) => x.text).join('，'));
+    }
   }
   add('year', `${today.y} 年重點`, yearPoints.length > 2 ? '把下面幾個系統的提醒合起來看：哪件事被提到兩次以上，就是今年最該花心思的地方。' : '', yearPoints);
 

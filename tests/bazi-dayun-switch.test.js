@@ -126,8 +126,14 @@ test('交運那一年的文字：綜合解讀補交運日、叮嚀改講月日�
   const r = buildReading({ natal, bazi, ziwei, birth: ME.date, today, gender: '男' });
   const yunLine = r.areas.find((a) => a.id === 'career').points.find((p) => /^目前大運/.test(p.text)).text;
   assert.match(yunLine, /^目前大運 丁亥（2018–2027，今年 8\/10 才換戊子）是「正財」運：/);
-  // 2028 年整體看好、下一步轉守：以前會寫「想做的事趁今年做：2028 年（38 歲）起要開始守」，今年和 2028 年是同一年
-  assert.equal(synthesize(r, { year: 2028, birthYear: 1990 }).closing, '想做的事趁今年 8/10 前做：之後要開始守。');
+  // 八字看順、下一步轉守：以前會寫「想做的事趁今年做：2028 年（38 歲）起要開始守」，今年和 2028 年是同一年。
+  // 這張盤 2028 年八字看辛苦（叮嚀照八字給，V2 X1），把那一家改成順來測
+  const good = { ...r, signals: { ...r.signals, year: r.signals.year.map((s) => (s.system === '八字' ? { ...s, tone: 'good' } : s)) } };
+  assert.equal(synthesize(good, { year: 2028, birthYear: 1990 }).closing, '想做的事趁今年 8/10 前做：之後要開始守。');
+  // 叮嚀沒講到交運那天時，今年那一點的做法要講
+  const real = synthesize(r, { year: 2028, birthYear: 1990 });
+  assert.doesNotMatch(real.closing, /8\/10/);
+  assert.match(real.points.map((p) => p.sumSo || p.so).join(''), /今年 8\/10 前先存糧、打底/);
   const soon = (tone) => ({ next: { tone, startYear: 2028, start: at(2028, 8, 10) } });
   assert.equal(synthClosing({ overall: 'good', nextYun: soon('bad'), birthYear: 1990, year: 2027 }), '想做的事趁今年做：2028 年（38 歲）起要開始守。', '交運前一年照舊寫年份');
   assert.equal(synthClosing({ overall: 'calm', nextYun: soon('bad'), birthYear: 1990, year: 2028 }), '趁現在多存糧：今年 8/10 起要開始守。');

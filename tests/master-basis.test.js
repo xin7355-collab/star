@@ -169,13 +169,15 @@ test('綜合解讀老師卡：每一點都標時間尺度，今年那一點的�
 });
 
 test('綜合解讀的依據與限制：流派照參與的各家和設定的派別寫，「今年」起點句只列有講今年的家，八字和紫微都有十年才講兩家起訖不同', () => {
-  const YEAR_ALL = '「今年」各家的起點不同：八字從立春起、紫微從農曆新年起、生命靈數照國曆 1 月 1 日起、瑪雅從生日起；占星看今天木星和土星所在的星座。';
+  const YEAR_ALL = '「今年」各家的起點不同：八字從立春起、紫微從農曆新年起、生命靈數照國曆 1 月 1 日起、瑪雅從生日起；占星看國曆這一年木星、土星換星座的前後。';
+  // 占星、瑪雅一年裡會換（V2 X3）：沒有星盤就只寫瑪雅
+  const TURN = (who) => `${who}一年裡會換，照日期分開看；順或辛苦的日子加起來不到四個月，不算這一年的好壞。`;
   const DECADE = '八字大運照交運日換、紫微大限照虛歲換，兩家的十年起訖不同；兩家都看順或都看守，才寫成這十年的結論。';
   const wm = synthesize(reading('王小明', { bloodType: 'O' }), { year: TODAY.y, birthYear: 1990 });
   assert.deepEqual(wm.basis, {
     schools: ['western', 'fuyi', 'geju', 'ziwei-default', 'numerology', 'maya-dreamspell', 'blood'],
     cites: ['bazi:格局'],
-    limits: [YEAR_ALL, DECADE],
+    limits: [YEAR_ALL, TURN('占星、瑪雅'), DECADE],
   });
   checkCodes(wm.basis, '王小明');
   assert.deepEqual(lintMaster(wm, { birthYear: 1990, year: TODAY.y }), []);
@@ -188,7 +190,7 @@ test('綜合解讀的依據與限制：流派照參與的各家和設定的派�
   assert.deepEqual(ts.basis, {
     schools: ['fuyi', 'geju', 'numerology', 'maya-dreamspell'],
     cites: ['bazi:格局'],
-    limits: ['「今年」各家的起點不同：八字從立春起、生命靈數照國曆 1 月 1 日起、瑪雅從生日起。'],
+    limits: ['「今年」各家的起點不同：八字從立春起、生命靈數照國曆 1 月 1 日起、瑪雅從生日起。', TURN('瑪雅')],
   });
   assert.deepEqual(lintMaster(ts, { birthYear: 1958, year: TODAY.y }), []);
   // 規則用的假資料：只有一家講今年時沒有起點不同的問題；沒有八字就沒有格局出處

@@ -156,12 +156,13 @@ test('瑪雅銀河印記：參加共同點統計，個性、事業、人際、�
   assert.match(maya('personality')[1], /^瑪雅密碼（另一套算法）：/);
   assert.deepEqual(maya('career'), ['紅月的天賦：同理心強，能撫平別人的情緒，也能帶動改變。']);
   assert.match(maya('social')[0], /支持位是超頻白狗（愛、忠誠、心）.*挑戰位是超頻藍風暴/);
-  assert.match(maya('year')[0], /^流年印記是 KIN 249「月亮紅月」（2026\/8\/15 生日起的一年）：關鍵字「淨化、流動、宇宙之水」，這一年常問自己：擋在前面的是什麼？$/);
+  // 國曆這一年有兩個流年印記，生日前後各寫一個（V2 X3，細節在 year-parts.test.js）
+  assert.match(maya('year')[0], /^流年印記 8\/14 以前是 KIN 144「磁性黃種子」：.+8\/15 起是 KIN 249「月亮紅月」：關鍵字「淨化、流動、宇宙之水」，常問自己：擋在前面的是什麼？$/);
   const sources = r.ranked.flatMap((t) => t.sources);
   assert.equal(sources.filter((s) => s === '瑪雅：銀河印記超頻紅月').length, SEAL_TAGS[9].length);
-  // 還沒過今年生日：流年看去年生日那天
+  // 還沒過今年生日：一樣兩個都寫，不因為哪天打開而不同
   const before = buildReading({ birth: INPUT.date, today: { y: 2026, m: 8, d: 14 } });
-  assert.match(before.areas.find((a) => a.id === 'year').points.find((p) => p.system === '瑪雅').text, /2025\/8\/15 生日起的一年/);
+  assert.match(before.areas.find((a) => a.id === 'year').points.find((p) => p.system === '瑪雅').text, /^流年印記 8\/14 以前是 KIN 144.+8\/15 起是 KIN 249/);
 });
 
 test('20 個圖騰都對到兩個存在的特質；多胞胎說明寫明銀河印記一樣、瑪雅密碼加時分', () => {

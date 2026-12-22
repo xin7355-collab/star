@@ -6,6 +6,7 @@
 // 2. 做了興趣與性格測驗的話，測驗當裁判：命盤說你有、測驗說不像的特質，不寫成你的特質，改列在「說法不一致」。
 // 3. 方向相反的特質（求穩／求變、理性／感性）兩邊都有人說，照實講，有測驗就看測驗偏哪邊。
 // 4. 今年、這十年：各系統的訊號（reading.js 的 signals）對到同一組主題，好幾個系統點名同一件事才是重點。
+//    今年的好壞不點票（yearView）：說法一致才講整體，有人說相反就兩邊都寫，只有一家看得出來就寫是哪一家。
 // 純函式，可在 Node 測試（tests/synthesis.test.js）。文字由本 App 撰寫，命理僅供參考。
 //
 // 口吻（2026-12-12 使用者：「要像真的算命老師…專業還有明確簡單」，規範在 docs/specs/teacher-voice.md）：
@@ -122,12 +123,32 @@ const GUARD = {
 const GUARD_YOUNG = { ...GUARD, ...YOUNG_SYN.guard };
 const GUARD_OLD = { ...GUARD, ...OLD_SYN.guard };
 
+/** 看今年以八字流年為主（紫微流年點出是哪件事），占星、生命靈數、瑪雅當參考 */
+const YEAR_MAIN = '八字';
+
 /**
- * 老師叮嚀（docs/specs/teacher-voice.md 的「收尾安撫」）：今年怎麼過、什麼時候換運。
- * 依今年幾家看好壞（overall）、兩家以上點名要小心的事（hotBad）、三年內換大運（nextYun）組：
- * 壞的照講，叮嚀講怎麼守、哪一年轉；不是每個人都說「不用急」。
- * kid：看的是未滿 18 歲的孩子（不叫孩子「多存糧」「多聽孩子說」，改講功課、零用錢、基本功）；old：六十歲以上（講生活，不講存糧、工作）
+ * 今年怎麼看（V2 第 6 輪 X1）：和交叉分析同一個分法（cross-analysis.js 的 compareSystems），不計票、不挑多數那一邊。
+ * 以前說好一票、好壞參半半票，多一票就寫「整體偏順」：288 位虛構人物有 66 位其實有系統說相反，畫面上一個字都沒提；
+ * 另外 46 位只有一家這樣說。紫微每年都同時有祿和忌，不判斷整體好壞（reading.js），只點名是哪件事，所以不列進來。
+ * @param {{system, tone, text}[]} signals
+ * @returns {{cls: 'agree'|'differ'|'single'|'none', overall: string, against: boolean, word: string, sides: {tone, by: object[]}[]}}
+ *   word 接在「2026 年（36 歲）」後面；sides 是各說各的那幾邊，八字那一邊先講；
+ *   overall 給老師叮嚀用：看八字（叮嚀只能給一個做法，照主要依據給，不照幾家對幾家），八字看不出好壞才看其餘各家；
+ *   against：叮嚀照的那一邊有別家說相反（八字看順、別家看辛苦，或反過來）
  */
+export function yearView(signals) {
+  const dirs = signals.filter((s) => s.tone !== 'neutral');
+  const main = dirs.find((s) => s.system === YEAR_MAIN);
+  const tones = [...new Set([main && main.tone, 'good', 'bad', 'mixed'].filter(Boolean))];
+  const sides = tones.map((tone) => ({ tone, by: dirs.filter((s) => s.tone === tone) })).filter((x) => x.by.length);
+  const says = sides.map((x) => `${x.by.map((s) => s.system).join('、')}看${TONE_WORD[x.tone]}`).join('，');
+  const cls = !dirs.length ? 'none' : dirs.length === 1 ? 'single' : sides.length === 1 ? 'agree' : 'differ';
+  const overall = main ? main.tone : cls === 'agree' ? sides[0].tone : cls === 'differ' ? 'mixed' : 'calm';
+  const against = sides.some((x) => (overall === 'good' && x.tone === 'bad') || (overall === 'bad' && x.tone === 'good'));
+  const word = cls === 'none' ? YEAR_VERDICT.calm : cls === 'agree' ? YEAR_VERDICT[sides[0].tone] : cls === 'single' ? `只有${says}，其他平穩` : `：${says}`;
+  return { cls, overall, against, word, sides };
+}
+
 /**
  * 換大運那一年的寫法：「2028 年（38 歲）」。交運日在今年（交運那一年、交運日之前，V2 A4）改寫「今年 8/10 」：
  * 不然「想做的事趁今年做：2028 年起要開始守」「2028 年前先存糧」講的是同一年、讀起來打架
@@ -135,7 +156,13 @@ const GUARD_OLD = { ...GUARD, ...OLD_SYN.guard };
 const turnWhen = (nextYun, year, birthYear) => (!nextYun ? ''
   : year && nextYun.next.startYear === year && nextYun.next.start ? `今年 ${nextYun.next.start.m}/${nextYun.next.start.d} ` : yearAge(nextYun.next.startYear, birthYear, ' 年'));
 
-export function synthClosing({ overall, hotBad = [], nextYun = null, birthYear = null, kid = false, old = false, year = null }) {
+/**
+ * 老師叮嚀（docs/specs/teacher-voice.md 的「收尾安撫」）：今年怎麼過、什麼時候換運。
+ * 依今年怎麼看（yearView 的 overall、against）、兩家以上點名要小心的事（hotBad）、三年內換大運（nextYun）組：
+ * 壞的照講，叮嚀講怎麼守、哪一年轉；不是每個人都說「不用急」。
+ * kid：看的是未滿 18 歲的孩子（不叫孩子「多存糧」「多聽孩子說」，改講功課、零用錢、基本功）；old：六十歲以上（講生活，不講存糧、工作）
+ */
+export function synthClosing({ overall, against = false, hotBad = [], nextYun = null, birthYear = null, kid = false, old = false, year = null }) {
   const turn = nextYun ? nextYun.next.tone : null;
   const Y = turnWhen(nextYun, year, birthYear);
   const soon = Y.startsWith('今年');
@@ -147,10 +174,17 @@ export function synthClosing({ overall, hotBad = [], nextYun = null, birthYear =
   if (overall === 'bad') {
     if (turn === 'good') return `${guard || '今年穩著走'}：守住就是贏，${Y}起再放手做。`;
     // 不寫「大決定多想一步」：這十年宜守成那一點的做法就是「重大決定多想一步」，那點進三行結論時叮嚀會重講（2026-12-15 大範圍掃描）
-    return guard ? `${guard}：其他照步調走，守住就是贏。` : '今年穩著走：不冒進、不硬撐，守住就是贏。';
+    // 別家看順（三行結論的「2026 年」那一行兩邊都寫了）：叮嚀不能當作沒有那一邊，一樣守，但留一件事去做
+    return guard ? `${guard}：其他照步調走，守住就是贏。` : against ? '今年穩著走：機會來了挑一件做，其餘守住。' : '今年穩著走：不冒進、不硬撐，守住就是贏。';
   }
-  if (overall === 'good') return turn === 'bad' ? (soon ? `想做的事趁${Y}前做：之後要開始守。` : `想做的事趁今年做：${Y}起要開始守。`) : '想做的事趁今年做：拼一下就有成果。';
-  if (overall === 'mixed') return guard ? `${guard}：順的事趁勢做。` : '順的事趁勢做，卡住的事先放慢。';
+  if (overall === 'good') return turn === 'bad' ? (soon ? `想做的事趁${Y}前做：之後要開始守。` : `想做的事趁今年做：${Y}起要開始守。`)
+    : against ? '想做的事趁今年做：一次做一件，留點餘力。' : '想做的事趁今年做：拼一下就有成果。';
+  if (overall === 'mixed') {
+    if (guard) return `${guard}：順的事趁勢做。`;
+    // 不寫「順的事趁今年做」：同一句有「今年」又有「順」等於再判一次今年（restatedYear 會擋）
+    if (turn === 'bad') return soon ? `推得動的事趁${Y}前做：之後要開始守。` : `推得動的事趁今年做：${Y}起要開始守。`;
+    return turn === 'good' ? `卡住的事先放慢：${Y}起再放手做。` : '順的事趁勢做，卡住的事先放慢。';
+  }
   if (turn === 'good') return under50 ? `先把本事練好：${Y}起就用得上。` : `照步調穩穩走：${Y}起再放手做。`;
   if (turn === 'bad') return kid ? YOUNG_SYN.closeTurnBad(Y) : old ? OLD_SYN.closeTurnBad(Y) : `趁現在多存糧：${Y}起要開始守。`;
   return '把強項做深就好：不用急，穩穩累積。';
@@ -269,24 +303,19 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     if (!themes.has(theme)) themes.set(theme, { theme, good: [], bad: [], focus: [] });
     themes.get(theme)[pol].push({ system, reason });
   };
-  let goodScore = 0;
-  let badScore = 0;
   for (const s of sig.year) {
-    if (s.tone === 'good') goodScore += 1;
-    else if (s.tone === 'bad') badScore += 1;
-    else if (s.tone === 'mixed') { goodScore += 0.5; badScore += 0.5; }
     // 同一個系統對同一件事又說好又說壞（例如偏財是妻星、流年又沖日柱）：算「有變數」，不重複計
     for (const t of s.good) mark(t, s.bad.includes(t) ? 'focus' : 'good', s.system, s.reasons && s.reasons[t]);
     for (const t of s.bad) if (!s.good.includes(t)) mark(t, 'bad', s.system, s.reasons && s.reasons[t]);
     for (const t of s.focus) mark(t, 'focus', s.system, s.reasons && s.reasons[t]);
   }
-  const overall = goodScore >= badScore + 1 && goodScore >= 1.5 ? 'good' : badScore >= goodScore + 1 && badScore >= 1.5 ? 'bad' : goodScore >= 1 && badScore >= 1 ? 'mixed' : 'calm';
+  const view = yearView(sig.year);
+  const { overall } = view;
   const T = [...themes.values()].map((t) => ({ ...t, all: [...t.good, ...t.bad, ...t.focus] }));
   const hotBad = T.filter((t) => t.bad.length >= 2).sort((a, b) => b.bad.length - a.bad.length);
   const hotGood = T.filter((t) => t.good.length >= 2 && !hotBad.includes(t)).sort((a, b) => b.good.length - a.good.length);
   const hotFocus = T.filter((t) => !hotBad.includes(t) && !hotGood.includes(t) && new Set(t.all.map((x) => x.system)).size >= 2);
   const evid = (list) => list.map((x) => (x.reason ? `${x.system}：${x.reason}` : x.system)).join('；');
-  const toneSystems = (tone) => sig.year.filter((s) => s.tone === tone).map((s) => s.system);
 
   // ── 6. 這十年：八字大運和紫微大限說法一致才講
   let decade = null;
@@ -302,7 +331,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   // 使用者回饋（2026-11-29）：以前斷語把依據的標籤串成一段、依據再講一次同一句，讀起來像在唸標題，
   // 真正的原因要到依據裡才看得到。現在斷語只講結論，原因寫在每一點底下，依據只放細節。
   const yearLabel = year ? yearAge(year, birthYear, ' 年') : '今年';
-  const yearWord = YEAR_VERDICT[overall];
+  const yearWord = view.word;
   // 長輩的魅力特質不寫「靠個人魅力的事」（第二十三輪，OLD_SYN.trait 的 job）
   const jobs = (careerTop.length ? careerTop : lead).map((e) => traitOf(e.tag).job);
   // 孩子的工作是將來的事（以前看六歲小孩寫「宜做跟人打交道的工作」）；長輩講平常做的事（判斷同一組）
@@ -400,15 +429,16 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
       so: AGE ? AGE.love.so : `${todo.join('；')}。`,
     });
   }
-  // 今年：哪幾家看順、看辛苦；被兩家以上點名的事，連同各自的原因寫出來
+  // 今年：哪幾家看順、看辛苦，各自的原因；被兩家以上點名的事（同一件事有人說相反也寫出來）
   const sysOf = (list) => [...new Set(list.map((x) => x.system))].join('、');
   const evidOf = (list) => list.map((x) => (x.reason ? `${x.system}（${x.reason}）` : x.system)).join('、');
   let yearPoint = null;
   if (sig.year.length) {
-    const tones = ['good', 'bad', 'mixed'].map((t) => [t, toneSystems(t)]).filter(([, s]) => s.length).map(([t, s]) => `${s.join('、')}看${TONE_WORD[t]}`).join('，');
+    const tones = view.sides.flatMap((x) => x.by).map((s) => `${s.system}看${TONE_WORD[s.tone]}${s.text ? `：${s.text.replace(/你/g, W)}` : ''}`).join('；');
+    const against = (list, word) => (list.length ? `，${evidOf(list)}${word}` : '');
     const named = [
-      ...hotBad.map((t) => `「${tn(t.theme)}」：${evidOf(t.bad)}都點名要小心`),
-      ...hotGood.map((t) => `「${tn(t.theme)}」：${evidOf(t.good)}都點名有機會`),
+      ...hotBad.map((t) => `「${tn(t.theme)}」：${evidOf(t.bad)}都點名要小心${against(t.good, '說有機會')}`),
+      ...hotGood.map((t) => `「${tn(t.theme)}」：${evidOf(t.good)}都點名有機會${against(t.bad, '說要小心')}`),
       ...hotFocus.map((t) => `「${tn(t.theme)}」有變數：${sysOf(t.all)}都提到`),
     ];
     // 沒有一件事兩家同時點名：點名是哪幾家點的，不籠統寫「各系統」
@@ -416,20 +446,25 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     const quiet = pointers.length >= 2 ? `${pointers.join('、')}點到的事各不相同，沒有一件兩家同時點名。`
       : pointers.length ? `只有${pointers[0]}點到具體的事，沒有第二家印證。` : '沒有哪一件事被特別點名。';
     const useTheme = !hotBad.length && hotGood.length && useOf(hotGood[0].theme) ? hotGood[0].theme : null;
+    // 說法一致時，最要緊的那件事接在標題；要寫哪幾家怎麼看的時候標題放不下（40 字），移到怎麼做的開頭
+    const theme = hotBad.length ? `最該花心思的是「${tn(hotBad[0].theme)}」` : hotGood.length ? `最有機會的是「${tn(hotGood[0].theme)}」` : '';
+    const short = view.cls === 'agree' || view.cls === 'none';
+    const todoYear = hotBad.length && fixOf(hotBad[0].theme) ? fixOf(hotBad[0].theme)[0] : useTheme ? useOf(useTheme) : '';
     yearPoint = {
       // 標題的「2026 年（36 歲）」就是這個期間；各家的一年從哪天起不同，寫在依據與限制
       ...yearSpan([year], { label: yearLabel, rule: YEAR_RULE.mixed, ...calendarYear(year) }),
       top: true,
-      tone: overall === 'bad' ? 'bad' : overall === 'good' ? 'good' : 'info',
-      claim: `${yearLabel}${yearWord}${hotBad.length ? `，最該花心思的是「${tn(hotBad[0].theme)}」` : hotGood.length ? `，最有機會的是「${tn(hotGood[0].theme)}」` : ''}`,
+      // 說法不同、或只有一家這樣看時不上順或辛苦的顏色
+      tone: view.cls === 'agree' && overall !== 'mixed' ? overall : 'info',
+      claim: `${yearLabel}${yearWord}${theme && short ? `，${theme}` : ''}`,
       because: `${tones ? `${tones}。` : ''}${named.length ? `${named.join('；')}。` : quiet}`,
-      so: hotBad.length && fixOf(hotBad[0].theme) ? fixOf(hotBad[0].theme)[0] : useTheme ? useOf(useTheme) : '照平常的步調就好；每個月的起伏看「時運」，逐年的細節看「人生時間軸」。',
+      so: todoYear ? `${theme && !short ? `${theme}。` : ''}${todoYear}` : '照平常的步調就好；每個月的起伏看「時運」，逐年的細節看「人生時間軸」。',
       useTheme,
     };
     points.push(yearPoint);
   }
   // 老師叮嚀先組好：今年那一點併進換大運的做法時，要知道叮嚀是不是已經講了換運那一年
-  let closing = synthClosing({ overall, hotBad, nextYun, birthYear, kid, old, year });
+  let closing = synthClosing({ overall, against: view.against, hotBad, nextYun, birthYear, kid, old, year });
   if (decade || nextYun) {
     const parts = [];
     const todo = [];
@@ -461,7 +496,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
       // 換大運這一點進了三行結論，換運那一年就看得到了：叮嚀改講今年怎麼做，不再報那一年
       // （2026-12-15 大範圍掃描：「2027 年（65 歲）起換大運，運勢轉順」下面叮嚀又是「…2027 年（65 歲）起再放手做」；
       // 特質那一點不進三行之後，換大運這一點更常進三行）。這一點只在完整解讀時，叮嚀照舊講那一年，寧可重複不漏講
-      if (nextYun && pickTop(points).includes(dp)) closing = synthClosing({ overall, hotBad, nextYun: null, birthYear, kid, old, year });
+      if (nextYun && pickTop(points).includes(dp)) closing = synthClosing({ overall, against: view.against, hotBad, nextYun: null, birthYear, kid, old, year });
     } else {
       const sep = /[。！？]$/.test(yearPoint.so) ? '' : '。';
       // 老師叮嚀已經講了換運那一年（「2028 年（38 歲）起要開始守」）：三行結論的「怎麼做」不再講一次，完整解讀照樣列。
@@ -510,10 +545,12 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   // 這裡只寫各家的流派，和兩個容易誤會的地方：「今年」各家的起點不同、八字大運和紫微大限的十年起訖不同
   const schoolOf = { ...SYS_SCHOOLS, 紫微: [schools.ziwei || 'ziwei-default'], 瑪雅: [schools.maya || 'maya-dreamspell'] };
   const yearSys = new Set(sig.year.map((s) => s.system));
-  const starts = [YEAR_START.filter(([s]) => yearSys.has(s)).map(([, t]) => t).join('、'), yearSys.has('占星') ? '占星看今天木星和土星所在的星座' : ''].filter(Boolean);
+  const starts = [YEAR_START.filter(([s]) => yearSys.has(s)).map(([, t]) => t).join('、'), yearSys.has('占星') ? '占星看國曆這一年木星、土星換星座的前後' : ''].filter(Boolean);
   const limits = [];
   // 只有一家講今年時沒有起點不一樣的問題（生命靈數每個人都有，實際上一定有兩家以上）
   if (yearSys.size > 1) limits.push(`「今年」各家的起點不同：${starts.join('；')}。`);
+  const turning = ['占星', '瑪雅'].filter((x) => yearSys.has(x));
+  if (turning.length) limits.push(`${turning.join('、')}一年裡會換，照日期分開看；順或辛苦的日子加起來不到四個月，不算這一年的好壞。`);
   if (dec.some((d) => d.system === '八字') && dec.some((d) => d.system === '紫微')) limits.push('八字大運照交運日換、紫微大限照虛歲換，兩家的十年起訖不同；兩家都看順或都看守，才寫成這十年的結論。');
   // 出處：只有八字的格局有古書可查（其餘各家沒有古籍出處，不硬湊）
   const basis = { schools: [...new Set(systems.flatMap((s) => schoolOf[s] || []))], cites: systems.includes('八字') ? ['bazi:格局'] : [], limits };
@@ -537,7 +574,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     core: core.map((e) => e.tag),
     posterLines,
     basis,
-    year: { overall, hotBad: hotBad.map((t) => t.theme), hotGood: hotGood.map((t) => t.theme), focus: hotFocus.map((t) => t.theme) },
+    year: { cls: view.cls, overall, hotBad: hotBad.map((t) => t.theme), hotGood: hotGood.map((t) => t.theme), focus: hotFocus.map((t) => t.theme) },
     // 畫面用：看孩子、長輩時「搭配看」的說明也跟著換（工作與未來方向講將來或擅長的領域，不講薪水）
     young: kid,
     old,

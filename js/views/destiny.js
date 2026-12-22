@@ -1643,7 +1643,7 @@ export function mountDestiny(root, ctx) {
     ));
     const master = masterCard({
       title: `${p.name}的老師解盤`,
-      sub: `${syn.systems.length} 家合參，只取兩家以上同斷的`,
+      sub: `${syn.systems.length} 家合參：兩家以上同斷才下結論，說法不同就都寫`,
       badge: syn.badge,
       lead: edgeNote ? [h('p', { class: 'warn', text: edgeNote })] : [],
       verdict: syn.verdict,
@@ -1675,7 +1675,9 @@ export function mountDestiny(root, ctx) {
         h('details', { class: 'more', id: 'syn-how' }, h('summary', { text: '老師解盤怎麼整合的' }),
           h('ul', { class: 'plain small' },
             h('li', { text: `參與的系統：${syn.systems.join('、')}。每個系統依${who}的盤面說${p.self ? '你' : ''}有哪些特質、今年哪些事順、哪些要小心。` }),
-            h('li', { text: '兩家以上同斷的才寫進結論；只有一家說的放在「只有一家提到的」。血型性格是流行文化，算半家。' }),
+            h('li', { text: '個性、工作、財運、感情：兩家以上同斷的才寫進結論；只有一家說的放在「只有一家提到的」。血型性格是流行文化，算半家。' }),
+            // V2 X1：以前這裡寫「兩家以上同斷」，今年卻是點票，一家半就下結論，說相反的那一家一個字都沒提
+            h('li', { text: '今年的好壞不投票：說法一致才講整體；有人說相反就兩邊都寫，只有一家看得出來就寫是哪一家。八字流年是主要依據（先講，叮嚀也照它給），紫微流年點出是哪件事，占星、生命靈數、瑪雅當參考。' }),
             h('li', { text: `做了測驗的話，測驗當裁判：命盤說${who}有、測驗說不像的特質不寫成${who}的特質，列在「說法不一致」。` }),
             h('li', { text: '方向相反的說法（求穩和求變、理性和感性）照實講，不硬湊成一句。各系統的對照方式是本 App 整理的，命理僅供參考。' }))),
       ],

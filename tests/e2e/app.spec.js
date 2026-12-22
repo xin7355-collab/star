@@ -878,18 +878,20 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(syn.locator('.master-verdict')).toContainText('你命中最明顯的是「愛思考、會分析」和「會照顧人、重家庭」，宜做');
   // 斷語不接今年：今年那一點在三行結論裡，叮嚀也講今年，斷語再接就是同一句看三遍（2026-12-13）
   await expect(syn.locator('.master-verdict')).not.toContainText(/年（\d+ 歲）整體|今年整體/);
-  await expect(syn.locator('.sum-claim', { hasText: /^\d{4} 年（\d+ 歲）整體/ })).toHaveCount(1);
+  // 今年不點票（V2 X1）：說法不同時各家怎麼看都寫出來，八字那一邊先講；以前 2 比 1 就寫「整體偏順」，說不同的那一家一個字都沒提
+  await expect(syn.locator('.sum-claim', { hasText: /^\d{4} 年（\d+ 歲）/ })).toHaveText(['2026 年（36 歲）：八字看好壞參半，占星看順']);
   // 老師叮嚀（2026-12-13 老師口吻）：三行結論下面一句，依今年幾家看好壞組；「看完整解讀」收著也看得到。
   // 今年的好壞三行結論已經講了（12/13 收尾 2）：叮嚀只講做法，不再用「今年順：」「今年好壞參半：」開頭、不說「轉順」
   await expect(syn.locator('.master-close')).toBeVisible();
-  await expect(syn.locator('.master-close')).toContainText(/^老師叮嚀(想做的事趁今年做|順的事趁勢做|今年穩著走|先把本事練好|照步調穩穩走|趁現在多存糧|把強項做深就好|[^：，。]{2,8}：(守住就是贏|其他照步調走|順的事趁勢做))/);
+  await expect(syn.locator('.master-close')).toContainText(/^老師叮嚀(想做的事趁今年做|順的事趁勢做|推得動的事趁今年做|卡住的事先放慢|今年穩著走|先把本事練好|照步調穩穩走|趁現在多存糧|把強項做深就好|[^：，。]{2,8}：(守住就是贏|其他照步調走|順的事趁勢做))/);
   await expect(syn.locator('.master-close')).not.toContainText(/今年(順|平穩|好壞參半|最要緊)|轉順/);
   await expect(syn.locator('details.master-full .master-close')).toHaveCount(0);
   // 逐點的原因收在「看完整解讀」裡（#231 三行結論）
   await syn.locator('details.master-full > summary').click();
   await expect(syn.locator('ol.points > li', { hasText: '最明顯的特質：「愛思考、會分析」' })).toContainText('紫微（命宮天機）');
   await expect(syn.locator('ol.points > li', { hasText: '適合的工作方向：' })).toContainText('都指向這一類');
-  await expect(syn.locator('ol.points > li', { hasText: /\d{4} 年（\d+ 歲）整體/ })).toBeVisible();
+  // 完整解讀那一點的「為什麼」列得出每一家的依據，占星寫出哪幾天換星座（V2 X3：看整年，不看打開那一天）
+  await expect(syn.locator('ol.points > li', { hasText: '2026 年（36 歲）：八字看好壞參半，占星看順' })).toContainText(/占星看順：木星 6\/30 起和你的太陽成合相（有機會），土星 2\/13 以前/);
   // 依據與限制（V2 第 2 批）：排在完整解讀最後；流派照參與的各家和設定的派別寫，出處只有八字的格局有古書可查，
   // 限制講兩個容易誤會的地方——各家「今年」的起點不同、八字大運和紫微大限的十年起訖不同
   const synBasis = syn.locator('details.master-full > details.master-basis');
@@ -899,7 +901,8 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(synBasis.locator('p')).toHaveText([
     '流派：西洋占星（回歸黃道）、子平・扶抑法取喜用、子平・月令定格、紫微・通行版、生命靈數、瑪雅・13 月亮曆',
     '出處：《子平真詮》的取格與成敗救應（待考證）',
-    '限制：「今年」各家的起點不同：八字從立春起、紫微從農曆新年起、生命靈數照國曆 1 月 1 日起、瑪雅從生日起；占星看今天木星和土星所在的星座。',
+    '限制：「今年」各家的起點不同：八字從立春起、紫微從農曆新年起、生命靈數照國曆 1 月 1 日起、瑪雅從生日起；占星看國曆這一年木星、土星換星座的前後。',
+    '限制：占星、瑪雅一年裡會換，照日期分開看；順或辛苦的日子加起來不到四個月，不算這一年的好壞。',
     '限制：八字大運照交運日換、紫微大限照虛歲換，兩家的十年起訖不同；兩家都看順或都看守，才寫成這十年的結論。',
   ]);
   await expect(synBasis.locator('p').first()).toBeVisible();
@@ -911,7 +914,7 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   // 瑪雅銀河印記也在綜合解讀裡：個性（印記＋調性）和今年（流年印記）
   // 七個面向固定順序：第一個是個性、最後一個是今年（「個性」兩字也會出現在健康的內文裡，不用文字找）
   await expect(dv.locator('details.area').first()).toContainText('銀河印記 KIN 109「超頻紅月」');
-  await expect(dv.locator('details.area').last()).toContainText(/流年印記是 KIN \d+「/);
+  await expect(dv.locator('details.area').last()).toContainText(/流年印記 8\/14 以前是 KIN 144「磁性黃種子」：.+8\/15 起是 KIN 249「月亮紅月」/);
   // 七個面向的原文是老師解盤的依據：收在「看各系統的原文和說中與不像」
   await expect(page.locator('#fold-reading > summary .pf-label')).toHaveText('看各系統的原文和說中與不像');
   await openFold(page, 'reading');
@@ -10352,7 +10355,7 @@ test('老師解盤先給三行結論（12/8 介面盤點）：斷語下面三點
   // 綜合解讀：斷語講了特質和工作方向，三行講斷語沒講的錢、感情、今年怎麼做（#287：特質那一點不再進三行）
   await tool.selectOption('reading');
   const syn = dv.locator('section.card.master', { has: page.getByRole('heading', { name: '我的老師解盤' }) });
-  await expect(syn.locator('.sum-claim')).toHaveText(['財運：正財型', /^感情：/, /^2026 年（36 歲）整體偏順/]);
+  await expect(syn.locator('.sum-claim')).toHaveText(['財運：正財型', /^感情：/, '2026 年（36 歲）：八字看好壞參半，占星看順']);
   // 老師叮嚀講了換運那一年，三行結論的「怎麼做」就不再講一次（12/13 加叮嚀時看得到的地方講兩次、卡片變 1.67 屏）
   await expect(syn.locator('.master-close')).toContainText('2028 年（38 歲）起要開始守');
   await expect(syn.locator('ol.master-sum')).not.toContainText('2028 年');
