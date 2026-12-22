@@ -7,6 +7,7 @@
 
 import { CARD_SAY } from './tarot-say.js';
 import { cardMeta } from './tarot-reading.js';
+import { daySpan, eventSpan } from './span.js';
 
 /** 每個主題怎麼稱呼這件事（斷語的開頭）；關係五張不管問哪個主題，講的都是兩個人 */
 const SUBJECT = { general: '這件事', love: '感情', work: '工作', money: '錢的事' };
@@ -78,7 +79,10 @@ const RANK = { light: 2, neutral: 1, shadow: 0 };
 const TONE = { light: 'good', neutral: 'info', shadow: 'bad' };
 const k = (c) => KEY[c.tone];
 const isRev = (c) => c.orientation === '逆位';
-const EVENT = { scale: 'event', period: { type: 'event', label: '這件事' } };
+const EVENT = eventSpan();
+const TODAY = daySpan('今天');
+/** 單張抽的是「今日指引」，話也寫「今天…」；其他牌陣問的是一件事 */
+const spanOf = (c) => (c.type === 'daily' ? TODAY : EVENT);
 const sayOf = (c, rev = isRev(c)) => CARD_SAY[c.id][rev ? 2 : 0];
 const actOf = (c, rev = isRev(c)) => CARD_SAY[c.id][rev ? 3 : 1];
 /** 一張牌的白話和做法（放大看、圖卡用；不分牌位） */
@@ -143,7 +147,7 @@ function flipPoint(c) {
     claim: `${lead}：${sayOf(c, other)}`,
     because: `${c.card}有正反兩面，這次抽到的是${c.orientation}，另一面是${other ? '逆位' : '正位'}的意思。`,
     so: `${actOf(c, other)}。`,
-    ...EVENT,
+    ...spanOf(c),
   };
 }
 /**
@@ -170,7 +174,7 @@ export function tarotMaster({ cards, spread, topic = 'general', options = {} }) 
     } else if (STEP[c.type]) so = STEP[c.type][k(c)];
     else if (c.type === 'obstacle' && k(c) === 'L') so = TOO_SMOOTH;
     else if (i === last && topic !== 'general') so = `${act}${next[k(c)]}`;
-    return { tone: TONE[c.tone], top: keys.includes(i), claim, because: `「${c.position.replace('可能', '')}」的位置是${c.card}（${c.orientation}）：${c.keywords}。${c.topicText || ''}`, so, ...EVENT };
+    return { tone: TONE[c.tone], top: keys.includes(i), claim, because: `「${c.position.replace('可能', '')}」的位置是${c.card}（${c.orientation}）：${c.keywords}。${c.topicText || ''}`, so, ...spanOf(c) };
   });
   if (cards.length === 1) points.push(flipPoint(cards[0]));
   let verdict;

@@ -8,6 +8,7 @@
 // 同日再加「叮嚀不再判一次看得到的年份」：換句話說的重講（「今年財運就旺」接在「2026（36 歲）財運最旺」後面）逐字比對抓不到（restatedYear）。
 import { voiceProblems, yearsWithoutAge, jargonIn, restated, restatedYear } from '../../scripts/copy-rules.mjs';
 import { pickTop } from '../../js/ui/master.js';
+import { scaleProblems } from './master-scale.js';
 
 /** 雙字組重疊比例（中文沒有空白分詞，雙字組最穩）：1 表示短的那句的字組全部出現在另一句 */
 export function sim(a, b) {
@@ -88,6 +89,8 @@ export function lintMaster(m, { minPoints = 2, birthYear = null, year = null } =
     // 為什麼大半是結論講過的字 → 沒有新的原因（為什麼本來就會用到結論的關鍵字，所以看的是「為什麼」裡有多少是重複的）
     else if (cover(p.because, p.claim) >= 0.5) problems.push(`為什麼只是把結論再說一次：${p.claim}／${p.because}`);
   }
+  // 每一點都要標講的是哪一段時間（2026-12-22，V2 的 L2）：不同系統放在一起比，只能拿同一種長短的來比
+  problems.push(...scaleProblems(m, { year }));
   for (const w of m.why || []) {
     for (const p of pts) if (p.because && cover(body(w.text), p.because) >= 0.6) problems.push(`細節和重點重複：${w.text}`);
   }

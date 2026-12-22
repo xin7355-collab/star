@@ -117,6 +117,9 @@
 - 老師卡（`masterCard`）的字照 `docs/specs/teacher-voice.md`：專業（寫依據）、明確（直接斷）、簡單（一句一件事）。
   禁用語在 `scripts/copy-rules.mjs` 的 `VOICE_RULES`（猜測語、App 腔、解說算法、「老師看你的…：」開場），
   `tests/helpers/copy-lint.js` 的 `lintMaster()` 與 `npm run qa:copy`（E 類）都會擋。只改講法，不改計算出來的判斷。
+- 老師卡的每一點（`points`）要標講的是哪段時間：`scale`（一輩子、十年、年、月、日、時辰、這件事）和 `period`（名稱、起訖日、哪天換年），
+  一律用 `js/core/span.js` 的 `natalSpan()`、`yearSpan()`、`daySpan()`… 產生，不要自己組。算不出起訖日就不寫，不能猜一個。
+  `lintMaster()` 會核對：結論點名的年份要在期間裡、期間不能多記卡片沒講的年份。畫面目前不顯示這些欄位，給跨系統比較用。
 - 沒填出生時間（或時辰是推測的）：`js/core/birth-variants.js` 把出生那天切成八字不同的幾段（13 個時辰含早子、晚子，
   交節氣那天在節氣交接那一分鐘再切一刀），每段排一張盤、用分鐘數當權重，結果寫成「幾成的出生時間」（`shareWord()`：
   差不到半個百分點才講「六成」，否則講「近六成」「六成多」，一整組列出來加起來才不會超過十成）。

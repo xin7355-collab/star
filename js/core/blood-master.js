@@ -5,6 +5,7 @@
 // 血型性格是流行文化，沒有研究支持，寫在「依據與限制」和卡片標題旁邊。純函式，可在 Node 測試（tests/blood-master.test.js）。
 
 import { bloodFor } from './blood.js';
+import { natalSpan } from './span.js';
 
 /** 血型 → 年紀 → [總評, [優點, 怎麼用], [要注意, 怎麼做], [遇到難事, 怎麼做], 叮嚀] */
 const SAY = {
@@ -94,7 +95,7 @@ export function bloodMaster(type, life = 'work') {
     points: POINTS.map(([tone, name, field], i) => ({
       tone, top: true, claim: rest[i][0], so: rest[i][1],
       because: `流行的說法講 ${type} 型，${name}：${b[field]}`,
-      scale: 'natal', period: { type: 'natal', label: '一輩子' },
+      ...natalSpan(),
     })),
     closing: rest[3],
     basis: {

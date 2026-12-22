@@ -51,7 +51,7 @@ test('樂透老師卡：九個虛構生日 × 一年的每一週，都過口吻�
       // 同分取最早的一天（和 windfallOutlook 的 best 同一個規則）
       const hi = list[scores.indexOf(Math.max(...scores))];
       const lo = list[scores.indexOf(Math.min(...scores))];
-      assert.deepEqual(top.map((x) => [x.scale, x.period.start || '']), [['day', isoDate(hi.date)], ['day', isoDate(lo.date)], ['natal', '']]);
+      assert.deepEqual(top.map((x) => [x.scale, x.period.start || null, x.period.end || null]), [['day', hi.date, hi.date], ['day', lo.date, lo.date], ['natal', null, null]]);
       assert.equal(top[0].tone, ['偏財旺', '小有偏財'].includes(hi.level) ? 'good' : 'info');
       assert.equal(top[1].tone, lo.level === '保守為宜' ? 'bad' : 'info');
       // 先守後收、先收後守：照那兩天誰先誰後

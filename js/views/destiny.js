@@ -1509,7 +1509,7 @@ export function mountDestiny(root, ctx) {
       g.lines.map((l, i) => svg('line', { x1: POS[l.nums[0]][0], y1: POS[l.nums[0]][1], x2: POS[l.nums[2]][0], y2: POS[l.nums[2]][1], pathLength: 1, class: 'nine-line', style: { '--i': String(i) } })));
     const extraLines = alt.lines.filter((l) => !g.lines.includes(l));
     // 老師怎麼看：主命數、天賦數、連線、空缺、太多的數字、流年數合起來講（以前只有各項分開列）
-    const nm = numerologyMaster({ name: p.self ? '你' : p.name, lp, grid: g, py, meanings: MEANINGS, missingText: MISSING_TEXT, manyText: MANY_TEXT, pyText: { [py]: pyLine }, detail: LIFEPATH_DETAIL, life });
+    const nm = numerologyMaster({ name: p.self ? '你' : p.name, lp, grid: g, py, year, birthYear: input.date.y, meanings: MEANINGS, missingText: MISSING_TEXT, manyText: MANY_TEXT, pyText: { [py]: pyLine }, detail: LIFEPATH_DETAIL, life });
     const act = actions(p, 'numerology', '生命靈數', `${lp.label} ${lp.title}`, { title: `${p.name}的生命靈數`, big: lp.label, bigLabel: lp.title, lines: [lp.text, g.lines.length ? `連線：${g.lines.map((l) => l.name).join('、')}` : '', g.missing.length ? `空缺數：${g.missing.join('、')}` : ''].filter(Boolean) });
     return [masterOf(nm, { tail: act }), asProcess(h(
       'section',

@@ -11,6 +11,7 @@
 // 純函式，可在 Node 測試（tests/qimen-master.test.js）；一天各時辰的清單由畫面算好傳進來。
 
 import { goodDirections, palaceReading, RING } from './qimen.js';
+import { hourSpan, daySpan } from './span.js';
 
 /**
  * 八門的白話：feel 事情會怎樣（接在「順：」「平平：」後面）；self 自己那一格遇到這個門時怎麼做；
@@ -92,7 +93,7 @@ const VERDICT = {
 const list = (xs) => xs.join('、');
 /** 「戌時（19–21 點）」 */
 const slotText = (s) => `${s.label}（${s.range}）`;
-const HOUR = { scale: 'hour', period: { type: 'hour', label: '這個時辰' } };
+const HOUR = hourSpan('這個時辰');
 /** 「西北（乾宮）遇到開門，配天心、太陰」 */
 const cellText = (q) => `${q.dir}（${q.gua}宮）遇到${q.door}，配${q.star}、${q.god}`;
 
@@ -141,7 +142,7 @@ const bestHours = (hours) => hours.filter((s) => s.tone === 'good').sort((a, b) 
  * @param day { hours, label:'今天'|'明天'|'12 月 25 日', rest:今天只剩下的時辰, past:整天都過去了, next:往後第一個有順的時辰的日子 { label, hours } }
  */
 function hourPoint({ hours, label, rest = false, past = false, next = null }, slot, tense) {
-  const span = { scale: 'day', period: { type: 'day', label } };
+  const span = daySpan(label);
   const good = bestHours(hours);
   if (!good.length) {
     const soon = next ? bestHours(next.hours)[0] : null;

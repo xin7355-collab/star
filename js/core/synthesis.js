@@ -19,6 +19,7 @@ import { verdictOf, TAG_CHECKS } from './trait-check.js';
 import { RIASEC, RIASEC_ORDER } from './quiz.js';
 import { yearAge, spanAge, lifeAt } from './age.js';
 import { pickTop } from './master-pick.js';
+import { natalSpan, decadeSpan, yearSpan, calendarYear, YEAR_RULE } from './span.js';
 import { TRAIT_TEXT, TENSIONS, RIASEC_TAG, YEAR_VERDICT, THEME_FIX, THEME_USE, YOUNG_SYN, OLD_SYN } from './synthesis-texts.js';
 
 const TAG_ORDER = Object.keys(TAGS);
@@ -34,8 +35,6 @@ const WEALTH = {
   zheng: { claim: '財運：正財型', meaning: '正財是穩定、可預期的錢（薪水、固定客戶），錢主要靠它慢慢累積。', so: '宜守穩定收入、做長期理財，忌投機；細節看「人生專題」的財運。' },
 };
 const TONE_WORD = { good: '順', bad: '辛苦', mixed: '好壞參半', neutral: '平穩' };
-// 時間尺度（V2 第 2 批 L2）：每一點講的是一生（本命）、今年還是這十年；先只加資料、畫面不顯示（代號同 contract.js 的 SCALES）
-const natalSpan = () => ({ scale: 'natal', period: { type: 'natal', label: '本命' } });
 // 依據與限制（V2 第 2 批）：參與的每一家照哪一派算（代號見 sources.js 的 SCHOOLS）；紫微、瑪雅照設定的派別，由呼叫端傳 schools
 // 八字這一家：特質用月令格局（GEJU_TAGS）、這十年和今年的好壞照扶抑法的喜忌，和八字老師卡同兩個流派
 const SYS_SCHOOLS = { 占星: ['western'], 八字: ['fuyi', 'geju'], 生命靈數: ['numerology'], 血型: ['blood'] };
@@ -419,8 +418,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     const useTheme = !hotBad.length && hotGood.length && useOf(hotGood[0].theme) ? hotGood[0].theme : null;
     yearPoint = {
       // 標題的「2026 年（36 歲）」就是這個期間；各家的一年從哪天起不同，寫在依據與限制
-      scale: 'year',
-      period: year ? { type: 'year', start: { y: year, m: 1, d: 1 }, end: { y: year, m: 12, d: 31 }, label: yearLabel, yearRule: '各家起點不同' } : { type: 'year', label: yearLabel, yearRule: '各家起點不同' },
+      ...yearSpan([year], { label: yearLabel, rule: YEAR_RULE.mixed, ...calendarYear(year) }),
       top: true,
       tone: overall === 'bad' ? 'bad' : overall === 'good' ? 'good' : 'info',
       claim: `${yearLabel}${yearWord}${hotBad.length ? `，最該花心思的是「${tn(hotBad[0].theme)}」` : hotGood.length ? `，最有機會的是「${tn(hotGood[0].theme)}」` : ''}`,
@@ -449,10 +447,9 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     }
     // 這十年的期間照八字這步大運的交運日（紫微大限照虛歲換，起訖和它不同，寫在依據與限制）
     const d8 = dec.find((d) => d.system === '八字');
-    const decadePeriod = { type: 'decade', label: d8 ? decadeText(d8, birthYear) : '這十年', ...(d8 && d8.start && d8.end ? { start: d8.start, end: d8.end } : {}) };
+    const decade8 = decadeSpan(d8 ? decadeText(d8, birthYear) : '這十年', d8 && d8.start, d8 && d8.end);
     const dp = {
-      scale: 'decade',
-      period: decadePeriod,
+      ...decade8,
       tone: decade ? (decade.tone === 'good' ? 'good' : 'bad') : nextYun.next.tone === 'bad' ? 'bad' : nextYun.next.tone === 'good' ? 'good' : 'info',
       claim: decade ? `這十年${decade.tone === 'good' ? '整體順' : '以守為主'}${nextYun ? `，${Y}起換運` : ''}` : `${Y}起換大運，${NEXT_WORD[nextYun.next.tone] || '運勢有變化'}`,
       because: `${parts.join('；')}。`,
@@ -474,7 +471,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
       yearPoint.because += `另外，${dp.because}`;
       yearPoint.so += `${sep}${dp.so}`;
       // 標題講的是今年（scale 照舊是年），併進來的換大運另外記十年的期間
-      yearPoint.also = [{ scale: 'decade', period: decadePeriod }];
+      yearPoint.also = [decade8];
     }
   }
 

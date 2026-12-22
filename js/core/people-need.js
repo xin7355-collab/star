@@ -26,6 +26,7 @@ import { lifePath } from './numerology.js';
 import { mayaKin } from './maya-kin.js';
 import { BLOOD } from './blood.js';
 import { yearAge, spanAge, lifeAt } from './age.js';
+import { natalSpan, withSpan } from './span.js';
 import {
   ROLE_PEOPLE, ROLE_NAME, ROLE_BRIEF, ROLE_GIVE, ENOUGH_PEOPLE, NEED_CLOSING, STAGE_TEXT, QUICK_TIP, LEVEL_TEXT, GAN_CARD, say, domainsFor, starOf, whoOf,
   WEAK_MUCH, WEAK_LACK, WEAK_WANT, WEAK_DAYUN, FIX_GIVE, COUNT_SAID, HELP_OTHER, OTHER_CLOSING, YOU_CLOSING, YOU_LINE, GIVE_TIP, KID_NAME, KID_TIP,
@@ -480,7 +481,7 @@ export function peopleMaster(bazi, ys, { name = '你', pron = name === '你' ? '
     badge: ROLE_PEOPLE[need].badge[life],
     // 忌神至少一類（身強、身弱各兩類，中和一類，都不會和喜用重疊），「適量就好」這半句一定有
     verdict: `${W}最需要${brief(need)}，其次是${brief(also)}；${enough.map(brief).join('和')}適量就好。屬${ty.animals.join('、')}的人特別幫得上${P}。`,
-    points: [first, second, ...rest],
+    points: withSpan([first, second, ...rest], natalSpan()),
     // 叮嚀：自己的頁面照最需要的那一類；看別人的頁面對你說——你是他平常的那一類，講你能做的；
     // 你正是他需要的（做法已經寫在那一點），講常來往；名單上沒有你、或你是他適量就好的那一類，講幫他牽線。
     // 你未滿 18 歲、他已經成年：照你是他的哪一種孩子講你做得到的（五種說法，和卡片「反過來」同一句）

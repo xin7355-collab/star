@@ -22,6 +22,7 @@ import {
   norm, readinessOf, aiEaseOf, MIL_CIVIL, pensionOf, SERVICE_OF, asksService, RANKS,
 } from './work-profile.js';
 import { ageAt, yearAge, lifeAt, ADULT, OLD_AGE, lateInYear } from './age.js';
+import { natalSpan, yearSpan, withSpan, YEAR_RULE } from './span.js';
 
 export { SOC_TREE, SOC_EDITION, WAGE_SOURCE, STALL_SOURCE };
 
@@ -1346,7 +1347,7 @@ function kidMaster(plan, natures) {
     badge: null,
     verdict,
     closing,
-    points,
+    points: withSpan(points, natalSpan()),
     why: plan.notes.slice(0, 5),
     remedies: [{ title: '從小試試看', steps: [
       // 沒有兩家同斷時沒有「天賦」可挑（第二十九輪）：不同類的都試，和天賦那一點的做法一致
@@ -1378,6 +1379,7 @@ function startNewPoint(list, careful, by) {
   const yr = (y) => yearOf(y, by);
   const said = g.tags.filter((t) => GO_TAGS.includes(t)).map((t) => SIGNAL_TEXT_OLD[t] || t).join('、');
   return {
+    ...yearSpan([g.year], { birthYear: by, rule: YEAR_RULE.bazi }),
     tone: 'good',
     claim: `${yr(g.year)}適合開始新的事`,
     because: `${yr(g.year)}流年「${g.level}」${said ? `，逢${said}` : ''}：宜學新東西、出門走走，想做的事可以開始。`,
@@ -1447,6 +1449,7 @@ function oldMaster(plan, natures, by) {
   if (go) points.push(go);
   else if (ahead.length) {
     points.push({
+      ...yearSpan(ahead.map((x) => x.year), { birthYear: by, rule: YEAR_RULE.bazi }),
       tone: 'info',
       claim: plan.late ? '接下來這幾年照自己的步調過' : '這十年照自己的步調過',
       // 從明年看時寫明從哪一年起：今年那一列時間軸上還看得到，可能正好是「動」
@@ -1461,7 +1464,7 @@ function oldMaster(plan, natures, by) {
     badge: null,
     verdict,
     closing,
-    points,
+    points: withSpan(points, natalSpan()),
     why: plan.notes.slice(0, 5),
     remedies: [{ title: '怎麼開始', steps: [
       '先用志工、短期兼差或幫家裡的忙試一兩個月，做得開心再多排時間。',
@@ -1577,7 +1580,9 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
     // 有路線時斷語一定講路線（三種長度都帶 path.title）；現在先做什麼由老師叮嚀講，完整步驟在化解
     // 結論 40 字內：太長改用路線的短標題（撐到月退多了「前提是 50 歲前升上士官長」、或工作名稱長時，第四十七輪）
     const claim = [path.title, path.short].filter(Boolean).map((t) => `建議路線：${t}`).find((t) => t.length <= 40) || `建議路線：${path.label}`;
-    points.push({ tone: path.id === 'stay' || path.id === 'switch' ? 'good' : 'info', inVerdict: true, claim, because: pathReason(plan), so: path.steps[0] });
+    // 撐到月退的路線寫明是哪一年（服滿 20 年那年，不是流年）；其他路線講的是方向，哪一年動由下面時機那一點講
+    const until = path.id === 'pension' && path.year ? yearSpan([path.year], { birthYear: by }) : {};
+    points.push({ ...until, tone: path.id === 'stay' || path.id === 'switch' ? 'good' : 'info', inVerdict: true, claim, because: pathReason(plan), so: path.steps[0] });
     remedies.push({ title: `建議路線：${path.title}`, steps: path.steps });
   }
   // 轉行可以考慮的方向：前 3 個各一句原因（工作性質對上哪一型、行業五行是不是喜用、綜合）
@@ -1620,7 +1625,7 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
     else if (noQuit) so = `正式離職排在 ${yr(tYear)}；${yearsOf(avoid, by)}流年「小心」，${avoid.length > 1 ? '那幾年' : '那一年'}先別裸辭，只做準備、上課、副業。`;
     // 斷語已經寫了那一年（路線的年份、撐到哪一年領月退）就不進三行；沒有路線時斷語不講年份，這一點照樣列。
     // 只有衝的年份標好（綠色）：穩、守的年份是照計畫走、先求穩，標一般
-    points.push({ tone: mode === 'go' ? 'good' : 'info', inVerdict: verdict.includes(yr(tYear)), claim: `${yr(tYear)}${timeWord}`, because, so });
+    points.push({ ...yearSpan([tYear], { birthYear: by, rule: YEAR_RULE.bazi }), tone: mode === 'go' ? 'good' : 'info', inVerdict: verdict.includes(yr(tYear)), claim: `${yr(tYear)}${timeWord}`, because, so });
   } else {
     // 60 歲前沒有可以排的年份（快 60 歲的人）：60 歲以後的年份照長輩講「適合開始新的事」，
     // 和工作時間軸 60 歲起「動」的那幾年同一個判斷（第三十三輪；以前寫「2028（61 歲）是轉換的好時機」「面試、簽約、遞辭呈…」）
@@ -1632,7 +1637,7 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
     badge: path ? path.label : null,
     verdict,
     closing: careerClosing(plan, recs, by),
-    points,
+    points: withSpan(points, natalSpan()),
     why,
     remedies,
     boosts,

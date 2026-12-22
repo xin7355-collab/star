@@ -12,6 +12,7 @@
 import { dayRelation, kinOf, kinInfo, validDate, pairSummary, kinWithLeapDays, compositeKin } from './maya-kin.js';
 import { SEAL_TEXT, TONE_TEXT, COLOR_TEXT, PAIR_MAIN, PAIR_RELATION_TEXT, COLOR_PAIR_TEXT, SEAL_SELF, TONE_HOW, CODE_KW } from './maya-texts.js';
 import { MAYA_KEYWORD_TEXT } from './reading-texts.js';
+import { natalSpan, yearSpan, withSpan, YEAR_RULE } from './span.js';
 
 // 句子裡只取第一段（「；」前面），整句放進引號太長
 const short = (t) => t.split('；')[0].replace(/。$/, '');
@@ -240,7 +241,7 @@ export function mayaPairMaster({ a, b, sum, code = null, days = null }) {
     head: M.head,
     verdict: verdictOf(sum, a, b),
     closing: pairClosing(sum, a, b),
-    points,
+    points: withSpan(points, natalSpan()),
     why,
     remedies,
     boosts: days && days.length ? ['重要的事、要談的話，排在兩個人都順的日子。'] : [],
@@ -370,7 +371,9 @@ export function mayaSelfMaster(mine, { name = '你', yearKin = null } = {}) {
   if (yearKin) {
     yearRel = dayRelation(yearKin.kin, mine.kin);
     const Y = YEAR_POINT[yearRel] || YEAR_POINT.none;
+    const { from, to } = yearKin;
     points.push({
+      ...yearSpan([], { label: `${from.y}/${from.m}/${from.d} 生日起的一年`, rule: YEAR_RULE.maya, start: from, end: to }),
       tone: yearRel === 'antipode' ? 'bad' : ['return', 'analog', 'guide', 'occult'].includes(yearRel) ? 'good' : 'info',
       claim: Y.claim.replace('你', W),
       because: `流年印記（從 ${yearKin.from.m}/${yearKin.from.d} 生日起這一年的主題印記）是「${yearKin.title}」，${Y.where.replace('你', W)}。`,
@@ -400,7 +403,7 @@ export function mayaSelfMaster(mine, { name = '你', yearKin = null } = {}) {
     // 直接下斷語，帶出主印記的核心關鍵字（13 月亮曆每個圖騰的第一個關鍵字是它的「作用」）
     verdict: `${W}是「${mine.title}」，${S.role}；${seal.name}的核心是「${ST.keys[0]}」。`,
     closing: selfClosing(yearRel, { W, skill: S.skill, lesson: ap.skill, helper: an.skill }),
-    points,
+    points: withSpan(points, natalSpan()),
     why,
     remedies,
     boosts: ['重要的事挑支持日、引導日做；每天的印記落在哪個位置，看「今日」。'],
@@ -478,7 +481,7 @@ export function mayaCodeMaster(maya, { name = '你' } = {}) {
   return {
     badge: theme ? { text: `主題：${theme.word}`, cls: 'good' } : { text: kw('D') === kw('E') ? '表裡一致' : '外表和內心不同', cls: 'alt' },
     verdict,
-    points,
+    points: withSpan(points, natalSpan()),
     why,
     remedies,
     boosts: [],

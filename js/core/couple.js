@@ -15,6 +15,7 @@ import { BRIDGE } from './family.js';
 import { liuheAnimal } from './master-texts.js';
 import { SIGN_ASPECTS } from './zodiac.js';
 import { relationLabel } from './records.js';
+import { natalSpan, withSpan } from './span.js';
 
 export const STATUSES = [
   { value: 'dating', label: '還在認識' },
@@ -354,7 +355,7 @@ export function coupleReading({ astro, bazi = null, status = 'couple', names, wa
     pattern,
     verdict,
     closing,
-    points: points.slice(0, 6),
+    points: withSpan(points.slice(0, 6), natalSpan()),
     why: why.slice(0, 6),
     remedies: remedies.slice(0, 4),
     boosts: boosts.slice(0, 3),

@@ -73,12 +73,15 @@ function inputsOf(who, today) {
   }
   return INPUTS.get(key);
 }
-/** 和今日頁一樣組資料（js/views/today.js）；withAge=false 是改以前的呼叫（老師卡不知道出生日和今天） */
+/**
+ * 和今日頁一樣組資料（js/views/today.js）；withAge=false 是不照年紀講的對照組，只少了出生日。
+ * 今天的日期兩邊都給：老師卡的每一點記著從哪天到哪天（js/core/span.js），沒給日期就沒有起訖，比出來的差別會是日期、不是講法
+ */
 function dayOf(who, today, { withAge = true } = {}) {
   const p = PEOPLE[who];
   const { birth, daily, hours, lucky, year, windfall, items, dayGz } = inputsOf(who, today);
   const name = p.self ? '你' : who;
-  const master = dailyMaster(daily, { name, lucky, hours, dayGz, ...(withAge ? { birth, today } : {}) });
+  const master = dailyMaster(daily, { name, lucky, hours, dayGz, today, ...(withAge ? { birth } : {}) });
   const story = todayStory({ daily, sign: SIGNS[p.sign].name, master, hours, windfall, lucky, year, items, today, name });
   return { daily, hours, master, story };
 }
@@ -310,7 +313,7 @@ test('十神：孩子、長輩換結論和怎麼做，好壞和是哪一種字�
   assert.equal(so('劫財', OLD).so, '不借錢、不作保；要匯錢的電話、訊息，先問過家人。');
   assert.equal(so('七殺', OLD).so, '做得到的先答應，做不到的講清楚；出門走走半小時，把壓力排掉。');
   // 長輩的偏印、食神、傷官照上班年紀講（本來就適用）
-  for (const shishen of ['偏印', '食神', '傷官']) assert.deepEqual(so(shishen, OLD), so(shishen, {}), shishen);
+  for (const shishen of ['偏印', '食神', '傷官']) assert.deepEqual(so(shishen, OLD), so(shishen, { today: OLD.today }), shishen);
   // 每一欄都要真的換到：孩子十種的怎麼做都換，長輩除了偏印、食神、傷官都換；結論、代表什麼只換列出來的（少換一條這裡會紅）
   const CHANGED = {
     young: { so: SS, claim: ['正印', '正官', '正財', '偏財', '比肩', '劫財'], role: ['正官', '正財', '偏財', '劫財'] },

@@ -5,7 +5,8 @@ paths:
   - js/core/master-texts.js
   - js/core/synthesis.js
   - js/core/synthesis-texts.js
-  - js/core/maya-master.js
+  - js/core/*-master.js
+  - js/core/span.js
   - js/core/couple.js
   - js/core/jobs.js
   - js/core/work-fit.js
@@ -43,3 +44,4 @@ paths:
 8. 逐字稿是使用者家人朋友的真實命盤：不進 repo、不引用原話、不寫任何人名、生日、工作、病史；例子用虛構人物。
    不能學的（醫療飲食主張、投資擇時、生男生女、絕對斷言、貶低職業或人、替別人婚姻貼標籤、暗示花錢化解）
    由 `copy-rules.mjs` 的 `VOICE_BANNED` 擋。
+9. 每一點（`points`）標講的是哪段時間，用 `js/core/span.js`；`lintMaster` 會核對年份和期間對不對得上。

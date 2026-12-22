@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { voiceProblems, VOICE_RULES, VOICE_BANNED, jargonIn, restated, RESTATE_MIN, restatedYear } from '../scripts/copy-rules.mjs';
 import { analyze } from '../scripts/copy-audit.mjs';
+import { natalSpan } from '../js/core/span.js';
 
 const ids = (t) => voiceProblems(t).map((v) => v.id);
 
@@ -213,8 +214,8 @@ test('文案稽核 F 類和 lintMaster 都看「搭配看」的說明', async ()
   const m = {
     verdict: '你是正財命，錢靠本業穩穩累積。',
     points: [
-      { claim: '守財要靠方法', tone: 'info', because: '八字財星不透干，錢不會自己留下來，要有固定的存法。', so: '薪水一進來先轉存兩成。' },
-      { claim: '本業最穩', tone: 'good', because: '正財坐月令旁，薪水型收入最可靠，兼差容易分心。', so: '先把專業做深。' },
+      { ...natalSpan(), claim: '守財要靠方法', tone: 'info', because: '八字財星不透干，錢不會自己留下來，要有固定的存法。', so: '薪水一進來先轉存兩成。' },
+      { ...natalSpan(), claim: '本業最穩', tone: 'good', because: '正財坐月令旁，薪水型收入最可靠，兼差容易分心。', so: '先把專業做深。' },
     ],
     combos: [{ label: '人生時間軸', why: '大限、流年哪幾年要注意', go: [] }],
   };

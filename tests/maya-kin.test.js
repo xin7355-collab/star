@@ -85,6 +85,9 @@ test('流年印記：從今年生日那天起算（還沒過生日看去年）�
   assert.deepEqual(yearKin(leap, { y: 2027, m: 2, d: 28 }).from, { y: 2027, m: 2, d: 28 });
   assert.deepEqual(yearKin(leap, { y: 2027, m: 2, d: 27 }).from, { y: 2026, m: 2, d: 28 });
   assert.deepEqual(yearKin(leap, { y: 2028, m: 2, d: 29 }).from, { y: 2028, m: 2, d: 29 });
+  // 這一輪走到下次生日的前一天：2/29 生的人，下次生日在閏年是 2/29、平年是 2/28
+  assert.deepEqual(yearKin(b, { y: 2026, m: 11, d: 25 }).to, { y: 2027, m: 8, d: 14 });
+  assert.deepEqual([2027, 2028].map((y) => yearKin(leap, { y, m: 3, d: 1 }).to), [{ y: 2028, m: 2, d: 28 }, { y: 2029, m: 2, d: 27 }]);
   assert.equal(yearKin({ y: 1990, m: 2, d: 30 }, { y: 2026, m: 1, d: 1 }), null);
 });
 

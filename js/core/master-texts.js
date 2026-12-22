@@ -21,6 +21,7 @@ import { WEIGHTS } from './fortune-weights.js';
 import { RELATION } from './warning-texts.js';
 import { yearAge, yearsAge, spanAge, ageAt, lifeAt, OLD_WORK } from './age.js';
 import { pickTop } from './master-pick.js';
+import { natalSpan, decadeSpan, yearSpan, monthSpan, daySpan, withSpan, calendarYear, YEAR_RULE } from './span.js';
 
 /** 地支六合：民俗化解「沖」常用和自己六合的生肖 */
 export const LIUHE = { 子: '丑', 丑: '子', 寅: '亥', 亥: '寅', 卯: '戌', 戌: '卯', 辰: '酉', 酉: '辰', 巳: '申', 申: '巳', 午: '未', 未: '午' };
@@ -284,7 +285,7 @@ export function dailyMaster(daily, { name = '你', lucky = null, hours = null, d
     dirUse: L.dirUse,
     badge: daily.level,
     verdict: dayVerdict(daily, { name, bad: points.some((p) => p.tone === 'bad') }),
-    points: points.slice(0, 6),
+    points: withSpan(points.slice(0, 6), daySpan('今天', today)),
     why: [],
     remedies: remedies.slice(0, 3),
     boosts,
@@ -422,6 +423,13 @@ function planetWhy(f, area, tone, role = PLANET_ROLE) {
 /** 管這個面向的前三顆星：「金星、月亮、火星」 */
 const planetsOf = (area) => AREA_PLANETS[area].slice(0, 3).map((k) => PLANET_NAME[k]).join('、');
 
+/** 時運這張卡講的是哪一段：今天、明天、本週是日（一天一天看出來的），本月、今年照國曆的頭尾 */
+function fortuneSpan({ period, dates }, label) {
+  const [from, to] = dates && dates.length ? [dates[0], dates[dates.length - 1]] : [];
+  if (period === 'year') return yearSpan(from ? [from.y] : [], { label, rule: YEAR_RULE.sky, ...calendarYear(from && from.y) });
+  return period === 'month' ? monthSpan(label, from, to) : daySpan(label, from, to);
+}
+
 /**
  * @param f computeFortune 的結果；label 例如「本週」「今年」；name 稱呼（看別的星座時是星座名）；
  *   life：被看的人今年的年紀（age.js 的 lifeAt），孩子、長輩換講法；看別的星座是同星座都一樣的運勢，照大人版（不給）
@@ -462,6 +470,7 @@ export function periodMaster(f, { label = '這段時間', name = '你', life = '
     // 看別的星座時 name 是星座名（「獅子座」），看家人時是名字：不能一律寫「你的本命星座」
     const natal = /座$/.test(name) ? name : `${who(name)}的本命星座`;
     points.push({
+      ...monthSpan(`${f.best.m} 月、${f.worst.m} 月`),
       tone: 'info', claim: `${f.best.m} 月最順，${f.worst.m} 月宜守`,
       because: `今年的行星過運（運行中的行星和${natal}形成的角度）以 ${f.best.m} 月最和諧、${f.worst.m} 月最緊繃。`,
       so: W.bigMonth(f.best.m, f.worst.m),
@@ -473,7 +482,7 @@ export function periodMaster(f, { label = '這段時間', name = '你', life = '
   return {
     badge: s.overall >= 60 ? '順' : s.overall >= 45 ? '平' : '宜守',
     verdict: `${lead(name)}${label}${v}`,
-    points: points.slice(0, 6),
+    points: withSpan(points.slice(0, 6), fortuneSpan(f, label)),
     why: [],
     remedies: remedies.slice(0, 3),
     boosts: [],
@@ -620,6 +629,7 @@ export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [],
     const one = hardMonths.length === 1;
     // 流月是接下來 12 個月（人生時間軸的「接下來 12 個月」），會跨到明年，所以不寫「今年」
     points.push({
+      ...monthSpan(hardMonths.join('、')),
       tone: 'bad', claim: `接下來 12 個月有 ${hardMonths.length} 個月要小心`,
       because: `${hardMonths.join('、')}：${one ? '這個' : `這 ${hardMonths.length} 個`}流月（以節氣換月的每個月干支）對${W}的八字壓力最重。`,
       so: D.hardMonths(one ? '這段' : '這幾段'),
@@ -629,6 +639,7 @@ export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [],
   if (goodMonths.length) {
     const one = goodMonths.length === 1;
     points.push({
+      ...monthSpan(goodMonths.join('、')),
       tone: 'good', claim: `最順：國曆 ${goodMonths.join('、')}`,
       because: `${goodMonths.join('、')}：${one ? '這個' : `這 ${goodMonths.length} 個`}流月（以節氣換月的每個月干支）對${W}的八字助力最多。`,
       so: D.goodMonths,
@@ -637,6 +648,7 @@ export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [],
   if (goodYears.length) {
     const ys = [...goodYears].sort((a, b) => a - b);
     points.push({
+      ...yearSpan(ys, { birthYear, rule: YEAR_RULE.bazi }),
       tone: 'good', claim: `運勢最旺：${yearsAge(ys, birthYear)}${Number.isInteger(birthYear) ? '' : ' 年'}`,
       because: `未來十年的流年裡，${ys.length === 1 ? '這一年' : '這幾年'}干支助力最多、壓力最少。`,
       so: D.goodYears(ys.length === 1 ? '這一年' : '這幾年'),
@@ -648,6 +660,7 @@ export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [],
     const chong = ZHI[(zi + 6) % 12];
     const nextOf = (z) => { let y = year + 1; while (yearGz(y)[1] !== z) y += 1; return y; };
     points.push({
+      ...yearSpan([nextOf(chong), nextOf(zodiacZhi)], { birthYear, rule: YEAR_RULE.bazi }),
       tone: 'info', claim: `每 12 年一輪：逢${SHENGXIAO[(zi + 6) % 12]}年、${animal}年要多準備`,
       because: `${W}屬${animal}（${zodiacZhi}）：逢${SHENGXIAO[(zi + 6) % 12]}年${pairOf(zodiacZhi, chong)}相沖，叫沖太歲；逢${animal}年是本命年，叫值太歲。下一次沖太歲是 ${yearIn(nextOf(chong), birthYear)}，下一次本命年是 ${yearIn(nextOf(zodiacZhi), birthYear)}。`,
       so: D.cycle,
@@ -670,7 +683,7 @@ export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [],
     badge: level,
     verdict,
     closing,
-    points: points.slice(0, 7),
+    points: withSpan(points.slice(0, 7), yearSpan([year], { birthYear, rule: YEAR_RULE.bazi })),
     why: [],
     remedies: remedies.slice(0, 4),
     boosts: [],
@@ -1058,12 +1071,6 @@ const GAP_STEPS = {
   old: ['大運走到喜用的十年多走動、做想做的事；走到忌神的十年放慢腳步、顧好身體。', '興趣專心一兩樣，比到處補洞有效。'],
 };
 
-// 時間尺度（V2 第 2 批 L2）：每一點講的是一生（本命）、這十年還是今年。先只加資料、畫面不顯示，
-// 之後契約和交叉比對照這個欄位只比同一個尺度（代號同 contract.js 的 SCALES；不 import 它，免得老師卡多載出處表）
-const natalSpan = () => ({ scale: 'natal', period: { type: 'natal', label: '本命' } });
-/** 這步大運：有交運日就記起訖（起＝這步的交運日，訖＝下一步交運日的前一天），和大運卡同一組日子 */
-const decadeSpan = (gz, start, end) => ({ scale: 'decade', period: { type: 'decade', label: `${gz}大運`, ...(start && end ? { start, end } : {}) } });
-
 // 八字老師卡「依據與限制」的限制句（V2 第 2 批）：只寫事實、不用猜測語，和斷語過同一套文案檢查
 // （限制欄位放寬檢查是 L3，等於縮小品質底線的範圍，要先問使用者，還沒做）
 const BAZI_LIMITS = {
@@ -1179,7 +1186,8 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
     const nw = change ? gzWord(nextYun.tone) : null;
     const ny = change ? yearIn(nextYun.startYear, birthYear) : '';
     yunPoint = {
-      ...decadeSpan(dayun.ganzhi, dayun.start, dayun.end),
+      // 起＝這步的交運日，訖＝下一步交運日的前一天，和大運卡同一組日子；沒給交運日就只寫名稱
+      ...decadeSpan(`${dayun.ganzhi}大運`, dayun.start, dayun.end),
       tone: w === 'good' ? 'good' : w === 'bad' ? 'bad' : 'info',
       claim: `現在這十年是${YUN_WORD[w]}${change ? `，${ny}轉為${YUN_WORD[nw]}` : ''}`,
       because: `大運（每 10 年換一次的運勢）現在走${dayun.ganzhi}運，${dayun.tone.text || YUN_PLAIN[w]}${change ? `${ny}交${nextYun.ganzhi}運，${(nextYun.tone && nextYun.tone.text) || YUN_PLAIN[nw]}` : ''}`,
@@ -1463,6 +1471,7 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
     const now = S.decades.find((d) => d.current);
     if (now) {
       points.push({
+        ...decadeSpan(`虛歲 ${now.from}–${now.to} 歲`),
         tone: now.tone === 'good' ? 'good' : now.tone === 'bad' ? 'bad' : 'info',
         claim: `現在這十年（虛歲 ${now.from}–${now.to} 歲）${{ good: '是順的十年', bad: '是辛苦的十年', mid: '是平穩的十年' }[now.tone] || '是平穩的十年'}`,
         because: `大限（紫微每 10 年走一宮）現在走到${pal(now.palace)}，這一宮的三方四正${TONE_PLAIN[now.tone] || '吉星、煞星差不多'}。`,
@@ -1496,6 +1505,7 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
   if (yearJi && yearJi.palace && !(young && bare(yearJi.palace) === '夫妻')) {
     const same = natalJi && bare(natalJi.palace) === bare(yearJi.palace);
     points.push({
+      ...yearSpan([year], { birthYear }),
       tone: 'bad', claim: `${yearLabel}${D(yearJi.palace)}要多花心力`,
       because: `${yearLabel}的流年化忌（卡關的記號）是${yearJi.star}，落在${W}的${pal(yearJi.palace)}${same ? '，和出生的化忌同一宮，今年更明顯' : ''}。`,
       // 和出生的化忌同一宮時，那一宮的做法已經看得到（斷語或福氣和功課那一點），這裡不再講一次。
@@ -1507,7 +1517,7 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
     badge,
     verdict,
     closing,
-    points: points.slice(0, 6),
+    points: withSpan(points.slice(0, 6), natalSpan()),
     why,
     remedies: [],
     boosts: [],
@@ -1574,10 +1584,10 @@ const CAREER_WHY = { young: '將來可以做的工作、現在先練什麼', old
 
 /**
  * @param {{name?:string, lp:object, grid:object, py:number, meanings:object, missingText:object, manyText:object, pyText:object, detail:object, life?:string}} o
- *   lp：lifePath；grid：grid；py：流年數；其他是 numerology.js、reading.js、reading-texts.js 的文字表（由畫面傳進來，這裡不載入）；
+ *   lp：lifePath；grid：grid；py：流年數（year 那一年的；year、birthYear 只用來標那一點講的是哪一年）；其他是 numerology.js、reading.js、reading-texts.js 的文字表（由畫面傳進來，這裡不載入）；
  *   life：今年的年紀段（age.js 的 lifeAt：young、work、old），流年做法和工作的說法跟著換；pyText 要傳同一個年紀的說法
  */
-export function numerologyMaster({ name = '你', lp, grid, py, meanings, missingText, manyText, pyText, detail, life = 'work' }) {
+export function numerologyMaster({ name = '你', lp, grid, py, year = null, birthYear = null, meanings, missingText, manyText, pyText, detail, life = 'work' }) {
   const W = who(name);
   const n = lp.number;
   const points = [];
@@ -1629,7 +1639,7 @@ export function numerologyMaster({ name = '你', lp, grid, py, meanings, missing
     points.push({ tone: 'info', claim: '特質分散，彈性大', because: '生日的數字在九宮格裡沒有三個連成一條線，不偏向哪一種能力。', so: '多嘗試，再挑一個方向深耕。' });
   }
   // 5. 今年的流年數
-  if (pyText[py]) points.push({ tone: 'info', claim: `今年是「${beforeColon(pyText[py])}」`, because: `流年數（生日的月、日加上今年的年份，一路加到個位數）今年是 ${py}。`, so: (PY_DO_LIFE[life] && PY_DO_LIFE[life][py]) || PY_DO[py] });
+  if (pyText[py]) points.push({ ...yearSpan([year], { birthYear, rule: YEAR_RULE.numerology, ...calendarYear(year) }), tone: 'info', claim: `今年是「${beforeColon(pyText[py])}」`, because: `流年數（生日的月、日加上今年的年份，一路加到個位數）今年是 ${py}。`, so: (PY_DO_LIFE[life] && PY_DO_LIFE[life][py]) || PY_DO[py] });
   // 細節：事業和感情的傾向、其他空缺和太多的數字
   // 孩子：工作是將來的事、感情是長大以後的事（和綜合解讀的標法一樣）；
   // 長輩：工作那段標「擅長的領域」（第二十五輪：以前七十六歲的人寫「事業：…」；和血型工具、綜合解讀同一套，age.js 的 OLD_WORK）
@@ -1653,7 +1663,7 @@ export function numerologyMaster({ name = '你', lp, grid, py, meanings, missing
     closing,
     badge: `主命數 ${n}`,
     verdict,
-    points: points.slice(0, 6),
+    points: withSpan(points.slice(0, 6), natalSpan()),
     why,
     remedies: remedies.slice(0, 3),
     boosts,

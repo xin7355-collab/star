@@ -13,6 +13,7 @@ import { chooseDays } from '../js/core/timing.js';
 import { scorePair, relationStory } from '../js/core/synastry.js';
 import { buildNatal } from '../js/core/natal.js';
 import { lintMaster } from './helpers/copy-lint.js';
+import { natalSpan } from '../js/core/span.js';
 
 const TODAY = { y: 2026, m: 11, d: 24 };
 const at = (date, time) => ({ date, time, lat: 25.04, lon: 121.5, tz: 'Asia/Taipei' });
@@ -101,7 +102,7 @@ test('配對的老師叮嚀：八字一方剋另一方叫強的那方說話放�
   assert.equal(lv(45, bands(40, 50, 45, 42)).closing, '你們要比別人多用一點心：講話放軟，先聽完再回，不急著爭對錯。');
   const all = new Set([close('木', '火'), close('金', '金'), lv(88, bands(80, 82, 75, 78)).closing, lv(62, bands(52, 78, 61, 48)).closing, lv(45, bands(40, 50, 45, 42)).closing]);
   assert.equal(all.size, 5, '不同的兩個人給不同的叮嚀');
-  for (const t of all) assert.deepEqual(lintMaster({ verdict: '測試。', closing: t, points: [{ tone: 'info', claim: '測試', because: '這是測試用的原因說明。', so: '測試' }, { tone: 'info', claim: '測試二', because: '這是第二個測試原因。', so: '測試' }] }), [], t);
+  for (const t of all) assert.deepEqual(lintMaster({ verdict: '測試。', closing: t, points: [{ ...natalSpan(), tone: 'info', claim: '測試', because: '這是測試用的原因說明。', so: '測試' }, { ...natalSpan(), tone: 'info', claim: '測試二', because: '這是第二個測試原因。', so: '測試' }] }), [], t);
 });
 
 test('只有太陽星座（快速配對）：照星座相位給化解，四分相給「情緒不同步」', () => {

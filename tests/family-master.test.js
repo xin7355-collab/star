@@ -82,7 +82,7 @@ test('家人關係老師卡：犯太歲的那一年講得出是誰、幾歲；�
   assert.match(y2026.claim, /你（36 歲）/);
   assert.match(y2026.claim, /弟弟（30 歲）/);
   assert.equal(y2026.tone, 'bad');
-  assert.deepEqual([y2026.period.start, y2026.period.end], [2026, 2026]);
+  assert.deepEqual([y2026.period.label, y2026.period.years], ['2026 年', [2026]]);
   const calm = familyMaster({ ...(() => { const o = { ...rat, pair: pairOf(ME, rat, '你', '弟弟') }; return { me: ME, others: [o], overview: familyOverview([ME, rat].map((m) => ({ ...m, name: m.call })), 2026) }; })(), when: { year: 2026, word: '今年' }, watch: [] });
   assert.equal(calm.points.find((p) => p.scale === 'year').claim, '今年家裡平順');
   assert.ok(!calm.basis.schools.includes('folk-taisui'));

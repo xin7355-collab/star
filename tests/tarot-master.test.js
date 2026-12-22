@@ -38,7 +38,7 @@ test('塔羅 78 張 × 正逆位都有自己的一句白話和做法：不重複
   assert.deepEqual(cardSay({ id: 'major-0', orientation: '逆位' }), { say: '衝太快，沒看路就跳', act: '先問清楚、想好退路，再動' });
 });
 
-test('塔羅老師卡：七種牌陣 × 四個主題，每一副都過口吻與用語檢查；流派、出處代號查得到；每一點都標「這件事」；叮嚀不是每次同一句', () => {
+test('塔羅老師卡：七種牌陣 × 四個主題，每一副都過口吻與用語檢查；流派、出處代號查得到；每一點都標講的是哪段時間（單張標今天，其他標「這件事」）；叮嚀不是每次同一句', () => {
   const bad = new Set();
   const closings = new Map();
   const verdicts = new Set();
@@ -49,7 +49,8 @@ test('塔羅老師卡：七種牌陣 × 四個主題，每一副都過口吻與�
         const { m } = master(sp.id, t.id, 1000 + n, i % 2 ? NAMES : {});
         n += 1;
         for (const p of lintMaster(m)) bad.add(`${sp.id} ${t.id}：${p}`);
-        for (const p of m.points) assert.deepEqual([p.scale, p.period.type, p.period.label], ['event', 'event', '這件事'], p.claim);
+        const [scale, label] = sp.id === 'single' ? ['day', '今天'] : ['event', '這件事'];
+        for (const p of m.points) assert.deepEqual([p.scale, p.period.type, p.period.label], [scale, scale, label], p.claim);
         closings.set(m.closing, (closings.get(m.closing) || 0) + 1);
         verdicts.add(m.verdict);
         for (const k of m.basis.schools) assert.ok(Object.hasOwn(SCHOOLS, k), k);

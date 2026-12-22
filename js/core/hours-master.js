@@ -6,9 +6,9 @@
 
 import { slotNames } from './hours.js';
 import { LUCKY_COLORS } from './daily.js';
+import { natalSpan as natal } from './span.js';
 
 const color = (el) => LUCKY_COLORS[el].name;
-const natal = () => ({ scale: 'natal', period: { type: 'natal', label: '一輩子' } });
 const has = (list, key) => list.find((f) => f.key === key);
 
 /** 最需要的五行（喜用的第一個）在這幾個時辰裡是哪一個、占幾個 */

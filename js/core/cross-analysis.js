@@ -341,9 +341,8 @@ function mayaSystem({ type, date, birth, mayaCount }) {
     text = DAY_RELATION_TEXT[rel].replace(/^今天/, '這一天');
   } else {
     const yk = yearKin(birth, date, mayaCount);
-    const next = yearKin(birth, { y: yk.from.y + 1, m: 12, d: 31 }, mayaCount).from;
     rel = dayRelation(yk.kin, me.kin);
-    base.period = { type, start: yk.from, end: addDays(next, -1), edge: '生日換年', label: `流年印記 KIN ${yk.kin}（${range(yk.from, addDays(next, -1))}，生日換年）` };
+    base.period = { type, start: yk.from, end: yk.to, edge: '生日換年', label: `流年印記 KIN ${yk.kin}（${range(yk.from, yk.to)}，生日換年）` };
     text = `流年印記 KIN ${yk.kin}「${yk.title}」${YEAR_KIN_REL[rel]}：這一年的關鍵字是${SEAL_TEXT[yk.seal.n].keys.join('、')}。`;
   }
   return finish(base, [{ topic: 'overall', dir: MAYA_DIR[rel] || 'info', rule: '五大神諭的位置', ruleId: 'maya.oracle', source: base.method, text }], ['overall']);

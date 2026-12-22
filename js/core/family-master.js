@@ -6,6 +6,7 @@
 // 純函式，可在 Node 測試（tests/family-master.test.js）。
 
 import { ageAt, lifeAt } from './age.js';
+import { natalSpan, yearSpan, YEAR_RULE } from './span.js';
 
 /** 對方是哪一型的幫手（日主五行）→ 什麼事找這個人 */
 const askText = (wx, B) => ({
@@ -106,7 +107,7 @@ function softPoint(me, others, year) {
 
 /** 哪一年誰要多留意（犯太歲、流年沖） */
 function watchPoint(members, watch, when, friends) {
-  const base = { scale: 'year', period: { type: 'year', label: `${when.year} 年`, start: when.year, end: when.year } };
+  const base = yearSpan([when.year], { rule: YEAR_RULE.bazi });
   if (!watch.length) {
     return { ...base, tone: 'good', claim: `${when.word}${friends ? '大家都' : '家裡'}平順`, so: '一直想一起做的大事，就排在那一年。', because: `${when.word}沒有人犯太歲，流年也沒有沖到誰的命盤。` };
   }
@@ -171,7 +172,7 @@ export function familyMaster({ me, others, overview, when, watch }) {
   const net = (o) => o.pair.score.plus - o.pair.score.minus;
   const best = others.filter((o) => o.pair.facts.helpsA).sort((x, y) => net(y) - net(x))[0] || null;
   const rub = others.filter((o) => o !== best && o.pair.facts.friction).sort((x, y) => net(x) - net(y))[0] || null;
-  const natal = { scale: 'natal', period: { type: 'natal', label: '一輩子' } };
+  const natal = natalSpan();
   const lead = [];
   if (best) lead.push(helperPoint(me, best));
   if (rub) lead.push(rubPoint(me, rub, when.year));

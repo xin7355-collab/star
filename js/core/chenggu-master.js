@@ -6,6 +6,7 @@
 
 import { patternOf } from './chenggu.js';
 import { ageAt, lifeAt } from './age.js';
+import { natalSpan } from './span.js';
 
 /** 每種骨重的總評：[一般, 六十歲以上（「以後會怎樣」要改成已經走過來的講法；不用改的不寫）] */
 const SONG = {
@@ -185,13 +186,13 @@ export function chengguMaster({ total, weight, poem, birthYear = null, year }) {
   const because = (i) => `${i === 0 ? `骨重 ${weight}的歌訣：「${poem.replace(/。$/, '')}」。` : '四句合起來看，'}${STAGE_NAME[i][0]}這一段歸在「${WORD[pat.stages[i]]}」${i === at ? until : ''}。`;
   const point = (i, [claim, so]) => ({
     tone: pat.stages[i] === '順' ? 'good' : 'info', top: true, claim, so, because: because(i),
-    scale: 'natal', period: { type: 'natal', label: STAGE_NAME[i][1] },
+    ...natalSpan(STAGE_NAME[i][1]),
   });
   const points = kid
     ? [
       // 孩子不引用整首詩：骨頭輕的那幾首寫「短命」「行乞」，是寫給古時候的大人看的；想看原文在推算過程
       { ...point(0, STAGE[0][pat.stages[0]].kid), because: `骨重 ${weight}的歌訣四句合起來看，早年這一段歸在「${WORD[pat.stages[0]]}」${until}。` },
-      { ...point(1, KID_LATER[pat.key]), because: `四句合起來看，中年歸在「${WORD[pat.stages[1]]}」、晚年歸在「${WORD[pat.stages[2]]}」。`, period: { type: 'natal', label: '長大以後' } },
+      { ...point(1, KID_LATER[pat.key]), because: `四句合起來看，中年歸在「${WORD[pat.stages[1]]}」、晚年歸在「${WORD[pat.stages[2]]}」。`, ...natalSpan('長大以後') },
     ]
     : [0, 1, 2].map((i) => point(i, STAGE[i][pat.stages[i]][old ? 'old' : i < at ? 'past' : i === at ? 'now' : 'next']));
   // 骨頭輕的人看到的詩都很重（「短命」「行乞」）：先講清楚那是什麼年代寫的，不拿古詩嚇人
@@ -199,7 +200,7 @@ export function chengguMaster({ total, weight, poem, birthYear = null, year }) {
     points.push({
       tone: 'info', top: false, claim: '骨頭輕，不等於日子難過', so: kid ? '這首詩看過就好，功課照做、玩也照玩。' : old ? '這首詩看過就好，這麼多年都走過來了。' : '別拿這首詩嚇自己，照計畫過日子。',
       because: '寫歌訣的年代靠體力和祖產過活，家裡沒有底的人才會寫得那麼苦；現在靠手藝、讀書都站得起來。',
-      scale: 'natal', period: { type: 'natal', label: '一輩子' },
+      ...natalSpan(),
     });
   }
   return {

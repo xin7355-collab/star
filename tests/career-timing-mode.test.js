@@ -163,6 +163,8 @@ test('重現：59 歲的阿明（1967 年生）準備好再換——年中寫「
   const base = { ...FORMS.prep, ranked: RANKED, ys: YS, years, name: '阿明', age: 59, birthYear: 1967, life: 'work' };
   const mid = careerMaster(careerPlan({ ...base, today: MID }), TALENT);
   assert.deepEqual(timingOf(mid), {
+    scale: 'year',
+    period: { type: 'year', label: '2026 年（59 歲）', years: [2026], yearRule: '立春換年' },
     tone: 'info',
     inVerdict: false,
     claim: '2026（59 歲）照計畫轉換',
@@ -204,6 +206,8 @@ test('長輩：12 月看不說「今年適合開始新的事」；只有今年�
   assert.equal(timingOf(mid).claim, '2026（78 歲）適合開始新的事');
   const late = careerMaster(careerPlan({ ...base, years: only, today: LATE }), TALENT);
   assert.deepEqual(late.points.find((p) => p.claim.includes('步調')), {
+    scale: 'year',
+    period: { type: 'year', label: '2027–2035（79–87 歲）', years: [2027, 2028, 2029, 2030, 2031, 2032, 2033, 2034, 2035], yearRule: '立春換年' },
     tone: 'info',
     claim: '接下來這幾年照自己的步調過',
     because: '2027（79 歲）起的 9 年沒有流年順又逢變動的年份：日子以安穩為主，想做的事不用趕。',

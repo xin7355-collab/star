@@ -111,6 +111,8 @@ test('59 歲（明年滿 60）：路線不寫年份，「明年再轉」不排�
   const m = careerMaster(plan, []);
   assert.equal(m.verdict, '二伯宜準備好再換到「AI 工程師」。');
   assert.deepEqual(m.points.at(-1), {
+    scale: 'year',
+    period: { type: 'year', label: '2028 年（61 歲）', years: [2028], yearRule: '立春換年' },
     tone: 'good',
     claim: '2028（61 歲）適合開始新的事',
     because: '2028（61 歲）流年「小順」，逢正財年（主安穩、守成）、交大運（換下一個十年運）：宜學新東西、出門走走，想做的事可以開始。',
@@ -173,6 +175,8 @@ const timing = (m) => m.points.find((p) => /^\d{4}(?: 年)?（\d+ 歲）/.test(p
 test('姑丈（1967/1/3，59 歲）：60 歲前排不到好年份，照長輩講「2028（61 歲）適合開始新的事」——留下往上走不寫衝的年份，準備好再換不寫正式離職排哪年', () => {
   const p = person(mk(1967, 1, 3, 12), '男', '姑丈');
   const NEW = {
+    scale: 'year',
+    period: { type: 'year', label: '2028 年（61 歲）', years: [2028], yearRule: '立春換年' },
     tone: 'good',
     claim: '2028（61 歲）適合開始新的事',
     because: '2028（61 歲）流年「小順」，逢傷官年（主改變、表現）：宜學新東西、出門走走，想做的事可以開始。',
@@ -218,6 +222,8 @@ test('三叔（1966/12/25，今天 59 歲、今年滿 60）：整頁照長輩講
   const m = p.master({});
   assert.equal(m.verdict, '三叔天賦屬穩定制度型，想找點事做就管家裡的帳、整理文件，或排固定班表的志工。');
   assert.deepEqual(timing(m), {
+    scale: 'year',
+    period: { type: 'year', label: '2031 年（65 歲）', years: [2031], yearRule: '立春換年' },
     tone: 'good',
     claim: '2031（65 歲）適合開始新的事',
     because: '2031（65 歲）流年「順」，逢傷官年（主改變、表現）：宜學新東西、出門走走，想做的事可以開始。',

@@ -7,6 +7,7 @@
 import { ageAt, lifeAt } from './age.js';
 import { LUCKY_COLORS } from './daily.js';
 import { SANCAI_RELATION } from './name-texts.js';
+import { natalSpan as natal } from './span.js';
 
 /** 代表自己那一格（人格）的數 → [這個名字是哪一種（接在「這個名字」後面）, 老師叮嚀] */
 const SELF = {
@@ -150,7 +151,6 @@ export function nameMaster(r, { birthYear = null, year }) {
   const age = ageAt(year, birthYear);
   const { 人格: self, 地格: early, 總格: later } = r.grids;
   const num = (label, g) => `${label} ${g.value}（${g.title}，${g.gradeText}）`;
-  const natal = (label = '一輩子') => ({ scale: 'natal', period: { type: 'natal', label } });
   const [, tone, claim, so] = KEEP.find(([min]) => r.score >= min);
   const first = age === null || age < HALF;
   const now = first ? early : later;

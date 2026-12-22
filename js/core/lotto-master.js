@@ -5,7 +5,7 @@
 // 不能寫成「挑這天去買比較會中」：哪一天、哪一組號碼，中獎機率都一樣（號碼卡和依據與限制都寫明）。
 // 看得到的字不寫十神、身強身弱（放「為什麼」）。純函式，可在 Node 測試（tests/lotto-master.test.js）。
 
-import { isoDate } from './date.js';
+import { natalSpan, daySpan } from './span.js';
 
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 
@@ -134,10 +134,9 @@ export function lottoMaster({ list, natal, life = 'work', natalText = '' }) {
   // 同樣高（低）取最早的一天，和 windfallOutlook 一致
   const best = list.reduce((a, b) => (b.score > a.score ? b : a));
   const worst = list.reduce((a, b) => (b.score < a.score ? b : a));
-  const period = (d) => ({ type: 'day', label: dayName(d, list), start: isoDate(d.date) });
   const point = (d, sign, title, tone, which) => {
     const s = say(sign, d);
-    return { tone, top: true, claim: `${dayName(d, list)}${title}：${s.text}`, so: s.act, because: because(d, which), scale: 'day', period: period(d) };
+    return { tone, top: true, claim: `${dayName(d, list)}${title}：${s.text}`, so: s.act, because: because(d, which), ...daySpan(dayName(d, list), d.date) };
   };
   const kind = LEVEL_KIND[best.level];
   const weak = natal.strength === '身弱';
@@ -148,7 +147,7 @@ export function lottoMaster({ list, natal, life = 'work', natalText = '' }) {
     points.push(point(worst, -1, worst.level === '保守為宜' ? '要守' : '省著點', worst.level === '保守為宜' ? 'bad' : 'info', '最低'));
   }
   const [claim, act] = (old ? NATAL_OLD : NATAL)[group][weak ? 1 : 0];
-  points.push({ tone: group === 'P' && !weak ? 'good' : 'info', top: true, claim, so: act, because: natalText || natal.lines.join(''), scale: 'natal', period: { type: 'natal', label: '一輩子' } });
+  points.push({ tone: group === 'P' && !weak ? 'good' : 'info', top: true, claim, so: act, because: natalText || natal.lines.join(''), ...natalSpan() });
   // 備案：最旺那天沒空，還有哪一天（小有偏財以上才講）
   const second = list.filter((d) => d !== best && (d.level === '偏財旺' || d.level === '小有偏財')).sort((a, b) => b.score - a.score || list.indexOf(a) - list.indexOf(b))[0];
   if (second) {

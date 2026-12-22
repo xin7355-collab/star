@@ -13,6 +13,7 @@ import { NATURES, OLD_NATURE, familyOf, sourceList } from './jobs.js';
 import { RIASEC, interestFit } from './quiz.js';
 import { INDUSTRY } from './career.js';
 import { QUIZ_AGE, OLD_AGE } from './age.js';
+import { natalSpan, withSpan } from './span.js';
 
 /**
  * 每一型工作性質每天在做的事、需要的環境；cope：剛好是你比較吃力的那一型、又非做不可時怎麼辦。
@@ -318,7 +319,7 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
     badge: split ? '說法分散' : tops[0].label,
     split,
     verdict,
-    points,
+    points: withSpan(points, natalSpan()),
     why: (career.points || []).map((p) => ({ tone: 'info', text: `${p.system}：${p.text}` })),
     remedies,
     style,

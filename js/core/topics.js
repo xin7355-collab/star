@@ -21,6 +21,7 @@ import { MONEY_TYPE, CHANNELS, KEEP_TIPS, ELEMENT_CARE, TOPIC_LIST, HELPER_LIFE,
 import { yearWarnings, toneSumOf } from './warnings.js';
 import { warningsFor } from './warning-focus.js';
 import { yearAge, ADULT, lifeAt, lateInYear } from './age.js';
+import { natalSpan, yearSpan, withSpan, YEAR_RULE } from './span.js';
 
 const GAN = '甲乙丙丁戊己庚辛壬癸';
 const ZHI_STR = '子丑寅卯辰巳午未申酉戌亥';
@@ -290,15 +291,19 @@ export function whenClosing(C, list, { now, later, none, running = now }) {
   if (f.year === cal) return now;
   return f.year < cal ? running : later(yin(C, f));
 }
+/** 這一點點名的是哪幾年；看流年和紫微四化一起算出來的，兩家換年的日子不同 */
+const yearsSpan = (C, years) => yearSpan(years, { birthYear: birthYearOf(C), rule: C.ziwei ? YEAR_RULE.mixed : YEAR_RULE.bazi });
+const inYears = (C, list) => yearsSpan(C, list.map((y) => y.year));
 /**
  * 年份的重點：好的年份（列進三行結論）、要守的年份（沒有好年份時才列進結論）、都沒有時的一點。
  * 老師直接報年份和依據，不解說怎麼挑的（2026-12-12 老師口吻）。
  */
 function yearPoints(C, yp, { good, care, none }) {
   const out = [];
-  if (yp.good.length) out.push({ top: true, tone: 'good', claim: yearsClaim(C, good.label, yp.good, bestOf(yp.good), good.mark), because: end(yearsWhy(C, yp.good)), so: good.so });
-  if (yp.care.length) out.push({ top: !yp.good.length, tone: 'bad', claim: yearsClaim(C, care.label, yp.care), because: end(yearsWhy(C, yp.care)), so: care.so });
-  if (!out.length) out.push({ tone: 'info', ...none });
+  if (yp.good.length) out.push({ ...inYears(C, yp.good), top: true, tone: 'good', claim: yearsClaim(C, good.label, yp.good, bestOf(yp.good), good.mark), because: end(yearsWhy(C, yp.good)), so: good.so });
+  if (yp.care.length) out.push({ ...inYears(C, yp.care), top: !yp.good.length, tone: 'bad', claim: yearsClaim(C, care.label, yp.care), because: end(yearsWhy(C, yp.care)), so: care.so });
+  // 都沒有的那一點講的是往後看的這十年（C.years）
+  if (!out.length) out.push({ ...yearsSpan(C, C.years), tone: 'info', ...none });
   return out;
 }
 
@@ -662,7 +667,7 @@ function loveTopic(C) {
   }));
   // 使用者問「哪一年會結婚，沒有就要等到哪一年」：10 年內沒有感情運旺的年份，往後找到 30 年
   const next = yp.good.length ? null : nextLoveYear(C);
-  if (next) points.push({ top: true, tone: 'info', claim: `下一個感情運旺的年份：${ya(C, next.year)}`, because: end(yearsWhy(C, [next])), so: spanOf(C, [next]) === 'old' ? OL.next : '這之前照自己的步調經營；到那一年主動一點，想認識人、談婚嫁就排在那時。' });
+  if (next) points.push({ ...inYears(C, [next]), top: true, tone: 'info', claim: `下一個感情運旺的年份：${ya(C, next.year)}`, because: end(yearsWhy(C, [next])), so: spanOf(C, [next]) === 'old' ? OL.next : '這之前照自己的步調經營；到那一年主動一點，想認識人、談婚嫁就排在那時。' });
   const label = style ? styleOf(style.tag).label : '說法分散';
   const fateShort = fateAgree === 'good' ? '；緣分不錯（八字、紫微同斷）' : fateAgree === 'late' ? '；感情要主動經營（八字、紫微同斷）' : '';
   return {
@@ -1109,9 +1114,9 @@ function healthTopic(C) {
     // 跨過一條線分兩段（mixedOf）。以前孩子整張照孩子講，17 歲的孩子 25 歲那一年也寫「玩耍、運動別累過頭」（第三十九輪）
     const cs = spanOf(C, yp.care);
     const HL = cs === 'young' ? Y : cs === 'old' ? OLD_TOPIC.health : cs === 'mixed' ? mixedOf(C).health : { so: '這幾年健康檢查、保險先安排好，作息正常、不過勞。', sumSo: '保險先安排好，作息正常、不過勞。' };
-    points.push({ top: true, tone: 'bad', claim: yearsClaim(C, '身體要多照顧', yp.care), because: end(yearsWhy(C, yp.care)), so: HL.so, sumSo: HL.sumSo });
-    if (others.length) points.push({ tone: 'info', claim: yearsClaim(C, '也要留意', others), because: end(yearsWhy(C, others)), so: '這幾年運動、爬高多留意，身體不舒服早點看醫生。' });
-  } else points.push({ tone: 'good', claim: '未來 10 年身體平穩', because: '這十年的流年沒有伏吟、天剋地沖、沖日支、犯太歲，也沒有逢災煞、白虎、羊刃這類主傷病的神煞。', so: '維持好習慣，每年固定健康檢查。' });
+    points.push({ ...inYears(C, yp.care), top: true, tone: 'bad', claim: yearsClaim(C, '身體要多照顧', yp.care), because: end(yearsWhy(C, yp.care)), so: HL.so, sumSo: HL.sumSo });
+    if (others.length) points.push({ ...inYears(C, others), tone: 'info', claim: yearsClaim(C, '也要留意', others), because: end(yearsWhy(C, others)), so: '這幾年運動、爬高多留意，身體不舒服早點看醫生。' });
+  } else points.push({ ...yearsSpan(C, C.years), tone: 'good', claim: '未來 10 年身體平穩', because: '這十年的流年沒有伏吟、天剋地沖、沖日支、犯太歲，也沒有逢災煞、白虎、羊刃這類主傷病的神煞。', so: '維持好習慣，每年固定健康檢查。' });
   const ys = C.ys;
   return {
     id: 'health', badge: `保養「${weak}」`,
@@ -1151,7 +1156,8 @@ export function buildTopic(id, C, { name = '你' } = {}) {
   // 財運、感情、置產看孩子時是長大以後的事：年份從 18 歲起（grownCtx）；貴人、考試、健康是現在的事，年份照舊。
   // 健康的年份是提醒：今年的流年快過完也從今年起（nowCtx）
   const ctx = GROWN.has(id) ? grownCtx(C) : id === 'health' ? nowCtx(C) : C;
-  return fn ? fn({ ...ctx, name }) : null;
+  const card = fn ? fn({ ...ctx, name }) : null;
+  return card && { ...card, points: withSpan(card.points, natalSpan()) };
 }
 const GROWN = new Set(['money', 'love', 'home']);
 

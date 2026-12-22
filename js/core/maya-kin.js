@@ -12,6 +12,8 @@
 // - 挑戰（反向）：同調性，圖騰差 10（KIN 差 130）
 // - 隱藏推動：圖騰＝21－主圖騰、調性＝14－主調性，兩個 KIN 相加＝261
 
+import { addDays } from './date.js';
+
 export const SEALS = [
   { n: 1, name: '紅龍', color: 'red', en: 'Red Dragon', maya: 'Imix' },
   { n: 2, name: '白風', color: 'white', en: 'White Wind', maya: "Ik'" },
@@ -180,7 +182,7 @@ export const compositeKin = (a, b) => mod(a + b - 1, 260) + 1;
 /**
  * 流年印記：13 月亮曆的看法，每年從生日那天開始，那天的 KIN 就是這一年的主題（還沒過今年生日就看去年生日那天）。
  * 2/29 生的人平年用 2/28（13 月亮曆本來就把 2/29 和 2/28 算成同一個 KIN）。
- * @returns 這個 KIN 的完整資料，加上 from（這一輪流年從哪天開始）
+ * @returns 這個 KIN 的完整資料，加上 from、to（這一輪流年從哪天到哪天：這次生日到下次生日的前一天）
  */
 export function yearKin(birth, today, count = 'dreamspell') {
   if (!validDate(birth) || !validDate(today)) return null;
@@ -189,7 +191,7 @@ export function yearKin(birth, today, count = 'dreamspell') {
   const y = passed ? today.y : today.y - 1;
   const from = { y, m: birth.m, d: dayIn(y) };
   const kin = kinOf(from, count);
-  return kin === null ? null : { ...kinInfo(kin), from };
+  return kin === null ? null : { ...kinInfo(kin), from, to: addDays({ y: y + 1, m: birth.m, d: dayIn(y + 1) }, -1) };
 }
 
 /**

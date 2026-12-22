@@ -5,6 +5,7 @@
 // - 生命線長短和壽命無關，畫面要講清楚（最常見的誤解）；老師卡的依據也寫一次，因為斷語會直接說「生命線停在掌中」。
 
 import { activeFields, handRole } from './palm.js';
+import { natalSpan } from './span.js';
 
 // 每一項的兩端（左＝pos 0、右＝pos 4）
 export const SCALES = {
@@ -135,6 +136,7 @@ export function palmMaster({ hand = 'right', picks = {}, school = 'gender', gend
     // 那兩項不進三行結論（inVerdict），「防什麼」只在這裡講得到，所以兩項都要點名
     closing: `手相看的是習慣，不是命定：把${lead.map((it) => `「${it.guard}」`).join('和')}改掉，好處就出得來。`,
     points: items.map((it, i) => ({
+      ...natalSpan(),
       field: it.field,
       tone: 'info',
       // 斷語講過的兩項：三行結論不再列（2026-12-15 #287：以前三行的前兩行是「生命線停在掌中：防…」，名稱又唸一次），
