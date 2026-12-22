@@ -6,3 +6,4 @@ playwright-report/
 .taste-skill/
 __pycache__/
 .cache/
+_site/

@@ -2,9 +2,13 @@
 
 ## 部署
 
-- **網站**：GitHub Pages，main 分支根目錄。設定頁：https://github.com/xin7355-collab/star/settings/pages
-  →「Build and deployment」→ Source「Deploy from a branch」→ Branch「main」、資料夾「/ (root)」→「Save」。
-  1～2 分鐘後生效：https://xin7355-collab.github.io/star/
+- **網站**：GitHub Pages，https://xin7355-collab.github.io/star/ 。推 main 之後由 `.github/workflows/test.yml` 上線：單元測試、弱點掃描、
+  E2E（拆三份平行）、版面和文案稽核**全部綠燈才上線**；有一個紅燈，網站就留在上一版。
+  - 上線的不是原始檔，是 `npm run build:site` 做出來的 `_site/`：只拿掉註解和多餘的空白，不改變數名、不改寫語法、不合併檔案
+    （`vendor/`、圖示、授權檔原封不動）。E2E 測的就是這一份（`SITE_DIR=_site`）。
+  - 要先設定一次：https://github.com/xin7355-collab/star/settings/pages →「Build and deployment」→ Source 選「GitHub Actions」（選了就生效，沒有儲存鈕）。
+    還沒切換前，`site` 那一段只印一行說明就略過、不會紅燈；網站照舊由 GitHub 直接送 main 的原始檔（推了就上線，不等測試）。
+  - 要退回舊方式：同一頁 Source 選「Deploy from a branch」→「main」、「/ (root)」→「Save」。
 - **AI Worker（選用）**：把 `worker/dist/star-ai-worker.js` 貼到 Cloudflare，步驟見 [worker/README.md](../worker/README.md)。
 
 ## 常用指令
@@ -15,7 +19,8 @@
 | `npm run check` | 收尾檢查：品質底線沒被放寬（floor-guard，和 origin/main 比）＋效能預算（首次開啟下載量）＋設計變數（字級、間距、動畫時長沒有新寫的寫死值，只跑這個用 `npm run check:tokens`）＋單元測試、計算核心覆蓋率、測試數（門檻都在 `CONSTRAINTS.md`） | Node 22、git；先 `git fetch origin main` |
 | `npm run scan:code` | 程式碼弱點掃描（Semgrep；版本在 requirements-dev.txt、規則庫 commit 在 `scripts/code-scan.mjs`，第一次會用 git 抓規則到 `node_modules/.cache`） | `pip install -r requirements-dev.txt` |
 | `npm ci --ignore-scripts` | 安裝開發套件（版本固定在 package-lock.json） | 下面幾個指令都要先跑 |
-| `npm run test:e2e` | 手機尺寸端對端測試（Playwright，iPhone 13） | 加 `PW_WEBKIT=1` 另跑 WebKit（Safari 的引擎；CI 兩個都跑，推之前本機也要兩個都跑，約 20 分鐘；沒裝過先 `npx playwright install webkit`，雲端環境要允許 cdn.playwright.dev） |
+| `npm run build:site` | 做出要上線的那一份 `_site/`（去掉註解和空白），做完會逐檔檢查，有問題不寫檔 | npm |
+| `npm run test:e2e` | 手機尺寸端對端測試（Playwright，iPhone 13）；每條測試分頭跑。`SITE_DIR=_site` 改成測要上線的那一份（先跑 `npm run build:site`） | 加 `PW_WEBKIT=1` 另跑 WebKit（Safari 的引擎；CI 兩個都跑，推之前本機也要兩個都跑，4 核心的機器加 `--workers=3` 約 20 分鐘；沒裝過先 `npx playwright install webkit`，雲端環境要允許 cdn.playwright.dev） |
 | `npm run qa:design` | design-qa 版面稽核：320／390／1440 與長內容的快照全部要 CLEAN（張數隨分頁增加，2026-12-09 是 183 張；全畫面的樂透星落另外開動畫量，漸層背景用對比最差的那一格量）；可操作的控制項量測代號重複也算失敗（量測程式只往上找 4 層 id，巢狀太深要替外層容器加 id）；標著忙碌中（`aria-busy="true"`）的區塊等它做完才量，20 秒內沒做完也算失敗（App 補內容時要標、做完或出錯都要拿掉）；收著的摺疊一直打開到沒有收著的為止（打開才做卡的摺疊，做好後卡裡又有收著的），打開 5 輪還有收著的也算失敗；`node scripts/design-qa.cjs selftest` 只跑它自己的自我測試 | Python 3 |
 | `npm run build` | 重新打包 `vendor/`（農曆、紫微、天文函式庫）與 `worker/dist/` | |
 | `node scripts/gen-preload.mjs` | 重新產生 `index.html` 的 modulepreload 清單 | |

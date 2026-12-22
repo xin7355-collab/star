@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, sep } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateRawSync } from 'node:zlib';
 import { test, expect, devices } from '@playwright/test';
@@ -10,6 +10,7 @@ import { crc32 } from '../../js/core/zip.js';
 import { QUESTIONS, scoreQuiz, itemsOf } from '../../js/core/quiz.js';
 import { FEATURES } from '../../js/core/find-index.js';
 import { speakable } from '../../js/core/speech.js';
+import { synthPalm, RIGHT } from '../helpers/synth-palm.js';
 
 const SERVE = fileURLToPath(new URL('../../scripts/serve.mjs', import.meta.url));
 
@@ -8881,7 +8882,8 @@ test('離線：載入過一次後，連不上網站也能開啟並計算', async
 // 頁底版本還是舊的）。原因：新版 service worker 接手了開著的舊頁面卻沒有重新載入，舊頁面之後才載入的檔案是新版，
 // 對上記憶體裡一開始就載入的舊版檔案就壞了；而且舊寫法會在背景把網站上的新檔寫進舊版的快取，同一版的快取也混到新檔。
 // 下面把網站複製一份到暫存資料夾，改出「新版」，看手機上的頁面怎麼換版。
-const SITE = fileURLToPath(new URL('../../', import.meta.url));
+// SITE_DIR：CI 測的是去掉註解、真的要上線的那一份（playwright.config.js 的伺服器讀同一個設定）
+const SITE = resolve(fileURLToPath(new URL('../../', import.meta.url)), process.env.SITE_DIR || '.');
 const V2 = '2099.01.01-1';
 /** 網站複製一份（不含 22MB 的掌紋辨識模型，換版測試用不到） */
 async function siteCopy() {
@@ -8897,7 +8899,14 @@ async function deployV2(dir, v1, { sw, versionJs = true }) {
   if (versionJs) await editSite(dir, 'js/version.js', (s) => `${s.replace(v1, V2)}\nexport const ONLY_IN_V2 = true;\n`);
   await editSite(dir, 'js/views/destiny.js', (s) => `${s}\nexport { ONLY_IN_V2 } from '../version.js';\n`);
   await editSite(dir, 'version.json', (s) => s.replace(v1, V2));
-  if (sw) await editSite(dir, 'sw.js', (s) => s.replace(`const VERSION = '${v1}'`, `const VERSION = '${V2}'`));
+  // 去掉註解的那一份沒有空白、字串變成雙引號，兩種寫法都要換；沒換到就是測試自己壞了，直接講
+  if (sw) {
+    await editSite(dir, 'sw.js', (s) => {
+      const out = s.replace(`const VERSION = '${v1}'`, `const VERSION = '${V2}'`).replace(`const VERSION="${v1}"`, `const VERSION="${V2}"`);
+      if (out === s) throw new Error('sw.js 裡找不到版本號，換版測試沒辦法改出新版');
+      return out;
+    });
+  }
 }
 /** 打開網站並等 service worker 接手這一頁（跟手機上第二次打開一樣：檔案都從快取來），回傳目前的版本 */
 async function openControlled(page, url) {
@@ -12985,17 +12994,19 @@ test('掌紋自動描線：真斷掌的手描成斷掌線（紫色虛線、不�
   const picker = palmCard(page, '看圖選線形');
   const photo = palmCard(page, '拍照描線（選用）');
   // 合成的真斷掌手掌（和單元測試同一個產生器；真實照片是生物特徵，不放 repo）
-  const { png, calib } = await page.evaluate(async () => {
-    const { synthPalm, RIGHT } = await import('/tests/helpers/synth-palm.js');
-    const p = synthPalm({ lines: { life: 'long-wide', simian: 'full', fate: 'wrist' }, seed: 61, real: true, bg: 'bright' });
+  // 在測試程式裡先算好再交給頁面畫：以前是頁面自己從網站載入 tests/ 底下的產生器，可是上線的那一份沒有測試檔
+  const calib = RIGHT;
+  const palm = synthPalm({ lines: { life: 'long-wide', simian: 'full', fate: 'wrist' }, seed: 61, real: true, bg: 'bright' });
+  const png = await page.evaluate(({ w, h, b64 }) => {
+    const gray = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
     const cv = document.createElement('canvas');
-    cv.width = p.w;
-    cv.height = p.h;
-    const img = cv.getContext('2d').createImageData(p.w, p.h);
-    for (let i = 0; i < p.gray.length; i += 1) img.data.set([p.gray[i], p.gray[i], p.gray[i], 255], i * 4);
+    cv.width = w;
+    cv.height = h;
+    const img = cv.getContext('2d').createImageData(w, h);
+    for (let i = 0; i < gray.length; i += 1) img.data.set([gray[i], gray[i], gray[i], 255], i * 4);
     cv.getContext('2d').putImageData(img, 0, 0);
-    return { png: cv.toDataURL('image/png').split(',')[1], calib: RIGHT };
-  });
+    return cv.toDataURL('image/png').split(',')[1];
+  }, { w: palm.w, h: palm.h, b64: Buffer.from(palm.gray).toString('base64') });
   await photo.locator('input[type="file"]').setInputFiles({ name: 'right.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
   const cv = photo.locator('canvas.palm-canvas');
   for (const k of ['index', 'pinky', 'wrist']) {

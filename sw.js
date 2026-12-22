@@ -8,7 +8,7 @@
 // 發佈新版時 VERSION 要跟 js/version.js 的 APP_VER、version.json 一致（tests/pwa.test.js 會檢查），
 // 舊快取會在新版啟用時清除。
 
-const VERSION = '2026.12.18-80';
+const VERSION = '2026.12.18-81';
 
 const ASSETS = [
   './',
@@ -327,8 +327,11 @@ self.addEventListener('install', (event) => {
         await cache.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' })));
         // 網站部署到一半（或 CDN 還有舊檔）時，抓到的 version.js 可能不是這一版：這份快取會新舊混在一起，不能裝。
         // 讓這次安裝失敗、留在目前的版本，瀏覽器下次檢查再裝。
+        // 引號兩種都認：上線的檔案去掉了註解和空白（scripts/build-site.mjs），字串的單引號會變成雙引號，
+        // 只認單引號的話每一次安裝都會失敗，手機永遠停在舊版，而且沒有任何錯誤訊息。
         const ver = await cache.match('./js/version.js');
-        if (!ver || !(await ver.text()).includes(`'${VERSION}'`)) {
+        const text = ver ? await ver.text() : '';
+        if (!text.includes(`'${VERSION}'`) && !text.includes(`"${VERSION}"`)) {
           await caches.delete(VERSION);
           throw new Error(`js/version.js 不是 ${VERSION}，這次不安裝`);
         }

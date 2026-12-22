@@ -86,8 +86,16 @@ jobs:
       - name: 程式碼弱點掃描（ERROR 0 個、WARNING 不能變多）
         run: node scripts/code-scan.mjs
 
+  # 拆成四份平行跑（2026-12-22）：上線要等測試全過，原本一台跑完要 27～45 分鐘。三台各跑三分之一的 E2E，
+  # 一台只做版面和文案稽核。E2E 測的是要上線的那一份（_site：去掉註解和空白），不是原始檔。
   e2e:
+    name: e2e (${{ matrix.part }})
     runs-on: ubuntu-latest
+    strategy:
+      # 一份壞了，其他份照樣跑完：一次看到全部的問題，不用修一個再等一輪
+      fail-fast: false
+      matrix:
+        part: ['1/3', '2/3', '3/3', layout]
     # 最壞情況：安裝瀏覽器 3 次×5.5 分鐘（平常 30～60 秒）＋取回快取最多 3 分鐘、存最多 2 分鐘（平常幾秒）
     # ＋E2E 約 14 分鐘＋版面稽核 3 分鐘＋其他 1 分鐘，約 39.5 分鐘。
     # tests/constraints.test.js 會算這筆帳：改了重試次數、每次的上限或步驟的時限，要放得進這個時限
@@ -153,17 +161,24 @@ jobs:
           done
           echo "$GIVE_UP"
           exit 1
-      - run: npm run test:e2e
+      - name: 做出要上線的網站（去掉註解和空白），E2E 測這一份
+        if: matrix.part != 'layout'
+        run: npm run build:site
+      - name: E2E（Chromium 和 WebKit）
+        if: matrix.part != 'layout'
         env:
           CI: '1'
           PW_WEBKIT: '1'
+          SITE_DIR: _site
+          PART: ${{ matrix.part }}
+        run: npm run test:e2e -- --shard="$PART"
       # 真的瀏覽器量對比、觸控大小、鍵盤焦點、水平捲動（320／390／1440 與長內容），任何一張不是 CLEAN 就紅燈
       - name: design-qa 版面稽核
-        if: always()
+        if: ${{ !cancelled() && matrix.part == 'layout' }}
         run: npm run qa:design
       # 使用者回饋「敘述沒講清楚、像在唸標題」之後加的：每張卡的結論、重點、依據不能重複，術語要有白話，不能有 undefined
       - name: 文案稽核（唸標題、結論和依據重複、術語沒白話、壞掉的字）
-        if: always()
+        if: ${{ !cancelled() && matrix.part == 'layout' }}
         run: npm run qa:copy
       # 裝好或 3 次都失敗都整理、都存（做多少存多少）：失敗時已經下載完的套件也存起來，Re-run 時接著下載。
       # 放在測試之後：存快取出事頂多這一步紅，測試已經跑完。
@@ -210,8 +225,9 @@ jobs:
       # 名稱後面加執行編號、每次都不一樣：快取存了就不能改，已經有同名的就存不進去，取回時又是拿「最新建立」的那份。
       # 只用內容雜湊當名稱的話，內容變回以前存過的樣子就存不進去，最新的那份一直是舊的
       # （c4e0641 分支：取回殘缺的 20 個、整理出 207 個，和 841500a 存過的同名，被拒絕，下次又取回殘缺的那份）
+      # 四份裝的套件一樣，只有第一份存：同名的快取存不進去，另外三份只會印警告
       - name: 存進快取（內容有變才存）
-        if: ${{ !cancelled() && github.event_name == 'push' && steps.apt-debs.outputs.key != '' }}
+        if: ${{ !cancelled() && github.event_name == 'push' && steps.apt-debs.outputs.key != '' && strategy.job-index == 0 }}
         timeout-minutes: 2
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -220,9 +236,83 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: playwright-report
+          name: playwright-report-${{ strategy.job-index }}
           path: |
             playwright-report
             test-results/design-qa
           retention-days: 7
           if-no-files-found: ignore
+
+  # ── 上線 ──────────────────────────────────────────────────────────────
+  # 上面的檢查全部通過，才把去掉註解的那一份（_site）送上 GitHub Pages。以前 push 到 main 就直接上線，測試紅燈也擋不住。
+  # 要網站的設定改成「Source：GitHub Actions」才會動（repo 的 Settings → Pages，只有擁有者能改）。
+  # 還沒改的時候，GitHub 照舊把 main 的原始檔直接上線，這裡安靜略過：那是「還沒設定」，不是錯誤，不紅燈。
+  site:
+    needs: [unit, code-scan, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # 測試跑到一半又推了新的一版：這一版不上線，等新的那一版測完（不然比較慢跑完的舊版會蓋掉新版）
+      - name: 這一版要不要上線
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LEGACY: '::notice title=還沒改成測過才上線::網站現在由 main 的原始檔直接上線。到 repo 的 Settings → Pages，把 Source 改成 GitHub Actions，之後就會測試全過才上線'
+          NEWER: '::notice title=這一版不上線::main 已經有更新的一版，等那一版測完再上線'
+          FAILED: '::error title=問不到 GitHub::連問 3 次都失敗，不確定網站的設定，這次先不上線。到這次執行的頁面按 Re-run jobs 重跑即可'
+        run: |
+          ask() {
+            for i in 1 2 3; do
+              gh api "$1" --jq "$2" && return 0
+              sleep $((i * 5))
+            done
+            return 1
+          }
+          mode=$(ask "repos/${GITHUB_REPOSITORY}/pages" .build_type) || { echo "$FAILED"; exit 1; }
+          if [ "$mode" != workflow ]; then echo "$LEGACY"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          tip=$(ask "repos/${GITHUB_REPOSITORY}/commits/main" .sha) || { echo "$FAILED"; exit 1; }
+          if [ "$tip" != "$GITHUB_SHA" ]; then echo "$NEWER"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "go=true" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.check.outputs.go == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+        if: steps.check.outputs.go == 'true'
+      # 和 E2E 測的是同一份：同一個 commit、同一版 esbuild，兩邊紀錄裡的內容雜湊會一樣
+      - name: 做出要上線的網站
+        if: steps.check.outputs.go == 'true'
+        run: npm run build:site
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: steps.check.outputs.go == 'true'
+        with:
+          path: _site
+
+  # 有寫入網站權限的只有這一段，而且不裝套件、不跑 repo 裡的程式（供應鏈防護）
+  deploy:
+    needs: site
+    if: needs.site.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    # 同一時間只上線一版，排隊、不中斷上線到一半的
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: 上線到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

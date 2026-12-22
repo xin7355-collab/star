@@ -23,7 +23,7 @@
 - 功能：今日運勢、吉時擇日、近期提醒、偏財與樂透選號、星盤、八字、流年、紫微斗數、姓名學、血型、瑪雅曆、農曆、
   多系統綜合解讀、人生專題、工作與未來方向、開運佈置、家人關係、困境解惑（梅花易數、六爻）、配對、塔羅、掌紋。
 - **全部在手機上計算。** 使用者的生日、名單、紀錄只存在手機（localStorage、IndexedDB），不會送到任何伺服器。
-- 部署：GitHub Pages（main 分支根目錄），沒有後端。選用的 AI 短評是另外一個 Cloudflare Worker（`worker/`），只拿「期間」產生
+- 部署：GitHub Pages，全部測試綠燈才上線（`.github/workflows/test.yml` 的 `site`、`deploy`；要使用者把 Pages 的 Source 切到 GitHub Actions，沒切換前是推 main 就上線），沒有後端。選用的 AI 短評是另外一個 Cloudflare Worker（`worker/`），只拿「期間」產生
   12 星座的通用文字，不收個資。
 - 使用者沒有電腦，全部在 iPhone 上操作；程式由 AI 寫、直接合併到 main（沒有人逐行審），所以 CI 的關卡很重要。
 
@@ -115,7 +115,7 @@ GitHub Actions 的 action 都固定到 commit（不用版本標籤）。
 - **第一次打開要下載**：58 個檔，gzip 後 359.2KB（2026-12-22 量；V2 七輪從 351.5KB 加到這裡，中間把測驗題目改成打開測驗才下載，少 5.4KB。2026-11-30 從 413.9KB 瘦下來：名單驗證原本引用整份職業目錄，改成只用代號清單）。
   - **這個數字少算一段**：它只算 `index.html` 宣告的檔。「今日」一打開還會接著動態載入 8 個檔、41.6KB（`today-master.js`、`timing-life.js`、`today-story.js` 等；
     2026-12-22 從 82.7KB 拆小），慢速網路下今日要等它們到齊才畫得出來。`npm run check:perf` 會印這個數字，沒有設上限。
-    再來的改善點是部署時拿掉註解和空白：估計第一次打開再少 86KB（`docs/qa/performance.md`），要先改部署方式。
+    上線時會拿掉註解和空白（`npm run build:site`）：第一次打開 359.2 → 272.2KB，使用者切換 Pages 設定後生效（`docs/qa/performance.md`）。
   - 最大的檔：`vendor/shared-chunk.js` 98.5KB（農曆函式庫）、`vendor/astronomy.min.js` 43KB、`css/app.css` 33KB、
     `js/core/bazi.js` 20.8KB、`js/core/timing.js` 12.0KB、`js/views/me.js` 10.5KB。
   - 農曆、天文函式庫是「今日運勢」計算本身要用的（每日運勢 → 偏財 → 運勢 → 星盤 → 天文函式庫），目前判斷拿不掉。

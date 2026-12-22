@@ -11,6 +11,13 @@ import { RULES } from '../scripts/floor-guard.mjs';
 import { limitsOf, resultsOf, judge } from '../scripts/coverage-gate.mjs';
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+/** 工作流裡某一個 job 的整段設定（到下一個 job 為止；其他 job 的時限、權限不能混進來算） */
+const jobOf = (yml, name) => {
+  const at = yml.indexOf(`\n  ${name}:\n`);
+  assert.ok(at >= 0, `工作流少了 ${name}`);
+  const next = yml.slice(at + 1).search(/\n {2}[\w-]+:\n/);
+  return next < 0 ? yml.slice(at) : yml.slice(at, at + 1 + next);
+};
 const DOC = read('CONSTRAINTS.md');
 
 test('CONSTRAINTS.md 底線條列的規則名稱，和 floor-guard 實作的規則一一對應', () => {
@@ -53,9 +60,37 @@ test('CI 真的有跑 CONSTRAINTS.md 標「CI」的檢查，而且沒有讓失�
   for (const u of uses) assert.match(u, /@[0-9a-f]{40}$/, `沒有固定 commit：${u}`);
 });
 
+test('上線：每一個檢查都過、只在 main 才上線；能寫入網站的只有最後一段；E2E 測的就是要上線的那一份', () => {
+  const yml = read('.github/workflows/test.yml');
+  const names = [...yml.split('\njobs:\n')[1].matchAll(/^ {2}([\w-]+):$/gm)].map((m) => m[1]);
+  const site = jobOf(yml, 'site');
+  const deploy = jobOf(yml, 'deploy');
+  const e2e = jobOf(yml, 'e2e');
+  // site 要等每一個檢查：之後加了新的檢查、忘了列進 needs，就會變成紅燈也照樣上線
+  const needs = site.match(/\n {4}needs: \[([^\]]+)\]/)[1].split(',').map((x) => x.trim());
+  assert.deepEqual(needs.sort(), names.filter((n) => n !== 'site' && n !== 'deploy').sort());
+  assert.match(site, /\n {4}if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'\n/);
+  assert.match(deploy, /\n {4}needs: site\n {4}if: needs\.site\.outputs\.go == 'true'\n/);
+  for (const [n, job] of [['site', site], ['deploy', deploy]]) assert.ok(!/always\(\)|cancelled\(\)|failure\(\)/.test(job), `${n} 用了「前面失敗也照跑」的條件`);
+  // 寫入網站的權限只有 deploy 有，而且那一段不裝套件、不跑程式
+  assert.equal((yml.match(/pages: write/g) || []).length, 1);
+  assert.match(deploy, /\n {6}pages: write\n {6}id-token: write\n/);
+  assert.ok(!/\brun:|checkout|npm/.test(deploy), 'deploy 只能上線，不能跑程式');
+  assert.equal((yml.match(/uses: actions\/deploy-pages@/g) || []).length, 1);
+  // 上線的那一份：build:site 做的 _site，E2E 也是測它
+  assert.match(site, /run: npm run build:site[\s\S]*uses: actions\/upload-pages-artifact@[\s\S]*path: _site/);
+  assert.match(e2e, /run: npm run build:site[\s\S]*SITE_DIR: _site[\s\S]*npm run test:e2e -- --shard="\$PART"/);
+  assert.match(read('playwright.config.js'), /process\.env\.SITE_DIR/);
+  // 拆開跑的幾份合起來要是全部（1/3、2/3、3/3），少一份就有測試沒跑到
+  const parts = e2e.match(/\n {8}part: \[([^\]]+)\]/)[1].split(',').map((x) => x.trim().replace(/'/g, ''));
+  const shards = parts.filter((p) => p !== 'layout');
+  assert.ok(shards.length > 1 && parts.length === shards.length + 1, parts.join('、'));
+  assert.deepEqual(shards, shards.map((_, i) => `${i + 1}/${shards.length}`));
+});
+
 test('CI 安裝瀏覽器：重試前收掉留下來的 apt-get，最壞的安裝時間加上測試放得進 e2e 的時限', () => {
   const yml = read('.github/workflows/test.yml');
-  const job = yml.slice(yml.indexOf('\n  e2e:'));
+  const job = jobOf(yml, 'e2e');
   // 2026-12-09：逾時後 sudo 開的 apt-get 沒跟著結束、佔著套件鎖，重試一開始就失敗（docs/DECISIONS.md）
   for (const cmd of ['sudo pkill -e -KILL -x apt-get', 'sudo pkill -e -KILL -x dpkg', 'sudo dpkg --configure -a']) {
     assert.ok(job.includes(cmd), `e2e 的安裝重試少了收尾：${cmd}`);
@@ -75,7 +110,7 @@ test('CI 安裝瀏覽器：重試前收掉留下來的 apt-get，最壞的安裝
 
 test('CI 系統套件快取：安裝前取回，裝好或失敗都存，快取出錯不擋測試', () => {
   const yml = read('.github/workflows/test.yml');
-  const job = yml.slice(yml.indexOf('\n  e2e:'));
+  const job = jobOf(yml, 'e2e');
   // 2026-12-09：鏡像站慢的機器 3 次重試都裝不完（525922a），改從 Actions 快取拿套件（docs/DECISIONS.md）
   const at = (s) => { const i = job.indexOf(s); assert.ok(i >= 0, `e2e 少了：${s}`); return i; };
   // 存快取排在測試之後：CI 不准用「出錯照樣算過」的設定，存快取出事時，至少測試已經跑完

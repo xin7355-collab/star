@@ -11,11 +11,16 @@ const iphone = devices['iPhone 13'];
 const projects = [{ name: 'iphone-chromium', use: { ...iphone, browserName: 'chromium' } }];
 if (process.env.PW_WEBKIT) projects.push({ name: 'iphone-webkit', use: { ...iphone, browserName: 'webkit' } });
 
+// 測的是哪一份網站：平常是原始檔；CI 先跑 npm run build:site，再設 SITE_DIR=_site 測真的要上線的那一份（去掉註解和空白）
+const site = process.env.SITE_DIR ? ` "${process.env.SITE_DIR}"` : '';
+
 export default defineConfig({
   testDir: 'tests/e2e',
   timeout: 90_000,
   expect: { timeout: 15_000 },
-  fullyParallel: false,
+  // 每條測試各開一個全新的頁面、自己準備資料，彼此不共用：同一個檔案裡的也能分頭跑。
+  // CI 用 --shard 拆成好幾份，沒有這個設定的話一個檔案只能整份放在同一份裡，拆了等於沒拆
+  fullyParallel: true,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
@@ -29,8 +34,9 @@ export default defineConfig({
   },
   projects,
   webServer: {
-    command: 'node scripts/serve.mjs 4173',
+    command: `node scripts/serve.mjs 4173${site}`,
     url: 'http://127.0.0.1:4173/',
-    reuseExistingServer: !process.env.CI,
+    // 指定了要測哪一份時一定自己開伺服器：接到別人開著的（原始檔的）會測錯份
+    reuseExistingServer: !process.env.CI && !process.env.SITE_DIR,
   },
 });
