@@ -79,7 +79,7 @@ main { max-width: 640px; margin: 0 auto; padding: var(--sp-card) var(--sp-4) 0; 
 .subview { display: flex; flex-direction: column; gap: var(--sp-card); }
 @keyframes view-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 /* 裝卡片的外框也隔 14px（V2 U1，以前卡片黏在一起）：用 gap 不靠每張卡的外距；空外框不佔位，不然那裡變 28px */
-.destiny-out, #cross-topics, .hours-body, .jiehuo-out, .person-list { display: flex; flex-direction: column; gap: var(--sp-card); }
+.destiny-out, #blood-tool, #cross-topics, .hours-body, .jiehuo-out, .person-list { display: flex; flex-direction: column; gap: var(--sp-card); }
 .destiny-out > :empty, .pf-body > :empty { display: none; }
 
 h2 { font-size: var(--fs-title); margin: 0 0 var(--sp-2); font-weight: 800; letter-spacing: 0.02em; }
@@ -106,6 +106,7 @@ b, strong { font-weight: 700; }
 .card-head h2 { margin: 0; font-size: 18px; }
 .card-head .sub { color: var(--muted); font-size: var(--fs-label); }
 .card-head > select { flex: none; width: auto; margin-left: auto; }
+.actions > select { flex: none; width: auto; }
 .ico {
   width: 36px; height: 36px; flex: none;
   display: inline-grid; place-items: center;

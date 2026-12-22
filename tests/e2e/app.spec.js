@@ -3262,7 +3262,7 @@ test('第二十四輪（2026/12/18）：家人關係看孩子不寫「慾望強�
     }
   };
   const area = (name) => dv.locator('#reading-systems details.area', { has: page.locator(':scope > summary', { hasText: name }) });
-  const blood = dv.locator('section.card', { has: page.getByRole('combobox', { name: '血型' }) });
+  const blood = dv.locator('#blood-tool');
 
   // 家人關係（看的是自己）：從你的命盤看子女，星的白話照小寶的年紀講
   await tab(page, 'destiny');
@@ -3273,9 +3273,10 @@ test('第二十四輪（2026/12/18）：家人關係看孩子不寫「慾望強�
   await expect(bao).toContainText('紫微子女宮是武曲（廟）、貪狼（廟）：你眼中的子女務實、直接、重承諾，多才多藝、交際廣、想要的東西多。');
   await expect(bao).not.toContainText('慾望');
 
-  // 血型：小寶的工作是將來的事、感情是長大以後的事，建議講分工
+  // 血型：小寶的工作是將來的事、感情是長大以後的事，建議講分工（工作、感情收在摺疊裡，打開後換人、換工具都還開著）
   await who.selectOption(BAO.id);
   await tool.selectOption('blood');
+  await openFold(page, 'blood');
   await expect(blood.getByRole('heading', { name: '將來的工作' })).toBeVisible();
   await expect(blood.getByRole('heading', { name: '長大後的感情' })).toBeVisible();
   await expect(blood.getByRole('heading', { name: '工作', exact: true })).toHaveCount(0);
@@ -3363,7 +3364,7 @@ test('第二十五輪（2026/12/18）：化權句先斷句再接名字、長輩�
       await settled(page, 'destiny');
     }
   };
-  const blood = dv.locator('section.card', { has: page.getByRole('combobox', { name: '血型' }) });
+  const blood = dv.locator('#blood-tool');
   const KID_BB = '玩得來、話題多，但兩個都隨性，約好的事和誰負責什麼要先講清楚。';
   const ADULT_BB = '玩得來、話題多，但兩個都隨性，家事和錢要先分工清楚。';
   const OLD_SO = '想找點事做（兼差、志工、幫家裡的忙），挑這一類最順手。';
@@ -3379,11 +3380,12 @@ test('第二十五輪（2026/12/18）：化權句先斷句再接名字、長輩�
   // 舅公的血型：工作那段標「擅長的領域」、補一句怎麼用，不列職業
   await who.selectOption(JIU.id);
   await tool.selectOption('blood');
+  await openFold(page, 'blood');
   await expect(blood.getByRole('heading', { name: '擅長的領域' })).toBeVisible();
   await expect(blood.getByRole('heading', { name: '工作', exact: true })).toHaveCount(0);
   await expect(blood).toContainText('需要舞台和成就感，適合有目標、有挑戰的工作。');
   await expect(blood).toContainText(OLD_SO);
-  await expect(blood.locator('.chip')).toHaveCount(0);
+  await expect(blood.locator('#blood-work .chip')).toHaveCount(0);
   await expect(blood).not.toContainText('軍警');
 
   // 舅公的生命靈數（30／3）：事業那一行標「擅長的領域」，老師解盤的完整解讀同一個標題
@@ -3405,7 +3407,7 @@ test('第二十五輪（2026/12/18）：化權句先斷句再接名字、長輩�
   await expect(blood.locator('li', { hasText: /^小寶（B 型）：/ })).toHaveText(`小寶（B 型）：${KID_BB}`);
   await expect(blood.locator('li', { hasText: /^阿傑（B 型）：/ })).toHaveText(`阿傑（B 型）：${ADULT_BB}`);
   await expect(blood.getByRole('heading', { name: '工作', exact: true })).toBeVisible();
-  await expect(blood.locator('.chip').first()).toBeVisible();
+  await expect(blood.locator('#blood-work .chip').first()).toBeVisible();
 
   // 配對（精準）：我和小寶用孩子的講法，我和阿傑照大人
   await oracle(page, '配對');
@@ -8778,6 +8780,8 @@ test('命盤：工作與方向、開運佈置（財庫、財位、九宮飛星�
   await expect(dv.getByText(/右手邊最裡面/).first()).toBeVisible();
   await tool.selectOption('blood');
   await expect(dv.getByRole('combobox', { name: '血型' })).toHaveValue('O');
+  await expect(page.locator('#blood-master .master-verdict')).toHaveText(/^O 型.*你目標清楚、衝得快；要走得遠，得有人幫你補細節。$/);
+  await openFold(page, 'blood');
   await expect(dv.getByText(/個性：目標明確/)).toBeVisible();
   await tool.selectOption('reading');
   // 血型列在「各系統怎麼說」（收在推算過程裡，點開個性才看得到）

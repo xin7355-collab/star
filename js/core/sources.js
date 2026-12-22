@@ -68,6 +68,7 @@ export const CITES = {
   'qimen:局數': { book: '煙波釣叟歌', part: '的節氣歌訣', note: '每個節氣上、中、下三元各用哪一局（qimen.js 的局數表）；排出來的盤和外部排盤逐盤比對過。' },
   'tarot:牌義': { book: null, part: '坊間通行的韋特系牌義，白話是這個 App 自己寫的', note: '78 張的正位、逆位關鍵字在 tarot.js，逐張白話在 tarot-say.js。' },
   'chenggu:歌訣': { book: null, part: '坊間流傳的袁天罡稱骨歌', pending: true, note: '歌訣的錯字依通行版本改正（chenggu.js）；是不是唐代袁天罡作的，沒有查證。' },
+  'blood:性格': { book: null, part: '血型性格說法', note: '1927 年古川竹二提出、1970 年代能見正比古的書讓它普及；研究上沒有找到血型和個性的關聯（blood.js）。' },
   'windfall:指數': { book: null, part: '偏財指數是這個 App 把八字、星座、生命靈數三邊的看法合起來的算法', note: '各家沒有公認的合併方式；每一項加減多少寫在 windfall.js，畫面的依據逐項列出' },
   'bazi:調候': { book: '窮通寶鑑', part: '依日干和出生月查的調候用神', note: '十天干各分十二個月，逐條寫先用哪幾個天干；tiaohou.js 的引文逐字對過兩份錄文。' },
 };
