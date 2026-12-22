@@ -241,7 +241,7 @@ test('數字起卦與體卦旺衰：給時間才判月令；不合法的數字�
   for (const bad of [[0, 1, 1], ['a', 2, 3], [1, 2, 10000]]) assert.equal(castByNumbers(...bad).ok, false);
 });
 
-test('解惑：九類困擾都有四個具體步驟；結論把卦象和今年運勢一起看', () => {
+test('解惑：九類困擾都有四個具體步驟；結論只照卦的吉凶，不被今年的運勢改等級（V2 X2）', () => {
   assert.equal(TOPICS.length, 9);
   for (const t of TOPICS) assert.equal(t.steps.length, 4, t.id);
   assert.ok(TOPICS.find((t) => t.id === 'health').steps.some((s) => s.includes('1925')));
@@ -249,25 +249,33 @@ test('解惑：九類困擾都有四個具體步驟；結論把卦象和今年�
   const good = castHexagram(1, 1, 3); // 用乾比和、變兌比和 → 始終皆順
   const bad = castHexagram(1, 5, 5); // 牡丹占 → 凶
   assert.equal(good.verdict.tone, 'good');
-  assert.equal(overall(good.verdict, 'good').tone, 'good');
-  assert.equal(overall(bad.verdict, 'hard').tone, 'care');
-  assert.equal(overall(bad.verdict, 'good').tone, 'mid');
-  // 卦凶、運好：講明是今年運勢在撐，不說「事情可以做」就帶過；先凶後吉配好運：提醒前段會卡
-  assert.match(overall(bad.verdict, 'good').text, /^卦象凶，好在今年的運勢撐得住/);
-  assert.match(overall(castHexagram(2, 3, 1).verdict, 'good').text, /前段會卡一下/);
-  assert.match(overall(good.verdict, 'hard').text, /^卦象吉，但今年整體運勢偏弱/);
-  // 今年運勢平平或不知道（沒填生日時傳 'mid'）：吉卦不能說「今年的運勢也幫你」，只講卦象
-  assert.equal(overall(good.verdict, 'mid').text, '卦象吉：放心往前，把握接下來幾週。');
-  assert.equal(overall(good.verdict, 'good').text, '卦象吉、今年的運勢也幫你：放心往前，把握接下來幾週。');
+  assert.equal(bad.verdict.tone, 'care');
+  assert.equal(overall(good.verdict).text, '卦象吉：放心往前，把握接下來幾週。');
+  assert.equal(overall(bad.verdict).text, '卦象凶：現在阻力比較大，先守住、照顧好自己，等時機或換一個方法。');
+  assert.equal(overall(castHexagram(2, 3, 1).verdict).text, '卦象小吉：事情可以做，但要照步驟來，別期待一次到位。');
+  // 以前把今年的運勢當第二個參數加進來：凶卦碰上好年變成「事情可以做」、吉卦碰上差年降成中等。
+  // 梅花 384 種結果逐一看：等級就是卦的等級，多給年運也改不了
+  const seen = new Set();
+  for (let u = 1; u <= 8; u += 1) for (let l = 1; l <= 8; l += 1) for (let m = 1; m <= 6; m += 1) {
+    const v = castHexagram(u, l, m).verdict;
+    seen.add(v.tone);
+    for (const year of ['good', 'mid', 'hard']) {
+      const o = overall(v, year, '媽媽');
+      assert.equal(o.tone, v.tone, `${u}${l}${m} ${year}`);
+      assert.ok(o.text.startsWith(`卦象${v.level}：`), `${u}${l}${m} ${year}：${o.text}`);
+      assert.doesNotMatch(o.text, /今年|運勢|媽媽/);
+    }
+  }
+  assert.deepEqual([...seen].sort(), ['care', 'good', 'mid']);
 });
 
-test('金錢卦的結論看六爻用神：有力無傷吉、一助一傷中平、無力又受傷凶，再和今年運勢一起看', () => {
+test('金錢卦的結論看六爻用神：有力無傷吉、一助一傷中平、無力又受傷凶；今年的運勢不改等級', () => {
   const ly = (tone) => ({ tone, yong: { qin: '官鬼', level: { good: '有力', mid: '一助一傷', care: '無力' }[tone] } });
   assert.deepEqual(liuyaoVerdict(ly('good')), { tone: 'good', level: '吉', title: '六爻用神官鬼有力' });
   assert.deepEqual([liuyaoVerdict(ly('mid')).level, liuyaoVerdict(ly('care')).level], ['中平', '凶']);
-  assert.match(overall(liuyaoVerdict(ly('care')), 'good').text, /^卦象凶，好在今年的運勢撐得住/);
-  assert.match(overall(liuyaoVerdict(ly('mid')), 'mid').text, /^卦象中平：事情可以做/);
-  assert.equal(overall(liuyaoVerdict(ly('good')), 'good').tone, 'good');
+  assert.match(overall(liuyaoVerdict(ly('care')), 'good').text, /^卦象凶：現在阻力比較大/);
+  assert.match(overall(liuyaoVerdict(ly('mid')), 'hard').text, /^卦象中平：事情可以做/);
+  assert.equal(overall(liuyaoVerdict(ly('good')), 'hard').tone, 'good');
 });
 
 // ── 工作方向

@@ -562,7 +562,7 @@ export function mountJiehuo(root, ctx) {
       save(RECENT, mods.Log.pushRecent(recent, { params: r.params, q }, now));
       const a = analyze(r.params, r.cast, mods);
       const extra = await personal(a.topic);
-      present(a, { mods, q, extra, verdict: overall(a.v, extra ? extra.yearTone : 'mid', extra ? extra.who : '你'), mode: 'new', rep: rep ? { ...rep, now } : null, M: await coinsOf(a.cast) });
+      present(a, { mods, q, extra, mode: 'new', rep: rep ? { ...rep, now } : null, M: await coinsOf(a.cast) });
     } catch (err) {
       // 新舊版檔案混在一起（換版到一半）：先自動重新載入一次
       const text = failureText(err, `起卦失敗：${err && err.message ? err.message : '請確認網路後重新開啟 App'}`, { net: STALE_TEXT.fetch });
@@ -583,7 +583,7 @@ export function mountJiehuo(root, ctx) {
     const v = cast.method === 'coins' ? liuyaoVerdict(ly) : cast.verdict;
     // 梅花的應期看體用（生體、剋體的卦），金錢卦沒有體用，應期只看六爻
     const timing = cast.method === 'coins' ? null : I.timingOf(cast, params.when);
-    return { params, topic, cast, v, verdict: overall(v, 'mid'), ly, timing };
+    return { params, topic, cast, v, verdict: overall(v), ly, timing };
   }
 
   /** 第一次的結果（重複起卦時）：用參數重算，卦本身照舊；命盤、今年運勢不放 */
@@ -660,7 +660,7 @@ export function mountJiehuo(root, ctx) {
     const thisYear = career.future.years[0];
     const ys = prof.bazi ? (await import('../core/bazi.js')).yongShen(prof.bazi) : null;
     // walk：老師解卦「往哪個方位走走」避開這一年的煞位（和開運佈置同一張表，V2 第 1 輪 F2）
-    return { p, who, area, days, thisYear, birthYear: input.date.y, yearTone: thisYear.tone, blood: BLOOD[p.bloodType] || null, ys, items: ys ? F.ELEMENT_ITEMS[ys.primary] : null, walk: F.walkDirs(ys, today) };
+    return { p, who, area, days, thisYear, birthYear: input.date.y, blood: BLOOD[p.bloodType] || null, ys, items: ys ? F.ELEMENT_ITEMS[ys.primary] : null, walk: F.walkDirs(ys, today) };
   }
 
   /** 依據與限制：這個工具沒有老師卡，放在推算過程第一張的最後面（照哪一派起卦、斷吉凶，卦讀不到什麼） */

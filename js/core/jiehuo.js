@@ -114,7 +114,6 @@ export function askerGender(people) {
   return me && (me.gender === '男' || me.gender === '女') ? me.gender : null;
 }
 
-const TONE_RANK = { good: 2, mid: 1, care: 0 };
 const LIUYAO_LEVEL = { good: '吉', mid: '中平', care: '凶' };
 
 /**
@@ -125,22 +124,17 @@ export function liuyaoVerdict(ly) {
   return { tone: ly.tone, level: LIUYAO_LEVEL[ly.tone], title: `六爻用神${ly.yong.qin}${ly.yong.level}` };
 }
 
+const VERDICT_TEXT = {
+  good: '放心往前，把握接下來幾週。',
+  mid: '事情可以做，但要照步驟來，別期待一次到位。',
+  care: '現在阻力比較大，先守住、照顧好自己，等時機或換一個方法。',
+};
+
 /**
- * 把卦象結論（梅花總斷或六爻用神）和今年的整體運勢合成一句白話結論；卦凶運好、卦好運弱時講清楚是哪一邊在撐。
- * 「今年的運勢也幫你」只在今年真的是好運時講：沒填生日（不知道今年運勢，畫面傳 'mid'）或今年平平時，
- * 以前吉卦也會說「今年的運勢也幫你」，等於替不知道的事下斷語（2026-12-13 做老師解卦時發現，這句現在是解卦的第一句）。
+ * 卦象結論（梅花總斷或六爻用神）的白話一句，是老師解卦的第一句。只看卦，等級就是卦的等級。
+ * 不收今年的運勢（V2 X2）：卦講的是這件事、接下來幾週，年運講的是一整年，而且是頁首選的人的。以前把兩個相加，
+ * 凶卦碰上好年變成「事情可以做」、吉卦碰上差年降成中等。年運改寫在命盤那一段當背景（jiehuo-story.js 的 chartPara）。
  */
-export function overall(v, yearTone = 'mid', who = '你') {
-  const both = TONE_RANK[v.tone] + (yearTone === 'good' ? 2 : yearTone === 'hard' ? 0 : 1);
-  // 今年的運勢是頁首選的人的命盤：看別人時寫出是誰的（占卜分頁不把「你」換成名字，那裡的「你」是拿手機問事的人）
-  const whose = who === '你' ? '' : who;
-  if (both >= 3) {
-    const lead = yearTone === 'good' ? `卦象${v.level}、${whose ? `${whose}今年的運勢也幫忙` : '今年的運勢也幫你'}` : `卦象${v.level}`;
-    return { tone: 'good', text: `${lead}：${v.tone === 'good' ? '放心往前，把握接下來幾週。' : '前段會卡一下，撐過去就順。'}` };
-  }
-  if (both === 2) {
-    const lead = { care: `卦象${v.level}，好在${whose}今年的運勢撐得住`, good: `卦象${v.level}，但${whose}今年整體運勢偏弱`, mid: `卦象${v.level}` }[v.tone];
-    return { tone: 'mid', text: `${lead}：事情可以做，但要照步驟來，別期待一次到位。` };
-  }
-  return { tone: 'care', text: `卦象${v.level}：現在阻力比較大，先守住、照顧好自己，等時機或換一個方法。` };
+export function overall(v) {
+  return { tone: v.tone, text: `卦象${v.level}：${VERDICT_TEXT[v.tone]}` };
 }

@@ -109,6 +109,12 @@ function daysPara({ cast, ly, timing, extra }, today) {
 /** 命盤是誰的：頁首選的人（解惑畫面傳 extra.who；沒傳是自己） */
 const whoOf = (extra) => (extra && extra.who) || '你';
 
+// 年運是背景：講清楚看的是一整年、吉凶照卦（V2 X2）。今年平平時沒有背景可講，不寫
+const YEAR_BACK = {
+  good: '這一整年偏順，是助力',
+  hard: '這一整年偏弱，先留好備案',
+};
+
 /** 你的命盤（有填生日才有）：這個困擾的領域命盤怎麼說、今年是什麼樣的一年；「今年重點」那一區的摘要是說明文字，不放 */
 function chartPara(extra) {
   if (!extra) return null;
@@ -116,7 +122,10 @@ function chartPara(extra) {
   const bits = [];
   if (extra.area && extra.area.summary && extra.area.id !== 'year') bits.push(end(youTo(extra.area.summary, who)));
   const y = extra.thisYear;
-  if (y && y.headline) bits.push(youTo(`今年是「${y.headline}」${y.doList && y.doList[0] ? `：${y.doList[0]}` : ''}${y.watchList && y.watchList[0] ? `；${y.watchList[0]}` : ''}。`, who));
+  if (y && y.headline) {
+    bits.push(youTo(`今年是「${y.headline}」${y.doList && y.doList[0] ? `：${y.doList[0]}` : ''}${y.watchList && y.watchList[0] ? `；${y.watchList[0]}` : ''}。`, who));
+    if (YEAR_BACK[y.tone]) bits.push(`${who === '你' ? '' : who}${YEAR_BACK[y.tone]}；這件事的吉凶照這一卦看。`);
+  }
   return bits.length ? { k: `${who}的命盤`, tone: (y && YEAR_TONE[y.tone]) || 'info', text: bits.join('') } : null;
 }
 

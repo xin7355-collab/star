@@ -252,7 +252,7 @@ export function fengshuiBasis({ kua = true, ys = true } = {}) {
   );
 }
 
-/** 解惑：coins 是擲銅錢（六爻看用神），不然是梅花易數（時間、數字、看到聽到；六爻那張卡拿來對照）；chart 有沒有把今年的運勢合進結論 */
+/** 解惑：coins 是擲銅錢（六爻看用神），不然是梅花易數（時間、數字、看到聽到；六爻那張卡拿來對照）；chart 有沒有加上命盤和今年的運勢 */
 export function divineBasis({ coins = false, chart = false } = {}) {
   return basis(
     [!coins && 'meihua', 'liuyao', 'kaobian', chart && 'fuyi'],
@@ -261,7 +261,7 @@ export function divineBasis({ coins = false, chart = false } = {}) {
       coins
         ? '順不順看六爻的用神（代表這件事的那一爻）有沒有力；卦辭、爻辭講的是道理，說法不同時以用神為準。'
         : '順不順看體用（代表自己和這件事的兩個卦）誰生誰、誰剋誰；六爻和卦辭、爻辭拿來對照，說法不同時以體用為準。',
-      chart && '結論也看今年的運勢：卦象順、今年偏弱時，會說可以做，但要照步驟來。',
+      chart && '卦看這件事、接下來幾週；今年的運勢看一整年，只寫成背景，不改卦的吉凶。',
       '卦不讀打的字，只照選的困擾類型看。',
       '同一件事以第一次起的卦為準，連著問不會更準。',
     ],

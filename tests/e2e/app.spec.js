@@ -2503,7 +2503,9 @@ test('解惑看別人（第十四輪，2026/12/24）：命盤那幾段寫頁首�
   await expect(para('開運')).toContainText('往東北、西南方走走；');
   for (const k of ['媽媽的命盤', '開運']) await expect(para(k)).not.toContainText('你');
   await expect(para('哪幾天')).not.toContainText('照你的命盤');
-  await expect(story.locator('.story-lead')).not.toContainText('幫你');
+  // 第一句只講卦（V2 X2）：不拿媽媽今年的運勢改這一卦的吉凶
+  await expect(story.locator('.story-lead')).toHaveText(/^卦象(大吉|吉|小吉|中平|小凶|凶)：/);
+  await expect(story.locator('.story-lead')).not.toContainText(/幫你|今年|媽媽/);
   await expect(story).not.toContainText(WORK);
   // 問事的人還是拿手機的人
   await expect(para('現在')).toContainText(/^現在你問的事正處在「/);
@@ -8921,7 +8923,7 @@ test('占卜：解惑擲銅錢（手機代擲、自己選幾個背面；沒擲�
   await expect(story.locator('.hexa').nth(1).locator('.yao.flip')).toHaveCount(2);
   // 金錢卦用不了梅花體用：結論看六爻（沒有梅花的「時間怎麼走」）。老師解卦講兩個動爻各對你的意思：
   // 照考變占以上面那一爻（上六）為主，九三是「另一句」
-  await expect(story.locator('.story-lead')).toHaveText(/^卦象(吉|中平|凶)(、今年的運勢也幫你)?[：，]/);
+  await expect(story.locator('.story-lead')).toHaveText(/^卦象(吉|中平|凶)：/);
   await expect(story.locator('.story-k')).toHaveText(['現在', '往哪裡走', '卦裡最要緊的一句', '另一句', '細看這件事', '哪幾天', '你的命盤', '開運']);
   await expect(story.locator('.story-p', { hasText: '卦裡最要緊的一句' }).locator('span')).toHaveText('「濡其首，厲。」這句話的意思：過頭了，要趕快收手。');
   await expect(story.locator('.story-p', { hasText: '另一句' }).locator('span')).toHaveText(/^「高宗伐鬼方，三年克之，小人勿用。」提醒你：/);

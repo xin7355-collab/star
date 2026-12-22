@@ -109,13 +109,13 @@ test('5E：照這個人實際用到的列——沒排紫微、沒填血型、沒
   // 沒填性別排不出命卦：不列八宅派
   assert.ok(!B.fengshuiBasis({ kua: false }).schools.includes('bazhai'));
   assert.match(limits(B.fengshuiBasis({ kua: false })), /還沒填性別/);
-  // 擲銅錢看用神、梅花看體用；沒填生日就不講今年的運勢
+  // 擲銅錢看用神、梅花看體用；沒填生日就不講今年的運勢，有填也寫明不改卦的吉凶（V2 X2）
   assert.ok(!B.divineBasis({ coins: true }).schools.includes('meihua'));
   assert.ok(B.divineBasis({}).schools.includes('meihua'));
   assert.match(limits(B.divineBasis({ coins: true })), /以用神為準/);
   assert.match(limits(B.divineBasis({})), /以體用為準/);
   assert.doesNotMatch(limits(B.divineBasis({})), /今年的運勢/);
-  assert.match(limits(B.divineBasis({ chart: true })), /今年的運勢/);
+  assert.match(limits(B.divineBasis({ chart: true })), /今年的運勢看一整年，只寫成背景，不改卦的吉凶/);
   // 掌紋三種看法各講各的；紫微兩種換年、瑪雅兩種曆法也是
   assert.equal(new Set(HAND_SCHOOLS.map(({ id }) => B.palmBasis({ school: id }).limits[0])).size, HAND_SCHOOLS.length);
   assert.notEqual(limits(B.ziweiBasis({ yearDivide: 'exact' })), limits(B.ziweiBasis({ yearDivide: 'normal' })));
