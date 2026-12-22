@@ -84,7 +84,8 @@
   </header>
 
   <main id="main">
-    <section id="view-today" class="view" aria-label="今日運勢"></section>
+    <!-- 程式載好就換掉；8 秒還沒載好（網路中斷、啟動時出錯）才出現，以前只剩標題列、什麼都沒說 -->
+    <section id="view-today" class="view" aria-label="今日運勢"><p class="card boot-wait">還沒打開：網路慢的話再等一下。一直停在這裡，先確認網路，再把 App 從多工畫面往上滑掉重開（在 Safari 就關掉這一頁再打開）。名單和紀錄都還在這支手機裡。</p></section>
     <section id="view-fortune" class="view" aria-label="時運" hidden></section>
     <section id="view-destiny" class="view" aria-label="命盤" hidden></section>
     <section id="view-oracle" class="view" aria-label="占卜" hidden></section>

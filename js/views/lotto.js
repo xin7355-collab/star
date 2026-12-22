@@ -12,7 +12,7 @@ import { revealResult } from '../ui/reveal.js';
 import { ballsRow, sidesRow } from '../ui/widgets.js';
 import { partsList } from '../ui/parts.js';
 import { masterCard } from '../ui/master.js';
-import { processFold } from '../ui/fold.js';
+import { processFold, reloadCard } from '../ui/fold.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 import { mainSunSign, SIGNS } from '../core/zodiac.js';
 import { lifeAt } from '../core/age.js';
@@ -29,15 +29,17 @@ export function mountLotto(root, ctx) {
     const my = token;
     clear(root);
     root.append(h('section', { class: 'card' }, h('div', { class: 'skeleton', style: { height: '90px' } })));
-    let mods;
+    // 算到一半出錯也要接：以前只接下載不到，算錯時永遠停在骨架
     try {
-      mods = await Promise.all([import('../core/bazi.js'), import('../core/windfall.js'), import('../core/numerology.js'), import('../core/timing-life.js'), import('../core/lotto-master.js')]);
-    } catch {
-      if (my === token) fill(root, h('section', { class: 'card' }, h('p', { class: 'warn', text: '選號元件載入失敗，請確認網路後重新開啟 App。' })));
-      return;
+      const mods = await Promise.all([import('../core/bazi.js'), import('../core/windfall.js'), import('../core/numerology.js'), import('../core/timing-life.js'), import('../core/lotto-master.js')]);
+      if (my === token) fill(root, ...reveal(cardsOf(mods)));
+    } catch (err) {
+      const card = my === token && reloadCard(err, '選號');
+      if (card) fill(root, card);
     }
-    if (my !== token) return;
-    const [{ buildBazi }, W, NUM, TL, { lottoMaster }] = mods;
+  }
+
+  function cardsOf([{ buildBazi }, W, NUM, TL, { lottoMaster }]) {
     const person = ctx.getActive();
     const natal = ctx.getNatal();
     const input = person ? ctx.inputOf(person) : null;
@@ -45,10 +47,7 @@ export function mountLotto(root, ctx) {
     const today = zoneToday(DEFAULT_TZ);
     const life = lifeAt(input ? input.date.y : null, today.y);
     // 頁首選的是孩子：不算偏財走勢、不給號碼（今日頁第十二輪起也不放孩子的偏財卡），只說為什麼、給一顆換回自己的按鈕
-    if (life === 'young') {
-      fill(root, ...reveal([youngCard(person, today), oddsCard(W)]));
-      return;
-    }
+    if (life === 'young') return [youngCard(person, today), oddsCard(W)];
     let bazi = null;
     if (input) {
       const b = buildBazi(input, { gender: person.gender || null, sect: settings.sect, solarTime: settings.solarTime, today });
@@ -59,17 +58,14 @@ export function mountLotto(root, ctx) {
     const profile = W.luckyProfile({ bazi, birth, lifePathNumber: birth ? NUM.lifePath(birth).number : null });
     const pick = pickCard(W, person, today, profile);
     // 沒有生日：七天都是 50，講哪天旺就是亂講，只說填了會多什麼
-    if (!bazi) {
-      fill(root, ...reveal([pick.card, birthCard(), folded([pick.how, oddsCard(W)])]));
-      return;
-    }
+    if (!bazi) return [pick.card, birthCard(), folded([pick.how, oddsCard(W)])];
     const outlook = W.windfallOutlook(today, 7, { bazi, signIndex, birth });
     const natal7 = W.natalWealth(bazi);
     const m = lottoMaster({ list: outlook.list, natal: natal7, life, natalText: TL.natalWealthText(natal7, life), noHour: !input.time });
     const teacher = masterCard({ id: 'lotto-master', sub: '這七天的偏財', verdict: m.verdict, points: m.points, closing: m.closing, basis: basisText(m.basis, ctx.getSettings()), span: false });
     // 長輩的建議不講「副業、投資機會」「本業與正財」（和今日頁同一份 WINDFALL_OLD）；等級、分數不變
     const best = TL.windfallFor(outlook.best, life);
-    fill(root, ...reveal([pick.card, teacher, folded([pick.how, outlookCard({ list: outlook.list, best }, signIndex !== null ? SIGNS[signIndex].name : null), oddsCard(W)])]));
+    return [pick.card, teacher, folded([pick.how, outlookCard({ list: outlook.list, best }, signIndex !== null ? SIGNS[signIndex].name : null), oddsCard(W)])];
   }
 
   const folded = (cards) => processFold(cards, { key: 'lotto' });
@@ -124,7 +120,7 @@ export function mountLotto(root, ctx) {
 
   function pickCard(W, person, today, profile) {
     let game = load('lottoGame', 'lotto649');
-    if (!W.GAMES[game]) game = 'lotto649';
+    if (!Object.hasOwn(W.GAMES, game)) game = 'lotto649';
     const ballsBox = h('div', { 'aria-live': 'polite' });
     const reasons = h('ul', { class: 'reasons' });
     const meta = h('p', { class: 'muted small' });

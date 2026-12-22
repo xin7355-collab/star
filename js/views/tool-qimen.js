@@ -330,6 +330,7 @@ export async function drawQimen(p, input, opts) {
       const msg = `這個時間排不出來（${err && err.message ? err.message : '計算錯誤'}）：換一個日期或時辰，或按「現在」。`;
       fill(masterBox, h('section', { class: 'card' }, h('p', { class: 'warn', text: msg })));
       for (const box of [hoursBox, said, edgeNote, summary, gridBox, goodLine, detail, lifeBody]) fill(box);
+      if (lifeCard) lifeCard.hidden = true; // 沒有盤就沒有年命，不留一張只剩標題的卡
       return;
     }
     const now = nowTw();
@@ -367,6 +368,7 @@ export async function drawQimen(p, input, opts) {
     fill(goodLine, `這個時辰比較順的方向：${goods.map((r) => `${r.dir}（${r.gua}${r.kong ? '，空' : ''}）`).join('、')}。${goods.some((r) => r.kong) ? '標「空」的是旬空，好事容易落空、拖延，排在最後。' : ''}${dirShaNote(goods.map((r) => r.dir), when, now)}點格子看為什麼。`);
     pick(picked);
     if (life) fill(lifeBody, ...lifeEl(c, timeText));
+    if (lifeCard) lifeCard.hidden = false;
   }
 
   const whenCard = h('section', { class: 'card', id: 'qimen-when' },

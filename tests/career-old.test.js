@@ -7,11 +7,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildZiwei } from '../js/core/ziwei.js';
-import { buildBazi, yongShen } from '../js/core/bazi.js';
+import { buildBazi, yongShen, liunian } from '../js/core/bazi.js';
 import { buildNatal } from '../js/core/natal.js';
 import { buildCareer, careerTimeline, promotionOutlook, NATURES, TIMELINE_MODE, TIMELINE_MODE_OLD } from '../js/core/career.js';
 import { buildLifeline } from '../js/core/lifeline.js';
-import { yearOf } from '../js/core/lifeline-texts.js';
+import { yearOf, shishenTextOf, toneText } from '../js/core/lifeline-texts.js';
 import { lifePath } from '../js/core/numerology.js';
 import { careerPlan, careerMaster, recommendJobs, jobOf, OLD_NATURE } from '../js/core/jobs.js';
 import { workFitReport } from '../js/core/work-fit.js';
@@ -224,4 +224,26 @@ test('大人（王小明，36 歲）照舊：有推薦、新興產業、30 年�
   assert.doesNotMatch(m.verdict, /想找點事做/);
   assert.ok(p.fit(recommendJobs({ ranked: p.career.ranked, ys: p.ys, n: 60, age: p.age })).points.some((x) => /^具體的工作/.test(x.claim)));
   assert.ok(jobOf('accountant'));
+});
+
+// V2 第 7 輪驗收掃到：總評、時間軸的重點都照長輩講了，展開某一年的依據還寫「正職收入穩定」「考核與升遷」「投資理財記得設停損」
+test('長輩工作時間軸每一年的依據：喜忌、流年十神那兩句也照長輩講（和人生時間軸、綜合解讀同一句）；大人照舊', () => {
+  let changed = 0;
+  let hard = 0;
+  for (const [I, g, name] of ELDERS) {
+    const bazi = buildBazi(I, { gender: g, today: TODAY });
+    for (const y of person(I, g, name).career.future.years) {
+      const line = y.points.find((x) => x.system === '八字').text;
+      assert.doesNotMatch(line, /正職|考核|升遷|停損|合夥|職位|考證照/, `${name} ${y.year}：${line}`);
+      const own = shishenTextOf(y.shishen, 'old');
+      if (own) { assert.ok(line.endsWith(own), line); changed += 1; }
+      const { tone } = liunian(bazi, [y.year])[0];
+      assert.ok(line.includes(toneText(tone, 'old')), line);
+      if (tone.gan + tone.zhi === '忌忌') { assert.match(line, /重大決定和家人商量/); hard += 1; }
+    }
+  }
+  assert.ok(changed >= 6, `走到幾年：${changed}`);
+  assert.ok(hard >= 1, '要有干支都是忌神的那一年');
+  const adult = person(mk(1990, 8, 15, 6), '男', '我').career.future.years.find((y) => y.shishen === '正財');
+  assert.match(adult.points.find((x) => x.system === '八字').text, /正職收入穩定，適合理財規劃、腳踏實地累積。$/);
 });

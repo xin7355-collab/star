@@ -174,14 +174,13 @@ export async function drawCross(p, input, opts, { ctx }) {
     try {
       r = compute();
     } catch (err) {
+      // 寫在外面看得到的「要注意的主題」；逐題的卡整塊收起來。以前只寫在收著的摺疊裡，外面是一排只剩標題的卡
       const msg = `這一段算不出來（${err && err.message ? err.message : '計算錯誤'}）：換一天再試，或按「回到今天」。`;
-      fill(periods, h('p', { class: 'warn', text: msg }));
-      fill(warnBody);
-      groupBodies.forEach((body) => fill(body));
-      fill(basisBody);
-      topicCards(shownLife || 'work');
+      for (const box of [periods, warnBody]) fill(box, h('p', { class: 'warn', text: msg }));
+      topicsBox.hidden = true;
       return;
     }
+    topicsBox.hidden = false;
     const gap = gapCross(r.systems);
     fill(gapBox, gap ? h('p', { class: 'muted fine data-gap', text: gap }) : null);
     fill(periods, h('h3', { text: r.label }), h('ul', { class: 'cross-systems' }, r.systems.map(sysLine)));

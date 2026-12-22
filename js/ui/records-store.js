@@ -6,13 +6,32 @@ import {
   sanitizePerson, sanitizeHistory, sanitizeSettings, addHistory, newId, LIMITS,
 } from '../core/records.js';
 
+// 一筆一筆讀：以前一筆丟錯、或存的不是清單，整個 App 就打不開，連備份都匯不出來
+const rows = (key) => [load(key)].flat().filter((x) => x && typeof x === 'object');
+const read = (fix, x) => {
+  try {
+    return fix(x);
+  } catch {
+    return null;
+  }
+};
+
+// 讀不出來的人：名單上寫是誰，存檔時原樣留著（以後的版本讀得出來就自己回來），不能默默不見
+let unread = [];
+export const unreadNames = () => unread.map((x) => (typeof x.name === 'string' && x.name.slice(0, LIMITS.name)) || '沒有名字');
+
 export function loadAll() {
-  let people = (load('people') || []).map(sanitizePerson).filter(Boolean);
-  const history = (load('history') || []).map(sanitizeHistory).filter(Boolean);
+  unread = [];
+  let people = rows('people').flatMap((x) => {
+    const p = read(sanitizePerson, x);
+    if (!p && (x.name || x.raw)) unread.push(x);
+    return p || [];
+  });
+  const history = rows('history').map((x) => read(sanitizeHistory, x)).filter(Boolean);
   const settings = sanitizeSettings(load('settings'));
   const legacy = load('profile');
   if (legacy && people.length === 0) {
-    const me = sanitizePerson({ id: newId('p'), name: '我', self: true, raw: { ...legacy, calendar: 'solar' } });
+    const me = read(sanitizePerson, { id: newId('p'), name: '我', self: true, raw: { ...legacy, calendar: 'solar' } });
     if (me) {
       people = [me];
       settings.activeId = me.id;
@@ -27,7 +46,8 @@ export function loadAll() {
 
 /** 寫入；回傳 false 代表儲存空間不足或被瀏覽器擋下 */
 export function persist(state) {
-  const ok1 = save('people', state.people);
+  unread = unread.filter((x) => !state.people.some((p) => p.id === x.id)); // 從備份匯回來的那個人不用再留
+  const ok1 = save('people', [...state.people, ...unread]);
   const ok2 = save('history', state.history);
   const ok3 = save('settings', state.settings);
   return ok1 && ok2 && ok3;
@@ -53,7 +73,12 @@ export function appendHistory(state, entry) {
   return { ...state, history: addHistory(state.history, { id: newId('h'), ...entry }) };
 }
 
+export function dropUnread() {
+  unread = [];
+}
+
 export function wipeAll() {
   removeAll();
+  unread = [];
   return { people: [], history: [], settings: sanitizeSettings(null) };
 }

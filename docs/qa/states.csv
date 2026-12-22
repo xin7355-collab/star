@@ -1,428 +1,281 @@
 surface,kind,state,status,evidence,note
-運勢卡,data_view,loading,NA,,運勢在手機上同步計算（約 0.1 秒），沒有非同步載入
-運勢卡,data_view,empty,DONE,code:js/views/fortune.js 還沒填生日的提示卡與「點上方任一星座」,
-運勢卡,data_view,error,NA,,純計算；生日在表單已驗證，沒有會失敗的外部呼叫
-運勢卡,data_view,populated,DONE,e2e:第一次使用：輸入生日 → 星盤、農曆生日、運勢與農民曆,
-農民曆卡,data_view,loading,DONE,code:js/views/fortune.js「農民曆載入中…」,
-農民曆卡,data_view,empty,NA,,每一天都有農民曆資料
-農民曆卡,data_view,error,DONE,code:js/views/fortune.js「農民曆載入失敗，請確認網路後重新開啟 App」,
-農民曆卡,data_view,populated,DONE,e2e:離線：載入過一次後，連不上網站也能開啟並計算,
-AI 短評卡,data_view,loading,DONE,code:js/views/fortune.js「載入 AI 短評中…」,
-AI 短評卡,data_view,empty,DONE,code:js/views/fortune.js「這個期間的短評尚未產生」,
-AI 短評卡,data_view,error,DONE,test:tests/ai-client.test.js 退避後放棄時丟出中文錯誤；畫面顯示錯誤與「再試一次」,
-AI 短評卡,data_view,populated,DONE,手動 E2E（模擬 Worker 回應，先 202 再 200）,未進 repo 測試：需要真的 Worker 網址才會顯示
-命理結果,data_view,loading,DONE,code:js/views/destiny.js「計算中…」與「載入中…」,
-命理結果,data_view,empty,DONE,design-qa:empty-destiny 快照（320／390 CLEAN）,
-命理結果,data_view,error,DONE,code:js/views/destiny.js warnCard（例：紫微需要出生時間）＋「到我的編輯資料」,
-命理結果,data_view,populated,DONE,e2e:命理：八字、流年、紫微、瑪雅、生命靈數、稱骨都算得出來,
-名單,data_view,loading,NA,,名單從本機同步讀取
-名單,data_view,empty,DONE,design-qa:empty-me 快照（第一次使用的生日表單）,
-名單,data_view,error,DONE,code:js/views/me.js「這個人的生日資料不完整，請按編輯重新儲存」,
-名單,data_view,populated,DONE,e2e:名單：新增農曆生日的家人（不搶走「我」）、從名單配對、塔羅，都記到本機紀錄,
-查詢紀錄,data_view,loading,NA,,紀錄從本機同步讀取
-查詢紀錄,data_view,empty,DONE,e2e:第一次使用：輸入生日 → 星盤、農曆生日、今日運勢、時運與農民曆（查詢紀錄（0）有索引盒小圖和說明）,線條小圖打開摺疊才畫
-查詢紀錄,data_view,error,DONE,code:js/app.js commit()：儲存失敗時提示「手機儲存空間不足…請先匯出備份」,
-查詢紀錄,data_view,populated,DONE,e2e:命理：八字、流年、紫微、瑪雅、生命靈數、稱骨都算得出來（查詢紀錄（1））,
-生日表單,form,default,DONE,e2e:第一次使用：輸入生日 → 星盤、農曆生日、運勢與農民曆,
-生日表單,form,focus_visible,DONE,design-qa:empty-me 快照鍵盤 Tab 實測,
-生日表單,form,validation_error,DONE,test:tests/date-tz.test.js 與 calendar-bazi.test.js 的錯誤訊息；畫面以提示訊息顯示,
-生日表單,form,submitting,DONE,e2e:送出中：按鈕顯示八卦載入動畫與「排盤中…」並鎖住，不會重複送出,攔住農曆函式庫的下載實測
-生日表單,form,success,DONE,code:js/views/me.js「已儲存在這支手機」＋顯示星盤,
-生日表單,form,server_error,DONE,e2e:載入失敗：提示能做什麼、已填資料保留,沒有伺服器；唯一會失敗的非同步是延後載入的農曆函式庫
-匯入備份,action,default,DONE,e2e:備份：匯出 → 清除 → 匯入，名單與紀錄都還原,
-匯入備份,action,hover,NA,,觸控裝置為主
-匯入備份,action,focus_visible,DONE,design-qa:me 快照鍵盤 Tab 實測（展開備份區塊）,
-匯入備份,action,disabled,NA,,沒有停用狀態
-匯入備份,action,busy,NA,,檔案上限 1MB，同步解析
-匯入備份,action,failure,DONE,test:tests/records.test.js 備份檔驗證；畫面顯示錯誤原因,
-塔羅抽牌,action,default,DONE,e2e:名單：新增農曆生日的家人（不搶走「我」）、從名單配對、塔羅，都記到本機紀錄,
-塔羅抽牌,action,hover,NA,,觸控裝置為主
-塔羅抽牌,action,focus_visible,DONE,design-qa:tarot 快照鍵盤 Tab 實測,
-塔羅抽牌,action,disabled,NA,,沒有停用狀態
-塔羅抽牌,action,busy,DONE,e2e:塔羅儀式（儀式畫面顯示「已選 n／N」，可關掉不抽；輕量或關閉動畫時直接出結果）,
-塔羅抽牌,action,failure,DONE,code:js/views/tarot.js 儀式模組載不到時直接抽，不會按了沒反應；抽牌只用手機內建加密亂數,
-整頁,page,narrow_320,DONE,e2e:版面：320px 寬的手機，各分頁與面板都沒有水平捲動、沒有「null／undefined」字樣,CI 上 Chromium 與 WebKit 都跑
-整頁,page,wide_1440,DONE,npm run qa:design（wide-* 10 張 1440 快照 CLEAN）,
-整頁,page,long_content,DONE,npm run qa:design（long-* 20 張 320／390 快照 CLEAN）,名單 50 人、紀錄 300 筆、名字 20 字無空格英文
-運勢卡,data_view,long_content,DONE,npm run qa:design（long-fortune：今年 12 個月與 AI 短評 200 字）,
-農民曆卡,data_view,long_content,DONE,npm run qa:design（long-fortune：2027-12-31 宜 30 項，兩年內最多）,
-AI 短評卡,data_view,long_content,DONE,npm run qa:design（long-fortune：模擬 200 字含無空格長網址；Worker 上限 200 字）,
-命理結果,data_view,long_content,DONE,npm run qa:design（long-bazi／long-ziwei：正在看的人是 20 字英文名字）,
-名單,data_view,long_content,DONE,npm run qa:design（long-me：50 人上限、20 字中文與無空格英文名字）,
-查詢紀錄,data_view,long_content,DONE,npm run qa:design（long-me：300 筆只列最近 50 筆並提示；標題 60 字、摘要 400 字）,
-精準配對,action,default,DONE,e2e:名單：新增農曆生日的家人（不搶走「我」）、從名單配對、塔羅，都記到本機紀錄,
-精準配對,action,hover,NA,,觸控裝置為主
-精準配對,action,focus_visible,DONE,npm run qa:design（match 快照鍵盤 Tab 實測）,
-精準配對,action,disabled,DONE,code:js/views/match.js 計算中按鈕停用,與生日表單同一做法（生日表單有 E2E）
-精準配對,action,busy,DONE,code:js/views/match.js「計算中…」,與生日表單同一做法（生日表單有 E2E）
-精準配對,action,failure,DONE,code:js/views/match.js「第 N 位：錯誤原因」提示,
-今日儀表板,data_view,loading,DONE,code:js/views/today.js 骨架＋「計算今天的運勢中…」,
-今日儀表板,data_view,empty,DONE,npm run qa:design（empty-today：「輸入生日，打開你的專屬運勢」）,
-今日儀表板,data_view,error,DONE,code:js/views/today.js「今日運勢需要的元件載入失敗，請確認網路後重新開啟 App。」,
-今日儀表板,data_view,populated,DONE,e2e:今日：綜合指數有依據、吉時表可點、偏財與幸運號碼可再換一組,
-今日儀表板,data_view,long_content,DONE,npm run qa:design（long-today：AI 短評與宜忌最多的一天）,
-吉時表,control,default,DONE,e2e:今日：綜合指數有依據、吉時表可點、偏財與幸運號碼可再換一組,
-吉時表,control,hover,NA,,觸控裝置為主
-吉時表,control,focus_visible,DONE,npm run qa:design（today 快照鍵盤 Tab 實測）,
-吉時表,control,active,DONE,e2e:點選後 aria-pressed＝true、下方顯示該時段建議,
-吉時表,control,disabled,NA,,每個時段都可點
-近期提醒,data_view,loading,DONE,code:js/views/fortune.js 骨架,
-近期提醒,data_view,empty,DONE,code:js/views/fortune.js「最近沒有特別需要注意的天象或沖煞。」,
-近期提醒,data_view,error,DONE,code:js/views/fortune.js「提醒元件載入失敗，請確認網路後重新開啟 App。」,
-近期提醒,data_view,populated,DONE,e2e:時運：近期提醒與擇日（換活動、點日期看理由）,
-近期提醒,data_view,long_content,DONE,code:先列 6 則＋「顯示全部 N 則」；npm run qa:design（long-fortune）,
-擇日,data_view,loading,DONE,code:js/views/fortune.js 骨架,
-擇日,data_view,empty,NA,,固定排出 30 天，一定有資料
-擇日,data_view,error,DONE,code:載入失敗時同一張提醒卡顯示原因（與近期提醒共用元件）,
-擇日,data_view,populated,DONE,e2e:時運：近期提醒與擇日（換活動、點日期看理由）,
-擇日,data_view,long_content,NA,,固定 30 天格子與前 5 名
+整個 App,page,narrow_320,DONE,e2e:版面：320px 寬的手機,
+整個 App,page,wide_1440,DONE,qa:wide,每個分頁、18 個工具、占卜各一張
+整個 App,page,long_content,DONE,qa:long,49 個人、20 字名字，320 和 390 寬
+打開 App（程式還沒載好）,data_view,loading,NA,,先出現標題列和頁尾，載好就換成今日；正常不到一秒
+打開 App（程式還沒載好）,data_view,empty,DONE,e2e:第一次使用：輸入生日 → 星盤、農曆生日、今日運勢、時運與農民曆,
+打開 App（程式還沒載好）,data_view,error,DONE,e2e:第一次打開就有檔案沒下載到,程式一行都沒跑：index.html 放好的說明 8 秒後出現
+打開 App（程式還沒載好）,data_view,populated,DONE,e2e:今日第一屏：一句結論和第一段重點不用捲就看得到、分數旁列出各系統方向、日期行有節氣,
+打開 App（程式還沒載好）,data_view,long_content,NA,,只有一段固定的說明
+今日,data_view,loading,DONE,code:js/views/today.js「計算今天的運勢中…」,骨架＋一行說明
+今日,data_view,empty,DONE,qa:standard:empty-today,還沒填生日：說明能看什麼、一顆「去填生日」
+今日,data_view,error,DONE,e2e:整頁載不出來（V2 驗收）：按過「重新整理」還是下載不到,
+今日,data_view,populated,DONE,e2e:今日：綜合指數有依據、吉時表可點、偏財與幸運號碼可再換一組,
+今日,data_view,long_content,DONE,qa:long:today,摺疊全部打開再量
+今日的推算過程（打開才下載）,data_view,loading,DONE,e2e:平常打開 App 不下載畫推算卡的程式,
+今日的推算過程（打開才下載）,data_view,empty,NA,,有生日就一定有這幾張卡；沒有生日時整塊不出現
+今日的推算過程（打開才下載）,data_view,error,DONE,e2e:檔案下載不到：說清楚、按「重新整理」回到今日自動打開,畫到一半出錯另有一條「畫卡畫到一半出錯」
+今日的推算過程（打開才下載）,data_view,populated,DONE,e2e:平常打開 App 不下載畫推算卡的程式,
+今日的推算過程（打開才下載）,data_view,long_content,DONE,qa:long:today,摺疊全部打開再量
+時運,data_view,loading,DONE,e2e:第一次打開的分頁,
+時運,data_view,empty,DONE,code:js/views/fortune.js「先到「我的」填生日」,
+時運,data_view,error,DONE,e2e:下載不到行運程式才請人檢查網路,
+時運,data_view,populated,DONE,e2e:時運：期間列貼在分頁列正上方,
+時運,data_view,long_content,DONE,qa:long:fortune,摺疊全部打開再量
+近期提醒與擇日,data_view,loading,DONE,"code:js/views/fortune.js「class: 'skeleton', style: { height: '80px' }」",骨架
+近期提醒與擇日,data_view,empty,DONE,code:js/views/fortune.js「最近沒有特別需要注意的天象」,
+近期提醒與擇日,data_view,error,DONE,e2e:時運的提醒、擇日、農民曆算到一半出錯,
+近期提醒與擇日,data_view,populated,DONE,e2e:時運：近期提醒與擇日,
+近期提醒與擇日,data_view,long_content,DONE,code:js/views/fortune.js「showAllReminders」,先列 6 則，其他按了才展開
+命盤的 18 個工具,data_view,loading,DONE,code:js/views/destiny.js「loader('排盤中…')」,
+命盤的 18 個工具,data_view,empty,DONE,e2e:沒填出生時間（V2 第 6 輪 6H）,缺出生時間、性別的工具寫少看了什麼、帶去補
+命盤的 18 個工具,data_view,error,DONE,e2e:命盤下載不到計算程式,
+命盤的 18 個工具,data_view,populated,DONE,e2e:命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生命靈數、稱骨都算得出來,
+命盤的 18 個工具,data_view,long_content,DONE,qa:long,18 個工具都用 49 人、20 字名字的名單量過
+老師卡（結論、為什麼、依據與限制）,data_view,loading,NA,,和工具一起出現，不另外載入
+老師卡（結論、為什麼、依據與限制）,data_view,empty,DONE,e2e:名單只有自己、沒有紀錄,沒有內容的重點不列，不會出現空白的卡
+老師卡（結論、為什麼、依據與限制）,data_view,error,NA,,和工具同一次計算：算不出來時整個工具換成說明，見「命盤的 18 個工具」
+老師卡（結論、為什麼、依據與限制）,data_view,populated,DONE,e2e:老師解盤先給三行結論,
+老師卡（結論、為什麼、依據與限制）,data_view,long_content,DONE,e2e:頁長（V2 驗收第 6 條）,
+交叉分析,data_view,loading,DONE,code:js/views/destiny.js「loader('排盤中…')」,
+交叉分析,data_view,empty,DONE,code:js/views/tool-cross.js「這段期間沒有系統說要小心的主題。」,
+交叉分析,data_view,error,DONE,e2e:命盤的工具算到一半出錯,奇門、行事曆也在這一條
+交叉分析,data_view,populated,DONE,e2e:交叉分析：同一段時間各系統並列,
+交叉分析,data_view,long_content,DONE,qa:long:cross,五個系統都有話說的主題
+我需要的人：名單比對,data_view,loading,DONE,e2e:第一輪填完名字時,
+我需要的人：名單比對,data_view,empty,DONE,e2e:名單只有自己、沒有紀錄,
+我需要的人：名單比對,data_view,error,DONE,e2e:名單比對出錯（以前沒人接,
+我需要的人：名單比對,data_view,populated,DONE,e2e:我需要的人（12/15）,
+我需要的人：名單比對,data_view,long_content,DONE,qa:long:people,49 個人、20 字名字
+名單與「我的」,data_view,loading,NA,,名單在手機裡，打開就有
+名單與「我的」,data_view,empty,DONE,qa:standard:empty-me,第一次打開：生日表單和說明
+名單與「我的」,data_view,error,DONE,e2e:名單裡有一個人的資料讀不出來,星盤算錯只換那一張，另有一條測試
+名單與「我的」,data_view,populated,DONE,e2e:名單：新增農曆生日的家人,
+名單與「我的」,data_view,long_content,DONE,qa:long:me,49 個人、20 字名字
+一個人的卡片,data_view,loading,DONE,code:js/views/person-card.js「計算中…」,
+一個人的卡片,data_view,empty,DONE,code:js/views/person-card.js「生日資料不完整：按「編輯」補上」,
+一個人的卡片,data_view,error,DONE,code:js/views/person-card.js「這次沒算出來；生日、太歲照常看」,
+一個人的卡片,data_view,populated,DONE,e2e:每個人的卡片（#284）,
+一個人的卡片,data_view,long_content,DONE,qa:long:me-card,20 字名字、沒填出生時間
+查詢紀錄,data_view,loading,NA,,紀錄在手機裡，打開就有
+查詢紀錄,data_view,empty,DONE,e2e:第一次使用：輸入生日 → 星盤、農曆生日、今日運勢、時運與農民曆,「還沒有紀錄」＋小圖，說明什麼會存在這裡
+查詢紀錄,data_view,error,DONE,e2e:占卜：解惑起卦紀錄,舊版存的紀錄不能重開時講清楚原因
+查詢紀錄,data_view,populated,DONE,e2e:占卜：解惑起卦紀錄,
+查詢紀錄,data_view,long_content,DONE,qa:long:jiehuo-log,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+找功能的結果,data_view,loading,NA,,索引約 20KB，第一次打字時才載入，打完字就出現
+找功能的結果,data_view,empty,DONE,code:js/views/destiny.js「：換個說法（例如「財運」」,
+找功能的結果,data_view,error,DONE,code:js/views/destiny.js「找功能沒有載入成功」,
+找功能的結果,data_view,populated,DONE,e2e:找功能（12/8 介面盤點）,
+找功能的結果,data_view,long_content,DONE,code:js/views/destiny.js「多打幾個字可以縮小範圍」,最多先列 6 個
+解惑的結果,data_view,loading,DONE,code:js/views/jiehuo.js「起卦中…」,
+解惑的結果,data_view,empty,DONE,e2e:名單只有自己、沒有紀錄,還沒起卦：四個占卜面板都看過
+解惑的結果,data_view,error,DONE,e2e:解惑要用的檔案下載不到,起卦算錯時寫「起卦失敗：原因」
+解惑的結果,data_view,populated,DONE,e2e:占卜：解惑（選困擾、起卦、命盤、好日子、具體做法、存紀錄,
+解惑的結果,data_view,long_content,DONE,qa:long:jiehuo,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+塔羅的結果,data_view,loading,DONE,e2e:塔羅儀式：洗牌、扇形、點牌與停留抽牌、翻牌,
+塔羅的結果,data_view,empty,DONE,e2e:名單：新增農曆生日的家人,「還沒抽牌」說明抽了會出現什麼
+塔羅的結果,data_view,error,DONE,e2e:占卜算到一半出錯,抽牌儀式載不到時直接抽，另有一條
+塔羅的結果,data_view,populated,DONE,e2e:塔羅抽完先講答案,
+塔羅的結果,data_view,long_content,DONE,e2e:塔羅：今日一張固定、牌陣推薦、凱爾特十字排成十字、點牌放大、逆位三讀法、二選一的選項名稱,凱爾特十字十張、逆位
+配對的結果,data_view,loading,DONE,code:js/views/match.js「計算中…」,
+配對的結果,data_view,empty,DONE,e2e:名單只有自己、沒有紀錄,
+配對的結果,data_view,error,DONE,e2e:占卜算到一半出錯,八字合婚算不出來時先只看星盤、講明原因
+配對的結果,data_view,populated,DONE,e2e:配對：老師怎麼看,
+配對的結果,data_view,long_content,DONE,e2e:對照表：名字很長也整個看得到,
+樂透的結果,data_view,loading,DONE,code:js/views/lotto.js「class: 'skeleton'」,
+樂透的結果,data_view,empty,DONE,code:js/views/lotto.js「填生日後會依你的命盤加權」,沒填生日也有號碼，只是不加權
+樂透的結果,data_view,error,DONE,e2e:整頁載不出來（V2 驗收）：分頁的程式、選號下載不到時,
+樂透的結果,data_view,populated,DONE,e2e:占卜：樂透選號（今日固定、隨機一組、機率表、存紀錄）,
+樂透的結果,data_view,long_content,DONE,e2e:樂透星落：威力彩第二區的星排在最下面一排、最後落、排在「＋」後面,
+生日表單（自己、家人、編輯）,form,default,DONE,e2e:第一次使用：輸入生日 → 星盤、農曆生日、今日運勢、時運與農民曆,
+生日表單（自己、家人、編輯）,form,focus_visible,DONE,qa:standard:empty-me,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+生日表單（自己、家人、編輯）,form,validation_error,DONE,e2e:名單：編輯儲存不會洗掉掌紋結果和藝名,年份、農曆月日、名字各有自己的說明
+生日表單（自己、家人、編輯）,form,submitting,DONE,e2e:送出中：按鈕顯示「計算中…」並鎖住,
+生日表單（自己、家人、編輯）,form,success,DONE,e2e:第一次使用：輸入生日 → 星盤、農曆生日、今日運勢、時運與農民曆,
+生日表單（自己、家人、編輯）,form,server_error,DONE,e2e:載入失敗：提示能做什麼、已填資料保留,
+你的狀況（工作方向）,form,default,DONE,e2e:工作與未來：照問題排,
+你的狀況（工作方向）,form,focus_visible,DONE,qa:standard:career,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+你的狀況（工作方向）,form,validation_error,NA,,每一格都是選單或勾選，選不出錯的值；沒填的寫「還沒填：先選現在的工作」
+你的狀況（工作方向）,form,submitting,NA,,寫進手機是同步的，按下當下就完成
+你的狀況（工作方向）,form,success,DONE,e2e:工作與未來：照問題排,「已存在這支手機」、按鈕變回沒有變更
+你的狀況（工作方向）,form,server_error,DONE,code:js/app.js「手機儲存空間不足或被瀏覽器封鎖，資料沒有存成功」,手機空間滿了：講清楚、先匯出備份
+興趣與性格測驗,form,default,DONE,e2e:興趣與性格測驗：一題一頁、可以上一題、先停下次接著做,
+興趣與性格測驗,form,focus_visible,DONE,qa:standard:career-quiz,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+興趣與性格測驗,form,validation_error,NA,,一題一頁、按答案才到下一題，不會漏答
+興趣與性格測驗,form,submitting,NA,,寫進手機是同步的，按下當下就完成
+興趣與性格測驗,form,success,DONE,e2e:興趣與性格測驗：一題一頁、可以上一題、先停下次接著做,
+興趣與性格測驗,form,server_error,DONE,code:js/app.js「手機儲存空間不足或被瀏覽器封鎖，資料沒有存成功」,手機空間滿了：講清楚、先匯出備份
+推測時辰（人生大事）,form,default,DONE,e2e:推測時辰：沒有出生時間的人用測驗和人生大事排序,
+推測時辰（人生大事）,form,focus_visible,DONE,qa:standard:hours,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+推測時辰（人生大事）,form,validation_error,DONE,e2e:推測時辰：沒有出生時間的人用測驗和人生大事排序,「年份請填西元 …～… 之間」
+推測時辰（人生大事）,form,submitting,NA,,寫進手機是同步的，按下當下就完成
+推測時辰（人生大事）,form,success,DONE,e2e:推測時辰：沒有出生時間的人用測驗和人生大事排序,
+推測時辰（人生大事）,form,server_error,DONE,code:js/app.js「手機儲存空間不足或被瀏覽器封鎖，資料沒有存成功」,手機空間滿了：講清楚、先匯出備份
+起卦前的選擇（困擾、方法、銅錢）,form,default,DONE,e2e:占卜：解惑（選困擾、起卦、命盤、好日子、具體做法、存紀錄,
+起卦前的選擇（困擾、方法、銅錢）,form,focus_visible,DONE,qa:standard:jiehuo-coins,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+起卦前的選擇（困擾、方法、銅錢）,form,validation_error,DONE,e2e:占卜：解惑擲銅錢,「還差 5 次：第 2 次（二爻）還沒有結果」
+起卦前的選擇（困擾、方法、銅錢）,form,submitting,DONE,code:js/views/jiehuo.js「起卦中…」,
+起卦前的選擇（困擾、方法、銅錢）,form,success,DONE,e2e:占卜：解惑（選困擾、起卦、命盤、好日子、具體做法、存紀錄,
+起卦前的選擇（困擾、方法、銅錢）,form,server_error,DONE,code:js/views/jiehuo.js「起卦失敗：」,
+配對的兩個人,form,default,DONE,e2e:配對：老師怎麼看,
+配對的兩個人,form,focus_visible,DONE,qa:standard:match,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+配對的兩個人,form,validation_error,DONE,code:js/views/match.js「位的生日資料不完整，請到「我的」編輯」,
+配對的兩個人,form,submitting,DONE,code:js/views/match.js「計算中…」,同時停用，不會按兩次
+配對的兩個人,form,success,DONE,e2e:配對：老師怎麼看,
+配對的兩個人,form,server_error,DONE,code:js/ui/birthform.js「農曆換算元件載入失敗」,
+宅盤（坐向、入住年）,form,default,DONE,e2e:開運佈置：宅盤（選坐向和入住年排出山星向星、疊上今年飛星、存在手機,「選好坐向和入住年」
+宅盤（坐向、入住年）,form,focus_visible,DONE,qa:standard:fengshui-house,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+宅盤（坐向、入住年）,form,validation_error,NA,,都是選單，選不出錯的值
+宅盤（坐向、入住年）,form,submitting,NA,,寫進手機是同步的，按下當下就完成
+宅盤（坐向、入住年）,form,success,DONE,e2e:開運佈置：宅盤（選坐向和入住年排出山星向星、疊上今年飛星、存在手機,
+宅盤（坐向、入住年）,form,server_error,DONE,code:js/app.js「手機儲存空間不足或被瀏覽器封鎖，資料沒有存成功」,手機空間滿了：講清楚、先匯出備份
+姓名試算、藝名,form,default,DONE,e2e:姓名：藝名和本名並排比較,
+姓名試算、藝名,form,focus_visible,DONE,qa:standard:name,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+姓名試算、藝名,form,validation_error,DONE,code:js/views/tool-name.js「請輸入 2～6 個中文字」,
+姓名試算、藝名,form,submitting,NA,,打完字就算好，沒有等待
+姓名試算、藝名,form,success,DONE,e2e:姓名：藝名和本名並排比較,
+姓名試算、藝名,form,server_error,DONE,e2e:命盤下載不到計算程式,筆畫資料下載不到，走同一張說明卡
+掌紋看圖選,form,default,DONE,e2e:掌紋：看圖選線形,
+掌紋看圖選,form,focus_visible,DONE,qa:standard:palm,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+掌紋看圖選,form,validation_error,NA,,每題都是單選圖片，選一張就到下一題；不確定可以不選
+掌紋看圖選,form,submitting,NA,,寫進手機是同步的，按下當下就完成
+掌紋看圖選,form,success,DONE,e2e:掌紋：看圖選線形,「已存進名單」、照片沒有儲存
+掌紋看圖選,form,server_error,DONE,code:js/app.js「手機儲存空間不足或被瀏覽器封鎖，資料沒有存成功」,手機空間滿了：講清楚、先匯出備份
+剛認識的人（只輸入生日）,form,default,DONE,e2e:剛認識的人（#288）,
+剛認識的人（只輸入生日）,form,focus_visible,DONE,qa:standard:people,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+剛認識的人（只輸入生日）,form,validation_error,DONE,code:js/views/tool-people.js「這個生日排不出八字」,
+剛認識的人（只輸入生日）,form,submitting,NA,,打完就算好，沒有等待
+剛認識的人（只輸入生日）,form,success,DONE,e2e:剛認識的人（#288）,
+剛認識的人（只輸入生日）,form,server_error,DONE,code:js/ui/birthform.js「農曆換算元件載入失敗」,
+起卦,action,default,DONE,e2e:占卜：解惑（選困擾、起卦、命盤、好日子、具體做法、存紀錄,
+起卦,action,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+起卦,action,focus_visible,DONE,qa:standard:jiehuo,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+起卦,action,disabled,DONE,e2e:占卜：解惑擲銅錢,六次都擲好，代擲那顆停用
+起卦,action,busy,DONE,e2e:擲銅錢龜殼：點下去的當下問搖動權限,
+起卦,action,failure,DONE,e2e:擲銅錢龜殼：樣式表下載不到,動畫載不到就直接起卦
+塔羅抽牌,action,default,DONE,e2e:塔羅儀式：洗牌、扇形、點牌與停留抽牌、翻牌,
+塔羅抽牌,action,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+塔羅抽牌,action,focus_visible,DONE,qa:standard:tarot,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+塔羅抽牌,action,disabled,NA,,沒有先決條件，隨時可以抽
+塔羅抽牌,action,busy,DONE,e2e:塔羅儀式：洗牌、扇形、點牌與停留抽牌、翻牌,「洗牌中…」、已選 n／N
+塔羅抽牌,action,failure,DONE,code:js/views/tarot.js「抽牌儀式載入失敗，先直接幫你抽」,
 樂透選號,action,default,DONE,e2e:占卜：樂透選號（今日固定、隨機一組、機率表、存紀錄）,
-樂透選號,action,hover,NA,,觸控裝置為主
-樂透選號,action,focus_visible,DONE,npm run qa:design（lotto 快照鍵盤 Tab 實測）,
-樂透選號,action,disabled,NA,,沒有停用狀態
-樂透選號,action,busy,NA,,號碼在手機上同步產生
-樂透選號,action,failure,DONE,code:js/views/lotto.js「選號元件載入失敗，請確認網路後重新開啟 App。」,
-姓名分析,form,default,DONE,e2e:命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生命靈數、稱骨都算得出來,
-姓名分析,form,focus_visible,DONE,npm run qa:design（name 快照鍵盤 Tab 實測）,
-姓名分析,form,validation_error,DONE,test:tests/name.test.js 錯誤處理（非中文、太短、罕用字要手動輸入筆畫）,
-姓名分析,form,submitting,DONE,code:康熙資料載入前顯示八卦載入動畫與「排盤中…」，資料到了才出現表單,
-姓名分析,form,success,DONE,e2e:王小明五格 5、7、11、9、15 與注音,
-姓名分析,form,server_error,DONE,code:js/views/destiny.js「康熙筆畫資料載入失敗，請確認網路後重新開啟 App。」,沒有伺服器；唯一會失敗的是延後載入的資料檔
-綜合解讀,data_view,loading,DONE,code:js/views/destiny.js「計算中…」,
-綜合解讀,data_view,empty,DONE,code:「資料還不夠多，補上出生時間與性別會更準。」＋「到「我的」補資料」,
-綜合解讀,data_view,error,DONE,code:js/views/destiny.js「計算失敗：…」,
-綜合解讀,data_view,populated,DONE,e2e:命盤：綜合解讀…（共同點、七個面向）,
-綜合解讀,data_view,long_content,DONE,npm run qa:design（long-reading：20 字英文名字）,
-底部分頁,control,default,DONE,e2e:各測試都用分頁切換,
-底部分頁,control,hover,NA,,觸控裝置為主
-底部分頁,control,focus_visible,DONE,npm run qa:design（各快照鍵盤 Tab 實測）,
-底部分頁,control,active,DONE,code:aria-current＝page＋金色光暈滑到選到的分頁,
-底部分頁,control,disabled,NA,,分頁都可點
-工作與方向,data_view,loading,DONE,code:js/views/destiny.js 模組載入與計算時顯示八卦載入動畫與「排盤中…」,
-工作與方向,data_view,empty,DONE,code:js/views/destiny.js 沒有名單時「先到「我的」輸入生日」；缺時間或性別時列出要補的資料,
-工作與方向,data_view,error,DONE,code:js/views/destiny.js「計算失敗：…請確認網路後重新開啟 App」,
-工作與方向,data_view,populated,DONE,e2e:命盤：工作與方向、開運佈置（財庫、財位、九宮飛星、擺設）、血型,
-開運佈置,data_view,loading,DONE,code:js/views/destiny.js 模組載入與計算時顯示八卦載入動畫與「排盤中…」,
-開運佈置,data_view,empty,DONE,code:js/views/tool-fengshui.js 沒有性別時改說明「個人吉方要看性別」；生日不完整時只給一般原則,
-開運佈置,data_view,error,DONE,code:js/views/destiny.js「計算失敗：…請確認網路後重新開啟 App」,
-開運佈置,data_view,populated,DONE,e2e:命盤：工作與方向、開運佈置（財庫、財位、九宮飛星、擺設）、血型,
-血型,data_view,loading,DONE,code:js/views/destiny.js 模組載入時顯示八卦載入動畫與「排盤中…」,
-血型,data_view,empty,DONE,code:js/views/tool-blood.js 還沒填血型時「選一個血型看看」並說明去哪裡填,
-血型,data_view,error,DONE,code:js/views/destiny.js「計算失敗：…請確認網路後重新開啟 App」,
-血型,data_view,populated,DONE,e2e:命盤：工作與方向、開運佈置（財庫、財位、九宮飛星、擺設）、血型,
-解惑,form,default,DONE,e2e:占卜：解惑（選困擾、起卦、命盤、好日子、具體做法、存紀錄；問題文字不送出）,
-解惑,form,focus_visible,DONE,npm run qa:design（jiehuo 快照鍵盤 Tab 實測）,
-解惑,form,validation_error,DONE,test:tests/guidance.test.js 數字起卦不合法時回「請輸入三個 1～9999 的整數。」（畫面用提示訊息顯示）,
-解惑,form,submitting,DONE,code:js/views/jiehuo.js 按下後按鈕變「起卦中…」並鎖住,
-解惑,form,success,DONE,e2e:梅花總斷、六爻排盤（用神列、應期）、命盤、30 天好日子、具體做法與存紀錄,
-解惑,form,server_error,DONE,code:js/views/jiehuo.js「起卦失敗：…請確認網路後重新開啟 App」,沒有伺服器；會失敗的只有延後載入的模組
-工作與方向,data_view,long_content,DONE,npm run qa:design（long-career 快照：20 字英文名字、50 人名單、320／390／1440 寬）,
-開運佈置,data_view,long_content,DONE,npm run qa:design（long-fengshui 快照：九宮格與房間圖在 320 寬不溢出）,
-血型,data_view,long_content,DONE,npm run qa:design（long-blood 快照：名單上 49 人的血型相處清單）,
-家人關係,data_view,loading,DONE,code:js/views/destiny.js 模組載入與計算時顯示八卦載入動畫與「排盤中…」,
-家人關係,data_view,empty,DONE,code:js/views/tool-family.js 名單只有一個人時說明要兩個人以上，按鈕直接到「我的」新增家人,
-家人關係,data_view,error,DONE,code:js/views/destiny.js「計算失敗：…請確認網路後重新開啟 App」；生日資料不完整的人列在「沒有列入」,
-家人關係,data_view,populated,DONE,e2e:家人關係：關係圖、誰幫誰、從你的命盤看家人、其他家人之間、今年要注意、房間方位,
-家人關係,data_view,long_content,DONE,npm run qa:design（long-family 快照：名單 50 人時關係圖只放 8 人，其餘列在「沒有列入」）,
-格局化解,data_view,loading,DONE,code:js/views/destiny.js 和開運佈置一起計算，期間顯示八卦載入動畫,
-格局化解,data_view,empty,DONE,code:js/views/tool-fengshui.js 還沒勾選時提示「勾選你家或座位有的狀況」,
-格局化解,data_view,error,NA,,化解清單是 App 內建的固定資料，沒有外部呼叫；勾選紀錄讀不到時當成沒勾選
-格局化解,data_view,populated,DONE,e2e:勾選後出現「能改就改／改不了：擋／擋不了：化」三段做法，重新整理後還在,
-格局化解,data_view,long_content,DONE,npm run qa:design（long-fengshui 快照含化解卡；30 項狀況全勾後用 Playwright 在 320 寬實測：頁面沒有水平捲動）,
-紫微宮位,control,default,DONE,e2e:命盤：打開紫微先示範命宮的三方四正連線；點財帛出現雙星組合與「化忌在財帛」,
-紫微宮位,control,hover,NA,,觸控裝置為主
-紫微宮位,control,focus_visible,DONE,npm run qa:design（ziwei 快照鍵盤 Tab 實測）,
-紫微宮位,control,active,DONE,code:js/views/destiny.js 選到的宮 aria-pressed＝true、金框，三方的三個宮淡金底並畫連線,
-紫微宮位,control,disabled,NA,,十二宮都可點
-塔羅主題,control,default,DONE,e2e:名單：新增農曆生日的家人…塔羅（選「工作」後每張牌都有「工作：」解讀）,
-塔羅主題,control,hover,NA,,觸控裝置為主
-塔羅主題,control,focus_visible,DONE,npm run qa:design（tarot 快照鍵盤 Tab 實測）,
-塔羅主題,control,active,DONE,code:js/ui/dom.js segmented 單選按鈕，選到的有底色；選擇記在手機,
-塔羅主題,control,disabled,NA,,四個主題都可選
-生命靈數,data_view,loading,DONE,code:js/views/destiny.js 計算時顯示八卦載入動畫與「排盤中…」,
-生命靈數,data_view,empty,DONE,npm run qa:design（empty-destiny 快照：還沒填生日時先引導到「我的」）,
-生命靈數,data_view,error,DONE,code:js/views/destiny.js「計算失敗：…請確認網路後重新開啟 App」,
-生命靈數,data_view,populated,DONE,e2e:33／6、事業線連線、空缺數 2、3、4、6、7，另一派多出智慧線,
-生命靈數,data_view,long_content,DONE,npm run qa:design（numerology 快照：320、390 與長內容組）,
-掌紋看圖選,control,default,DONE,e2e:掌紋：看圖選線形（含斷掌）…（第一題斷掌，選完自動跳下一題）,
-掌紋看圖選,control,hover,NA,,觸控裝置為主
-掌紋看圖選,control,focus_visible,DONE,npm run qa:design（palm 快照鍵盤 Tab 實測；步驟列 Tab 到畫面外的按鈕會自己捲到整顆看得到）,
-掌紋看圖選,control,active,DONE,code:js/views/tool-palm.js 選到的縮圖 aria-pressed＝true、金框,
-掌紋看圖選,control,disabled,DONE,code:js/views/tool-palm.js 第一題的「上一題」停用,
-掌紋拍照描線,form,default,DONE,e2e:掌紋…（拍照說明三步驟；LINE／FB／IG 內建瀏覽器另外提示改用 Safari）,
-掌紋拍照描線,form,focus_visible,DONE,npm run qa:design（palm 快照鍵盤 Tab 實測）,
-掌紋拍照描線,form,validation_error,DONE,test:tests/palm.test.js 三點太近或一直線拒絕；畫面提示「三個點太靠近…請依序點」,
-掌紋拍照描線,form,submitting,DONE,code:js/views/tool-palm.js 讀取照片時顯示「讀取照片中…（只在這支手機處理）」,
-掌紋拍照描線,form,success,DONE,e2e:描感情線、生命線後自動判斷並填進選項,
-掌紋拍照描線,form,server_error,DONE,e2e:讀不進的照片顯示「這張照片打不開…請改用拍照直接拍一張」,
-掌紋描線工具列,control,default,DONE,e2e:掌紋描線：範例手掌練習（示範圖、對答案、不填選項）、照片左右手提醒與搬移、清除照片可以復原、加強掌紋,
-掌紋描線工具列,control,hover,NA,,觸控裝置為主
-掌紋描線工具列,control,focus_visible,DONE,npm run qa:design（palm-trace 快照：練習手掌點好位置、描一條線後鍵盤 Tab 實測復原、加強掌紋、描線按鈕）,
-掌紋描線工具列,control,active,DONE,code:js/views/tool-palm.js 正在描的線 aria-pressed＝true、金框；「加強掌紋」開著 aria-pressed＝true,
-掌紋描線工具列,control,disabled,DONE,code:js/views/tool-palm.js 沒有可以復原／重做時停用；這條線還沒描時「清除」停用,
-掌紋描線練習,data_view,loading,NA,,範例手掌在手機上直接畫，不用下載
-掌紋描線練習,data_view,empty,DONE,e2e:練習剛開始：示範圖標出第 1 個點；還沒描的線列在「還沒描」,
-掌紋描線練習,data_view,error,DONE,e2e:描得和範例不一樣時說差在哪（例如「試著描到手腕附近」）；code:js/views/tool-palm.js PRACTICE_TIP,
-掌紋描線練習,data_view,populated,DONE,e2e:生命線：判斷成「長、弧度大」，和範例一樣,
-掌紋描線練習,data_view,long_content,DONE,npm run qa:design（long-palm-trace 快照：20 字英文名字，320／390／1440）,
-掌紋解讀,data_view,loading,NA,,純計算，選了立刻畫
-掌紋解讀,data_view,empty,DONE,npm run qa:design（palm 快照：還沒選線形時的提示）,
-掌紋解讀,data_view,error,NA,,沒有外部呼叫；名單裡的選項經過白名單
-掌紋解讀,data_view,populated,DONE,e2e:掌紋…（解讀、兩端刻度、斷掌說明、左右手比較）,
-掌紋解讀,data_view,long_content,DONE,npm run qa:design（long-palm 快照：兩手都選滿、20 字英文名字，320／390／1440）,
-今日一張,data_view,loading,NA,,依日期與人計算，立即顯示
-今日一張,data_view,empty,DONE,code:js/views/tarot.js 名單還沒有人時照樣算一張（標題只寫「今日一張」）,
-今日一張,data_view,error,NA,,純計算，沒有外部呼叫
-今日一張,data_view,populated,DONE,e2e:塔羅：今日一張固定…（權杖三，重開還是同一張，心得存在手機）,
-今日一張,data_view,long_content,DONE,npm run qa:design（long-tarot 快照：20 字名字的標題）,
-自訂牌組,action,default,DONE,e2e:塔羅：自訂牌組（檔名認牌、對不到的看縮圖指定是哪張牌、逐張換圖、牌背、改回內建、匯出 zip、移除）,
-自訂牌組,action,hover,NA,,觸控裝置為主
-自訂牌組,action,focus_visible,DONE,npm run qa:design（tarot 快照展開牌組區塊後鍵盤 Tab 實測「匯入牌圖」）,
-自訂牌組,action,disabled,NA,,沒有停用狀態；還沒匯入時不顯示「移除」
-自訂牌組,action,busy,DONE,code:js/views/tarot.js 匯入時顯示「處理中 i／n…」,
-自訂牌組,action,failure,DONE,e2e:對不到的檔名列出來；code:js/ui/deck-store.js 空間不足、私密瀏覽各有能照做的訊息,
-動畫強度,control,default,DONE,e2e:塔羅儀式…（改成輕量後 html 的 data-motion＝lite、不進儀式）,
-動畫強度,control,hover,NA,,觸控裝置為主
-動畫強度,control,focus_visible,DONE,npm run qa:design（me 快照展開「顯示與動畫」後鍵盤 Tab 實測）,
-動畫強度,control,active,DONE,code:js/ui/dom.js segmented 選到的有底色；設定存在手機,
-動畫強度,control,disabled,NA,,三段都可選
-瑪雅曆銀河印記,data_view,loading,NA,,純計算，選了立刻畫（函式庫用到才載入，沿用命盤的載入中提示）
-瑪雅曆銀河印記,data_view,empty,NA,,一定有生日才會進到命盤；沒有生日時命盤整頁引導先填
-瑪雅曆銀河印記,data_view,error,DONE,code:js/views/destiny.js 生日超出 1800～2200 年時顯示「算不出瑪雅曆」,
-瑪雅曆銀河印記,data_view,populated,DONE,e2e:命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生命靈數、稱骨都算得出來,
-瑪雅曆銀河印記,data_view,long_content,DONE,npm run qa:design（long-maya 快照：20 字英文名字，320／390／1440）,
-瑪雅合盤,data_view,empty,DONE,code:js/views/destiny.js 還沒選人時說明會看到什麼；名單只有一個人時不顯示合盤,
-瑪雅合盤,data_view,error,DONE,code:js/views/destiny.js 對方生日資料不完整時說明去「我的」重新儲存,
-瑪雅合盤,data_view,populated,DONE,e2e:瑪雅合盤：每一對都有主要關係；老師解盤指名道姓（誰的長處補誰的卡點）、為什麼、卡住時怎麼辦、兩個人都順的日子、搭配工具；瑪雅密碼的合盤每個位置有白話,
-瑪雅合盤老師解盤,data_view,empty,DONE,code:js/views/destiny.js 接下來 60 天沒有兩人都順的日子時說明改看「今日」,
-瑪雅算法對照,data_view,populated,DONE,e2e:派別切換：合盤有算法對照（哪一種會被講成不合）；排盤設定連續切換不會收起；瑪雅曆切傳統馬雅曆後命盤和今日一起換；紫微派別、年分界存在設定,
-瑪雅算法對照,data_view,empty,DONE,code:js/views/destiny.js 沒選人或對方生日不完整時不出現（合盤卡已說明）,
-派別切換,action,default,DONE,e2e:派別切換：（瑪雅曆算法、紫微派別、紫微年分界存在設定）,切了整個 App 一起換
-派別切換,action,focus_visible,DONE,code:共用 segmented 元件（css/app.css :focus-visible）,
-派別切換,action,busy,NA,,設定存在這支手機，同步完成
-瑪雅合盤,data_view,long_content,DONE,code:js/views/destiny.js 規則說明收在摺疊；老師解盤的化解一項一項收起（共用 masterCard）；320 寬截圖確認,
-瑪雅圖騰總覽,control,default,DONE,e2e:先打開自己的圖騰說明,
-瑪雅圖騰總覽,control,hover,NA,,觸控裝置為主
-瑪雅圖騰總覽,control,focus_visible,DONE,npm run qa:design（maya 快照鍵盤 Tab 實測 20 個圖騰按鈕）,
-瑪雅圖騰總覽,control,active,DONE,code:js/views/destiny.js 選到的圖騰 aria-pressed＝true、金框,
-瑪雅圖騰總覽,control,disabled,NA,,沒有停用狀態
-姓名比較（藝名、匿名試算）,form,default,DONE,e2e:姓名：藝名和本名並排比較（存在手機、可移除）；匿名試算不儲存、可比多個名字,
-姓名比較（藝名、匿名試算）,form,focus_visible,DONE,npm run qa:design（name 快照鍵盤 Tab 實測種類、名字、加入比較）,
-姓名比較（藝名、匿名試算）,form,validation_error,DONE,code:js/views/destiny.js 不是 2～6 個中文字、重複、超過上限時說明原因,
-姓名比較（藝名、匿名試算）,form,submitting,NA,,本機計算，按下立刻出現在表上
-姓名比較（藝名、匿名試算）,form,success,DONE,e2e:加入後表上多一列、分數最高的標 ★,
-姓名比較（藝名、匿名試算）,form,server_error,NA,,沒有網路請求；罕用字查不到筆畫時那一列寫原因
-分享圖卡預覽,action,default,DONE,e2e:分享圖卡：先預覽，可以勾「匿名」拿掉名字和出生時間，勾選會記住,
-分享圖卡預覽,action,hover,NA,,觸控裝置為主
-分享圖卡預覽,action,focus_visible,DONE,e2e:面板打開時焦點在「關閉」，Esc 關閉後焦點回到原本的按鈕,
-分享圖卡預覽,action,disabled,NA,,沒有停用狀態
-分享圖卡預覽,action,busy,NA,,圖卡在手機上畫，幾毫秒完成
-分享圖卡預覽,action,failure,DONE,code:js/app.js 圖卡產生失敗、系統分享失敗都有提示（可以長按圖片或按下載）,
-今日瑪雅印記,data_view,loading,DONE,code:js/views/today.js 和今日儀表板同一個骨架「計算今天的運勢中…」（模組一起載入）,
-今日瑪雅印記,data_view,empty,DONE,code:js/views/today.js 沒有生日時只顯示今天的 KIN，並提示「填生日後，會看到今天的圖騰和你的主印記是什麼關係」,
-今日瑪雅印記,data_view,error,DONE,code:js/views/today.js 模組載入失敗時整頁「今日運勢需要的元件載入失敗，請確認網路後重新開啟 App。」,
-今日瑪雅印記,data_view,populated,DONE,e2e:今日：今天的瑪雅印記、和主印記的關係、下次銀河生日；直接到瑪雅曆，瑪雅密碼預設收起,
-今日瑪雅印記,data_view,long_content,DONE,npm run qa:design（long-today 快照含這張卡，320／390／1440）,
-瑪雅密碼收合,control,default,DONE,e2e:瑪雅密碼預設收起（多胞胎預設打開，見多胞胎 E2E）,
-瑪雅密碼收合,control,hover,NA,,觸控裝置為主
-瑪雅密碼收合,control,focus_visible,DONE,npm run qa:design（maya 快照鍵盤 Tab 實測標題開關）,
-瑪雅密碼收合,control,active,DONE,e2e:打開後勾雙胞胎分流重畫，仍是打開；開關記在這支手機,
-瑪雅密碼收合,control,disabled,NA,,沒有停用狀態
-藝名欄（我的表單）,form,default,DONE,e2e:名單：編輯儲存不會洗掉掌紋結果和藝名；「我的」表單可以直接加、改、移除藝名,
-藝名欄（我的表單）,form,focus_visible,DONE,e2e:按「＋ 加藝名或筆名」焦點移到新的名字欄（金色外框，css/app.css input:focus）,
-藝名欄（我的表單）,form,validation_error,DONE,e2e:填「abc」儲存時提示「「abc」請輸入 2～6 個中文字，或按「移除」」,
-藝名欄（我的表單）,form,submitting,DONE,code:js/views/me.js 和生日表單同一顆「計算並儲存」（計算中…並停用）,
-藝名欄（我的表單）,form,success,DONE,e2e:儲存後名單列表顯示「藝名 王明星・筆名 林小筆」，掌紋結果還在,
-藝名欄（我的表單）,form,server_error,NA,,沒有網路請求，只存在這支手機
-頁首切換人,control,default,DONE,e2e:切換查看的人：頁首同一個選單，在命盤換人，今日、我的都跟著換；在我的換回來，命盤也跟著回來,
-頁首切換人,control,hover,NA,,觸控裝置為主
-頁首切換人,control,focus_visible,DONE,code:css/app.css select:focus 金色外框（頁首選單沿用）,
-頁首切換人,control,active,DONE,e2e:選了媽媽之後各頁都顯示媽媽，重整後仍記得,
-頁首切換人,control,disabled,NA,,名單只有一個人時不顯示，不是停用
-人生時間軸,data_view,loading,NA,,純計算（約 0.1 秒），沿用命盤的載入中提示
-人生時間軸,data_view,empty,NA,,一定有生日才會進到命盤；沒有生日時命盤整頁引導先填
-人生時間軸,data_view,error,DONE,code:js/views/destiny.js 八字算不出來時顯示原因（warnCard）,
-人生時間軸,data_view,populated,DONE,e2e:命盤：流年工具有 10 年、點開有工作與生命靈數、12 個月,
-人生時間軸,data_view,long_content,DONE,e2e:版面：320px 巡到人生時間軸，沒有水平捲動,
-新興產業,data_view,loading,NA,,純計算，沿用命盤的載入中提示
-新興產業,data_view,empty,NA,,一定有生日才會進到命盤
-新興產業,data_view,error,DONE,code:js/core/emerging.js 沒有喜用神時只看工作性質（單元測試）,
-新興產業,data_view,populated,DONE,e2e:命盤：工作與方向有 AI 建議、13 個產業、角色與怎麼開始,
-新興產業,data_view,long_content,DONE,e2e:版面：320px 巡到工作與方向，沒有水平捲動,
-紫微重點,data_view,loading,NA,,純計算，沿用命盤的載入中提示
-紫微重點,data_view,empty,NA,,紫微需要出生時間和性別，沒有時命盤顯示要補什麼
-紫微重點,data_view,error,DONE,code:js/views/destiny.js 紫微排盤失敗時顯示原因（warnCard）,
-紫微重點,data_view,populated,DONE,e2e:命盤：紫微重點有命宮、身宮、天同化忌在財帛、只有一步大限是現在,
-紫微重點,data_view,long_content,DONE,e2e:版面：320px 巡到紫微，沒有水平捲動,
-銀河印記合盤,control,default,DONE,e2e:瑪雅合盤：選一個人看彼此落在對方五大神諭的位置,
-銀河印記合盤,control,hover,NA,,觸控裝置為主
-銀河印記合盤,control,focus_visible,DONE,code:css/app.css select:focus 金色外框,
-銀河印記合盤,control,active,DONE,e2e:選了媽媽後顯示兩個圖騰與關係，瑪雅密碼的合盤跟著選同一個人,
-銀河印記合盤,control,disabled,NA,,名單只有一個人時不顯示這張卡
-朗讀今天的重點,action,default,DONE,e2e:今日：朗讀今天的重點（只用內建語音、可以停止），唸的內容和畫面一致,
-朗讀今天的重點,action,hover,NA,,觸控裝置為主
-朗讀今天的重點,action,focus_visible,DONE,code:css/app.css 全站共用的 :focus-visible 金色外框,
-朗讀今天的重點,action,disabled,NA,,瀏覽器不支援朗讀時不顯示這顆按鈕（canSpeak）
-朗讀今天的重點,action,busy,DONE,e2e:朗讀中按鈕變「停止朗讀」（aria-pressed=true），再按一次停止,
-朗讀今天的重點,action,failure,DONE,code:js/ui/speak.js 沒有內建中文語音時說明到「設定→輔助使用→朗讀內容→聲音」下載,
-加到手機行事曆,action,default,DONE,e2e:人生時間軸：把要注意的日子加到手機行事曆（service worker 回 text/calendar、勾選會記住、內容不含生日、不連外）,
-加到手機行事曆,action,hover,NA,,觸控裝置為主
-加到手機行事曆,action,focus_visible,DONE,code:css/app.css 全站共用的 :focus-visible 金色外框,
-加到手機行事曆,action,disabled,DONE,code:js/views/destiny.js 一項都沒勾時按鈕不送出檔案、提示「請至少勾一項」；沒有提醒的類別勾選框停用並寫 0 個,
-加到手機行事曆,action,busy,DONE,code:js/views/destiny.js 展開時先顯示「計算中…」再列出提醒（約 30 毫秒）,
-加到手機行事曆,action,failure,DONE,e2e:快取被清掉時 cal/reminders.ics 顯示說明與「回到 App」；沒有 service worker 時改用一般下載；iPhone 沒反應時說明改用分享→郵件,
-手機羅盤,data_view,loading,DONE,e2e:打開時顯示「等待指南針…」，收到方向才轉,
-手機羅盤,data_view,empty,DONE,e2e:電腦或沒有指南針：4 秒沒資料顯示「收不到指南針的資料」與替代做法（內建指南針 App）,
-手機羅盤,data_view,error,DONE,e2e:沒給「動作與方向」權限：分 iPhone／Android 說怎麼重新允許,
-手機羅盤,data_view,populated,DONE,e2e:手機頭朝的方位與二十四山、往左／右轉幾度、對準時金色並由螢幕閱讀器唸出,
-手機羅盤,data_view,long_content,NA,,羅盤固定大小；目標最多 6 個，圖例自動換行（320px 截圖確認）
-AR 星空,data_view,loading,DONE,code:js/ui/ar-sky.js 等待方向感測器時顯示「等待方向感測器…」，2.5 秒沒資料改拖曳,
-AR 星空,data_view,empty,DONE,e2e:沒有感測器或沒權限：改成手指拖曳並先對著月亮；拖了會換方向,
-AR 星空,data_view,error,DONE,e2e:相機打不開說明「不開相機也能看」；定位失敗繼續用台北；校正時附近沒有亮的天體會說明,
-AR 星空,data_view,populated,DONE,e2e:對準月亮顯示星座、月相、代表什麼；文字版清單列出九顆星的方位與高度,
-AR 星空,data_view,long_content,DONE,code:css/app.css .ar-list-items 最多 28vh 高、可捲動，不蓋掉天空,
-掌紋自動定位,action,default,DONE,e2e:掌紋自動定位（手部辨識模型）：真的模型按了才下載、在手機上跑、沒有外部請求,
-掌紋自動定位,action,hover,NA,,觸控裝置為主
-掌紋自動定位,action,focus_visible,DONE,code:css/app.css 全站共用的 :focus-visible 金色外框,
-掌紋自動定位,action,disabled,DONE,code:js/views/tool-palm.js 辨識中按鈕停用並顯示「辨識中…」；練習用的範例手掌不提供,
-掌紋自動定位,action,busy,DONE,code:js/ui/hand-detect.js 下載百分比（第一次約 22MB）→「辨識中…」,
-掌紋自動定位,action,failure,DONE,e2e:模型下載失敗說明並可再試；沒找到手、角度不對（側面）都請他重拍或手動點,
-掌紋自動描線,action,default,DONE,e2e:掌紋自動描線：手動點好三個位置後一鍵描四條線（判成範例手掌的答案）、自己描過的線不會被動到、可以重新自動描,
-掌紋自動描線,action,hover,NA,,觸控裝置為主
-掌紋自動描線,action,focus_visible,DONE,code:css/app.css 全站共用的 :focus-visible 金色外框,
-掌紋自動描線,action,disabled,DONE,code:js/views/tool-palm.js 還沒點好三個位置時不顯示；練習用的範例手掌不顯示；四條都自己描的會說明不用自動描,
-掌紋自動描線,action,busy,NA,,在手機上同步計算（縮到掌寬 320px，約 0.05 秒），沒有等待畫面
-掌紋自動描線,action,failure,DONE,test:tests/palm-lines.test.js 空白手掌不描假線；畫面說明沒找到哪幾條、原因與做法，事業線很淡、可能斷掌另外提醒,
-點一下重描掌紋,action,default,DONE,e2e:掌紋自動描線：選感情線、在感情線上點一下就沿著它重描，判定不變；復原記一步,
-點一下重描掌紋,action,hover,NA,,觸控裝置為主
-點一下重描掌紋,action,focus_visible,NA,,畫布上的點擊手勢沒有焦點；鍵盤使用者用上面的「看圖選」選線形（描線畫布本來就是觸控操作）
-點一下重描掌紋,action,disabled,DONE,code:js/views/tool-palm.js 練習用的範例手掌、斷掌線不重描，還是請他用手指描,
-點一下重描掌紋,action,busy,NA,,在手機上同步計算（約 0.05 秒），沒有等待畫面
-點一下重描掌紋,action,failure,DONE,e2e:點在沒有紋路的地方說「看不到明顯的事業線：點在紋路正上方再試一次，或直接用手指描」；tests/palm-lines.test.js 空白處不亂描,
-配對老師怎麼看,data_view,loading,DONE,code:js/views/match.js paintMaster 先畫只用星盤的版本，八字合婚算好再重畫,
-配對老師怎麼看,data_view,empty,NA,,一定有星盤或太陽星座可以講；多人合盤不顯示這張
-配對老師怎麼看,data_view,error,DONE,code:js/views/match.js 八字算不出來時說「先只看星盤」並請他確認生日,
-配對老師怎麼看,data_view,populated,DONE,e2e:配對：老師怎麼看——星盤＋八字合婚一起看，依關係（還在認識／交往中／已婚）換建議，有化解、兩人都順的日子、紅燈專線、搭配工具,
-配對關係切換,action,default,DONE,e2e:配對：老師怎麼看——星盤＋八字合婚一起看，依關係（還在認識／交往中／已婚）換建議，有化解、兩人都順的日子、紅燈專線、搭配工具,切換後記在這支手機
-配對關係切換,action,focus_visible,DONE,code:js/ui/dom.js segmented（和其他分段切換同一元件）,
-各工具老師怎麼看,data_view,populated,DONE,unit:tests/master-texts.test.js；截圖：今日、時運、八字、紫微、人生時間軸,今日只有填生日（有八字）時顯示
-各工具老師怎麼看,data_view,empty,NA,,沒有不好的地方時「怎麼化解」整段不出現，只留斷語與好的地方怎麼用
-搭配看按鈕,action,default,DONE,e2e:配對：老師怎麼看——（開運佈置按鈕切到命盤的開運佈置）,
-搭配看按鈕,action,focus_visible,DONE,code:按鈕用共用的 .btn 樣式,
-工作與換跑道,data_view,loading,NA,,和工作與未來方向同一次計算（命盤載入完才畫）
-工作與換跑道,data_view,empty,DONE,e2e:工作與未來：照問題排——你的狀況（含最在意的、能撐多久）→ 老師總評（建議路線）→ 適合什麼工作（深入說明）→ 選項比一比（綜合分數、月薪）→ 綜合推薦 → 工作運 10 年；存檔、編輯資料不會洗掉,還沒填時現況寫「還沒填」，綜合推薦照樣列（只用命理和 AI 與未來性）
-工作與換跑道,data_view,error,NA,,純計算；選單代碼經過白名單
-工作與換跑道,data_view,populated,DONE,e2e:工作與未來：照問題排——你的狀況（含最在意的、能撐多久）→ 老師總評（建議路線）→ 適合什麼工作（深入說明）→ 選項比一比（綜合分數、月薪）→ 綜合推薦 → 工作運 10 年；存檔、編輯資料不會洗掉,
-工作與換跑道,data_view,long_content,DONE,code:js/views/tool-career.js 綜合推薦先列 5 個、其餘收起；存過的表單收起只留一行現況；挑選器結果最多 30 個,
-適合什麼工作（深入說明）,data_view,loading,NA,,和工作與未來方向同一次計算（命盤載入完才畫），沒有非同步載入
-適合什麼工作（深入說明）,data_view,empty,DONE,code:js/views/tool-career.js 沒有任何系統投票時改成一張提示卡（到「我的」補上生日）；tests/work-fit.test.js 沒有投票回傳 null,資料很少時照樣寫得出來：只有一個系統投票、沒有八字（不講喜用行業）、沒做測驗（提醒去做）都有單元測試
-適合什麼工作（深入說明）,data_view,error,NA,,純計算、不連網；只用已經算好的投票、喜用、測驗和綜合推薦
-適合什麼工作（深入說明）,data_view,populated,DONE,e2e:工作與未來：照問題排——你的狀況（含最在意的、能撐多久）→ 老師總評（建議路線）→ 適合什麼工作（深入說明）→ 選項比一比（綜合分數、月薪）→ 綜合推薦 → 工作運 10 年；存檔、編輯資料不會洗掉,天賦前兩名、工作方式、行業、比較吃力、測驗對照、具體工作、一個月內確認
-適合什麼工作（深入說明）,data_view,long_content,DONE,code:js/views/tool-career.js 依據、票數、新興產業收在摺疊裡；390／320 寬截圖沒有超出畫面,
-綜合推薦,data_view,loading,NA,,和工作與未來方向同一次計算（約 30 毫秒），沒有非同步載入
-綜合推薦,data_view,empty,DONE,code:js/views/tool-career.js 沒有可推薦的工作時整張卡不出現；沒做測驗、沒填技能、沒選最在意的時寫「還沒算進來」和去哪裡補,
-綜合推薦,data_view,error,NA,,純計算、不連網；薪資是內建資料
-綜合推薦,data_view,populated,DONE,e2e:工作與未來：（綜合推薦：這次一起比的、月薪、加到想做的工作、分數怎麼算）,
-綜合推薦,data_view,long_content,DONE,code:js/views/tool-career.js 先列 5 個、其餘收在「再看 N 個」；長職類名稱換行（320 寬截圖確認）,
-說中與不像,data_view,loading,NA,,和綜合解讀同一次計算（純比對分數）
-說中與不像,data_view,empty,DONE,e2e:說中與不像：（沒做測驗時引導去做、按了跳到測驗卡）,沒做測驗時說明要做什麼、按鈕直接跳過去
-說中與不像,data_view,error,NA,,純計算、不連網；測驗分數經過白名單
-說中與不像,data_view,populated,DONE,e2e:說中與不像：各系統說的個性和測驗逐句對照，固定順序、附「隨便挑也會說中多少」；沒做測驗時引導去做,
-說中與不像,data_view,long_content,DONE,code:js/views/destiny.js 每句一行、長來源換行；怎麼比的收在摺疊（320 寬截圖確認）,
-時辰對照,data_view,loading,DONE,code:js/views/destiny.js 排 13 個時辰時顯示「排盤中…」,
-時辰對照,data_view,empty,DONE,e2e:時辰不確定：（紫微缺時間的提示直接給按鈕；沒有會變的項目時說明）,範圍內沒有都一樣的項目、沒有會變的項目，各有一句說明
-時辰對照,data_view,error,DONE,code:js/core/hours.js 極圈內上升不穩定時不列上升；沒有性別不列紫微（畫面說明去補）,
-時辰對照,data_view,populated,DONE,e2e:時辰不確定：不知道出生時間的人看 13 個時辰對照，只採用都一樣的結論；家人記得的大概時段會存起來、縮小範圍,
-時辰對照,data_view,long_content,DONE,code:js/core/hours.js 連續時辰合併成「早子～亥時」、13 種都不同只寫一句；逐一看收在摺疊,
-大概時段選單,action,default,DONE,e2e:時辰不確定：（選上午、存在名單、重新整理還在）,選了馬上縮小範圍並存檔
-大概時段選單,action,focus_visible,DONE,code:共用 :focus-visible 金色外框（css/app.css）,
-大概時段選單,action,failure,DONE,code:js/views/tool-hours.js 存檔失敗跳出原因,
-工作選擇存檔,action,default,DONE,e2e:工作與未來：（存到我的資料、重新整理還在）,沒變更時按鈕停用
-工作選擇存檔,action,disabled,DONE,code:js/views/tool-career.js 和存檔一樣時停用,
-工作選擇存檔,action,hover,NA,,觸控裝置為主
-工作選擇存檔,action,focus_visible,DONE,code:共用 :focus-visible 金色外框（css/app.css）,
-工作選擇存檔,action,busy,NA,,存進這支手機（localStorage）是同步的，按下去就完成，沒有等待
-工作選擇存檔,action,failure,DONE,code:js/views/tool-career.js 存檔失敗時跳出原因（例如「名單最多 N 人」「資料不完整，沒有存成功」）,
-工作全部清除重填,action,default,DONE,e2e:工作與未來：（全部清除、重新填寫：確認後表單打開、回到還沒填）,先用確認視窗問一次
-工作全部清除重填,action,hover,NA,,觸控裝置為主
-工作全部清除重填,action,focus_visible,DONE,code:共用 :focus-visible 金色外框（css/app.css）,
-工作全部清除重填,action,disabled,NA,,沒存過就不顯示這顆按鈕
-工作全部清除重填,action,busy,NA,,存在這支手機是同步的，按下去就完成
-工作全部清除重填,action,failure,DONE,code:js/views/tool-career.js 清除失敗時跳出原因,
-工作挑選器,data_view,loading,NA,,搜尋在手機上同步比對 460 筆（1 毫秒內），沒有非同步載入
-工作挑選器,data_view,empty,DONE,e2e:工作選單包含官方職業分類全部職業,沒打字時只顯示「從類別找」；找不到時建議換說法或從類別找；注音組字中不搜尋
-工作挑選器,data_view,error,NA,,純計算、不連網；存檔只收選單代碼（白名單）
-工作挑選器,data_view,populated,DONE,e2e:工作選單包含官方職業分類全部職業,
-工作挑選器,data_view,long_content,DONE,code:js/views/job-picker.js 最多列 30 個並提示多打幾個字；長名稱換行（css/app.css .job-hit b）,
-技能證照挑選器,data_view,loading,NA,,同步比對清單，沒有非同步載入
-技能證照挑選器,data_view,empty,DONE,e2e:軍職海巡：通電資訊專長、身分與年資（月退門檻）、技能證照（準備度）、民間對照與轉換管道，存檔後還在,沒選時按鈕寫「＋ 加技能」；找不到時建議換說法
-技能證照挑選器,data_view,error,NA,,純計算、不連網；只收選單代碼
-技能證照挑選器,data_view,populated,DONE,e2e:軍職海巡：（加入、移除、從類別找）,
-技能證照挑選器,data_view,long_content,DONE,code:js/core/work-profile.js 技能最多 40、證照最多 30；標籤長名稱換行（css/app.css .pick-chip span）,
-本事卡,data_view,loading,NA,,同步計算
-本事卡,data_view,empty,DONE,code:js/views/tool-career.js 沒填技能證照時提示去「讓分析更準」填,
-本事卡,data_view,error,NA,,純計算
-本事卡,data_view,populated,DONE,e2e:軍職海巡：（月退提醒、民間對照、轉換管道）,
-本事卡,data_view,long_content,DONE,code:js/views/tool-career.js 民間對照先列 4 個、搆得到的先列 3 個，其餘收起,
-興趣與性格測驗,data_view,loading,NA,,題目內建，沒有載入
-興趣與性格測驗,data_view,empty,DONE,e2e:興趣與性格測驗：一題一頁、可以上一題、先停下次接著做；做完自動存、結果變成綜合推薦的興趣與性格兩項、看得到 E／I,還沒做時是說明和「開始測驗」；做到一半是「繼續作答（第 N 題）」
-興趣與性格測驗,data_view,error,DONE,code:js/views/quiz-card.js 存檔失敗跳出原因；作答進度壞掉時從頭開始,
-興趣與性格測驗,data_view,populated,DONE,e2e:興趣與性格測驗：（結果、興趣代碼、分數條）,
-興趣與性格測驗,data_view,long_content,DONE,code:js/views/quiz-card.js 一題一頁；說明收在摺疊,
-綜合解讀老師解盤,data_view,loading,DONE,code:js/views/destiny.js 和原本一樣顯示「排盤中…」，算完一次畫出整張卡,
-綜合解讀老師解盤,data_view,empty,DONE,code:js/core/synthesis.js 沒有兩個以上系統一致時說「說法分散、不適合定型」；有測驗改用測驗最明顯的兩項,
-綜合解讀老師解盤,data_view,error,DONE,code:js/views/destiny.js 排盤失敗走原本的「計算失敗」卡片並說明怎麼做,
-綜合解讀老師解盤,data_view,populated,DONE,e2e:命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生命靈數、稱骨都算得出來,
-綜合解讀老師解盤,data_view,long_content,DONE,npm run qa:design（long-reading：20 字英文名字）；只有一個系統說的、整合方式收在摺疊,
-瑪雅個人盤老師解盤,data_view,populated,DONE,e2e:命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生命靈數、稱骨都算得出來,
-瑪雅個人盤老師解盤,data_view,empty,NA,,一定算得出 KIN；生日超出 1800～2200 年時整個瑪雅曆改顯示說明
-瑪雅密碼老師解盤,data_view,populated,DONE,e2e:命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生命靈數、稱骨都算得出來,
-瑪雅密碼老師解盤,data_view,empty,DONE,code:js/core/maya-master.js 例外年份 A、B 不適用時照實寫、斷語只講其他位置,
-生命靈數老師解盤,data_view,populated,DONE,e2e:命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生命靈數、稱骨都算得出來,
-推測時辰,data_view,empty,DONE,code:js/views/tool-hours.js 沒有測驗也沒有人生大事時說「加上人生大事，或先做測驗」；沒有性別時說明人生大事要用紫微,
-推測時辰,data_view,populated,DONE,e2e:推測時辰：沒有出生時間的人用測驗和人生大事排序（附比亂猜好多少），採用後命盤各工具用推測的時辰並標示、上升和紫微命宮不拿來證明個性；名單標出來；可以取消,
-推測時辰,data_view,long_content,DONE,npm run qa:design（long-hours：13 個時辰排序、依據收在摺疊）,
-推測時辰,data_view,loading,NA,,和時辰對照同一次計算（約 0.4 秒），畫面沿用命盤的「排盤中…」
-人生大事新增,form,validation_error,DONE,e2e:推測時辰：沒有出生時間的人用測驗和人生大事排序（附比亂猜好多少），採用後命盤各工具用推測的時辰並標示、上升和紫微命宮不拿來證明個性；名單標出來；可以取消,年份不在出生到今年之間：提示正確的範圍
-人生大事新增,form,default,DONE,code:js/views/tool-hours.js 種類下拉＋西元年＋加入；重複的同一件事同一年不再加,
-推測時辰提醒,data_view,populated,DONE,e2e:推測時辰：沒有出生時間的人用測驗和人生大事排序（附比亂猜好多少），採用後命盤各工具用推測的時辰並標示、上升和紫微命宮不拿來證明個性；名單標出來；可以取消,命盤每個工具最上面
-測驗逐題對照,data_view,empty,DONE,code:js/views/destiny.js 沒有「不像」的特質時說「命盤說的和測驗沒有衝突」,
-測驗逐題對照,data_view,populated,DONE,e2e:測驗和命盤不一樣：逐題看答案（和命盤相反、反向題矛盾），直接改那一題會重算、記住打開的地方；舊版只存分數的結果可以只補答那一項,
-測驗逐題對照,data_view,long_content,DONE,npm run qa:design（long-reading：逐題答案、矛盾標記全部展開）,
-測驗逐題對照,data_view,error,DONE,code:js/views/destiny.js 存檔失敗跳出原因、答案不動,
-測驗答案修改,control,focus_visible,DONE,npm run qa:design（long-reading、long-career：每一題的下拉選單鍵盤 Tab 實測）,
-人生專題,data_view,loading,DONE,code:js/views/destiny.js 換工具時先顯示「排盤中…」,和其他命盤工具同一套載入
-人生專題,data_view,empty,DONE,code:js/views/tool-topics.js 八字排不出來時說明到「我的」補生日；沒有出生時間或性別時說明紫微沒算進來,
-人生專題,data_view,error,DONE,code:js/core/topics.js 缺八字的主題回 null、畫面給能做什麼的提示；沒有性別時感情專題說明配偶星不能看,
-人生專題,data_view,populated,DONE,e2e:人生專題：財運講正財偏財是哪一型、8 種賺錢方式的適合程度和原因、未來 10 年；切換專題會記住；從綜合解讀連得過來；不連外,
-人生專題,data_view,long_content,DONE,npm run qa:design（long-topics：20 字英文名字的標題、8 種方式和逐年全部展開）,
-專題選單,control,default,DONE,e2e:人生專題：財運講正財偏財是哪一型、8 種賺錢方式的適合程度和原因、未來 10 年；切換專題會記住；從綜合解讀連得過來；不連外,選了馬上換、存在手機；重新整理還在
-專題選單,control,focus_visible,DONE,npm run qa:design（topics、long-topics：鍵盤 Tab 實測）,
-老師解盤重點,data_view,populated,DONE,e2e:人生專題：財運逐點講（結論＋為什麼＋怎麼做）、看不懂的名詞有白話、8 種賺錢方式比一比、未來 10 年；切換專題會記住；從綜合解讀連得過來；不連外,每一點都有為什麼和怎麼做
-老師解盤重點,data_view,long_content,DONE,npm run qa:design（long-reading、long-topics：重點全部展開、長名字）,
-老師解盤重點,data_view,empty,DONE,code:js/ui/master.js 沒有重點時沿用舊的依據清單,
-看不懂的名詞,control,default,DONE,e2e:找東西更快：每頁的「跳到」標籤、往上滑才出現的回到頂端、名詞白話只在講解型的卡；命盤工具格（第一次打開展開、分三組、點了切換並收起）、紫微 12 宮大字地圖、八字十神關係圖,講解型的卡在標題右邊的「名詞白話」按鈕（沒有標題的卡放最下面）、預設收起；表單、工具選單、今日分數卡不放
-看不懂的名詞,control,focus_visible,DONE,npm run qa:design（134 張快照，鍵盤 Tab 走得到、焦點看得到）,
-看不懂的名詞,data_view,empty,NA,,這張卡沒有用到術語就不出現
-文案,data_view,populated,DONE,code:scripts/copy-audit.mjs（npm run qa:copy：315 張卡沒有唸標題、重複、術語沒白話、壞掉的字）,
-匯入牌圖指定,form,default,DONE,e2e:塔羅：自訂牌組（檔名認牌、對不到的看縮圖指定是哪張牌、逐張換圖、牌背、改回內建、匯出 zip、移除）,檔名對不到的照片（相簿的 IMG_1234）依檔名順序預設、每張可改
-匯入牌圖指定,form,validation_error,DONE,code:js/views/tarot.js 同一張牌選兩次時提示是哪一張、套用按鈕停用,
-匯入牌圖指定,data_view,loading,DONE,code:js/views/tarot.js「準備預覽 i／n…」一次縮一張,
-命盤工具格,control,default,DONE,e2e:找東西更快：每頁的「跳到」標籤、往上滑才出現的回到頂端、名詞白話只在講解型的卡；命盤工具格（第一次打開展開、分三組、點了切換並收起）、紫微 12 宮大字地圖、八字十神關係圖,第一次打開展開；15 個工具分整體看、生活應用、單一系統；目前的工具標出來（aria-current）；選過一次就收起
-命盤工具格,control,focus_visible,DONE,npm run qa:design（鍵盤 Tab 走得到、焦點看得到）,
-跳到標籤,control,default,DONE,e2e:找東西更快：每頁的「跳到」標籤、往上滑才出現的回到頂端、名詞白話只在講解型的卡；命盤工具格（第一次打開展開、分三組、點了切換並收起）、紫微 12 宮大字地圖、八字十神關係圖,一頁 3 張以上有標題的卡才出現；點了捲到那張卡、焦點移到標題
-跳到標籤,data_view,empty,NA,,卡片少於 3 張不出現
-回到頂端,control,default,DONE,e2e:找東西更快：每頁的「跳到」標籤、往上滑才出現的回到頂端、名詞白話只在講解型的卡；命盤工具格（第一次打開展開、分三組、點了切換並收起）、紫微 12 宮大字地圖、八字十神關係圖,滑超過兩屏而且往上滑才出現，往下滑收起（不擋字）；頁面底部多留按鈕高度
-紫微宮位地圖,control,default,DONE,e2e:找東西更快：每頁的「跳到」標籤、往上滑才出現的回到頂端、名詞白話只在講解型的卡；命盤工具格（第一次打開展開、分三組、點了切換並收起）、紫微 12 宮大字地圖、八字十神關係圖,點任一宮捲到下面的放大說明；有化祿、化忌的宮標出來
-十神關係圖,data_view,populated,DONE,e2e:找東西更快：每頁的「跳到」標籤、往上滑才出現的回到頂端、名詞白話只在講解型的卡；命盤工具格（第一次打開展開、分三組、點了切換並收起）、紫微 12 宮大字地圖、八字十神關係圖；tests/shishen-chart.test.js,圖的內容寫在 aria-label；喜用、忌神除了框線顏色也寫字
-十神關係圖,data_view,error,DONE,code:js/ui/shishen-chart.js 八字排不出來回傳 null、整張卡不顯示,
-塔羅結果,data_view,empty,DONE,e2e:名單：新增農曆生日的家人（不搶走「我」）、從名單配對、塔羅，都記到本機紀錄,還沒抽牌（或換了主題、牌陣）：扇形牌背小圖＋說明抽了之後這裡會出現什麼
-線條插圖,data_view,loading,DONE,code:js/ui/illustration.js 先占好 5:4 的位置、滑到附近才載入和畫（圖出來時版面不跳）,
-線條插圖,data_view,error,DONE,code:js/ui/illustration.js 離線又還沒快取到時留空外框（插圖是裝飾，不影響內容）,
-線條插圖,data_view,populated,DONE,e2e:第一次使用（望遠鏡、索引盒）、人生專題（換專題就換圖）、塔羅還沒抽牌；tests/illos.test.js,裝飾：讀螢幕軟體跳過；減少動態效果或動畫關閉時靜止
-改選更細的工作,control,default,DONE,e2e:擺攤與小販照賣什麼分：官方「街頭非餐飲小販」是沿街叫賣，選項卡說清楚並可改選賣什麼，分數跟著換、存的是新的；打「擺攤」找得到,官方攤販三類（5211、5212、9402）的選項卡說明這一類指什麼，下拉改選照賣什麼分的一種
-改選更細的工作,control,success,DONE,e2e:擺攤與小販照賣什麼分：官方「街頭非餐飲小販」是沿街叫賣，選項卡說清楚並可改選賣什麼，分數跟著換、存的是新的；打「擺攤」找得到,換掉原本那一個（想做的工作或現在的工作）、表單打開提醒按「存」
-改選更細的工作,control,disabled,DONE,code:js/views/tool-career.js 已經選了的工作在下拉裡停用（不能重複）,
-改選更細的工作,data_view,empty,NA,,不是攤販三類的工作不出現
-綜合推薦原因,data_view,populated,DONE,e2e:擺攤與小販照賣什麼分：官方「街頭非餐飲小販」是沿街叫賣，選項卡說清楚並可改選賣什麼，分數跟著換、存的是新的；打「擺攤」找得到,每個推薦 1～3 句原因、轉換難度、同一類還有；同一類最多 2 個、同一大類最多 3 個
-綜合推薦原因,data_view,empty,DONE,code:js/core/jobs.js recReasons 命盤和測驗都沒對上時照實寫分數主要來自哪一項,
+樂透選號,action,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+樂透選號,action,focus_visible,DONE,qa:standard:lotto,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+樂透選號,action,disabled,NA,,隨時可以再抽一組
+樂透選號,action,busy,DONE,e2e:樂透星落：點下去的當下問搖動權限,
+樂透選號,action,failure,DONE,e2e:樂透星落：樣式表下載不到就不打開沒有樣式的星落畫面,
+開始配對,action,default,DONE,e2e:配對：老師怎麼看,
+開始配對,action,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+開始配對,action,focus_visible,DONE,qa:standard:match,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+開始配對,action,disabled,DONE,code:js/views/match.js「btn.disabled = true;」,
+開始配對,action,busy,DONE,code:js/views/match.js「計算中…」,
+開始配對,action,failure,DONE,code:js/views/match.js「位的生日資料不完整，請到「我的」編輯」,
+存成圖卡,action,default,DONE,e2e:分享圖卡：先預覽,
+存成圖卡,action,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+存成圖卡,action,focus_visible,DONE,qa:standard:me,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+存成圖卡,action,disabled,NA,,沒有結果的頁不出現這顆
+存成圖卡,action,busy,NA,,按下到預覽出來 0.09 秒，CPU 放慢 4 倍 0.39 秒（2026-12-22 實測）：預覽打開就是回饋
+存成圖卡,action,failure,DONE,code:js/app.js「圖卡產生失敗，請再試一次」,
+存到紀錄,action,default,DONE,e2e:名單：新增農曆生日的家人,
+存到紀錄,action,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+存到紀錄,action,focus_visible,DONE,qa:standard:jiehuo,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+存到紀錄,action,disabled,DONE,e2e:占卜：解惑起卦紀錄,存過就變成「已存到紀錄」並停用
+存到紀錄,action,busy,NA,,寫進手機是同步的，按下當下就完成
+存到紀錄,action,failure,DONE,code:js/app.js「手機儲存空間不足或被瀏覽器封鎖，資料沒有存成功」,手機空間滿了：講清楚、先匯出備份
+匯出、匯入備份,action,default,DONE,e2e:備份：匯出 → 清除 → 匯入,
+匯出、匯入備份,action,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+匯出、匯入備份,action,focus_visible,DONE,qa:standard:me,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+匯出、匯入備份,action,disabled,NA,,隨時可以按
+匯出、匯入備份,action,busy,DONE,code:js/ui/backup-io.js「匯入中…」,
+匯出、匯入備份,action,failure,DONE,e2e:備份：手機空間不足寫不進去時什麼都不改,選錯檔另有一條「備份：被轉成 UTF-16」
+加到手機行事曆,action,default,DONE,e2e:人生時間軸：把要注意的日子加到手機行事曆,
+加到手機行事曆,action,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+加到手機行事曆,action,focus_visible,DONE,qa:standard:liunian,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+加到手機行事曆,action,disabled,DONE,"code:js/views/destiny.js「disabled: !n,」",一項都沒勾
+加到手機行事曆,action,busy,DONE,code:js/views/destiny.js「text: '計算中…'」,
+加到手機行事曆,action,failure,DONE,code:sw.js「回到 App」,檔案被清掉時的說明頁
+朗讀今天的重點,action,default,DONE,e2e:今日：朗讀今天的重點,
+朗讀今天的重點,action,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+朗讀今天的重點,action,focus_visible,DONE,qa:standard:today,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+朗讀今天的重點,action,disabled,NA,,不支援朗讀的瀏覽器整顆不出現
+朗讀今天的重點,action,busy,DONE,e2e:今日：朗讀今天的重點,按鈕變「停止朗讀」
+朗讀今天的重點,action,failure,DONE,code:js/ui/speak.js「這台裝置沒有內建的中文語音」,
+手機羅盤,action,default,DONE,e2e:開運佈置：手機羅盤,
+手機羅盤,action,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+手機羅盤,action,focus_visible,DONE,qa:standard:fengshui,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+手機羅盤,action,disabled,DONE,"code:js/ui/compass-live.js「disabled: true,」",還沒收到方向，不能套用
+手機羅盤,action,busy,DONE,code:js/ui/compass-live.js「等待指南針…」,
+手機羅盤,action,failure,DONE,e2e:開運佈置：手機羅盤,沒給權限、沒有感測器各有說明
+AR 星空,action,default,DONE,e2e:AR 星空：跟著手機轉、對準月亮看說明、iPhone 指南針換算與校正、沒權限改,
+AR 星空,action,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+AR 星空,action,focus_visible,DONE,qa:standard:me,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+AR 星空,action,disabled,NA,,隨時可以按；沒有感測器改用手指拖曳
+AR 星空,action,busy,NA,,按下先跳 iPhone 的方向權限；程式 19KB，平常已經在離線快取裡
+AR 星空,action,failure,DONE,e2e:AR 星空：跟著手機轉、對準月亮看說明、iPhone 指南針換算與校正、沒權限改,相機打不開、沒權限都有說明
+掌紋拍照與自動描線,action,default,DONE,e2e:掌紋自動描線：手動點好三個位置後一鍵描四條線,
+掌紋拍照與自動描線,action,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+掌紋拍照與自動描線,action,focus_visible,DONE,qa:standard:palm-trace,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+掌紋拍照與自動描線,action,disabled,DONE,code:js/views/tool-palm.js「disabled: !hist.nextUndo()」,
+掌紋拍照與自動描線,action,busy,DONE,code:js/views/tool-palm.js「辨識中…」,
+掌紋拍照與自動描線,action,failure,DONE,e2e:找到手：三個位置自動放好,模型下載失敗有說明、可以再試
+自訂牌組匯入、匯出,action,default,DONE,e2e:塔羅：自訂牌組（檔名認牌、對不到的看縮圖指定是哪張牌、逐張換圖、牌背、改回內建、,
+自訂牌組匯入、匯出,action,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+自訂牌組匯入、匯出,action,focus_visible,DONE,qa:standard:tarot,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+自訂牌組匯入、匯出,action,disabled,DONE,code:js/views/tarot.js「apply.disabled = !!dup.length」,
+自訂牌組匯入、匯出,action,busy,DONE,code:js/views/tarot.js「處理中…」,
+自訂牌組匯入、匯出,action,failure,DONE,e2e:塔羅：匯入牌圖可以直接選牌組 zip,選到備份檔會說要去哪裡匯入
+底部分頁列,control,default,DONE,e2e:回到看過的分頁：卡片直接停在最後一格,
+底部分頁列,control,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+底部分頁列,control,focus_visible,DONE,qa:standard:today,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+底部分頁列,control,active,DONE,"code:js/app.js「tab.setAttribute('aria-current', 'page')」",
+底部分頁列,control,disabled,NA,,五個分頁隨時都能按
+換人選單,control,default,DONE,e2e:切換查看的人：頁首同一個選單,
+換人選單,control,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+換人選單,control,focus_visible,DONE,qa:standard:fortune,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+換人選單,control,active,DONE,e2e:切換查看的人：頁首同一個選單,換了之後今日、時運、命盤都跟著換
+換人選單,control,disabled,NA,,名單只有一個人時整個不出現
+期間列（今日、本週、本月、今年）,control,default,DONE,e2e:時運：期間列貼在分頁列正上方,
+期間列（今日、本週、本月、今年）,control,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+期間列（今日、本週、本月、今年）,control,focus_visible,DONE,qa:standard:fortune,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+期間列（今日、本週、本月、今年）,control,active,DONE,e2e:時運：第一次打開卡片一張張浮上來,
+期間列（今日、本週、本月、今年）,control,disabled,NA,,四個期間隨時都能選
+命理工具選單、工具格,control,default,DONE,e2e:第一次進命盤（V2 第 4 輪）,
+命理工具選單、工具格,control,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+命理工具選單、工具格,control,focus_visible,DONE,qa:standard:reading,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+命理工具選單、工具格,control,active,DONE,e2e:命盤工具格：點哪一顆,
+命理工具選單、工具格,control,disabled,NA,,都能選；缺資料的工具打開會寫要補什麼
+看推算過程、說明的摺疊,control,default,DONE,e2e:頁長（V2 驗收第 6 條）,
+看推算過程、說明的摺疊,control,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+看推算過程、說明的摺疊,control,focus_visible,DONE,qa:standard:bazi,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+看推算過程、說明的摺疊,control,active,DONE,e2e:推算過程直接打開,
+看推算過程、說明的摺疊,control,disabled,NA,,隨時都能開關
+跳到標籤、回到頂端,control,default,DONE,e2e:找東西更快：每頁的「跳到」標籤、往上滑才出現的回到頂端、名詞白話只在講解型的卡,
+跳到標籤、回到頂端,control,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+跳到標籤、回到頂端,control,focus_visible,DONE,qa:standard:career,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+跳到標籤、回到頂端,control,active,DONE,e2e:「跳到」補齊（12/8 介面盤點）,
+跳到標籤、回到頂端,control,disabled,NA,,沒有要跳的就不出現
+派別與排盤設定,control,default,DONE,e2e:派別切換：合盤有算法對照,
+派別與排盤設定,control,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+派別與排盤設定,control,focus_visible,DONE,qa:standard:me,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+派別與排盤設定,control,active,DONE,e2e:排盤設定改成 0 點換日,
+派別與排盤設定,control,disabled,NA,,隨時都能改
+動畫強度、顯示設定,control,default,DONE,e2e:動畫強度「輕量」,
+動畫強度、顯示設定,control,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+動畫強度、顯示設定,control,focus_visible,DONE,qa:standard:me,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+動畫強度、顯示設定,control,active,DONE,e2e:動畫一直掉格的手機,
+動畫強度、顯示設定,control,disabled,NA,,隨時都能改
+勾選清單（行事曆、家裡狀況）,control,default,DONE,e2e:命盤：工作與方向、開運佈置,
+勾選清單（行事曆、家裡狀況）,control,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+勾選清單（行事曆、家裡狀況）,control,focus_visible,DONE,qa:standard:fengshui,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+勾選清單（行事曆、家裡狀況）,control,active,DONE,e2e:人生時間軸：把要注意的日子加到手機行事曆,勾選會記住
+勾選清單（行事曆、家裡狀況）,control,disabled,NA,,隨時都能勾
+自訂牌圖,media,loading,DONE,code:js/views/tarot.js「處理中…」,
+自訂牌圖,media,error,DONE,e2e:塔羅：匯入牌圖可以直接選牌組 zip,
+自訂牌圖,media,populated,DONE,e2e:塔羅：自訂牌組（檔名認牌、對不到的看縮圖指定是哪張牌、逐張換圖、牌背、改回內建、,
+掌紋照片,media,loading,DONE,code:js/views/tool-palm.js「處理中…」,
+掌紋照片,media,error,DONE,e2e:掌紋：看圖選線形,「這張照片打不開…請改用拍照」
+掌紋照片,media,populated,DONE,e2e:掌紋描線：範例手掌練習,
+線條插圖,media,loading,NA,,SVG 和程式一起下載，不另外載入
+線條插圖,media,error,NA,,純裝飾：載不到就留白，旁邊的字照樣看得懂
+線條插圖,media,populated,DONE,e2e:第一次使用：輸入生日 → 星盤、農曆生日、今日運勢、時運與農民曆,

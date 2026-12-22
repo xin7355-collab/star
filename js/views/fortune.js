@@ -268,6 +268,17 @@ export function mountFortune(root, ctx) {
     return memo.get(key);
   }
 
+  /**
+   * 一張（或同一批的兩張）卡沒做出來時換成說明，其他卡照常。下載不到才請人檢查網路；算到一半出錯是程式的問題，
+   * 叫人檢查網路只會白忙（提醒、農民曆以前兩種都寫「請確認網路」，擇日那張還整張空白）；新舊版檔案混在一起先自動重新載入一次
+   */
+  const failed = (token, what, ...bodies) => (err) => {
+    if (token !== renderToken) return;
+    const text = failureText(err, `${what}這次算不出來（${err && err.message ? err.message : '原因不明'}）。換個期間或重新開啟 App 試試；一直出現請截圖回報。`,
+      { net: `${what}的檔案下載不到，請確認網路後重新開啟 App。` });
+    if (text) for (const body of bodies) fill(body, h('p', { class: 'warn', text }));
+  };
+
   // ── 個人行運：行星對目前查看的人本命盤的角度，期間跟著下面的期間列
   function renderTransits(token) {
     const person = ctx.getActive();
@@ -294,17 +305,8 @@ export function mountFortune(root, ctx) {
             h('p', { class: 'hint', text: r.basis }),
             h('p', { class: 'hint', text: '三分相、六分相比較順；四分相、對分相比較有壓力；合相看是哪顆行星。土星、天王星、海王星、冥王星走得慢，一個相位會持續好幾個月，影響比較大；太陽、水星、金星、火星只有幾天。僅供參考。' })),
         );
-      }, (err) => {
-        // 下載不到程式（離線又還沒快取到）：這種才請使用者檢查網路；新舊版檔案混在一起則先自動重新載入一次
-        if (token !== renderToken) return;
-        const text = failureText(err, '行運元件載入失敗，請確認網路後重新開啟 App。');
-        if (text) fill(body, h('p', { class: 'warn', text }));
       })
-      .catch((err) => {
-        // 程式已經載到、算到一半出錯：是程式的問題，叫人檢查網路只會白忙；照實寫出錯誤，其他卡片不受影響
-        if (token !== renderToken) return;
-        fill(body, h('p', { class: 'warn', text: `行運這次算不出來（${err && err.message ? err.message : '原因不明'}）。換個期間或重新開啟 App 試試；一直出現請截圖回報。` }));
-      });
+      .catch(failed(token, '行運', body));
     return h('section', { class: 'card', id: 'my-transits' }, cardHead(h, 'sparkle', `${who}的行運`, '天上的行星和出生時的星盤成什麼角度（每個人不一樣）'), body);
   }
 
@@ -320,11 +322,8 @@ export function mountFortune(root, ctx) {
       .then((m) => {
         if (token !== renderToken) return;
         m.fillSolarReturn(body, { person, input, natal });
-      }, () => {
-        // 下載不到程式（離線又還沒快取到）：這種才請使用者檢查網路
-        if (token !== renderToken) return;
-        fill(body, h('p', { class: 'warn', text: '回歸盤元件載入失敗，請確認網路後重新開啟 App。' }));
-      });
+      })
+      .catch(failed(token, '回歸盤', body));
     return h('section', { class: 'card', id: 'solar-return' }, cardHead(h, 'star', `${who}的太陽回歸盤`, '太陽回到出生度數的那一刻排的盤，看生日到下一個生日這一年'), body);
   }
 
@@ -377,11 +376,7 @@ export function mountFortune(root, ctx) {
           h('p', { class: 'hint', text: '分數＝農民曆宜忌＋這天和你八字的沖合與十神＋當天星座分數；歲破、月破、四離四絕日另外排除或扣分。同分時取日期較早的。傳統與占星的推算規則，重要的事仍以實際狀況為準。' }),
         );
       })
-      .catch(() => {
-        if (token !== renderToken) return;
-        fill(remindBody, h('p', { class: 'warn', text: '提醒元件載入失敗，請確認網路後重新開啟 App。' }));
-        clear(chooseBody);
-      });
+      .catch(failed(token, '提醒和擇日', remindBody, chooseBody));
     return [remind, choose];
   }
 
@@ -487,10 +482,7 @@ export function mountFortune(root, ctx) {
           ),
         );
       })
-      .catch(() => {
-        if (token !== renderToken) return;
-        fill(body, h('p', { class: 'warn', text: '農民曆載入失敗，請確認網路後重新開啟 App。' }));
-      });
+      .catch(failed(token, '農民曆', body));
     return card;
   }
 

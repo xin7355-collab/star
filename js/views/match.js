@@ -25,6 +25,7 @@ import { revealResult, announce } from '../ui/reveal.js';
 import { FATE, fateLayout, signLabel, sparklePath, constellation } from '../core/fate-thread.js';
 import { legible } from '../ui/svg-fit.js';
 import { inPlace } from '../ui/in-place.js';
+import { failureText } from '../ui/stale-module.js';
 
 const ROWS = [
   ['Sun', '太陽'],
@@ -159,28 +160,48 @@ export function mountMatch(root, ctx) {
     );
   }
 
+  // 算到一半出錯要說：以前上一次的結果先清掉了，按了「開始配對」畫面上什麼都沒有
+  const oops = (box, err, what) => fill(box, h('section', { class: 'card' },
+    h('p', { class: 'warn', text: `${what}算到一半出錯（${err && err.message ? err.message : '原因不明'}）。再按一次「開始配對」；還是不行請截圖回報。` })));
+
   async function runPrecise() {
+    try {
+      const people = await readSlots();
+      if (people) run(people);
+    } catch (err) {
+      oops(resultBox, err, '配對結果');
+    }
+  }
+
+  /** 精準模式選的、另外輸入的生日 → 星盤；有人資料不完整就提示、回 null */
+  async function readSlots() {
     const result = [];
     for (let i = 0; i < slots.length; i += 1) {
       const slot = slots[i];
       if (slot.personId !== 'manual') {
         const p = ctx.getPeople().find((x) => x.id === slot.personId);
         const natal = p ? ctx.natalOf(p) : null;
-        if (!natal) return ctx.toast(`第 ${i + 1} 位的生日資料不完整，請到「我的」編輯`);
+        if (!natal) {
+          ctx.toast(`第 ${i + 1} 位的生日資料不完整，請到「我的」編輯`);
+          return null;
+        }
         result.push({ name: p.name, natal, bloodType: p.bloodType || '', input: ctx.inputOf(p), gender: p.gender || '', self: p.self === true, relation: p.relation || '' });
         continue;
       }
       const r = await slot.form.read();
-      if (!r.ok) return ctx.toast(`第 ${i + 1} 位：${r.error}`);
+      if (!r.ok) {
+        ctx.toast(`第 ${i + 1} 位：${r.error}`);
+        return null;
+      }
       const natal = buildNatal(r.value);
       if (!natal.ok) {
         if (natal.needFold) slot.form.askFold(natal.options, runPrecise);
         else ctx.toast(`第 ${i + 1} 位：${natal.error}`);
-        return;
+        return null;
       }
       result.push({ name: r.value.name || `第 ${i + 1} 位`, natal, input: r.value, gender: r.value.gender || '' });
     }
-    run(result);
+    return result;
   }
 
   function signText(person, key) {
@@ -191,6 +212,15 @@ export function mountMatch(root, ctx) {
 
   function run(people) {
     clear(resultBox);
+    try {
+      paintResult(people);
+    } catch (err) {
+      oops(resultBox, err, '配對結果');
+    }
+    scrollToEl(resultBox);
+  }
+
+  function paintResult(people) {
     if (people.length === 2) {
       const r = scorePair(people[0], people[1]);
       const aspects = r.mode === 'aspects' ? r.aspects : [];
@@ -212,7 +242,7 @@ export function mountMatch(root, ctx) {
       revealResult(hero, { delay: 1300 });
       announce(`${people[0].name}和${people[1].name}：${r.total} 分，${r.label}。`);
       if (nc) paintNotCouple(masterBox, nc);
-      else paintMaster(masterBox, people, r, share);
+      else paintMaster(masterBox, people, r, share).catch((err) => oops(masterBox, err, '老師怎麼看'));
       ctx.addHistory({ type: 'match', personId: null, title, summary: `${r.total} 分・${r.label}${aspects.length ? `。${aspects[0].title}` : r.story ? `。${r.story.summary}` : ''}` });
     } else {
       const g = scoreGroup(people);
@@ -233,7 +263,6 @@ export function mountMatch(root, ctx) {
       announce(`${people.length} 人合盤：平均 ${g.total} 分，${g.label}。`);
       ctx.addHistory({ type: 'match', personId: null, title: `${people.length} 人合盤`, summary: `${g.total} 分・${g.label}；${pairs.map((p) => `${p.a}×${p.b} ${p.total}`).join('、')}` });
     }
-    scrollToEl(resultBox);
   }
 
   /** 推算過程的卡：分數怎麼來的、兩個人的星（精準模式有連線圖）、逐條相位（只有精準模式） */
@@ -378,11 +407,12 @@ export function mountMatch(root, ctx) {
       watch = FM.familyOverview(ms, today.y).watch;
       const pick = (m) => T.chooseDays('love', { from: today, days: 45, bazi: m.bazi, gender: m.gender || null, tz }).days;
       days = sharedDays(pick(ms[0]), pick(ms[1]), 3, names);
-    } catch {
-      // 八字算不出來（資料不完整、日期超出曆法範圍）：只用星盤，不讓整個配對失敗，但要說出來（不默默少一塊）
+    } catch (err) {
+      // 八字算不出來（資料不完整、日期超出曆法範圍）：只用星盤，不讓整個配對失敗，但要說出來（不默默少一塊）。
+      // 檔案下載不到是另一回事：叫人去檢查生日，怎麼看都是對的
       bazi = null;
       days = null;
-      baziNote = '八字合婚這次沒算出來，先只看星盤；到「我的」確認兩個人的生日資料是否完整。';
+      baziNote = failureText(err, '八字合婚這次沒算出來，先只看星盤；到「我的」確認兩個人的生日資料是否完整。', { net: '八字合婚的檔案下載不到，先只看星盤；確認網路後重新開啟 App，再配一次。' });
     }
     draw();
   }

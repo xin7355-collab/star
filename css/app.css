@@ -1401,6 +1401,10 @@ path.palm-line.pl-life, path.palm-line.pl-head, path.palm-line.pl-heart, path.pa
   scroll-behavior: auto !important;
 }
 
+/* 還沒打開的說明（index.html）：等 8 秒才出現，正常打開時看不到 */
+.boot-wait { animation: boot-wait var(--dur-fast) 8s both; }
+@keyframes boot-wait { from { visibility: hidden; } to { visibility: visible; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -1410,6 +1414,7 @@ path.palm-line.pl-life, path.palm-line.pl-head, path.palm-line.pl-heart, path.pa
     scroll-behavior: auto !important;
   }
   body::after { animation: none; }
+  .boot-wait { animation-delay: 8s !important; }
 }
 
 /* 行事曆提醒：勾選項目一行一個；預覽清單只列最近幾個 */

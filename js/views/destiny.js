@@ -13,7 +13,7 @@ import { wuxingWheel, loader } from '../ui/charts.js';
 import { shareFile } from '../ui/poster.js';
 import { masterCard } from '../ui/master.js';
 import { jumpNav, slideRow } from '../ui/jump-nav.js';
-import { processFold, splitProcess, asProcess } from '../ui/fold.js';
+import { processFold, splitProcess, asProcess, reloadCard } from '../ui/fold.js';
 import { inPlace } from '../ui/in-place.js';
 import { revealResult } from '../ui/reveal.js';
 import { scrollToSection } from '../ui/scroll-to.js';
@@ -433,9 +433,9 @@ export function mountDestiny(root, ctx) {
     const paint = (mine, show) => draw()
       .then((nodes) => { if (mine === token) show(arrange(nodes)); })
       .catch((err) => {
-        // 新舊版檔案混在一起（換版到一半）：failureText 先自動重新載入一次；以前直接把瀏覽器的英文錯誤印給使用者看
-        const text = failureText(err, `計算失敗：${err && err.message ? err.message : '請確認網路後重新開啟 App'}`, { net: STALE_TEXT.fetch });
-        if (mine === token && text) fill(out, warnCard(text));
+        // 新舊版檔案混在一起（換版到一半）：先自動重新載入一次；以前直接把瀏覽器的英文錯誤印給使用者看
+        const card = reloadCard(err, '這個工具');
+        if (mine === token && card) fill(out, card);
       });
     redraw = (selector) => {
       token += 1;
@@ -658,9 +658,16 @@ export function mountDestiny(root, ctx) {
     const body = h('div', { class: 'ics-body' }, h('p', { class: 'muted small', text: '計算中…' }));
     const box = h('details', { class: 'more ics', id: 'liunian-ics' }, h('summary', { text: '把要注意的日子加到手機行事曆' }), body);
     let built = false;
-    box.addEventListener('toggle', async () => {
+    box.addEventListener('toggle', () => {
       if (!box.open || built) return;
       built = true;
+      build().catch((err) => {
+        built = false; // 收起來再打開就重試；以前沒接，出錯時永遠停在「計算中…」
+        const text = failureText(err, `要提醒的日子這次算不出來（${err.message || '原因不明'}）：收起來再打開一次；還是不行請截圖回報。`, { net: '行事曆的程式下載不到：確認網路後，收起來再打開一次。' });
+        if (text) fill(body, h('p', { class: 'warn', text }));
+      });
+    });
+    const build = async () => {
       const [{ reminderEvents, REMINDER_KINDS }, { buildIcs }, ics] = await Promise.all([
         import('../core/reminders.js'), import('../core/ics.js'), import('../ui/ics-export.js')]);
       const all = reminderEvents({ bazi: b, natal: ctx.natalOf(p), birth: input.date, today, gender: p.gender, personId: p.id, name: p.name, self: p.self, lifeline: L, months: M, mayaCount });
@@ -733,7 +740,7 @@ export function mountDestiny(root, ctx) {
         h('p', { class: 'hint', text: '按了沒反應（加到主畫面的 App 有時會擋下載）：改按「分享檔案」→ 選「郵件」寄給自己 → 在「郵件」App 點附件 →「加入全部」。' }),
         h('p', { class: 'hint', text: '檔案在這支手機上產生、不會上傳，內容只有提醒和原因，不含生日。之後想更新，先在行事曆刪掉舊的再加，以免重複。' }));
       refresh();
-    });
+    };
     return box;
   }
 
@@ -781,7 +788,8 @@ export function mountDestiny(root, ctx) {
     // 12 個月全部攤開要 4.5 屏（12/8 介面盤點）：只攤開這個月，其他收成一行（日期、干支月、等級看得到），點了才展開
     const monthsCard = h('section', { class: 'card', id: 'life-months' },
       cardHead(h, 'bell', '接下來 12 個月', '流月、水星逆行、日月食'),
-      h('ol', { class: 'months' }, M.map((m, i) => h('li', { class: 'mo' },
+      // id 給版面稽核認：量測程式往上只看 4 層，沒有 id 會和老師卡的重點清單（一樣是 ol > li > details > summary）分不開
+      h('ol', { class: 'months', id: 'life-month-list' }, M.map((m, i) => h('li', { class: 'mo' },
         h('details', { open: i === 0 },
           h('summary', { class: 'mo-head' },
             h('b', { text: `${m.start.m}/${m.start.d}～${m.end.m}/${m.end.d}` }),
@@ -1539,7 +1547,7 @@ export function mountDestiny(root, ctx) {
         h('li', { class: 'tone-info', text: life === 'old' ? `${OLD_WORK.label}：${LIFEPATH_DETAIL[lp.number].career}${OLD_WORK.so}` : `${life === 'young' ? '將來的工作' : '事業'}：${LIFEPATH_DETAIL[lp.number].career}` }),
         h('li', { class: 'tone-info', text: `${life === 'young' ? '長大後的感情' : '感情'}：${LIFEPATH_DETAIL[lp.number].love}` }),
         // 天賦數的 0 沒有 1～9 的意思（加總 10、20、30、40，1930–2025 年約一成的生日）：只列 1～9。
-        // 以前拿 0 去查意思，整個生命靈數工具顯示「計算失敗」（老師解盤、九宮格本來就略過 0）
+        // 以前拿 0 去查意思，整個生命靈數工具都出錯（老師解盤、九宮格本來就略過 0）
         lp.talent.length ? h('li', { class: 'tone-good', text: `天賦數 ${lp.total}（${talentNums.map((n) => `${n} ${MEANINGS[n].title}`).join('、')}）：生日加總的兩位數，代表天生帶來、比較不費力的能力。` }) : null,
         h('li', { class: 'tone-info', text: `生日數 ${bd.number}（${bd.steps}）「${bd.title}」：只看幾號出生。有人當成天生的專長，也有人當成別人眼中的樣子，看主命數時拿來對照。` }),
         h('li', { class: 'tone-info', text: `${yearAge(year, input.date.y, ' 年')}的流年數是 ${py}：${pyLine}` })),

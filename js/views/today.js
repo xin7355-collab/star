@@ -6,7 +6,7 @@
 // 全部在手機上計算，不送出任何資料。用到農曆與八字的模組比較大，畫面先顯示骨架，模組載入完再補上內容。
 
 import { h, clear, fill } from '../ui/dom.js';
-import { lazyFold } from '../ui/fold.js';
+import { lazyFold, reloadCard } from '../ui/fold.js';
 import { storyBody } from '../ui/story.js';
 import { reveal, ringTo, countUp } from '../ui/motion.js';
 import { partsList } from '../ui/parts.js';
@@ -51,14 +51,17 @@ export function mountToday(root, ctx) {
       h('section', { class: 'card' }, h('div', { class: 'skeleton', style: { height: '64px' } })),
       h('p', { class: 'muted center small', text: '計算今天的運勢中…' }),
     );
-    let mods;
     try {
-      mods = await loadModules();
-    } catch {
-      if (my === token) fill(root, h('section', { class: 'card' }, h('p', { class: 'warn', text: '今日運勢需要的元件載入失敗，請確認網路後重新開啟 App。' })));
-      return;
+      const mods = await loadModules();
+      if (my === token) fill(root, ...reveal(cardsOf(mods)));
+    } catch (err) {
+      // 算到一半出錯也要接：以前只接下載不到，算錯時畫面永遠停在「計算今天的運勢中…」
+      const card = my === token && reloadCard(err, '今日運勢');
+      if (card) fill(root, card);
     }
-    if (my !== token) return;
+  }
+
+  function cardsOf(mods) {
     const [{ buildBazi, liunian, liChunYear, beforeLiChun }, T, W, D, CAL, NUM, MS, WR, WF, TS, TL] = mods;
     const person = ctx.getActive();
     const natal = ctx.getNatal();
@@ -123,7 +126,7 @@ export function mountToday(root, ctx) {
       holds: ['today-hours', data.windfall && 'today-luck', 'today-lucky', 'today-maya'].filter(Boolean),
       build: () => import('./today-process.js').then((m) => m.processCards(data, { ctx, W, TITLE })),
     });
-    fill(root, ...reveal([person ? heroCard(data) : welcomeCard(data), fold].filter(Boolean)));
+    return [person ? heroCard(data) : welcomeCard(data), fold].filter(Boolean);
   }
 
   function dateLine({ today, alm, jieqi }) {

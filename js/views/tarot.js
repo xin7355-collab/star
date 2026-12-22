@@ -11,7 +11,7 @@ import { tarotMaster, cardSay } from '../core/tarot-master.js';
 import { basisText } from '../core/sources.js';
 import { load, save } from '../ui/storage.js';
 import { order, motionPolicy, scrollToEl, settle, onMotionChange } from '../ui/motion.js';
-import { failureText } from '../ui/stale-module.js';
+import { failureText, STALE_TEXT } from '../ui/stale-module.js';
 import { masterCard } from '../ui/master.js';
 import { processFold } from '../ui/fold.js';
 import { revealResult, remaining, announce } from '../ui/reveal.js';
@@ -183,6 +183,12 @@ export function mountTarot(root, ctx) {
     drawing = true;
     try {
       await drawOnce();
+    } catch (err) {
+      // 以前沒接：牌抽了、畫面上什麼都沒出現
+      lastResult = null;
+      fill(resultBox, h('section', { class: 'card' },
+        h('p', { class: 'warn', text: `抽到的牌畫到一半出錯（${err && err.message ? err.message : '原因不明'}）。再按一次「洗牌並抽牌」；還是不行請截圖回報。` })));
+      scrollToEl(resultBox);
     } finally {
       drawing = false;
     }
@@ -335,6 +341,12 @@ export function mountTarot(root, ctx) {
     if (lastResult) redraw(resultBox, renderResult);
   }
 
+  /** 牌組的動作沒做成：檔案下載不到時不印瀏覽器的英文錯誤；換版到一半會自己重新載入，不用畫 */
+  const deckFailed = (what) => (err) => {
+    const why = failureText(err, (err && err.message) || '請再試一次', { net: STALE_TEXT.fetch });
+    if (why) renderDeck(`${what}${why}`);
+  };
+
   /** 整副自訂圖打包成 zip（檔名是中文牌名），用分享面板存到「檔案」或傳出去（「我的 → 備份與隱私」也用同一個） */
   async function exportDeck() {
     const store = await import('../ui/deck-store.js');
@@ -398,13 +410,13 @@ export function mountTarot(root, ctx) {
       apply.textContent = picked.length ? `換這 ${picked.length} 張` : '還沒選牌';
     }
     async function run() {
-      const todo = rows.filter((r) => r.sel.value);
+      const chosen = rows.filter((r) => r.sel.value);
       const ok = [];
       const bad = [];
-      for (let k = 0; k < todo.length; k += 1) {
+      for (let k = 0; k < chosen.length; k += 1) {
         apply.disabled = true;
-        apply.textContent = `處理中 ${k + 1}／${todo.length}…`;
-        try { await store.saveCardImage(todo[k].sel.value, todo[k].file); ok.push(CARD_NAME.get(todo[k].sel.value)); } catch (err) { bad.push(`${todo[k].file.name}（${err.message || '讀不進來'}）`); }
+        apply.textContent = `處理中 ${k + 1}／${chosen.length}…`;
+        try { await store.saveCardImage(chosen[k].sel.value, chosen[k].file); ok.push(CARD_NAME.get(chosen[k].sel.value)); } catch (err) { bad.push(`${chosen[k].file.name}（${err.message || '讀不進來'}）`); }
       }
       free();
       const msg = [done, ok.length ? `已換 ${ok.length} 張：${ok.slice(0, 6).join('、')}${ok.length > 6 ? '…' : ''}` : '', bad.length ? `${bad.length} 張沒有換成功：${bad.slice(0, 3).join('、')}` : ''].filter(Boolean).join('；');
@@ -452,7 +464,7 @@ export function mountTarot(root, ctx) {
           if (res.unmatched.length) await assignPanel(res.unmatched, store, res.saved ? parts.join('；') : '');
           else await afterDeckChange(store, parts.join('；'));
         } catch (err) {
-          renderDeck(err.message || '匯入失敗');
+          deckFailed('匯入失敗：')(err);
         }
       },
     });
@@ -472,7 +484,7 @@ export function mountTarot(root, ctx) {
           await store.saveCardImage(pickId, file);
           await afterDeckChange(store, `已換成你的圖：${CARD_NAME.get(pickId)}`);
         } catch (err) {
-          renderDeck(`${CARD_NAME.get(pickId)}沒有換成功：${err.message || '讀不進來'}`);
+          deckFailed(`${CARD_NAME.get(pickId)}沒有換成功：`)(err);
         }
       },
     });
@@ -500,9 +512,13 @@ export function mountTarot(root, ctx) {
               class: 'btn ghost',
               text: '改回內建',
               onclick: async () => {
-                const store = await import('../ui/deck-store.js');
-                await store.removeCard(pickId);
-                await afterDeckChange(store, `${CARD_NAME.get(pickId)}改回內建牌面`);
+                try {
+                  const store = await import('../ui/deck-store.js');
+                  await store.removeCard(pickId);
+                  await afterDeckChange(store, `${CARD_NAME.get(pickId)}改回內建牌面`);
+                } catch (err) {
+                  deckFailed(`${CARD_NAME.get(pickId)}沒有換成功：`)(err);
+                }
               },
             }) : null,
             one))),
@@ -510,15 +526,20 @@ export function mountTarot(root, ctx) {
       h('p', { class: 'small', text: '從相簿一次選很多張：檔名對得到牌的直接換；對不到的（相簿的 IMG_1234）會讓你看縮圖指定是哪張牌。' }),
       h('div', { class: 'actions' },
         h('button', { type: 'button', class: 'btn', text: '匯入牌圖', onclick: () => input.click() }),
-        count || hasBack ? h('button', { type: 'button', class: 'btn', text: '匯出牌組（zip）', onclick: () => exportDeck().catch((err) => renderDeck(`匯出失敗：${err.message || '請再試一次'}`)) }) : null,
+        count || hasBack ? h('button', { type: 'button', class: 'btn', text: '匯出牌組（zip）', onclick: () => exportDeck().catch(deckFailed('匯出失敗：')) }) : null,
         count || hasBack ? h('button', {
           type: 'button',
           class: 'btn ghost',
           text: '移除自訂牌組',
           onclick: async () => {
             if (!window.confirm('匯入的牌圖會從這支手機刪除，改回內建牌面，確定？')) return;
-            const store = await import('../ui/deck-store.js');
-            await store.clearDeck();
+            try {
+              const store = await import('../ui/deck-store.js');
+              await store.clearDeck();
+            } catch (err) {
+              deckFailed('移除失敗：')(err);
+              return;
+            }
             images = new Map();
             renderDeck('已移除，改回內建牌面');
             renderDaily();

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Lunar } from '../vendor/lunar.js';
-import { buildBazi, yongShen } from '../js/core/bazi.js';
+import { buildBazi, yongShen, liunian } from '../js/core/bazi.js';
 import { buildZiwei } from '../js/core/ziwei.js';
 import { buildNatal } from '../js/core/natal.js';
 import { kuaNumber, flyingStars, monthlyStars, periodOf, personalDirections, wealthCorner, fishAdvice, baziWealthStore, buildFengshui, ELEMENT_ITEMS, place } from '../js/core/fengshui.js';
@@ -12,7 +12,7 @@ import { HEXAGRAMS } from '../js/core/iching-texts.js';
 import { castHexagram, castByTime, castByNumbers } from '../js/core/iching.js';
 import { hexagram, trigramsOf } from '../js/core/iching-hexagram.js';
 import { buildCareer, NATURES, INDUSTRY } from '../js/core/career.js';
-import { yearOf } from '../js/core/lifeline-texts.js';
+import { yearOf, shishenTextOf, toneText } from '../js/core/lifeline-texts.js';
 import { TOPICS, overall, liuyaoVerdict } from '../js/core/jiehuo.js';
 
 const INPUT = { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
@@ -332,13 +332,17 @@ test('解惑的「今年」照那一年的年紀講（byAge）：長輩、孩子
         assert.equal(yr.watchList[0], t.watch.replace(/。$/, ''), tag);
         // 只改講法：吉凶、生命靈數、太歲與沖照舊，條數一樣
         assert.equal(yr.tone, w.tone, tag);
-        assert.deepEqual(yr.points, w.points, tag);
+        // 依據：生命靈數、占星一字不差；八字那一句的喜忌和十神白話也照年紀講（人生時間軸同一句，V2 第 7 輪），其他字照舊
+        const ln = liunian(base.bazi, [yr.year])[0];
+        const say = (own) => `${toneText(ln.tone, own)}${shishenTextOf(yr.shishen, own) || ln.shishenText}`;
+        assert.ok(w.points[0].text.endsWith(say('work')), tag);
+        assert.deepEqual(yr.points, [{ system: '八字', text: w.points[0].text.replace(say('work'), say(life)) }, ...w.points.slice(1)], tag);
         assert.equal(yr.doList.length, w.doList.length, tag);
         assert.equal(yr.watchList.length, w.watchList.length, tag);
         // 太歲、伏吟、天剋地沖這幾條照算（種類、順序一樣）；冒號後面的柱位和做法照年紀講（第十六輪，下一條測試）
         const kinds = (list) => list.filter((x) => !x.startsWith('土星')).slice(1).map((x) => x.split('：')[0]);
         assert.deepEqual(kinds(yr.watchList), kinds(w.watchList), tag);
-        for (const x of [yr.headline, ...yr.doList, ...yr.watchList]) assert.doesNotMatch(x, WORK, `${tag}：${x}`);
+        for (const x of [yr.headline, ...yr.doList, ...yr.watchList, yr.points[0].text]) assert.doesNotMatch(x, WORK, `${tag}：${x}`);
         if ([w.headline, ...w.doList, ...w.watchList].some((x) => WORK.test(x))) workHits += 1;
         seen[life].add(yr.shishen);
       });

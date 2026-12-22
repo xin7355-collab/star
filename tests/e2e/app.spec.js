@@ -1,6 +1,6 @@
 // 手機尺寸端對端測試：真的打開網頁、點按鈕，確認功能、隱私（不上傳）、離線與版面。
 import { spawn } from 'node:child_process';
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1125,7 +1125,7 @@ test('生命靈數：生日加總 30（天賦數有 0）照常算得出來；天
   await expect(dv.getByText('主命數也叫生命道路數，把生日每個數字加起來：30／3')).toBeVisible();
   await expect(dv.getByText(/^天賦數 30（3 表達者）：/)).toBeVisible();
   await expect(dv.getByText(/有些老師會把天賦數 3 和生命數 3 也圈進九宮格/)).toHaveCount(1);
-  await expect(dv).not.toContainText('計算失敗');
+  await expect(dv).not.toContainText(/計算失敗|畫到一半出錯/);
   const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
   expect(foreign, '不可連到其他網站').toEqual([]);
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
@@ -4486,7 +4486,7 @@ test.describe('今日推算過程打開才下載（第十四輪）', () => {
     const body = page.locator('#pf-today');
     await fold.locator(':scope > summary').click();
     await expect(fold).toHaveAttribute('data-lazy', 'failed');
-    await expect(body.locator('p.warn')).toHaveText('推算過程畫到一半出錯，按「再試一次」；還是不行就把 App 滑掉重開。');
+    await expect(body.locator('p.warn')).toHaveText(/^推算過程畫到一半出錯，按「再試一次」；還是不行就把 App 滑掉重開。一直這樣請截圖回報（.+）。$/);
     await expect(body.getByRole('button', { name: '重新整理' })).toHaveCount(0);
     await body.getByRole('button', { name: '再試一次' }).click();
     await expect(fold).toHaveAttribute('data-lazy', 'done');
@@ -8153,7 +8153,24 @@ test.describe('送出狀態（攔截農曆函式庫的下載）', () => {
   });
 });
 
-test.describe('我的行運出錯時說得出原因（攔截行運程式）', () => {
+/**
+ * 給某個程式檔的匯出函式裝開關：window.__broken 設成它的名字，它就一叫就丟錯（模擬程式有 bug、算到一半出錯）。
+ * 用開關不用換檔：同一次載入裡就能切換好壞，不受 WebKit「載過的檔案直接拿記憶體裡那份」影響
+ */
+async function breakable(page, list) {
+  for (const [file, name] of list) {
+    await page.route(`**/js/${file}`, async (route) => {
+      const res = await route.fetch();
+      const src = await res.text();
+      const body = src.replace(`export function ${name}(`, `export function ${name}(...a) { if (window.__broken === '${name}') throw new Error('測試用的錯誤'); return ${name}Real(...a); }\nfunction ${name}Real(`);
+      expect(body, `${file} 有 ${name}`).not.toBe(src);
+      await route.fulfill({ response: res, body });
+    });
+  }
+}
+const breakNow = (page, name) => page.evaluate((n) => { window.__broken = n; }, name);
+
+test.describe('算到一半出錯、檔案下載不到都說得出原因（攔截程式檔）', () => {
   // service worker 會先接手請求，page.route 就攔不到；這組測試關掉 service worker
   test.use({ serviceWorkers: 'block' });
 
@@ -8163,7 +8180,7 @@ test.describe('我的行運出錯時說得出原因（攔截行運程式）', ()
     await page.goto('/');
     await tab(page, 'fortune');
     const tr = page.locator('#my-transits');
-    await expect(tr.locator('p.warn')).toHaveText('行運元件載入失敗，請確認網路後重新開啟 App。');
+    await expect(tr.locator('p.warn')).toHaveText('行運的檔案下載不到，請確認網路後重新開啟 App。');
     // 老師說照樣出來，並說一聲少了「對你個人」那段、去哪裡看原因（不默默少一段）；近期提醒在「擇日、農民曆與近期提醒」裡照常
     await expect(page.locator('#fortune-hero .story-lead')).toBeVisible();
     await expect(page.locator('#fortune-hero')).toContainText('這次沒算到「對你個人」那一段，原因寫在下面「看推算過程」裡。');
@@ -8187,6 +8204,265 @@ test.describe('我的行運出錯時說得出原因（攔截行運程式）', ()
     errors = errors.filter((e) => !/Failed to load resource|natal-transits\.js|dynamically imported module/i.test(e));
   });
 
+  test('時運的提醒、擇日、農民曆算到一半出錯：三張都寫哪裡出錯、不叫人查網路、不留空白卡；今日不會永遠轉圈；下載不到才請人檢查網路', async ({ page }) => {
+    await seed(page);
+    // 程式載得到、一叫就丟錯（模擬程式有 bug）。以前提醒、農民曆寫「請確認網路」，擇日整張只剩標題
+    await page.route('**/js/core/timing.js', async (route) => {
+      const res = await route.fetch();
+      const src = await res.text();
+      const broken = src.replace(/export function (upcoming|hourGuide)\(/g, "export function $1() { throw new Error('測試用的錯誤'); }\nfunction $1Old(");
+      expect(broken.match(/測試用的錯誤/g), '兩個函式都要換到').toHaveLength(2);
+      await route.fulfill({ response: res, body: broken });
+    });
+    // 先測下載不到，再測算錯：WebKit 重新整理後會直接拿記憶體裡載過的檔案，順序反過來就擋不到了
+    await page.route('**/js/core/timing-life.js', (route) => route.abort());
+    await page.goto('/');
+    await tab(page, 'fortune');
+    await expect(page.locator('#fortune-hero .story-lead')).toBeVisible();
+    await openFold(page, 'fortune-tools');
+    for (const id of ['reminders', 'choose-day']) {
+      await expect(page.locator(`#${id} p.warn`)).toHaveText('提醒和擇日的檔案下載不到，請確認網路後重新開啟 App。');
+    }
+    await expect(page.locator('#almanac p.warn')).toHaveText('農民曆的檔案下載不到，請確認網路後重新開啟 App。');
+    await page.unroute('**/js/core/timing-life.js');
+    await page.reload();
+    // 今日也用到它：以前算錯時永遠停在「計算今天的運勢中…」
+    const today = page.locator('#view-today');
+    await tab(page, 'today');
+    await expect(today.locator('p.warn')).toHaveText('今日運勢畫到一半出錯：按「重新整理」；還是不行就把 App 從多工畫面往上滑掉再打開。一直這樣請截圖回報（測試用的錯誤）。');
+    await expect(today.locator('.skeleton')).toHaveCount(0);
+    await tab(page, 'fortune');
+    await openFold(page, 'fortune-tools');
+    const said = (what) => `${what}這次算不出來（測試用的錯誤）。換個期間或重新開啟 App 試試；一直出現請截圖回報。`;
+    for (const id of ['reminders', 'choose-day']) await expect(page.locator(`#${id} p.warn`)).toHaveText(said('提醒和擇日'));
+    await expect(page.locator('#almanac p.warn')).toHaveText(said('農民曆'));
+    // 這些失敗是這個測試故意造成的
+    errors = errors.filter((e) => !/Failed to load resource|timing(-life)?\.js|dynamically imported module|module script/i.test(e));
+  });
+
+  test('星盤算到一半出錯：只有那一頁、那一張換成說明，名單和備份照樣能用——以前「我的」一出錯，今日跟著整頁空白', async ({ page }) => {
+    await seed(page, [ME, MOM]);
+    await breakable(page, [['core/natal.js', 'buildNatal']]);
+    await page.addInitScript(() => { window.__broken = 'buildNatal'; });
+    await page.goto('/');
+    await expect(page.locator('#view-today p.warn')).toHaveText(/^今日運勢畫到一半出錯：按「重新整理」/);
+    await expect(page.locator('#app-ver')).toContainText('版本');
+    await tab(page, 'me');
+    const me = page.locator('#view-me');
+    await expect(me.locator('section.card').first()).toContainText('我的星盤畫到一半出錯');
+    await expect(me.locator('section.card').first().getByRole('button', { name: '重新整理' })).toBeVisible();
+    // 名單還在、改得到生日；備份匯得出來
+    await expect(me.getByText('媽媽').first()).toBeVisible();
+    await expect(me.getByRole('button', { name: /編輯/ }).first()).toBeEnabled();
+    await me.locator('details', { hasText: '備份' }).locator('summary').first().click();
+    await expect(me.getByRole('button', { name: /匯出/ }).first()).toBeEnabled();
+  });
+
+  test('「我的」畫不出來時今日照常、換人也照樣換：以前「我的」排在前面，一出錯後面的頁就停在上一個人、打開時整個 App 空白', async ({ page }) => {
+    await seed(page, [ME, MOM]);
+    await breakable(page, [['ui/birthform.js', 'describeRaw']]);
+    await page.addInitScript(() => { window.__broken = sessionStorage.getItem('test.broken'); });
+    await page.goto('/');
+    const who = page.locator('#today-hero h2');
+    await expect(who).toBeVisible();
+    await breakNow(page, 'describeRaw');
+    await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(MOM.id);
+    await expect(who).toHaveText('媽媽的今天');
+    expect(errors.some((e) => /測試用的錯誤/.test(e)), '錯誤照樣丟出來，不吞掉').toBe(true);
+    // 一打開就出錯：「我的」換成說明，今日照常
+    await page.evaluate(() => sessionStorage.setItem('test.broken', 'describeRaw'));
+    await page.reload();
+    await expect(who).toHaveText('媽媽的今天');
+    await expect(page.locator('#app-ver')).toContainText('版本');
+    await tab(page, 'me');
+    await expect(page.locator('#view-me p.warn')).toHaveText('這一頁畫到一半出錯：按「重新整理」；還是不行就把 App 從多工畫面往上滑掉再打開。一直這樣請截圖回報（測試用的錯誤）。');
+    errors = errors.filter((e) => !/測試用的錯誤/.test(e));
+  });
+
+  test('名單裡有一個人的資料讀不出來：寫出是誰、怎麼辦，存檔不會把原始資料洗掉，按了才刪（以前默默不見，改一個設定就永遠沒了）', async ({ page }) => {
+    const bad = { ...MOM, raw: { ...MOM.raw, month: 13 } };
+    await seed(page, [ME, bad]);
+    await page.goto('/');
+    await tab(page, 'me');
+    const list = page.locator('#me-people');
+    await expect(list.locator('h2')).toHaveText('名單（1）');
+    await expect(list.locator('p.warn')).toHaveText('有 1 個人（媽媽）的資料讀不出來，沒有列出來。原始資料還留在這支手機裡：從備份匯入或重新加一次都可以，也請截圖回報。');
+    const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('star.v1.people')).map((p) => [p.name, p.raw.month]));
+    // 改一個設定就會整份存回去：讀不出來的那個人要原樣留著
+    await page.locator('#view-me summary', { hasText: '顯示與動畫' }).click();
+    await page.locator('#view-me .seg label', { hasText: '輕量' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-motion', 'lite');
+    await expect.poll(stored).toEqual([['我', 8], ['媽媽', 13]]);
+    await page.reload();
+    await tab(page, 'me');
+    page.once('dialog', (d) => d.accept());
+    await list.getByRole('button', { name: '刪掉讀不出來的' }).click();
+    await expect(list.locator('p.warn')).toHaveCount(0);
+    expect(await stored()).toEqual([['我', 8]]);
+  });
+
+  test('手機裡存的設定值亂掉（匯入壞掉的備份、舊版留下的）：每一頁都用預設值照樣打得開——以前彩種存到怪字，樂透和今日的推算過程整塊出錯', async ({ page }) => {
+    // 會讀的設定直接從程式裡找，以後多一個設定也會測到；名單壞掉另有一條
+    const keys = new Set(['settings', 'history']);
+    const js = fileURLToPath(new URL('../../js/', import.meta.url));
+    for (const f of await readdir(js, { recursive: true })) {
+      if (f.endsWith('.js')) for (const m of (await readFile(join(js, f), 'utf8')).matchAll(/\bload\('([\w-]+)'/g)) keys.add(m[1]);
+    }
+    for (const k of ['people', 'profile']) keys.delete(k);
+    expect(keys.size, '找得到程式會讀的設定').toBeGreaterThan(25);
+    await seed(page, [ME, MOM]);
+    await page.goto('/');
+    for (const junk of ['"constructor"', '{"a":1}', '[null]']) {
+      await page.evaluate(([ks, v]) => ks.forEach((k) => localStorage.setItem(`star.v1.${k}`, v)), [[...keys], junk]);
+      await page.reload();
+      await tab(page, 'today');
+      await openFold(page, 'today');
+      const broken = async (where) => expect(await page.locator('p.warn').filter({ hasText: /出錯|算不出來|沒有成功|打不開/ }).allTextContents(), `${where}，設定值＝${junk}`).toEqual([]);
+      await broken('今日');
+      for (const v of ['fortune', 'destiny', 'me']) {
+        await tab(page, v);
+        await settled(page, v);
+        await broken(v);
+      }
+      for (const label of ['解惑', '塔羅', '配對', '樂透']) {
+        await oracle(page, label);
+        await settled(page, 'oracle');
+        await broken(label);
+      }
+    }
+  });
+
+  test('占卜算到一半出錯：樂透、配對、塔羅、擲銅錢都寫哪裡出錯、怎麼辦——以前樂透永遠轉圈，配對和塔羅按了什麼都沒出現；修好後再按一次就有結果', async ({ page }) => {
+    await seed(page, [ME, MOM]);
+    await breakable(page, [['core/lotto-master.js', 'lottoMaster'], ['core/synastry.js', 'scorePair'], ['core/couple.js', 'coupleReading'], ['core/tarot-reading.js', 'readSpread'], ['core/iching-coins.js', 'tossCoins']]);
+    await page.goto('/');
+    await breakNow(page, 'lottoMaster');
+    await oracle(page, '樂透');
+    const lotto = page.locator('#oracle-lotto');
+    await expect(lotto.locator('p.warn')).toHaveText('選號畫到一半出錯：按「重新整理」；還是不行就把 App 從多工畫面往上滑掉再打開。一直這樣請截圖回報（測試用的錯誤）。');
+    await expect(lotto.locator('.skeleton')).toHaveCount(0);
+
+    await breakNow(page, 'scorePair');
+    await oracle(page, '配對');
+    const mv = await quickMatch(page, [['我', 4], ['阿傑', 11]]);
+    const result = mv.locator('.match-result');
+    await expect(result.locator('p.warn')).toHaveText('配對結果算到一半出錯（測試用的錯誤）。再按一次「開始配對」；還是不行請截圖回報。');
+    // 分數算得出來、老師的話算不出來：分數照樣給，只有那一張換成說明
+    await breakNow(page, 'coupleReading');
+    await mv.getByRole('button', { name: '開始配對' }).click();
+    await expect(result.locator('.score-ring b').first()).toBeVisible();
+    await expect(result.locator('.master-box p.warn')).toHaveText('老師怎麼看算到一半出錯（測試用的錯誤）。再按一次「開始配對」；還是不行請截圖回報。');
+    await breakNow(page, '');
+    await mv.getByRole('button', { name: '開始配對' }).click();
+    await expect(result.locator('.master-verdict')).toBeVisible();
+
+    await oracle(page, '塔羅');
+    const tarot = page.locator('#oracle-tarot');
+    await breakNow(page, 'readSpread');
+    await tarot.getByRole('button', { name: '洗牌並抽牌' }).click();
+    await expect(tarot.locator('.master-box p.warn')).toHaveText('抽到的牌畫到一半出錯（測試用的錯誤）。再按一次「洗牌並抽牌」；還是不行請截圖回報。');
+    await breakNow(page, '');
+    await tarot.getByRole('button', { name: '洗牌並抽牌' }).click();
+    await expect(page.locator('#tarot-result .master-verdict')).toBeVisible();
+
+    await breakNow(page, 'tossCoins');
+    await oracle(page, '解惑');
+    const jv = page.locator('#oracle-jiehuo');
+    await jv.locator('.seg label', { hasText: '擲銅錢' }).click();
+    await jv.getByRole('button', { name: /^手機幫我擲/ }).click();
+    const stage = jv.locator('.coin-stage');
+    await expect(stage.locator('p.warn')).toHaveText('擲銅錢這次沒有成功（測試用的錯誤）。再試一次；還是不行請截圖回報。');
+    await breakNow(page, '');
+    // 改成自己選幾個背面、成功了：剛才的說明要拿掉，不然看起來還是壞的
+    await jv.getByRole('combobox', { name: '第 1 次（初爻）有幾個背面' }).selectOption('2');
+    await expect(stage).toContainText('還沒擲');
+    await expect(stage.locator('p.warn')).toHaveCount(0);
+  });
+
+  test('命盤的工具算到一半出錯：交叉分析的說明寫在外面看得到的卡、奇門不留只剩標題的年命卡、行事曆不會永遠「計算中…」', async ({ page }) => {
+    await seed(page);
+    await breakable(page, [['core/warning-focus.js', 'warningTopics'], ['core/qimen.js', 'qimenChart'], ['core/reminders.js', 'reminderEvents']]);
+    await page.addInitScript(() => localStorage.setItem('star.v1.destinyTool', JSON.stringify('cross')));
+    await page.goto('/');
+    await settled(page, 'today');
+    await breakNow(page, 'warningTopics');
+    await tab(page, 'destiny');
+    const warn = page.locator('#cross-warn');
+    await expect(warn.locator('p.warn')).toHaveText('這一段算不出來（測試用的錯誤）：換一天再試，或按「回到今天」。');
+    await openFold(page, 'cross');
+    await expect(page.locator('#cross-topics'), '逐題的卡沒有內容，整塊收起來').toBeHidden();
+    await breakNow(page, '');
+    await page.locator('#cross-intro .cross-step button').nth(1).click();
+    await expect(warn.locator('p.warn')).toHaveCount(0);
+    await expect(page.locator('#cross-topics .cross-row').first()).toBeVisible();
+    // 看得到之後換一天才算錯：前一天的逐題內容不能留著
+    await breakNow(page, 'warningTopics');
+    await page.locator('#cross-intro .cross-step button').nth(1).click();
+    await expect(warn.locator('p.warn')).toHaveCount(1);
+    await expect(page.locator('#cross-topics'), '前一天的逐題內容').toBeHidden();
+    await breakNow(page, '');
+
+    const pickTool = (id) => page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' }).selectOption(id);
+    await breakNow(page, 'qimenChart');
+    await pickTool('qimen');
+    const out = page.locator('#view-destiny .destiny-out');
+    await expect(out.locator('p.warn').first()).toHaveText('這個時間排不出來（測試用的錯誤）：換一個日期或時辰，或按「現在」。');
+    await openFold(page, 'qimen');
+    await expect(page.locator('#qimen-chart')).toBeVisible();
+    await expect(page.locator('#qimen-life'), '沒有盤就沒有年命').toBeHidden();
+    await breakNow(page, '');
+    await page.locator('#qimen-when').getByRole('button', { name: '現在' }).click();
+    await expect(page.locator('#qimen-life')).toBeVisible();
+
+    await breakNow(page, 'reminderEvents');
+    await pickTool('liunian');
+    const ics = page.locator('#liunian-ics');
+    const say = ics.locator(':scope > summary');
+    await say.click();
+    await expect(ics.locator('p.warn')).toHaveText('要提醒的日子這次算不出來（測試用的錯誤）：收起來再打開一次；還是不行請截圖回報。');
+    await expect(ics).not.toContainText('計算中');
+    await breakNow(page, '');
+    await say.click();
+    await say.click();
+    await expect(ics.getByRole('checkbox').first()).toBeVisible();
+    await expect(ics.locator('p.warn')).toHaveCount(0);
+  });
+
+  test('解惑要用的檔案下載不到：擲銅錢、看到聽到、起卦紀錄都寫清楚——以前按「手機幫我擲」沒反應、選單是空的、紀錄打開一片空白', async ({ page }) => {
+    await seed(page);
+    for (const f of ['core/iching-coins.js', 'core/iching.js', 'views/jiehuo-log.js']) await page.route(`**/js/${f}`, (route) => route.abort());
+    await page.goto('/');
+    await oracle(page, '解惑');
+    const jv = page.locator('#oracle-jiehuo');
+    const net = '有檔案下載不到，請確認網路後重新開啟 App。';
+    await jv.locator('.seg label', { hasText: '擲銅錢' }).click();
+    await expect(jv.locator('.coin-stage p.warn')).toHaveText(net);
+    await jv.getByRole('button', { name: /^手機幫我擲/ }).click();
+    await expect(jv.locator('.coin-stage p.warn'), '再按還是有說明，不是沒反應').toHaveText(net);
+    await jv.locator('.seg label', { hasText: '看到聽到' }).click();
+    await expect(jv.locator('.omen-box p.warn')).toHaveText(net);
+    await jv.locator('summary', { hasText: '起卦紀錄' }).click();
+    await expect(jv.locator('details', { hasText: '起卦紀錄' }).locator('p.warn')).toHaveText(net);
+    // 下載失敗是這個測試故意造成的
+    errors = errors.filter((e) => !/Failed to load resource|iching(-coins)?\.js|jiehuo-log\.js|dynamically imported module|module script/i.test(e));
+  });
+
+  test('第一次打開就有檔案沒下載到：以前只剩標題列、什麼都沒說，現在 8 秒後說明怎麼辦', async ({ page }) => {
+    await seed(page);
+    // 最底層的一個檔案沒下載到，整組程式都不會執行
+    await page.route('**/js/core/zodiac.js', (route) => route.abort());
+    await page.goto('/');
+    const note = page.locator('.boot-wait');
+    await expect(note).toHaveCount(1);
+    await expect(note, '剛打開先不說，免得正常打開也閃一下').toBeHidden();
+    // 不真的等 8 秒：把那條動畫快轉到 8 秒之後
+    await note.evaluate((el) => { for (const a of el.getAnimations()) a.currentTime = 8500; });
+    await expect(note).toBeVisible();
+    await expect(note).toContainText('還沒打開');
+    await expect(note).toContainText('名單和紀錄都還在這支手機裡');
+    errors = errors.filter((e) => !/Failed to load resource|zodiac\.js|module script/i.test(e));
+  });
+
   test('命盤下載不到計算程式：請人檢查網路、不印瀏覽器的英文錯誤，也不自動重新載入（重載也下載不到，還會洗掉正在看的東西）', async ({ page }) => {
     await seed(page);
     await page.addInitScript(() => localStorage.setItem('star.v1.destinyTool', JSON.stringify('chenggu')));
@@ -8196,12 +8472,51 @@ test.describe('我的行運出錯時說得出原因（攔截行運程式）', ()
     await page.goto('/');
     await tab(page, 'destiny');
     const out = page.locator('#view-destiny .destiny-out');
-    await expect(out).toContainText('有檔案下載不到，請確認網路後重新開啟 App。');
-    await expect(out).not.toContainText(/計算失敗|fetch|module|import/i);
+    await expect(out.locator('.card p.warn')).toHaveText('這個工具的檔案下載不到：確認網路後按「重新整理」。');
+    await expect(out).not.toContainText(/計算失敗|畫到一半出錯|fetch|module|import/i);
     await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toBeVisible();
     expect(loads, '不自動重新載入').toBe(1);
+    // 網路回來按「重新整理」：回到同一個分頁、同一個工具
+    await page.unroute('**/js/core/chenggu.js');
+    await out.getByRole('button', { name: '重新整理' }).click();
+    await expect(page.locator('#chenggu-master .master-verdict')).toBeVisible();
+    expect(loads, '按了才重新整理一次').toBe(2);
     // 下載失敗是這個測試故意造成的
     errors = errors.filter((e) => !/Failed to load resource|chenggu\.js|dynamically imported module/i.test(e));
+  });
+
+  test('整頁載不出來（V2 驗收）：分頁的程式、選號下載不到時，一張卡說清楚、按「重新整理」就回到同一頁；以前分頁只剩一行字，連按鈕都沒有', async ({ page }) => {
+    await seed(page);
+    for (const [file, open, box, what, ready] of [
+      ['views/oracle.js', () => tab(page, 'oracle'), '#view-oracle', '這一頁', '#oracle-jiehuo'],
+      ['core/lotto-master.js', () => oracle(page, '樂透'), '#oracle-lotto', '選號', '#lotto-master .master-verdict'],
+    ]) {
+      const url = `**/js/${file}`;
+      await page.route(url, (route) => route.abort());
+      await page.goto('/');
+      await open();
+      const root = page.locator(box);
+      await expect(root.locator('.card p.warn'), what).toHaveText(`${what}的檔案下載不到：確認網路後按「重新整理」。`);
+      await expect(root.locator('.skeleton'), `${what}：不留著骨架`).toHaveCount(0);
+      await page.unroute(url);
+      await root.getByRole('button', { name: '重新整理' }).click();
+      await expect(page.locator(ready), `${what}：重新整理後回到同一頁`).toBeVisible();
+    }
+    // 下載失敗是這個測試故意造成的
+    errors = errors.filter((e) => !/Failed to load resource|oracle\.js|lotto-master\.js|dynamically imported module/i.test(e));
+  });
+
+  test('整頁載不出來（V2 驗收）：按過「重新整理」還是下載不到，改叫人把 App 從多工畫面滑掉重開——iPhone 會記住預先下載失敗的檔案，一直按重新整理也不會再要', async ({ page }) => {
+    await seed(page);
+    await page.route('**/js/core/daily.js', (route) => route.abort());
+    await page.goto('/');
+    const tv = page.locator('#view-today');
+    await expect(tv.locator('.card p.warn')).toHaveText('今日運勢的檔案下載不到：確認網路後按「重新整理」。');
+    await expect(tv.locator('.skeleton'), '不留著骨架').toHaveCount(0);
+    await tv.getByRole('button', { name: '重新整理' }).click();
+    await expect(tv.locator('.card p.warn')).toHaveText('今日運勢的檔案還是下載不到：確認網路後，把 App 從多工畫面往上滑掉再打開。');
+    // 下載失敗是這個測試故意造成的
+    errors = errors.filter((e) => !/Failed to load resource|daily\.js|dynamically imported module/i.test(e));
   });
 });
 
@@ -8627,7 +8942,7 @@ test('換版：新版 service worker 接手時，開著的舊頁面自動重新�
     expect(await unversionedScripts(page, V2), '重新載入後還有沒帶新版資料夾的程式').toEqual([]);
     await tab(page, 'destiny');
     await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toBeVisible();
-    await expect(page.locator('#view-destiny')).not.toContainText(/計算失敗|載入失敗|App 剛更新/);
+    await expect(page.locator('#view-destiny')).not.toContainText(/計算失敗|畫到一半出錯|載入失敗|App 剛更新/);
   } finally {
     await server.stop();
     await rm(dir, { recursive: true, force: true });
@@ -8690,7 +9005,7 @@ test('換版：網站部署到一半（sw.js 已是新版、version.js 還是舊
     await nudgeUpdate(page);
     await expect(page.locator('#app-ver')).toHaveText(`星命玄境　版本 ${V2}`);
     await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toBeVisible();
-    await expect(page.locator('#view-destiny')).not.toContainText(/計算失敗|載入失敗|App 剛更新/);
+    await expect(page.locator('#view-destiny')).not.toContainText(/計算失敗|畫到一半出錯|載入失敗|App 剛更新/);
   } finally {
     await server.stop();
     await rm(dir, { recursive: true, force: true });
@@ -8734,7 +9049,27 @@ test('換版：手機上的檔案已經新舊混在一起時，不顯示看不�
   await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toBeVisible();
   await expect(view.locator('.destiny-out')).toContainText('App 剛更新');
   expect(loads, '手動開一次＋自動重新載入一次').toBe(3);
-  await expect(view).not.toContainText(/計算失敗|binding|export named/);
+  await expect(view).not.toContainText(/計算失敗|畫到一半出錯|binding|export named/);
+});
+
+test('換版：今日（一打開就看到的那一頁）的檔案新舊混在一起時，也先自動重新載入一次，還是不行就請使用者把 App 滑掉重開；以前今日、選號把所有錯誤都說成「請確認網路」', async ({ page }) => {
+  await seed(page);
+  await page.goto('/');
+  await page.waitForFunction(() => !!(navigator.serviceWorker && navigator.serviceWorker.controller), null, { timeout: 30_000 });
+  const ver = (await page.locator('#app-ver').textContent()).replace('星命玄境　版本 ', '');
+  // 快取裡的 daily.js 換成「新版」：要從 tz.js 拿記憶體裡的舊版沒有的東西
+  await page.evaluate(async (v) => {
+    const cache = await caches.open(v);
+    const text = await (await cache.match('./js/core/daily.js')).text();
+    await cache.put('./js/core/daily.js', new Response(`${text}\nexport { ONLY_IN_V2 } from './tz.js';\n`, { headers: { 'content-type': 'text/javascript; charset=utf-8' } }));
+  }, ver);
+  let loads = 0;
+  page.on('load', () => { loads += 1; });
+  await page.reload();
+  const tv = page.locator('#view-today');
+  await expect(tv.locator('.card p.warn')).toHaveText('App 剛更新，手機上新舊版的檔案混在一起了。請把 App 從多工畫面往上滑掉，再重新開啟一次。');
+  expect(loads, '手動開一次＋自動重新載入一次').toBe(2);
+  await expect(tv).not.toContainText(/請確認網路|binding|export named/);
 });
 
 // iPhone 主畫面的圖示和名稱是加入當下的快照、頁首只寫分頁名：沒有這行，使用者在 App 裡無從確認新版到了沒
@@ -9272,6 +9607,7 @@ test('今日第一屏：一句結論和第一段重點不用捲就看得到、�
   };
   await open('2026-12-18');
   await expect(hero.locator('.score-ring')).toHaveAttribute('aria-label', '今日指數 95 分，大吉');
+  await expect(page.locator('.boot-wait'), '「還沒打開」那句話只在程式沒載到時才有').toHaveCount(0);
   await expect(lead).toHaveText('今天運很旺，但不是辦大事的日子：小事放手做。');
   // 第一層的順序：工作、財運、感情 → 要小心 → 吉時與方位 → 今年提醒、開運、接下來
   await expect(hero.locator('.story-k')).toHaveText(['工作', '財運', '感情與人際', '要小心', '吉時與方位', '今年提醒', '開運', '接下來']);

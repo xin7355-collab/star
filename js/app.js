@@ -13,7 +13,7 @@ import { startUpdateWatcher, watchControllerChange } from './ui/update.js';
 import { failureText, staleKind } from './ui/stale-module.js';
 import { APP_VER } from './version.js';
 import { enterView, applyMotion, settle, motionPolicy, whenQuiet, watchJank } from './ui/motion.js';
-import { openProcesses } from './ui/fold.js';
+import { openProcesses, reloadCard } from './ui/fold.js';
 import { zoneToday, DEFAULT_TZ } from './core/tz.js';
 import { applyHourGuess } from './core/hour-windows.js';
 import { watchGlossary } from './ui/glossary-ui.js';
@@ -137,10 +137,21 @@ function commit(kind) {
   if (kind === 'profile' || kind === 'all') {
     natalCache.clear();
     paintWho();
-    profileListeners.forEach((fn) => fn());
+    tell(profileListeners);
   }
-  if (kind === 'history' || kind === 'all') historyListeners.forEach((fn) => fn());
+  if (kind === 'history' || kind === 'all') tell(historyListeners);
   return ok;
+}
+
+/** 通知各頁重畫。一頁出錯不連累後面的頁（以前後面的頁會停在上一個人）；錯誤照樣丟出去，不吞掉 */
+function tell(listeners) {
+  for (const fn of listeners) {
+    try {
+      fn();
+    } catch (err) {
+      queueMicrotask(() => { throw err; });
+    }
+  }
 }
 
 // ── 分頁
@@ -166,8 +177,8 @@ async function ensureMounted(view) {
       el.removeAttribute('aria-busy');
       mounted.delete(view);
       // 新舊版檔案混在一起（換版到一半）：先自動重新載入一次；真的下載不到才請人檢查網路
-      const text = failureText(err, '載入失敗，請確認網路後重新開啟 App。');
-      if (text) el.textContent = text;
+      const card = reloadCard(err, '這一頁');
+      if (card) fill(el, card);
     }
   }
   return viewApis[view];
@@ -254,6 +265,11 @@ const ctx = {
     state = { ...state, settings: { ...state.settings, activeId: id } };
     commit('profile');
   },
+  getUnread: store.unreadNames,
+  dropUnread() {
+    store.dropUnread();
+    commit('profile');
+  },
   getHistory: () => state.history,
   addHistory(entry) {
     state = store.appendHistory(state, { personId: state.settings.activeId, ...entry });
@@ -323,9 +339,16 @@ watchYou($('#view-fortune'), () => whoOf(activePerson()));
 watchYou($('#view-destiny'), () => whoOf(activePerson() || state.people[0]));
 // 往下滑超過兩屏才出現的「回到頂端」（長頁面，第二次介面健檢 P5-1）
 mountToTop();
-mountMe($('#view-me'), ctx);
-viewApis.today = mountToday($('#view-today'), ctx);
-['me', 'today'].forEach((v) => mounted.add(v));
+// 一頁一頁接錯誤：以前「我的」算錯，接在後面的今日和整個 App 都跟著空白
+for (const [v, mount] of [['me', mountMe], ['today', mountToday]]) {
+  mounted.add(v);
+  try {
+    viewApis[v] = mount($(`#view-${v}`), ctx);
+  } catch (err) {
+    const card = reloadCard(err, '這一頁');
+    if (card) fill($(`#view-${v}`), card);
+  }
+}
 
 // 有資料就打開上次看的分頁（預設「今日」）；沒有就先填生日
 const lastView = load('view');

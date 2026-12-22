@@ -46,6 +46,25 @@ function takeReopen(key) {
   }
 }
 
+// 程式算錯的話重開也沒用：附上原因，截圖回報才修得到
+const report = (err) => `一直這樣請截圖回報（${(err && err.message) || '原因不明'}）。`;
+
+/**
+ * 整塊內容（整個分頁、今日、命盤的一個工具、選號）載不出來時的卡，附「重新整理」：iPhone 主畫面的 App 沒有重新整理鍵。
+ * 按過還是不行就改叫人滑掉重開：預先下載失敗的檔案，iPhone 重新整理也不會再要（DECISIONS「V2 第 7 輪」有實測）。
+ * 剛換版、新舊檔案混在一起會先自動重新載入一次：回 null，不用畫。
+ * what 放在句子開頭（「這一頁」）
+ */
+export function reloadCard(err, what) {
+  const key = `card:${what}`;
+  const net = takeReopen(key)
+    ? `${what}的檔案還是下載不到：確認網路後，把 App 從多工畫面往上滑掉再打開。`
+    : `${what}的檔案下載不到：確認網路後按「重新整理」。`;
+  const text = failureText(err, `${what}畫到一半出錯：按「重新整理」；還是不行就把 App 從多工畫面往上滑掉再打開。${report(err)}`, { net });
+  return text && h('section', { class: 'card' }, h('p', { class: 'warn', text }),
+    h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small', text: '重新整理', onclick: () => reloadInto(key) })));
+}
+
 /**
  * 把一頁的推算過程收成一個摺疊。沒有東西可收就回傳 null（不放空的摺疊）。
  * @param {(Element|null|undefined|Element[])[]} cards 要收起來的卡（或卡的外框），照畫面順序
@@ -106,7 +125,7 @@ export function lazyFold({ key, label = '看推算過程', titles, holds = [], b
     }, (err) => {
       // 下載不到：確認網路後重新整理（原地再試在 iPhone 上沒用，見 REOPEN）；畫卡出錯：原地再試一次
       const net = staleKind(err) === 'fetch';
-      const text = failureText(err, '推算過程畫到一半出錯，按「再試一次」；還是不行就把 App 滑掉重開。', { net: '推算過程要用的檔案下載不到。請確認網路後按「重新整理」，會自動回到這裡打開。' });
+      const text = failureText(err, `推算過程畫到一半出錯，按「再試一次」；還是不行就把 App 滑掉重開。${report(err)}`, { net: '推算過程要用的檔案下載不到。請確認網路後按「重新整理」，會自動回到這裡打開。' });
       if (text) {
         fill(body, h('p', { class: 'warn', text }), h('div', { class: 'actions' }, net
           ? h('button', { type: 'button', class: 'btn small', text: '重新整理', onclick: () => reloadInto(key) })

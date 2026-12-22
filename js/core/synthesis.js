@@ -420,8 +420,8 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     const [loveHead, ...loveRest] = loveTop ? tagLove(loveTop.tag, life).split('，') : [''];
     const style = !loveTop ? '' : named ? loveHead.replace(/^(感情上|對感情)/, '') : `「${tagLabel(loveTop.tag, life)}」`;
     // 怎麼做最多兩件事：愛的方式、緣分各一句；只有一句時才補「兩個人合不合」的去處
-    const todo = [loveTop && (named ? loveRest.join('，') : TAGS[loveTop.tag].love), fate && LOVE_FATE[fate.level]].filter(Boolean);
-    if (todo.length < 2) todo.push('兩個人合不合，用「占卜 → 配對」一起看');
+    const steps = [loveTop && (named ? loveRest.join('，') : TAGS[loveTop.tag].love), fate && LOVE_FATE[fate.level]].filter(Boolean);
+    if (steps.length < 2) steps.push('兩個人合不合，用「占卜 → 配對」一起看');
     // 孩子：感情是長大以後的事（以前看六歲小孩寫「專一是功課；兩個人合不合，用「占卜 → 配對」一起看」）
     const lead2 = kid ? YOUNG_SYN.love.lead : named ? '感情：' : '感情裡';
     points.push({
@@ -429,7 +429,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
       tone: fate && fate.level === 'low' ? 'info' : 'good',
       claim: style && fate ? `${lead2}${style}，${FATE_CLAIM[fate.level]}` : style ? `${lead2}${style}` : `${kid ? YOUNG_SYN.love.lead : '感情：'}${FATE_CLAIM[fate.level]}`,
       because: `${[loveTop && `愛的方式：${spaceAfter(sourcesText(loveTop.sources))}都說到這一點`, fate && `緣分：${fate.by.map((f) => `${f.system}${f.source}`).join('、')}，${agree(fate.by.length)}`].filter(Boolean).join('；')}。`,
-      so: AGE ? AGE.love.so : `${todo.join('；')}。`,
+      so: AGE ? AGE.love.so : `${steps.join('；')}。`,
     });
   }
   // 今年：哪幾家看順、看辛苦，各自的原因；被兩家以上點名的事（同一件事有人說相反也寫出來）
@@ -470,18 +470,18 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   let closing = synthClosing({ overall, against: view.against, hotBad, nextYun, birthYear, kid, old, year });
   if (decade || nextYun) {
     const parts = [];
-    const todo = [];
+    const steps = [];
     if (decade) {
       parts.push(`${decade.by.map((d) => decadeText(d, birthYear)).join('、')}都看${TONE_WORD[decade.tone]}`);
-      todo.push(AGE ? AGE.decade[decade.tone] : decade.tone === 'good' ? '大事（創業、換跑道、置產）排在這十年做' : '這十年宜守成、累積實力，重大決定多想一步');
+      steps.push(AGE ? AGE.decade[decade.tone] : decade.tone === 'good' ? '大事（創業、換跑道、置產）排在這十年做' : '這十年宜守成、累積實力，重大決定多想一步');
     }
     // 換大運的年份：年份後面寫那一年的實歲（和人生時間軸同一個算法），大運本身照傳統的虛歲另外標，這裡不混寫；今年交運寫月日
     const Y = turnWhen(nextYun, year, birthYear);
-    const turnTodo = !nextYun ? null : nextYun.next.tone === 'bad' ? (AGE ? AGE.turnBad(Y) : `${Y}前先存糧、打底：存好緊急預備金、把專業做穩`)
+    const turnStep = !nextYun ? null : nextYun.next.tone === 'bad' ? (AGE ? AGE.turnBad(Y) : `${Y}前先存糧、打底：存好緊急預備金、把專業做穩`)
       : nextYun.next.tone === 'good' ? `${Y}起運勢轉好：現在先準備，機會來了接得住` : `${Y}前把手上的事收好尾，換運時從容一點`;
     if (nextYun) {
       parts.push(`八字的大運是每 10 年換一次的運勢階段：現在這步大運${TONE_WORD[nextYun.tone]}，${Y}起換${yunName(nextYun.next.source)}，轉為${TONE_WORD[nextYun.next.tone]}`);
-      todo.push(turnTodo);
+      steps.push(turnStep);
     }
     // 這十年的期間照八字這步大運的交運日（紫微大限照虛歲換，起訖和它不同，寫在依據與限制）
     const d8 = dec.find((d) => d.system === '八字');
@@ -491,7 +491,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
       tone: decade ? (decade.tone === 'good' ? 'good' : 'bad') : nextYun.next.tone === 'bad' ? 'bad' : nextYun.next.tone === 'good' ? 'good' : 'info',
       claim: decade ? `這十年${decade.tone === 'good' ? '整體順' : '以守為主'}${nextYun ? `，${Y}起換運` : ''}` : `${Y}起換大運，${NEXT_WORD[nextYun.next.tone] || '運勢有變化'}`,
       because: `${parts.join('；')}。`,
-      so: `${todo.join('；')}。`,
+      so: `${steps.join('；')}。`,
     };
     // 最多 6 點：放不下時併進今年那一點（同樣是「時機」）
     if (points.length < 6 || !yearPoint) {
@@ -504,8 +504,8 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
       const sep = /[。！？]$/.test(yearPoint.so) ? '' : '。';
       // 老師叮嚀已經講了換運那一年（「2028 年（38 歲）起要開始守」）：三行結論的「怎麼做」不再講一次，完整解讀照樣列。
       // 以前同一張卡看得到的地方講兩次，卡片也因此超過 1.6 屏（12/13 E2E 量到 1.67）。叮嚀沒講到那一年時照舊全列，寧可重複不漏講
-      const rest = nextYun && closing.includes(Y) ? todo.filter((t) => t !== turnTodo) : todo;
-      if (rest.length < todo.length) yearPoint.sumSo = rest.length ? `${yearPoint.so}${sep}${rest.join('；')}。` : yearPoint.so;
+      const rest = nextYun && closing.includes(Y) ? steps.filter((t) => t !== turnStep) : steps;
+      if (rest.length < steps.length) yearPoint.sumSo = rest.length ? `${yearPoint.so}${sep}${rest.join('；')}。` : yearPoint.so;
       yearPoint.because += `另外，${dp.because}`;
       yearPoint.so += `${sep}${dp.so}`;
       // 標題講的是今年（scale 照舊是年），併進來的換大運另外記十年的期間

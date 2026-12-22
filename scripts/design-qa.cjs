@@ -787,7 +787,7 @@ async function practiceTrace(page) {
   await page.waitForSelector('#view-destiny .palm-tools');
 }
 
-/** 有資料的各分頁：今日 → 時運（今日、今年）→ 我的 → 命盤（綜合解讀、八字、紫微、時辰對照、人生專題、姓名、工作方向、開運佈置、家人、血型、生命靈數）→ 占卜（解惑、配對、塔羅、樂透） */
+/** 有資料的各分頁：今日 → 時運（今日、今年）→ 我的（名單、一個人的卡片）→ 命盤 18 個工具（一個都不能少）→ 占卜（解惑、配對、塔羅、樂透） */
 async function tour(browser, width, prefix, opts) {
   const files = [];
   let { ctx, page } = await openApp(browser, width, { ...opts, activeIdx: 0 });
@@ -836,6 +836,10 @@ async function tour(browser, width, prefix, opts) {
   await page.locator('#ziwei-flow').getByRole('radiogroup', { name: '看哪一段' }).locator('label', { hasText: '今年' }).click();
   await page.waitForSelector('#ziwei-flow ol.zflow-year');
   files.push(await snap(page, `${prefix}ziwei-year`, width));
+  // 人生時間軸：每一年的四項、12 個月的條、流年細節（snap 會打開摺疊）。18 個工具裡元素最多的一頁，V2 驗收時才發現一直沒走到
+  await tool(page, 'liunian');
+  await page.waitForSelector('#life-months');
+  files.push(await snap(page, `${prefix}liunian`, width));
   // 時辰對照：13 個時辰的對照表（snap 會打開摺疊）、大概時段的下拉
   await tool(page, 'hours');
   await page.waitForSelector('#hours-master .master-verdict');

@@ -100,7 +100,7 @@ function luckCard(data, ctx, W, TITLE) {
   const { windfall, profile, person, today, signIndex } = data;
   const sides = sidesOf(windfall, signIndex !== null ? SIGNS[signIndex].name : null);
   let game = load('lottoGame', 'lotto649');
-  if (!W.GAMES[game]) game = 'lotto649';
+  if (!Object.hasOwn(W.GAMES, game)) game = 'lotto649';
   const num = h('b', { class: 'gold', style: { fontSize: '40px', lineHeight: '1' } });
   countUp(num, windfall.score);
   const ballsBox = h('div', { 'aria-live': 'polite' });

@@ -19,7 +19,7 @@ import { basisText } from '../core/sources.js';
 // 匿名試算的名字：只放在這次開著的 App 記憶體裡，不存檔、不進紀錄，換人也保留（不屬於任何人）；重開 App 就清掉
 const trial = { names: [], bazi: false };
 
-export async function drawName(p, input, opts, { ctx, actions, warnCard }) {
+export async function drawName(p, input, opts, { ctx, actions }) {
   // 暱稱像「媽媽」不是本名；看起來像 2～4 字中文姓名才拿來預填
   const looksLikeName = /^\p{Script=Han}{2,4}$/u.test(p.name) && !/^(媽媽|爸爸|阿公|阿嬤|哥哥|姊姊|姐姐|弟弟|妹妹|老公|老婆|寶貝|兒子|女兒)$/.test(p.name);
   const nameInput = h('input', { type: 'text', maxlength: 6, value: p.fullName || (looksLikeName ? p.name : ''), 'aria-label': '姓名（含姓氏）', placeholder: '例如：王小明' });
@@ -31,12 +31,7 @@ export async function drawName(p, input, opts, { ctx, actions, warnCard }) {
   const overrides = {};
   const bz = buildBazi(input, opts);
   const bazi = bz.ok ? bz : null;
-  let data;
-  try {
-    data = await loadNameData();
-  } catch {
-    return warnCard('康熙筆畫資料載入失敗，請確認網路後重新開啟 App。');
-  }
+  const data = await loadNameData(); // 下載不到由 destiny.js 接手（說明＋「重新整理」），不另外寫一套
   const alts = p.altNames || [];
   // 看的是誰的名字：本名、藝名照種類標；不是這個人的名字（換名字看、匿名試算點進來的）講清楚照誰的年紀和八字看
   const labelOf = (name) => {

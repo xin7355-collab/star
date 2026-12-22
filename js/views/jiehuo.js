@@ -240,10 +240,20 @@ export function mountJiehuo(root, ctx) {
   // 金錢卦的程式切到這個方式才載入，「占卜」分頁第一次打開不多下載。
   const throws = Array(6).fill(null);
   let coinsMod = null;
+  // 下載失敗不記住：以前失敗一次，之後「手機幫我擲」、改背面、重擲按了都沒反應
   const coinsModule = () => {
-    if (!coinsMod) coinsMod = import('../core/iching-coins.js');
+    if (!coinsMod) coinsMod = import('../core/iching-coins.js').catch((err) => { coinsMod = null; throw err; });
     return coinsMod;
   };
+  /** 做不到時把原因寫在 box 裡（換版到一半會自己重新載入，不用寫）；下載不到就請人確認網路，不印瀏覽器的英文錯誤 */
+  const say = (box, what) => (err) => {
+    const text = failureText(err, `${what}（${err && err.message ? err.message : '原因不明'}）。再試一次；還是不行請截圖回報。`, { net: STALE_TEXT.fetch });
+    if (text) fill(box, h('p', { class: 'warn', text }));
+  };
+  const withCoins = (fn) => coinsModule().then((M) => {
+    if (coinStage.querySelector('.warn')) fill(coinStage, stageHint()); // 這次載到了：剛才的說明拿掉
+    return fn(M);
+  }).catch(say(coinStage, '擲銅錢這次沒有成功'));
   const stageHint = () => h('p', { class: 'muted small', text: '還沒擲。可以自己擲三枚硬幣，或按「手機幫我擲」。' });
   const coinStage = h('div', { class: 'coin-stage', 'aria-live': 'polite' }, stageHint());
   // 硬幣區正在顯示第幾次（-1＝沒有）：使用者手動改掉那一次時要跟著改，不然同一次會在畫面上出現兩個結果
@@ -300,11 +310,13 @@ export function mountJiehuo(root, ctx) {
   const fieldWho = h('div', { class: 'field', hidden: true }, whoLabel, omenWho);
   const fieldDir = h('div', { class: 'field', hidden: true }, h('span', { class: 'field-label', text: '在你的哪個方向（從那邊來、往那邊去、聲音從那邊傳來都算）' }), omenDir);
   const fieldPosture = h('div', { class: 'field', hidden: true }, h('span', { class: 'field-label', text: '起卦時你在（會影響應期天數）' }), omenPosture);
+  const omenNote = h('div', { 'aria-live': 'polite' }); // 選單載不到時的說明
   const omenBox = h(
     'div',
     { class: 'omen-box', hidden: true },
     h('p', { class: 'hint', text: '剛好有感覺的那一刻起卦：數一數看到幾個、聽到幾聲，或注意是什麼人、什麼動物、在你的哪個方向（用手機的指南針看）。時辰用現在的。古書說「不動不占，不因事不占」，別為了起卦特地去找東西數。' }),
     h('div', { class: 'field' }, h('span', { class: 'field-label', text: '你注意到的是' }), omenKind),
+    omenNote,
     fieldN,
     fieldN2,
     fieldWho,
@@ -320,7 +332,8 @@ export function mountJiehuo(root, ctx) {
         fill(omenPosture, OM.OMEN_POSTURES.map((x) => h('option', { value: x.id, text: x.label })));
         omenPosture.value = 'stand';
         paintOmen();
-      });
+        fill(omenNote);
+      }).catch((err) => { omenSetup = null; throw err; }); // 失敗不記住：再選一次、按起卦時重試
     }
     return omenSetup;
   }
@@ -353,8 +366,7 @@ export function mountJiehuo(root, ctx) {
     tossBtn.disabled = next < 0;
     tossBtn.textContent = next < 0 ? '六次都擲好了' : `手機幫我擲（第 ${next + 1} 次）`;
   }
-  async function pick(i, backs) {
-    const M = await coinsModule();
+  const pick = (i, backs) => withCoins((M) => {
     const value = M.valueOfBacks(backs);
     throws[i] = value === null ? null : { value, coins: null };
     if (i === stageAt) {
@@ -363,7 +375,7 @@ export function mountJiehuo(root, ctx) {
     }
     paintRow(M, i);
     paintToss();
-  }
+  });
   /** 記下第 i 次擲出來的三枚硬幣，硬幣區和那一列跟著改。still：龜殼那邊演過了，這裡不再播擲出來的動畫 */
   function record(M, i, t, still = false) {
     throws[i] = { value: t.value, coins: t.coins };
@@ -379,11 +391,9 @@ export function mountJiehuo(root, ctx) {
     paintToss();
     return text;
   }
-  async function toss() {
+  function toss() {
     const i = throws.indexOf(null);
-    if (i < 0) return;
-    const M = await coinsModule();
-    record(M, i, M.tossCoins());
+    if (i >= 0) withCoins((M) => record(M, i, M.tossCoins()));
   }
   /** 全畫面龜殼（coin-shell.js，用到才載入）：每灑一次就記一次，六次擲好可以直接看卦 */
   async function openShell(motion) {
@@ -415,14 +425,13 @@ export function mountJiehuo(root, ctx) {
       toss();
     }
   }
-  async function resetThrows() {
-    const M = await coinsModule();
+  const resetThrows = () => withCoins((M) => {
     throws.fill(null);
     stageAt = -1;
     LINE_NAME.forEach((_, i) => paintRow(M, i));
     fill(coinStage, stageHint());
     paintToss();
-  }
+  });
 
   const methodSeg = segmented({
     name: 'jiehuo-method',
@@ -434,8 +443,8 @@ export function mountJiehuo(root, ctx) {
       numBox.hidden = v !== 'numbers';
       coinBox.hidden = v !== 'coins';
       omenBox.hidden = v !== 'omen';
-      if (v === 'coins') coinsModule();
-      if (v === 'omen') setupOmen();
+      if (v === 'coins') withCoins(() => {});
+      if (v === 'omen') setupOmen().catch(say(omenNote, '選單這次沒有載入成功'));
     },
   });
   // 四個選項排一排在 320 寬時每格只剩約 60px，字會擠成兩行，改成兩排兩個
@@ -449,7 +458,7 @@ export function mountJiehuo(root, ctx) {
   const paintLogSummary = () => {
     logSummary.textContent = `起卦紀錄（${ctx.getHistory().filter((e) => e.type === 'jiehuo').length} 筆）`;
   };
-  const paintLog = () => import('./jiehuo-log.js').then((m) => m.paintLog(logBox, { history: ctx.getHistory(), open: openRecord }));
+  const paintLog = () => import('./jiehuo-log.js').then((m) => m.paintLog(logBox, { history: ctx.getHistory(), open: openRecord })).catch(say(logBox, '起卦紀錄這次打不開'));
   const logDetails = h('details', { class: 'more first', ontoggle: (e) => { logOpen = e.target.open; if (logOpen) paintLog(); } }, logSummary, logBox);
   paintLogSummary();
   ctx.onHistory(() => {
@@ -592,8 +601,18 @@ export function mountJiehuo(root, ctx) {
   }
 
   async function showFirst(rep, now, mods) {
-    const a = firstOf(rep, mods);
-    present(a, { mods, q: question.value.trim(), mode: 'first', ago: mods.Log.agoText(rep.first.at, now), M: await coinsOf(a.cast) });
+    try {
+      const a = firstOf(rep, mods);
+      present(a, { mods, q: question.value.trim(), mode: 'first', ago: mods.Log.agoText(rep.first.at, now), M: await coinsOf(a.cast) });
+    } catch (err) {
+      cantOpen(err, '第一次的結果');
+    }
+  }
+
+  /** 起卦模組或卦象樣式載不到（沒網路、換版到一半）、算到一半出錯：講清楚怎麼辦，不是點了沒反應 */
+  function cantOpen(err, what) {
+    const text = failureText(err, `${what}打不開：${err && err.message ? err.message : '請確認網路後重新開啟 App'}`, { net: STALE_TEXT.fetch });
+    if (text) fill(out, h('section', { class: 'card' }, h('p', { class: 'warn', text })));
   }
 
   /** 從起卦紀錄打開：用現在的規則重算 */
@@ -603,9 +622,7 @@ export function mountJiehuo(root, ctx) {
       const a = analyze(item.params, mods.Log.castOf(item.params), mods);
       present(a, { mods, q: item.q, mode: 'record', item, M: await coinsOf(a.cast) });
     } catch (err) {
-      // 起卦模組或卦象樣式載不到（沒網路、換版到一半）：講清楚怎麼辦，不是點了沒反應
-      const text = failureText(err, `紀錄打不開：${err && err.message ? err.message : '請確認網路後重新開啟 App'}`, { net: STALE_TEXT.fetch });
-      if (text) fill(out, h('section', { class: 'card' }, h('p', { class: 'warn', text })));
+      cantOpen(err, '紀錄');
     }
   }
 

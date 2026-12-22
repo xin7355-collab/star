@@ -11,6 +11,7 @@ import { HOUR_SLOTS } from '../core/hour-windows.js';
 import { askOrientation } from '../ui/orientation.js';
 import { illustration } from '../ui/illustration.js';
 import { inPlace } from '../ui/in-place.js';
+import { reloadCard } from '../ui/fold.js';
 import { failureText, STALE_TEXT } from '../ui/stale-module.js';
 
 const HISTORY_SHOWN = 50;
@@ -24,12 +25,13 @@ export function mountMe(root, ctx) {
     const people = ctx.getPeople();
     const active = ctx.getActive();
     if (!people.length) {
+      if (ctx.getUnread().length) root.append(h('section', { class: 'card' }, unreadNote()));
       root.append(renderPersonForm({ self: true }, true));
       root.append(renderDisplay(), renderBackup());
       return;
     }
     if (editing) root.append(renderPersonForm(editing, false));
-    if (active) root.append(renderActive(active));
+    if (active) root.append(activeCard(active));
     root.append(renderPeople(people, active), renderHistory(), renderDisplay(), renderBackup());
   }
 
@@ -155,6 +157,15 @@ export function mountMe(root, ctx) {
         first ? null : h('button', { type: 'button', class: 'btn ghost', text: '取消', onclick: () => { editing = null; render(); } }),
       ),
     );
+  }
+
+  /** 星盤算到一半出錯只壞這一張：下面的名單、備份要留著，才能改生日、換人、把資料帶走 */
+  function activeCard(person) {
+    try {
+      return renderActive(person);
+    } catch (err) {
+      return reloadCard(err, `${person.name}的星盤`) || '';
+    }
   }
 
   // ── 目前查看的人
@@ -292,11 +303,22 @@ export function mountMe(root, ctx) {
   }
 
   // ── 名單
+  /** 手機裡有、卻讀不出來的人：不能默默不見。原始資料照樣留著，按了才真的刪 */
+  function unreadNote() {
+    const names = ctx.getUnread();
+    if (!names.length) return null;
+    const who = `${names.length} 個人（${names.join('、')}）`;
+    return h('div', {},
+      h('p', { class: 'warn', text: `有 ${who}的資料讀不出來，沒有列出來。原始資料還留在這支手機裡：從備份匯入或重新加一次都可以，也請截圖回報。` }),
+      h('button', { type: 'button', class: 'link danger', text: '刪掉讀不出來的', onclick: () => { if (window.confirm(`確定要從這支手機刪除讀不出來的 ${who}？`)) ctx.dropUnread(); } }));
+  }
+
   function renderPeople(people, active) {
     return h(
       'section',
       { class: 'card', id: 'me-people' },
       h('h2', { text: `名單（${people.length}）` }),
+      unreadNote(),
       h('ul', { class: 'people' }, people.map((p) => personRow(p, active))),
       h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: '＋ 新增家人朋友', onclick: () => { editing = {}; render(); window.scrollTo(0, 0); } })),
     );

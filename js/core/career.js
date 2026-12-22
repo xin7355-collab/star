@@ -20,7 +20,7 @@ import { SHISHEN_GROUPS, ZIWEI_STARS, LIFEPATH_DETAIL, SIGN_DETAIL, decadeFocus,
 import { BLOOD } from './blood.js';
 import { lifeAt, liunianWords, yearAge, OLD_AGE } from './age.js';
 import { decadalNow, sanFang } from './ziwei-pattern.js';
-import { yearOf } from './lifeline-texts.js';
+import { yearOf, shishenTextOf, toneText } from './lifeline-texts.js';
 
 // 工作性質的定義搬到 jobs.js（工作選單也要用；jobs.js 不能依賴這個比較重的模組，名單存檔會用到它）
 export { NATURES };
@@ -258,8 +258,8 @@ function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null, who = 
       }
       if (y.taisui.length) watchList.push(`${y.taisui.join('、')}：${wordsAt(year)?.careful ?? '重大變動前多規劃'}`);
       for (const t of y.triggers) watchList.push(`${t.type}：${t.text.split('：')[1].replace(/。$/, '')}`);
-      const toneText = y.tone ? `天干${y.tone.ganWx}（${y.tone.gan}）、地支${y.tone.zhiWx}（${y.tone.zhi}）：${y.tone.text}` : `天干屬${wx}`;
-      pts.push({ system: '八字', text: `${y.ganzhi}年是${who}的「${y.shishen}」年。${toneText}${y.shishenText}` });
+      const likes = y.tone ? `天干${y.tone.ganWx}（${y.tone.gan}）、地支${y.tone.zhiWx}（${y.tone.zhi}）：${toneText(y.tone, life)}` : `天干屬${wx}`;
+      pts.push({ system: '八字', text: `${y.ganzhi}年是${who}的「${y.shishen}」年。${likes}${shishenTextOf(y.shishen, life) || y.shishenText}` });
     }
     // 流年數照那一年的年紀講（和生命靈數工具、人生時間軸同一句）：以前看八十幾歲的人也寫「換跑道」「轉職」「升遷加薪」
     const py = personalYearNumber(birth, year);

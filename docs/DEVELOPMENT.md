@@ -178,6 +178,20 @@
 | 短期的方位碰到年煞要提醒 | `tests/fengshui-year-sha.test.js` |
 | 換年、換日寫的和程式算的一樣 | `tests/date-rules.test.js` |
 
+## 壞掉的時候也要說話（V2 第 7 輪）
+
+- 整個分頁、一個工具、選號這種「整塊畫不出來」：`catch` 裡用 `reloadCard(err, '這一塊的名字')`（`js/ui/fold.js`），不要自己寫一句。
+  它分得出三種錯：新舊版混在一起（自動重新載入一次）、檔案下載不到（請人確認網路、給「重新整理」）、算到一半出錯（照實寫）。
+- 一張卡裡的一段：用 `failureText(err, 算錯時的話, { net: 下載不到時的話 })`（`js/ui/stale-module.js`）；它回 null 代表馬上會重新載入，不用畫。
+  算錯不能叫人查網路，下載不到不能印瀏覽器的英文錯誤。
+- 讀手機裡存的資料一筆一筆讀（`js/ui/records-store.js` 的 `rows()`），壞掉的只略過那一筆，
+  名單上寫是誰、存檔時原樣留著，不能默默不見；選項類的設定讀出來先比對允許的值再用。
+  打開 App 第一件事就是讀這些，丟錯的話整個 App 打不開、連備份都匯不出來。
+- 用到才下載的 `import()` 一定要接失敗；把下載結果記起來重用時，失敗的不能記（不然之後按什麼都沒反應）。
+- 測法：E2E 的 `breakable()` 給函式裝開關，讓它一叫就丟錯；`page.route(檔案, abort)` 模擬下載不到。兩種都要測到畫面上的字。
+- `docs/qa/states.csv`（每個畫面的載入中、沒資料、出錯…）和 `docs/qa/v2-acceptance.md`（驗收逐項對到測試）由 `tests/states.test.js` 守著：
+  改了測試名稱、稽核快照或畫面的字，那一格指不到東西就會紅，兩份表要一起改。
+
 ## 自動檢查（GitHub Actions：`.github/workflows/test.yml`）
 
 每次 push 都跑：
@@ -290,7 +304,7 @@ vendor/               打包好的第三方函式庫（來源與授權見 NOTICE
 worker/               Cloudflare Worker（AI 代理，選用）
 scripts/              打包、產生清單與資料、本機伺服器、design-qa
 tests/                單元測試；tests/e2e/ 手機尺寸端對端測試
-docs/qa/              design-qa 狀態表、豁免、簽核、效能紀錄
+docs/qa/              design-qa 狀態表、豁免、簽核、效能紀錄、V2 驗收對照表（每一項由哪條測試守著）
 docs/diagrams/        使用說明圖解的來源（archify），匯出的 SVG 在 docs/img/
 docs/specs/           還沒實作的功能規格與開發計畫（文昌兩張表並列：wenchang.md）
 .claude/rules/        只在改到特定檔案時才載入的規則（開頭的 paths: 寫哪些檔案）
