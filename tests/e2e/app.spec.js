@@ -214,6 +214,17 @@ test('測試的時鐘：沒自己設時鐘的測試，頁面裡的日期從 2026
   expect(await page.evaluate(() => [new Date().toISOString(), Date.now()])).toEqual(fixed);
 });
 
+test('測試的字型：英數字和中文都是固定的那一套（tests/e2e/fonts.conf），本機和 CI 折行才會一樣；沒套到時先紅在這裡，不用去猜哪一句話多折了一行', async ({ page }) => {
+  await page.goto('/');
+  // 字寬是字型自己的比例：十個數字，Liberation Sans 是 5.56 個字寬（沒固定時，CI 用的 DejaVu Sans 是 6.36、雲端工作階段的 Inter 是 5.93）
+  const wide = await page.evaluate(() => {
+    const c = document.createElement('canvas').getContext('2d');
+    c.font = `100px ${getComputedStyle(document.body).fontFamily}`;
+    return ['0123456789', '今日運勢老師怎麼看呢'].map((text) => Math.round(c.measureText(text).width));
+  });
+  expect(wide, '用的不是 tests/e2e/fonts.conf 那套字型：看是不是自己設了 FONTCONFIG_FILE，或那幾個字型資料夾搬家了').toEqual([556, 1000]);
+});
+
 test('第一次使用：輸入生日 → 星盤、農曆生日、今日運勢、時運與農民曆', async ({ page }) => {
   await page.goto('/');
   const me = page.locator('#view-me');

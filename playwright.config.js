@@ -1,7 +1,11 @@
 // 手機尺寸的端對端測試（e2e-testing 技能）。用法：npm run test:e2e
 // ・本機：Chromium＋iPhone 13 尺寸（雲端工作階段只預裝 Chromium）
 // ・CI：另外設 PW_WEBKIT=1 安裝並跑 WebKit（Safari 的引擎），更接近 iPhone 實機
+import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
+
+// 本機和 CI 用同一組字型（原因見 fonts.conf）：瀏覽器會繼承這個環境變數。要用機器上原本的字型跑，自己先設好 FONTCONFIG_FILE
+if (process.platform === 'linux') process.env.FONTCONFIG_FILE ||= fileURLToPath(new URL('./tests/e2e/fonts.conf', import.meta.url));
 
 const iphone = devices['iPhone 13'];
 const projects = [{ name: 'iphone-chromium', use: { ...iphone, browserName: 'chromium' } }];

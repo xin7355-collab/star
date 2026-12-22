@@ -70,6 +70,8 @@
   就算開了「減少動態效果」，WebKit 在下一次畫面更新之前也會先把剛加進來的元素放在動畫起點（配對三張卡曾量到 37px）。
 - 全畫面儀式、只有某個工具用的大塊樣式放獨立的 css 檔，用 `js/ui/lazy-style.js` 的 `loadStyle()` 載好才打開；
   載不到就不打開、直接給結果並說明原因。新檔記得加進 `sw.js` 的快取清單。
+- E2E 的字型固定用 `tests/e2e/fonts.conf` 那一套（`playwright.config.js` 設 `FONTCONFIG_FILE`），本機和 CI 折行才會一樣。沒固定時，雲端工作階段的英數字是 Inter、
+  CI 是 DejaVu Sans，曾經本機全綠、推上去才紅。要看別的字型會怎樣，自己先設 `FONTCONFIG_FILE` 再跑（「測試的字型」那一條會紅，是正常的）。
 - E2E 的日期：沒自己設時鐘的測試，頁面裡的「現在」固定從 2026-12-18 10:00（台北）開始、照樣會走（`tests/e2e/app.spec.js` 的 `pinDate`，
   只換 `Date`）。斷言寫死年紀、年份、輸入範圍、那一年的好壞不用另外設時鐘；要測別的日子照舊在測試裡呼叫 `page.clock`，會蓋過去。
   不要改成在 beforeEach 呼叫 `page.clock.install`：計時器、requestAnimationFrame、performance 會整套變成假的，
