@@ -14,6 +14,7 @@ import { shareFile } from '../ui/poster.js';
 import { masterCard } from '../ui/master.js';
 import { jumpNav, slideRow } from '../ui/jump-nav.js';
 import { processFold, splitProcess, asProcess } from '../ui/fold.js';
+import { inPlace } from '../ui/in-place.js';
 import { revealResult } from '../ui/reveal.js';
 import { scrollToSection } from '../ui/scroll-to.js';
 import { GUESS_BY } from '../core/hour-windows.js';
@@ -208,6 +209,9 @@ export function mountDestiny(root, ctx) {
   let settingsOpen = false;
   const mayaTwinTime = (p, input) => (input.time && (twinOverride.has(p.id) ? twinOverride.get(p.id) : !!p.birthOrder) ? input.time : null);
   let token = 0;
+  // 工具裡的選單、勾選框換了內容：只換這個工具畫出來的卡，按的那一個留在畫面上原來的位置。
+  // 以前整頁清掉重畫，頁面瞬間只剩「排盤中…」那麼高，捲動位置被夾回上面：瑪雅換一個合盤的人，畫面跑掉兩千多 px
+  let redraw = () => {};
   // 換工具或存檔重畫後要捲到的卡片（例如測驗結果的「看各系統說中幾句」）：工具是非同步畫的，畫完才捲得到。
   // { id, miss }：miss 是捲不到時要說的話（找功能才給；例如缺出生時間，紫微的段落不會畫出來）。
   // 兩個綁成一筆：分開記的話，找功能跳到「工具本身」留下的 miss 會被下一次捲動撿去，
@@ -411,32 +415,42 @@ export function mountDestiny(root, ctx) {
         h('p', { class: 'warn', text: `出生時間是推測的：${input.timeGuess.name}時（${input.timeGuess.range}），依${input.timeGuess.by.map((b) => GUESS_BY[b]).join('、')}推測。和時辰有關的結論（上升星座、紫微、八字時柱、稱骨）只能參考。` }),
         h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small ghost', text: '改推測或取消', onclick: () => switchTool('hours', 'hours-guess') })))
       : null;
-    draw()
-      .then((nodes) => {
-        if (my !== token) return;
-        // 已經自己接名字的工具：裡面剩下的「你」是看的人（老師幫你比、你是她的…），整塊標 data-viewer，畫面層不換（ui/you-watch.js）
-        if (VIEWER_TOOLS.has(tool)) [].concat(nodes).forEach((n) => n && n.nodeType === 1 && n.setAttribute('data-viewer', ''));
-        // 老師的結論、要操作的卡留在外面；工具標成推算過程的（命盤、五行表、各系統原文）收進一個摺疊（ui/fold.js）。
-        // 推測時辰的提醒不算進「外面有沒有東西」：只剩它的話整頁等於只有一個摺疊，要多按一下才看得到結果
-        const { shown, folded } = splitProcess([].concat(nodes));
-        const cards = [guessNote, ...shown].filter(Boolean);
-        const fold = processFold(folded, { key: tool, label: (lifeAt(input.date.y, opts.today.y) === 'old' && FOLD_LABEL_OLD[tool]) || FOLD_LABEL[tool], name: p.name });
-        // 長頁面最上面列「跳到」：這一頁有哪幾張卡，點了直接捲過去（第二次介面健檢 P5-1）；收起來的卡在摺疊裡另有一列
-        const jump = jumpNav(cards, { name: p.name });
-        fill(out, ...reveal([jump, ...cards, fold].filter(Boolean)));
-        if (focusAfter) {
-          const { id, miss } = focusAfter;
-          focusAfter = null;
-          // 收在 details 裡的會先打開；工具已經畫完，還要等的只有卡片裡非同步的部分，等不到很快就說（不讓人乾等 6 秒）
-          scrollToSection(id, { wait: 1500, onMissing: miss });
-        }
-      })
+    const arrange = (nodes) => {
+      // 已經自己接名字的工具：裡面剩下的「你」是看的人（老師幫你比、你是她的…），整塊標 data-viewer，畫面層不換（ui/you-watch.js）
+      if (VIEWER_TOOLS.has(tool)) [].concat(nodes).forEach((n) => n && n.nodeType === 1 && n.setAttribute('data-viewer', ''));
+      // 老師的結論、要操作的卡留在外面；工具標成推算過程的（命盤、五行表、各系統原文）收進一個摺疊（ui/fold.js）。
+      // 推測時辰的提醒不算進「外面有沒有東西」：只剩它的話整頁等於只有一個摺疊，要多按一下才看得到結果
+      const { shown, folded } = splitProcess([].concat(nodes));
+      const cards = [guessNote, ...shown].filter(Boolean);
+      const fold = processFold(folded, { key: tool, label: (lifeAt(input.date.y, opts.today.y) === 'old' && FOLD_LABEL_OLD[tool]) || FOLD_LABEL[tool], name: p.name });
+      // 長頁面最上面列「跳到」：這一頁有哪幾張卡，點了直接捲過去（第二次介面健檢 P5-1）；收起來的卡在摺疊裡另有一列
+      return [jumpNav(cards, { name: p.name }), ...cards, fold].filter(Boolean);
+    };
+    /** 畫這個工具：整頁重畫、原地重畫走同一條；中途換了工具（token 變了）就丟掉。下載不到程式時顯示網路說明，不印瀏覽器的英文錯誤 */
+    const paint = (mine, show) => draw()
+      .then((nodes) => { if (mine === token) show(arrange(nodes)); })
       .catch((err) => {
-        // 新舊版檔案混在一起（換版到一半）：先自動重新載入一次；以前直接把瀏覽器的英文錯誤印給使用者看
-        // 下載不到程式時顯示網路說明，不印瀏覽器的英文錯誤
+        // 新舊版檔案混在一起（換版到一半）：failureText 先自動重新載入一次；以前直接把瀏覽器的英文錯誤印給使用者看
         const text = failureText(err, `計算失敗：${err && err.message ? err.message : '請確認網路後重新開啟 App'}`, { net: STALE_TEXT.fetch });
-        if (my === token && text) fill(out, warnCard(text));
+        if (mine === token && text) fill(out, warnCard(text));
       });
+    redraw = (selector) => {
+      token += 1;
+      const find = () => out.querySelector(selector);
+      paint(token, (cards) => {
+        inPlace([find], () => fill(out, ...cards));
+        find()?.focus({ preventScroll: true });
+      });
+    };
+    paint(my, (cards) => {
+      fill(out, ...reveal(cards));
+      if (focusAfter) {
+        const { id, miss } = focusAfter;
+        focusAfter = null;
+        // 收在 details 裡的會先打開；工具已經畫完，還要等的只有卡片裡非同步的部分，等不到很快就說（不讓人乾等 6 秒）
+        scrollToSection(id, { wait: 1500, onMissing: miss });
+      }
+    });
   }
 
   function warnCard(text, withEdit = false) {
@@ -1190,10 +1204,10 @@ export function mountDestiny(root, ctx) {
     const codeOf = (other, oi) => explainCompare(compareMaya(r, computeMaya(oi.date)), p.name, other.name, MAYA_KEYWORD_TEXT);
     const kinCards = mayaKinCards(p, input, MK, MT, MG, { MM, codeOf, count: opts.mayaCount });
     const others = ctx.getPeople().filter((x) => x.id !== p.id);
-    const twinBox = h('input', { type: 'checkbox', id: 'maya-twin', checked: r.twin, disabled: !input.time, onchange: (e) => { twinOverride.set(p.id, e.target.checked); render(); } });
+    const twinBox = h('input', { type: 'checkbox', id: 'maya-twin', checked: r.twin, disabled: !input.time, onchange: (e) => { twinOverride.set(p.id, e.target.checked); redraw('#maya-twin'); } });
     let compareBlock = null;
     if (others.length) {
-      const sel = h('select', { 'aria-label': '和誰合盤', onchange: (e) => { compareId = e.target.value || null; render(); } }, h('option', { value: '', text: '和誰合盤？' }), others.map((x) => h('option', { value: x.id, text: x.name })));
+      const sel = h('select', { id: 'maya-code-with', 'aria-label': '和誰合盤', onchange: (e) => { compareId = e.target.value || null; redraw('#maya-code-with'); } }, h('option', { value: '', text: '和誰合盤？' }), others.map((x) => h('option', { value: x.id, text: x.name })));
       sel.value = compareId && others.some((x) => x.id === compareId) ? compareId : '';
       const other = others.find((x) => x.id === sel.value);
       let table = null;
@@ -1313,7 +1327,7 @@ export function mountDestiny(root, ctx) {
     let pairMaster = null;
     let methodCard = null;
     if (others.length) {
-      const sel = h('select', { 'aria-label': '和誰合盤（銀河印記）', onchange: (e) => { compareId = e.target.value || null; render(); } }, h('option', { value: '', text: '和誰合盤？' }), others.map((x) => h('option', { value: x.id, text: x.name })));
+      const sel = h('select', { id: 'maya-with', 'aria-label': '和誰合盤（銀河印記）', onchange: (e) => { compareId = e.target.value || null; redraw('#maya-with'); } }, h('option', { value: '', text: '和誰合盤？' }), others.map((x) => h('option', { value: x.id, text: x.name })));
       sel.value = compareId && others.some((x) => x.id === compareId) ? compareId : '';
       const other = others.find((x) => x.id === sel.value);
       const oi = other ? ctx.inputOf(other) : null;

@@ -90,6 +90,8 @@ test('本名與多胞胎順序：只收中文 2～6 字、順序 0～5；舊備�
   assert.equal(sanitizeSettings({ mayaCount: 'traditional', ziweiSchool: 'zhongzhou', ziweiYear: 'exact' }).mayaCount, 'traditional');
   assert.equal(sanitizeSettings({ ziweiSchool: 'zhongzhou' }).ziweiSchool, 'zhongzhou');
   assert.equal(sanitizeSettings({ ziweiYear: 'exact' }).ziweiYear, 'exact');
+  // 推算過程直接打開（V2 D4）：只認真的 true，壞掉的值當沒開
+  assert.deepEqual([true, false, 'true', 1, undefined].map((v) => sanitizeSettings({ openProcess: v }).openProcess), [true, false, false, false, false]);
   assert.deepEqual([sanitizeSettings({ mayaCount: 'x', ziweiSchool: 1, ziweiYear: null })].map((o) => [o.mayaCount, o.ziweiSchool, o.ziweiYear])[0], ['dreamspell', 'default', 'normal']);
 });
 

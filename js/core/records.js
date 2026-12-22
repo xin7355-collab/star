@@ -214,6 +214,8 @@ export function sanitizeSettings(s) {
     ziweiYear: o.ziweiYear === 'exact' ? 'exact' : 'normal',
     // 動畫強度：full 完整（含抽牌儀式）、lite 輕量（只留短的轉場）、off 關閉（和系統「減少動態效果」一樣）
     motion: ['lite', 'off'].includes(o.motion) ? o.motion : 'full',
+    // 推算過程直接打開（ui/fold.js）：預設收著，先看老師的話
+    openProcess: o.openProcess === true,
   };
 }
 

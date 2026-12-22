@@ -10783,6 +10783,101 @@ test('換血型、換名字看、加人生大事（V2 第 5 輪 5C）：換血�
   await expect(page.locator('#hours-guess .guess-row').filter({ visible: true })).toHaveCount(3);
 });
 
+test('推算過程直接打開（V2 D4，我的 → 顯示與動畫）：預設收著；勾了以後每一頁直接攤開、今日的也載好，重開 App 還在；自己收起來的那一頁不再彈開；取消就全部收回去。改設定時按的地方停在原位', async ({ page }) => {
+  await seed(page);
+  await page.goto('/');
+  const today = page.locator('#fold-today');
+  const bazi = page.locator('#fold-bazi');
+  const numerology = page.locator('#fold-numerology');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  await expect(today).toHaveAttribute('data-lazy', 'idle');
+  await tab(page, 'destiny');
+  await tool.selectOption('bazi');
+  await expect(bazi).toHaveCount(1);
+  await expect(bazi).not.toHaveAttribute('open', '');
+
+  // 改設定會整頁重畫：那一段還開著、按的那一格停在手指下、焦點還在（以前選「輕量」，這一段收起來、整頁跳回最上面）
+  await tab(page, 'me');
+  const box = page.locator('#me-display');
+  await box.locator(':scope > summary').click();
+  const { still, near, jumps } = stayPut(page, page.locator('#view-me'));
+  const lite = box.locator('.seg label', { hasText: '輕量' });
+  const all = box.getByRole('checkbox', { name: '每一頁的推算過程直接打開' });
+  await near(lite);
+  await still('動畫改輕量', lite, () => lite.click());
+  await expect(box.getByRole('radio', { name: '輕量' })).toBeFocused();
+  await expect(all).not.toBeChecked();
+  await still('推算過程直接打開', all, () => all.click());
+  await expect(all).toBeChecked();
+  await expect(all).toBeFocused();
+  expect(jumps, '改設定，按的地方跑掉').toEqual([]);
+  await expect(box).toHaveAttribute('open', '');
+
+  // 換到哪一頁都不用再按：八字的排盤看得到，今日的（打開才下載）也自己載好
+  await tab(page, 'destiny');
+  await expect(bazi).toHaveAttribute('open', '');
+  await expect(bazi.locator('section.card').first()).toBeVisible();
+  await tab(page, 'today');
+  await expect(today).toHaveAttribute('data-lazy', 'done');
+  await expect(today.locator('section.card').first()).toBeVisible();
+  // 重開 App 還在
+  await page.reload();
+  await expect(today).toHaveAttribute('data-lazy', 'done');
+  await expect(today).toHaveAttribute('open', '');
+  // 這一頁不想看就自己收起來：換頁回來還是收著，別的頁照樣攤開
+  await tab(page, 'destiny');
+  await tool.selectOption('bazi');
+  await bazi.locator(':scope > summary').click();
+  await expect(bazi).not.toHaveAttribute('open', '');
+  await tool.selectOption('numerology');
+  await expect(numerology).toHaveAttribute('open', '');
+  await tool.selectOption('bazi');
+  await expect(bazi).toHaveCount(1);
+  await expect(bazi).not.toHaveAttribute('open', '');
+  // 取消：全部收回去
+  await tab(page, 'me');
+  await box.locator(':scope > summary').click();
+  await all.click();
+  await expect(all).not.toBeChecked();
+  await tab(page, 'destiny');
+  await tool.selectOption('numerology');
+  await expect(numerology).toHaveCount(1);
+  await expect(numerology).not.toHaveAttribute('open', '');
+});
+
+test('瑪雅換合盤的人：「和誰合盤」選了人，選單停在手指下、焦點還在（銀河印記和瑪雅密碼各有一個）——以前整頁清掉重畫，選單從畫面上跑掉兩千多 px', async ({ page }) => {
+  const KID = { ...ME, id: 'p-00000000000000cc', name: '小寶', self: false, relation: 'child', raw: { ...ME.raw, era: 'ad', year: 2020, month: 5, day: 5, time: '10:00' } };
+  await seed(page, [ME, WIFE, KID]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('maya');
+  await settled(page, 'destiny');
+  const { still, near, jumps, changed } = stayPut(page, dv.locator('.destiny-out'));
+  const swap = async (name, result) => {
+    const pick = dv.getByRole('combobox', { name, exact: true });
+    await near(pick);
+    for (const [id, who] of [[WIFE.id, '老婆'], [KID.id, '小寶'], ['', '']]) {
+      await still(`${name}：${who || '不合盤'}`, pick, async () => {
+        await pick.selectOption(id);
+        // 整頁是算好才換上去的：看到這個人的結果才量
+        if (who) await expect(result).toContainText(who);
+        else await expect(result).toHaveCount(0);
+        await settled(page, 'destiny');
+      });
+      await expect(pick).toHaveValue(id);
+      await expect(pick).toBeFocused();
+    }
+  };
+  await swap('和誰合盤（銀河印記）', dv.locator('#maya-pair .pair-row'));
+  await openFold(page, 'maya');
+  await dv.locator('details.maya-code > summary').click();
+  await swap('和誰合盤', dv.locator('details.maya-code table.compare'));
+  expect(changed(), '頁面的高度變過幾次').toBeGreaterThanOrEqual(4);
+  expect(jumps, '換合盤的人，選單跑掉').toEqual([]);
+});
+
 test('配對換「你們現在的關係」（V2 第 5 輪 U9）：老師解盤跟著變長變短，那排按鈕停在手指下、鍵盤焦點還在、打開的紅燈照樣開著——以前整張卡拆掉重做，Chrome 往回跳一千多 px，iPhone 跑掉 108px', async ({ page }) => {
   await seed(page, [ME, WIFE]);
   await page.goto('/');

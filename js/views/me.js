@@ -10,12 +10,14 @@ import { newId, RELATIONS, relationLabel, ALT_NAME_KINDS, HISTORY_LABEL } from '
 import { HOUR_SLOTS } from '../core/hour-windows.js';
 import { askOrientation } from '../ui/orientation.js';
 import { illustration } from '../ui/illustration.js';
+import { inPlace } from '../ui/in-place.js';
 import { failureText, STALE_TEXT } from '../ui/stale-module.js';
 
 const HISTORY_SHOWN = 50;
 
 export function mountMe(root, ctx) {
   let editing = null; // null | { id?:string, self?:boolean }
+  let displayOpen = false; // 「顯示與動畫」開著沒有：改設定整頁會重畫，不記的話每改一項就收起來
 
   function render() {
     clear(root);
@@ -409,13 +411,19 @@ export function mountMe(root, ctx) {
 
   // ── 顯示與動畫：華麗動畫加多了，會暈或趕時間的人可以調低（不必去改整支手機的系統設定）
   function renderDisplay() {
-    const level = ctx.getSettings().motion || 'full';
+    const { motion: level = 'full', openProcess } = ctx.getSettings();
+    // 改設定會整頁重畫：這一段停在原位、鍵盤焦點留在剛按的那一格（以前選「輕量」，整頁跳回最上面）
+    const change = (patch, sel) => {
+      const at = (s) => root.querySelector(`#me-display ${s}`);
+      inPlace([() => at('summary')], () => ctx.saveSettings(patch));
+      at(sel)?.focus({ preventScroll: true });
+    };
     return h(
       'section',
       { class: 'card' },
       h(
         'details',
-        { class: 'more first', id: 'me-display' },
+        { class: 'more first', id: 'me-display', open: displayOpen, ontoggle: (e) => { displayOpen = e.currentTarget.open; } },
         h('summary', { text: '顯示與動畫' }),
         h('p', { class: 'field-label', text: '動畫強度' }),
         segmented({
@@ -424,11 +432,24 @@ export function mountMe(root, ctx) {
           value: level,
           options: [{ value: 'full', label: '完整' }, { value: 'lite', label: '輕量' }, { value: 'off', label: '關閉' }],
           onChange: (v) => {
-            ctx.saveSettings({ motion: v });
+            change({ motion: v }, `[value="${v}"]`);
             ctx.toast(v === 'full' ? '已開啟完整動畫（含塔羅抽牌儀式）' : v === 'lite' ? '已改成輕量動畫：保留翻牌，拿掉儀式和特效' : '已關閉動畫：直接顯示結果');
           },
         }),
         h('p', { class: 'hint', text: '完整：塔羅會進入抽牌儀式、翻牌有星屑和反光。輕量：只留簡短的翻牌與淡入。關閉：所有動畫都直接顯示結果（手機設定「減少動態效果」打開時，也會自動關閉）。' }),
+        h('p', { class: 'field-label', text: '推算過程' }),
+        h('label', { class: 'check' },
+          h('input', {
+            type: 'checkbox',
+            checked: openProcess,
+            onchange: (e) => {
+              const on = e.currentTarget.checked;
+              change({ openProcess: on }, '.check input');
+              ctx.toast(on ? '每一頁的推算過程會直接打開' : '推算過程收起來，要看再按');
+            },
+          }),
+          h('span', { text: '每一頁的推算過程直接打開' })),
+        h('p', { class: 'hint', text: '給想對照依據的人：命盤、分數怎麼來的、卦象不用每一頁都按一次「看推算過程」。老師的話一樣在最上面；哪一頁不想看，自己收起來就好。' }),
       ),
     );
   }

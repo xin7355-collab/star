@@ -13,6 +13,7 @@ import { startUpdateWatcher, watchControllerChange } from './ui/update.js';
 import { failureText, staleKind } from './ui/stale-module.js';
 import { APP_VER } from './version.js';
 import { enterView, applyMotion, settle, motionPolicy, whenQuiet, watchJank } from './ui/motion.js';
+import { openProcesses } from './ui/fold.js';
 import { zoneToday, DEFAULT_TZ } from './core/tz.js';
 import { applyHourGuess } from './core/hour-windows.js';
 import { watchGlossary } from './ui/glossary-ui.js';
@@ -30,7 +31,12 @@ const LAZY = {
 const viewApis = {};
 
 let state = store.loadAll();
-applyMotion(state.settings.motion);
+// 不經過各頁重畫的設定：動畫強度（掛在 <html>）、推算過程要不要直接打開
+function applySettings() {
+  applyMotion(state.settings.motion);
+  openProcesses(state.settings.openProcess);
+}
+applySettings();
 // App 進背景（切到別的 App、鎖螢幕）：CSS 動畫全部原地暫停（星空閃爍、脈動點、儀式），回來接著播（app.css 的 data-hidden）
 document.addEventListener('visibilitychange', () => document.documentElement.toggleAttribute('data-hidden', document.hidden));
 const natalCache = new Map();
@@ -214,7 +220,7 @@ const ctx = {
   getSettings: () => state.settings,
   saveSettings(patch) {
     state = { ...state, settings: { ...state.settings, ...patch } };
-    applyMotion(state.settings.motion);
+    applySettings();
     commit('profile');
   },
   savePerson(person, { activate = false } = {}) {
@@ -269,12 +275,13 @@ const ctx = {
   applyImport(next) {
     if (!store.persist(next)) return { ok: false, restored: store.persist(state) };
     state = next;
-    applyMotion(state.settings.motion);
+    applySettings();
     commit('all');
     return { ok: true };
   },
   wipeAll() {
     state = store.wipeAll();
+    applySettings();
     // 自訂牌組的圖在 IndexedDB，也要一起清掉（「清除這支手機上的全部資料」不能漏）
     import('./ui/deck-store.js').then((m) => m.clearDeck()).catch(() => {});
     commit('all');

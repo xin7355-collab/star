@@ -10,6 +10,16 @@ import { failureText, staleKind } from './stale-module.js';
 // 等於每改一次就要再按一次。不存進手機：下次打開 App 還是先看老師的結論。
 const opened = new Map();
 
+// 「推算過程直接打開」（我的 → 顯示與動畫，V2 D4）：想對照流派和依據的人，每一頁都要按一次才看得到，換一頁又要再按。
+// 沒動過的頁照這個設定；自己收起來或打開的那一頁照自己的，換設定時才一起重來
+let openAll = false;
+export function openProcesses(on) {
+  if (Boolean(on) === openAll) return;
+  openAll = Boolean(on);
+  opened.clear();
+}
+const isOpen = (key) => (opened.has(key) ? opened.get(key) : openAll);
+
 // 摺疊上列的卡名：超過 4 張只列前 4 張和總數
 const listText = (names) => (names.length > 4 ? `${names.slice(0, 4).join('、')}等 ${names.length} 項` : names.join('、'));
 
@@ -51,7 +61,7 @@ export function processFold(cards, { key, label = '看推算過程', name = '' }
   const pfList = h('span', { class: 'pf-list', text: what() });
   // 內容框也給 id：裡面的「跳到」和頁面上方的「跳到」結構一樣（div > nav > div > button），沒有 id 時
   // 量鍵盤焦點的程式往上找 4 層組出同一個代號，Tab 走到第二個就以為繞回起點而停下（12/13 design-qa 33 張 FOCUS_UNVERIFIED）
-  const fold = h('details', { class: 'process-fold', id: key ? `fold-${key}` : null, open: Boolean(key && opened.get(key)) },
+  const fold = h('details', { class: 'process-fold', id: key ? `fold-${key}` : null, open: isOpen(key) },
     h('summary', {}, h('span', { class: 'pf-label', text: label }), pfList),
     h('div', { class: 'pf-body', id: key ? `pf-${key}` : null }, jumpNav(list, { name }), ...list));
   fold.addEventListener('toggle', () => { if (key) opened.set(key, fold.open); });
@@ -110,7 +120,7 @@ export function lazyFold({ key, label = '看推算過程', titles, holds = [], b
     opened.set(key, fold.open);
     if (fold.open) load();
   });
-  if (opened.get(key) || takeReopen(key)) {
+  if (isOpen(key) || takeReopen(key)) {
     opened.set(key, true);
     fold.open = true;
     load();
