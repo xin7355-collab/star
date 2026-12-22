@@ -141,6 +141,8 @@
   分類（多系統一致／部分一致／觀點不同／資料不足／沒有明顯訊號）寫死在 `compareSystems`，不加總、不換算機率。
   非個人的系統（天象、農民曆）`personal: false`，只放大環境、不算票。加新系統：寫轉接函式、在 `analyzePeriod` 的清單加一行，
   `covers` 照實填（填多了會把「資料不足」講成「沒有明顯訊號」）；文字放 `cross-texts.js`，`tests/cross-analysis.test.js` 會掃描禁用字。
+  主要看還是參考（`role`）登記在 `system-roles.js`，綜合解讀的排序也讀同一張表；它只決定先講誰、先照誰做，不影響分類，
+  漏登記 `tests/system-roles.test.js` 會紅。
 - 不得新增任何把名單、生日、紀錄送出去的請求（E2E 的隱私測試會擋）。
 - `index.html` 有內容安全政策（CSP）：不要寫行內 `<script>`、`onclick="…"` 這類 HTML 屬性、`style="…"` 字串或 `eval`／`new Function`；
   樣式用 `h()` 的 style 物件（CSSOM，CSP 不管）。新功能需要別的來源時要改 CSP，而放寬 CSP 要使用者同意
@@ -211,6 +213,7 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   timing.js                   吉時表、擇日、近期提醒（逆行、日月食、月相、換流月）
   career.js                   工作性質（多系統投票）、喜用行業、未來三年與十年方向
   fengshui.js                 開運佈置：財庫、八宅命卦、九宮飛星、明財位、水晶／魚／植物
+  system-roles.js             哪一種問題主要看哪幾家、哪幾家當參考（個性、十年、今年、這個月、今天）
   date-rules.js               每個系統從哪天換年、換月、幾點換日：第二層「換年換日」那一行、交叉分析的契約共用一張表
   year-sha.js                 一年的煞位（五黃、二黑、太歲、歲破）：開運佈置、宅盤、解惑「往哪裡走」、今日幸運小物、奇門順的方向、家人的房間、八字補運的方位共用；
                               新寫到方位的地方都要接這一份：一整年用的（座位、床、找工作）用 taisuiFacing、shaTimes、lifeDirNote，當天或一個時辰的用 dirShaNote

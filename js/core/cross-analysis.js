@@ -30,6 +30,7 @@ import { addDays, isoDate, daysInMonth } from './date.js';
 import { makeContract } from './contract.js';
 import { SCHOOLS, citeText } from './sources.js';
 import { periodDates, periodRule } from './date-rules.js';
+import { systemRole } from './system-roles.js';
 import { TOPICS, CLASS_LABEL, PARTIAL_NOTE, NONE_DO, FEW_NOTE, LIMITS, SYSTEM_LIMITS, DAY_NUMBER_YOUNG, TOPIC_LABEL_LIFE, crossWords, topicLabel, shishenFlip } from './cross-texts.js';
 
 export { TOPICS, PERIOD_TYPES, PERIOD_NOTE, CLASS_LABEL, RULES_TEXT } from './cross-texts.js';
@@ -397,13 +398,33 @@ function almanacSystem({ date, life = 'work' }) {
 
 const names = (list) => [...new Set(list.map((x) => x.name))].join('、');
 
+/**
+ * 說法不同時先照誰（主要、參考見 system-roles.js；views、able 帶著 role）：
+ * ・主要看的說法一致、只有參考的說不同：先照主要看的，note 寫出是哪幾家
+ * ・主要看的能看這個主題、但都沒有訊號：剩下的都是參考，note 寫參考就好
+ * ・主要看的自己就說法不同、或好壞都有：不挑邊，回 null。主要看的本來就看不了這個主題（交通）也是
+ * @returns {{dir: 'good'|'bad'|null, note: string}|null}
+ */
+function leadOf(dirs, able) {
+  const main = dirs.filter((v) => v.role === 'main');
+  if (!main.length) {
+    const quiet = able.filter((s) => s.role === 'main');
+    return dirs.length && quiet.length ? { dir: null, note: `主要看的${names(quiet)}沒有特別的訊號，參考就好。` } : null;
+  }
+  const dir = main[0].direction;
+  const others = dirs.filter((v) => v.direction !== dir);
+  if (dir === 'mixed' || !others.length || main.some((v) => v.direction !== dir)) return null;
+  return { dir, note: `主要看${names(main)}，${names(others)}當參考。` };
+}
+
 /** 一列的結論、怎麼做（文字範本；不同觀點並列，不寫成「普通」）。W：crossWords(life)，這個年紀的講法 */
 function rowText(row, label, dirs, able, hints, W) {
-  const id = row.topic;
+  const { topic: id, lead } = row;
+  const note = lead ? lead.note : '';
   if (row.cls === 'agree') {
     return row.direction === 'good'
-      ? { conclusion: `${names(dirs)}都說${W.goodSay[id]}。`, advice: [W.goodDo[id]] }
-      : { conclusion: `${names(dirs)}都提醒${W.badSay[id]}。`, advice: [W.badDo[id]] };
+      ? { conclusion: `${names(dirs)}都說${W.goodSay[id]}。${note}`, advice: [W.goodDo[id]] }
+      : { conclusion: `${names(dirs)}都提醒${W.badSay[id]}。${note}`, advice: [W.badDo[id]] };
   }
   if (row.cls === 'partial') {
     const others = able.filter((s) => s.id !== dirs[0].system);
@@ -412,10 +433,13 @@ function rowText(row, label, dirs, able, hints, W) {
   }
   if (row.cls === 'differ') {
     const by = (d) => dirs.filter((v) => v.direction === d);
-    const advice = [`順的那一邊：${W.goodDo[id]}`, `要小心的那一邊：${W.badDo[id]}`];
-    const tail = '兩邊的依據都列在下面，不合成一個結論。';
+    const mark = (d) => (!lead || !lead.dir ? '' : lead.dir === d ? '（主要）' : '（參考）');
+    const advice = [`順的那一邊${mark('good')}：${W.goodDo[id]}`, `要小心的那一邊${mark('bad')}：${W.badDo[id]}`];
+    // 先照著做的那一邊放前面
+    if (lead && lead.dir === 'bad') advice.reverse();
+    const tail = `${note}兩邊的依據都列在下面，不合成一個結論。`;
     // 只有一個系統有看法、而且它自己好壞都有（例如一整年裡不同時間的相位）：不是系統之間吵架，要講清楚
-    if (dirs.length === 1) return { conclusion: `只有${dirs[0].name}有明確的看法，而且好壞都有，其他系統沒有特別的訊號。${tail}`, advice };
+    if (dirs.length === 1) return { conclusion: `只有${dirs[0].name}有明確的看法，而且好壞都有${lead ? '。' : '，其他系統沒有特別的訊號。'}${tail}`, advice };
     const parts = [
       by('good').length && `${names(by('good'))}說${W.goodSay[id]}`,
       by('bad').length && `${names(by('bad'))}提醒${W.badSay[id]}`,
@@ -436,7 +460,7 @@ function rowText(row, label, dirs, able, hints, W) {
  * ・資料不足：能給方向的個人化系統少於 2 個
  * ・觀點不同：同時有順和要小心（一個系統自己就好壞都有也算），兩邊並列、不合成一個吉凶
  * ・多系統一致：2 個以上同方向、沒有反方向；部分一致：只有 1 個有方向；沒有明顯訊號：都沒有方向
- * @param systems 各系統轉接後的結果（{id, name, personal, available, covers, gaps, views}）
+ * @param systems 各系統轉接後的結果（{id, name, personal, role, available, covers, gaps, views}）；role 只決定先講誰、先照誰做，不影響分類
  * @param life 被看的人在這段期間的年紀（age.js 的 lifeAt）：列名、結論、做法照年紀講，分類不變
  */
 export function compareSystems(systems, life = 'work') {
@@ -461,24 +485,26 @@ export function compareSystems(systems, life = 'work') {
     const byFix = new Map();
     for (const g of personal.flatMap((s) => s.gaps.filter((x) => x.topics.includes(id)))) byFix.set(g.fix, [...(byFix.get(g.fix) || []), g.what]);
     const hints = [...byFix].map(([fix, what]) => `補上${fix}，可以多看${what.join('、')}。`);
-    const row = { topic: id, label, cls, direction, badge: direction ? `${CLASS_LABEL[cls]}・${direction === 'good' ? '順' : '要小心'}` : CLASS_LABEL[cls], views, env, able: able.map((s) => s.id), hints };
+    const lead = cls === 'agree' || cls === 'differ' ? leadOf(dirs, able) : null;
+    const row = { topic: id, label, cls, direction, lead, badge: direction ? `${CLASS_LABEL[cls]}・${direction === 'good' ? '順' : '要小心'}` : CLASS_LABEL[cls], views, env, able: able.map((s) => s.id), hints };
     return { ...row, ...rowText(row, label, dirs, able, hints, W) };
   });
 }
 
 /**
- * 這段期間要注意的主題（預警的 8 個主題＋整體）：有個人化系統說要小心的列出來，多系統一致的排前面。
- * 只是把分類結果換個角度列，不另外加總。
+ * 這段期間要注意的主題（預警的 8 個主題＋整體）：有個人化系統說要小心的列出來。主要看的系統提醒的排前面，同樣是主要的，多系統一致的先；
+ * 只有參考的系統在提醒的放後面（以前排在八字一家的提醒前面，先看到的反而是份量輕的）。只是把分類結果換個角度列，不另外加總。
  */
 export function buildWarnings(rows, life = 'work') {
   const ORDER = { agree: 0, differ: 1, single: 2 };
+  const rank = (w) => (w.main ? 0 : 3) + ORDER[w.level];
   const W = crossWords(life);
   return rows.map((r) => {
     const bad = r.views.filter((v) => v.direction === 'bad' || v.direction === 'mixed');
     if (!bad.length) return null;
     const level = r.cls === 'agree' ? 'agree' : r.cls === 'differ' ? 'differ' : 'single';
-    return { topic: r.topic, label: r.label, level, cls: r.cls, systems: bad.map((v) => v.name), text: warningText(r, W) };
-  }).filter(Boolean).sort((a, b) => ORDER[a.level] - ORDER[b.level] || b.systems.length - a.systems.length);
+    return { topic: r.topic, label: r.label, level, cls: r.cls, main: bad.some((v) => v.role === 'main'), systems: bad.map((v) => v.name), text: warningText(r, W) };
+  }).filter(Boolean).sort((a, b) => rank(a) - rank(b) || b.systems.length - a.systems.length);
 }
 
 /**
@@ -496,6 +522,7 @@ function warningText(r, W) {
     good.length && `${names(good)}說${W.goodSay[id]}`,
   ].filter(Boolean);
   if (r.cls === 'insufficient') return `${parts.join('；')}；能判斷${r.label}好壞的系統不到兩個，參考就好。`;
+  if (r.lead) return `${parts.join('；')}。${r.lead.note}`;
   // 觀點不同卻只有一段：只有一個系統有看法、而且它自己好壞都有
   return r.cls === 'differ' && parts.length === 1 ? `${parts[0]}，其他系統沒有特別的訊號。` : `${parts.join('；')}。`;
 }
@@ -577,7 +604,10 @@ export function analyzePeriod(I) {
     mayaSystem({ type, date, birth: I.birth, mayaCount }),
     skySystem({ type, date, tz: I.tz, life }),
     ...(type === 'day' ? [almanacSystem({ date, life })] : []),
-  ];
+  ].map((s) => {
+    const role = systemRole(type, s.name);
+    return { ...s, role, views: s.views.map((v) => ({ ...v, role })) };
+  });
   const rows = compareSystems(systems, life);
   const label = `${ymd(date)} ${{ day: '這一天', month: '所在的一個月', year: '所在的一年' }[type]}`;
   return { type, date, label, life, systems, rows, warnings: buildWarnings(rows, life), env: rows.flatMap((r) => r.env) };

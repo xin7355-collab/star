@@ -21,6 +21,7 @@ import { RIASEC, RIASEC_ORDER } from './quiz.js';
 import { yearAge, spanAge, lifeAt } from './age.js';
 import { pickTop } from './master-pick.js';
 import { natalSpan, decadeSpan, yearSpan, calendarYear, YEAR_RULE } from './span.js';
+import { systemRole, backedByMain } from './system-roles.js';
 import { TRAIT_TEXT, TENSIONS, RIASEC_TAG, YEAR_VERDICT, THEME_FIX, THEME_USE, YOUNG_SYN, OLD_SYN } from './synthesis-texts.js';
 
 const TAG_ORDER = Object.keys(TAGS);
@@ -125,9 +126,6 @@ const GUARD = {
 const GUARD_YOUNG = { ...GUARD, ...YOUNG_SYN.guard };
 const GUARD_OLD = { ...GUARD, ...OLD_SYN.guard };
 
-/** 看今年以八字流年為主（紫微流年點出是哪件事），占星、生命靈數、瑪雅當參考 */
-const YEAR_MAIN = '八字';
-
 /**
  * 今年怎麼看（V2 第 6 輪 X1）：和交叉分析同一個分法（cross-analysis.js 的 compareSystems），不計票、不挑多數那一邊。
  * 以前說好一票、好壞參半半票，多一票就寫「整體偏順」：288 位虛構人物有 66 位其實有系統說相反，畫面上一個字都沒提；
@@ -140,7 +138,8 @@ const YEAR_MAIN = '八字';
  */
 export function yearView(signals) {
   const dirs = signals.filter((s) => s.tone !== 'neutral');
-  const main = dirs.find((s) => s.system === YEAR_MAIN);
+  // 主要看八字和紫微（system-roles.js）；紫微流年只點出是哪件事、不判斷整體好壞，所以這裡實際上照八字
+  const main = dirs.find((s) => systemRole('year', s.system) === 'main');
   const tones = [...new Set([main && main.tone, 'good', 'bad', 'mixed'].filter(Boolean))];
   const sides = tones.map((tone) => ({ tone, by: dirs.filter((s) => s.tone === tone) })).filter((x) => x.by.length);
   const says = sides.map((x) => `${x.by.map((s) => s.system).join('、')}看${TONE_WORD[x.tone]}`).join('，');
@@ -193,7 +192,8 @@ export function synthClosing({ overall, against = false, hotBad = [], nextYun = 
 }
 
 /**
- * 個性的共同點：兩家以上同斷（血型算半家）、測驗不反對的特質，照強弱排（測驗也說中的多算一分）。
+ * 個性的共同點：兩家以上同斷（血型算半家）、測驗不反對的特質。主要看的系統（八字、紫微、占星）有說的排前面，
+ * 再照強弱排（測驗也說中的多算一分）：以前只照強弱，288 位虛構人物有 17 位「最明顯的特質」只有生命靈數和瑪雅這樣說。
  * 綜合解讀和每個人的卡片（people-need.js 的 strengthsOf）共用：以前卡片的優點只看八字一家，
  * 和規格「兩家以上一致的長處」不合，也可能和同一個人的綜合解讀講得不一樣。
  * 方向相反的兩個特質（求穩／求變…）都過門檻時：有測驗就留測驗分數高的那一邊；沒有測驗兩邊都留，放在 tensions 交給呼叫的人照實講。
@@ -207,8 +207,8 @@ export function traitConsensus(said, quiz = null, life = 'work') {
   const traits = tally(said, life).map((e) => ({ ...e, check: quiz ? verdictOf(e.tag, quiz) : null }));
   const consensus = traits.filter((e) => e.weight >= 2);
   const contested = consensus.filter((e) => e.check && e.check.verdict === 'miss');
-  let accepted = consensus.filter((e) => !contested.includes(e))
-    .sort(byStrength((e) => e.weight + (e.check && e.check.verdict === 'hit' ? 1 : 0)));
+  const strength = byStrength((e) => e.weight + (e.check && e.check.verdict === 'hit' ? 1 : 0));
+  let accepted = consensus.filter((e) => !contested.includes(e)).sort((a, b) => backedByMain('natal', b.systems) - backedByMain('natal', a.systems) || strength(a, b));
   const tensions = [];
   for (const t of TENSIONS) {
     const a = accepted.find((e) => e.tag === t.a);

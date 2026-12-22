@@ -250,7 +250,8 @@ test('優點（規格：「兩家以上一致的長處」）：八字、占星�
   // 主星座取水瓶（和今日、時運同一個取法）；10:57 以前是摩羯座，優點會多一項 → 註明
   const cusp = strengthsOf({ gan: '己', natal: buildNatal(day(1985, 1, 20)), date: { y: 1985, m: 1, d: 20 } });
   assert.deepEqual(cusp.lines, ['「有主見、能帶頭」：能拍板、敢扛責任，事情亂的時候大家會看他（生命靈數、瑪雅兩家同斷）。']);
-  assert.equal(cusp.cusp, '換星座那天出生：10:57 以前出生的話是摩羯座，優點換成「有主見、能帶頭」「穩重踏實」：問到出生時間再查一次。');
+  // 穩重踏實是占星也有說的（主要看的），排在只有生命靈數、瑪雅說的前面（V2 6G）
+  assert.equal(cusp.cusp, '換星座那天出生：10:57 以前出生的話是摩羯座，優點換成「穩重踏實」「有主見、能帶頭」：問到出生時間再查一次。');
   // 換座時間在下午：當天大半天是前一座，以後出生的才換；優點換不換照實算，不換就不註明
   const after = (options, switchLocal) => ({ sun: { sign: options[0], certain: false, options, switchLocal } });
   assert.equal(strengthsOf({ ...aj, natal: after([11, 0], '15:00') }).cusp, '換星座那天出生：15:00 以後出生的話是牡羊座，優點換成「細膩敏感、直覺強」「愛冒險、求變化」：問到出生時間再查一次。');

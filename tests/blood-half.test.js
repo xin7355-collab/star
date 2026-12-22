@@ -124,7 +124,7 @@ test('隨機 60 位虛構的人（長輩、大人、孩子，血型隨機）：�
       const [m, d, h, gender, bt] = [1 + Math.floor(rnd() * 12), 1 + Math.floor(rnd() * 28), Math.floor(rnd() * 24), rnd() < 0.5 ? '男' : '女', ['A', 'B', 'O', 'AB'][Math.floor(rnd() * 4)]];
       const p = person(mk(y, m, d, h), gender, bt);
       const who = `${g} ${y}/${m}/${d} ${h}時 ${bt}`;
-      // 個性：系統數不算血型、血型另記、照 weight 排
+      // 個性：系統數不算血型、血型另記；主要看的系統有說的排前面（V2 6G），再照 weight 排
       const R = p.reading.ranked;
       for (const t of R) {
         const said = p.reading.said.filter((x) => x.tags.includes(t.tag));
@@ -134,7 +134,11 @@ test('隨機 60 位虛構的人（長輩、大人、孩子，血型隨機）：�
         assert.equal(t.weight, t.count + (t.blood ? 0.5 : 0), `${who} ${t.label}`);
         if (t.blood && t.count === 1) boosted++;
       }
-      for (let k = 1; k < R.length; k++) assert.ok(R[k - 1].weight >= R[k].weight, `${who}：排序`);
+      const main = (t) => t.systems.some((s) => ['八字', '紫微', '占星'].includes(s));
+      for (let k = 1; k < R.length; k++) {
+        const [a1, b1] = [R[k - 1], R[k]];
+        assert.ok(main(a1) === main(b1) ? a1.weight >= b1.weight : main(a1), `${who}：排序 ${a1.label}、${b1.label}`);
+      }
       const summary = pers(p);
       if (summary.startsWith('好幾個系統都說你')) {
         for (const [, label] of summary.matchAll(/「([^」]+)」/g)) {

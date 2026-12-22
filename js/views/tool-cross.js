@@ -10,11 +10,14 @@ import { DEFAULT_TZ } from '../core/tz.js';
 import { addDays, isoDate, daysInMonth, MAX_YEAR } from '../core/date.js';
 import { DIR_WORD, DATA_NOTE, LEVEL_LABEL, STEP_LABEL, LIMITS, TOPIC_GROUPS, groupTitles } from '../core/cross-texts.js';
 import { SCHOOLS, citeText } from '../core/sources.js';
+import { rolesLine } from '../core/system-roles.js';
 import { loadProfile, ziweiOpts } from './profile.js';
 
 const TONE = { good: 'tone-good', bad: 'tone-bad', mixed: 'tone-info', info: 'tone-info' };
 const LV = { good: 'lv-high', bad: 'lv-poor', mixed: 'lv-mid', info: 'lv-flat' };
 const LEVEL_BADGE = { agree: 'danger', differ: 'alt', single: '' };
+// 這段期間沒有看法的系統（一個月的生命靈數、瑪雅曆）不在表裡，不標
+const ROLE_LABEL = { main: '主要', aid: '參考' };
 // 分類的顏色：一致說順＝綠、一致說要小心＝紅、部分一致和觀點不同＝中性底色，資料不足和沒有訊號＝灰
 const badgeClass = (row) => (row.cls === 'agree' ? (row.direction === 'good' ? 'good' : 'danger') : row.cls === 'partial' || row.cls === 'differ' ? 'alt' : '');
 const LAST = { y: MAX_YEAR - 1, m: 12, d: 31 };
@@ -110,7 +113,8 @@ export async function drawCross(p, input, opts, { ctx }) {
 
   // 不能算的原因本身就有冒號（「沒有出生時間：紫微要知道…」），「不能算」改用標籤，不再串一個冒號
   const sysLine = (s) => h('li', { class: s.available ? '' : 'off' },
-    h('b', { text: s.name }), s.personal ? null : h('span', { class: 'badge', text: '大環境' }),
+    h('b', { text: s.name }),
+    s.personal && !s.role ? null : h('span', { class: `badge${s.role === 'main' ? ' alt' : ''}`, text: s.personal ? ROLE_LABEL[s.role] : '大環境' }),
     s.available ? null : h('span', { class: 'badge', text: '不能算' }),
     h('span', { class: s.available ? 'small' : 'note', text: s.available ? s.period.label : s.reason }));
 
@@ -162,7 +166,7 @@ export async function drawCross(p, input, opts, { ctx }) {
     prevBtn.disabled = isoDate(date) <= isoDate(birth);
     nextBtn.disabled = isoDate(date) >= isoDate(LAST);
     todayBtn.hidden = isoDate(date) === isoDate(clamp(today, birth));
-    note.textContent = X.PERIOD_NOTE[type];
+    note.textContent = `${rolesLine(type)}${X.PERIOD_NOTE[type]}`;
     let r;
     try {
       r = compute();
@@ -204,7 +208,7 @@ export async function drawCross(p, input, opts, { ctx }) {
     prof.edgeNote ? h('p', { class: 'warn', text: prof.edgeNote }) : null,
     h('details', { class: 'more', id: 'cross-periods' }, h('summary', { text: '各系統看的期間（起訖不一樣）' }), periods));
   const warnCard = h('section', { class: 'card', id: 'cross-warn' },
-    cardHead(h, 'bell', '要注意的主題', '有系統說要小心的，多系統一致的排前面'), warnBody);
+    cardHead(h, 'bell', '要注意的主題', '有系統說要小心的，主要看的系統提醒的排前面'), warnBody);
   paint();
   // 三張包在一個 #cross-topics 裡：「跳到」會把裡面的三張各列一顆。
   // 外面留期間選擇和「要注意的主題」（結論）；各主題逐系統的對照是推算過程，收進命盤頁的摺疊

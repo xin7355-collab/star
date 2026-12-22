@@ -43,12 +43,12 @@ const sys = (r, id) => r.systems.find((s) => s.id === id);
 
 // ── 分類規則（假資料，不碰天文和曆法） ────────────────────────────────────────
 
-const NAMES = { a: '八字', b: '紫微', c: '占星', d: '生命靈數', e: '天象' };
-/** views：[[主題, 方向]] */
-function fake(id, { views = [], covers = ['overall'], personal = true, available = true, gaps = [] } = {}) {
+const NAMES = { a: '八字', b: '紫微', c: '占星', d: '生命靈數', e: '天象', f: '瑪雅曆' };
+/** views：[[主題, 方向]]；role：主要看的還是參考（system-roles.js），沒給就是還沒分 */
+function fake(id, { views = [], covers = ['overall'], personal = true, available = true, gaps = [], role } = {}) {
   return {
-    id, name: NAMES[id], personal, available, covers: available ? covers : [], gaps,
-    views: views.map(([topic, direction]) => ({ system: id, name: NAMES[id], personal, topic, direction, finding: `${NAMES[id]}的看法。`, advice: [], evidence: [] })),
+    id, name: NAMES[id], personal, role, available, covers: available ? covers : [], gaps,
+    views: views.map(([topic, direction]) => ({ system: id, name: NAMES[id], personal, role, topic, direction, finding: `${NAMES[id]}的看法。`, advice: [], evidence: [] })),
   };
 }
 const overall = (systems) => compareSystems(systems).find((x) => x.topic === 'overall');
@@ -110,6 +110,58 @@ test('compareSystems：看法相反時兩邊都列、不合成一個結論；一
   const many = overall([fake('a', { views: [['overall', 'good']] }), fake('b', { views: [['overall', 'good']] }), fake('c', { views: [['overall', 'good']] }), fake('d', { views: [['overall', 'bad']] })]);
   assert.equal(many.cls, 'differ');
   assert.match(many.conclusion, /生命靈數提醒/);
+});
+
+test('6G：看法不同時先照主要看的——主要看的說法一致才有得照；它們自己就不同不挑邊；都沒有訊號就寫參考就好；分類一律不變', () => {
+  const M = (id, d) => fake(id, { views: [['overall', d]], role: 'main' });
+  const A = (id, d) => fake(id, { views: [['overall', d]], role: 'aid' });
+  const tail = '兩邊的依據都列在下面，不合成一個結論。';
+  const [good, bad] = [GOOD_SAY.overall, BAD_SAY.overall];
+  // 八字要小心、紫微沒意見，占星說順：先照八字，要小心的做法排前面
+  const guard = overall([M('a', 'bad'), M('b', 'info'), A('c', 'good')]);
+  assert.equal(guard.cls, 'differ');
+  assert.equal(guard.conclusion, `看法不同：占星說${good}，八字提醒${bad}。主要看八字，占星當參考。${tail}`);
+  assert.deepEqual(guard.advice, [`要小心的那一邊（主要）：${BAD_DO.overall}`, `順的那一邊（參考）：${GOOD_DO.overall}`]);
+  // 兩家主要都說順，一家參考唱反調、一家參考好壞都有、一家參考同方向：同方向的不列進「當參考」
+  const go = overall([M('a', 'good'), M('b', 'good'), A('c', 'mixed'), A('d', 'bad'), fake('f', { views: [['overall', 'good']], role: 'aid' })]);
+  assert.equal(go.lead.note, '主要看八字、紫微，占星、生命靈數當參考。');
+  assert.deepEqual(go.advice, [`順的那一邊（主要）：${GOOD_DO.overall}`, `要小心的那一邊（參考）：${BAD_DO.overall}`]);
+  // 主要看的自己就不同、或好壞都有：不挑邊，照原本的寫法
+  for (const list of [[M('a', 'good'), M('b', 'bad')], [M('a', 'mixed'), A('c', 'good')], [M('a', 'good'), M('b', 'mixed'), A('c', 'bad')]]) {
+    const r = overall(list);
+    assert.equal(r.cls, 'differ');
+    assert.equal(r.lead, null);
+    assert.ok(r.conclusion.endsWith(`。${tail}`) && !/主要看|參考/.test(r.conclusion), r.conclusion);
+    assert.deepEqual(r.advice, [`順的那一邊：${GOOD_DO.overall}`, `要小心的那一邊：${BAD_DO.overall}`]);
+  }
+  // 主要看的看得了、但沒有訊號：剩下的都是參考
+  const quiet = '主要看的八字、紫微沒有特別的訊號，參考就好。';
+  assert.equal(overall([M('a', 'info'), M('b', 'info'), A('c', 'good'), A('d', 'bad')]).conclusion, `看法不同：占星說${good}，生命靈數提醒${bad}。${quiet}${tail}`);
+  assert.equal(overall([M('a', 'info'), M('b', 'info'), A('c', 'mixed')]).conclusion, `只有占星有明確的看法，而且好壞都有。${quiet}${tail}`);
+  const both = overall([M('a', 'info'), M('b', 'info'), A('c', 'bad'), A('d', 'bad')]);
+  assert.deepEqual([both.cls, both.conclusion], ['agree', `占星、生命靈數都提醒${bad}。${quiet}`]);
+  // 主要看的本來就看不了這個主題（交通）：不寫「主要看的沒有訊號」，那會像它們看過了
+  const cant = overall([fake('a', { covers: ['career'], role: 'main' }), A('c', 'mixed'), A('d', 'info')]);
+  assert.equal(cant.conclusion, `只有占星有明確的看法，而且好壞都有，其他系統沒有特別的訊號。${tail}`);
+  // 主要看的都同方向、沒有人唱反調：照舊「都說」，不多一句
+  assert.equal(overall([M('a', 'good'), A('c', 'good')]).conclusion, `八字、占星都說${good}。`);
+});
+
+test('6G：「要注意的主題」把主要看的系統提醒的排前面，只有參考的系統在提醒的放後面，並寫清楚先照誰', () => {
+  const covers = ['overall', 'career', 'money', 'love', 'health'];
+  const w = buildWarnings(compareSystems([
+    fake('a', { covers, role: 'main', views: [['money', 'bad'], ['love', 'bad']] }),
+    fake('b', { covers, role: 'main', views: [['love', 'bad']] }),
+    fake('c', { covers, role: 'aid', views: [['overall', 'bad'], ['career', 'mixed'], ['money', 'good'], ['health', 'bad']] }),
+    fake('d', { covers, role: 'aid', views: [['overall', 'bad']] }),
+  ]));
+  assert.deepEqual(w.map((x) => [x.topic, x.level, x.main]), [
+    ['love', 'agree', true], ['money', 'differ', true],
+    ['overall', 'agree', false], ['career', 'differ', false], ['health', 'single', false],
+  ], '八字一家的提醒排在兩家參考的「多系統一致」前面');
+  assert.equal(w[1].text, `八字提醒${BAD_SAY.money}；占星說${GOOD_SAY.money}。主要看八字，占星當參考。`);
+  assert.equal(w[3].text, '占星好壞都有。主要看的八字、紫微沒有特別的訊號，參考就好。');
+  for (const x of w) assert.doesNotMatch(x.text, /下面/, x.text);
 });
 
 test('compareSystems：大環境（水星逆行、農民曆這類大家都一樣的）不算票，只放在 env', () => {
@@ -279,7 +331,10 @@ test('真實的盤：看法相反的主題一定是觀點不同，不會被合�
         assert.equal(x.cls, 'differ', `${type} ${isoDate(date)} ${x.label}`);
         assert.equal(x.direction, null);
         assert.doesNotMatch(x.conclusion, /都說|都提醒/);
-        assert.deepEqual(x.advice.map((a) => a.slice(0, 5)), ['順的那一邊', '要小心的那']);
+        // 兩邊的做法都給；主要看的說法一致時，那一邊排前面、標明主要
+        const [first, second] = !x.lead || !x.lead.dir ? ['順的那一邊：', '要小心的那一邊：']
+          : x.lead.dir === 'good' ? ['順的那一邊（主要）：', '要小心的那一邊（參考）：'] : ['要小心的那一邊（主要）：', '順的那一邊（參考）：'];
+        assert.ok(x.advice.length === 2 && x.advice[0].startsWith(first) && x.advice[1].startsWith(second), x.advice.join('／'));
       }
       // 好壞都有的觀點，摘要兩面都要寫到（不能只寫第一條）
       for (const v of x.views.filter((y) => y.direction === 'mixed' && !y.evidence.some((e) => e.dir === 'mixed'))) {

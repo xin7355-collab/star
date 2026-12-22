@@ -651,7 +651,7 @@ test('時運：今年加太陽回歸盤（回歸時刻、這一年的起訖、�
   await dv.locator('#cross-intro').getByRole('radiogroup', { name: '看多長的一段' }).locator('label', { hasText: '一年' }).click();
   const periods = dv.locator('#cross-periods');
   await periods.locator('summary').click();
-  await expect(periods.locator('.cross-systems li', { hasText: '占星' })).toHaveText('占星太陽回歸年（2026/8/14～2027/8/13，生日前後換年）');
+  await expect(periods.locator('.cross-systems li', { hasText: '占星' })).toHaveText('占星參考太陽回歸年（2026/8/14～2027/8/13，生日前後換年）');
   // 重開還記得紐約；改回出生地就從手機拿掉
   await page.reload();
   await tab(page, 'fortune');
@@ -741,7 +741,7 @@ test('交叉分析：同一段時間各系統並列（一天、一個月、一�
   const periods = intro.locator('#cross-periods');
   await periods.locator('summary').click();
   await expect(periods.locator('h3')).toHaveText('2026/12/6 這一天');
-  await expect(periods.locator('.cross-systems li')).toHaveText(['八字甲寅日', '紫微農曆十月廿八・甲寅日', '占星2026/12/6', '生命靈數流日數 6', '瑪雅曆KIN 102', '天象大環境2026/12/6', '農民曆大環境農曆十月廿八']);
+  await expect(periods.locator('.cross-systems li')).toHaveText(['八字主要甲寅日', '紫微參考農曆十月廿八・甲寅日', '占星主要2026/12/6', '生命靈數參考流日數 6', '瑪雅曆參考KIN 102', '天象大環境2026/12/6', '農民曆大環境農曆十月廿八']);
 
   // 要注意的主題：有人說要小心才列；看法不同時說順的一邊也講，不寫「列在下面」
   const warn = dv.locator('#cross-warn li');
@@ -794,10 +794,11 @@ test('交叉分析：同一段時間各系統並列（一天、一個月、一�
   // 一個月：八字看節氣月、紫微看農曆月、占星看國曆月；生命靈數、瑪雅曆沒有逐月的看法
   await seg.locator('label', { hasText: '一個月' }).click();
   await expect(periods.locator('h3')).toHaveText('2026/12/6 所在的一個月');
-  await expect(periods.locator('.cross-systems li').nth(0)).toHaveText('八字己亥月（11/7 立冬～12/6，大雪前）');
-  await expect(periods.locator('.cross-systems li').nth(1)).toHaveText('紫微農曆十月・己亥月（11/9～12/8）');
-  await expect(periods.locator('.cross-systems li').nth(2)).toHaveText('占星2026/12 整個月（國曆）');
-  await expect(periods.locator('.cross-systems li.off')).toHaveCount(2);
+  await expect(periods.locator('.cross-systems li').nth(0)).toHaveText('八字主要己亥月（11/7 立冬～12/6，大雪前）');
+  await expect(periods.locator('.cross-systems li').nth(1)).toHaveText('紫微主要農曆十月・己亥月（11/9～12/8）');
+  await expect(periods.locator('.cross-systems li').nth(2)).toHaveText('占星參考2026/12 整個月（國曆）');
+  // 沒有逐月看法的兩家不標主要或參考，只標不能算
+  await expect(periods.locator('.cross-systems li.off .badge')).toHaveText(['不能算', '不能算']);
   await expect(dv.locator('#cross-row-money .badge')).toHaveText('部分一致・順');
   await expect(dv.locator('#cross-row-money .cross-conclusion')).toHaveText('只有占星說財運比較好，八字、紫微沒有特別的訊號：參考就好。');
   await intro.getByRole('button', { name: '下個月 ›' }).click();
@@ -808,11 +809,22 @@ test('交叉分析：同一段時間各系統並列（一天、一個月、一�
   await seg.locator('label', { hasText: '一年' }).click();
   await intro.getByRole('button', { name: '回到今天' }).click();
   await expect(periods.locator('h3')).toHaveText('2026/12/6 所在的一年');
-  await expect(periods.locator('.cross-systems li').nth(0)).toHaveText('八字丙午年（2026/2/4～2027/2/3，立春換年）');
-  await expect(periods.locator('.cross-systems li', { hasText: '瑪雅曆' })).toHaveText('瑪雅曆流年印記 KIN 249（2026/8/15～2027/8/14，生日換年）');
+  await expect(periods.locator('.cross-systems li').nth(0)).toHaveText('八字主要丙午年（2026/2/4～2027/2/3，立春換年）');
+  await expect(periods.locator('.cross-systems li', { hasText: '瑪雅曆' })).toHaveText('瑪雅曆參考流年印記 KIN 249（2026/8/15～2027/8/14，生日換年）');
   // 占星的一年是太陽回歸年：太陽在台北時間 8/14 晚上回到出生的度數，比生日早一天換年
-  await expect(periods.locator('.cross-systems li', { hasText: '占星' })).toHaveText('占星太陽回歸年（2026/8/14～2027/8/14，生日前後換年）');
-  await expect(intro.locator('#cross-period-note')).toContainText('一整年比較長');
+  await expect(periods.locator('.cross-systems li', { hasText: '占星' })).toHaveText('占星參考太陽回歸年（2026/8/14～2027/8/14，生日前後換年）');
+  await expect(intro.locator('#cross-period-note')).toHaveText(/^主要看八字、紫微，其他系統當參考。一整年比較長/);
+  // 看法不同時寫得出先照誰（V2 第 6 輪 6G）：主要看的八字在提醒的排前面，只有占星在提醒的放後面；以前「事業」排在「健康」前面
+  await expect(warn.locator('.hour-head b')).toHaveText(['整體狀態', '感情', '人生變動', '健康', '事業', '財運', '家庭']);
+  await expect(warn.filter({ hasText: '人生變動' })).toContainText('八字提醒變動比較多，要預留彈性；占星好壞都有。主要看八字，占星當參考。');
+  await expect(warn.filter({ hasText: '財運' })).toContainText('占星好壞都有；八字、紫微說財運比較好。主要看八字、紫微，占星當參考。');
+  await expect(warn.filter({ hasText: '事業' })).toContainText('占星好壞都有。主要看的八字、紫微沒有特別的訊號，參考就好。');
+  // 八字、占星都是好壞都有：主要看的自己就拿不定，不挑邊
+  await expect(warn.first()).toContainText('八字、占星好壞都有，其他系統沒有特別的訊號。');
+  await expect(warn.first()).not.toContainText(/主要看|參考/);
+  const change = dv.locator('#cross-row-change');
+  await expect(change.locator('.cross-conclusion')).toHaveText('看法不同：八字提醒變動比較多，要預留彈性，占星好壞都有。主要看八字，占星當參考。兩邊的依據都列在下面，不合成一個結論。');
+  await expect(change.locator('.cross-advice li')).toHaveText([/^要小心的那一邊（主要）：/, /^順的那一邊（參考）：/]);
   expect(await page.evaluate(() => localStorage.getItem('star.v1.crossPeriod'))).toBe('"year"');
   await page.reload();
   await tab(page, 'destiny');
@@ -4924,9 +4936,9 @@ test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒�
   await expect(out).toContainText('優點「愛思考、會分析」：看得透、會抓重點，適合解決複雜的問題（占星、生命靈數兩家同斷）。');
   // 晚上 11 點換成隔天辛金：還是同一類，但說話方式換一型，照樣註明（優點沒換，不提）
   await expect(out.locator('.hint')).toHaveText('晚上 11 點以後出生的話，說話方式換成像珠寶的那一型：問到出生時間再查一次。');
-  // 換星座那天出生（虛構的民國 74 年 1 月 20 日，太陽 10:57 進水瓶座）：沒填時間就註明另一個星座的優點
+  // 換星座那天出生（虛構的民國 74 年 1 月 20 日，太陽 10:57 進水瓶座）：沒填時間就註明另一個星座的優點；占星有說的排前面
   await ask('74', '1', '20');
-  await expect(out.locator('.hint', { hasText: '換星座那天' })).toHaveText('換星座那天出生：10:57 以前出生的話是摩羯座，優點換成「有主見、能帶頭」「穩重踏實」：問到出生時間再查一次。');
+  await expect(out.locator('.hint', { hasText: '換星座那天' })).toHaveText('換星座那天出生：10:57 以前出生的話是摩羯座，優點換成「穩重踏實」「有主見、能帶頭」：問到出生時間再查一次。');
   // 年份沒填：說要補什麼
   await card.locator('input[inputmode="numeric"]').fill('');
   await card.getByRole('button', { name: '看是哪一種人' }).click();
