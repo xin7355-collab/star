@@ -60,7 +60,8 @@ async function openFold(page, key) {
   return fold;
 }
 /**
- * 等分頁畫完：看得到的地方沒有載入圈、骨架、「載入中／排盤中／起卦中…」這類進行中的字，至少有一張卡，畫面連續 300ms 沒有變動。
+ * 等分頁畫完：看得到的地方沒有載入圈、骨架、「載入中／排盤中／起卦中…」這類進行中的字，至少有一張卡，畫面連續 300ms 沒有變動、
+ * 進場動畫播完。
  * 只看看得到的：折起來的「加到行事曆」裡本來就放著「計算中…」，打開才算，不是還在載入。
  * 取代固定等待：機器慢（CI、WebKit）就多等、快的不白等。以前固定等 0.3 秒，分頁還沒載完就往下測，
  * 隱私測試會漏看那個分頁發出的請求（誤判通過）。
@@ -81,6 +82,9 @@ async function settled(page, view) {
     cap = setTimeout(() => { mo.disconnect(); reject(new Error(`${sel} 10 秒內一直在變動，畫不完`)); }, 10000);
     mo.observe(el, { subtree: true, childList: true, characterData: true, attributes: true });
   }), `#view-${view}`);
+  // 進場動畫也要播完：減少動態時雖然只有 0.01ms，機器忙的時候 WebKit 超過 300ms 一格都沒畫，卡片還停在起點（往下 20px、透明），
+  // 量位置就差 20px（「第一次進命盤」量到 610，停下來是 589）
+  await animationsDone(page);
 }
 /**
  * 等瀏覽器畫三個畫面：捲動事件和 requestAnimationFrame 裡的處理都跑完了（驗「沒出現」之前要先確定處理過，不然一定會過）。
@@ -9603,7 +9607,6 @@ test('今日第一屏：一句結論和第一段重點不用捲就看得到、�
     await page.clock.setFixedTime(new Date(`${day}T10:00:00+08:00`));
     await page.goto('/');
     await settled(page, 'today');
-    await animationsDone(page);
   };
   await open('2026-12-18');
   await expect(hero.locator('.score-ring')).toHaveAttribute('aria-label', '今日指數 95 分，大吉');
@@ -11060,7 +11063,6 @@ test('五個工具先講答案（V2 第 5 輪 5C）：稱骨、血型、家人�
         const master = dv.locator(`#${id}-master`);
         await expect(master.locator('.master-verdict')).toBeVisible();
         await settled(page, 'destiny');
-        await animationsDone(page);
         const at = `${width} 寬 ${p.name} ${id}`;
         const { top, bottom, bar } = await onScreen(master.locator('.master-verdict'));
         // 整段要在第一屏。最小的 320×568 上，多了「跳到」那一排的頁面（姓名、沒填時間的時辰）放不下三行，第一行要完整露出來
@@ -12051,7 +12053,6 @@ test('觸控 ≥44px（V2 U2）：390 寬 16 個畫面裡看得到的可點元�
   for (const stop of UI_STOPS) {
     await stop.go(page);
     await settled(page, stop.view);
-    await animationsDone(page);
     small.push(...(await page.evaluate(smallTargets)).map((x) => `${stop.name}：${x}`));
     bar = Math.max(bar, await page.locator('.topbar').evaluate((el) => el.getBoundingClientRect().height));
   }
@@ -12352,7 +12353,6 @@ test('吉時格（V2 U4）：320 寬改成一排 5 格、每格至少 44 寬，3
     await tab(page, 'destiny');
     await page.getByRole('combobox', { name: '選擇命理工具' }).selectOption('qimen');
     await settled(page, 'destiny');
-    await animationsDone(page);
     // 奇門的「這一天 13 個時辰」預設就看得到
     const cells = await page.locator('#view-destiny .hours .hour').evaluateAll((els) => els.filter((el) => el.getClientRects().length).map((el) => {
       const r = el.getBoundingClientRect();
@@ -12795,7 +12795,6 @@ test('塔羅抽完先講答案（V2 第 5 輪 5B）：七種牌陣的老師結�
       await tv.getByRole('button', { name: '洗牌並抽牌' }).click();
       await expect(result.locator('.master-verdict')).toBeVisible();
       await settled(page, 'oracle');
-      await animationsDone(page);
       const { top, bottom, bar } = await onScreen(result.locator('.master-verdict'));
       expect(top, `${width} 寬 ${id}：結論不能躲在頁首後面`).toBeGreaterThan(60);
       expect(top, `${width} 寬 ${id}：結論在第一屏`).toBeLessThan(bar);
