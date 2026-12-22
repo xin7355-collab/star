@@ -82,6 +82,10 @@ test('樂透老師卡：不寫成挑日子買彩券——看得到的字沒有�
   const b = basisText(card(build(PEOPLE[0]), START).m.basis);
   assert.match(b.limits[0], /哪一天買、選哪一組號碼，中獎機率都一樣/);
   assert.match(b.cites[0], /沒有古籍出處/);
+  // 每天的錢運從半夜 0 點換；23 點後出生算哪一天，沒有出生時間的人不講（V2 X6）
+  assert.deepEqual(b.dates, ['每天・每一家都從半夜 0 點換日', '八字・23 點後出生算隔天（排盤設定可改）']);
+  const p = build(PEOPLE[0]);
+  assert.deepEqual(lottoMaster({ list: card(p, START).list, natal: p.natal, noHour: true }).basis.dates, ['daily.day']);
 });
 
 test('樂透老師卡：原因挑那天影響最大的一項；身弱的人遇到偏財日是「接不住」，不寫成好事', () => {

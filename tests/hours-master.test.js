@@ -122,4 +122,6 @@ test('時辰老師卡：流派、出處查得到；限制寫明沒有替你猜�
   for (const k of basis.schools) assert.ok(Object.hasOwn(SCHOOLS, k), k);
   for (const k of basis.cites) assert.ok(Object.hasOwn(CITES, k), k);
   assert.match(basisText(basis).limits[0], /沒有替你猜是幾點生的/);
+  // 晚上十一點以後那一格，八字照設定、稱骨固定算當天，兩邊不同要講清楚（V2 X6）
+  assert.deepEqual(basisText(basis).dates, ['八字・立春換年、23 點後出生算隔天（排盤設定可改）', '稱骨・立春換年、23 點後出生算當天']);
 });

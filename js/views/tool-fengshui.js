@@ -290,7 +290,7 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
       // 怎麼算出「對你有幫助的五行」是推算過程（日主強弱、扶抑、調候），收在小摺疊裡；結論的擺設照樣攤開
       ys ? h('details', { class: 'more' }, h('summary', { text: `「${ys.primary}」怎麼算出來的` }), h('p', { class: 'small', text: `${ys.reasons.join('')}${th ? ` ${th.brief}` : ''}` })) : h('p', { class: 'warn', text: '生日資料不完整，擺設建議只能給一般原則。' }),
       // 這一頁沒有老師卡，第一張就是結論：依據跟在它後面
-      basisDetails(basisText(fengshuiBasis({ kua: !!r.personal, ys: !!ys }))),
+      basisDetails(basisText(fengshuiBasis({ kua: !!r.personal, ys: !!ys }), opts)),
     ),
     h(
       'section',

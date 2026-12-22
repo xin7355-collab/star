@@ -211,10 +211,11 @@ export function chengguMaster({ total, weight, poem, birthYear = null, year }) {
     basis: {
       schools: ['chenggu'],
       cites: ['chenggu:歌訣'],
+      dates: ['chenggu.year', 'chenggu.birth'],
       limits: [
         '稱骨是民俗：只看出生的年、月、日、時，同一個時辰出生的人都一樣。',
         '歌訣沒有寫幾歲算中年，這裡用三十歲、五十歲分。',
-        '年份以立春為界、閏月當本月、晚上十一點以後的日期照當天；各家規則不同，和別的網站會有出入。',
+        '閏月當本月算。換年、換日、閏月怎麼算，各家規則不同，和別的網站會有出入。',
       ],
     },
   };

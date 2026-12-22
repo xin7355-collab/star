@@ -54,7 +54,7 @@ export async function drawName(p, input, opts, { ctx, actions, warnCard }) {
       verdict: m.verdict,
       points: m.points,
       closing: m.closing,
-      basis: basisText(m.basis),
+      basis: basisText(m.basis, opts),
       notice: r.manual.length ? h('p', { class: 'muted small', text: `「${r.manual.join('、')}」是手動填的筆畫（手動筆畫），分數照填的筆畫算，沒有和康熙筆畫資料核對。` }) : null,
       tail: actions(p, 'name', `姓名分析（${r.fullName}）`, `${r.score} 分：${m.verdict}`, { title: `${r.fullName}・姓名分析`, big: String(r.score), bigScore: r.score, bigLabel: '綜合分', lines: [m.verdict, ...pickTop(m.points).map((x) => x.claim)] }),
     });

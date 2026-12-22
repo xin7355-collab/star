@@ -346,7 +346,7 @@ export function mountMatch(root, ctx) {
         boosts: m.boosts,
         lead: baziNote ? [h('p', { class: 'muted small', text: baziNote })] : [],
         extra,
-        basis: basisText(matchBasis({ full: people.every((p) => p.input), bazi: !!bazi, noHour: people.some((p) => p.input && !p.input.time) })),
+        basis: basisText(matchBasis({ full: people.every((p) => p.input), bazi: !!bazi, noHour: people.some((p) => p.input && !p.input.time) }), ctx.getSettings()),
         combos: m.combos,
         tail: share(),
         onGo: (view, opts) => ctx.go(view, opts),

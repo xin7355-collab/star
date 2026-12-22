@@ -198,4 +198,5 @@ test('姓名老師卡：81 個數各有一句，不重複；三十六歲前看�
   for (const k of basis.schools) assert.ok(Object.hasOwn(SCHOOLS, k), k);
   for (const k of basis.cites) assert.ok(Object.hasOwn(CITES, k), k);
   assert.match(basisText(basis).limits[0], /同名同姓的人結果都一樣/);
+  assert.deepEqual(basisText(basis).dates, []);
 });

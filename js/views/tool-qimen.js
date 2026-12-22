@@ -224,7 +224,7 @@ export async function drawQimen(p, input, opts) {
       verdict: m.verdict,
       points: m.points,
       closing: m.closing,
-      basis: basisText(m.basis),
+      basis: basisText(m.basis, opts),
       notice: [
         edgeEl(c),
         yearGz ? null : h('p', { class: 'warn', text: `排不出${p.name}的出生年（${bz.error || '生日資料不完整'}），只能講方向：請到「我的」確認生日。` }),

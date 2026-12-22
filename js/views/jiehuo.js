@@ -664,7 +664,7 @@ export function mountJiehuo(root, ctx) {
   }
 
   /** 依據與限制：這個工具沒有老師卡，放在推算過程第一張的最後面（照哪一派起卦、斷吉凶，卦讀不到什麼） */
-  const basisBox = (coins, extra) => basisDetails(basisText(divineBasis({ coins, chart: !!extra })));
+  const basisBox = (coins, extra) => basisDetails(basisText(divineBasis({ coins, chart: !!extra, noHour: !!extra && !ctx.inputOf(extra.p).time }), ctx.getSettings()));
 
   /** 換個角度看：互卦、錯卦、綜卦。梅花的互卦遇乾坤改取變卦的互卦，和上面體用四階段用的是同一個 */
   function anglesBlock(cast, T) {

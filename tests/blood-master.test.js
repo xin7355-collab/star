@@ -36,4 +36,5 @@ test('血型老師卡：孩子不講工作賺錢，長輩不叫人去衝；沒�
   for (const k of basis.schools) assert.ok(Object.hasOwn(SCHOOLS, k), k);
   for (const k of basis.cites) assert.ok(Object.hasOwn(CITES, k), k);
   assert.match(basisText(basis).limits[0], /沒有找到血型和個性的關聯/);
+  assert.deepEqual(basisText(basis).dates, []);
 });

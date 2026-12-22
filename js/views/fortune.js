@@ -205,7 +205,7 @@ export function mountFortune(root, ctx) {
       why: pm.why,
       remedies: pm.remedies,
       boosts: pm.boosts,
-      basis: basisText(periodBasis(period)),
+      basis: basisText(periodBasis(period), ctx.getSettings()),
       combos: pm.combos,
       onGo: (view, opts) => ctx.go(view, opts),
     });

@@ -43,6 +43,7 @@ const ALL = [
   ['配對 精準', B.matchBasis({ full: true, bazi: true, noHour: true })],
   ...[true, false].map((kua) => [`開運佈置 命卦 ${kua}`, B.fengshuiBasis({ kua })]),
   ...[true, false].flatMap((coins) => [true, false].map((chart) => [`解惑 銅錢 ${coins} 命盤 ${chart}`, B.divineBasis({ coins, chart })])),
+  ['解惑 命盤沒時間', B.divineBasis({ chart: true, noHour: true })],
 ];
 const limits = (b) => b.limits.join('\n');
 
@@ -59,6 +60,47 @@ test('5E：每一張老師卡都有流派、出處、限制；代號都登記過
         assert.ok(typeof x === 'string' && x.length >= 4, `${name}：${x}`);
         assert.doesNotMatch(x, /undefined|null|NaN|）（/, `${name}：${x}`);
       }
+    }
+  }
+});
+
+// 流派 → 它的換年換日登記在哪個系統（js/core/date-rules.js）；空的＝和年份、時刻無關，不用列。
+// 新增一個流派沒有寫進來，下面第一條檢查會紅：先想清楚它從哪天換年、幾點換日
+const RULE_OF = {
+  ziping: 'bazi', fuyi: 'bazi', geju: 'bazi', tiaohou: 'bazi', waige: 'bazi', 'wenchang-folk': 'bazi', hongluan: 'bazi',
+  'baihu-classic': 'bazi', 'baihu-almanac': 'bazi', 'folk-taisui': 'taisui',
+  'ziwei-default': 'ziwei', 'ziwei-zhongzhou': 'ziwei', 'ziwei-leap-quanshu': 'ziwei',
+  western: 'western zodiac transit', 'solar-return': 'transit', numerology: 'numerology', 'maya-dreamspell': 'maya', 'maya-traditional': 'maya',
+  astronomy: 'sky', almanac: 'almanac', qimen: 'qimen', meihua: 'meihua cast', liuyao: 'liuyao cast', chenggu: 'chenggu',
+  bazhai: 'bazhai', feixing: 'feixing', xuankong: 'house',
+  blood: '', tarot: '', wuge: '', 'maya-code': '', holland: '', 'mini-ipip': '', palm: '', kaobian: '',
+};
+const ruleOf = (k) => RULE_OF[k].split(' ').filter(Boolean);
+
+test('X6：換年換日照這張卡用到的流派列——用到八字、紫微的一定寫從哪天換年、出生算哪一天；沒用到的系統不列；和年份、時刻無關的卡沒有這一行', () => {
+  assert.deepEqual(Object.keys(RULE_OF).sort(), Object.keys(SCHOOLS).sort(), '新增或拿掉流派時，換年換日要一起想');
+  // 掌紋、瑪雅密碼、瑪雅合盤、只比星座的配對：和年份、時刻無關
+  const none = /^(掌紋|瑪雅密碼|瑪雅合盤|配對 快速)/;
+  for (const [name, b] of ALL) {
+    const lines = basisText(b, {}).dates;
+    assert.equal(lines.length === 0, none.test(name), `${name}：${lines.join('；')}`);
+    const systems = [...new Set(b.dates.map((c) => c.split('.')[0]))];
+    const allowed = new Set(b.schools.flatMap(ruleOf));
+    // 今日合成一句；人生時間軸旁邊另外列流年數和流年印記（不計分，所以不在流派裡）
+    for (const s of systems) assert.ok(allowed.has(s) || s === 'daily' || (name.startsWith('人生時間軸') && ['numerology', 'maya'].includes(s)), `${name} 沒用到 ${s} 卻列了`);
+    // 用到八字、紫微：從哪天換年（今日只看今天，不講換年）；有出生時間才講 23 點後出生算哪一天
+    for (const s of ['bazi', 'ziwei']) {
+      if (!allowed.has(s)) continue;
+      if (!name.startsWith('今日')) assert.ok(b.dates.includes(`${s}.year`), `${name} 沒寫 ${s} 從哪天換年`);
+      assert.equal(b.dates.includes(`${s}.birth`), !/沒時間/.test(name) && !b.limits.some((t) => t.startsWith('沒有出生時間：八字')), `${name} ${s} 出生算哪一天`);
+    }
+    // 解惑：起卦固定 23 點換日，每一種起法都要講（V2 C8）
+    if (name.startsWith('解惑')) assert.ok(lines.some((t) => t.startsWith('起卦・23 點後固定算隔天')), name);
+    // 有人犯太歲的說法才講生肖從哪天換
+    assert.equal(b.dates.includes('taisui.year'), allowed.has('taisui'), `${name} 犯太歲`);
+    for (const t of lines) {
+      assert.deepEqual(voiceProblems(t), [], `${name}：${t}`);
+      assert.doesNotMatch(t, /你|undefined|null|NaN/, `${name}：${t}`);
     }
   }
 });
@@ -137,11 +179,11 @@ test('5E：限制句和程式對得上——時運的取樣、大師數、流年
   // 「11、22、33 不另外當大師數看」：1990/8/15 加起來 33，主命數是 6
   assert.deepEqual([lifePath({ y: 1990, m: 8, d: 15 }).total, lifePath({ y: 1990, m: 8, d: 15 }).number], [33, 6]);
   assert.match(limits(B.numerologyBasis()), /11、22、33 不另外當大師數看/);
-  // 「流年數從國曆 1 月 1 日換」：只看國曆年，和生日到了沒有無關
+  // 流年數只看國曆年，和生日到了沒有無關（「換年換日」那一行寫國曆 1 月 1 日，tests/date-rules.test.js 另外對照）
   const birth = { y: 1990, m: 8, d: 15 };
   assert.notEqual(personalYearNumber(birth, 2026), personalYearNumber(birth, 2027));
   assert.equal(personalYearNumber.length, 2, '多了第三個參數（今天是哪一天）就要重寫這句');
-  // 「2 月 29 日用 2 月 28 日的印記」「流年印記從生日那天換」
+  // 「2 月 29 日用 2 月 28 日的印記」，流年印記從生日那天換
   assert.equal(mayaKin({ y: 2024, m: 2, d: 29 }).kin, mayaKin({ y: 2024, m: 2, d: 28 }).kin);
   assert.notEqual(yearKin(birth, { y: 2026, m: 8, d: 14 }).kin, yearKin(birth, { y: 2026, m: 8, d: 15 }).kin);
   // 「大約六成的配對只看顏色」：兩個人的關係只看相差幾號，固定一邊、另一邊走完 260 個就是全部

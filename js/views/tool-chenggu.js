@@ -46,7 +46,7 @@ export async function drawChenggu(p, input, opts, { actions, warnCard }) {
     verdict: m.verdict,
     points: m.points,
     closing: m.closing,
-    basis: basisText(m.basis),
+    basis: basisText(m.basis, opts),
     tail: actions(p, 'chenggu', '稱骨', `${r.text}：${said}`, { title: `${p.name}的稱骨`, big: r.text, bigLabel: pat.name, lines: [said, stages.join('・')] }),
   });
 

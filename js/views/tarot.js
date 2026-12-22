@@ -274,7 +274,7 @@ export function mountTarot(root, ctx) {
         verdict: m.verdict,
         points: m.points,
         closing: m.closing,
-        basis: basisText(m.basis),
+        basis: basisText(m.basis, ctx.getSettings()),
         // 換牌圖、改設定會整塊重畫：打開的「看完整解讀」照樣開著
         fullOpen: !!resultBox.querySelector('details.master-full')?.open,
         tail: h('div', { class: 'actions' }, h('button', {

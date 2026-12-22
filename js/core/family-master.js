@@ -208,6 +208,7 @@ export function familyMaster({ me, others, overview, when, watch }) {
     basis: {
       schools: ['fuyi', ...(watch.length ? ['folk-taisui'] : [])],
       cites: ['family:生剋'],
+      dates: ['bazi.year', 'bazi.birth', ...(watch.length ? ['taisui.year'] : [])],
       limits: [
         '只看生日，看不到每個人的個性和一起走過的事；和實際情形不一樣時，以實際為準。',
         '沒有出生時間的人少一柱，合沖會看得比較粗。',

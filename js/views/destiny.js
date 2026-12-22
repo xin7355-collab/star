@@ -604,7 +604,7 @@ export function mountDestiny(root, ctx) {
     // 外面只留老師怎麼看；十神圖、命盤、五行、格局、神煞、大運是推算過程（使用者 12/13：術語收起來，要看再打開）
     const act = actions(p, 'bazi', '八字命盤', `${gz}；日主${b.dayMaster.gan}${b.dayMaster.wx}`, { title: `${p.name}的八字`, subtitle: b.clockText || '未填時間', private: ['subtitle'], lines: [gz, `日主 ${b.dayMaster.gan}${b.dayMaster.wx}`, b.wuxing.missing.length ? `缺 ${b.wuxing.missing.join('、')}` : '五行俱全'] });
     // 存檔和圖卡跟著老師卡留在外面；排不出喜用、沒有老師卡時整頁不收（splitProcess），留在命盤卡
-    return [bm ? masterOf(bm, { tail: act, basis: basisText(bm.basis) }) : null, ...[sscCard, h(
+    return [bm ? masterOf(bm, { tail: act, basis: basisText(bm.basis, opts) }) : null, ...[sscCard, h(
       'section',
       { class: 'card', id: 'bazi-chart' },
       h('h2', { text: `${p.name}的八字命盤` }),
@@ -875,7 +875,7 @@ export function mountDestiny(root, ctx) {
     return [masterOf(ym, {
       title: `老師怎麼看 ${yearAge(LM.year, input.date.y, ' 年')}`,
       sub: '今年哪裡要小心、怎麼化解、哪幾年可以衝',
-      basis: basisText(MB.yearBasis({ natal: !!ctx.natalOf(p), noHour: !input.time })),
+      basis: basisText(MB.yearBasis({ natal: !!ctx.natalOf(p), noHour: !input.time }), opts),
       tail: [
         calendarBlock({ p, input, b, L, M, today: opts.today, mayaCount: opts.mayaCount }),
         actions(p, 'liunian', `${LM.year} 流年`, `${lnM.ganzhi}年：${lnM.shishen}${lnM.taisui.length ? `、${lnM.taisui.join('、')}` : ''}`),
@@ -1098,7 +1098,7 @@ export function mountDestiny(root, ctx) {
         : h('p', { text: '命宮沒有符合常見的特殊格局：照主星與三方四正的吉凶看即可，一般格局反而少大起大落。' }),
       h('p', { class: 'hint', text: '格局取各派共通、條件明確的說法；同一張盤常同時有吉格和凶格，兩邊都要看。' }));
     // 外面只留老師怎麼看；命盤摘要、大限、流月流日、12 宮命盤、格局收進「看推算過程」
-    return [masterOf(zm, { tail: actions(p, 'ziwei', '紫微命盤', `命宮${z.soulBranch}・${z.fiveElementsClass}・命主${z.soul}（${method}）`), basis: basisText(MB.ziweiBasis({ school: opts.ziweiSchool, yearDivide: opts.ziweiYear })) }), ...[summaryCard, decadesCard, ziweiFlowCard(p, z, { today: opts.today, yearChart, F, life }), h(
+    return [masterOf(zm, { tail: actions(p, 'ziwei', '紫微命盤', `命宮${z.soulBranch}・${z.fiveElementsClass}・命主${z.soul}（${method}）`), basis: basisText(MB.ziweiBasis({ school: opts.ziweiSchool, yearDivide: opts.ziweiYear }), opts) }), ...[summaryCard, decadesCard, ziweiFlowCard(p, z, { today: opts.today, yearChart, F, life }), h(
       'section',
       { class: 'card' },
       h('h2', { text: `${p.name}的紫微命盤` }),
@@ -1263,7 +1263,7 @@ export function mountDestiny(root, ctx) {
         r.exception ? h('p', { class: 'hint', text: '1910–1921、2010–2021 年出生：依規則 A、B 不適用，C 為 10。' }) : null,
         (() => {
           const cm = MM.mayaCodeMaster(r, { name: p.self ? '你' : p.name });
-          return masterCard({ title: '老師怎麼看（瑪雅密碼）', sub: '五個位置合起來看：主題、外表和內心、天生和課題', badge: cm.badge, verdict: cm.verdict, points: cm.points, why: cm.why, remedies: cm.remedies, remedyTitle: '卡關時怎麼辦', boosts: cm.boosts, basis: basisText(MB.mayaCodeBasis({ exception: r.exception })), inline: true, id: 'maya-code-master' });
+          return masterCard({ title: '老師怎麼看（瑪雅密碼）', sub: '五個位置合起來看：主題、外表和內心、天生和課題', badge: cm.badge, verdict: cm.verdict, points: cm.points, why: cm.why, remedies: cm.remedies, remedyTitle: '卡關時怎麼辦', boosts: cm.boosts, basis: basisText(MB.mayaCodeBasis({ exception: r.exception }), opts), inline: true, id: 'maya-code-master' });
         })(),
         h('details', { class: 'more' }, h('summary', { text: '每個位置的定義（通用說明）' }), h('ul', { class: 'plain' }, r.items.map((it) => h('li', {}, h('b', { text: MAYA_POSITION_TEXT[it.key] }), it.keyword ? h('div', { class: 'muted', text: `你的數字 ${it.value}「${it.keyword}」：${MAYA_KEYWORD_TEXT[it.keyword]}` }) : null)))),
         h('label', { class: 'check', for: 'maya-twin' }, twinBox, h('span', { text: input.time ? '雙胞胎分流（加上出生的時＋分）' : '雙胞胎分流需要出生時間' })),
@@ -1304,7 +1304,7 @@ export function mountDestiny(root, ctx) {
       remedies: sm.remedies,
       remedyTitle: '卡住時怎麼辦',
       boosts: sm.boosts,
-      basis: basisText(MB.mayaSelfBasis({ count })),
+      basis: basisText(MB.mayaSelfBasis({ count }), ctx.getSettings()),
       combos: sm.combos,
       tail: act,
       onGo: (view, o) => (view === 'destiny' && o && o.tool ? switchTool(o.tool) : ctx.go(view, o)),
@@ -1392,7 +1392,7 @@ export function mountDestiny(root, ctx) {
               : h('p', { class: 'muted small', text: '接下來 60 天沒有兩個人都順的日子：重要的事挑其中一人順的日子（「今日」看得到），另一人多包容。' }),
             h('p', { class: 'muted small', text: '看當天的圖騰落在兩個人五大神諭的哪個位置（銀河生日、支持、引導最順，隱藏推動、同圖騰、同色次之）；落在挑戰位的日子不列。' }),
           ],
-          basis: basisText(MB.mayaPairBasis({ count, main: sum.main, code: !!code })),
+          basis: basisText(MB.mayaPairBasis({ count, main: sum.main, code: !!code }), ctx.getSettings()),
           combos: m.combos,
           onGo: (view, o) => ctx.go(view, o),
         });
@@ -1524,7 +1524,7 @@ export function mountDestiny(root, ctx) {
     // 老師怎麼看：主命數、天賦數、連線、空缺、太多的數字、流年數合起來講（以前只有各項分開列）
     const nm = numerologyMaster({ name: p.self ? '你' : p.name, lp, grid: g, py, year, birthYear: input.date.y, meanings: MEANINGS, missingText: MISSING_TEXT, manyText: MANY_TEXT, pyText: { [py]: pyLine }, detail: LIFEPATH_DETAIL, life });
     const act = actions(p, 'numerology', '生命靈數', `${lp.label} ${lp.title}`, { title: `${p.name}的生命靈數`, big: lp.label, bigLabel: lp.title, lines: [lp.text, g.lines.length ? `連線：${g.lines.map((l) => l.name).join('、')}` : '', g.missing.length ? `空缺數：${g.missing.join('、')}` : ''].filter(Boolean) });
-    return [masterOf(nm, { tail: act, basis: basisText(MB.numerologyBasis({ talent: lp.talent.length > 0 })) }), asProcess(h(
+    return [masterOf(nm, { tail: act, basis: basisText(MB.numerologyBasis({ talent: lp.talent.length > 0 }), opts) }), asProcess(h(
       'section',
       { class: 'card' },
       h('h2', { text: `${p.name}的生命靈數` }),
@@ -1636,7 +1636,7 @@ export function mountDestiny(root, ctx) {
     // 老師解盤：只採用兩個以上系統一致的說法；有測驗就用測驗當裁判（使用者回饋「綜合解讀只是各別加起來」）
     // schools：紫微、瑪雅照設定排的派別（loadProfile 用同一組設定），「依據與限制」的流派照它寫
     const schools = { ziwei: opts.ziweiSchool === 'zhongzhou' ? 'ziwei-zhongzhou' : 'ziwei-default', maya: opts.mayaCount === 'traditional' ? 'maya-traditional' : 'maya-dreamspell' };
-    const syn = SY.synthesize(r, { quiz: p.quiz || null, name: who, year: opts.today.y, circular, birthYear: input.date.y, schools });
+    const syn = SY.synthesize(r, { quiz: p.quiz || null, name: who, year: opts.today.y, circular, birthYear: input.date.y, schools, noHour: !input.time });
     const areas = r.areas.map((a) => h(
       'details',
       { class: 'area' },
@@ -1661,7 +1661,7 @@ export function mountDestiny(root, ctx) {
       remedies: syn.remedies,
       remedyTitle: '要注意的地方',
       boosts: syn.boosts,
-      basis: basisText(syn.basis),
+      basis: basisText(syn.basis, opts),
       // 缺資料會讓結論少幾個系統：放在三行結論下面、「看完整解讀」外面，不能跟著收起來
       notice: missing.length ? [
         // 只缺一項時一行講得完（以前「補上這些資料，…：血型（選填）。」折成兩行，卡片多半屏）

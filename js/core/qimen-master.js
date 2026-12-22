@@ -232,6 +232,7 @@ export function qimenMaster({ chart, life = null, age = 'work', tense = 'now', n
     basis: {
       schools: ['qimen'],
       cites: ['qimen:局數'],
+      dates: ['qimen.hour', 'qimen.month', 'qimen.year'],
       limits: [
         '順不順是門、星、神的傳統吉凶合起來看的簡化讀法；格局、十干克應、門迫、擊刑、入墓沒有算進去。',
         '一張盤只管一個時辰；一整年不宜動土的方位看「開運佈置」。',

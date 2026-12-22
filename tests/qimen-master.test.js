@@ -80,6 +80,8 @@ test('奇門老師卡：不同日子、時辰、出生年、年紀、過去現�
   assert.deepEqual(b.schools, ['時家奇門・轉盤、拆補法（中宮寄坤）']);
   assert.deepEqual(b.cites, ['《煙波釣叟歌》的節氣歌訣（待考證）']);
   assert.equal(b.limits.length, 3);
+  // 起局那一刻算哪一天照排盤設定（V2 X6）
+  assert.deepEqual(b.dates, ['奇門・23 點後算隔天（排盤設定可改）、節氣照交接那一刻換、出生年照立春換']);
 });
 
 test('奇門老師卡：只換講法——最順的方向、要避開的方向、自己順平卡，和九宮盤算的一樣', () => {

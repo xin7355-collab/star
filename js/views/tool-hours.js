@@ -103,7 +103,7 @@ export async function drawHours(p, guessedInput, opts, { ctx, focus = () => {}, 
     verdict: m.verdict,
     points: m.points,
     closing: m.closing,
-    basis: basisText(m.basis),
+    basis: basisText(m.basis, opts),
     notice: winSel ? [h('div', { class: 'field' }, h('span', { class: 'field-label', text: '家人記得大概幾點嗎？（選了會存起來，用來縮小範圍）' }), winSel)] : [],
   });
 

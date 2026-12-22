@@ -5,6 +5,8 @@
 // 不憑印象補原文、卷篇或作者（.claude/rules/wenchang.md 第 4 條同一個原則）。只給打開才載入的模組用，不進首次下載
 // （神煞出處以前放在 shensha-rules.js，那是首次下載的檔，2026-12-20 搬來這裡）。
 
+import { dateLines } from './date-rules.js';
+
 /** 古書：system 哪個系統用；verified 有沒有逐字核對過；log 核對紀錄在 DECISIONS 哪一段（或為什麼還沒核對） */
 export const BOOKS = {
   三命通會: { system: '八字', verified: true, log: '2026-12-04 命理預警 V1.0、2026-12-07 文昌兩張表並列（維基文庫四庫全書本）' },
@@ -155,16 +157,18 @@ export const SCHOOLS = {
 };
 
 /**
- * 老師卡「依據與限制」那一段的字（V2 第 2 批）：core 回傳流派、出處的代號，這裡換成畫面上的字。
- * 代號查不到的不顯示（寫錯代號由各工具的單元測試擋：每個代號都要查得到），限制是 core 組好的事實句，照原樣。
- * @param {{schools?:string[], cites?:string[], limits?:string[]}|null} b
- * @returns {{schools:string[], cites:string[], limits:string[]}|null}
+ * 老師卡「依據與限制」那一段的字（V2 第 2 批）：core 回傳流派、出處、換年換日的代號，這裡換成畫面上的字。
+ * 流派、出處的代號查不到的不顯示（寫錯代號由各工具的單元測試擋：每個代號都要查得到），限制是 core 組好的事實句，照原樣。
+ * @param {{schools?:string[], cites?:string[], dates?:string[], limits?:string[]}|null} b dates 是 date-rules.js 的代號
+ * @param {{sect?:1|2, ziweiYear?:string}} settings 排盤設定：換日、紫微換年照它寫（V2 X6），一定要傳
+ * @returns {{schools:string[], cites:string[], dates:string[], limits:string[]}|null}
  */
-export function basisText(b) {
+export function basisText(b, settings) {
   if (!b) return null;
   return {
     schools: [...new Set(b.schools || [])].map((k) => (Object.hasOwn(SCHOOLS, k) ? SCHOOLS[k] : '')).filter(Boolean),
     cites: [...new Set(b.cites || [])].map(citeText).filter(Boolean),
+    dates: dateLines(b.dates || [], settings),
     limits: [...(b.limits || [])],
   };
 }

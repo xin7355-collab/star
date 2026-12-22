@@ -154,7 +154,7 @@ export async function drawFamily(p, input, opts, { ctx, actions }) {
       verdict: m.verdict,
       points: m.points,
       closing: m.closing,
-      basis: basisText(m.basis),
+      basis: basisText(m.basis, settings),
       tail: actions(p, 'family', '家人關係', others.map((o) => `${o.call}：${o.pair.label}`).join('；')),
     }),
     h('section', { class: 'card' }, cardHead(h, 'heart', `${center.call === '你' ? '你' : center.call}和每位家人`, '點開看互相影響、怎麼相處更好'),

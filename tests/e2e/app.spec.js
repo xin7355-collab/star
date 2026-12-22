@@ -857,7 +857,10 @@ test('交叉分析第二層（V2 第 2 輪）：依據標出流派和出處（�
   await basis.locator(':scope > summary').click();
   await expect(basis.locator('.cross-basis-sys h4')).toHaveText(['八字', '紫微', '占星', '生命靈數', '瑪雅曆', '天象']);
   const bz = basis.locator('#cross-basis-bazi');
-  await expect(bz.locator('p')).toHaveText(['流派：子平、子平・扶抑法取喜用、民俗・坊間農民曆的排法、坊間文昌表', '出處：坊間多數農民曆的排法（沒有古籍出處）；坊間通行的文昌表（古籍出處待考證）', /^限制：喜用神照扶抑法取/, /^限制：文昌、羊刃這類神煞/]);
+  await expect(bz.locator('p')).toHaveText(['流派：子平、子平・扶抑法取喜用、民俗・坊間農民曆的排法、坊間文昌表', '出處：坊間多數農民曆的排法（沒有古籍出處）；坊間通行的文昌表（古籍出處待考證）', '換年換日：立春換年、23 點後出生算隔天（排盤設定可改）', /^限制：喜用神照扶抑法取/, /^限制：文昌、羊刃這類神煞/]);
+  // 同樣叫「2022 年」，每個系統從哪天換年不一樣，各寫各的（V2 X6）
+  const edges = basis.locator('.cross-basis-sys p', { hasText: '換年換日：' });
+  await expect(edges).toHaveText(['立春換年、23 點後出生算隔天（排盤設定可改）', '農曆正月初一換年、23 點後出生算隔天（排盤設定可改）', '太陽回到出生度數那天換年（生日前後）', '國曆 1 月 1 日換年', '生日換年', '國曆 1 月 1 日換年'].map((t) => `換年換日：${t}`));
   await expect(basis.locator('#cross-basis-transit p').first()).toHaveText('流派：西洋占星（回歸黃道）、西洋占星・太陽回歸盤（整宮制）');
   await expect(basis.locator('#cross-basis-transit p', { hasText: '出處：' })).toHaveCount(0);
   await expect(basis).not.toContainText(/undefined|null|NaN/);
@@ -865,6 +868,8 @@ test('交叉分析第二層（V2 第 2 輪）：依據標出流派和出處（�
   await seg.locator('label', { hasText: '一天' }).click();
   await expect(basis.locator('.cross-basis-sys h4')).toHaveText(['八字', '紫微', '占星', '生命靈數', '瑪雅曆', '天象', '農民曆']);
   await expect(basis.locator('#cross-basis-almanac p').first()).toHaveText('流派：通行農民曆');
+  await expect(edges).toHaveCount(7);
+  await expect(edges.last()).toHaveText('換年換日：每天 0 點換日');
 });
 
 test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生命靈數、稱骨都算得出來', async ({ page }) => {
@@ -893,7 +898,7 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   // 完整解讀那一點的「為什麼」列得出每一家的依據，占星寫出哪幾天換星座（V2 X3：看整年，不看打開那一天）
   await expect(syn.locator('ol.points > li', { hasText: '2026 年（36 歲）：八字看好壞參半，占星看順' })).toContainText(/占星看順：木星 6\/30 起和你的太陽成合相（有機會），土星 2\/13 以前/);
   // 依據與限制（V2 第 2 批）：排在完整解讀最後；流派照參與的各家和設定的派別寫，出處只有八字的格局有古書可查，
-  // 限制講兩個容易誤會的地方——各家「今年」的起點不同、八字大運和紫微大限的十年起訖不同
+  // 每一家從哪天換年、幾點換日各列各的（V2 X6），限制講八字大運和紫微大限的十年起訖不同
   const synBasis = syn.locator('details.master-full > details.master-basis');
   await expect(syn.locator('details.master-full > :last-child')).toHaveClass(/master-basis/);
   await synBasis.locator(':scope > summary').click();
@@ -901,7 +906,8 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(synBasis.locator('p')).toHaveText([
     '流派：西洋占星（回歸黃道）、子平・扶抑法取喜用、子平・月令定格、紫微・通行版、生命靈數、瑪雅・13 月亮曆',
     '出處：《子平真詮》的取格與成敗救應（待考證）',
-    '限制：「今年」各家的起點不同：八字從立春起、紫微從農曆新年起、生命靈數照國曆 1 月 1 日起、瑪雅從生日起；占星看國曆這一年木星、土星換星座的前後。',
+    '換年換日：占星・國曆 1 月 1 日換年；八字・立春換年、23 點後出生算隔天（排盤設定可改）；紫微・農曆正月初一換年、23 點後出生算隔天；生命靈數・國曆 1 月 1 日換年；瑪雅・生日換年',
+    '限制：「今年」各家的起點不同，放在一起看的是這一年的大方向。',
     '限制：占星、瑪雅一年裡會換，照日期分開看；順或辛苦的日子加起來不到四個月，不算這一年的好壞。',
     '限制：八字大運照交運日換、紫微大限照虛歲換，兩家的十年起訖不同；兩家都看順或都看守，才寫成這十年的結論。',
   ]);
@@ -947,6 +953,7 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(bzBasis.locator('p')).toHaveText([
     '流派：子平・扶抑法取喜用、子平・月令定格',
     '出處：《子平真詮》的取格與成敗救應（待考證）',
+    '換年換日：八字・立春換年、節氣換月、23 點後出生算隔天（排盤設定可改）',
     '限制：喜用神照扶抑法取：看日主強弱，取讓五行平衡的那一個。調候法看出生季節的冷暖，兩種取法有時不同；開運佈置、幸運色照扶抑法。',
     '限制：格局只看月令（出生月份那個字）定一生的主軸，和喜用神是兩套看法；兩者說法不同時，開運佈置、幸運色照喜用神。',
     '限制：大運的好壞照喜用神看天干、地支各自的喜忌；交運日照出生時間和節氣推算。',
@@ -10990,6 +10997,7 @@ test('每個工具的第二層都看得到流派、出處、限制（V2 第 5 �
   await page.goto('/');
   const bad = [];
   const seen = {};
+  const edges = {};
   // 一頁裡每張老師卡都要有這一段，三種行都要有字、整段收著（一打開只多一行標題）；數一頁有幾段，少了一張就對不上
   const look = async (at, view, box = `#view-${view}`) => {
     await settled(page, view);
@@ -11007,6 +11015,7 @@ test('每個工具的第二層都看得到流派、出處、限制（V2 第 5 �
       for (const t of lines) if (/undefined|null|NaN|\[object/.test(t)) bad.push(`${at}：${t}`);
     }
     seen[at] = list.length;
+    edges[at] = list.flatMap(({ lines }) => lines.filter((t) => t.startsWith('換年換日：')).map((t) => t.slice(5)));
   };
   await openFold(page, 'today');
   await look('今日', 'today');
@@ -11051,6 +11060,24 @@ test('每個工具的第二層都看得到流派、出處、限制（V2 第 5 �
     今日: 1, 時運: 1, reading: 1, cross: 0, liunian: 1, topics: 1, career: 2, bazi: 1, ziwei: 1, maya: 3, numerology: 1, name: 1, blood: 1, chenggu: 1,
     fengshui: 1, qimen: 1, family: 1, people: 1, hours: 1, palm: 1, 解惑: 1, 塔羅: 1, 樂透: 1, '配對 快速': 1,
   });
+  // 從哪天換年、幾點換日（V2 第 6 輪 X6）：照那張卡用到的系統寫；抽牌、掌紋、姓名、血型、只比星座和年份、時刻無關，不寫
+  const bazi = '八字・立春換年、23 點後出生算隔天（排盤設定可改）';
+  const later = '紫微・農曆正月初一換年、23 點後出生算隔天';
+  const daily = '每天・每一家都從半夜 0 點換日；八字・23 點後出生算隔天（排盤設定可改）';
+  const others = '占星・國曆 1 月 1 日換年；生命靈數・國曆 1 月 1 日換年；瑪雅・生日換年';
+  expect(edges).toEqual({
+    今日: [daily], 時運: ['星座・每天 0 點換日'],
+    reading: [`占星・國曆 1 月 1 日換年；${bazi}；${later}；生命靈數・國曆 1 月 1 日換年；瑪雅・生日換年`], cross: [],
+    liunian: [`八字・立春換年、節氣換月、23 點後出生算隔天（排盤設定可改）；犯太歲・今年照立春換、生肖照農曆正月初一換；${others}`],
+    topics: [`${bazi}；${later}`], career: [`${bazi}；${later}`, `${bazi}；${later}`],
+    bazi: ['八字・立春換年、節氣換月、23 點後出生算隔天（排盤設定可改）'], ziwei: [`${later}（排盤設定可改）`], maya: ['瑪雅・生日換年'],
+    numerology: ['生命靈數・國曆 1 月 1 日換年'], name: [], blood: [], chenggu: ['稱骨・立春換年、23 點後出生算當天'],
+    fengshui: [`命卦・立春換年；飛星・年飛星和煞位立春換、月飛星節氣換；宅盤・入住年照立春換；${bazi}`],
+    qimen: ['奇門・23 點後算隔天（排盤設定可改）、節氣照交接那一刻換、出生年照立春換'],
+    family: [`${bazi}；犯太歲・今年照立春換、生肖照農曆正月初一換`], people: [bazi], hours: [`${bazi}；稱骨・立春換年、23 點後出生算當天`], palm: [],
+    解惑: [`梅花・年照農曆正月初一換；六爻・月照節氣換；起卦・23 點後固定算隔天、不跟排盤設定走，存下來的紀錄才能照原樣重算；${bazi}`],
+    塔羅: [], 樂透: [daily], '配對 快速': [],
+  });
 
   // 打開真的看得到：老師卡裡是「看完整解讀」的最後一段；開運佈置在第一張卡、解惑在推算過程第一張卡的最後
   const readable = async (basis) => {
@@ -11071,6 +11098,44 @@ test('每個工具的第二層都看得到流派、出處、限制（V2 第 5 �
   await tool.selectOption('fengshui');
   await settled(page, 'destiny');
   await readable(dv.locator('.destiny-out .card').first().locator(':scope > details.master-basis'));
+});
+
+test('排盤設定改成 0 點換日，第二層「換年換日」跟著改（V2 第 6 輪 X6）：八字、紫微、交叉分析、奇門、樂透都換成算當天；稱骨本來就算當天、解惑起卦固定 23 點，兩個都不動', async ({ page }) => {
+  test.setTimeout(120_000);
+  await seed(page);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  await settled(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  const edge = (box) => box.locator('p', { hasText: /^換年換日：/ });
+  await tool.selectOption('ziwei');
+  await expect(edge(dv)).toHaveText('換年換日：紫微・農曆正月初一換年、23 點後出生算隔天（排盤設定可改）');
+  // 命盤的「排盤設定」就是那句話說的地方：兩個選項都在那裡
+  await dv.locator('#chart-settings > summary').click();
+  await dv.getByRole('radiogroup', { name: '子時換日' }).locator('label', { hasText: '0 點換日' }).click();
+  await dv.getByRole('radiogroup', { name: '紫微年分界' }).locator('label', { hasText: '立春' }).click();
+  await expect(edge(dv)).toHaveText('換年換日：紫微・農曆正月初一換年、本命盤改用立春換年、23 點後出生算當天（排盤設定可改）');
+  for (const [id, text] of [
+    ['bazi', '八字・立春換年、節氣換月、23 點後出生算當天（排盤設定可改）'],
+    ['chenggu', '稱骨・立春換年、23 點後出生算當天'],
+    ['qimen', '奇門・23 點後算當天（排盤設定可改）、節氣照交接那一刻換、出生年照立春換'],
+  ]) {
+    await tool.selectOption(id);
+    await expect(edge(dv), id).toHaveText(`換年換日：${text}`);
+  }
+  await tool.selectOption('cross');
+  await openFold(page, 'cross');
+  await expect(edge(dv.locator('#cross-basis-bazi'))).toHaveText(/、23 點後出生算當天（排盤設定可改）$/);
+  await oracle(page, '樂透');
+  await expect(edge(page.locator('#lotto-master'))).toHaveText('換年換日：每天・每一家都從半夜 0 點換日；八字・23 點後出生算當天（排盤設定可改）');
+  // 解惑的紀錄沒有存設定，跟著設定走的話舊紀錄會重算成另一天的卦（V2 C8）：固定 23 點，並寫出為什麼
+  await oracle(page, '解惑');
+  const jh = page.locator('#oracle-jiehuo');
+  await jh.getByRole('button', { name: '起卦', exact: true }).click();
+  await expect(jh.locator('#jh-story')).toBeVisible();
+  await openFold(page, 'jiehuo');
+  await expect(edge(jh.locator('details.master-basis'))).toHaveText('換年換日：梅花・年照農曆正月初一換；六爻・月照節氣換；起卦・23 點後固定算隔天、不跟排盤設定走，存下來的紀錄才能照原樣重算；八字・立春換年、23 點後出生算當天（排盤設定可改）');
 });
 
 test('名單只有自己、沒有紀錄（V2 驗收）：每一頁、每個工具、每個占卜面板都看得到內容或「接下來做什麼」，沒有空白的卡；沒填出生時間的人，要時間的工具給兩條路', async ({ page }) => {

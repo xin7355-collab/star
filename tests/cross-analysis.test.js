@@ -437,7 +437,7 @@ test('文字檢查：不出現定論、恐嚇、機率的字眼，也沒有斷�
         }
         texts.push(...r.warnings.flatMap((w) => [w.label, w.text]));
         // 第二層「各系統的流派、出處與限制」（V2 第 2 輪）
-        for (const b of basisOf(r)) texts.push(b.reason, ...b.schools, ...b.cites, ...b.limits);
+        for (const b of basisOf(r)) texts.push(b.reason, ...b.schools, ...b.cites, b.dates, ...b.limits);
       }
     }
   }
@@ -946,6 +946,7 @@ test('第二層「各系統的流派、出處與限制」（V2 第 2 輪）：�
     assert.equal(b[i].schools[0], SCHOOLS[s.school], `${s.name}：主要流派排第一個`);
     assert.equal(new Set(b[i].schools).size, b[i].schools.length);
     assert.deepEqual(b[i].limits, SYSTEM_LIMITS[s.id]);
+    assert.ok(b[i].dates.startsWith(toContracts(r).find((c) => c.system === s.id).period.yearRule), `${s.name}：從哪天換年，契約和畫面同一句（V2 X6）`);
   }
   const bazi = b.find((x) => x.id === 'bazi');
   // 2022：坊間文昌、坊間農民曆排法的白虎、扶抑法的干支喜忌都列；沒走到紅鸞、羊刃，就不列那兩個出處
@@ -966,7 +967,7 @@ test('第二層「各系統的流派、出處與限制」（V2 第 2 輪）：�
   const off = day.find((x) => x.id === 'ziwei');
   assert.equal(off.available, false);
   assert.match(off.reason, /出生時間/);
-  assert.deepEqual([off.schools, off.cites, off.limits], [[], [], []]);
+  assert.deepEqual([off.schools, off.cites, off.dates, off.limits], [[], [], '', []]);
   // 每個系統都有自己的限制，而且不重複講共用的那幾句
   for (const [id, lines] of Object.entries(SYSTEM_LIMITS)) {
     assert.ok(lines.length >= 1, id);

@@ -1,5 +1,5 @@
 // 其餘工具的「依據與限制」（V2 第 5 輪 5E）：今日、時運、人生時間軸、紫微、生命靈數、瑪雅、人生專題、工作、
-// 我需要的人、掌紋、配對、開運佈置、解惑。回傳流派、出處的代號和限制句，畫面用 sources.js 的 basisText 換成字。
+// 我需要的人、掌紋、配對、開運佈置、解惑。回傳流派、出處、換年換日的代號和限制句，畫面用 sources.js 的 basisText 換成字。
 //
 // 為什麼集中放這裡，不像八字、奇門那樣寫在各自的老師卡旁邊：
 // ・今日、時運、命盤的老師卡文字在 master-texts.js，打開今日就會下載；依據收在「看完整解讀」最後面，
@@ -14,10 +14,19 @@ const GENG = '天干是庚的人，貴人生肖有兩種說法：這裡用牛、
 const mayaSchool = (count) => (count === 'traditional' ? 'maya-traditional' : 'maya-dreamspell');
 const ziweiSchool = (school) => (school === 'zhongzhou' ? 'ziwei-zhongzhou' : 'ziwei-default');
 
-/** 只留有值的，重複的只列一次 */
-const basis = (schools, cites, limits) => ({
+/** 八字命盤從哪天換年、23 點後出生算哪一天（沒有出生時間就沒有幾點的問題）；紫微一定有出生時間才排得出來 */
+const baziDates = (noHour = false) => (noHour ? ['bazi.year'] : ['bazi.year', 'bazi.birth']);
+const ZIWEI_DATES = ['ziwei.year', 'ziwei.birth'];
+
+/**
+ * 只留有值的，重複的只列一次。
+ * dates：從哪天換年、幾點換日（V2 第 6 輪 X6，代號見 date-rules.js）。只寫這張卡真的用到的，
+ * 掌紋、瑪雅密碼這種和年份、時刻無關的留空，那一行就不畫
+ */
+const basis = (schools, cites, dates, limits) => ({
   schools: [...new Set(schools.filter(Boolean))],
   cites: [...new Set(cites.filter(Boolean))],
+  dates: [...new Set(dates.filter(Boolean))],
   limits: limits.filter(Boolean),
 });
 
@@ -31,6 +40,7 @@ export function dayBasis({ systems = [], noHour = false } = {}) {
   return basis(
     [has('星座') && 'western', has('八字') && 'fuyi', has('生命靈數') && 'numerology'],
     ['daily:合看'],
+    ['daily.day', has('八字') && !noHour && 'bazi.birth'],
     [
       '農民曆的黃道、黑道和宜忌大家都一樣，只當背景，不影響今天的好壞。',
       has('星座') && '星座只看太陽那一顆：同一個星座的人，這一部分都一樣。',
@@ -39,11 +49,14 @@ export function dayBasis({ systems = [], noHour = false } = {}) {
   );
 }
 
+const PERIOD_EDGE = { week: 'zodiac.week', month: 'zodiac.month', year: 'zodiac.year' };
+
 /** 時運：只看太陽星座；period 是 today、tomorrow、week、month、year（fortune.js 的 PERIODS） */
 export function periodBasis(period) {
   return basis(
     ['western'],
     ['period:比重'],
+    [Object.hasOwn(PERIOD_EDGE, period) ? PERIOD_EDGE[period] : 'zodiac.day'],
     [
       '只看太陽星座，同一個星座的人說法都一樣；出生時的月亮、上升沒有看。',
       period === 'year'
@@ -58,10 +71,10 @@ export function yearBasis({ natal = true, noHour = false } = {}) {
   return basis(
     ['fuyi', 'folk-taisui', natal && 'western'],
     ['year:歲運'],
+    ['bazi.year', 'bazi.month', !noHour && 'bazi.birth', 'taisui.year', natal && 'western.year', 'numerology.year', 'maya.year'],
     [
       `哪一年順、哪一年要守，看流年干支的喜忌、沖合和太歲${natal ? '，再加土星、木星、天王星走到哪裡' : ''}；生命靈數和瑪雅的流年只列在旁邊，不影響好壞。`,
       natal && '占星這裡只看三顆行星回到出生時的位置、或走到正對面的年份；老師解盤的占星看它們走到哪個星座，兩邊看的不是同一件事。',
-      '八字的一年從立春起、一個月從節氣起，和月曆的 1 月 1 日、每月 1 日對不齊。',
       '犯太歲是民俗，安不安都可以。',
       noHour && NO_HOUR,
     ],
@@ -73,12 +86,13 @@ export function ziweiBasis({ school = 'default', yearDivide = 'normal' } = {}) {
   return basis(
     [ziweiSchool(school)],
     ['ziwei:星曜'],
+    ZIWEI_DATES,
     [
       '宮位強不強，看三方四正裡吉星、煞星和四化各有多少；大限的四化只列出來，沒有算進這十年順不順。',
       '出生時間差一個時辰，整張盤就不一樣。大限的歲數是虛歲。',
       yearDivide === 'exact'
-        ? '這裡用立春換年（排盤設定選的），預設是農曆正月初一；立春和春節之間出生的人，兩種排出來的盤不同。'
-        : '這裡用農曆正月初一換年，也有老師用立春；立春和春節之間出生的人，兩種排出來的盤不同，在排盤設定可以換。',
+        ? '本命盤的換年，排盤設定選了立春，預設是農曆正月初一：立春和春節之間出生的人，兩種排出來的盤不同。'
+        : '本命盤的換年，也有老師用立春：立春和春節之間出生的人，兩種排出來的盤不同，在排盤設定可以換。',
     ],
   );
 }
@@ -88,10 +102,11 @@ export function numerologyBasis({ talent = true } = {}) {
   return basis(
     ['numerology'],
     ['numerology:算法'],
+    ['numerology.year'],
     [
       '一路加到剩一位數，11、22、33 不另外當大師數看。',
       talent && '九宮格只圈生日裡有的數字；有的老師把天賦數、主命數也圈進去，兩種都列在推算過程裡。',
-      '流年數從國曆 1 月 1 日換；也有老師主張從生日那天換。',
+      '流年數也有老師主張從生日那天換。',
     ],
   );
 }
@@ -101,11 +116,11 @@ export function mayaSelfBasis({ count = 'dreamspell' } = {}) {
   return basis(
     [mayaSchool(count)],
     ['maya:13月亮曆'],
+    ['maya.year'],
     [
       count === 'traditional'
         ? '圖騰用傳統馬雅曆，神諭、波符照 13 月亮曆的規則：兩套混著用，不是古馬雅人的做法。'
         : '2 月 29 日不算日子，用 2 月 28 日的印記；有的計算器把這一天也算進去，號碼就不一樣。',
-      '流年印記從生日那天換。',
     ],
   );
 }
@@ -115,6 +130,7 @@ export function mayaCodeBasis({ exception = false } = {}) {
   return basis(
     ['maya-code'],
     ['maya:密碼'],
+    [],
     [
       '和銀河印記是兩套算法，兩邊的數字不用互相對照。',
       exception && '1910–1921、2010–2021 年出生的人，照這套規則「前世」「今生」兩格不適用。',
@@ -127,6 +143,7 @@ export function mayaPairBasis({ count = 'dreamspell', main = '', code = false } 
   return basis(
     [mayaSchool(count), code && 'maya-code'],
     ['maya:13月亮曆', code && 'maya:密碼'],
+    [],
     [
       // 支持色、挑戰色、隱藏推動色這三種（main 以 Color 結尾）才是退一步看顏色
       main.endsWith('Color') && '兩個人的圖騰不在彼此的神諭位置（大約六成的配對是這樣），只看顏色的關係，說法比較粗。',
@@ -160,6 +177,7 @@ export function topicBasis(m, { ziwei = null, maya = null, quiz = false, gan = [
     ['fuyi', ziwei && ziweiSchool(ziwei), mentions(m, /占星|金星|太陽.{1,2}座/) && 'western', mentions(m, /生命靈數/) && 'numerology', ...(t.schools || []),
       m.id === 'helpers' && maya && mayaSchool(maya), byQuiz && 'holland', byQuiz && 'mini-ipip'],
     ['topics:通行', ...(t.cites || []), byQuiz && 'career:測驗'],
+    [...baziDates(noHour), ...(ziwei ? ZIWEI_DATES : [])],
     [
       ...t.limits,
       m.id === 'helpers' && gan.includes('庚') && GENG,
@@ -173,16 +191,17 @@ export function topicBasis(m, { ziwei = null, maya = null, quiz = false, gan = [
 /**
  * 工作與未來方向的兩張老師卡：老師總評、適合什麼工作。
  * @param {object} m 老師卡的內容（有講到薪資才列薪資的來源）
- * @param {{systems?:string[], ziwei?:string, quiz?:boolean, rank?:boolean}} o
+ * @param {{systems?:string[], ziwei?:string, quiz?:boolean, rank?:boolean, noHour?:boolean}} o
  *   systems：天賦是哪幾家看出來的（career.js 的 points）；ziwei：紫微派別；quiz：有沒有做測驗；
- *   rank：這張卡講的是不是綜合推薦（總評才是；長輩的頁面沒有綜合推薦）
+ *   rank：這張卡講的是不是綜合推薦（總評才是；長輩的頁面沒有綜合推薦）；noHour 沒有出生時間
  */
-export function workBasis(m, { systems = [], ziwei = 'default', quiz = false, rank = false } = {}) {
+export function workBasis(m, { systems = [], ziwei = 'default', quiz = false, rank = false, noHour = false } = {}) {
   const has = (s) => systems.includes(s);
   const wage = mentions(m, /月薪|年薪|薪資/);
   return basis(
     [has('八字') && 'geju', has('八字') && 'fuyi', has('紫微') && ziweiSchool(ziwei), has('占星') && 'western', has('生命靈數') && 'numerology', has('血型') && 'blood', quiz && 'holland', quiz && 'mini-ipip'],
     ['career:天賦', quiz && 'career:測驗', wage && 'career:薪資'],
+    [...(has('八字') ? baziDates(noHour) : []), ...(has('紫微') ? ZIWEI_DATES : [])],
     [
       `每一家各對到幾種工作，兩家以上講同一種才當成天賦${has('血型') ? '；血型是流行文化，只算半家' : ''}。`,
       rank && '工作推薦把天賦、興趣、性格、準備度、在意的事和 AI 的影響一起比，各佔多少是這個 App 自己訂的；沒填的那幾項不算。',
@@ -197,6 +216,7 @@ export function peopleBasis({ gan = [], noHour = false } = {}) {
   return basis(
     ['fuyi'],
     ['people:五種人', 'guiren:天乙'],
+    baziDates(noHour),
     [
       '哪一種人最要緊，看喜用（對命盤有幫助的五行），不看八字裡哪一類字最多。',
       gan.includes('庚') && GENG,
@@ -217,6 +237,7 @@ export function palmBasis({ school = 'gender' } = {}) {
   return basis(
     ['palm'],
     ['palm:通論'],
+    [],
     [
       Object.hasOwn(HAND_LIMIT, school) ? HAND_LIMIT[school] : HAND_LIMIT.gender,
       '生命線的長短和壽命沒有關係。',
@@ -230,6 +251,7 @@ export function matchBasis({ full = false, bazi = false, noHour = false } = {}) 
   return basis(
     ['western', bazi && 'fuyi'],
     [full ? 'match:合盤' : 'match:星座', bazi && 'family:生剋'],
+    bazi ? baziDates() : [],
     [
       !full && '只比兩個人的太陽星座：同樣這兩個星座的人，說法都一樣。',
       bazi && '星盤和八字各佔一半；兩邊怎麼合起來沒有公認的算法，各家老師說法不同。',
@@ -244,20 +266,22 @@ export function fengshuiBasis({ kua = true, ys = true } = {}) {
   return basis(
     [kua && 'bazhai', 'feixing', 'xuankong', ys && 'fuyi'],
     ['fengshui:通行', 'fengshui:歲破'],
+    [kua && 'bazhai.year', 'feixing.year', 'feixing.month', 'house.year', ...(ys ? baziDates() : [])],
     [
       '個人的吉方和這一年的煞位碰在一起時，先避開煞位，擺設改放別的方位。',
       !kua && '還沒填性別：命卦排不出來，只看這一年的方位和喜用。',
-      '方位和星的年份從立春換。宅盤要填坐向和入住年才排得出來，沒填就不看。',
+      '宅盤要填坐向和入住年才排得出來，沒填就不看。',
       '風水是民俗，不是保證；採光、通風、整齊，比擺什麼東西要緊。',
     ],
   );
 }
 
-/** 解惑：coins 是擲銅錢（六爻看用神），不然是梅花易數（時間、數字、看到聽到；六爻那張卡拿來對照）；chart 有沒有加上命盤和今年的運勢 */
-export function divineBasis({ coins = false, chart = false } = {}) {
+/** 解惑：coins 是擲銅錢（六爻看用神），不然是梅花易數（時間、數字、看到聽到；六爻那張卡拿來對照）；chart 有沒有加上命盤和今年的運勢；noHour 命盤沒有出生時間 */
+export function divineBasis({ coins = false, chart = false, noHour = false } = {}) {
   return basis(
     [!coins && 'meihua', 'liuyao', 'kaobian', chart && 'fuyi'],
     [!coins && 'meihua:體用', 'liuyao:用神', 'zhouyi:經文', 'zhouyi:考變占'],
+    [!coins && 'meihua.year', 'liuyao.month', 'cast.hour', ...(chart ? baziDates(noHour) : [])],
     [
       coins
         ? '順不順看六爻的用神（代表這件事的那一爻）有沒有力；卦辭、爻辭講的是道理，說法不同時以用神為準。'

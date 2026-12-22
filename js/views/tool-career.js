@@ -111,7 +111,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
   }
   const ya = (y) => yearAge(y, input.date.y);
   // 兩張老師卡的依據與限制：天賦是哪幾家看出來的，照這個人的（沒有出生時間就沒有紫微，沒填血型就沒有血型）
-  const basisOf = (m, o) => basisText(workBasis(m, { systems: r.points.map((x) => x.system), ziwei: opts.ziweiSchool, quiz: !!p.quiz, ...o }));
+  const basisOf = (m, o) => basisText(workBasis(m, { systems: r.points.map((x) => x.system), ziwei: opts.ziweiSchool, quiz: !!p.quiz, noHour: !input.time, ...o }), opts);
 
   const savedOf = () => sanitizeCareer(p.career) || EMPTY;
   const saved0 = savedOf();

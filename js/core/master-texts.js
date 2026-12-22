@@ -1225,9 +1225,9 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
   const deep = gapPoint !== null && shown.includes(gapPoint);
   const closing = yunList && year ? yunClosing(yunList.map((d) => ({ startYear: d.startYear, endYear: d.endYear, w: gzWord(d.tone) })), year, birthYear, life, { said, deep }) : '';
   // 依據與限制（V2 第 2 批，放在「看完整解讀」最後）：這張卡的話照哪一派算、出處在哪、有什麼限制。
-  // 流派、出處給代號（sources.js 的 SCHOOLS、CITES），畫面用 basisText 換成字；只列這張卡真的用到的
+  // 流派、出處、換年換日給代號（sources.js 的 SCHOOLS、CITES，date-rules.js），畫面用 basisText 換成字；只列這張卡真的用到的
   //（總評照格局成敗，所以有格局就列子平真詮；調候只在兩派相反、細節裡寫了的時候列）
-  const basis = { schools: ['fuyi'], cites: [], limits: [BAZI_LIMITS.fuyi] };
+  const basis = { schools: ['fuyi'], cites: [], dates: ['bazi.year', 'bazi.month', ...(noHour ? [] : ['bazi.birth'])], limits: [BAZI_LIMITS.fuyi] };
   if (status) { basis.schools.push('geju'); basis.cites.push('bazi:格局'); basis.limits.push(BAZI_LIMITS.geju); }
   if (special) { basis.schools.push('waige'); basis.limits.push(BAZI_LIMITS.special); }
   if (t0) { basis.schools.push('tiaohou'); basis.cites.push('bazi:調候'); }

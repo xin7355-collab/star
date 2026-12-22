@@ -114,9 +114,10 @@ test('八字老師卡的依據與限制：只列這張卡用到的流派和出�
     assert.ok(m.basis.limits.some((t) => t.startsWith('大運的好壞照喜用神')), `${name} 有大運那一點就講交運日怎麼來的`);
   }
   // 寫死畫面上的字：阿嬤調候和扶抑相反（細節兩派並列），出處兩本；三姨是外格；王小明兩派不衝突，不列調候
-  assert.deepEqual(basisText(baziCard('阿嬤').m.basis), {
+  assert.deepEqual(basisText(baziCard('阿嬤').m.basis, { sect: 1 }), {
     schools: ['子平・扶抑法取喜用', '子平・月令定格', '子平・調候法（看出生季節的冷暖）'],
     cites: ['《子平真詮》的取格與成敗救應（待考證）', '《窮通寶鑑》依日干和出生月查的調候用神'],
+    dates: ['八字・立春換年、節氣換月、23 點後出生算隔天（排盤設定可改）'],
     limits: [
       FUYI,
       '格局只看月令（出生月份那個字）定一生的主軸，和喜用神是兩套看法；兩者說法不同時，開運佈置、幸運色照喜用神。',
@@ -127,9 +128,10 @@ test('八字老師卡的依據與限制：只列這張卡用到的流派和出�
   assert.ok(baziCard('三姨').m.basis.limits.includes('外格一派順勢取五行，和扶抑法的取法不同；兩派並列，不合成一個答案。'));
   assert.deepEqual(baziCard('王小明').m.basis.cites, ['bazi:格局']);
   assert.equal(baziCard('堂叔').m.basis.limits.at(-1), '沒有出生時間：時柱不排，喜用和格局只看年、月、日三柱，交運日前後差幾個月。');
+  assert.deepEqual(baziCard('堂叔').m.basis.dates, ['bazi.year', 'bazi.month'], '沒有出生時間：不講 23 點後出生算哪一天');
   // 只給喜用（沒有格局、大運）時只剩扶抑法那一句
   const { ys } = baziCard('王小明');
-  assert.deepEqual(baziMaster({ ys }).basis, { schools: ['fuyi'], cites: [], limits: [FUYI] });
+  assert.deepEqual(baziMaster({ ys }).basis, { schools: ['fuyi'], cites: [], dates: ['bazi.year', 'bazi.month', 'bazi.birth'], limits: [FUYI] });
 });
 
 test('綜合解讀老師卡：每一點都標時間尺度，今年那一點的年份就是標題那一年；十年的期間照八字這步大運的交運日，併進今年那一點時另外記', () => {
@@ -168,8 +170,8 @@ test('綜合解讀老師卡：每一點都標時間尺度，今年那一點的�
   assert.deepEqual(noYear.points.find((p) => p.scale === 'year').period, { type: 'year', label: '今年', yearRule: '各家起點不同' });
 });
 
-test('綜合解讀的依據與限制：流派照參與的各家和設定的派別寫，「今年」起點句只列有講今年的家，八字和紫微都有十年才講兩家起訖不同', () => {
-  const YEAR_ALL = '「今年」各家的起點不同：八字從立春起、紫微從農曆新年起、生命靈數照國曆 1 月 1 日起、瑪雅從生日起；占星看國曆這一年木星、土星換星座的前後。';
+test('綜合解讀的依據與限制：流派照參與的各家和設定的派別寫，每一家從哪天換年、幾點換日各列各的（V2 X6），八字和紫微都有十年才講兩家起訖不同', () => {
+  const YEAR_ALL = '「今年」各家的起點不同，放在一起看的是這一年的大方向。';
   // 占星、瑪雅一年裡會換（V2 X3）：沒有星盤就只寫瑪雅
   const TURN = (who) => `${who}一年裡會換，照日期分開看；順或辛苦的日子加起來不到四個月，不算這一年的好壞。`;
   const DECADE = '八字大運照交運日換、紫微大限照虛歲換，兩家的十年起訖不同；兩家都看順或都看守，才寫成這十年的結論。';
@@ -177,33 +179,39 @@ test('綜合解讀的依據與限制：流派照參與的各家和設定的派�
   assert.deepEqual(wm.basis, {
     schools: ['western', 'fuyi', 'geju', 'ziwei-default', 'numerology', 'maya-dreamspell', 'blood'],
     cites: ['bazi:格局'],
+    dates: ['western.year', 'bazi.year', 'bazi.birth', 'ziwei.year', 'ziwei.birth', 'numerology.year', 'maya.year'],
     limits: [YEAR_ALL, TURN('占星、瑪雅'), DECADE],
   });
+  assert.deepEqual(basisText(wm.basis, { sect: 2 }).dates, [
+    '占星・國曆 1 月 1 日換年', '八字・立春換年、23 點後出生算當天（排盤設定可改）', '紫微・農曆正月初一換年、23 點後出生算當天', '生命靈數・國曆 1 月 1 日換年', '瑪雅・生日換年',
+  ]);
   checkCodes(wm.basis, '王小明');
   assert.deepEqual(lintMaster(wm, { birthYear: 1990, year: TODAY.y }), []);
   // 設定成紫微中州派、瑪雅傳統曆：流派跟著換；沒填血型就不列血型
   const alt = synthesize(reading('王小明'), { year: TODAY.y, birthYear: 1990, schools: { ziwei: 'ziwei-zhongzhou', maya: 'maya-traditional' } });
   assert.deepEqual(alt.basis.schools, ['western', 'fuyi', 'geju', 'ziwei-zhongzhou', 'numerology', 'maya-traditional']);
   assert.deepEqual(basisText(alt.basis).schools, ['西洋占星（回歸黃道）', '子平・扶抑法取喜用', '子平・月令定格', '紫微・中州派', '生命靈數', '瑪雅・傳統馬雅曆（套用五大神諭）']);
-  // 堂叔沒有出生時間：沒有星盤、紫微，起點句不列紫微和占星，也沒有十年起訖不同那一句
-  const ts = synthesize(reading('堂叔'), { year: TODAY.y, birthYear: 1958 });
+  // 堂叔沒有出生時間：沒有星盤、紫微，換年換日不列紫微和占星、不講 23 點後出生，也沒有十年起訖不同那一句
+  const ts = synthesize(reading('堂叔'), { year: TODAY.y, birthYear: 1958, noHour: true });
   assert.deepEqual(ts.basis, {
     schools: ['fuyi', 'geju', 'numerology', 'maya-dreamspell'],
     cites: ['bazi:格局'],
-    limits: ['「今年」各家的起點不同：八字從立春起、生命靈數照國曆 1 月 1 日起、瑪雅從生日起。', TURN('瑪雅')],
+    dates: ['bazi.year', 'numerology.year', 'maya.year'],
+    limits: [YEAR_ALL, TURN('瑪雅')],
   });
   assert.deepEqual(lintMaster(ts, { birthYear: 1958, year: TODAY.y }), []);
   // 規則用的假資料：只有一家講今年時沒有起點不同的問題；沒有八字就沒有格局出處
   const one = synthesize({ said: [{ system: '生命靈數', source: '生命靈數：主命數 7', tags: ['analytic'] }], signals: { year: [{ system: '生命靈數', tone: 'neutral', good: [], bad: [], focus: [] }], career: [], loveStyle: [], loveFate: [], wealth: [], decade: [] } }, { year: TODAY.y });
-  assert.deepEqual(one.basis, { schools: ['numerology'], cites: [], limits: [] });
+  assert.deepEqual(one.basis, { schools: ['numerology'], cites: [], dates: ['numerology.year'], limits: [] });
 });
 
 test('basisText：代號換成畫面上的字，重複的只列一次、查不到的不顯示；沒有依據時不畫那一段', () => {
   assert.equal(basisText(null), null);
-  assert.deepEqual(basisText({ schools: ['fuyi', 'fuyi', '沒有這派'], cites: ['bazi:格局', 'bazi:沒有這筆'], limits: ['限制句照原樣。'] }), {
+  assert.deepEqual(basisText({ schools: ['fuyi', 'fuyi', '沒有這派'], cites: ['bazi:格局', 'bazi:沒有這筆'], dates: ['maya.year', 'maya.year'], limits: ['限制句照原樣。'] }), {
     schools: ['子平・扶抑法取喜用'],
     cites: ['《子平真詮》的取格與成敗救應（待考證）'],
+    dates: ['瑪雅・生日換年'],
     limits: ['限制句照原樣。'],
   });
-  assert.deepEqual(basisText({}), { schools: [], cites: [], limits: [] });
+  assert.deepEqual(basisText({}), { schools: [], cites: [], dates: [], limits: [] });
 });

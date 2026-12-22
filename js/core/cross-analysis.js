@@ -29,6 +29,7 @@ import { almanac } from './calendar.js';
 import { addDays, isoDate, daysInMonth } from './date.js';
 import { makeContract } from './contract.js';
 import { SCHOOLS, citeText } from './sources.js';
+import { periodDates, periodRule } from './date-rules.js';
 import { TOPICS, CLASS_LABEL, PARTIAL_NOTE, NONE_DO, FEW_NOTE, LIMITS, SYSTEM_LIMITS, DAY_NUMBER_YOUNG, TOPIC_LABEL_LIFE, crossWords, topicLabel, shishenFlip } from './cross-texts.js';
 
 export { TOPICS, PERIOD_TYPES, PERIOD_NOTE, CLASS_LABEL, RULES_TEXT } from './cross-texts.js';
@@ -499,17 +500,6 @@ function warningText(r, W) {
   return r.cls === 'differ' && parts.length === 1 ? `${parts[0]}，其他系統沒有特別的訊號。` : `${parts.join('；')}。`;
 }
 
-// 契約的換年、換日規則（V2 第 2 輪先放進契約，第 6 輪 X6 才在畫面上統一顯示）：照各轉接函式實際的算法寫，改算法時一起改
-const PERIOD_RULE = {
-  bazi: { yearRule: '立春換年', dayRule: '國曆日期當天的干支' },
-  ziwei: { yearRule: '農曆正月初一換年', dayRule: '農曆日期，以白天為準（不碰子時換日）' },
-  transit: { yearRule: '太陽回到出生度數那天換年', dayRule: '國曆日期' },
-  numerology: { yearRule: '國曆 1 月 1 日換年', dayRule: '國曆日期' },
-  maya: { yearRule: '生日換年', dayRule: '國曆日期' },
-  sky: { yearRule: '國曆', dayRule: '國曆日期' },
-  almanac: { yearRule: '農曆', dayRule: '國曆日期當天' },
-};
-
 /** 同一條規則（代號、流派、出處都一樣）在一個觀點裡只記一次 */
 function uniqRules(evidence) {
   const seen = new Map();
@@ -524,7 +514,7 @@ function uniqRules(evidence) {
 export function toContracts(r) {
   return r.systems.filter((s) => s.available).flatMap((s) => s.views.map((v) => makeContract({
     system: s.id, topic: v.topic, subject: 'viewed', scale: r.type,
-    period: { type: v.period.type, start: v.period.start, end: v.period.end, label: v.period.label, ...PERIOD_RULE[s.id] },
+    period: { type: v.period.type, start: v.period.start, end: v.period.end, label: v.period.label, ...periodRule(s.id) },
     school: s.school,
     plain: { summary: v.finding, advice: v.advice },
     professional: {
@@ -541,17 +531,21 @@ export function toContracts(r) {
 
 /**
  * 第二層「各系統的流派、出處與限制」：每個系統一筆（照 systems 的順序）。流派、出處從這段期間的契約收集
- * （系統主要的流派排第一個），限制照系統（cross-texts.js 的 SYSTEM_LIMITS）。字都在這裡組好，畫面只排版。
+ * （系統主要的流派排第一個），換年換日照選的期間（date-rules.js），限制照系統（cross-texts.js 的 SYSTEM_LIMITS）。
+ * 字都在這裡組好，畫面只排版。
+ * @param {object} r analyzePeriod 的結果
+ * @param {{sect?:1|2, ziweiYear?:string}} settings 排盤設定（出生那天算到幾點、紫微本命盤從哪天換年）
  */
-export function basisOf(r) {
+export function basisOf(r, settings) {
   const cs = toContracts(r);
   return r.systems.map((s) => {
-    if (!s.available) return { id: s.id, name: s.name, available: false, reason: s.reason, schools: [], cites: [], limits: [] };
+    if (!s.available) return { id: s.id, name: s.name, available: false, reason: s.reason, schools: [], cites: [], dates: '', limits: [] };
     const rules = cs.filter((c) => c.system === s.id).flatMap((c) => c.professional.rules);
     return {
       id: s.id, name: s.name, available: true, reason: '',
       schools: [...new Set([s.school, ...rules.map((x) => x.school)])].map((k) => SCHOOLS[k]),
       cites: [...new Set(rules.map((x) => x.cite).filter(Boolean))].map(citeText),
+      dates: periodDates(s.id, r.type, settings),
       limits: SYSTEM_LIMITS[s.id],
     };
   });

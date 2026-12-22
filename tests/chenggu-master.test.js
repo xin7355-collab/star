@@ -68,4 +68,6 @@ test('稱骨老師卡：流派、出處查得到；限制寫明同一個時辰�
   const b = basisText(basis);
   assert.match(b.limits[0], /同一個時辰出生的人都一樣/);
   assert.match(b.cites[0], /古籍出處待考證/);
+  // 稱骨不跟排盤設定走：選 0 點換日的人看到的也是同一句（V2 X6）
+  assert.deepEqual([basisText(basis, { sect: 1 }).dates, basisText(basis, { sect: 2 }).dates], [['稱骨・立春換年、23 點後出生算當天'], ['稱骨・立春換年、23 點後出生算當天']]);
 });

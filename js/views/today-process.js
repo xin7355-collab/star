@@ -51,7 +51,7 @@ function masterOfDay(data, ctx, TITLE) {
     remedies: m.remedies,
     boosts: m.boosts,
     // 只列今天的好壞真的用到的那幾家（換星座那天出生、沒有時間的人就沒有星座那一份）
-    basis: basisText(dayBasis({ systems: data.daily.parts.map((x) => x.system), noHour: !ctx.inputOf(data.person).time })),
+    basis: basisText(dayBasis({ systems: data.daily.parts.map((x) => x.system), noHour: !ctx.inputOf(data.person).time }), ctx.getSettings()),
     combos: m.combos,
     onGo: (view, opts) => ctx.go(view, opts),
   });

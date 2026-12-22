@@ -8,8 +8,8 @@
 // ・沒有「一週」的代號：本週的運勢是一天一天看出來的，記成日，起訖寫那七天。
 import { spanAge, yearsAge } from './age.js';
 
-/** 換年的規則：和交叉分析（cross-analysis.js 的 PERIOD_RULE）同一套字 */
-export const YEAR_RULE = { bazi: '立春換年', numerology: '國曆 1 月 1 日換年', maya: '生日換年', sky: '國曆', mixed: '各家起點不同' };
+/** 換年的規則：第二層「換年換日」那一行（date-rules.js）和交叉分析的契約用同一套字 */
+export const YEAR_RULE = { bazi: '立春換年', numerology: '國曆 1 月 1 日換年', maya: '生日換年', sky: '國曆 1 月 1 日換年', mixed: '各家起點不同' };
 
 const range = (start, end) => (start && end ? { start, end } : {});
 /** 國曆的一整年（流年數、時運的今年真的是 1 月 1 日到 12 月 31 日）；接在 yearSpan 的選項裡 */

@@ -17,15 +17,16 @@ const TONE = { good: 'tone-good', bad: 'tone-bad', info: 'tone-info' };
 const WHY_DEFAULT = '為什麼這樣說';
 
 /**
- * 依據與限制（收著的一段）：照哪一派算、出處、程式沒有看什麼；和交叉分析的「各系統的流派、出處與限制」同一種寫法。
+ * 依據與限制（收著的一段）：照哪一派算、出處、從哪天換年幾點換日、程式沒有看什麼；和交叉分析的「各系統的流派、出處與限制」同一種寫法。
  * 用段落不用 ul.reasons：清單的字級會蓋過 fine，限制句看起來比依據還大
- * @param {{schools:string[], cites:string[], limits:string[]}|null} basis 字已經換好（sources.js 的 basisText）；空的不畫
+ * @param {{schools:string[], cites:string[], dates:string[], limits:string[]}|null} basis 字已經換好（sources.js 的 basisText）；空的不畫
  */
 export function basisDetails(basis) {
   if (!basis || !(basis.schools.length + basis.cites.length + basis.limits.length)) return null;
   return h('details', { class: 'more master-basis' }, h('summary', { text: '依據與限制' }),
     basis.schools.length ? h('p', { class: 'fine', text: `流派：${basis.schools.join('、')}` }) : null,
     basis.cites.length ? h('p', { class: 'fine', text: `出處：${basis.cites.join('；')}` }) : null,
+    basis.dates.length ? h('p', { class: 'fine', text: `換年換日：${basis.dates.join('；')}` }) : null,
     basis.limits.map((t) => h('p', { class: 'fine', text: `限制：${t}` })));
 }
 
@@ -43,7 +44,7 @@ export function basisDetails(basis) {
  * closing：老師叮嚀（最後一句，口吻範本的「收尾安撫」：什麼時候轉、現在做什麼），放在三行結論下面、不收起來
  * 三行結論（#231）：一張以前 2–5 屏、滑不到化解。斷語下面先列 3 點，其餘（含 extra）收進「看完整解讀」；
  *   lead、notice（缺資料這類影響結論的提醒）、搭配看留在外面。fullOpen：重畫時保持打開（配對換關係）
- * basis：依據與限制（V2 第 2 輪）{ schools, cites, limits }，字已經換好（sources.js 的 basisText）；放在「看完整解讀」最後、收起來。
+ * basis：依據與限制（V2 第 2 輪）{ schools, cites, dates, limits }，字已經換好（sources.js 的 basisText）；放在「看完整解讀」最後、收起來。
  *   每一點的 scale、period（時間尺度）只是資料，畫面不顯示
  */
 /* inline：放在別的卡片裡面（例如瑪雅密碼的摺疊區塊），不再包一層卡片；id 給 design-qa 和捲動定位用 */

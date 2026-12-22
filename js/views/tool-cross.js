@@ -84,7 +84,7 @@ export async function drawCross(p, input, opts, { ctx }) {
   const rules = h('details', { class: 'more', id: 'cross-rules' }, h('summary', { text: '怎麼判斷的' }),
     X.RULES_TEXT.map((t) => h('p', { class: 'small', text: t })),
     h('p', { class: 'muted small', text: `${LIMITS[0]}；命理只是參考，重大決定還是看實際情況。` }));
-  // 第二層：各系統照哪個流派算、引用哪本書、有什麼限制（V2 第 2 輪；字在 core/cross-analysis.js 的 basisOf 組好）
+  // 第二層：各系統照哪個流派算、引用哪本書、從哪天換年幾點換日、有什麼限制（V2 第 2 輪、第 6 輪 X6；字在 core/cross-analysis.js 的 basisOf 組好）
   const basisBody = h('div', { class: 'cross-basis-body' });
   const basis = h('details', { class: 'more', id: 'cross-basis' }, h('summary', { text: '各系統的流派、出處與限制' }), basisBody);
   const topicsBox = h('div', { id: 'cross-topics' });
@@ -185,11 +185,12 @@ export async function drawCross(p, input, opts, { ctx }) {
     topicCards(r.life);
     groupBodies.forEach((body, i) => fill(body, h('ol', { class: 'cross-rows' },
       r.rows.filter((row) => TOPIC_GROUPS[i].ids.includes(row.topic)).map((row) => rowBlock(row, r.systems)))));
-    fill(basisBody, X.basisOf(r).map((b) => h('div', { class: 'cross-basis-sys', id: `cross-basis-${b.id}` },
+    fill(basisBody, X.basisOf(r, opts).map((b) => h('div', { class: 'cross-basis-sys', id: `cross-basis-${b.id}` },
       h('h4', { text: b.name }),
       b.available ? [
         h('p', { class: 'fine', text: `流派：${b.schools.join('、')}` }),
         b.cites.length ? h('p', { class: 'fine', text: `出處：${b.cites.join('；')}` }) : null,
+        b.dates ? h('p', { class: 'fine', text: `換年換日：${b.dates}` }) : null,
         b.limits.map((t) => h('p', { class: 'fine', text: `限制：${t}` })),
       ] : h('p', { class: 'muted small', text: b.reason }))));
   }

@@ -92,7 +92,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     closing: m.closing,
     why: m.why,
     notice,
-    basis: basisText(peopleBasis({ gan: [me.dayGan, me.yearGan], noHour: !input.time })),
+    basis: basisText(peopleBasis({ gan: [me.dayGan, me.yearGan], noHour: !input.time }), settings),
     combos: m.combos,
     onGo: (view, o) => (view === 'destiny' && o && o.tool && onTool ? onTool(o.tool) : ctx.go(view, o)),
     tail: actions(p, 'people', '我需要的人', m.verdict),

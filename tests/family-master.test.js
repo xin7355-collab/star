@@ -91,4 +91,7 @@ test('家人關係老師卡：犯太歲的那一年講得出是誰、幾歲；�
   for (const k of basis.schools) assert.ok(Object.hasOwn(SCHOOLS, k), k);
   for (const k of basis.cites) assert.ok(Object.hasOwn(CITES, k), k);
   assert.match(basisText(basis).limits[0], /以實際為準/);
+  // 有人犯太歲才多講「今年照立春、生肖照正月初一」（V2 X6）
+  assert.deepEqual(basisText(basis).dates, ['八字・立春換年、23 點後出生算隔天（排盤設定可改）', '犯太歲・今年照立春換、生肖照農曆正月初一換']);
+  assert.deepEqual(calm.basis.dates, ['bazi.year', 'bazi.birth']);
 });

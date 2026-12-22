@@ -139,6 +139,7 @@ export function hoursMaster({ life = 'work', known = null, ...o }) {
     basis: {
       schools: ['fuyi', 'western', 'chenggu'],
       cites: ['hours:校時'],
+      dates: ['bazi.year', 'bazi.birth', 'chenggu.year', 'chenggu.birth'],
       limits: [
         '這裡只比不同時辰排出來差在哪裡，沒有替你猜是幾點生的。',
         '推測的時辰是最像的一個，不是查證過的；校時辰的看法沒有研究證實。',

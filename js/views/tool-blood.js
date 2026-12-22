@@ -54,7 +54,7 @@ export function drawBlood(p, { ctx, actions, life = 'work', lifeOf = () => 'work
         verdict: m.verdict,
         points: m.points,
         closing: m.closing,
-        basis: basisText(m.basis),
+        basis: basisText(m.basis, ctx.getSettings()),
         notice: p.bloodType !== type ? h('p', { class: 'hint', text: `這是預覽。${p.name}在名單裡${p.bloodType ? `填的是 ${p.bloodType} 型` : '還沒填血型'}，到「我的」編輯才會存起來。` }) : null,
         tail: act,
       }),

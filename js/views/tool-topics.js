@@ -139,7 +139,7 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
       basis: basisText(topicBasis(m, {
         ziwei: prof.ziwei ? opts.ziweiSchool : null, maya: C.mayaAnalog ? opts.mayaCount : null, quiz: !!p.quiz,
         gan: [prof.bazi.pillars[2].gan, prof.bazi.pillars[0].gan], noHour: !input.time,
-      })),
+      }), opts),
       combos: m.combos,
       onGo: (view, o) => (view === 'destiny' && o && o.tool && onTool ? onTool(o.tool) : ctx.go(view, o)),
       id: 'topic-master',

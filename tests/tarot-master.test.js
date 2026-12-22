@@ -65,6 +65,7 @@ test('塔羅老師卡：七種牌陣 × 四個主題，每一副都過口吻與�
   assert.ok(Math.max(...closings.values()) / n < 0.2, JSON.stringify([...closings]));
   // 沒有讀使用者打的問題：限制要寫明，免得以為老師是照問題回答的
   const b = basisText(master('three', 'work', 1).m.basis);
+  assert.deepEqual(b.dates, [], '抽牌和年份、時刻無關：不畫「換年換日」');
   assert.deepEqual(b.schools, ['韋特系塔羅（78 張，正位逆位都讀）']);
   assert.deepEqual(b.cites, ['坊間通行的韋特系牌義，白話是這個 App 自己寫的（沒有古籍出處）']);
   assert.match(b.limits[0], /沒有讀你打的問題/);

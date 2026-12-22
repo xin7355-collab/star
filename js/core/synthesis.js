@@ -39,8 +39,10 @@ const TONE_WORD = { good: '順', bad: '辛苦', mixed: '好壞參半', neutral: 
 // 依據與限制（V2 第 2 批）：參與的每一家照哪一派算（代號見 sources.js 的 SCHOOLS）；紫微、瑪雅照設定的派別，由呼叫端傳 schools
 // 八字這一家：特質用月令格局（GEJU_TAGS）、這十年和今年的好壞照扶抑法的喜忌，和八字老師卡同兩個流派
 const SYS_SCHOOLS = { 占星: ['western'], 八字: ['fuyi', 'geju'], 生命靈數: ['numerology'], 血型: ['blood'] };
-// 「今年」各家從哪天算起（reading.js 的 yearSignals：八字排月曆這一年的流年、紫微流年從農曆新年換、流年數照國曆年、流年印記從生日起）
-const YEAR_START = [['八字', '八字從立春起'], ['紫微', '紫微從農曆新年起'], ['生命靈數', '生命靈數照國曆 1 月 1 日起'], ['瑪雅', '瑪雅從生日起']];
+// 每一家從哪天換年、幾點換日（date-rules.js 的代號，V2 X6）：八字、紫微的命盤本身就要看，一定列；
+// 其餘三家出生那一刻沒有換日的問題，有講今年才列（reading.js 的 yearSignals：占星、流年數照國曆年，流年印記從生日起）
+const SYS_DATES = { 八字: ['bazi.year', 'bazi.birth'], 紫微: ['ziwei.year', 'ziwei.birth'] };
+const YEAR_DATES = { 占星: ['western.year'], 生命靈數: ['numerology.year'], 瑪雅: ['maya.year'] };
 const NUM = ['', '一', '兩', '三', '四', '五', '六', '七', '八', '九'];
 /** 「三家同斷」：老師的講法。以前寫「3 個系統各自算」，使用者覺得像在講程式（2026-12-12） */
 export const agree = (n) => `${NUM[n] || n}家同斷`;
@@ -224,9 +226,10 @@ export function traitConsensus(said, quiz = null, life = 'work') {
  * @param {{quiz?:object|null, name?:string, year?:number, circular?:boolean, birthYear?:number|null, schools?:{ziwei?:string, maya?:string}}} o quiz：興趣與性格測驗（sanitizeQuiz 過的）；
  *   circular：出生時辰是用測驗推的（跟著時辰變的說法不算）；
  *   birthYear：國曆出生年（bazi.birthYear），有給才在年份後面寫「（42 歲）」。不能傳 pillarYear：1 月出生的人會多一歲；
- *   schools：紫微、瑪雅照設定排的是哪一派（sources.js 的 SCHOOLS 代號），「依據與限制」的流派照它寫；沒給就是預設的派別
+ *   schools：紫微、瑪雅照設定排的是哪一派（sources.js 的 SCHOOLS 代號），「依據與限制」的流派照它寫；沒給就是預設的派別；
+ *   noHour：沒有出生時間，「換年換日」不講 23 點後出生算哪一天
  */
-export function synthesize(reading, { quiz = null, name = '你', year = null, circular = false, birthYear = null, schools = {} } = {}) {
+export function synthesize(reading, { quiz = null, name = '你', year = null, circular = false, birthYear = null, schools = {}, noHour = false } = {}) {
   const W = name && name !== '你' ? name : '你';
   // 看別人時，「說法不一致」的裁判是平常相處看到的樣子（以前寫死「以你自己的經驗為準」，看媽媽的盤也叫你用自己的經驗判斷）
   const judge = W === '你' ? '以你自己的經驗為準' : '以平常相處看到的為準';
@@ -542,18 +545,22 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     .map((e) => ({ label: e.label, text: `${sourcesText(e.sources)}${e.systems.length > 1 ? '（血型只算一半，不足兩家同斷）' : ''}` }));
 
   // ── 依據與限制（V2 第 2 批，放在「看完整解讀」最後）：兩家同斷、血型算半家、測驗當裁判已經寫在「老師解盤怎麼整合的」，
-  // 這裡只寫各家的流派，和兩個容易誤會的地方：「今年」各家的起點不同、八字大運和紫微大限的十年起訖不同
+  // 這裡只寫各家的流派、從哪天換年，和兩個容易誤會的地方：「今年」各家的起點不同、八字大運和紫微大限的十年起訖不同
   const schoolOf = { ...SYS_SCHOOLS, 紫微: [schools.ziwei || 'ziwei-default'], 瑪雅: [schools.maya || 'maya-dreamspell'] };
   const yearSys = new Set(sig.year.map((s) => s.system));
-  const starts = [YEAR_START.filter(([s]) => yearSys.has(s)).map(([, t]) => t).join('、'), yearSys.has('占星') ? '占星看國曆這一年木星、土星換星座的前後' : ''].filter(Boolean);
   const limits = [];
   // 只有一家講今年時沒有起點不一樣的問題（生命靈數每個人都有，實際上一定有兩家以上）
-  if (yearSys.size > 1) limits.push(`「今年」各家的起點不同：${starts.join('；')}。`);
+  if (yearSys.size > 1) limits.push('「今年」各家的起點不同，放在一起看的是這一年的大方向。');
   const turning = ['占星', '瑪雅'].filter((x) => yearSys.has(x));
   if (turning.length) limits.push(`${turning.join('、')}一年裡會換，照日期分開看；順或辛苦的日子加起來不到四個月，不算這一年的好壞。`);
   if (dec.some((d) => d.system === '八字') && dec.some((d) => d.system === '紫微')) limits.push('八字大運照交運日換、紫微大限照虛歲換，兩家的十年起訖不同；兩家都看順或都看守，才寫成這十年的結論。');
   // 出處：只有八字的格局有古書可查（其餘各家沒有古籍出處，不硬湊）
-  const basis = { schools: [...new Set(systems.flatMap((s) => schoolOf[s] || []))], cites: systems.includes('八字') ? ['bazi:格局'] : [], limits };
+  const basis = {
+    schools: [...new Set(systems.flatMap((s) => schoolOf[s] || []))],
+    cites: systems.includes('八字') ? ['bazi:格局'] : [],
+    dates: systems.flatMap((s) => SYS_DATES[s] || (yearSys.has(s) && YEAR_DATES[s]) || []).filter((k) => !noHour || !k.endsWith('.birth')),
+    limits,
+  };
 
   const notes = circular && (reading.said || []).some((x) => x.hour)
     ? ['出生時間是用測驗推的：上升星座、紫微命宮就是照測驗挑出來的，本來就會像測驗，這裡不拿來當證據。']
