@@ -6256,13 +6256,19 @@ test.describe('動畫開啟時', () => {
     await expect(page.locator('.rt')).toHaveCount(0);
     const items = tv.locator('ol.tarot-list > li');
     await expect(items).toHaveCount(3);
-    // 儀式裡已經一張張翻開看過：下面的牌直接是翻開的
-    expect(await tv.locator('ol.tarot-list').evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.animationName === 'tc-flip' && a.playState === 'running').length)).toBe(0);
+    // 儀式裡已經一張張翻開看過：下面的牌直接是翻開的（老師的話上面那一排、打開逐張解讀都不再翻）
+    const flips = () => tv.evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.animationName === 'tc-flip' && a.playState === 'running').length);
+    await expect(tv.locator('#tarot-result .tc-row .tc')).toHaveCount(3);
+    expect(await flips()).toBe(0);
+    await openFold(page, 'tarot');
+    await expect(items.first()).toBeVisible();
+    expect(await flips(), '打開逐張解讀，牌又從牌背翻一次').toBe(0);
     // 念一次抽到哪幾張（和下面列出來的是同三張）；整張結果卡亮一圈
     await expect.poll(() => said(page).then((list) => list.length), { message: '只念一次抽到哪幾張' }).toBe(1);
     const [line] = await said(page);
-    expect(line).toMatch(/^抽好了：[^、]+（[正逆]位）、[^、]+（[正逆]位）、[^、]+（[正逆]位）。解讀在下面。$/);
-    const names = line.replace(/^抽好了：|。解讀在下面。$/g, '').split('、').map((x) => x.replace(/（[正逆]位）$/, ''));
+    expect(line).toMatch(/^抽好了：[^、]+（[正逆]位）、[^、]+（[正逆]位）、[^、]+（[正逆]位）。老師說：.+。$/);
+    expect(line.endsWith(`老師說：${await tv.locator('#tarot-result .master-verdict').textContent()}`), `念的結論和畫面上的一樣：${line}`).toBe(true);
+    const names = line.replace(/^抽好了：|。老師說：.+$/g, '').split('、').map((x) => x.replace(/（[正逆]位）$/, ''));
     for (const [i, name] of names.entries()) await expect(items.nth(i)).toContainText(name);
     expect(await page.evaluate(() => window.__animate.filter((a) => a.cls === 'glow-ring').length)).toBe(1);
   });
@@ -6514,6 +6520,11 @@ test('名單：新增農曆生日的家人（不搶走「我」）、從名單�
   await tv.getByRole('button', { name: '洗牌並抽牌' }).click();
   await expect(tv.locator('ol.tarot-list > li')).toHaveCount(3);
   await expect(tv.locator('#tarot-empty')).toHaveCount(0);
+  // 先是抽到的牌和老師的答案，逐張解讀收在下面
+  await expect(tv.locator('#tarot-result .card-head .sub')).toHaveText('三張牌陣・工作');
+  await expect(tv.locator('#tarot-result .master-verdict')).toHaveText(/^工作.+。$/);
+  await expect(tv.locator('#tarot-result .sum-claim')).toHaveCount(3);
+  await expect(tv.locator('#fold-tarot')).not.toHaveAttribute('open', '');
   // 每張牌有牌面圖、依主題的解讀；三張以上有整副牌的總結
   await expect(tv.locator('ol.tarot-list .tc')).toHaveCount(3);
   await expect(tv.locator('.tarot-topic').first()).toHaveText(/^工作：/);
@@ -10828,7 +10839,7 @@ const UI_STOPS = [
   { name: '塔羅', view: 'oracle', go: async (page) => {
     await oracle(page, '塔羅');
     await page.locator('#oracle-tarot').getByRole('button', { name: '洗牌並抽牌' }).click();
-    await expect(page.locator('#oracle-tarot ol.tarot-list li').first()).toBeVisible();
+    await expect(page.locator('#tarot-result .master-verdict')).toBeVisible();
   } },
   { name: '配對', view: 'oracle', go: async (page) => {
     await oracle(page, '配對');
@@ -11536,6 +11547,7 @@ test('塔羅：今日一張固定、牌陣推薦、凱爾特十字排成十字�
   // 同一個人同一天固定同一張（日期＋人算出來，Chromium 和 WebKit 一樣）
   await expect(daily.getByRole('heading', { name: '今日一張・我' })).toBeVisible();
   await expect(daily.locator('.tarot-name b')).toHaveText('權杖三');
+  await expect(daily.locator('p.say')).toHaveText([/^今天(留心)?：.+。$/, /^怎麼做：.+。$/]);
   await daily.getByRole('textbox', { name: '今日一張的心得' }).fill('今天很順');
   await daily.getByRole('button', { name: '存心得' }).click();
   await expect(page.locator('#toast')).toContainText('心得已存在這支手機');
@@ -11565,13 +11577,18 @@ test('塔羅：今日一張固定、牌陣推薦、凱爾特十字排成十字�
   // 逆位牌都有三種讀法
   const revCount = await tv.locator('ol.tarot-list > li.rev').count();
   await expect(tv.locator('ol.tarot-list .rev-ways')).toHaveCount(revCount);
-  // 點牌放大，關掉後回到原本的牌
-  await tv.locator('ol.tarot-list .tc-btn').first().click();
+  // 點牌放大，關掉後回到原本的牌：老師的話上面那一副、摺疊裡逐張解讀的牌都可以點
   const zoomDlg = page.locator('.tz[role="dialog"]');
-  await expect(zoomDlg).toBeVisible();
-  await expect(zoomDlg.locator('.tz-card svg')).toHaveCount(1);
-  await zoomDlg.getByRole('button', { name: '關閉' }).click();
-  await expect(page.locator('.tz')).toHaveCount(0);
+  await openFold(page, 'tarot');
+  for (const card of [tv.locator('.celtic .tc-btn').nth(9), tv.locator('ol.tarot-list .tc-btn').first()]) {
+    await card.click();
+    await expect(zoomDlg).toBeVisible();
+    await expect(zoomDlg.locator('.tz-card svg')).toHaveCount(1);
+    await expect(zoomDlg.locator('p.say').first()).toHaveText(/。怎麼做：.+。$/);
+    await zoomDlg.getByRole('button', { name: '關閉' }).click();
+    await expect(page.locator('.tz')).toHaveCount(0);
+    await expect(card).toBeFocused();
+  }
   // 二選一：選項名稱寫進牌位（只在畫面上）
   await spreadSel.selectOption('choice');
   await tv.getByRole('textbox', { name: '選擇 A 是什麼' }).fill('留在台北');
@@ -11579,6 +11596,66 @@ test('塔羅：今日一張固定、牌陣推薦、凱爾特十字排成十字�
   await tv.getByRole('button', { name: '洗牌並抽牌' }).click();
   await expect(tv.locator('ol.tarot-list .pos').nth(1)).toHaveText('選擇 A（留在台北）');
   await expect(tv.locator('.tarot-summary')).toContainText('選擇 A 是');
+});
+
+test('塔羅抽完先講答案（V2 第 5 輪 5B）：七種牌陣的老師結論都在第一屏、每張牌點得到、頁面不會左右滑；選項名稱只寫在總評，圖卡和紀錄都不寫', async ({ page }) => {
+  test.setTimeout(120_000);
+  await seed(page);
+  // 每次抽到固定的一副：版面（牌名幾個字、逆位幾張）才不會每次不一樣。圖卡上寫了什麼，從 canvas 畫字的地方記
+  await page.addInitScript(() => {
+    let s = 20261222;
+    const next = () => { s = (s + 0x6D2B79F5) >>> 0; let x = Math.imul(s ^ (s >>> 15), 1 | s); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return (x ^ (x >>> 14)) >>> 0; };
+    Crypto.prototype.getRandomValues = function fixed(a) { for (let i = 0; i < a.length; i += 1) a[i] = next(); return a; };
+    window.__drawn = [];
+    const draw = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function record(text, ...rest) { window.__drawn.push(String(text)); return draw.call(this, text, ...rest); };
+  });
+  const tv = page.locator('#oracle-tarot');
+  const result = tv.locator('#tarot-result');
+  const [A, B] = ['留在現在的公司', '跳槽去小公司'];
+  for (const [width, height] of [[390, 664], [320, 568]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await oracle(page, '塔羅');
+    const sel = tv.getByRole('combobox', { name: '牌陣' });
+    const spreads = await sel.locator('option').evaluateAll((os) => os.map((o) => o.value));
+    expect(spreads).toHaveLength(7);
+    for (const id of spreads) {
+      await sel.selectOption(id);
+      if (id === 'choice') {
+        await tv.getByRole('textbox', { name: '選擇 A 是什麼' }).fill(A);
+        await tv.getByRole('textbox', { name: '選擇 B 是什麼' }).fill(B);
+      }
+      await tv.getByRole('button', { name: '洗牌並抽牌' }).click();
+      await expect(result.locator('.master-verdict')).toBeVisible();
+      await settled(page, 'oracle');
+      await animationsDone(page);
+      const { top, bottom, bar } = await onScreen(result.locator('.master-verdict'));
+      expect(top, `${width} 寬 ${id}：結論不能躲在頁首後面`).toBeGreaterThan(60);
+      expect(top, `${width} 寬 ${id}：結論在第一屏`).toBeLessThan(bar);
+      // 凱爾特十字十張牌要點得到，320×568 只放得下牌，結論露出上緣；其他六種、和 390 寬的凱爾特十字，整段都看得到
+      if (width === 390 || id !== 'celtic') expect(bottom, `${width} 寬 ${id}：結論整段都在分頁列上面`).toBeLessThanOrEqual(bar);
+      // 每張牌都點得到、名字都寫出來；星屑灑開也不會把頁面撐寬（320 寬五張牌時撐寬過 8px）
+      const cards = await result.locator('.tc-btn').evaluateAll((els) => els.map((el) => { const q = el.getBoundingClientRect(); return [Math.round(q.width), Math.round(q.height)]; }));
+      expect(cards.length).toBe({ single: 1, three: 3, pob: 3, choice: 4, five: 5, relation: 5, celtic: 10 }[id]);
+      expect(cards.filter(([w, hh]) => Math.min(w, hh) < 44), `${width} 寬 ${id}：不到 44px 的牌`).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${width} 寬 ${id}：左右可以滑`).toBeLessThanOrEqual(0);
+      if (id !== 'choice') continue;
+      // 選項名稱是使用者自己打的：總評寫出來（比得出高下才寫），三行結論寫「選擇 A」，紀錄不寫
+      await expect(result.locator('.sum-claim').nth(0)).toHaveText(/^選擇 A：/);
+      await expect(result.locator('.sum-claim').nth(1)).toHaveText(/^選擇 B：/);
+      expect(await page.evaluate(() => localStorage.getItem('star.v1.history') || '')).not.toMatch(/現在的公司|小公司/);
+    }
+  }
+  // 圖卡：斷語、每張牌的白話、叮嚀；選項名稱不寫
+  await tv.getByRole('combobox', { name: '牌陣' }).selectOption('choice');
+  await tv.getByRole('button', { name: '洗牌並抽牌' }).click();
+  await expect(result.locator('.card-head .sub')).toHaveText(/^二選一牌陣/);
+  await page.evaluate(() => { window.__drawn.length = 0; });
+  await result.getByRole('button', { name: '存成圖卡' }).click();
+  await expect.poll(() => page.evaluate(() => window.__drawn.join('')), { message: '圖卡畫出老師叮嚀' }).toContain('老師叮嚀：');
+  expect(await page.evaluate(() => window.__drawn.join(''))).not.toMatch(/現在的公司|小公司/);
+  await page.keyboard.press('Escape');
 });
 
 test('塔羅：自訂牌組（檔名認牌、對不到的看縮圖指定是哪張牌、逐張換圖、牌背、改回內建、匯出 zip、移除）；圖只存在手機', async ({ page, baseURL }) => {
@@ -11625,8 +11702,13 @@ test('塔羅：自訂牌組（檔名認牌、對不到的看縮圖指定是哪�
   await tv.locator('input[aria-label="選擇這張牌的圖"]').setInputFiles({ name: 'IMG_5678.png', mimeType: 'image/png', buffer });
   await expect(tv.getByText('已換成你的圖：愚者')).toBeVisible();
   await expect(pick.locator('option[value="major-0"]')).toHaveText('愚者（已換）');
+  // 已經抽好的牌跟著換圖，打開的「看完整解讀」照樣開著（換一張圖，整塊結果會重畫）
+  await tv.getByRole('button', { name: '洗牌並抽牌' }).click();
+  await tv.locator('#tarot-result details.master-full > summary').click();
   await pick.selectOption('back');
   await tv.locator('input[aria-label="選擇這張牌的圖"]').setInputFiles({ name: 'IMG_9999.png', mimeType: 'image/png', buffer });
+  await expect(tv.locator('#tarot-result .tc-row .ta-back.custom')).toHaveCount(3);
+  await expect(tv.locator('#tarot-result details.master-full')).toHaveAttribute('open', '');
   await expect(tv.getByText('目前用自訂牌組：已換 3／78 張＋牌背，缺的牌用內建牌面。')).toBeVisible();
   await expect(tv.locator('.daily-tarot .tc-back .ta-back.custom')).toHaveCount(1);
   // 改回內建

@@ -180,6 +180,7 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   fortune.js synastry.js      運勢計分、配對（快速看星座；精準看兩張星盤的度數相位）
   fate-thread.js              配對結果的圖：兩人「紅線牽星」（命星、分數越低垂越多的紅線、星塵）、多人「星宿圖」（星位、連線粗細、名字標籤放得下才擺）的座標（只管畫面位置，分數由 synastry.js 決定）
   tarot.js tarot-reading.js   塔羅抽牌；牌位情境、主題（感情／工作／財運）、整副牌陣分析
+  tarot-master.js tarot-say.js  塔羅的老師怎麼看：整副牌一句答案、最關鍵的三張（只換講法，好壞照 tarot-reading.js）；78 張正逆位各一句白話和做法
   tarot-deck.js               自訂牌組：檔名認牌（中文、英文、常見編號；模糊的不猜）
   palm.js palm-texts.js       掌紋：掌心框座標、線形範本與描線判定、斷掌、白名單；解讀文字（兩端刻度、不論吉凶）、老師卡（palmMaster）
   calendar.js                 農曆換算、農民曆

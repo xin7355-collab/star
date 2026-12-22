@@ -515,9 +515,18 @@ ol.tarot-list { list-style: none; padding: 0; margin: var(--sp-2) 0; display: fl
 ol.tarot-list li {
   display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: var(--sp-3); align-items: start;
   background: var(--bg2); border: 1px solid var(--hairline); border-radius: 16px; padding: var(--sp-3);
-  animation: rise 0.5s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 260ms);
 }
 ol.tarot-list li.rev { border-style: dashed; }
+/* 逐張解讀收在摺疊裡：上面那一排已經翻過牌了，打開時不再翻一次 */
+ol.tarot-list :is(.tc-inner, .tc-sheen, .tc-dust i) { animation: none; }
+/* 抽到的牌排成一排（老師的話上面）：最多 5 張，320 寬每張也有 44px，點得到 */
+ol.tc-row { list-style: none; margin: var(--sp-2) 0 var(--sp-3); padding: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 78px)); justify-content: center; gap: var(--sp-2); }
+.tc-row li { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; font-size: var(--fs-label); line-height: 1.4; text-align: center; text-wrap: balance; }
+.tc-row .tc-btn { width: 100%; margin-bottom: var(--sp-1); }
+.tc-row .tc { width: 100%; height: auto; aspect-ratio: 3 / 5; }
+/* 4 張以上牌比較小，星屑也灑近一點：320 寬最右邊那張的星屑會超出畫面，整頁變得可以左右滑 */
+.tc-row.many .tc-dust { transform: scale(0.6); }
+.tc-q { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tarot-body p { margin: 6px 0 0; }
 .tarot-topic { padding-left: 10px; border-left: 3px solid var(--accent2); }
 .tarot-summary { padding: 10px var(--sp-3); border-radius: var(--radius-s); background: var(--accent-soft); }
@@ -1252,21 +1261,21 @@ path.palm-line.pl-life, path.palm-line.pl-head, path.palm-line.pl-heart, path.pa
 .deck-pick { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: var(--sp-card); align-items: start; margin: 6px 0 var(--sp-3); }
 .deck-preview { width: 78px; height: 130px; border-radius: 8px; overflow: hidden; box-shadow: 0 6px 16px var(--shadow); }
 .deck-pick .field { margin-top: 0; }
-.celtic { position: relative; width: 256px; height: 366px; margin: 6px auto var(--sp-card); }
+.celtic { position: relative; width: 236px; height: 326px; margin: var(--sp-2) auto var(--sp-3); }
 .celtic-card { position: absolute; }
-.celtic-card .tc { width: 52px; height: 87px; }
+.celtic-card .tc { width: 46px; height: 77px; }
 .celtic-no { position: absolute; top: -7px; left: -7px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--c-moon); color: var(--on-accent); font-size: var(--fs-min); font-weight: 800; line-height: 20px; text-align: center; box-shadow: 0 2px 6px var(--shadow); }
-.celtic .c1 { left: 60px; top: 139px; }
-.celtic .c2 { left: 60px; top: 139px; transform: rotate(90deg); z-index: 1; }
+.celtic .c1 { left: 64px; top: 124px; }
+.celtic .c2 { left: 64px; top: 124px; transform: rotate(90deg); z-index: 1; }
 .celtic .c2 .celtic-no { transform: rotate(-90deg); }
-.celtic .c3 { left: 60px; top: 239px; }
-.celtic .c4 { left: 0; top: 139px; }
-.celtic .c5 { left: 60px; top: 39px; }
-.celtic .c6 { left: 120px; top: 139px; }
-.celtic .c7 { left: 196px; top: 279px; }
-.celtic .c8 { left: 196px; top: 186px; }
-.celtic .c9 { left: 196px; top: 93px; }
-.celtic .c10 { left: 196px; top: 0; }
+.celtic .c3 { left: 64px; top: 211px; }
+.celtic .c4 { left: 0; top: 124px; }
+.celtic .c5 { left: 64px; top: 37px; }
+.celtic .c6 { left: 128px; top: 124px; }
+.celtic .c7 { left: 190px; top: 249px; }
+.celtic .c8 { left: 190px; top: 166px; }
+.celtic .c9 { left: 190px; top: 83px; }
+.celtic .c10 { left: 190px; top: 0; }
 
 /* 放大看一張牌：手指拖曳時 3D 傾斜，反光帶跟著移動，放開彈回 */
 .tz { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; background: var(--scrim); animation: fade 0.2s ease-out both; }
@@ -1373,7 +1382,7 @@ path.palm-line.pl-life, path.palm-line.pl-head, path.palm-line.pl-heart, path.pa
    載入中的轉圈和骨架閃光留著，那是在告訴你還在算 */
 :root[data-motion="lite"] body::after, :root[data-motion="lite"] .hour.now::after, :root[data-motion="lite"] .guide-ring { animation: none; }
 :root[data-motion="lite"] .tc-inner { animation-duration: 0.45s; animation-delay: calc(var(--i, 0) * 110ms); }
-:root[data-motion="lite"] ol.tarot-list li, :root[data-motion="lite"] .rv { animation-duration: var(--dur-fast) !important; animation-delay: 0s !important; }
+:root[data-motion="lite"] .rv { animation-duration: var(--dur-fast) !important; animation-delay: 0s !important; }
 /* 結果揭曉的金色描邊＋光暈（js/ui/reveal.js 放上去，亮一下就拿掉） */
 .glow-ring { position: absolute; inset: 0; border-radius: inherit; border: 1.5px solid var(--gold); box-shadow: 0 0 22px var(--accent-ring), inset 0 0 14px var(--accent-ring); pointer-events: none; }
 .balls > .glow-ring { inset: -6px; border-radius: 28px; }

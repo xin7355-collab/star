@@ -47,7 +47,7 @@
 | 首次開啟下載量（gzip） | ≤ 360 KB | `node scripts/perf-budget.mjs` | 收尾、CI |
 | 寫死的字級（css） | 剛好等於設計變數的寫變數；其他 ≤ 39 個 | `node scripts/design-tokens.mjs` | 收尾、CI |
 | 寫死的間距（css） | 剛好等於設計變數的寫變數；其他 ≤ 361 個 | `node scripts/design-tokens.mjs` | 收尾、CI |
-| 寫死的動畫時長（css） | 剛好等於設計變數的寫變數；其他 ≤ 80 個 | `node scripts/design-tokens.mjs` | 收尾、CI |
+| 寫死的動畫時長（css） | 剛好等於設計變數的寫變數；其他 ≤ 79 個 | `node scripts/design-tokens.mjs` | 收尾、CI |
 
 計算核心是 `js/core/`（可以在 Node 測的純計算）。覆蓋率門檻是 2026-11-30 量到的值（行 99.07%、分支 91.21%、函式 98.21%）
 往下留 0.5 左右的緩衝：有些計算用到「現在幾點」，不同時間跑會差 0.1 左右；新程式要附測試，不能讓整體變差。
@@ -75,7 +75,7 @@
 
 | 指標 | 今天 | 方向 |
 |---|---|---|
-| E2E 測試數（iphone-chromium） | 191 | 不能變少（刪測試由 floor-guard 擋） |
+| E2E 測試數（iphone-chromium） | 192 | 不能變少（刪測試由 floor-guard 擋） |
 
 ## 例外
 

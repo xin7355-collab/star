@@ -283,7 +283,7 @@ async function crawl() {
   await take('占卜｜配對', 'oracle');
   await page.locator('#view-oracle .seg label', { hasText: '塔羅' }).click();
   await page.locator('#oracle-tarot').getByRole('button', { name: '洗牌並抽牌' }).click();
-  await page.waitForSelector('#oracle-tarot ol.tarot-list li');
+  await page.waitForSelector('#tarot-result .master-verdict');
   await take('占卜｜塔羅', 'oracle');
   await page.locator('#view-oracle .seg label', { hasText: '樂透' }).click();
   // 這時頁首選的是最後一個人小寶（6 歲）：樂透不給號碼，只有說明和「看我的號碼」（2026-12-18 起）。以前在這裡等號碼球，

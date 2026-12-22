@@ -1,13 +1,19 @@
 // 「塔羅」（在「占卜」分頁裡）：今日一張、問的主題、牌陣（下拉，標出各主題推薦）、全螢幕抽牌儀式或直接抽、
 // 華麗牌面（點牌放大、手指拖曳 3D 傾斜）、凱爾特十字排成真正的十字、逆位三讀法、自訂牌組。
+// 抽完先看到牌和老師的答案（core/tarot-master.js），逐張解讀和整副牌分析收進「看每一張牌怎麼讀」（V2 第 5 輪 5B）：
+// 以前一張一張往下排，凱爾特十字十張要滑七屏多，整副牌怎麼看排在最底下。
 // 抽牌用裝置加密亂數；問題和二選一的選項名稱只留在畫面上，不儲存、不上傳。
 
 import { h, fill, segmented } from '../ui/dom.js';
 import { drawSpread, shuffleDeck, fromPicks, dailyCard, SPREADS, TOPIC_SPREAD, DECK } from '../core/tarot.js';
 import { readCard, readSpread, cardMark, TOPICS } from '../core/tarot-reading.js';
+import { tarotMaster, cardSay } from '../core/tarot-master.js';
+import { basisText } from '../core/sources.js';
 import { load, save } from '../ui/storage.js';
 import { order, motionPolicy, scrollToEl, settle, onMotionChange } from '../ui/motion.js';
 import { failureText } from '../ui/stale-module.js';
+import { masterCard } from '../ui/master.js';
+import { processFold } from '../ui/fold.js';
 import { revealResult, remaining, announce } from '../ui/reveal.js';
 import { tarotCard, openCardView, cardFace, cardBack } from '../ui/tarot-art.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
@@ -41,21 +47,23 @@ export function mountTarot(root, ctx) {
   const optB = h('input', { type: 'text', maxlength: 20, placeholder: '例如：換工作', 'aria-label': '選擇 B 是什麼' });
   const dailyBox = h('div', {});
   const controls = h('div', {});
-  const resultBox = h('div', {});
+  const resultBox = h('div', { class: 'master-box' });
   // 還沒抽牌（或換了主題、牌陣，舊結果拿掉）時：結果的位置不是一片空白，告訴他抽了之後這裡會出現什麼
   const showEmpty = () => fill(resultBox, h('section', { class: 'card', id: 'tarot-empty' },
     h('div', { class: 'illo-row' }, illustration('tarot'),
-      h('p', { class: 'hint', text: '還沒抽牌：選好主題和牌陣、想好問題，按上面的「洗牌並抽牌」。每張牌在哪個位置、正位逆位怎麼讀，會寫在這裡。' }))));
+      h('p', { class: 'hint', text: '還沒抽牌：選好主題和牌陣、想好問題，按上面的「洗牌並抽牌」。老師會先講整副牌的答案，再講最關鍵的幾張。' }))));
   const deckBox = h('div', {});
 
   const faceOf = (c) => ({ major: c.major, index: c.index, suit: c.suit, rank: c.rank, element: c.element, mark: cardMark(c), name: c.card, image: images.get(c.id) || null });
   const useRitual = () => ritualOn && motionPolicy() === 'full';
   const optionName = (pos) => (pos === '選擇 A' && optA.value.trim() ? `選擇 A（${optA.value.trim()}）` : pos === '選擇 B' && optB.value.trim() ? `選擇 B（${optB.value.trim()}）` : pos);
 
-  /** 一張牌放大時下面的解讀 */
+  /** 一張牌放大時下面的解讀：先白話和做法，再來是牌位、主題的讀法 */
   function zoomBody(c) {
+    const { say, act } = cardSay(c);
     return [
       h('div', { class: 'tarot-name' }, h('span', { class: 'badge', text: c.orientation }), c.major ? h('span', { class: 'badge alt', text: '大牌' }) : null, h('span', { class: 'muted small', text: `${c.element}元素` })),
+      h('p', { class: 'say' }, h('b', { text: `${say}。` }), `怎麼做：${act}。`),
       h('p', { class: 'muted', text: c.keywords }),
       c.position ? h('p', {}, h('b', { text: `${optionName(c.position)}：` }), h('span', { text: c.frame })) : null,
       c.topicText ? h('p', { class: 'tarot-topic', text: c.topicText }) : null,
@@ -102,6 +110,7 @@ export function mountTarot(root, ctx) {
   }
   function paintDaily(key, p) {
     const c = readCard(dailyCard(shownDate, p ? p.id : ''), 'general');
+    const [today] = tarotMaster({ cards: [c], spread: 'single' }).points;
     const notes = load('tarotDailyNotes', {}) || {};
     const note = h('input', { type: 'text', maxlength: 60, value: typeof notes[key] === 'string' ? notes[key] : '', placeholder: '今天的心得（可不填，只存在這支手機）', 'aria-label': '今日一張的心得' });
     fill(dailyBox, h('section', { class: 'card daily-tarot' },
@@ -110,7 +119,8 @@ export function mountTarot(root, ctx) {
         h('div', {},
           h('h2', { text: `今日一張${p ? `・${p.name}` : ''}` }),
           h('div', { class: 'tarot-name' }, h('b', { text: c.card }), h('span', { class: 'badge', text: c.orientation })),
-          h('p', { class: 'say', text: c.frame }))),
+          h('p', { class: 'say', text: `${today.claim}。` }),
+          h('p', { class: 'say' }, h('b', { text: '怎麼做：' }), today.so))),
       h('div', { class: 'row-input' }, note, h('button', {
         type: 'button',
         class: 'btn small',
@@ -216,10 +226,19 @@ export function mountTarot(root, ctx) {
     if (ritual) resultBox.querySelectorAll('.tc').forEach(settle);
     // 牌都翻開了才亮一下整張結果卡；讀螢幕軟體念一次抽到哪幾張
     revealResult(resultBox.firstElementChild, { delay: remaining(resultBox, 'tc-flip') });
-    announce(`抽好了：${r.cards.map((c) => `${c.card}（${c.orientation}）`).join('、')}。解讀在下面。`);
+    announce(`抽好了：${r.cards.map((c) => `${c.card}（${c.orientation}）`).join('、')}。老師說：${resultBox.querySelector('.master-verdict').textContent}`);
     // 存進本機紀錄：只存牌與主題，不存問題（畫面上承諾問題不儲存）
     ctx.addHistory({ type: 'tarot', title: `${r.label}牌陣・${topicLabel}`, summary: r.cards.map((c) => `${c.position}：${c.card}（${c.orientation}）`).join('；') });
     scrollToEl(resultBox);
+  }
+
+  /** 抽到的牌排成一排：位置、牌名，倒著的寫「逆位」；點一張放大看 */
+  function cardRow(cards) {
+    return h('ol', { class: cards.length > 3 ? 'tc-row many' : 'tc-row', 'aria-label': '抽到的牌', style: { '--n': String(cards.length) } }, cards.map((c, i) => h('li', {},
+      cardButton(c, i),
+      h('span', { class: 'pos', text: c.position }),
+      h('b', { text: c.card }),
+      c.orientation === '逆位' ? h('span', { class: 'badge', text: '逆位' }) : null)));
   }
 
   function renderResult() {
@@ -228,7 +247,10 @@ export function mountTarot(root, ctx) {
     const cards = r.cards.map((c) => readCard(c, lastResult.topic));
     const sp = readSpread(cards, r.spread);
     const topicLabel = TOPICS.find((t) => t.id === lastResult.topic).label;
-    const list = h('ol', { class: 'tarot-list' }, order(cards.map((c, i) => h(
+    const title = `${r.label}牌陣・${topicLabel}`;
+    const say = (options) => tarotMaster({ cards, spread: r.spread, topic: lastResult.topic, options });
+    const m = say({ a: optA.value, b: optB.value });
+    const list = h('ol', { class: 'tarot-list' }, cards.map((c, i) => h(
       'li',
       { class: c.orientation === '逆位' ? 'rev' : '' },
       cardButton(c, i),
@@ -240,34 +262,44 @@ export function mountTarot(root, ctx) {
         c.topicText ? h('p', { class: 'tarot-topic', text: c.topicText }) : null,
         revBlock(c),
         c.person ? h('p', { class: 'muted say', text: c.person }) : null),
-    ))));
-    fill(resultBox, h(
-      'section',
-      { class: 'card' },
-      h('h2', { text: `${r.label}牌陣・${topicLabel}` }),
-      q ? h('p', { class: 'muted', text: `問題：${q}` }) : null,
-      r.spread === 'celtic' ? celticLayout(cards) : null,
-      list,
-      cards.length >= 3
-        ? [
-          h('h3', { text: '整副牌怎麼看' }),
+    )));
+    fill(resultBox,
+      masterCard({
+        id: 'tarot-result',
+        sub: title,
+        lead: [
+          q ? h('p', { class: 'muted tc-q', text: `問題：${q}` }) : null,
+          r.spread === 'celtic' ? celticLayout(cards) : cardRow(cards),
+        ],
+        verdict: m.verdict,
+        points: m.points,
+        closing: m.closing,
+        basis: basisText(m.basis),
+        // 換牌圖、改設定會整塊重畫：打開的「看完整解讀」照樣開著
+        fullOpen: !!resultBox.querySelector('details.master-full')?.open,
+        tail: h('div', { class: 'actions' }, h('button', {
+          type: 'button',
+          class: 'btn',
+          text: '存成圖卡',
+          onclick: () => ctx.share({
+            title: `塔羅・${title}`,
+            subtitle: q ? `問題：${q}` : '',
+            private: ['subtitle'], // 自己寫的問題：匿名時拿掉
+            // 選項的名字也是自己寫的：圖卡上一律寫「選擇 A」「選擇 B」
+            lines: [say({}).verdict, ...cards.map((c) => `${c.position}｜${c.card}（${c.orientation}）：${cardSay(c).say}`), `老師叮嚀：${m.closing}`],
+          }, 'tarot.png'),
+        })),
+      }),
+      processFold([
+        h('section', { class: 'card', id: 'tarot-cards' },
+          h('h2', { text: '逐張解讀' }),
+          list,
+          h('p', { class: 'hint', text: '同一張牌放在不同位置、問不同的事，意思會不一樣：牌位決定怎麼讀（例如好牌落在「阻力」，是提醒你別太樂觀），主題決定看哪個面向。點牌可以放大看。' })),
+        cards.length >= 3 ? h('section', { class: 'card', id: 'tarot-whole' },
+          h('h2', { text: '整副牌怎麼看' }),
           h('p', { class: 'tarot-summary', text: sp.summary }),
-          sp.insights.length ? h('ul', { class: 'reasons' }, sp.insights.map((x) => h('li', { class: 'tone-info' }, h('b', { text: `${x.title}：` }), h('span', { text: x.text })))) : null,
-        ]
-        : null,
-      h('p', { class: 'hint', text: '同一張牌放在不同位置、問不同的事，意思會不一樣：牌位決定怎麼讀（例如好牌落在「阻力」，是提醒你別太樂觀），主題決定看哪個面向。點牌可以放大看。' }),
-      h('div', { class: 'actions' }, h('button', {
-        type: 'button',
-        class: 'btn',
-        text: '存成圖卡',
-        onclick: () => ctx.share({
-          title: `塔羅・${r.label}牌陣・${topicLabel}`,
-          subtitle: q ? `問題：${q}` : '',
-          private: ['subtitle'], // 自己寫的問題：匿名時拿掉
-          lines: [...cards.map((c) => `${c.position}｜${c.card}（${c.orientation}）：${c.keywords}`), cards.length >= 3 ? sp.summary : ''].filter(Boolean),
-        }, 'tarot.png'),
-      })),
-    ));
+          sp.insights.length ? h('ul', { class: 'reasons' }, sp.insights.map((x) => h('li', { class: 'tone-info' }, h('b', { text: `${x.title}：` }), h('span', { text: x.text })))) : null) : null,
+      ], { key: 'tarot', label: cards.length > 1 ? '看每一張牌怎麼讀' : '看這張牌怎麼讀' }));
   }
 
   /** 凱爾特十字：中間的十字（第 2 張橫壓在第 1 張上）＋右邊一柱（由下往上 7～10） */

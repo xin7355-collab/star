@@ -84,7 +84,7 @@ export const FEATURES = [
   { name: '太陽回歸盤', where: '時運・今年', keys: ['太陽回歸', '回歸盤', '生日盤', '生日運勢'], go: { view: 'fortune', period: 'year', focus: 'solar-return' } },
   // ── 占卜
   { name: '解惑（問一卦）', where: '占卜', keys: ['解惑', '問事', '問卦', '卜卦', '起卦', '易經占卜', '梅花易數', '梅花', '六爻', '易經', '周易', '擲銅錢', '金錢卦'], go: { view: 'oracle', panel: 'jiehuo' } },
-  { name: '塔羅', where: '占卜', keys: ['塔羅牌', '抽牌', '牌陣', '今日一張', '自訂牌組'], go: { view: 'oracle', panel: 'tarot' } },
+  { name: '塔羅', where: '占卜', keys: ['塔羅牌', '抽牌', '牌陣', '今日一張', '自訂牌組', '二選一', '選哪一個', '凱爾特十字'], go: { view: 'oracle', panel: 'tarot' } },
   { name: '樂透選號', where: '占卜', keys: ['樂透', '大樂透', '威力彩', '今彩539', '539', '選號', '彩券', '中獎機率'], go: { view: 'oracle', panel: 'lotto' } },
   { name: '配對', where: '占卜', keys: ['合盤', '合婚', '速配', '星座配對', '八字合婚', '另一半', '對象', '交往'], go: { view: 'oracle', panel: 'match' } },
   // ── 我的

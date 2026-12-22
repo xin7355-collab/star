@@ -982,7 +982,7 @@ async function tour(browser, width, prefix, opts) {
     await page.locator('#oracle-tarot').getByRole('combobox', { name: '牌陣' }).selectOption('celtic');
   }
   await page.locator('#oracle-tarot').getByRole('button', { name: '洗牌並抽牌' }).click();
-  await page.waitForSelector('#oracle-tarot ol.tarot-list li');
+  await page.waitForSelector('#tarot-result .master-verdict');
   files.push(await snap(page, `${prefix}tarot`, width));
   await oracle(page, '樂透');
   await page.waitForSelector('#oracle-lotto .balls');
