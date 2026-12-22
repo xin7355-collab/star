@@ -6279,8 +6279,8 @@ test.describe('動畫開啟時', () => {
     await seed(page);
     await page.goto('/');
     await settled(page, 'today');
-    // 今日外面只剩「老師說今天」和推算過程的摺疊兩塊（12/13 使用者要合併成一段）：兩塊依序浮上來
-    expect(await page.locator('#view-today .rv').count(), '今日第一次打開：卡片一張張浮上來').toBe(2);
+    // 今日外面只有三塊：「老師說今天」、「昨天過得怎麼樣」（準度紀錄，記過就沒有）、推算過程的摺疊，依序浮上來
+    expect(await page.locator('#view-today .rv').count(), '今日第一次打開：卡片一張張浮上來').toBe(3);
     await tab(page, 'fortune');
     await settled(page, 'fortune');
     expect(await page.locator('#view-fortune .rv').count(), '時運第一次打開：卡片一張張浮上來').toBeGreaterThan(3);
@@ -8616,8 +8616,69 @@ const drawCard = async (page, color) => Buffer.from(await page.evaluate((fill) =
   return c.toDataURL('image/png').split(',')[1];
 }, color), 'base64');
 
-const PREF_KEYS_SHOWN = ['fsHouse', 'srPlaces', 'shareAnon', 'tarotDailyNotes'];
+const PREF_KEYS_SHOWN = ['dayLog', 'fsHouse', 'srPlaces', 'shareAnon', 'tarotDailyNotes'];
 const readPrefs = (page) => page.evaluate((keys) => Object.fromEntries(keys.map((k) => [k, localStorage.getItem(`star.v1.${k}`)])), PREF_KEYS_SHOWN);
+
+test('準度紀錄：今日只問一次昨天過得怎麼樣，不寫昨天 App 說了什麼；按錯能改、存不進去要講；看別人不問；「我的」看得到天數，能改能刪', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-01T09:00:00+08:00'));
+  await seed(page, [ME, MOM]);
+  await page.goto('/');
+  const ask = page.locator('#today-log');
+  await expect(ask.getByRole('heading', { name: '昨天過得怎麼樣？' })).toBeVisible();
+  // 跨月也要問對天；看得到昨天 App 說什麼的話，打的分數會往那邊靠
+  await expect(ask).toContainText('11/30（一）那一天');
+  await expect(ask).not.toContainText(/大吉|小吉|宜守|指數|分/);
+  await ask.getByRole('button', { name: '不順', exact: true }).click();
+  await expect(ask).toContainText('記好了：昨天「不順」。已經記 1 天，滿 30 天開始對照。');
+  await ask.getByRole('button', { name: '按錯了，改一下' }).click();
+  await expect(ask.getByRole('button', { name: '不順', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await ask.getByRole('button', { name: '順', exact: true }).click();
+  await expect(ask).toContainText('記好了：昨天「順」。已經記 1 天');
+  const stored = () => page.evaluate(() => localStorage.getItem('star.v1.dayLog'));
+  expect(JSON.parse(await stored())).toEqual({ [`2026-11-30|${ME.id}`]: 1 });
+
+  // 在「我的」改了昨天那筆，今日的卡跟著變：兩頁寫的不能不一樣
+  await tab(page, 'me');
+  const box = page.locator('#view-me details:has(> #me-log)');
+  await box.locator('#me-log').click();
+  await box.getByRole('button', { name: '不順', exact: true }).click();
+  await expect(box).toContainText('順 0 天、普通 0 天、不順 1 天。');
+  await tab(page, 'today');
+  await expect(ask).toContainText('記好了：昨天「不順」。');
+
+  // 記過就不再問；「我的」看得到記了幾天，昨天那筆可以改
+  await page.goto('/');
+  await expect(page.locator('#today-hero')).toBeVisible();
+  await settled(page, 'today');
+  await expect(ask).toHaveCount(0);
+  await tab(page, 'me');
+  await box.locator('#me-log').click();
+  await expect(box).toContainText('已經記 1 天，滿 30 天開始對照。 順 0 天、普通 0 天、不順 1 天。');
+  await box.getByRole('button', { name: '普通', exact: true }).click();
+  await expect(box).toContainText('順 0 天、普通 1 天、不順 0 天。');
+  page.once('dialog', (d) => d.accept());
+  await box.getByRole('button', { name: '刪掉準度紀錄' }).click();
+  await expect(box).toContainText('已經記 0 天');
+  await expect(box.getByRole('button', { name: '刪掉準度紀錄' })).toHaveCount(0);
+  expect(await stored()).toBe('{}');
+
+  // 看的是媽媽：順不順是自己過的感覺，不替別人記
+  await page.goto('/');
+  await expect(ask).toBeVisible();
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  await who.selectOption(MOM.id);
+  await expect(page.locator('#today-hero h2')).toHaveText('媽媽的今天');
+  await settled(page, 'today');
+  await expect(ask).toHaveCount(0);
+  await who.selectOption(ME.id);
+
+  // 手機不讓存：要講，不能看起來像記好了
+  await expect(ask).toBeVisible();
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('滿了', 'QuotaExceededError'); }; });
+  await ask.getByRole('button', { name: '普通', exact: true }).click();
+  await expect(ask.getByRole('alert')).toContainText('沒有存成功');
+  await expect(ask).not.toContainText('記好了');
+});
 
 test('備份：換手機——舊手機匯出備份檔和牌組 zip，新手機（全新的瀏覽器）匯入後名單、紀錄、各工具的選擇、牌圖都在', async ({ page, browser, baseURL }) => {
   const requests = [];
@@ -8633,7 +8694,9 @@ test('備份：換手機——舊手機匯出備份檔和牌組 zip，新手機�
     localStorage.setItem('star.v1.tarotDailyNotes', JSON.stringify({ [`2026-11-25|${me}`]: '先把手上的事做完' }));
   }, [ME.id, MOM.id]);
   await page.goto('/');
-  // 舊手機：抽一次塔羅（一筆紀錄）、換一張自訂牌圖
+  // 舊手機：記一次昨天過得怎麼樣（準度紀錄）、抽一次塔羅（一筆紀錄）、換一張自訂牌圖
+  await page.locator('#today-log').getByRole('button', { name: '順', exact: true }).click();
+  await expect(page.locator('#today-log')).toContainText('記好了');
   await oracle(page, '塔羅');
   const tv = page.locator('#oracle-tarot');
   await tv.getByRole('button', { name: '洗牌並抽牌' }).click();
@@ -8650,7 +8713,7 @@ test('備份：換手機——舊手機匯出備份檔和牌組 zip，新手機�
   await me.getByRole('button', { name: '匯出備份檔' }).click();
   const link = page.locator('#sheet a[download]');
   await expect(link).toHaveAttribute('download', 'star-backup-20261125-1000.json');
-  await expect(page.locator('#sheet')).toContainText('名單 2 人、紀錄 1 筆、工具設定 4 項');
+  await expect(page.locator('#sheet')).toContainText('名單 2 人、紀錄 1 筆、工具設定 5 項');
   const backup = await page.evaluate(async (u) => (await fetch(u)).text(), await link.getAttribute('href'));
   expect(Object.keys(JSON.parse(backup).prefs).sort()).toEqual([...PREF_KEYS_SHOWN].sort());
   await page.click('#sheet-close');
@@ -8680,11 +8743,11 @@ test('備份：換手機——舊手機匯出備份檔和牌組 zip，新手機�
   // 從通訊軟體存下來的檔常常沒有副檔名：一樣認得出是備份檔
   await me2.locator('input[type="file"]').setInputFiles({ name: 'star-backup', mimeType: 'application/octet-stream', buffer: Buffer.from(backup) });
   const box = me2.locator('.import-box');
-  await expect(box).toContainText('2026/11/25 10:00 匯出・名單 2 人・紀錄 1 筆・工具設定 4 項');
+  await expect(box).toContainText('2026/11/25 10:00 匯出・名單 2 人・紀錄 1 筆・工具設定 5 項');
   await expect(box).toContainText('名單：我、媽媽');
   await box.getByRole('button', { name: '合併（保留手機上的）' }).click();
   const result = p2.getByRole('dialog', { name: '匯入結果' });
-  await expect(result).toContainText('已匯入：名單 2 人、紀錄 1 筆、工具設定 4 項');
+  await expect(result).toContainText('已匯入：名單 2 人、紀錄 1 筆、工具設定 5 項');
   await result.getByRole('button', { name: '好' }).click();
   await expect(me2.locator('ul.people li')).toHaveCount(2);
   expect(await readPrefs(p2), '各工具的選擇和舊手機一樣').toEqual(oldPrefs);

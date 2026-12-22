@@ -13,6 +13,7 @@ import { illustration } from '../ui/illustration.js';
 import { inPlace } from '../ui/in-place.js';
 import { reloadCard } from '../ui/fold.js';
 import { failureText, STALE_TEXT } from '../ui/stale-module.js';
+import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 
 const HISTORY_SHOWN = 50;
 
@@ -388,7 +389,19 @@ export function mountMe(root, ctx) {
     (cardMod ? Promise.resolve().then(() => draw(cardMod)) : import('./person-card.js').then((m) => { cardMod = m; return draw(m); })).catch(fail);
   }
 
-  // ── 紀錄
+  // 準度紀錄（昨天過得順不順）：打開才載入。每次打開都重畫，剛匯入的備份、剛在今日按的都看得到
+  function renderLog() {
+    const me = ctx.getPeople().find((p) => p.self);
+    if (!me) return null;
+    const box = h('div', {});
+    const draw = () => import('./day-log-card.js').then((m) => m.logBody(box, { person: me, today: zoneToday(DEFAULT_TZ) })).catch((err) => {
+      const text = failureText(err, '準度紀錄這次沒有打開：收起再打開一次；一直不行，把 App 從多工畫面往上滑掉再打開。', { net: STALE_TEXT.fetch });
+      if (text) fill(box, h('p', { class: 'warn', text }));
+    });
+    return h('details', { class: 'more', ontoggle: (e) => { if (e.currentTarget.open) draw(); } }, h('summary', { id: 'me-log', text: '準度紀錄：App 說得準不準' }), box);
+  }
+
+  // ── 紀錄：查詢紀錄、準度紀錄放同一張卡
   function renderHistory() {
     const list = ctx.getHistory();
     const people = Object.fromEntries(ctx.getPeople().map((p) => [p.id, p.name]));
@@ -428,6 +441,7 @@ export function mountMe(root, ctx) {
           ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn ghost', text: '清除全部紀錄', onclick: () => { if (window.confirm('確定清除全部查詢紀錄？')) ctx.clearHistory(); } }))
           : null,
       ),
+      renderLog(),
     );
   }
 

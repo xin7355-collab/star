@@ -5,6 +5,7 @@
 // iCloud 還沒下載完，都要說得出是哪一種、使用者接下來能怎麼做；能讀的部分照常匯入，讀不了的列出名字和數量。
 
 import { SCHEMA, LIMITS, ID_RE, sanitizePerson, sanitizeHistory, sanitizeSettings } from './records.js';
+import { cleanLog, newestLogs, personOfKey } from './day-log.js';
 import { MOUNTAINS } from './compass.js';
 import { isZipHead, listZip, readEntry, readEntryBytes, readBytes } from './unzip.js';
 
@@ -72,6 +73,13 @@ const PERSON_MAPS = {
     personOf: (key) => key.slice(11) || null,
     rekey: (key, id) => `${key.slice(0, 11)}${id}`,
     keep: (entries) => newestNotes(entries),
+  },
+  // 準度紀錄 {"日期|人的代號": 1 順、0 普通、-1 不順}
+  dayLog: {
+    clean: cleanLog,
+    personOf: personOfKey,
+    rekey: (key, id) => `${key.slice(0, 11)}${id}`,
+    keep: newestLogs,
   },
 };
 const newestNotes = (entries) => [...entries].sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0)).slice(0, NOTE_KEEP);
@@ -444,7 +452,7 @@ function remapPrefs(prefs, idMap) {
 /**
  * 匯入後各工具設定要寫成什麼（只回要寫的鍵）。
  * merge：新手機整份用備份檔的；不然手機上有的保留、沒有的才用備份檔的；
- *   依人存的（回歸盤地點、塔羅心得）一筆一筆補，手機上的同一筆不蓋掉。
+ *   依人存的（回歸盤地點、塔羅心得、準度紀錄）一筆一筆補，手機上的同一筆不蓋掉。
  * replace：備份檔有的鍵整個換掉，備份檔沒有的保留手機上的。
  */
 export function planPrefs(local, incoming, plan) {

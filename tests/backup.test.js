@@ -92,6 +92,7 @@ test('各工具設定：只收白名單，型別不對、不認得的代號、__
     fsArea: 'kitchen',
     fsIssues: ['door-mirror', 'door-mirror', '<script>', 3, 'bed-beam'],
     tarotDailyNotes: { [`2026-12-09|${ID('a')}`]: '  今天很順\u0000利  ', '2026-12-08|': '沒選人', 'bad|key': 'x', '2026-12-07|p-x': '代號不對', '2026-12-06|': '   ' },
+    dayLog: { [`2026-12-09|${ID('a')}`]: -1, '2026-12-08|': 1, 'bad|key': 1, [`2026-12-07|${ID('a')}`]: '順' },
     tarotRitual: false,
     matchMode: 'precise',
     matchStatus: 'married',
@@ -109,6 +110,7 @@ test('各工具設定：只收白名單，型別不對、不認得的代號、__
   assert.deepEqual(p.fsHouse, { sit: '子', year: 2001, deg: 3.5 });
   assert.deepEqual(p.fsIssues, ['door-mirror', 'bed-beam']);
   assert.deepEqual(p.tarotDailyNotes, { [`2026-12-09|${ID('a')}`]: '今天很順利', '2026-12-08|': '沒選人' });
+  assert.deepEqual(p.dayLog, { [`2026-12-09|${ID('a')}`]: -1 });
   assert.equal({}.polluted, undefined);
   assert.equal('jiehuoRecent' in p, false, '最近起的卦不進備份（隱私）');
   assert.equal('view' in p, false, '畫面停在哪不進備份');
@@ -347,6 +349,22 @@ test('工具設定：新手機整份用備份的；已經在用的只補沒有�
   const replace = planPrefs(local, incoming, { mode: 'replace', fresh: true, idMap: new Map() });
   assert.equal(replace.lottoGame, 'dailycash');
   assert.deepEqual(replace.srPlaces, { [b]: 'newyork', [c]: 'london' });
+});
+
+test('準度紀錄：備份檔帶得走；合併時逐天補、手機上記過的那天不蓋；別人的紀錄留在別人的代號，不會混成我的', () => {
+  const me = ID('a');
+  const old = ID('b'); // 同一個人在舊手機上的代號
+  const other = ID('c');
+  const day = (n) => `2026-12-${String(n).padStart(2, '0')}`;
+  const log = { [`${day(9)}|${old}`]: 1, [`${day(8)}|${old}`]: -1, [`${day(8)}|${other}`]: 0, [`2026-02-30|${old}`]: 1, [`${day(7)}|${old}`]: 5 };
+  assert.ok(PREF_KEYS.includes('dayLog'));
+  const saved = collectPrefs((k) => (k === 'dayLog' ? log : null)).dayLog;
+  assert.deepEqual(saved, { [`${day(9)}|${old}`]: 1, [`${day(8)}|${old}`]: -1, [`${day(8)}|${other}`]: 0 }, '沒有這一天、評分不對的不帶');
+  const back = validateBackup(JSON.parse(backupText({ people: [], history: [], settings: {}, prefs: { dayLog: log } }).text));
+  assert.deepEqual(back.value.prefs.dayLog, saved);
+  const idMap = new Map([[old, me], [other, other]]);
+  const merged = planPrefs({ dayLog: { [`${day(9)}|${me}`]: 0 } }, { dayLog: log }, { mode: 'merge', fresh: false, idMap }).dayLog;
+  assert.deepEqual(merged, { [`${day(9)}|${me}`]: 0, [`${day(8)}|${me}`]: -1, [`${day(8)}|${other}`]: 0 });
 });
 
 test('預覽文字：匯出時間、人數、略過的名字', () => {

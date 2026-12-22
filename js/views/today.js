@@ -33,6 +33,7 @@ function loadModules() {
     import('../core/warning-focus.js'),
     import('../core/today-story.js'),
     import('../core/timing-life.js'),
+    import('./day-log-card.js'),
   ]);
 }
 
@@ -62,7 +63,7 @@ export function mountToday(root, ctx) {
   }
 
   function cardsOf(mods) {
-    const [{ buildBazi, liunian, liChunYear, beforeLiChun }, T, W, D, CAL, NUM, MS, WR, WF, TS, TL] = mods;
+    const [{ buildBazi, liunian, liChunYear, beforeLiChun }, T, W, D, CAL, NUM, MS, WR, WF, TS, TL, LOG] = mods;
     const person = ctx.getActive();
     const natal = ctx.getNatal();
     const input = person ? ctx.inputOf(person) : null;
@@ -126,7 +127,7 @@ export function mountToday(root, ctx) {
       holds: ['today-hours', data.windfall && 'today-luck', 'today-lucky', 'today-maya'].filter(Boolean),
       build: () => import('./today-process.js').then((m) => m.processCards(data, { ctx, W, TITLE })),
     });
-    return [person ? heroCard(data) : welcomeCard(data), fold].filter(Boolean);
+    return [person ? heroCard(data) : welcomeCard(data), LOG.askCard({ person, today }), fold].filter(Boolean);
   }
 
   function dateLine({ today, alm, jieqi }) {
