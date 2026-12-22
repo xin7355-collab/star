@@ -11,7 +11,7 @@
 import { Solar, LunarYear } from '../../vendor/lunar.js';
 import { tw } from './zh.js';
 import { yearGanZhi, yongShen, avoidReason, liChunYear, beforeLiChun } from './bazi.js';
-import { FLY_ORDER, flyAt, yearCenter, taisuiOfYear, yearSha } from './year-sha.js';
+import { FLY_ORDER, flyAt, yearCenter, taisuiOfYear, yearSha, taisuiFacing } from './year-sha.js';
 import { ZIWEI_STARS } from './reading-texts.js';
 import { KUA_STAR_DETAIL } from './fengshui-fix.js';
 
@@ -345,24 +345,6 @@ function whereLong(spot, ys) {
 }
 
 /**
- * 座位「可坐不可向」：不要面向太歲（出處見 tool-fengshui.js 飛星卡的註解）。回傳一個函式：給方位，回傳 null 或那個方位在哪段時間是太歲的講法。
- * 生氣、天醫、延年是建議面向的方位，剛好是太歲時以前照樣叫人面向，和飛星卡「座位不要面向太歲」打架（2026 年坎卦的延年在南）。
- * 1 月立春前：立春前的太歲（上一年的）和立春起的太歲都算，座位一擺就是一整年；兩年的太歲同一個方位（丑寅、辰巳、未申、戌亥）寫「立春前後」。
- */
-function taisuiFacing(fs, before, nfs) {
-  const when = before ? `立春（${before.m}/${before.d}）` : '';
-  return (dir) => {
-    const now = fs.taisui.dir === dir;
-    const later = !!nfs && nfs.taisui.dir === dir;
-    if (!now && !later) return null;
-    if (!before) return { is: '今年是', also: '今年也是', here: '今年這裡是', lead: '', back: '' };
-    if (now && later) return { is: '立春前後都是', also: '立春前後也都是', here: '立春前後這裡都是', lead: '', back: '' };
-    if (now) return { is: `${when}前還是`, also: `${when}前也還是`, here: `${when}前這裡還是`, lead: '這段時間', back: `；立春起可以面向${dir}` };
-    return { is: `${when}起是`, also: `${when}起也是`, here: `${when}起這裡是`, lead: '那天起', back: '' };
-  };
-}
-
-/**
  * 方位卡（八宅）吉方這一年的講法：吉方落在那一年的五黃、二黑、太歲、歲破時不叫人「加強」擺東西（和開運擺設同一套：那裡只做化解）；
  * 生氣、延年剛好是太歲時不叫人面向。以前方位卡照樣寫「加強：放綠色植物」「辦公桌面向這裡」，和上面的佈置重點打架。
  * 1 月立春前（nbad 是立春起那一年的煞位）：吉方是自己的、不跟著年換，東西一擺就過了立春，兩段時間都看，和養魚同一套：
@@ -473,7 +455,7 @@ export function buildFengshui({ bazi = null, ziwei = null, birth, gender = null,
   const nine = fs.stars.find((s) => s.star === 9);
   const eight = fs.stars.find((s) => s.star === 8);
   const five = fs.stars.find((s) => s.star === 5);
-  const facing = taisuiFacing(fs, before, nfs);
+  const facing = taisuiFacing(today);
 
   const plan = [];
   plan.push(`找財位：${corner.text}`);

@@ -188,12 +188,12 @@ export async function drawFamily(p, input, opts, { ctx, actions }) {
   folded.push(watchCard(year, '今年', overview.watch));
   if (next) folded.push(watchCard(next.year, next.word, nextWatch));
 
-  if (overview.rooms.length) {
-    const g = overview.groups;
+  const { rooms, groups: g } = FM.roomsOf(named, opts.today);
+  if (rooms.length) {
     folded.push(h('section', { class: 'card' }, cardHead(h, 'compass', '房間怎麼分（八宅）', `東四命 ${g.東四命} 人・西四命 ${g.西四命} 人`),
-      h('ul', { class: 'reasons' }, overview.rooms.map((r) => h('li', { class: 'tone-info' }, h('b', { text: `${r.name}（${r.kua}・${r.group}）：` }), h('span', { text: r.text })))),
+      h('ul', { class: 'reasons' }, rooms.map((r) => h('li', { class: 'tone-info' }, h('b', { text: `${r.name}（${r.kua}・${r.group}）：` }), h('span', { text: r.text })))),
       h('p', { class: 'hint', text: g.東四命 && g.西四命 ? '家裡東四命、西四命都有：大門、客廳以主要負擔家計的人為準，其他人用自己的臥室位置和床頭方向調整。' : '全家同一組（都是東四命或都是西四命），房子的方位很好安排。' }),
-      overview.rooms.length < members.length ? h('p', { class: 'muted small', text: '沒有填性別的家人算不出命卦，到「我的」補上就會出現。' }) : null));
+      rooms.length < members.length ? h('p', { class: 'muted small', text: '沒有填性別的家人算不出命卦，到「我的」補上就會出現。' }) : null));
   }
   return [...cards, ...folded.map(asProcess)];
 }

@@ -12,6 +12,7 @@ import { branchRelations, ganRelation, taiSui, liunian, yearGanZhi, avoidReason 
 import { SHENGXIAO, ZHI } from './calendar.js';
 import { starKeywords } from './reading-texts.js';
 import { ageAt, ADULT, YOUNG_LIUNIAN } from './age.js';
+import { shaTimes, taisuiFacing } from './year-sha.js';
 
 const WX = ['木', '火', '土', '金', '水'];
 const SHENG = { 木: '火', 火: '土', 土: '金', 金: '水', 水: '木' };
@@ -351,20 +352,39 @@ export function familyOverview(members, year, word = '今年') {
       });
     }
   }
-  const rooms = members.filter((m) => m.kua).map((m) => {
-    const d = (k) => m.kua.stars.find((s) => s.key === k).dir;
-    return { name: m.name, kua: m.kua.name, group: m.kua.group, text: `臥室在房子的延年方（${d('延年')}）或天醫方（${d('天醫')}）最好；床頭朝天醫（${d('天醫')}），書桌面向生氣（${d('生氣')}）。` };
-  });
-  const groups = { 東四命: rooms.filter((r) => r.group === '東四命').length, 西四命: rooms.filter((r) => r.group === '西四命').length };
   return {
     byWx,
     missing,
     helpers,
     topNeed: topNeed ? { wx: topNeed[0], count: topNeed[1], ...BRIDGE[topNeed[0]] } : null,
     watch,
-    rooms,
-    groups,
   };
+}
+
+/**
+ * 每個人的房間方位（八宅）：延年、天醫放臥室，床頭朝天醫，書桌面向生氣。
+ * 碰到這一年的煞和開運佈置同一套（year-sha.js）：座位不要面向太歲；臥室那兩個方位有煞時，已經住著的照舊，先不搬過去、不裝修
+ * （歲破「其地不可興造、移徙」，《欽定協紀辨方書》卷三）。古籍講的是動工、搬遷和坐向，沒有查到專講床頭的，所以床頭照八宅、只提醒不搬動。
+ * 以前不看年份：每年都有一個命卦的生氣剛好是太歲，這裡寫「書桌面向生氣（南）」，開運佈置叫同一個人「座位不要面向南」（2026 年震卦，V2 F5）
+ */
+export function roomsOf(members, today) {
+  const facing = taisuiFacing(today);
+  const rooms = members.filter((m) => m.kua).map((m) => {
+    const d = (k) => m.kua.stars.find((s) => s.key === k).dir;
+    const at = (k) => `${k}（${d(k)}）`;
+    const t = facing(d('生氣'));
+    const desk = t
+      ? `書桌改面向${at(['天醫', '延年'].find((k) => !facing(d(k))))}：${at('生氣')}${t.is}太歲，${t.lead}座位不要面向那邊`
+      : `書桌面向${at('生氣')}`;
+    const sha = shaTimes([d('延年'), d('天醫')], today).map((x) => `${x.when}${x.list.map((s) => `${s.dir}有${s.what.join('、')}`).join('、')}`).join('；');
+    return {
+      name: m.name,
+      kua: m.kua.name,
+      group: m.kua.group,
+      text: `臥室在房子的延年方（${d('延年')}）或天醫方（${d('天醫')}）最好；床頭朝${at('天醫')}，${desk}。${sha ? `${sha}：已經住在那邊的照舊，先不要搬過去、不要裝修。` : ''}`,
+    };
+  });
+  return { rooms, groups: { 東四命: rooms.filter((r) => r.group === '東四命').length, 西四命: rooms.filter((r) => r.group === '西四命').length } };
 }
 
 export { BRIDGE };

@@ -19,6 +19,7 @@ import { qimenChart, palaceReading, yearLife, goodDirections, chartNotes } from 
 import { STAR, DOOR, GOD, STEM, QIMEN_HELP, QIMEN_SCHOOLS } from '../core/qimen-texts.js';
 import { qimenMaster } from '../core/qimen-master.js';
 import { basisText } from '../core/sources.js';
+import { dirShaNote } from '../core/year-sha.js';
 
 // 上南下北（奇門排盤的傳統擺法，和其他奇門軟體、老師的盤一樣）：巽離坤／震中兌／艮坎乾
 const LAYOUT = [4, 9, 2, 3, 5, 7, 8, 1, 6];
@@ -362,7 +363,7 @@ export async function drawQimen(p, input, opts) {
     if (painted) for (const box of [masterBox, hoursBox, gridBox]) { settle(box); swapIn(box); }
     painted = true;
     cells = cells.filter((b) => b.dataset.p);
-    fill(goodLine, `這個時辰比較順的方向：${goods.map((r) => `${r.dir}（${r.gua}${r.kong ? '，空' : ''}）`).join('、')}。${goods.some((r) => r.kong) ? '標「空」的是旬空，好事容易落空、拖延，排在最後。' : ''}點格子看為什麼。`);
+    fill(goodLine, `這個時辰比較順的方向：${goods.map((r) => `${r.dir}（${r.gua}${r.kong ? '，空' : ''}）`).join('、')}。${goods.some((r) => r.kong) ? '標「空」的是旬空，好事容易落空、拖延，排在最後。' : ''}${dirShaNote(goods.map((r) => r.dir), when, now)}點格子看為什麼。`);
     pick(picked);
     if (life) fill(lifeBody, ...lifeEl(c, timeText));
   }

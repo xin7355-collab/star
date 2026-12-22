@@ -12,9 +12,11 @@
 // 1 月立春前兩段時間都看（座位、魚缸、擺件一放就過了立春）。測試自己算太歲和飛星，不借用程式裡的那一份。離線可跑。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBazi } from '../js/core/bazi.js';
-import { buildFengshui, fishAdvice, flyingStars, badDirs } from '../js/core/fengshui.js';
-import { yearSha as appSha, dirShaNote } from '../js/core/year-sha.js';
+import { buildBazi, yongShen } from '../js/core/bazi.js';
+import { buildFengshui, fishAdvice, flyingStars, badDirs, personalDirections } from '../js/core/fengshui.js';
+import { yearSha as appSha, dirShaNote, lifeDirNote } from '../js/core/year-sha.js';
+import { roomsOf } from '../js/core/family.js';
+import { baziMaster, WX_BOOST } from '../js/core/master-texts.js';
 
 const inputOf = (date, time) => ({ date, time, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null });
 const who = (y, m, d, gender, time = { h: 10, mi: 0 }) => ({ date: { y, m, d }, time, gender });
@@ -263,4 +265,90 @@ test('今天的喜神、財神方位碰到那一年的煞：講清楚長期擺�
   // 2027/1/20 立春前還是丙午年的煞；2027/2/4 立春起換成丁未年：西南（太歲）、東北（歲破）、北（五黃）、西（二黑）
   assert.equal(at(['西北', '東北'], 2027, 1, 20), '西北立春前有煞，長期擺東西照命盤的「開運佈置」。');
   assert.equal(at(['西北', '東北'], 2027, 2, 4), '東北今年有煞，長期擺東西照命盤的「開運佈置」。');
+});
+
+test('奇門挑別年的日子（V2 F7）：寫那一年的年份，不寫「今年」；同一年照寫「今年」', () => {
+  const at = (date, today) => dirShaNote(['南', '西北', '東', '西南'], date, today);
+  assert.equal(at({ y: 2026, m: 12, d: 25 }, DEC), '南、西北今年有煞，長期擺東西照命盤的「開運佈置」。');
+  assert.equal(at({ y: 2028, m: 3, d: 1 }, DEC), '西南 2028 年有煞，長期擺東西照命盤的「開運佈置」。'); // 2028 戊申：太歲、五黃都在西南
+  // 1 月立春前還是上一年的煞：看的那天和今天同一個流年，照寫「立春前」
+  assert.equal(at({ y: 2027, m: 1, d: 25 }, JAN27), '南、西北立春前有煞，長期擺東西照命盤的「開運佈置」。');
+});
+
+test('家人的房間（V2 F5）：書桌面向哪裡和開運佈置同一個答案；延年、天醫有煞時寫出來、先不搬過去；八個命卦 × 24 年 × 立春前後', () => {
+  // 以前不看年份：2026 年震卦寫「書桌面向生氣（南）」，開運佈置叫同一個人「座位不要面向南」；每年都有一個命卦是這樣
+  const kuas = new Map();
+  for (let y = 1960; y < 2000; y += 1) for (const gender of ['男', '女']) {
+    const kua = personalDirections({ y, m: 6, d: 15 }, gender);
+    if (!kuas.has(kua.name)) kuas.set(kua.name, { kua, p: who(y, 6, 15, gender) });
+  }
+  assert.equal(kuas.size, 8);
+  const seen = { moved: 0, before: 0, sha: 0, clean: 0 };
+  for (const { kua, p } of kuas.values()) {
+    const dir = Object.fromEntries(kua.stars.map((s) => [s.key, s.dir]));
+    const bazi = buildBazi(inputOf(p.date, p.time), { gender: p.gender, today: DEC });
+    for (let year = 2026; year < 2050; year += 1) for (const today of [{ y: year, m: 1, d: 20 }, { y: year, m: 3, d: 1 }]) {
+      const tag = `${kua.name}＠${year}-${today.m}`;
+      const jan = today.m === 1;
+      const s0 = yearSha(jan ? year - 1 : year);
+      const s1 = jan ? yearSha(year) : null;
+      const desk = buildFengshui({ bazi, birth: p.date, gender: p.gender, today }).desk[0].rule;
+      const { text } = roomsOf([{ name: '小美', kua }], today).rooms[0];
+      const no = [s0, s1].some((s) => s && s.taisui === dir.生氣);
+      // 「不要面向東南」也含「不要面向東」：方位後面要接標點才算同一個
+      assert.equal(no, ['，', '。'].some((end) => desk.includes(`座位不要面向${dir.生氣}${end}`)), `${tag} 開運佈置：${desk}`);
+      assert.equal(text.includes(`書桌面向生氣（${dir.生氣}）`), !no, `${tag} ${text}`);
+      if (no) {
+        const to = /書桌改面向(天醫|延年)（(.+?)）/.exec(text);
+        assert.equal(to[2], dir[to[1]]);
+        assert.ok(desk.includes(`${to[1]}「${to[2]}」`) && s0.taisui !== to[2] && !(s1 && s1.taisui === to[2]), `${tag} 改面向的也不能是太歲：${text}`);
+        seen[jan ? 'before' : 'moved'] += 1;
+      }
+      const hit = [dir.延年, dir.天醫].filter((d) => s0.bad.has(d) || (s1 && s1.bad.has(d)));
+      assert.equal(text.includes('先不要搬過去、不要裝修'), hit.length > 0, `${tag} ${text}`);
+      // 1 月立春前：立春前、立春起兩段各自有煞的方位都要寫到（只寫一段會讓人以為另一段沒事）
+      const said = Object.fromEntries((text.split('。')[1] || '').split('：')[0].split('；').filter(Boolean).map((t) => [t.slice(0, jan ? 3 : 2), t]));
+      for (const [when, s] of jan ? [['立春前', s0], ['立春起', s1]] : [['今年', s0]]) {
+        for (const d of [dir.延年, dir.天醫]) assert.equal(!!said[when] && [...said[when].matchAll(/(東南|東北|西南|西北|東|南|西|北)有/g)].some((x) => x[1] === d), s.bad.has(d), `${tag} ${when}${d}：${text}`);
+      }
+      seen[hit.length ? 'sha' : 'clean'] += 1;
+    }
+  }
+  for (const [k, n] of Object.entries(seen)) assert.ok(n > 5, `${k} 只測到 ${n} 次`);
+});
+
+test('八字補運的有利方位（V2 X5）：碰到這一年的煞，書桌、找工作那一句後面補提醒，和開運佈置、解惑同一張煞位表；沒碰到一字不變', () => {
+  // 以前：王小明（喜火）2026 年看到「書桌、床頭朝南方；出差、找工作優先往南方」，同一年開運佈置寫南方是五黃、太歲
+  const ys = yongShen(buildBazi(inputOf(MING.date, MING.time), { gender: '男', today: DEC }));
+  const step = (today) => baziMaster({ ys, dirNote: (d) => lifeDirNote(d, today) }).remedies[0].steps[1];
+  assert.equal(step(DEC), '方位：書桌、床頭朝南方；出差、找工作優先往南方。今年南方有煞：先不要特地往那邊，座位也不要面向南方；擺設照命盤的「開運佈置」。');
+  assert.equal(step(JAN27), '方位：書桌、床頭朝南方；出差、找工作優先往南方。立春前南方有煞：先不要特地往那邊，座位也不要面向南方；擺設照命盤的「開運佈置」。');
+  assert.equal(step({ y: 2027, m: 3, d: 1 }), '方位：書桌、床頭朝南方；出差、找工作優先往南方。');
+  // 立春前後都有煞（北：2026 年歲破、2027 年五黃）：不能只寫立春起
+  assert.equal(lifeDirNote('北方', JAN27), '立春前後北方都有煞：先不要特地往那邊；擺設照命盤的「開運佈置」。');
+  assert.equal(lifeDirNote('中央、東北、西南', JAN27), '立春起東北方、西南方有煞：先不要特地往那邊，座位也不要面向西南方；擺設照命盤的「開運佈置」。');
+  assert.equal(baziMaster({ ys }).remedies[0].steps[1], '方位：書桌、床頭朝南方；出差、找工作優先往南方。');
+  const seen = { sha: 0, face: 0, none: 0 };
+  for (const { dir } of Object.values(WX_BOOST)) for (let year = 2026; year < 2062; year += 1) for (const today of [{ y: year, m: 1, d: 20 }, { y: year, m: 3, d: 1 }]) {
+    const jan = today.m === 1;
+    const s0 = yearSha(jan ? year - 1 : year);
+    const s1 = jan ? yearSha(year) : null;
+    const list = dir.split('、').filter((d) => d !== '中央').map((d) => d.replace('方', ''));
+    const hit = list.filter((d) => s0.bad.has(d) || (s1 && s1.bad.has(d)));
+    const t = lifeDirNote(dir, today);
+    assert.equal(!!t, hit.length > 0, `${dir}＠${year}-${today.m}：${t}`);
+    if (!t) { seen.none += 1; continue; }
+    const [head, rest] = t.split('有煞：');
+    const [a, b] = !jan ? [head, null] : head.startsWith('立春前後') ? [head, head] : [head.split('立春起')[0], head.split('立春起')[1] || ''];
+    for (const d of list) {
+      assert.equal(a.includes(`${d}方`), s0.bad.has(d), `${dir}＠${year}-${today.m}：${t}`);
+      if (jan) assert.equal(b.includes(`${d}方`), s1.bad.has(d), `${dir}＠${year}-${today.m}：${t}`);
+    }
+    const face = list.filter((d) => s0.taisui === d || (s1 && s1.taisui === d));
+    assert.equal(rest.includes('座位也不要面向'), face.length > 0, t);
+    for (const d of face) assert.ok(rest.includes(`${d}方`), t);
+    assert.ok(!t.includes('中央'), t);
+    seen[face.length ? 'face' : 'sha'] += 1;
+  }
+  for (const [k, n] of Object.entries(seen)) assert.ok(n > 20, `${k} 只測到 ${n} 次`);
 });

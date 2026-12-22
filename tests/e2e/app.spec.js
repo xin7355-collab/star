@@ -9766,7 +9766,7 @@ test('奇門遁甲：打開就是老師講這個時辰往哪走、自己順不�
     '北坎宮：玄武、天沖、休門，天盤壬、地盤丁，順',
     '西北乾宮：九地、天任、開門，天盤乙、地盤己，順；值使門在這裡',
   ]);
-  await expect(chart.locator('.qm-good')).toHaveText('這個時辰比較順的方向：西北（乾）、北（坎）、東北（艮）。點格子看為什麼。');
+  await expect(chart.locator('.qm-good')).toHaveText('這個時辰比較順的方向：西北（乾）、北（坎）、東北（艮）。西北、北今年有煞，長期擺東西照命盤的「開運佈置」。點格子看為什麼。');
   // 預設看最順的方向；點東南（年命那一宮）只換選取和說明
   const detail = chart.locator('.qm-detail');
   await expect(detail.locator('h3')).toHaveText('西北（乾6宮） 順');
@@ -12548,4 +12548,48 @@ test.describe('掌紋自動定位（手部辨識模型）', () => {
     await photo.getByRole('button', { name: '復原：自動找三個位置' }).click();
     await expect(photo.locator('.palm-instr')).toContainText('1／3');
   });
+});
+
+test('往哪邊走、朝哪邊坐，碰到今年的煞都有提醒（V2 第 6 輪 X5）：八字補運、家人房間、奇門和開運佈置講同一件事——以前八字寫「書桌、床頭朝南方」、家人寫「書桌面向生氣（南）」，同一年開運佈置寫座位不要面向南', async ({ page }) => {
+  // 2026 年南是五黃、太歲，北是歲破，西北是二黑。王小明喜火，有利方位在南；阿震（虛構，1979/6/15 男）是震卦，生氣方也在南
+  const ZHEN = { ...ME, id: 'p-00000000000000dd', name: '阿震', fullName: '', self: false, relation: 'sibling', raw: { ...ME.raw, year: 68, month: 6, day: 15, time: '10:00' } };
+  await seed(page, [ME, ZHEN]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  await settled(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  // 八字老師卡「補運」：方位照寫，後面接這一年的提醒
+  await tool.selectOption('bazi');
+  const full = dv.locator('section.card.master details.master-full').first();
+  await full.locator('> summary').click();
+  await expect(full.getByText('方位：書桌、床頭朝南方；出差、找工作優先往南方。今年南方有煞：先不要特地往那邊，座位也不要面向南方；擺設照命盤的「開運佈置」。')).toBeVisible();
+  // 家人關係「房間怎麼分」：生氣在南的人，書桌改面向天醫；臥室的方位有煞也講
+  await tool.selectOption('family');
+  await openFold(page, 'family');
+  const rooms = dv.locator('section.card').filter({ has: page.getByRole('heading', { name: '房間怎麼分（八宅）' }) }).locator('ul.reasons > li');
+  await expect(rooms.filter({ hasText: '阿震' })).toContainText('書桌改面向天醫（北）：生氣（南）今年是太歲，座位不要面向那邊。今年北有歲破：已經住在那邊的照舊，先不要搬過去、不要裝修。');
+  // 開運佈置看阿震：座位是同一個答案
+  await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(ZHEN.id);
+  await tool.selectOption('fengshui');
+  await expect(dv.getByText('阿震的生氣方「南」今年是太歲所在，座位不要面向南，改面向天醫「北」或延年「東南」。')).toHaveCount(1);
+  // 奇門：這一天 13 個時辰，好方向碰到南、北、西北的都有提醒，沒碰到的不寫（一張盤只管一個時辰，所以放在推算過程）
+  await tool.selectOption('qimen');
+  await openFold(page, 'qimen');
+  const good = dv.locator('#qimen-chart .qm-good');
+  const hours = dv.locator('#qimen-when .hour');
+  await expect(hours).toHaveCount(13);
+  const seen = { sha: 0, clean: 0 };
+  for (let i = 0; i < 13; i += 1) {
+    await hours.nth(i).click();
+    await expect(hours.nth(i)).toHaveAttribute('aria-pressed', 'true');
+    const text = await good.textContent();
+    if (!text.startsWith('這個時辰比較順的方向：')) continue;
+    const dirs = text.split('。')[0].split('：')[1].split('、').map((t) => t.split('（')[0]);
+    const hit = dirs.filter((d) => ['南', '北', '西北'].includes(d));
+    expect(text, `第 ${i + 1} 個時辰`).toContain(hit.length ? `。${hit.join('、')}今年有煞，長期擺東西照命盤的「開運佈置」。` : dirs.at(-1));
+    if (!hit.length) expect(text).not.toContain('有煞');
+    seen[hit.length ? 'sha' : 'clean'] += 1;
+  }
+  expect(seen.sha, JSON.stringify(seen)).toBeGreaterThan(3);
 });

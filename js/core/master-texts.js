@@ -1092,9 +1092,10 @@ const BAZI_LIMITS = {
  *   life：被看的人今年的年紀段（age.js 的 lifeAt）。young、old 的「怎麼補」、化解、這十年怎麼走、叮嚀
  *   換成孩子、長輩做得到的事（ROLE_NEED_LIFE、REMEDY_LIFE、YUN_DO_LIFE、kidClosing），判斷（喜用、強弱、格局、運的好壞）不變；
  *   noHour：沒有出生時間（時柱沒排），「依據與限制」寫明只看三柱；
- *   dayun.start、dayun.end：這步大運的交運日和下一步交運日的前一天（有給才記進「這十年」那一點的期間）
+ *   dayun.start、dayun.end：這步大運的交運日和下一步交運日的前一天（有給才記進「這十年」那一點的期間）；
+ *   dirNote：給方位，回傳碰到這一年的煞時要補的一句（year-sha.js 的 lifeDirNote，畫面傳進來：這一檔打開今日就下載，不多帶一檔）
  */
-export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, dm = null, image = '', dom = null, geju = null, nextYun = null, year = null, birthYear = null, yunList = null, life = 'work', tiao = null, noHour = false }) {
+export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, dm = null, image = '', dom = null, geju = null, nextYun = null, year = null, birthYear = null, yunList = null, life = 'work', tiao = null, noHour = false, dirNote = () => '' }) {
   const W = who(name);
   const p = ys.primary;
   const b = WX_BOOST[p];
@@ -1106,7 +1107,7 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
     title: `補運：多接觸「${p}」，其次是「${ys.secondary}」`,
     steps: [
       `顏色：${R.wear}用${b.color}${b2 && ys.secondary !== p ? `，其次${b2.color}` : ''}。`,
-      R.dir(b.dir),
+      `${R.dir(b.dir)}${dirNote(b.dir)}`,
       `${R.place}：多放${b.items}。`,
       `生活：${b.act}；${b.habit}。`,
     ],

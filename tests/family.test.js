@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { buildBazi, yongShen } from '../js/core/bazi.js';
 import { personalDirections } from '../js/core/fengshui.js';
 import { buildZiwei } from '../js/core/ziwei.js';
-import { memberOf, pairOf, seenFromMe, familyOverview, BRIDGE } from '../js/core/family.js';
+import { memberOf, pairOf, seenFromMe, familyOverview, roomsOf, BRIDGE } from '../js/core/family.js';
 
 const TODAY = { y: 2026, m: 11, d: 24 };
 const at = (date, time) => ({ date, time, lat: 25.04, lon: 121.5, tz: 'Asia/Taipei' });
@@ -100,9 +100,11 @@ test('全家：五行分布、家裡的貴人、全家最需要的五行、今�
   assert.equal(o.topNeed.wx, '木');
   assert.deepEqual(o.watch.map((w) => w.name), ['我', '爸爸']);
   assert.match(o.watch[0].items.join(''), /值太歲.*天剋地沖/);
-  assert.equal(o.rooms.length, 5);
-  assert.deepEqual(o.groups, { 東四命: 3, 西四命: 2 });
-  assert.match(o.rooms[0].text, /床頭朝天醫（東）/); // 坎卦
+  const { rooms, groups } = roomsOf([ME, DAD, MOM, WIFE, SIS], TODAY);
+  assert.equal(rooms.length, 5);
+  assert.deepEqual(groups, { 東四命: 3, 西四命: 2 });
+  // 坎卦：延年在南，2026 年南有五黃、太歲——臥室先不搬過去（以前不看年份）；生氣在東南，書桌照面向
+  assert.equal(rooms[0].text, '臥室在房子的延年方（南）或天醫方（東）最好；床頭朝天醫（東），書桌面向生氣（東南）。今年南有五黃、太歲：已經住在那邊的照舊，先不要搬過去、不要裝修。');
 });
 
 test('家人彼此之間的忌神：括號裡的原因不寫「你」（以前寫「老婆的木是爸爸的忌神（你本身已經夠旺…）」，講的是爸爸）', () => {
