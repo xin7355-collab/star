@@ -66,6 +66,16 @@ export function lifePath(date) {
   return { total: chain[0], number, chain, label: chain.join('／'), talent, ...MEANINGS[number] };
 }
 
+/** 生日數：只看幾號出生，兩位數就加到一位（15 號＝1＋5＝6）。主命數（生命道路數）看整個生日，這個只看「日」 */
+export function birthdayNumber({ d }) {
+  const chain = [d];
+  while (chain[chain.length - 1] > 9) chain.push(sumDigits(chain[chain.length - 1]));
+  const number = chain[chain.length - 1];
+  // 一步一段：28 號要寫「2＋8＝10，1＋0＝1」，連成「2＋8＝1＋0」等號兩邊就不相等了
+  const steps = chain.slice(1).map((sum, i) => `${[...String(chain[i])].join('＋')}＝${sum}`).join('，');
+  return { number, steps: `${d} 號${steps ? `：${steps}` : ''}`, ...MEANINGS[number] };
+}
+
 function gridOf(nums) {
   const counts = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [n, 0]));
   for (const n of nums) if (n >= 1) counts[n] += 1;

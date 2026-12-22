@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { buildZiwei, timeIndexOf, GRID } from '../js/core/ziwei.js';
 import { computeMaya, compareMaya, explainCompare } from '../js/core/maya.js';
 import { MAYA_KEYWORD_TEXT } from '../js/core/reading-texts.js';
-import { lifePath, grid, gridWithTalent, LINES, MISSING_TEXT, MANY_TEXT } from '../js/core/numerology.js';
-import { chengGu, shichenIndex, formatWeight } from '../js/core/chenggu.js';
+import { lifePath, birthdayNumber, grid, gridWithTalent, LINES, MEANINGS, MISSING_TEXT, MANY_TEXT } from '../js/core/numerology.js';
+import { chengGu, chengGuByLunarYear, shichenIndex, formatWeight } from '../js/core/chenggu.js';
 import { computeFortune } from '../js/core/fortune.js';
 import { GLOSSARY } from '../js/core/glossary.js';
 import { buildReading } from '../js/core/reading.js';
@@ -191,6 +191,35 @@ test('生命靈數：天賦數、空缺數、重複三次以上、另一派（�
   assert.equal(LINES.length, 8);
   for (const l of LINES) assert.ok(l.text.length > 10, l.name);
   for (let n = 1; n <= 9; n += 1) assert.ok(MISSING_TEXT[n] && MANY_TEXT[n], String(n));
+});
+
+test('生日數（V2 G10）：只看幾號出生，1～31 號都算得出來；算式一步一段，等號兩邊相等', () => {
+  const of = (d) => birthdayNumber({ d });
+  assert.deepEqual([of(15).number, of(15).steps, of(15).title], [6, '15 號：1＋5＝6', '照顧者']);
+  assert.equal(of(28).steps, '28 號：2＋8＝10，1＋0＝1');
+  assert.equal(of(7).steps, '7 號');
+  for (let d = 1; d <= 31; d += 1) {
+    const b = of(d);
+    assert.equal(b.number, ((d - 1) % 9) + 1, `${d} 號`);
+    assert.equal(b.title, MEANINGS[b.number].title);
+    for (const eq of (b.steps.split('：')[1] || '').split('，').filter(Boolean)) {
+      const [left, right] = eq.split('＝');
+      assert.equal(left.split('＋').reduce((n, x) => n + Number(x), 0), Number(right), `${d} 號 ${eq}`);
+    }
+  }
+});
+
+test('稱骨的「年」有兩種算法（V2 G7）：立春和農曆新年中間出生的人兩種都算；其他人只有一種', () => {
+  // 1990/1/30：已經過了農曆新年（庚午年正月初四），還沒立春（己巳年）
+  const lunar = { yearGanZhi: '庚午', month: 1, day: 4 };
+  const other = chengGuByLunarYear({ yearGanZhi: '己巳', lunar, hour: 6 });
+  assert.deepEqual([other.yearGanZhi, other.text], ['庚午', '4 兩']);
+  assert.match(other.poem, /平生衣祿是綿長/);
+  // 只差在年：月、日、時的骨重和本 App 用的那一種一樣
+  const mine = chengGu({ yearGanZhi: '己巳', lunarMonth: 1, lunarDay: 4, hour: 6 });
+  assert.equal(mine.text, '3 兩 6 錢');
+  assert.deepEqual({ ...other.parts, year: 0 }, { ...mine.parts, year: 0 });
+  assert.equal(chengGuByLunarYear({ yearGanZhi: '庚午', lunar: { yearGanZhi: '庚午', month: 6, day: 25 }, hour: 6 }), null);
 });
 
 test('稱骨：與 tianji 300 組比對一致；23 點與 0 點都是子時', () => {

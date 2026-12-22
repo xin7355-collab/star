@@ -576,10 +576,12 @@ export function mountDestiny(root, ctx) {
       cardHead(h, 'compass', '五行與喜用神', `字面上各有幾個，和真正對${who}有幫助的是哪個`),
       h('h3', { text: '五行（八字字面）' }),
       wxBars,
+      // 同一張盤有三種數法，最多的五行常常不一樣（V2 A9 量到四成的盤）：各寫怎麼數，數字本身不改
+      h('p', { class: 'muted small', text: '左邊的數字：天干、地支每個字算 1。含藏干：地支換成裡面藏的天干，每個也算 1。' }),
       h('p', { text: b.wuxing.missing.length ? `字面上缺：${b.wuxing.missing.join('、')}` : '五行俱全' }),
       ys ? h('h3', { text: `喜用神：${ys.primary}（${ys.roles.primary}），其次${ys.secondary}` }) : null,
       ys ? playWhenVisible(wuxingWheel(ys, b.dayMaster.wx)) : null,
-      ys ? h('p', { class: 'muted small center', text: '外圈箭頭是相生、內圈的線是相剋；圈越大，這個五行在命盤裡的份量越重（月令加三倍）。綠底是喜用，紅底是忌神。' }) : null,
+      ys ? h('p', { class: 'muted small center', text: '外圈箭頭是相生、內圈的線是相剋。圈的大小是份量：出生月的地支算 3、藏在地支裡的次要天干算 0.3、日主自己不算，所以和上面的字數不一定一樣；身強身弱和喜用看份量。綠底是喜用，紅底是忌神。' }) : null,
       ys ? h('ul', { class: 'reasons' }, ys.reasons.map((t) => h('li', { class: 'tone-info', text: t }))) : null,
       h('p', { class: 'hint', text: '字面上缺的五行不一定要補；喜用神看的是日主強弱（扶抑法），開運佈置、幸運色、姓名搭配都用這個結果。' }),
       tiaohouBlock(tiao));
@@ -873,7 +875,7 @@ export function mountDestiny(root, ctx) {
 
   // ── 紫微命盤
   async function drawZiwei(p, input, opts) {
-    const [{ buildZiwei, starTextOf, flowMonthRange, flowYearRange }, { rotateZiwei, twinsInfo }, { palaceText, zwStar, palaceDomain, onDomain, BRIGHTNESS_TEXT, mutagenIn }, { pairText, sanFang, mingPatterns, decadalNow }, { ziweiSummary }, F] = await Promise.all([import('../core/ziwei.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/ziwei-pattern.js'), import('../core/ziwei-summary.js'), import('../core/ziwei-flow.js')]);
+    const [{ buildZiwei, starTextOf, flowMonthRange, flowYearRange }, { rotateZiwei, twinsInfo }, { palaceText, zwStar, palaceDomain, onDomain, BRIGHTNESS_TEXT, mutagenIn }, { pairText, sanFang, mingPatterns, decadalNow, minorText }, { ziweiSummary }, F] = await Promise.all([import('../core/ziwei.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/ziwei-pattern.js'), import('../core/ziwei-summary.js'), import('../core/ziwei-flow.js')]);
     // 看孩子（未滿 18 歲）：宮管的事、生年四化、大限、流年、流月流日、老師卡講孩子會碰到的事；判斷不變（12/17）
     const life = lifeAt(input.date.y, opts.today.y);
     // 孩子的夫妻宮講的是長大以後的感情：今年、這個月走到這一宮時不叫孩子去看
@@ -988,12 +990,16 @@ export function mountDestiny(root, ctx) {
       fill(detail,
         h('h3', { text: `${pal.name}（${pal.stem}${pal.branch}）${pal.isBody ? '・身宮' : ''}${pal.originalName ? `・原本的${pal.originalName}` : ''}` }),
         h('p', { class: 'muted', text: palaceText(pal.name, life) || '' }),
-        h('p', { class: 'muted small', text: `大限 ${pal.decadal[0]}–${pal.decadal[1]} 歲（虛歲）` }),
+        // 運走到哪一宮要在命盤格子上找顏色，捲到這裡就看不到了：說明裡直接標（V2 B8）
+        h('p', { class: 'muted small pal-runs' }, `大限 ${pal.decadal[0]}–${pal.decadal[1]} 歲（虛歲）`,
+          hs && pal.index === hs.decadalIndex ? h('span', { class: 'badge', text: childhood ? '現在的童限' : '現在的大限' }) : null,
+          hs && pal.index === hs.yearlyIndex ? h('span', { class: 'badge alt', text: `${opts.today.y} 年的流年` }) : null),
         pal.major.length
           ? h('ul', { class: 'plain' }, pal.major.map((st) => starLi(st)))
           : [h('p', { text: `空宮：沒有主星，借對宮（${opp.name}）的${opp.major.length ? opp.major.map((x) => x.name).join('、') : '星曜'}來看，這一宮的事比較受環境影響。` }), opp.major.length ? h('ul', { class: 'plain' }, opp.major.map((st) => starLi(st, opp.name))) : null],
-        pal.minor.length ? h('p', { text: `輔星：${pal.minor.map((st) => st.name + (st.mutagen ? `（${st.mutagen}）` : '')).join('、')}` }) : null,
-        pal.minor.filter((st) => st.mutagen).map((st) => h('p', { class: 'muted small', text: mutagenIn(st.mutagen, pal.name, life) })),
+        pal.minor.length ? [h('p', {}, h('b', { text: '輔星和煞星：' })), h('ul', { class: 'plain' }, pal.minor.map((st) => h('li', {},
+          h('b', { text: `${st.name}${st.mutagen ? ` ${st.mutagen}` : ''}` }), h('span', { text: `：${minorText(st.name, life)}。` }),
+          st.mutagen ? h('div', { class: 'muted small', text: mutagenIn(st.mutagen, pal.name, life) }) : null)))] : null,
         pal.adjective.length ? h('p', { class: 'muted small', text: `雜曜：${pal.adjective.join('、')}` }) : null,
         pair ? h('p', {}, h('b', { text: '雙星組合：' }), pal.name === '命宮' ? pair : `${pair}這組特質會表現在${onDomain(pal.name, life)}。`) : null,
         h('h4', { text: '三方四正（命盤上的連線）' }),
@@ -1264,6 +1270,7 @@ export function mountDestiny(root, ctx) {
     // 老師怎麼看：主印記、調性、顏色、四個神諭位置、波符、流年印記合成一段（使用者回饋「沒有大師的說明、沒有整併」）
     const sm = MM.mayaSelfMaster(mine, { name: p.self ? '你' : p.name, yearKin: MK.yearKin(input.date, zoneToday(DEFAULT_TZ), count) });
     const { kin, seal, tone, oracle } = mine;
+    const [base, ...otherCounts] = MK.kinByCount(input.date, count);
     const ST = MT.SEAL_TEXT[seal.n];
     const TT = MT.TONE_TEXT[tone.n];
     const CT = MT.COLOR_TEXT[seal.color];
@@ -1303,6 +1310,8 @@ export function mountDestiny(root, ctx) {
           h('h3', { class: 'kin-title', text: mine.title }),
           h('div', { class: 'muted small', text: `圖騰 ${seal.n}・${seal.name}（${seal.maya}）　調性 ${tone.n}・${tone.name}` }),
           h('div', { class: 'chips' }, ST.keys.map((k) => h('span', { class: 'chip', text: k }))))),
+      h('p', { class: 'muted small', id: 'maya-base' }, `起算基準：${base.label}，${base.base}。`,
+        otherCounts.length ? `別的網站或書給的號碼不一樣，多半是算法不同：${otherCounts.map((x) => `${x.label}是 KIN ${x.kin} ${x.title}`).join('；')}。` : ''),
       mine.leapDay ? h('p', { class: 'hint', text: `2 月 29 日在 13 月亮曆不算日子（0.0 Hunab Ku），這裡用 2 月 28 日的 KIN；也有人用 3 月 1 日的 KIN ${mine.altKin}（${name(mine.altKin)}），兩個都可以參考。` }) : null,
       h('p', { text: ST.gist }),
       h('ul', { class: 'reasons' },
@@ -1480,9 +1489,10 @@ export function mountDestiny(root, ctx) {
 
   // ── 生命靈數
   async function drawNumerology(p, input, opts) {
-    const [{ lifePath, grid, gridWithTalent, MEANINGS, MISSING_TEXT, MANY_TEXT }, { lifepathDetail }, { personalYearNumber, personalYearText }] = await Promise.all([import('../core/numerology.js'), import('../core/reading-texts.js'), import('../core/reading.js')]);
+    const [{ lifePath, birthdayNumber, grid, gridWithTalent, MEANINGS, MISSING_TEXT, MANY_TEXT }, { lifepathDetail }, { personalYearNumber, personalYearText }] = await Promise.all([import('../core/numerology.js'), import('../core/reading-texts.js'), import('../core/reading.js')]);
     const lp = lifePath(input.date);
     const talentNums = lp.talent.filter((n) => MEANINGS[n]);
+    const bd = birthdayNumber(input.date);
     const g = grid(input.date);
     const alt = gridWithTalent(input.date);
     const year = opts.today.y;
@@ -1507,7 +1517,7 @@ export function mountDestiny(root, ctx) {
       h('h2', { text: `${p.name}的生命靈數` }),
       // 圓環只放主命數（最多兩位數）：整串「32／5」在 iPhone 的字型下比圓環內徑寬，會超出去
       h('div', { class: 'score-hero' }, ringTo(h('div', { class: 'score-ring lv-mid', role: 'img', 'aria-label': `主命數 ${lp.number}` }, h('b', { text: String(lp.number) }), h('small', { text: '主命數' })), 100),
-        h('div', {}, h('h3', { text: lp.title }), h('p', { class: 'muted small', text: `生日數字加總：${lp.label}` }), h('p', { text: lp.text }))),
+        h('div', {}, h('h3', { text: lp.title }), h('p', { class: 'muted small', text: `主命數也叫生命道路數，把生日每個數字加起來：${lp.label}` }), h('p', { text: lp.text }))),
       h('ul', { class: 'reasons' },
         // 長輩的事業標「擅長的領域」、補一句怎麼用（第二十五輪：以前七十六歲的人寫「事業：…」；和血型工具、綜合解讀同一套，age.js 的 OLD_WORK）
         h('li', { class: 'tone-info', text: life === 'old' ? `${OLD_WORK.label}：${LIFEPATH_DETAIL[lp.number].career}${OLD_WORK.so}` : `${life === 'young' ? '將來的工作' : '事業'}：${LIFEPATH_DETAIL[lp.number].career}` }),
@@ -1515,7 +1525,9 @@ export function mountDestiny(root, ctx) {
         // 天賦數的 0 沒有 1～9 的意思（加總 10、20、30、40，1930–2025 年約一成的生日）：只列 1～9。
         // 以前拿 0 去查意思，整個生命靈數工具顯示「計算失敗」（老師解盤、九宮格本來就略過 0）
         lp.talent.length ? h('li', { class: 'tone-good', text: `天賦數 ${lp.total}（${talentNums.map((n) => `${n} ${MEANINGS[n].title}`).join('、')}）：生日加總的兩位數，代表天生帶來、比較不費力的能力。` }) : null,
+        h('li', { class: 'tone-info', text: `生日數 ${bd.number}（${bd.steps}）「${bd.title}」：只看幾號出生。有人當成天生的專長，也有人當成別人眼中的樣子，看主命數時拿來對照。` }),
         h('li', { class: 'tone-info', text: `${yearAge(year, input.date.y, ' 年')}的流年數是 ${py}：${pyLine}` })),
+      h('p', { class: 'muted small', text: '流年數每年國曆 1 月 1 日換；也有老師從生日那天換，生日還沒到就算前一年的。' }),
       h('h3', { text: '九宮格' }),
       playWhenVisible(h('div', { class: 'nine-wrap' }, lines,
         h('div', { class: 'nine-grid', role: 'img', 'aria-label': `九宮格：有 ${LAYOUT.filter((n) => g.counts[n]).join('、')}；空缺 ${g.missing.join('、') || '沒有'}` },

@@ -2,7 +2,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { kinOf, kinInfo, kinFrom, oracleOf, mayaKin, validDate, toneBarsDots, sealOf, toneOf, yearKin, dayRelation, nextKinDate, pairRelation, colorRelation, pairSummary, kinWithLeapDays, compositeKin, SEALS, TONES } from '../js/core/maya-kin.js';
+import { kinOf, kinByCount, kinInfo, kinFrom, oracleOf, mayaKin, validDate, toneBarsDots, sealOf, toneOf, yearKin, dayRelation, nextKinDate, pairRelation, colorRelation, pairSummary, kinWithLeapDays, compositeKin, SEALS, TONES } from '../js/core/maya-kin.js';
 import { MAYA_COUNTS } from '../js/core/schools.js';
 import { DAY_RELATION_TEXT, PAIR_RELATION_TEXT, PAIR_MAIN, COLOR_PAIR_TEXT, PAIR_HOWTO } from '../js/core/maya-texts.js';
 
@@ -198,6 +198,23 @@ test('傳統馬雅曆：GMT 對照常數 584283，2012-12-21 是 13.0.0.0.0 4 Aj
   const k = kinOf({ y: 2026, m: 11, d: 27 }, 'traditional');
   assert.equal(nextKinDate({ y: 2026, m: 11, d: 28 }, k, 'traditional').days, 259);
   assert.equal(yearKin({ y: 1990, m: 8, d: 15 }, { y: 2026, m: 11, d: 27 }, 'traditional').kin, kinOf({ y: 2026, m: 8, d: 15 }, 'traditional'));
+});
+
+test('同一個生日三種算法的號碼（V2 G5）：目前用的排第一、寫起算基準；閏日那種和 13 月亮曆算出同一個就不列', () => {
+  const list = (date, count) => kinByCount(date, count).map((x) => [x.label, x.kin, x.title]);
+  assert.deepEqual(list({ y: 1990, m: 8, d: 15 }), [['13 月亮曆', 109, '超頻紅月'], ['傳統馬雅曆', 56, '自我存在黃戰士'], ['13 月亮曆沒扣掉 2 月 29 日', 103, '水晶藍夜']]);
+  assert.deepEqual(list({ y: 1990, m: 8, d: 15 }, 'traditional').map((x) => x[0]), ['傳統馬雅曆', '13 月亮曆', '13 月亮曆沒扣掉 2 月 29 日']);
+  // 2012/3 到 2016/2 之間出生：中間沒有 2/29，兩種數法同一個號碼
+  assert.deepEqual(list({ y: 2013, m: 9, d: 1 }), [['13 月亮曆', 201, '韻律紅龍'], ['傳統馬雅曆', 154, '光譜白巫師']]);
+  // 基準日寫的就是程式算的：寫錯的話，使用者拿去對別的網站會對不上
+  for (const x of kinByCount({ y: 1990, m: 8, d: 15 })) {
+    const [, y, m, d, kin] = x.base.match(/^(\d+)\/(\d+)\/(\d+) 是 KIN (\d+)/).map(Number);
+    const at = { y, m, d };
+    const of = { dreamspell: () => kinOf(at), traditional: () => kinOf(at, 'traditional'), leapday: () => kinWithLeapDays(at) }[x.key];
+    assert.equal(of(), kin, x.label);
+  }
+  // 超出範圍的年份：一種都算不出來就是空的，不列半套
+  assert.deepEqual(kinByCount({ y: 1700, m: 1, d: 1 }), []);
 });
 
 test('算法對照用的兩種：把 2/29 也算進去的算錯版（離 2013 年越遠差越多）、兩個 KIN 相加（超過 260 減 260）', () => {

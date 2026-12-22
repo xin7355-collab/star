@@ -148,6 +148,8 @@ export function castByTime({ y, m, d, h, mi = 0 }) {
   const lunar = Solar.fromYmdHms(y, m, d, h, mi, 0).getLunar();
   const dayLunar = h === 23 ? Solar.fromYmd(y, m, d).next(1).getLunar() : lunar;
   const yearNum = ZHI.indexOf(dayLunar.getYearZhi()) + 1;
+  // 閏月照本月的數算（閏六月當六）；算式要寫出「閏」，使用者對農民曆才對得起來。哪一派這樣取數沒查到出處，待考證
+  const leap = dayLunar.getMonth() < 0;
   const monthNum = Math.abs(dayLunar.getMonth());
   const dayNum = dayLunar.getDay();
   const hourNum = ZHI.indexOf(lunar.getTimeZhi()) + 1;
@@ -156,7 +158,7 @@ export function castByTime({ y, m, d, h, mi = 0 }) {
   return {
     ok: true,
     method: 'time',
-    basis: `農曆${dayLunar.getYearZhi()}年（${yearNum}）${monthNum}月${dayNum}日${lunar.getTimeZhi()}時（${hourNum}）${h === 23 ? '，23 點後的子時算隔天' : ''}`,
+    basis: `農曆${dayLunar.getYearZhi()}年（${yearNum}）${leap ? `閏${monthNum}月（算 ${monthNum}）` : `${monthNum}月`}${dayNum}日${lunar.getTimeZhi()}時（${hourNum}）${h === 23 ? '，23 點後的子時算隔天' : ''}`,
     calc: { upper, lower, moving: lower },
     ...castHexagram(mod(upper, 8), mod(lower, 8), mod(lower, 6), lunar.getMonthZhiExact()),
   };

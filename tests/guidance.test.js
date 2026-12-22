@@ -174,6 +174,15 @@ test('子時換日：23:30 和隔天 00:30 是同一個子時，梅花起出同�
   assert.match(late.basis, /23 點後的子時算隔天/);
 });
 
+test('梅花遇到閏月：照本月的數算，算式寫出「閏」，對農民曆才對得起來（V2 D1）', () => {
+  // 2025/7/25 起是閏六月：8/1 是閏六月初八、7/1 是六月初七，月都算 6
+  const leap = castByTime({ y: 2025, m: 8, d: 1, h: 10 });
+  assert.equal(leap.basis, '農曆巳年（6）閏6月（算 6）8日巳時（6）');
+  assert.equal(castByTime({ y: 2025, m: 7, d: 1, h: 10 }).basis, '農曆巳年（6）6月7日巳時（6）');
+  // 年 6＋月 6＋日 8＝20 → 上卦 4（震）；再加時 6＝26 → 下卦 2（兌）、動爻 2
+  assert.deepEqual([leap.base.upper.num, leap.base.lower.num, leap.moving], [4, 2, 2]);
+});
+
 test('卦義衝突：總斷吉但本卦、變卦都偏凶時要提醒打折看（天地否三爻動變天山遯）', () => {
   const c = castHexagram(1, 8, 3);
   assert.deepEqual([c.base.name, c.bian.name, c.verdict.tone], ['天地否', '天山遯', 'good']);

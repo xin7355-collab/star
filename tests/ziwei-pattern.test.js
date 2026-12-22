@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildZiwei } from '../js/core/ziwei.js';
-import { PAIR_TEXT, PAIR_TEXT_LIFE, pairText, sanFang, mingPatterns } from '../js/core/ziwei-pattern.js';
+import { PAIR_TEXT, PAIR_TEXT_LIFE, pairText, sanFang, mingPatterns, minorText } from '../js/core/ziwei-pattern.js';
 import { lifeAt } from '../js/core/age.js';
 import { voiceProblems } from '../scripts/copy-rules.mjs';
 
@@ -120,6 +120,30 @@ test('三方四正：本宮、對宮、兩個三合宮；空宮借對宮主星�
   // 吉 1 − 煞 2 + 化科 1 − 化忌 2 = −2 → 凶多於吉
   assert.deepEqual([sf.score, sf.tone], [-2, 'bad']);
   assert.match(sf.text, /凶多於吉/);
+});
+
+test('輔星、煞星的白話（V2 B8）：盤上會出現的 14 顆都有一句；孩子不講主管、進帳，長輩不講主管、零用錢；沒收錄的回空字串', () => {
+  // 以真的盤為準：一年裡每個月排一張，盤上的輔星、煞星名稱收齊就是 14 顆，一顆都不能沒有字
+  const seen = new Set();
+  for (let m = 1; m <= 12; m += 1) {
+    const z = buildZiwei({ date: { y: 1970 + m, m, d: 9 }, time: { h: (m * 2) % 24, mi: 10 }, tz: 'Asia/Taipei', place: { lat: 25.04, lon: 121.5 } }, { gender: '女', at: { y: 2026, m: 12, d: 18 } });
+    for (const p of z.palaces) for (const s of p.minor) seen.add(s.name);
+  }
+  assert.equal(seen.size, 14, [...seen].join('、'));
+  for (const name of seen) {
+    for (const life of ['work', 'young', 'old']) {
+      const t = minorText(name, life);
+      assert.ok(t.length >= 6 && t.length <= 24, `${name} ${life}：${t}`);
+      assert.deepEqual(voiceProblems(t), [], `${name} ${life}`);
+    }
+    assert.doesNotMatch(minorText(name, 'young'), /主管|進帳|損失/, name);
+    assert.doesNotMatch(minorText(name, 'old'), /主管|零用錢/, name);
+  }
+  assert.equal(minorText('天魁'), '長輩、主管肯公開拉你一把');
+  assert.equal(minorText('天魁', 'young'), '老師、長輩看得見，肯教你');
+  // 沒分年紀的星，每個年紀同一句；沒收錄的、物件本來就有的名稱都不能冒出東西
+  assert.equal(minorText('陀羅', 'old'), minorText('陀羅'));
+  assert.deepEqual([minorText('天空'), minorText('constructor')], ['', '']);
 });
 
 test('命宮格局：真實命盤是機月同梁、祿馬交馳、祿逢空劫', () => {

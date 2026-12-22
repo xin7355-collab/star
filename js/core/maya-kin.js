@@ -159,6 +159,21 @@ export function kinWithLeapDays(date) {
   return mod(ANCHOR.kin - 1 + days, 260) + 1;
 }
 
+/**
+ * 同一個生日用三種算法各是哪個 KIN：印記卡列出來，別的網站、書上給的號碼不一樣時查得到差在哪（V2 G5）。
+ * 第一個是目前設定的那一種；閏日那種和 13 月亮曆算出同一個 KIN（生日在 2012/3～2016/2）就不列，免得看起來像兩種算法。
+ */
+export function kinByCount(date, count = 'dreamspell') {
+  const all = [
+    { key: 'dreamspell', label: '13 月亮曆', base: '2013/7/26 是 KIN 164，2 月 29 日不算一天', kin: kinOf(date) },
+    { key: 'traditional', label: '傳統馬雅曆', base: '2012/12/21 是 KIN 160，每一天都算', kin: kinOf(date, 'traditional') },
+    { key: 'leapday', label: '13 月亮曆沒扣掉 2 月 29 日', base: '2013/7/26 是 KIN 164，2 月 29 日也算一天', kin: kinWithLeapDays(date) },
+  ].filter((x) => x.kin !== null);
+  const mine = all.find((x) => x.key === count);
+  const rest = all.filter((x) => x !== mine && !(x.key === 'leapday' && x.kin === all[0].kin));
+  return [mine, ...rest].filter(Boolean).map((x) => ({ ...x, title: kinInfo(x.kin).title }));
+}
+
 /** 兩個 KIN 相加（超過 260 減 260）：民間說的「關係印記」，查不到可靠的原始出處，只在算法對照裡列出來 */
 export const compositeKin = (a, b) => mod(a + b - 1, 260) + 1;
 

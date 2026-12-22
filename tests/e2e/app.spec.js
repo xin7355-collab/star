@@ -1057,7 +1057,7 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   // 圓環只放主命數（整串放進去在 iPhone 會超出圓環），加總過程寫在旁邊
   await expect(dv.locator('.score-ring b')).toHaveText('6');
   await openFold(page, 'numerology');
-  await expect(dv.getByText('生日數字加總：33／6')).toBeVisible();
+  await expect(dv.getByText('主命數也叫生命道路數，把生日每個數字加起來：33／6')).toBeVisible();
   // 1990-08-15：只有事業線（1-5-9），空缺 2、3、4、6、7；另一派圈進天賦數 3、3 與生命數 6 會多出智慧線
   await expect(dv.locator('.nine-lines line')).toHaveCount(1);
   await expect(dv.getByRole('heading', { name: '空缺數：2、3、4、6、7' })).toBeVisible();
@@ -1100,7 +1100,7 @@ test('生命靈數：生日加總 30（天賦數有 0）照常算得出來；天
   await expect(dv.locator('section.master .master-verdict')).toContainText('主命數 3「表達者」');
   await expect(dv.locator('section.master')).toContainText('天賦是「表達者」的能力');
   await openFold(page, 'numerology');
-  await expect(dv.getByText('生日數字加總：30／3')).toBeVisible();
+  await expect(dv.getByText('主命數也叫生命道路數，把生日每個數字加起來：30／3')).toBeVisible();
   await expect(dv.getByText(/^天賦數 30（3 表達者）：/)).toBeVisible();
   await expect(dv.getByText(/有些老師會把天賦數 3 和生命數 3 也圈進九宮格/)).toHaveCount(1);
   await expect(dv).not.toContainText('計算失敗');
@@ -10876,6 +10876,48 @@ test('瑪雅換合盤的人：「和誰合盤」選了人，選單停在手指�
   await swap('和誰合盤', dv.locator('details.maya-code table.compare'));
   expect(changed(), '頁面的高度變過幾次').toBeGreaterThanOrEqual(4);
   expect(jumps, '換合盤的人，選單跑掉').toEqual([]);
+});
+
+test('第二層的說明（V2 第 5 輪）：紫微宮位標出現在的大限、輔星煞星各寫一句；瑪雅寫起算基準；稱骨在立春和農曆新年中間出生時兩種年都列；生命靈數補生日數；五行圖寫怎麼數', async ({ page }) => {
+  // 小冬（虛構）1990/1/30：過了農曆新年（1/27）、還沒立春（2/4）
+  const JAN = { ...ME, id: 'p-00000000000000ab', name: '小冬', fullName: '', self: false, relation: 'friend', raw: { ...ME.raw, era: 'ad', year: 1990, month: 1, day: 30 } };
+  await seed(page, [ME, JAN]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const show = async (tool) => {
+    await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption(tool);
+    return openFold(page, tool);
+  };
+  const bazi = await show('bazi');
+  await expect(bazi).toContainText('左邊的數字：天干、地支每個字算 1。');
+  await expect(bazi).toContainText('圈的大小是份量：出生月的地支算 3');
+  // 紫微：36 歲（虛歲 37）走田宅宮的大限；點別的宮沒有這個標記
+  await show('ziwei');
+  const detail = dv.locator('.palace-detail');
+  await dv.locator('.palace', { hasText: '田宅' }).click();
+  await expect(detail.locator('h3').first()).toContainText('田宅');
+  await expect(detail.locator('.pal-runs')).toHaveText('大限 34–43 歲（虛歲）現在的大限');
+  await expect(detail.locator('li', { hasText: '陀羅' }).first()).toHaveText('陀羅：拖、反覆，要多磨幾次才成；時間抓寬一點。');
+  await dv.locator('.palace', { hasText: '命宮' }).click();
+  await expect(detail.locator('h3').first()).toContainText('命宮');
+  await expect(detail.locator('.pal-runs .badge', { hasText: '現在的大限' })).toHaveCount(0);
+  const maya = await show('maya');
+  await expect(maya.locator('#maya-base')).toHaveText('起算基準：13 月亮曆，2013/7/26 是 KIN 164，2 月 29 日不算一天。別的網站或書給的號碼不一樣，多半是算法不同：傳統馬雅曆是 KIN 56 自我存在黃戰士；13 月亮曆沒扣掉 2 月 29 日是 KIN 103 水晶藍夜。');
+  const numerology = await show('numerology');
+  await expect(numerology).toContainText('生日數 6（15 號：1＋5＝6）「照顧者」：只看幾號出生。');
+  await expect(numerology).toContainText('流年數每年國曆 1 月 1 日換');
+  // 稱骨：八月出生的人兩種年一樣，不多這一段；小冬兩種都列、另一種的歌訣打開看得到
+  await show('chenggu');
+  await expect(dv.locator('#chenggu-how')).toBeVisible();
+  await expect(dv.locator('#chenggu-two')).toHaveCount(0);
+  await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(JAN.id);
+  const two = dv.locator('#chenggu-two');
+  await expect(two).toContainText('立春換年是己巳年，骨重 3 兩 6 錢，本 App 用這一種');
+  await expect(two).toContainText('農曆新年換年是庚午年，骨重 4 兩。');
+  await two.locator('summary').click();
+  await expect(two.locator('blockquote')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
 test('配對換「你們現在的關係」（V2 第 5 輪 U9）：老師解盤跟著變長變短，那排按鈕停在手指下、鍵盤焦點還在、打開的紅燈照樣開著——以前整張卡拆掉重做，Chrome 往回跳一千多 px，iPhone 跑掉 108px', async ({ page }) => {

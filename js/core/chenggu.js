@@ -163,6 +163,18 @@ export function formatWeight(qian) {
 }
 
 /**
+ * 立春和農曆新年之間出生的人（1930～2025 年約 2% 的日子），「年」有兩種算法，骨重會差一截。
+ * 本 App 照立春（和八字的年柱一樣）；另一種照農曆年的也算出來並列，別的網站給的骨重不一樣時查得到差在哪。
+ * 哪一種比較通行沒有查到可靠的出處，所以不說誰對。兩種年柱一樣（大多數人）回傳 null。
+ * @param {{yearGanZhi:string, lunar:{yearGanZhi:string, month:number, day:number}, hour:number}} input yearGanZhi：本 App 用的立春年柱
+ */
+export function chengGuByLunarYear({ yearGanZhi, lunar, hour }) {
+  if (lunar.yearGanZhi === yearGanZhi) return null;
+  const r = chengGu({ yearGanZhi: lunar.yearGanZhi, lunarMonth: lunar.month, lunarDay: lunar.day, hour });
+  return r.ok ? { ...r, yearGanZhi: lunar.yearGanZhi } : null;
+}
+
+/**
  * @param {{yearGanZhi:string, lunarMonth:number, lunarDay:number, hour:number}} input
  */
 export function chengGu({ yearGanZhi, lunarMonth, lunarDay, hour }) {

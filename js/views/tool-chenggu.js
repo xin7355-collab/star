@@ -8,7 +8,7 @@ import { masterCard } from '../ui/master.js';
 import { asProcess } from '../ui/fold.js';
 import { buildBazi, baziClock } from '../core/bazi.js';
 import { solarToLunar } from '../core/calendar.js';
-import { chengGu, patternOf, bandOf, percentileOf, formatWeight } from '../core/chenggu.js';
+import { chengGu, chengGuByLunarYear, patternOf, bandOf, percentileOf, formatWeight } from '../core/chenggu.js';
 import { chengguMaster } from '../core/chenggu-master.js';
 import { CHENGGU_PLAIN } from '../core/reading-texts.js';
 import { basisText } from '../core/sources.js';
@@ -25,6 +25,8 @@ export async function drawChenggu(p, input, opts, { actions, warnCard }) {
   const yearGz = b.pillars[0].gan + b.pillars[0].zhi;
   const r = chengGu({ yearGanZhi: yearGz, lunarMonth: lunar.month, lunarDay: lunar.day, hour: clk.clock.h });
   if (!r.ok) return warnCard(r.error);
+  // 立春和農曆新年之間出生的人，照農曆年算會是另一個骨重：兩種都列（V2 G7）
+  const byLunar = chengGuByLunarYear({ yearGanZhi: yearGz, lunar, hour: clk.clock.h });
   const pat = patternOf(r.total);
   const band = bandOf(r.total);
   const pct = percentileOf(r.total);
@@ -67,6 +69,13 @@ export async function drawChenggu(p, input, opts, { actions, warnCard }) {
       parts.map(([k, , q], i) => h('span', { class: `cg-seg s${i}`, style: { flexGrow: String(q) } }, h('b', { text: k }), h('small', { text: formatWeight(q) })))),
     h('p', { class: 'muted small', text: `${parts.map(([k, label, q]) => `${k}（${label}）${formatWeight(q)}`).join('、')}，合計 ${r.text}。` }),
     h('p', { text: `骨重${band.name}：${band.text}` }),
+    byLunar ? h('div', { id: 'chenggu-two' },
+      h('h3', { text: '這天的「年」有兩種算法' }),
+      h('p', { text: `生日在立春和農曆新年中間：立春換年是${yearGz}年，骨重 ${r.text}，本 App 用這一種（和八字一樣）；農曆新年換年是${byLunar.yearGanZhi}年，骨重 ${byLunar.text}。別的網站或書給的不一樣，多半是這個原因。` }),
+      h('details', { class: 'more' },
+        h('summary', { text: `${byLunar.text}的歌訣怎麼說` }),
+        h('blockquote', { class: 'poem', text: byLunar.poem }),
+        h('p', {}, h('b', { text: '白話：' }), h('span', { text: CHENGGU_PLAIN[byLunar.total] })))) : null,
     h('p', { class: 'muted small', text: '稱骨把出生的年（干支）、農曆月、農曆日、時辰各配一個重量加起來（最輕 2 兩 1 錢、最重 7 兩 1 錢），再對照袁天罡稱骨歌。人生三段是依歌訣內容整理的；骨重只是民俗，輕不等於壞、重不等於好。' }));
 
   return [teacher, asProcess(poem), asProcess(how)];
