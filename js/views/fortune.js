@@ -19,6 +19,8 @@ import { hourTimeline, timelineList, heatGrid } from '../ui/widgets.js';
 import { masterCard } from '../ui/master.js';
 import { periodMaster, FIXED_DATE_FIX } from '../core/master-texts.js';
 import { periodStory, scopeNote } from '../core/period-story.js';
+import { basisText } from '../core/sources.js';
+import { periodBasis } from '../core/master-basis.js';
 import { failureText } from '../ui/stale-module.js';
 import { processFold } from '../ui/fold.js';
 import { storyBody } from '../ui/story.js';
@@ -203,6 +205,7 @@ export function mountFortune(root, ctx) {
       why: pm.why,
       remedies: pm.remedies,
       boosts: pm.boosts,
+      basis: basisText(periodBasis(period)),
       combos: pm.combos,
       onGo: (view, opts) => ctx.go(view, opts),
     });

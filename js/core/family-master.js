@@ -206,7 +206,7 @@ export function familyMaster({ me, others, overview, when, watch }) {
     points,
     closing: me.young ? kind.kid : kind.close,
     basis: {
-      schools: ['fuyi', 'ziping', ...(watch.length ? ['folk-taisui'] : [])],
+      schools: ['fuyi', ...(watch.length ? ['folk-taisui'] : [])],
       cites: ['family:生剋'],
       limits: [
         '只看生日，看不到每個人的個性和一起走過的事；和實際情形不一樣時，以實際為準。',

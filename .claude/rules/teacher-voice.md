@@ -6,6 +6,7 @@ paths:
   - js/core/synthesis.js
   - js/core/synthesis-texts.js
   - js/core/*-master.js
+  - js/core/master-basis.js
   - js/core/span.js
   - js/core/couple.js
   - js/core/jobs.js
@@ -45,3 +46,5 @@ paths:
    不能學的（醫療飲食主張、投資擇時、生男生女、絕對斷言、貶低職業或人、替別人婚姻貼標籤、暗示花錢化解）
    由 `copy-rules.mjs` 的 `VOICE_BANNED` 擋。
 9. 每一點（`points`）標講的是哪段時間，用 `js/core/span.js`；`lintMaster` 會核對年份和期間對不對得上。
+10. 每張老師卡都要有「依據與限制」（流派、出處、限制）：代號登記在 `js/core/sources.js`，句子寫在 `js/core/master-basis.js`
+    或那張卡自己的 master 檔。限制句寫程式真的沒看什麼，不寫「你」；改了算法，這一句要一起改。沒有老師卡的頁用 `basisDetails()`。

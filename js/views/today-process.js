@@ -13,6 +13,8 @@ import { masterCard } from '../ui/master.js';
 import * as MK from '../core/maya-kin.js';
 import * as MT from '../core/maya-texts.js';
 import { dirShaNote } from '../core/year-sha.js';
+import { basisText } from '../core/sources.js';
+import { dayBasis } from '../core/master-basis.js';
 import { mayaGlyph } from '../ui/maya-glyphs.js';
 
 const LEVEL_CLASS = { 偏財旺: 'lv-high', 小有偏財: 'lv-mid', 平穩: 'lv-low', 保守為宜: 'lv-poor' };
@@ -46,6 +48,8 @@ function masterOfDay(data, ctx, TITLE) {
     why: m.why,
     remedies: m.remedies,
     boosts: m.boosts,
+    // 只列今天的好壞真的用到的那幾家（換星座那天出生、沒有時間的人就沒有星座那一份）
+    basis: basisText(dayBasis({ systems: data.daily.parts.map((x) => x.system), noHour: !ctx.inputOf(data.person).time })),
     combos: m.combos,
     onGo: (view, opts) => ctx.go(view, opts),
   });

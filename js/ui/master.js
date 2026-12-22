@@ -17,6 +17,19 @@ const TONE = { good: 'tone-good', bad: 'tone-bad', info: 'tone-info' };
 const WHY_DEFAULT = '為什麼這樣說';
 
 /**
+ * 依據與限制（收著的一段）：照哪一派算、出處、程式沒有看什麼；和交叉分析的「各系統的流派、出處與限制」同一種寫法。
+ * 用段落不用 ul.reasons：清單的字級會蓋過 fine，限制句看起來比依據還大
+ * @param {{schools:string[], cites:string[], limits:string[]}|null} basis 字已經換好（sources.js 的 basisText）；空的不畫
+ */
+export function basisDetails(basis) {
+  if (!basis || !(basis.schools.length + basis.cites.length + basis.limits.length)) return null;
+  return h('details', { class: 'more master-basis' }, h('summary', { text: '依據與限制' }),
+    basis.schools.length ? h('p', { class: 'fine', text: `流派：${basis.schools.join('、')}` }) : null,
+    basis.cites.length ? h('p', { class: 'fine', text: `出處：${basis.cites.join('；')}` }) : null,
+    basis.limits.map((t) => h('p', { class: 'fine', text: `限制：${t}` })));
+}
+
+/**
  * lead：斷語上面要先放的東西（例如配對的「你們現在的關係」切換：斷語和建議都跟著它變，要先選）
  * whyTitle、remedyTitle：小標題（工作的總評講的是「修正你的想法」「怎麼做」，不是化解）
  * points：逐點講的重點 { tone, claim（結論）, because（為什麼，白話的證據）, so（怎麼做） }；
@@ -38,11 +51,11 @@ export function masterCard({ title = '老師怎麼看', sub = '斷語、原因�
   const pts = (points || []).filter((p) => p && p.claim);
   const top = pickTop(pts);
   const hasExtra = [extra].flat(Infinity).some(Boolean);
-  const hasBasis = !!basis && (basis.schools.length + basis.cites.length + basis.limits.length) > 0;
+  const basisBox = basisDetails(basis);
   // 老師叮嚀不收進「看完整解讀」：老師講完重點的最後一句，是看完三行結論就該知道的下一步
   const close = closing ? h('p', { class: 'master-close' }, h('span', { class: 'pt-k so', text: '老師叮嚀' }), h('span', { text: closing })) : null;
   // 沒東西可收就不收：摺起來只是多按一下
-  const fold = top.length > 0 && (pts.length > top.length || pts.some((p) => p.because) || why.length > 0 || remedies.length > 0 || boosts.length > 0 || hasExtra || hasBasis);
+  const fold = top.length > 0 && (pts.length > top.length || pts.some((p) => p.because) || why.length > 0 || remedies.length > 0 || boosts.length > 0 || hasExtra || !!basisBox);
   const full = [
     pts.length ? [
       h('h3', { text: pointsTitle }),
@@ -64,12 +77,6 @@ export function masterCard({ title = '老師怎麼看', sub = '斷語、原因�
     ] : null,
     boosts.length ? h('details', { class: 'more' }, h('summary', { text: boostTitle }), h('ul', { class: 'reasons' }, boosts.map((t) => h('li', { class: 'tone-good', text: t })))) : null,
   ];
-  // 依據與限制：照哪一派算、出處、限制（第二層，和交叉分析的「各系統的流派、出處與限制」同一種寫法），排在完整解讀的最後面。
-  // 用段落不用 ul.reasons：清單的字級會蓋過 fine，限制句看起來比依據還大
-  const basisBox = hasBasis ? h('details', { class: 'more master-basis' }, h('summary', { text: '依據與限制' }),
-    basis.schools.length ? h('p', { class: 'fine', text: `流派：${basis.schools.join('、')}` }) : null,
-    basis.cites.length ? h('p', { class: 'fine', text: `出處：${basis.cites.join('；')}` }) : null,
-    basis.limits.map((t) => h('p', { class: 'fine', text: `限制：${t}` }))) : null;
   return h(
     inline ? 'div' : 'section',
     { class: inline ? 'master master-inline' : 'card master', id },

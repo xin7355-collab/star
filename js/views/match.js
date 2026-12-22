@@ -15,6 +15,8 @@ import { masterCard } from '../ui/master.js';
 import { processFold } from '../ui/fold.js';
 import { cardHead } from '../ui/icons.js';
 import { coupleReading, sharedDays, STATUSES, RED_FLAGS, notCouple, notCoupleNote, defaultPartner } from '../core/couple.js';
+import { basisText } from '../core/sources.js';
+import { matchBasis } from '../core/master-basis.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 import { lifeAt } from '../core/age.js';
 import { ringTo, scrollToEl, reveal, playWhenVisible } from '../ui/motion.js';
@@ -344,6 +346,7 @@ export function mountMatch(root, ctx) {
         boosts: m.boosts,
         lead: baziNote ? [h('p', { class: 'muted small', text: baziNote })] : [],
         extra,
+        basis: basisText(matchBasis({ full: people.every((p) => p.input), bazi: !!bazi, noHour: people.some((p) => p.input && !p.input.time) })),
         combos: m.combos,
         tail: share(),
         onGo: (view, opts) => ctx.go(view, opts),

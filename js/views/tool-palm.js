@@ -21,6 +21,8 @@ import { createUndo } from '../core/undo.js';
 import { locateHand, TOTAL_MB as MP_MB } from '../ui/hand-detect.js';
 import { PALM_TEXT, PALM_HOW, SIMIAN_NOTE, PALM_DISCLAIMER, palmReading, handDiffText, roleText, palmMaster } from '../core/palm-texts.js';
 import { masterCard } from '../ui/master.js';
+import { basisText } from '../core/sources.js';
+import { palmBasis } from '../core/master-basis.js';
 
 const HAND_NAME = { left: '左手', right: '右手' };
 const QUESTION = {
@@ -762,7 +764,7 @@ export function drawPalm(p, { ctx, actions }) {
     const summary = items.map((it) => `${it.label}：${it.title}`).join('；');
     const share = items.length ? actions(p, 'palm', `掌紋（${HAND_NAME[hand]}）`, summary, { title: `${p.name}的掌紋（${HAND_NAME[hand]}）`, subtitle: role ? roleText(hand, session.school, view(), role) : '', lines: items.map((it) => `${it.label}｜${it.title}`) }) : null;
     masterBox.hidden = !m;
-    fill(masterBox, m ? masterCard({ ...m, id: 'palm-master', tail: share, onGo: (v, o) => ctx.go(v, o) }) : null);
+    fill(masterBox, m ? masterCard({ ...m, id: 'palm-master', tail: share, basis: basisText(palmBasis({ school: session.school })), onGo: (v, o) => ctx.go(v, o) }) : null);
     // 存進名單放在選線形的卡底（不跟逐項解讀收進「看推算過程」）：選完就在手邊按，重載後接回來的提醒也看得到
     fill(saveBox, items.length || session.dirty ? saveRow : null, m ? null : share);
     if (!items.length) {

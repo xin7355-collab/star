@@ -46,7 +46,8 @@ export const SHENSHA_SOURCE = {
 };
 
 /**
- * 規則代號 → 出處。book 是 null 的沒有古籍出處（民俗、坊間通行）；pending：古籍出處待考證。
+ * 規則代號 → 出處。book 是 null 的沒有古籍出處（民俗、坊間通行）；pending：古籍出處待考證；
+ * modern：本來就不是古書的東西（這個 App 自己訂的規則、現代曆法、心理測驗、政府統計），來源寫在 part，後面不再加「沒有古籍出處」。
  * 程式裡寫到的出處代號都要在這裡（tests/sources.test.js 逐一檢查），刪掉一筆、用到的地方就查不到。
  */
 export const CITES = {
@@ -73,6 +74,29 @@ export const CITES = {
   'name:五格': { book: null, part: '熊崎式五格剖象法；81 數的白話是這個 App 自己寫的', note: '五格怎麼算寫在 name.js 開頭；81 數的名稱是通行名稱，分成吉、吉凶參半、凶三級，各家對其中幾個數說法不一（name-texts.js 的 disputed）。' },
   'hours:校時': { book: null, part: '用人生大事對照紫微的流年和大限，是命理老師校時辰常用的做法；怎麼計分是這個 App 自己訂的', note: '流年命宮走到相關的宮、流年四化進那一宮、大限在那一宮各加幾分，寫在 hour-guess.js 開頭；每條線索都把資料打亂重算 300 次當對照。' },
   'windfall:指數': { book: null, part: '偏財指數是這個 App 把八字、星座、生命靈數三邊的看法合起來的算法', note: '各家沒有公認的合併方式；每一項加減多少寫在 windfall.js，畫面的依據逐項列出' },
+  // 其餘工具的老師卡（5E，master-basis.js）
+  'daily:合看': { book: null, modern: true, part: '星座、八字、生命靈數怎麼合起來看，是這個 App 自己訂的', note: '星座打底，八字流日的喜忌、沖合和生命靈數的流日數再往上加減（daily.js 的 dailyIndex）；各家沒有公認的合併方式。' },
+  'period:比重': { book: null, modern: true, part: '哪顆星管哪件事照西洋占星的通行說法，各佔多少是這個 App 自己訂的', note: '各面向看哪幾顆星、多重寫在 fortune-weights.js。' },
+  'year:歲運': { book: null, part: '子平通行的流年看法：干支喜忌、沖合、伏吟、天剋地沖', pending: true, note: '每一年加減多少寫在 lifeline.js 和 warnings.js；太歲、白虎的出處在「其他傳統說法」逐條列。' },
+  'ziwei:星曜': { book: null, part: '星曜、宮位、四化照通行說法，白話是這個 App 自己寫的', pending: true, note: '命盤由 iztro 函式庫排（NOTICE.md）；強弱照三方四正數吉星、煞星和四化（ziwei-texts.js）。' },
+  'numerology:算法': { book: null, modern: true, part: '台灣常見的生命靈數算法，解說是這個 App 自己寫的', note: '主命數加到剩一位數、九宮格只圈生日數字（numerology.js）；連線的名稱各派略有不同。' },
+  'maya:13月亮曆': { book: null, modern: true, part: '13 月亮曆是 José Argüelles 1987 年設計的現代曆法，不是古馬雅人用的；解說是這個 App 自己寫的', note: '起算點與規則寫在 maya-kin.js 開頭。' },
+  'maya:密碼': { book: null, modern: true, part: '瑪雅密碼沿用這個 App 第一版的計算規則，原始出處沒有查到', note: '五個位置怎麼算寫在 maya.js。' },
+  'topics:通行': { book: null, part: '八字的十神和喜用、紫微的宮位和四化，照台灣通行的看法整理', pending: true, note: '每個專題看哪幾項寫在 topics.js；沒有逐條對照古籍。' },
+  'guiren:天乙': { book: null, part: '坊間通行的天乙貴人表，日干、年干都查', pending: true, note: '甲戊庚牛羊、乙己鼠猴、丙丁豬雞、壬癸兔蛇、辛馬虎（bazi.js 的 TIANYI）；庚另有馬、虎一說，沒有採用。' },
+  'career:天賦': { book: null, modern: true, part: '哪一種命格、哪一顆星適合什麼工作，照通行說法整理；分成十一種工作是這個 App 自己訂的', note: '對照表在 career.js，十一種工作性質在 jobs.js 的 NATURES。' },
+  'career:測驗': { book: null, modern: true, part: '興趣 36 題照何倫理論自己編；性格 20 題是公開的 Mini-IPIP（Donnellan 等人，2006），中文自己翻譯', note: '授權與來源寫在 quiz.js 和 NOTICE.md。' },
+  'career:薪資': { book: null, modern: true, part: '薪資用勞動部 114 年職類別薪資調查；擺攤的收入用主計總處 112 年攤販經營概況調查', note: '數字與對照方式寫在 wages.js。' },
+  'people:五種人': { book: null, modern: true, part: '五種人就是八字的五類十神，叫法和白話是這個 App 自己寫的', note: '同一類、我生、我剋、剋我、生我五種關係（people-need.js）。' },
+  'palm:通論': { book: null, modern: true, part: '掌形和四條主要的線，照西洋手相的通行說法整理，白話是這個 App 自己寫的', note: '不是哪一派的原文（palm-texts.js 開頭）。' },
+  'match:星座': { book: null, modern: true, part: '兩個太陽星座的角度照西洋占星的通行說法；怎麼合成結論是這個 App 自己訂的', note: '只填星座時用的（synastry.js 的 scorePair）。' },
+  'match:合盤': { book: null, modern: true, part: '兩張星盤的角度照西洋占星通行的容許度；怎麼合成結論是這個 App 自己訂的', note: '日月 8 度、個人行星 6 度、木星土星 5 度（synastry.js）。' },
+  'fengshui:通行': { book: null, part: '命卦、九宮飛星、明財位照民俗風水的通行說法', pending: true, note: '命卦公式、方位表和歷年飛星和多個來源核對過（docs/DECISIONS.md 2026-11-24）。' },
+  'fengshui:歲破': { book: '欽定協紀辨方書', part: '卷三的太歲、歲破', note: '太歲「不可向之」、歲破「其地不可興造、移徙」（year-sha.js）。' },
+  'meihua:體用': { book: '梅花易數', part: '卷一起卦、卷三體用', note: '時間、數字、看到聽到的起卦法和應期（iching.js）；錄文寫「克」，這裡寫「剋」。' },
+  'liuyao:用神': { book: '增刪卜易', part: '的用神、旺衰與應期各章', note: '六合、用神元神忌神仇神、衰旺、遊魂歸魂、應期各章（liuyao.js）。' },
+  'zhouyi:經文': { book: '周易', part: '的卦辭、爻辭，白話是這個 App 自己寫的', note: '三個古本逐字核對（iching-zhouyi-data.js）。' },
+  'zhouyi:考變占': { book: '易學啟蒙', part: '的考變占（幾個爻動，該讀哪一句）', note: '朱熹《易學啟蒙》（iching-interpret.js）。' },
   'bazi:調候': { book: '窮通寶鑑', part: '依日干和出生月查的調候用神', note: '十天干各分十二個月，逐條寫先用哪幾個天干；tiaohou.js 的引文逐字對過兩份錄文。' },
 };
 
@@ -80,7 +104,7 @@ export const CITES = {
 export function citeText(id) {
   const c = Object.hasOwn(CITES, id) ? CITES[id] : null;
   if (!c) return '';
-  if (!c.book) return `${c.part}（${c.pending ? '古籍出處待考證' : '沒有古籍出處'}）`;
+  if (!c.book) return c.modern ? c.part : `${c.part}（${c.pending ? '古籍出處待考證' : '沒有古籍出處'}）`;
   return `《${c.book}》${c.part}${BOOKS[c.book].verified ? '' : '（待考證）'}`;
 }
 
@@ -117,6 +141,17 @@ export const SCHOOLS = {
   // 稱骨、姓名（5C）
   chenggu: '袁天罡稱骨・坊間通行版',
   wuge: '熊崎式姓名學（五格、三才、81 數，康熙筆畫）',
+  // 其餘工具（5E）
+  'maya-code': '瑪雅密碼（生日數字的另一套算法）',
+  holland: '何倫六型興趣測驗',
+  'mini-ipip': '五大性格測驗（Mini-IPIP）',
+  palm: '西洋手相（掌形、四條主要的線）',
+  bazhai: '風水・八宅派（命卦、八個方位）',
+  feixing: '風水・九宮飛星（年、月）',
+  xuankong: '風水・沈氏玄空飛星（宅盤，下卦起星）',
+  meihua: '梅花易數（看體用）',
+  liuyao: '六爻納甲（看用神）',
+  kaobian: '易經・朱熹的考變占',
 };
 
 /**

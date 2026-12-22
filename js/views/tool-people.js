@@ -21,6 +21,8 @@ import { load, save } from '../ui/storage.js';
 import { createBirthForm } from '../ui/birthform.js';
 // 太陽星座（優點的四家之一）：natal.js 第一次打開 App 就載入了，這裡不多下載
 import { buildNatal } from '../core/natal.js';
+import { basisText } from '../core/sources.js';
+import { peopleBasis } from '../core/master-basis.js';
 
 const LV_BADGE = { need: 'good', also: 'good', normal: 'alt', enough: '' };
 // 每排 5 個人讓出一次主執行緒：名單 50 人時（每人排一次八字），畫面先出來、捲動也不卡
@@ -90,6 +92,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     closing: m.closing,
     why: m.why,
     notice,
+    basis: basisText(peopleBasis({ gan: [me.dayGan, me.yearGan], noHour: !input.time })),
     combos: m.combos,
     onGo: (view, o) => (view === 'destiny' && o && o.tool && onTool ? onTool(o.tool) : ctx.go(view, o)),
     tail: actions(p, 'people', '我需要的人', m.verdict),

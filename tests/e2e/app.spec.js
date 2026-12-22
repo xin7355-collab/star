@@ -954,7 +954,7 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await expect(dv.locator('.seal')).toHaveText('偏印格');
   await tool.selectOption('liunian');
   await openFold(page, 'liunian');
-  await expect(dv.getByText(/犯太歲/).first()).toBeVisible();
+  await expect(dv.locator('#liunian-taisui').getByRole('heading', { name: '犯太歲' })).toBeVisible();
   // 人生時間軸：10 年、先講哪幾年要注意，點開一年看可能遇到的事；接下來 12 個月（節氣換月）
   const life = dv.locator('section.card.feature', { hasText: '的人生時間軸' });
   await expect(life.locator('details.ly')).toHaveCount(10);
@@ -10918,6 +10918,95 @@ test('第二層的說明（V2 第 5 輪）：紫微宮位標出現在的大限�
   await two.locator('summary').click();
   await expect(two.locator('blockquote')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test('每個工具的第二層都看得到流派、出處、限制（V2 第 5 輪 5E）：今日、時運、命盤 18 個工具、占卜四種，每張老師卡最後都有「依據與限制」；開運佈置、解惑沒有老師卡，接在第一張卡最後；預設收著，打開看得到', async ({ page }) => {
+  test.setTimeout(240_000);
+  await seed(page, [{ ...ME, bloodType: 'O' }, WIFE, MOM]);
+  await page.goto('/');
+  const bad = [];
+  const seen = {};
+  // 一頁裡每張老師卡都要有這一段，三種行都要有字、整段收著（一打開只多一行標題）；數一頁有幾段，少了一張就對不上
+  const look = async (at, view, box = `#view-${view}`) => {
+    await settled(page, view);
+    const { bare, list } = await page.locator(box).evaluate((el) => {
+      const all = [...el.querySelectorAll('details.master-basis')];
+      return {
+        bare: [...el.querySelectorAll('.master')].filter((m) => !all.some((d) => d.closest('.master') === m)).map((m) => m.querySelector('h2, h3')?.textContent || '沒有標題的老師卡'),
+        list: all.map((d) => ({ open: d.open, lines: [...d.querySelectorAll('p')].map((p) => p.textContent) })),
+      };
+    });
+    for (const t of bare) bad.push(`${at}：「${t}」沒有依據與限制`);
+    for (const { open, lines } of list) {
+      if (open) bad.push(`${at}：預設就打開了`);
+      for (const k of ['流派', '出處', '限制']) if (!lines.some((t) => t.startsWith(`${k}：`) && t.length > k.length + 3)) bad.push(`${at}：沒有寫${k}`);
+      for (const t of lines) if (/undefined|null|NaN|\[object/.test(t)) bad.push(`${at}：${t}`);
+    }
+    seen[at] = list.length;
+  };
+  await openFold(page, 'today');
+  await look('今日', 'today');
+  await tab(page, 'fortune');
+  await look('時運', 'fortune');
+
+  await tab(page, 'destiny');
+  await settled(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  for (const id of await tool.locator('option').evaluateAll((os) => os.map((o) => o.value))) {
+    await tool.selectOption(id);
+    // 掌紋要先選線形才有老師卡；瑪雅選了合盤的人才有合盤那一張
+    if (id === 'palm') await dv.locator('.palm-options').getByRole('button', { name: '半斷掌', exact: true }).click();
+    if (id === 'maya') { await openFold(page, 'maya'); await dv.locator('#maya-with').selectOption(WIFE.id); await expect(dv.locator('#maya-pair .pair-main')).toBeAttached(); }
+    await look(id, 'destiny');
+  }
+  // 交叉分析沒有老師卡，每個系統各列一段（最後一張主題卡的「各系統的流派、出處與限制」）
+  await tool.selectOption('cross');
+  await settled(page, 'destiny');
+  await expect(dv.locator('#cross-basis')).toHaveCount(1);
+  await expect(dv.locator('#cross-basis .cross-basis-sys').first()).toContainText(/流派：.*限制：/);
+
+  await oracle(page, '解惑');
+  const jh = page.locator('#oracle-jiehuo');
+  await jh.getByRole('button', { name: '起卦', exact: true }).click();
+  await expect(jh.locator('#jh-story')).toBeVisible();
+  await look('解惑', 'oracle', '#oracle-jiehuo');
+  await oracle(page, '塔羅');
+  await page.locator('#oracle-tarot').getByRole('button', { name: '洗牌並抽牌' }).click();
+  await expect(page.locator('#tarot-result .master-verdict')).toBeVisible();
+  await look('塔羅', 'oracle', '#oracle-tarot');
+  await oracle(page, '樂透');
+  await expect(page.locator('#lotto-master')).toBeVisible();
+  await look('樂透', 'oracle', '#oracle-lotto');
+  await oracle(page, '配對');
+  await quickMatch(page, [['小明', 4], ['小美', 11]]);
+  await look('配對 快速', 'oracle', '#oracle-match');
+  expect(bad).toEqual([]);
+  // 工作有兩張老師卡，瑪雅有三張（印記、合盤、密碼）
+  expect(seen).toEqual({
+    今日: 1, 時運: 1, reading: 1, cross: 0, liunian: 1, topics: 1, career: 2, bazi: 1, ziwei: 1, maya: 3, numerology: 1, name: 1, blood: 1, chenggu: 1,
+    fengshui: 1, qimen: 1, family: 1, people: 1, hours: 1, palm: 1, 解惑: 1, 塔羅: 1, 樂透: 1, '配對 快速': 1,
+  });
+
+  // 打開真的看得到：老師卡裡是「看完整解讀」的最後一段；開運佈置在第一張卡、解惑在推算過程第一張卡的最後
+  const readable = async (basis) => {
+    await expect(basis.locator('p').first()).toBeHidden();
+    await basis.locator(':scope > summary').click();
+    await expect(basis.locator('p').first()).toBeVisible();
+    await expect(basis.locator('p').last()).toHaveText(/^限制：/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  };
+  await oracle(page, '解惑');
+  await openFold(page, 'jiehuo');
+  await expect(jh.locator('#fold-jiehuo .card').first().locator(':scope > :last-child')).toHaveClass(/master-basis/);
+  await readable(jh.locator('details.master-basis'));
+  await tab(page, 'destiny');
+  await tool.selectOption('ziwei');
+  await dv.locator('details.master-full > summary').click();
+  await readable(dv.locator('details.master-full > details.master-basis'));
+  await tool.selectOption('fengshui');
+  await settled(page, 'destiny');
+  await readable(dv.locator('.destiny-out .card').first().locator(':scope > details.master-basis'));
 });
 
 test('名單只有自己、沒有紀錄（V2 驗收）：每一頁、每個工具、每個占卜面板都看得到內容或「接下來做什麼」，沒有空白的卡；沒填出生時間的人，要時間的工具給兩條路', async ({ page }) => {

@@ -11,6 +11,8 @@ import { load, save } from '../ui/storage.js';
 import { loadProfile } from './profile.js';
 import { illustration } from '../ui/illustration.js';
 import { yearAge } from '../core/age.js';
+import { basisText } from '../core/sources.js';
+import { topicBasis } from '../core/master-basis.js';
 
 const FIT = (n) => (n >= 2 ? ['很適合', 'tone-good'] : n >= 1 ? ['適合', 'tone-good'] : n <= -2 ? ['不建議', 'tone-bad'] : n <= -1 ? ['不太建議', 'tone-bad'] : ['普通', 'tone-info']);
 
@@ -131,6 +133,10 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
         yearsBlock(m),
         m.notes.map((t) => h('p', { class: 'hint', text: t })),
       ],
+      basis: basisText(topicBasis(m, {
+        ziwei: prof.ziwei ? opts.ziweiSchool : null, maya: C.mayaAnalog ? opts.mayaCount : null, quiz: !!p.quiz,
+        gan: [prof.bazi.pillars[2].gan, prof.bazi.pillars[0].gan], noHour: !input.time,
+      })),
       combos: m.combos,
       onGo: (view, o) => (view === 'destiny' && o && o.tool && onTool ? onTool(o.tool) : ctx.go(view, o)),
       id: 'topic-master',

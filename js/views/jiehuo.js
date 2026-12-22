@@ -10,6 +10,7 @@
 import { h, fill, segmented } from '../ui/dom.js';
 import { load, save } from '../ui/storage.js';
 import { cardHead } from '../ui/icons.js';
+import { basisDetails } from '../ui/master.js';
 import { reveal, order, motionPolicy, scrollToEl, playWhenVisible } from '../ui/motion.js';
 import { loadStyle } from '../ui/lazy-style.js';
 import { revealResult, remaining, announce } from '../ui/reveal.js';
@@ -19,6 +20,8 @@ import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 import { yearAge } from '../core/age.js';
 import { youTo } from '../core/you-name.js';
 import { TOPICS, WHOM, askerGender, overall, liuyaoVerdict } from '../core/jiehuo.js';
+import { basisText } from '../core/sources.js';
+import { divineBasis } from '../core/master-basis.js';
 import { loadProfile } from './profile.js';
 import { failureText, STALE_TEXT } from '../ui/stale-module.js';
 import { jumpNav } from '../ui/jump-nav.js';
@@ -660,6 +663,9 @@ export function mountJiehuo(root, ctx) {
     return { p, who, area, days, thisYear, birthYear: input.date.y, yearTone: thisYear.tone, blood: BLOOD[p.bloodType] || null, ys, items: ys ? F.ELEMENT_ITEMS[ys.primary] : null, walk: F.walkDirs(ys, today) };
   }
 
+  /** 依據與限制：這個工具沒有老師卡，放在推算過程第一張的最後面（照哪一派起卦、斷吉凶，卦讀不到什麼） */
+  const basisBox = (coins, extra) => basisDetails(basisText(divineBasis({ coins, chart: !!extra })));
+
   /** 換個角度看：互卦、錯卦、綜卦。梅花的互卦遇乾坤改取變卦的互卦，和上面體用四階段用的是同一個 */
   function anglesBlock(cast, T) {
     return h('details', { class: 'more' }, h('summary', { text: '換個角度看：互卦、錯卦、綜卦' }),
@@ -672,7 +678,7 @@ export function mountJiehuo(root, ctx) {
    * 梅花只有一個動爻：考變占「一爻變，則以本卦變爻辭占」，讀本卦這一爻（R 是 interpret 的結果）；吉凶仍看體用，原文當參考。
    * 有算式時卦圖留在這裡：打開推算過程時，算式的數字飛進這個卦（flyCalc）。
    */
-  function meihuaCard({ cast, timing, mods: { Z, T } }, R) {
+  function meihuaCard({ cast, timing, extra, mods: { Z, T } }, R) {
     return h(
       'section',
       { class: 'card' },
@@ -701,6 +707,7 @@ export function mountJiehuo(root, ctx) {
         h('ul', { class: 'reasons' }, cast.stages.map((s) => h('li', { class: s.good ? 'tone-good' : 'tone-bad', text: `${s.phase}・${s.label}${s.trigram.name}（${s.trigram.wx}）：${s.relation}，${s.effect}` }))),
         h('p', { class: 'hint', text: `體卦${cast.ti.name}（${cast.ti.wx}）代表你，用卦${cast.yong.name}（${cast.yong.wx}）代表這件事。先看互卦、變卦是不是一起生你或剋你，再看剋你的有沒有兩個以上卻沒有幫你的，最後看開頭（用卦）和結尾（變卦）。卦象是幫你整理思緒的工具，不是命令。` })),
       anglesBlock(cast, T),
+      basisBox(false, extra),
     );
   }
 
@@ -719,7 +726,7 @@ export function mountJiehuo(root, ctx) {
    * 金錢卦（推算過程）：照《易學啟蒙・考變占》該讀哪幾句、哪一句為主（R 是 interpret 的結果），六次擲出的結果；吉凶看六爻用神。
    * 卦圖、結論和問題在上面的老師解卦。
    */
-  function coinCard({ cast, M, mods: { T, Z } }, R) {
+  function coinCard({ cast, M, extra, mods: { T, Z } }, R) {
     const mv = cast.movingLines;
     return h(
       'section',
@@ -733,6 +740,7 @@ export function mountJiehuo(root, ctx) {
       h('details', { class: 'more' }, h('summary', { text: '六次擲出的結果、怎麼算' }),
         h('ol', { class: 'plain small' }, cast.values.map((x, i) => h('li', { text: `第 ${i + 1} 次・${LINE_NAME[i]}爻：${x - 6} 個背面 → ${coinText(M.VALUES, x)}` }))),
         h('p', { class: 'hint', text: '背面算 3、字面算 2，三枚加起來：6 老陰、9 老陽會變，7 少陽、8 少陰不變。每一爻會變的機率是四分之一，六爻都不動約 18%、剛好一個約 36%、兩個以上約 47%，所以擲銅錢常有好幾個動爻；這時用不上梅花「一個動爻分體用」的看法，改照《易學啟蒙》決定讀哪幾句，吉凶看下面的六爻。' })),
+      basisBox(true, extra),
     );
   }
 

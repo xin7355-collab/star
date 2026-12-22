@@ -21,6 +21,8 @@ import { GUESS_BY } from '../core/hour-windows.js';
 import { yearAge, spanAge, ageToday, QUIZ_AGE, lifeAt, liunianWords, OLD_WORK } from '../core/age.js';
 import { baziMaster, ziweiMaster, yearMaster, numerologyMaster } from '../core/master-texts.js';
 import { MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS, ziweiMethod } from '../core/schools.js';
+import { basisText } from '../core/sources.js';
+import * as MB from '../core/master-basis.js';
 import { failureText, STALE_TEXT } from '../ui/stale-module.js';
 
 // 18 個工具分四組（V2 D3），工具格和下拉選單同一份分法、同一個順序。第一組是整體的答案，第一次進來先看這一組
@@ -510,7 +512,7 @@ export function mountDestiny(root, ctx) {
   }
 
   async function drawBazi(p, input, opts) {
-    const [{ buildBazi, WUXING, yongShen, ganzhiTone, shensha }, { dominantShishen }, { DAYMASTER, SHISHEN_GROUPS }, { geju, gejuInfoOf }, { shishenChart }, { tiaohou }, { basisText }] = await Promise.all([import('../core/bazi.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/geju.js'), import('../ui/shishen-chart.js'), import('../core/tiaohou.js'), import('../core/sources.js')]);
+    const [{ buildBazi, WUXING, yongShen, ganzhiTone, shensha }, { dominantShishen }, { DAYMASTER, SHISHEN_GROUPS }, { geju, gejuInfoOf }, { shishenChart }, { tiaohou }] = await Promise.all([import('../core/bazi.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/geju.js'), import('../ui/shishen-chart.js'), import('../core/tiaohou.js')]);
     const b = buildBazi(input, opts);
     if (!b.ok) return warnCard(b.error, true);
     const dom = dominantShishen(b);
@@ -628,7 +630,7 @@ export function mountDestiny(root, ctx) {
 
   /** master-texts 的結果 → 「老師怎麼看」卡片（搭配工具的按鈕切到命盤的其他工具或其他分頁） */
   // tail：存到紀錄、存成圖卡這類對結論的動作。命盤卡收進「看推算過程」後，動作要跟著老師卡留在外面
-  // basis：依據與限制（字已經用 sources.js 的 basisText 換好；V2 第 2 批先接八字，綜合解讀直接呼叫 masterCard，其餘工具留給第 5 輪）
+  // basis：依據與限制（字已經用 sources.js 的 basisText 換好；八字的寫在 master-texts.js，其餘工具在 master-basis.js）
   function masterOf(m, { title = '老師怎麼看', sub, tail = [], basis = null } = {}) {
     return masterCard({
       title,
@@ -866,6 +868,7 @@ export function mountDestiny(root, ctx) {
     return [masterOf(ym, {
       title: `老師怎麼看 ${yearAge(LM.year, input.date.y, ' 年')}`,
       sub: '今年哪裡要小心、怎麼化解、哪幾年可以衝',
+      basis: basisText(MB.yearBasis({ natal: !!ctx.natalOf(p), noHour: !input.time })),
       tail: [
         calendarBlock({ p, input, b, L, M, today: opts.today, mayaCount: opts.mayaCount }),
         actions(p, 'liunian', `${LM.year} 流年`, `${lnM.ganzhi}年：${lnM.shishen}${lnM.taisui.length ? `、${lnM.taisui.join('、')}` : ''}`),
@@ -1088,7 +1091,7 @@ export function mountDestiny(root, ctx) {
         : h('p', { text: '命宮沒有符合常見的特殊格局：照主星與三方四正的吉凶看即可，一般格局反而少大起大落。' }),
       h('p', { class: 'hint', text: '格局取各派共通、條件明確的說法；同一張盤常同時有吉格和凶格，兩邊都要看。' }));
     // 外面只留老師怎麼看；命盤摘要、大限、流月流日、12 宮命盤、格局收進「看推算過程」
-    return [masterOf(zm, { tail: actions(p, 'ziwei', '紫微命盤', `命宮${z.soulBranch}・${z.fiveElementsClass}・命主${z.soul}（${method}）`) }), ...[summaryCard, decadesCard, ziweiFlowCard(p, z, { today: opts.today, yearChart, F, life }), h(
+    return [masterOf(zm, { tail: actions(p, 'ziwei', '紫微命盤', `命宮${z.soulBranch}・${z.fiveElementsClass}・命主${z.soul}（${method}）`), basis: basisText(MB.ziweiBasis({ school: opts.ziweiSchool, yearDivide: opts.ziweiYear })) }), ...[summaryCard, decadesCard, ziweiFlowCard(p, z, { today: opts.today, yearChart, F, life }), h(
       'section',
       { class: 'card' },
       h('h2', { text: `${p.name}的紫微命盤` }),
@@ -1253,7 +1256,7 @@ export function mountDestiny(root, ctx) {
         r.exception ? h('p', { class: 'hint', text: '1910–1921、2010–2021 年出生：依規則 A、B 不適用，C 為 10。' }) : null,
         (() => {
           const cm = MM.mayaCodeMaster(r, { name: p.self ? '你' : p.name });
-          return masterCard({ title: '老師怎麼看（瑪雅密碼）', sub: '五個位置合起來看：主題、外表和內心、天生和課題', badge: cm.badge, verdict: cm.verdict, points: cm.points, why: cm.why, remedies: cm.remedies, remedyTitle: '卡關時怎麼辦', boosts: cm.boosts, inline: true, id: 'maya-code-master' });
+          return masterCard({ title: '老師怎麼看（瑪雅密碼）', sub: '五個位置合起來看：主題、外表和內心、天生和課題', badge: cm.badge, verdict: cm.verdict, points: cm.points, why: cm.why, remedies: cm.remedies, remedyTitle: '卡關時怎麼辦', boosts: cm.boosts, basis: basisText(MB.mayaCodeBasis({ exception: r.exception })), inline: true, id: 'maya-code-master' });
         })(),
         h('details', { class: 'more' }, h('summary', { text: '每個位置的定義（通用說明）' }), h('ul', { class: 'plain' }, r.items.map((it) => h('li', {}, h('b', { text: MAYA_POSITION_TEXT[it.key] }), it.keyword ? h('div', { class: 'muted', text: `你的數字 ${it.value}「${it.keyword}」：${MAYA_KEYWORD_TEXT[it.keyword]}` }) : null)))),
         h('label', { class: 'check', for: 'maya-twin' }, twinBox, h('span', { text: input.time ? '雙胞胎分流（加上出生的時＋分）' : '雙胞胎分流需要出生時間' })),
@@ -1294,6 +1297,7 @@ export function mountDestiny(root, ctx) {
       remedies: sm.remedies,
       remedyTitle: '卡住時怎麼辦',
       boosts: sm.boosts,
+      basis: basisText(MB.mayaSelfBasis({ count })),
       combos: sm.combos,
       tail: act,
       onGo: (view, o) => (view === 'destiny' && o && o.tool ? switchTool(o.tool) : ctx.go(view, o)),
@@ -1347,11 +1351,12 @@ export function mountDestiny(root, ctx) {
         // 使用者回饋「內容很普通，不知道在講什麼」，上一版這裡只有規則和通用的句子
         const me = p.self ? '你' : p.name;
         const sum = MK.pairSummary(kin, theirs.kin);
+        const code = codeOf(other, oi);
         const m = MM.mayaPairMaster({
           a: { ...mine, name: me },
           b: { ...theirs, name: other.name },
           sum,
-          code: codeOf(other, oi),
+          code,
           days: MM.sharedMayaDays(kin, theirs.kin, zoneToday(DEFAULT_TZ), { count }),
         });
         const figure = (x, label) => h('figure', { class: 'pair-kin' }, MG.mayaGlyph(x.seal.n, { tone: x.tone.n, label: `${label}：KIN ${x.kin} ${x.title}` }), h('figcaption', {}, h('b', { text: label }), h('span', { text: `KIN ${x.kin} ${x.title}` })));
@@ -1380,6 +1385,7 @@ export function mountDestiny(root, ctx) {
               : h('p', { class: 'muted small', text: '接下來 60 天沒有兩個人都順的日子：重要的事挑其中一人順的日子（「今日」看得到），另一人多包容。' }),
             h('p', { class: 'muted small', text: '看當天的圖騰落在兩個人五大神諭的哪個位置（銀河生日、支持、引導最順，隱藏推動、同圖騰、同色次之）；落在挑戰位的日子不列。' }),
           ],
+          basis: basisText(MB.mayaPairBasis({ count, main: sum.main, code: !!code })),
           combos: m.combos,
           onGo: (view, o) => ctx.go(view, o),
         });
@@ -1511,7 +1517,7 @@ export function mountDestiny(root, ctx) {
     // 老師怎麼看：主命數、天賦數、連線、空缺、太多的數字、流年數合起來講（以前只有各項分開列）
     const nm = numerologyMaster({ name: p.self ? '你' : p.name, lp, grid: g, py, year, birthYear: input.date.y, meanings: MEANINGS, missingText: MISSING_TEXT, manyText: MANY_TEXT, pyText: { [py]: pyLine }, detail: LIFEPATH_DETAIL, life });
     const act = actions(p, 'numerology', '生命靈數', `${lp.label} ${lp.title}`, { title: `${p.name}的生命靈數`, big: lp.label, bigLabel: lp.title, lines: [lp.text, g.lines.length ? `連線：${g.lines.map((l) => l.name).join('、')}` : '', g.missing.length ? `空缺數：${g.missing.join('、')}` : ''].filter(Boolean) });
-    return [masterOf(nm, { tail: act }), asProcess(h(
+    return [masterOf(nm, { tail: act, basis: basisText(MB.numerologyBasis({ talent: lp.talent.length > 0 })) }), asProcess(h(
       'section',
       { class: 'card' },
       h('h2', { text: `${p.name}的生命靈數` }),
@@ -1611,8 +1617,8 @@ export function mountDestiny(root, ctx) {
   }
 
   async function drawReading(p, input, opts) {
-    const [prof, TC, SY, QA, QE, { basisText }] = await Promise.all([loadProfile(ctx, p, input, opts, { mayaTime: mayaTwinTime(p, input) }), import('../core/trait-check.js'), import('../core/synthesis.js'),
-      import('../core/quiz-audit.js'), import('./quiz-edit.js'), import('../core/sources.js')]);
+    const [prof, TC, SY, QA, QE] = await Promise.all([loadProfile(ctx, p, input, opts, { mayaTime: mayaTwinTime(p, input) }), import('../core/trait-check.js'), import('../core/synthesis.js'),
+      import('../core/quiz-audit.js'), import('./quiz-edit.js')]);
     const r = prof.reading;
     const { missing, edgeNote } = prof;
     const who = p.self ? '你' : p.name;

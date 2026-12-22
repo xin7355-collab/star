@@ -8,7 +8,7 @@
 // 發佈新版時 VERSION 要跟 js/version.js 的 APP_VER、version.json 一致（tests/pwa.test.js 會檢查），
 // 舊快取會在新版啟用時清除。
 
-const VERSION = '2026.12.18-69';
+const VERSION = '2026.12.18-70';
 
 const ASSETS = [
   './',
@@ -129,6 +129,7 @@ const ASSETS = [
   './js/core/blood-master.js',
   './js/core/career.js',
   './js/core/age.js',
+  './js/core/master-basis.js',
   './js/core/master-pick.js',
   './js/core/birth-variants.js',
   './js/core/fengshui.js',

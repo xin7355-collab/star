@@ -4,6 +4,7 @@
 import { h, s as svg, fill, segmented } from '../ui/dom.js';
 import { load, save, remove } from '../ui/storage.js';
 import { cardHead } from '../ui/icons.js';
+import { basisDetails } from '../ui/master.js';
 import { asProcess } from '../ui/fold.js';
 import { order, playWhenVisible, scrollToEl } from '../ui/motion.js';
 import { AREAS, ISSUES, PRINCIPLE, tailor, pickIssues, STAR_CURE_WHY } from '../core/fengshui-fix.js';
@@ -12,6 +13,8 @@ import { luopan, flightPath, FLY_ORDER } from '../ui/charts.js';
 import { openCompass, compassDenied } from '../ui/compass-live.js';
 import { askOrientation } from '../ui/orientation.js';
 import { DIR_DEG, MOUNTAINS } from '../core/compass.js';
+import { basisText } from '../core/sources.js';
+import { fengshuiBasis } from '../core/master-basis.js';
 
 const STEP = [['move', '能改就改'], ['block', '改不了：擋'], ['cure', '擋不了：化']];
 
@@ -286,6 +289,8 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
       h('p', { class: 'hint', text: '家裡或座位的格局改不了（樑壓床、門對門、財位是窗戶…）也有解：往下看「格局改不了？這樣化解」，勾選家裡的狀況。' }),
       // 怎麼算出「對你有幫助的五行」是推算過程（日主強弱、扶抑、調候），收在小摺疊裡；結論的擺設照樣攤開
       ys ? h('details', { class: 'more' }, h('summary', { text: `「${ys.primary}」怎麼算出來的` }), h('p', { class: 'small', text: `${ys.reasons.join('')}${th ? ` ${th.brief}` : ''}` })) : h('p', { class: 'warn', text: '生日資料不完整，擺設建議只能給一般原則。' }),
+      // 這一頁沒有老師卡，第一張就是結論：依據跟在它後面
+      basisDetails(basisText(fengshuiBasis({ kua: !!r.personal, ys: !!ys }))),
     ),
     h(
       'section',
