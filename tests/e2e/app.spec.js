@@ -9625,7 +9625,7 @@ test('開運佈置：生氣、天醫、延年碰上太歲不叫人面向，吉�
   await expect(pick.locator('option')).toHaveText(['你的生氣方（個人財位）：東南', '次要喜用「木」的方位：東南', '要避開：五黃：西北', '要避開：太歲：北', '要避開：歲破：南']);
 });
 
-test('奇門遁甲：選時辰排出九宮盤（上南下北，逐宮和外部排盤一致）、點格子看說明不重畫；年命落宮和這一天 13 個時辰；節氣交接的時辰可以看另一邊；換時辰、換日期、回到現在；不存東西、不連外（固定 2026-12-07 14:35）', async ({ page, baseURL }) => {
+test('奇門遁甲：打開就是老師講這個時辰往哪走、自己順不順、哪個時辰最順；九宮盤在推算過程裡（上南下北，逐宮和外部排盤一致）、點格子看說明不重畫；年命落宮和這一天 13 個時辰；節氣交接的時辰可以看另一邊；換時辰、換日期、回到現在；不存東西、不連外（固定 2026-12-07 14:35）', async ({ page, baseURL }) => {
   const requests = [];
   page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   await seed(page);
@@ -9635,8 +9635,20 @@ test('奇門遁甲：選時辰排出九宮盤（上南下北，逐宮和外部�
   const dv = page.locator('#view-destiny');
   await dv.locator('#tool-grid > summary').click();
   await dv.locator('#tool-grid .tool-chip', { hasText: '奇門遁甲' }).click();
+  // 老師的話在外面：總評、往哪走、自己順不順、今天哪個時辰；門、星、神這些推算收著
+  const master = dv.locator('#qimen-master');
+  const when = dv.locator('#qimen-when');
+  await expect(master.locator('.card-head .sub')).toHaveText('現在・未時（13–15 點）');
+  await expect(master.locator('.master-verdict')).toHaveText('這個時辰可以動，不用搶快：挑對方向，照計畫走就好。');
+  await expect(master.locator('.sum-claim')).toHaveText(['往西北最順，事情打得開', '你自己平平：事情推不太動', '今天接下來對你最順：戌時（19–21 點）、亥時（21–23 點）']);
+  await expect(when.locator('p.say')).toHaveText('未時（13–15 點）：你自己平平，往西北最順。');
+  await master.locator('details.master-full > summary').click();
+  await master.locator('details.master-basis > summary').click();
+  await expect(master.locator('details.master-basis')).toContainText('出處：《煙波釣叟歌》的節氣歌訣（待考證）');
   const chart = dv.locator('#qimen-chart');
   const sum = chart.locator('.qm-summary');
+  await expect(chart).toBeHidden();
+  await openFold(page, 'qimen');
   // 預設是現在（台灣時間）：大雪 10:52 交接以後，乙卯日（符頭甲寅＝中元）癸未時
   await expect(sum.locator('h3')).toHaveText('2026 年 12 月 7 日 14:35（未時）');
   await settled(page, 'destiny');
@@ -9678,38 +9690,43 @@ test('奇門遁甲：選時辰排出九宮盤（上南下北，逐宮和外部�
   const life = dv.locator('#qimen-life');
   const lifeLine = life.locator('p', { hasText: '年命是' });
   await expect(lifeLine).toHaveText('庚午年生，年命是「庚」；14:35（未時）落在東南（巽宮） 平');
-  const hours = life.locator('.hour');
+  const hours = when.locator('.hour');
   await expect(hours).toHaveCount(13);
   expect(await hours.evaluateAll((bs) => bs.map((b) => `${b.textContent}${b.classList.contains('good') ? '順' : b.classList.contains('bad') ? '卡' : '平'}`)))
     .toEqual(['早子平', '丑順', '寅平', '卯順', '辰平', '巳順', '午順', '未平', '申卡', '酉平', '戌順', '亥順', '晚子平']);
   await expect(hours.nth(7)).toHaveClass(/\bnow\b/);
   await expect(hours.nth(7)).toHaveAttribute('aria-pressed', 'true');
-  await expect(life).toContainText('巳時（9–11 點）10:52 交接大雪，這裡用 10:00 的盤（小雪）。');
-  // 點申時：上面的盤一起換
+  await expect(when).toContainText('巳時（9–11 點）在 10:52 換節氣（小雪換成大雪），這一格照 10:00 的講。');
+  // 點申時：老師的話、九宮盤、年命一起換；打開的「看完整解讀」照樣開著，焦點還在這一格
   await hours.nth(8).click();
+  await expect(master.locator('.card-head .sub')).toHaveText('今天 申時（15–17 點）');
+  await expect(master.locator('.master-verdict')).toHaveText('這個時辰別排大事：外面的路是通的，只是你狀況不在最好。');
+  await expect(master.locator('details.master-full')).toHaveAttribute('open', '');
+  await expect(hours.nth(8)).toBeFocused();
   await expect(sum.locator('h3')).toHaveText('2026 年 12 月 7 日 申時（15–17 點）');
-  await expect(chart.getByRole('combobox', { name: '時辰' })).toHaveValue('shen');
+  await expect(when.getByRole('combobox', { name: '時辰' })).toHaveValue('shen');
   await expect(lifeLine).toHaveText('庚午年生，年命是「庚」；申時（15–17 點）落在西南（坤宮） 卡');
   // 巳時 10:52 交接：10 點排的是小雪那一邊，按一下看大雪那一邊（10:53）
   await hours.nth(5).click();
   await expect(sum.locator('p.gold')).toHaveText('小雪・陰遁 8 局・中元');
-  await expect(chart.locator('.qm-edge')).toContainText('這個時辰在 10:52 交接大雪：交接以前是小雪的局、以後是大雪的局，上面排的是小雪那一邊。');
-  await chart.getByRole('button', { name: '看大雪那一邊的盤' }).click();
+  await expect(master.locator('.qm-edge')).toContainText('這個時辰在 10:52 換節氣（小雪換成大雪），前後是兩張不同的盤：現在講的是小雪那一邊。');
+  await master.getByRole('button', { name: '看大雪那一邊的盤' }).click();
   await expect(sum.locator('h3')).toHaveText('2026 年 12 月 7 日 10:53（巳時）');
   await expect(sum.locator('p.gold')).toHaveText('大雪・陰遁 7 局・中元');
-  await expect(chart.getByRole('button', { name: '看小雪那一邊的盤' })).toBeVisible();
+  await expect(master.getByRole('button', { name: '看小雪那一邊的盤' })).toBeVisible();
   // 下一個時辰、換日期（時辰不變）、回到現在
   await chart.getByRole('button', { name: '下一個時辰 ›' }).click();
   await expect(sum.locator('h3')).toHaveText('2026 年 12 月 7 日 午時（11–13 點）');
   await chart.getByRole('button', { name: '下一個時辰 ›' }).click();
   await expect(sum.locator('h3')).toHaveText('2026 年 12 月 7 日 未時（13–15 點）');
   // 換日期：時辰留在未時（不是跳回中午或現在）
-  await chart.getByLabel('日期').fill('2026-12-08');
+  await when.getByLabel('日期').fill('2026-12-08');
   await expect(sum.locator('h3')).toHaveText('2026 年 12 月 8 日 未時（13–15 點）');
-  await expect(life.locator('h3')).toHaveText('12 月 8 日的 13 個時辰，年命順不順');
-  await expect(life.locator('.hour.now')).toHaveCount(0);
+  await expect(master.locator('.card-head .sub')).toHaveText('明天 未時（13–15 點）');
+  await expect(when.locator('h3')).toHaveText('12 月 8 日，哪個時辰對你順');
+  await expect(when.locator('.hour.now')).toHaveCount(0);
   // 23 點換日（預設）時，晚子和隔天的早子是同一張盤：上一個／下一個時辰跳過，不會按了畫面沒變
-  await chart.getByRole('combobox', { name: '時辰' }).selectOption('zi1');
+  await when.getByRole('combobox', { name: '時辰' }).selectOption('zi1');
   await expect(sum.locator('h3')).toHaveText('2026 年 12 月 8 日 子時（23–24 點）');
   await chart.getByRole('button', { name: '下一個時辰 ›' }).click();
   await expect(sum.locator('h3')).toHaveText('2026 年 12 月 9 日 丑時（1–3 點）');
@@ -9719,6 +9736,7 @@ test('奇門遁甲：選時辰排出九宮盤（上南下北，逐宮和外部�
   await expect(sum.locator('h3')).toHaveText('2026 年 12 月 8 日 亥時（21–23 點）');
   await chart.getByRole('button', { name: '現在' }).click();
   await expect(sum.locator('h3')).toHaveText('2026 年 12 月 7 日 14:35（未時）');
+  await expect(master.locator('.card-head .sub')).toHaveText('現在・未時（13–15 點）');
   // 盤是時間的、不是個資：看了、點了、換了都不存東西
   expect(await page.evaluate(() => Object.entries(localStorage).sort())).toEqual(keys);
   expect(requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url)), '不可連到其他網站').toEqual([]);
@@ -10417,7 +10435,7 @@ const onScreen = (loc) => loc.evaluate((el) => {
   return { top: Math.round(r.top), bottom: Math.round(r.bottom), bar: Math.round(document.querySelector('.tabbar').getBoundingClientRect().top) };
 });
 
-test('長頁結論在第一屏（V2 第 5 輪 U7、U9）：工作方向一打開就是老師總評，表單收在下面；配對按下「開始配對」就看到分數和老師怎麼看——以前要再滑兩三屏', async ({ page }) => {
+test('長頁結論在第一屏（V2 第 5 輪 U7、U9、5B）：工作方向一打開就是老師總評，表單收在下面；奇門一打開就是老師講這個時辰，不是九宮盤；配對按下「開始配對」就看到分數和老師怎麼看——以前要再滑兩三屏', async ({ page }) => {
   const MOM_P = { ...MOM, self: false, relation: 'parent' };
   await seed(page, [ME, WIFE, MOM_P]);
   const mv = page.locator('#oracle-match');
@@ -10431,6 +10449,9 @@ test('長頁結論在第一屏（V2 第 5 輪 U7、U9）：工作方向一打開
     const seen = { 工作方向: await onScreen(page.locator('#job-master .master-verdict')) };
     // 表單收著，標題下面寫要填什麼；順序：總評 → 你的狀況
     await expect(page.locator('#job-form')).not.toHaveAttribute('open', '');
+    await page.getByRole('combobox', { name: '選擇命理工具' }).selectOption('qimen');
+    await settled(page, 'destiny');
+    seen.奇門 = await onScreen(page.locator('#qimen-master .master-verdict'));
     await oracle(page, '配對');
     await start();
     await expect(mv.locator('.match-result .master-verdict')).toBeVisible();
@@ -10500,6 +10521,51 @@ test('填工作方向的表單（V2 第 5 輪 U7）：每選一項，上面的�
   await expect(dv.locator('#job-form')).not.toHaveAttribute('open', '');
   await expect(dv.locator('#job-master h2')).toBeFocused();
   await expect(dv.locator('#job-master .master-verdict')).toBeInViewport();
+});
+
+test('奇門換時辰（V2 第 5 輪 5B）：點時辰、按上一個下一個、換日子，上面老師的話跟著變長變短，按的地方停在原地；半夜講先睡、過去的時辰只回頭對照；看孩子換成孩子的事', async ({ page }) => {
+  const KID = { ...ME, id: 'p-00000000000000cc', name: '小寶', self: false, relation: 'child', raw: { ...ME.raw, era: 'ad', year: 2020, month: 5, day: 5, time: '10:00' } };
+  await seed(page, [ME, KID]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('qimen');
+  await settled(page, 'destiny');
+  const master = dv.locator('#qimen-master');
+  const when = dv.locator('#qimen-when');
+  const { still, near, jumps, changed } = stayPut(page, master);
+  const strip = when.locator('.qm-hours');
+  await near(strip);
+  for (const id of ['zi0', 'mao', 'chen', 'wu', 'shen', 'hai', 'zi1']) {
+    const cell = when.locator(`.hour[data-slot="${id}"]`);
+    await still(`點 ${id}`, strip, () => cell.click());
+    await expect(cell).toHaveAttribute('aria-pressed', 'true');
+    await expect(cell, '整排重畫後，焦點還在剛剛按的那一格').toBeFocused();
+    // 固定的時鐘是 12/18 早上 10 點：0 點、5 點、7 點那三個時辰已經過了；晚上 11 點以後是睡覺時間
+    const verdict = master.locator('.master-verdict');
+    if (['zi0', 'mao', 'chen'].includes(id)) await expect(verdict).toHaveText(/^這個時辰已經過了，回頭對照：/);
+    if (id === 'zi1') await expect(verdict).toHaveText(/^半夜的時辰，盤再順也是睡覺時間/);
+  }
+  const next = when.getByRole('button', { name: '下一個時辰 ›' });
+  await near(next);
+  for (let i = 0; i < 4; i += 1) await still(`下一個時辰 ${i + 1}`, next, () => next.click());
+  const date = when.getByLabel('日期');
+  await near(date);
+  for (const day of ['2026-12-20', '2026-12-25', '2026-12-01']) await still(`日期 ${day}`, date, () => date.fill(day));
+  // 看盤的人在推算過程裡一格一格往後翻：上面老師卡、換時辰卡都在變，那排按鈕一樣不動
+  await openFold(page, 'qimen');
+  const inChart = dv.locator('#qimen-chart').getByRole('button', { name: '下一個時辰 ›' });
+  await near(inChart);
+  for (let i = 0; i < 4; i += 1) await still(`九宮盤的下一個時辰 ${i + 1}`, inChart, () => inChart.click());
+  expect(changed(), '老師卡的高度變過幾次').toBeGreaterThanOrEqual(3);
+  expect(jumps, '換時辰，按的地方跑掉').toEqual([]);
+  // 六歲的小寶：叫他找同學、念書、好好睡覺，不叫他見主管談生意
+  await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(KID.id);
+  await expect(master.locator('.sum-claim').nth(1)).toHaveText(/^小寶自己/);
+  for (const id of ['chen', 'wu', 'shen', 'xu']) {
+    await when.locator(`.hour[data-slot="${id}"]`).click();
+    await expect(master).not.toContainText(/主管|案子|生意|談錢|簽名|開車/);
+  }
 });
 
 test('配對換「你們現在的關係」（V2 第 5 輪 U9）：老師解盤跟著變長變短，那排按鈕停在手指下、鍵盤焦點還在、打開的紅燈照樣開著——以前整張卡拆掉重做，Chrome 往回跳一千多 px，iPhone 跑掉 108px', async ({ page }) => {

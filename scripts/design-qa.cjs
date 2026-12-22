@@ -895,7 +895,7 @@ async function tour(browser, width, prefix, opts) {
   await house.getByRole('button', { name: '清除坐向和入住年' }).click();
   // 奇門遁甲：九宮盤（上南下北，每格六行字、點選的金框）、交接提醒、年命的 13 個時辰（snap 會打開兩個說明摺疊）
   await tool(page, 'qimen');
-  await page.waitForSelector('#qimen-chart .qm-grid');
+  await page.waitForSelector('#qimen-master .master-verdict');
   files.push(await snap(page, `${prefix}qimen`, width));
   await tool(page, 'family');
   await page.waitForSelector('#view-destiny .fam-map, #view-destiny .card .btn.primary');
