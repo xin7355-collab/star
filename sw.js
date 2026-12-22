@@ -52,6 +52,7 @@ const ASSETS = [
   './js/core/occupations.js',
   './js/core/work-profile.js',
   './js/core/wages.js',
+  './js/core/quiz-score.js',
   './js/core/quiz.js',
   './js/core/quiz-life.js',
   './js/core/hour-windows.js',

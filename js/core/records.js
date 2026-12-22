@@ -4,7 +4,7 @@
 // 備份檔的產生、讀檔、合併在 js/core/backup.js（用到才載入，不算進第一次開啟的下載量）。
 
 import { sanitizePalm } from './palm-fields.js';
-import { sanitizeQuiz } from './quiz.js';
+import { sanitizeQuiz } from './quiz-score.js';
 import { sanitizeCareer } from './career-sanitize.js';
 import { sanitizeHourWindow, sanitizeHourGuess, sanitizeLifeEvents } from './hour-windows.js';
 

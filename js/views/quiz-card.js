@@ -12,7 +12,7 @@ import {
 } from '../core/quiz.js';
 import { allAnswers, saveAnswer } from './quiz-edit.js';
 import { QUIZ_AGE, ADULT, OLD_AGE } from '../core/age.js';
-// 60 歲以上的六型環境、五大性格後半句、E／I（第三十四輪搬到這個檔：quiz.js 在首次開啟，長輩的字打開工作頁才載入）
+// 60 歲以上的六型環境、五大性格後半句、E／I
 import { RIASEC_OLD, BIG5_OLD, EI_OLD } from '../core/quiz-life.js';
 
 const DRAFT_KEY = 'quiz-draft';

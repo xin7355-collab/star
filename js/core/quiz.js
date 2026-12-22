@@ -9,7 +9,10 @@
 // 而是變成兩個獨立的指標，和每一個工作直接比：興趣相符（何倫六型）、性格相符（五大性格），一起進「綜合推薦」。
 // 文字不寫宿命、恐嚇、打包票的字（tests/wording.test.js）。
 
-export const QUIZ_VERSION = 1;
+// 題目順序、計分、存檔驗證在 quiz-score.js（名單每次打開都要驗證，只下載那個小檔）；這裡照舊匯出，用的人不用改
+import { RIASEC_ORDER } from './quiz-score.js';
+
+export { QUIZ_VERSION, RIASEC_ORDER, BIG5_ORDER, isAnswer, itemsOf, itemValue, scoreQuiz, rescoreQuiz, sanitizeQuiz } from './quiz-score.js';
 
 /** 何倫六型 */
 export const RIASEC = {
@@ -20,7 +23,6 @@ export const RIASEC = {
   E: { name: '企業型', short: '影響別人、帶領、爭取機會', desc: '喜歡說服、帶領、做決定，願意承擔風險去爭取目標與資源。', env: '業務、管理、創業、公關、政治', jobs: '主管、業務、經營者、經紀、公關', natures: ['manage', 'sales'] },
   C: { name: '事務型', short: '照規則、有條理地處理資料', desc: '喜歡清楚的規則和流程，細心、可靠，擅長把資料、數字、文件整理得井井有條。', env: '辦公室、機關、金融、會計、倉儲', jobs: '行政、會計、稽核、倉管、公務員', natures: ['stable', 'finance'] },
 };
-export const RIASEC_ORDER = ['R', 'I', 'A', 'S', 'E', 'C'];
 
 // 職業興趣題目（本 App 自編，依何倫理論；每型 6 題，交錯排列避免同一型連續出現）
 const INTEREST_BY_TYPE = {
@@ -42,7 +44,6 @@ export const BIG5 = {
   S: { name: '情緒穩定', high: '冷靜、抗壓，遇到突發狀況不容易慌。', low: '感受敏銳，情緒起伏比較明顯。', workHigh: '高壓、要臨場應變的工作（指揮、急救、業務、管理）扛得住。', workLow: '選節奏穩定、支持多的環境；把運動、睡眠當成工作的一部分來顧。', nature: { high: 'manage', low: null } },
   O: { name: '開放性', high: '好奇、想像力豐富，喜歡新點子和抽象的東西。', low: '務實、喜歡熟悉可靠的做法。', workHigh: '創意、研究、新科技（包括用 AI 做東西）都很對味。', workLow: '流程清楚、重視實務經驗的工作比較順；新工具一次學一樣就好。', nature: { high: 'create', low: 'stable' } },
 };
-export const BIG5_ORDER = ['E', 'A', 'C', 'S', 'O'];
 
 // Mini-IPIP 20 題（Donnellan, Oswald, Baird & Lucas, 2006），中文自譯；r＝反向計分。S（情緒穩定）是原本的神經質反過來算
 export const PERSONALITY_ITEMS = [
@@ -74,49 +75,6 @@ export const QUESTIONS = [
   ...INTEREST_ITEMS.map((x) => ({ part: 'interest', ...x })),
   ...PERSONALITY_ITEMS.map((x) => ({ part: 'personality', ...x })),
 ];
-
-const pct = (sum, n) => Math.round(((sum - n) / (n * 4)) * 100); // 每題 1～5 分 → 0～100
-export const isAnswer = (a) => Number.isInteger(a) && a >= 1 && a <= 5;
-
-/** 某一項（何倫的一型或五大性格的一項）是第幾題：k＝'ri'（何倫）或 'b5'（五大性格） */
-export function itemsOf(k, t) {
-  const out = [];
-  QUESTIONS.forEach((q, i) => {
-    if ((k === 'ri' && q.part === 'interest' && q.type === t) || (k === 'b5' && q.part === 'personality' && q.trait === t)) out.push(i);
-  });
-  return out;
-}
-
-/** 一題的「越高越像這一項」分數：性格的反向題要倒過來算 */
-export const itemValue = (q, a) => (q.part === 'personality' && q.r ? 6 - a : a);
-
-/** 一項的分數（這一項的題目都答了才算，否則回傳 null） */
-function dimScore(k, t, answers) {
-  const idx = itemsOf(k, t);
-  if (!idx.every((i) => isAnswer(answers[i]))) return null;
-  return pct(idx.reduce((sum, i) => sum + itemValue(QUESTIONS[i], answers[i]), 0), idx.length);
-}
-
-/**
- * 計分。answers：和 QUESTIONS 同順序的 1～5（必須全部作答）；結果連每一題的答案一起存，之後可以逐題改
- * @returns {{v:number, at:string, riasec:Record<string,number>, big5:Record<string,number>, answers:number[]}|null}
- */
-export function scoreQuiz(answers, at = '') {
-  if (!Array.isArray(answers) || answers.length !== QUESTIONS.length || !answers.every(isAnswer)) return null;
-  const riasec = Object.fromEntries(RIASEC_ORDER.map((t) => [t, dimScore('ri', t, answers)]));
-  const big5 = Object.fromEntries(BIG5_ORDER.map((t) => [t, dimScore('b5', t, answers)]));
-  return { v: QUIZ_VERSION, at, riasec, big5, answers: [...answers] };
-}
-
-/**
- * 改了某幾題的答案（或舊版結果補做了某一項的題目）之後重算：題目都答了的項目照答案重算，其他項目維持原本的分數。
- * answers 可以有 null（舊版結果沒存的題目）
- */
-export function rescoreQuiz(quiz, answers) {
-  const riasec = Object.fromEntries(RIASEC_ORDER.map((t) => [t, dimScore('ri', t, answers) ?? quiz.riasec[t]]));
-  const big5 = Object.fromEntries(BIG5_ORDER.map((t) => [t, dimScore('b5', t, answers) ?? quiz.big5[t]]));
-  return { ...quiz, riasec, big5, answers: answers.map((a) => (isAnswer(a) ? a : null)) };
-}
 
 /**
  * 興趣代碼：分數最高的最多三型（同分依 RIASEC 順序），只收 40 分以上的：
@@ -185,29 +143,4 @@ export function mbtiOf(result) {
   if (!result) return '';
   const pick = (n, hi, lo) => (n >= 60 ? hi : n <= 40 ? lo : 'X');
   return pick(result.big5.E, 'E', 'I') + pick(result.big5.O, 'N', 'S') + pick(result.big5.A, 'F', 'T') + pick(result.big5.C, 'J', 'P');
-}
-
-/**
- * 存進名單前的白名單：分數（0～100 的整數）、日期、每一題的答案（1～5 或 null）。
- * 答案和分數對不上時以答案為準（題目都答了的項目重算），避免改過的答案和顯示的分數不一致
- */
-export function sanitizeQuiz(raw) {
-  if (!raw || typeof raw !== 'object' || raw.v !== QUIZ_VERSION) return null;
-  const nums = (obj, keys) => {
-    if (!obj || typeof obj !== 'object') return null;
-    const out = {};
-    for (const k of keys) {
-      const n = obj[k];
-      if (!Number.isInteger(n) || n < 0 || n > 100) return null;
-      out[k] = n;
-    }
-    return out;
-  };
-  const riasec = nums(raw.riasec, RIASEC_ORDER);
-  const big5 = nums(raw.big5, BIG5_ORDER);
-  if (!riasec || !big5) return null;
-  const at = typeof raw.at === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.at) ? raw.at : '';
-  const base = { v: QUIZ_VERSION, at, riasec, big5 };
-  const answers = Array.isArray(raw.answers) && raw.answers.length === QUESTIONS.length ? raw.answers.map((a) => (isAnswer(a) ? a : null)) : null;
-  return answers && answers.some(isAnswer) ? rescoreQuiz(base, answers) : base;
 }

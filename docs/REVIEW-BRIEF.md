@@ -105,16 +105,19 @@
 | 金鑰掃描 | `secret_gate.py --range` | 乾淨 |
 | 套件漏洞 | `npm audit --audit-level=high` | 0 個 |
 | 程式碼弱點（Semgrep 1.187.0、規則固定 commit） | `node scripts/code-scan.mjs` | ERROR 0、WARNING 34（上限 34）、掃不了的 0（上限 0） |
-| 首次開啟下載量（gzip） | `node scripts/perf-budget.mjs` | 351.5KB（上限 360KB） |
+| 首次開啟下載量（gzip） | `node scripts/perf-budget.mjs` | 354.1KB（上限 360KB） |
 
 門檻只能往上調；要放寬得由使用者同意，並在 commit 說明寫「底線例外：規則名稱 原因」。
 GitHub Actions 的 action 都固定到 commit（不用版本標籤）。
 
 ## 效能現況
 
-- **第一次打開要下載**：57 個檔，gzip 後 351.5KB（2026-12-20 量；2026-12-04 是 55 個檔 343.1KB，那次命理預警加了流日預警與神煞查表，+9.5KB）（2026-11-30 從 413.9KB 瘦下來：名單驗證原本引用整份職業目錄，改成只用代號清單）。
-  - 最大的檔：`vendor/shared-chunk.js` 98.5KB（農曆函式庫）、`vendor/astronomy.min.js` 43KB、`css/app.css` 31.3KB、
-    `js/core/bazi.js` 19.0KB、`js/core/timing.js` 11.8KB、`js/views/me.js` 10.4KB。
+- **第一次打開要下載**：57 個檔，gzip 後 354.1KB（2026-12-22 量；V2 前四輪從 351.5KB 加到 359.5KB，再把測驗題目改成打開測驗才下載，少 5.4KB。2026-11-30 從 413.9KB 瘦下來：名單驗證原本引用整份職業目錄，改成只用代號清單）。
+  - **這個數字少算一段**：它只算 `index.html` 宣告的檔。「今日」一打開還會動態載入 `master-texts.js`（47KB）、`timing-life.js`、`today-story.js`、
+    `warning-focus.js`、`warnings.js` 和它們用到的小檔，合計約 75KB，慢速網路下今日要等它們到齊才畫得出來。
+    最大的改善點是 `master-texts.js`：今日只用到其中一段（`dayVerdict`、`dailyMaster`），拆成小檔估計少等 35KB，還沒做。
+  - 最大的檔：`vendor/shared-chunk.js` 98.5KB（農曆函式庫）、`vendor/astronomy.min.js` 43KB、`css/app.css` 32.7KB、
+    `js/core/bazi.js` 20.8KB、`js/core/timing.js` 12.0KB、`js/views/me.js` 10.5KB。
   - 農曆、天文函式庫是「今日運勢」計算本身要用的（每日運勢 → 偏財 → 運勢 → 星盤 → 天文函式庫），目前判斷拿不掉。
 - **時間**（`scripts/load-time.mjs`：Chromium 模擬 iPhone 13、CPU 降速 4 倍、第一次打開不走快取、5 次中位數）：
 

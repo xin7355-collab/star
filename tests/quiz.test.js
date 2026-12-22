@@ -6,6 +6,7 @@ import {
   QUESTIONS, INTEREST_ITEMS, PERSONALITY_ITEMS, RIASEC, RIASEC_ORDER, BIG5, BIG5_ORDER, QUIZ_VERSION,
   scoreQuiz, hollandCode, big5Level, sanitizeQuiz, interestFit, personalityFit, eiOf, mbtiOf,
 } from '../js/core/quiz.js';
+import { ITEM_KEYS } from '../js/core/quiz-score.js';
 import { NATURES, jobOf, jobFit, overallOf, careerPlan, recommendJobs } from '../js/core/jobs.js';
 import { buildCareer } from '../js/core/career.js';
 import { sanitizePerson } from '../js/core/records.js';
@@ -34,6 +35,10 @@ test('題目：興趣 36 題（六型各 6 題、交錯排列）、性格 20 題
   }
   assert.equal(new Set(QUESTIONS.map((q) => q.text)).size, QUESTIONS.length, '題目重複');
   for (const t of RIASEC_ORDER) assert.ok(RIASEC[t].natures.every((k) => NATURES[k]));
+});
+
+test('計分用的題目順序（quiz-score.js 沒有文字）和題目一題一題對得上：改題目、換順序、改反向題兩邊要一起改', () => {
+  assert.deepEqual(QUESTIONS.map(({ text, ...key }) => key), ITEM_KEYS);
 });
 
 test('計分：全部最高是 100、全部最低是 0；反向題照方向算（「想要外向 5 分」在反向題要答 1）', () => {

@@ -38,3 +38,9 @@ test('第一次打開的預載清單不含職業目錄（jobs、occupations、wa
   }
   assert.ok(list.includes('js/core/career-sanitize.js') && list.includes('js/core/career-ids.js'));
 });
+
+test('第一次打開的預載清單也不含測驗題目：名單驗證只用計分的小檔（quiz-score.js）', () => {
+  const list = preloadList();
+  assert.ok(!list.includes('js/core/quiz.js'), 'quiz.js 又變成第一次就下載了：records.js 要 import quiz-score.js');
+  assert.ok(list.includes('js/core/quiz-score.js'));
+});
