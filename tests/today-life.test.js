@@ -1,4 +1,4 @@
-// 今日看孩子、長輩照年紀講（看孩子第十輪，2026-12-18）：今日的「老師說今天」（today-story.js）和老師卡（master-texts.js 的 dailyMaster）。
+// 今日看孩子、長輩照年紀講（看孩子第十輪，2026-12-18）：今日的「老師說今天」（today-story.js）和老師卡（today-master.js 的 dailyMaster）。
 // 重現（生日都是虛構的）：看 6 歲的小寶，「老師說今天」寫「07:00–08:59 宜開張、簽約」「偏財普通，把力氣放在本業與正財上比較划算」
 // 「談事情、見客戶往西北（喜神方）去」「這天沖你的生肖（屬鼠），重要決定與簽約能緩就緩」，老師卡寫「送件、開會、見長官排今天」
 // 「下班運動半小時」「簽約、提案、告白能改期就改期」「和另一半、家人說話放軟」「對帳、談價格」「開車騎車放慢」；
@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { todayStory } from '../js/core/today-story.js';
-import { dailyMaster } from '../js/core/master-texts.js';
+import { dailyMaster } from '../js/core/today-master.js';
 import { buildBazi, liunian, liChunYear } from '../js/core/bazi.js';
 import { hourGuide, upcoming } from '../js/core/timing.js';
 import { windfallDay } from '../js/core/windfall.js';

@@ -1,13 +1,13 @@
 // scripts/perf-budget.mjs（效能預算：第一次打開要下載多少）的離線測試。
 // 要確認：只算第一次就會下載的（樣式表、預載模組、入口程式、manifest），不算圖示和外部網址；預算讀得到；
-// 宣告了不存在的檔案會被抓出來（那代表打開 App 會壞掉）；實際的 App 在預算內。
+// 宣告了不存在的檔案會被抓出來（那代表打開 App 會壞掉）；實際的 App 在預算內；今日一打開接著下載的檔案不會把八字、紫微的文字整包拉進來。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { readFileSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { firstLoadFiles, budgetOf, measure } from '../scripts/perf-budget.mjs';
+import { firstLoadFiles, budgetOf, measure, todayFiles } from '../scripts/perf-budget.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
@@ -46,4 +46,28 @@ test('實際的 App：index.html 宣告的檔案都在，第一次打開的下�
   assert.deepEqual(res.missing, []);
   assert.ok(files.includes('js/app.js') && files.includes('css/app.css'));
   assert.ok(res.total <= budgetOf(readFileSync(join(ROOT, 'CONSTRAINTS.md'), 'utf8')), `超過預算：${res.total.toFixed(1)}KB`);
+});
+
+test('今日接著下載的檔案：照 today.js 動態載入的模組一路找下去，已經下載過的和用到才載入的不算；找不到寫法時講清楚', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'perf-today-'));
+  try {
+    mkdirSync(join(dir, 'js/views'), { recursive: true });
+    mkdirSync(join(dir, 'js/core'));
+    writeFileSync(join(dir, 'js/views/today.js'), "function loadModules() {\n  return Promise.all([\n    import('../core/a.js'),\n    import('../core/old.js'),\n  ]);\n}\nconst later = () => import('./later.js');\n");
+    writeFileSync(join(dir, 'js/core/a.js'), "import { b } from './b.js';\nimport { old } from './old.js';\nexport const later = () => import('./c.js');\n");
+    writeFileSync(join(dir, 'js/core/b.js'), "export { a } from './a.js';\nexport const b = 1;\n");
+    assert.deepEqual(todayFiles(dir, ['js/core/old.js']), ['js/core/a.js', 'js/core/b.js']);
+    writeFileSync(join(dir, 'js/views/today.js'), 'const mods = 1;\n');
+    assert.throws(() => todayFiles(dir, []), /loadModules 裡找不到動態載入的模組/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// 以前今日的老師文字和八字、紫微、流年放同一檔（47KB），今日的模組 import 一個小函式就整包下載，慢的網路多等零點幾秒
+test('實際的 App：今日一打開接著下載的檔案有今日的老師文字，沒有把八字、紫微、流年的整包拉進來', () => {
+  const files = todayFiles(ROOT, firstLoadFiles(readFileSync(join(ROOT, 'index.html'), 'utf8')));
+  assert.ok(files.includes('js/core/today-master.js') && files.includes('js/core/today-story.js'));
+  const heavy = files.filter((f) => /\/(master-texts|master-pick|topics|synthesis|jobs|reading)[\w-]*\.js$/.test(f));
+  assert.deepEqual(heavy, [], '今日頁的模組 import 到整包的老師文字：要用的小函式放 today-master.js');
 });

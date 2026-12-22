@@ -2,7 +2,7 @@
 // 動畫只動 transform、opacity 與 stroke-dashoffset（線條用 pathLength=1 從 0 畫到滿）；
 // 使用者開了「減少動態效果」時，CSS 檔尾會讓動畫瞬間結束，直接顯示畫好的圖。
 
-import { h, s } from './dom.js';
+import { s } from './dom.js';
 import { DIR_DEG, MOUNTAINS } from '../core/compass.js';
 import { legible } from './svg-fit.js';
 

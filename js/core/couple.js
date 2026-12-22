@@ -12,7 +12,7 @@
 
 import { branchRelations, ganRelation } from './bazi.js';
 import { BRIDGE } from './family.js';
-import { liuheAnimal } from './master-texts.js';
+import { liuheAnimal } from './today-master.js';
 import { SIGN_ASPECTS } from './zodiac.js';
 import { relationLabel } from './records.js';
 import { pairSpan, withSpan } from './span.js';

@@ -3,7 +3,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dailyMaster, periodMaster, yearMaster, baziMaster, ziweiMaster, numerologyMaster, yunClosing, decadeClosing, roleOf, ROLE_NEED, ROLE_TOO_MUCH, TAISUI_FIX, JI_FIX, WX_BOOST, LIUHE, liuheAnimal, FIXED_DATE_FIX } from '../js/core/master-texts.js';
+import { periodMaster, yearMaster, baziMaster, ziweiMaster, numerologyMaster, yunClosing, decadeClosing, roleOf, ROLE_NEED, ROLE_TOO_MUCH, TAISUI_FIX, JI_FIX, FIXED_DATE_FIX } from '../js/core/master-texts.js';
+import { dailyMaster, WX_BOOST, LIUHE, liuheAnimal } from '../js/core/today-master.js';
 import { ganzhiTone } from '../js/core/bazi.js';
 import { geju, GEJU_INFO } from '../js/core/geju.js';
 import { buildZiwei } from '../js/core/ziwei.js';

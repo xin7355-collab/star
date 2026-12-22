@@ -42,7 +42,7 @@ const LEVELS = [[75, '大吉'], [60, '小吉'], [45, '平'], [0, '宜守']];
  */
 export function dailyIndex({ date, bazi = null, signIndex = null, birth = null, tz = DEFAULT_TZ }) {
   const parts = [];
-  // 「老師怎麼看今天」要用的結構化原因（js/core/master-texts.js 依這些給化解）：沖、忌神、黑道、十神……
+  // 「老師怎麼看今天」要用的結構化原因（js/core/today-master.js 依這些給化解）：沖、忌神、黑道、十神……
   const factors = { clash: [], harmony: [], avoid: null, favor: null, shishen: null, black: false, tianShen: '', animal: null };
   let score = 55;
   if (signIndex !== null && signIndex !== undefined) {
@@ -98,7 +98,7 @@ export function dailyIndex({ date, bazi = null, signIndex = null, birth = null, 
 }
 
 /**
- * 分數對到哪一級。時運的期間斷語（master-texts.js 的 PERIOD_HEAD）用同一組門檻 75／60／45：
+ * 分數對到哪一級。時運的期間斷語（today-master.js 的 PERIOD_HEAD）用同一組門檻 75／60／45：
  * 只看星座沒有加減時，今日和時運講的是同一級；tests/today-story.test.js 檢查兩邊門檻一致
  */
 export function levelOf(score) {

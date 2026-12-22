@@ -184,11 +184,6 @@ export async function loadDeck() {
   return urls;
 }
 
-/** 目前載入的牌圖（沒載入或沒有就是空的） */
-export function deckUrls() {
-  return urls;
-}
-
 /** 清掉整個自訂牌組 */
 export async function clearDeck() {
   for (const u of urls.values()) URL.revokeObjectURL(u);

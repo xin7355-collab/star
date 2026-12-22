@@ -172,13 +172,6 @@ export function summarize(signIndex, scores, best, worst, period, areas = AREAS)
   return text;
 }
 
-export function scoreLevel(score) {
-  if (score >= 75) return 'high';
-  if (score >= 55) return 'mid';
-  if (score >= 40) return 'low';
-  return 'poor';
-}
-
 export function periodLabel(period, dates) {
   const p = PERIODS.find((x) => x.id === period)?.label ?? period;
   if (period === 'year') return `${dates[0].y} 年`;

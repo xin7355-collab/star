@@ -8,10 +8,11 @@
 
 import { yongShen, liunian, shensha, branchRelations, TIANYI, wenchangLookups, liChunYear, wuxingExtremes } from './bazi.js';
 import { hongLuan } from './shensha-rules.js';
-import { natalWealth, ziweiWealth } from './windfall.js';
+import { natalWealth } from './windfall.js';
 import { baziWealthStore, ziweiWealthStore } from './fengshui.js';
 import { dominantShishen } from './reading.js';
-import { roleOf, WX_BOOST, tooMuchOf } from './master-texts.js';
+import { roleOf, tooMuchOf } from './master-texts.js';
+import { WX_BOOST } from './today-master.js';
 import { ROLE_PEOPLE, ROLE_BRIEF, CROWDED_PEOPLE, say, starOf } from './people-texts.js';
 import { sanFang } from './ziwei-pattern.js';
 import { SHENGXIAO, ZHI } from './calendar.js';

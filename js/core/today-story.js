@@ -8,14 +8,14 @@
 // 看得到的字不用術語（scripts/copy-rules.mjs 的 JARGON，單元測試會擋）。
 //
 // 順序（V2 第 4 輪）：以前分「順的地方、要小心」，錢的事一半在「順的地方」、一半在第五段「財運」，方位在第六段「開運」，離吉時很遠。
-// 現在照生活的面向分：老師卡每一點的 topic（master-texts.js）決定放哪一段；農民曆是大家都一樣的日子，
+// 現在照生活的面向分：老師卡每一點的 topic（today-master.js）決定放哪一段；農民曆是大家都一樣的日子，
 // 凶日放「要小心」最後一句、吉日放「吉時與方位」開頭，不混進個人的運。
 //
 // 只改講法、不改判斷：好壞、時段、方位全部照原本各模組算出來的結果（dailyMaster、hourGuide、windfallDay、
-// luckyItems、focusAreas、upcoming），這裡不另外打分數。等級的門檻用 daily.js 的 levelOf、時運的說法用 master-texts.js 的 periodHead。
+// luckyItems、focusAreas、upcoming），這裡不另外打分數。等級的門檻用 daily.js 的 levelOf、時運的說法用 today-master.js 的 periodHead。
 
 import { levelOf } from './daily.js';
-import { dayVerdict, periodHead } from './master-texts.js';
+import { dayVerdict, periodHead } from './today-master.js';
 import { ACT_LIFE, WINDFALL_OLD, SOON_LIFE } from './timing-life.js';
 import { GAP_BAZI } from './data-gap.js';
 

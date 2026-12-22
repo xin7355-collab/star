@@ -10,7 +10,7 @@
 // 結束碼：0 在預算內、1 超過、2 沒辦法算（讀不到預算、index.html 宣告的檔案不存在）。
 import { readFileSync, existsSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -48,6 +48,29 @@ export function measure(root, files) {
   return { rows, missing, total: rows.reduce((a, r) => a + r.kb, 0) };
 }
 
+/**
+ * 「今日」一打開就接著動態載入的檔案（today.js 的 loadModules，加上它們 import 的），扣掉第一次就會下載的。
+ * 不算在預算裡，但手機一樣要等它下載完才看得到今日運勢，所以照樣印出來：2026-12-22 以前這一段有 83KB，
+ * 其中一半是今日用不到的八字、紫微文字，只看預算的數字看不出來。
+ */
+export function todayFiles(root, first) {
+  const src = readFileSync(join(root, 'js/views/today.js'), 'utf8');
+  const body = (src.match(/function loadModules\(\) \{([\s\S]*?)\n\}/) || [])[1] || '';
+  const at = (from, ref) => posix.normalize(posix.join(posix.dirname(from), ref));
+  const queue = [...body.matchAll(/import\('([^']+)'\)/g)].map((m) => at('js/views/today.js', m[1]));
+  if (!queue.length) throw new Error('js/views/today.js 的 loadModules 裡找不到動態載入的模組：改了寫法的話，這裡要跟著改。');
+  const seen = new Set(first);
+  const out = [];
+  while (queue.length) {
+    const f = queue.shift();
+    if (seen.has(f)) continue;
+    seen.add(f);
+    out.push(f);
+    for (const m of readFileSync(join(root, f), 'utf8').matchAll(/^(?:import|export)\s[^;]*?from\s*'(\.[^']+)'/gm)) queue.push(at(f, m[1]));
+  }
+  return out;
+}
+
 function main() {
   let budget;
   try { budget = budgetOf(readFileSync(join(ROOT, 'CONSTRAINTS.md'), 'utf8')); } catch (e) {
@@ -55,7 +78,8 @@ function main() {
     process.exit(2);
   }
   const html = readFileSync(join(ROOT, 'index.html'), 'utf8');
-  const res = measure(ROOT, ['index.html', ...firstLoadFiles(html)]);
+  const first = firstLoadFiles(html);
+  const res = measure(ROOT, ['index.html', ...first]);
   if (res.missing.length) {
     console.error(`perf-budget：index.html 宣告了不存在的檔案（打開 App 會壞掉）：${res.missing.join('、')}。改了檔名的話跑 node scripts/gen-preload.mjs。`);
     process.exit(2);
@@ -63,6 +87,8 @@ function main() {
   const kb = (n) => n.toFixed(1);
   console.log(`perf-budget：第一次打開要下載 ${res.rows.length} 個檔、gzip 後 ${kb(res.total)}KB（預算 ${budget}KB）。最大的幾個：`);
   for (const r of res.rows.slice(0, 6)) console.log(`  ${kb(r.kb).padStart(6)}KB  ${r.file}`);
+  const today = measure(ROOT, todayFiles(ROOT, first));
+  console.log(`  今日一打開再接著下載 ${today.rows.length} 個檔、${kb(today.total)}KB（不算在預算裡）；最大的是 ${today.rows[0].file} ${kb(today.rows[0].kb)}KB。`);
   if (res.total > budget) {
     console.error(`perf-budget：超過預算 ${kb(res.total - budget)}KB。先找出是哪個檔變大或多被預載（用到才載入的模組不要從入口直接 import），`
       + '不要調高預算；真的要調，先問使用者。');

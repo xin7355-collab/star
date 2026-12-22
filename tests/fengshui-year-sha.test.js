@@ -16,7 +16,8 @@ import { buildBazi, yongShen } from '../js/core/bazi.js';
 import { buildFengshui, fishAdvice, flyingStars, badDirs, personalDirections } from '../js/core/fengshui.js';
 import { yearSha as appSha, dirShaNote, lifeDirNote } from '../js/core/year-sha.js';
 import { roomsOf } from '../js/core/family.js';
-import { baziMaster, WX_BOOST } from '../js/core/master-texts.js';
+import { baziMaster } from '../js/core/master-texts.js';
+import { WX_BOOST } from '../js/core/today-master.js';
 
 const inputOf = (date, time) => ({ date, time, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null });
 const who = (y, m, d, gender, time = { h: 10, mi: 0 }) => ({ date: { y, m, d }, time, gender });

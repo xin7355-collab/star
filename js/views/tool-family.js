@@ -2,7 +2,7 @@
 // 關係圖、其他家人之間、今年家裡要注意、每個人的房間與床頭方位收進「看關係圖、其他人之間和房間方位」（V2 第 5 輪 5C）。
 // 只用手機上的名單計算，不送出任何資料。
 
-import { h, s, fill } from '../ui/dom.js';
+import { h, s } from '../ui/dom.js';
 import { cardHead } from '../ui/icons.js';
 import { masterCard } from '../ui/master.js';
 import { asProcess } from '../ui/fold.js';

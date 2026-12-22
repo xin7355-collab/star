@@ -28,7 +28,7 @@ function loadModules() {
     import('../core/daily.js'),
     import('../core/calendar.js'),
     import('../core/numerology.js'),
-    import('../core/master-texts.js'),
+    import('../core/today-master.js'),
     import('../core/warnings.js'),
     import('../core/warning-focus.js'),
     import('../core/today-story.js'),

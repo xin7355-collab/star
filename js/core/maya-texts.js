@@ -75,8 +75,6 @@ export const DAY_RELATION_TEXT = {
   none: '今天的圖騰和你的五大神諭沒有直接連結，當成認識另一種能量的機會。',
 };
 
-export const YEAR_KIN_NOTE = '流年印記：13 月亮曆的看法，每年從你的生日那天開始，那天的 KIN 就是這一年的主題。';
-
 /** 合盤：兩個人的圖騰在彼此五大神諭的位置是什麼意思（老師解盤的「為什麼」用；同 KIN、同圖騰、同色、顏色搭配另外講） */
 export const PAIR_RELATION_TEXT = {
   analog: '「支持」位置：落在這裡的人最合拍、能互相補位，在一起很輕鬆。',

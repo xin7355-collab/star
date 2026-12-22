@@ -1,6 +1,6 @@
 # 給 Codex（或其他 AI）的檢查說明：星命玄境 PWA
 
-更新：2026-12-20（main 分支，版本 2026.12.18-48）。這份是給「幫忙找優化空間」的檢查者看的濃縮版。完整的規則在 `CLAUDE.md`、品質底線在 `CONSTRAINTS.md`、
+更新：2026-12-22（main 分支，版本 2026.12.18-80）。這份是給「幫忙找優化空間」的檢查者看的濃縮版。完整的規則在 `CLAUDE.md`、品質底線在 `CONSTRAINTS.md`、
 每個設計決定的來龍去脈在 `docs/DECISIONS.md`。
 
 ## 請你做什麼
@@ -51,11 +51,11 @@
 
 | 位置 | 檔案 | 行數 | 說明 |
 |---|---|---|---|
-| `js/core/` | 123 | 約 31,000 | 計算核心（最大的：`jobs.js` 144KB、`kangxi-data.js` 129KB 是產生的資料、`master-texts.js` 125KB、`topics.js` 88KB、`occupations.js` 80KB、`bazi.js` 46KB） |
-| `js/views/` | 28 | 約 9,700 | 分頁與命盤工具（`destiny.js` 有 18 個工具） |
-| `js/ui/` | 41（含子資料夾 50） | 約 6,800 | DOM 小工具、圖卡、名詞白話、動畫、牌組倉庫、手部辨識 |
-| `css/` | 7 | 約 2,050 | `tokens.css`（顏色變數）、`app.css`（118KB，gzip 31KB）、5 個用到才載入的動畫與分頁樣式 |
-| `tests/` | 146 個單元測試檔＋1 個 E2E | 約 37,500 | 單元測試＋E2E（`tests/e2e/app.spec.js` 10,584 行） |
+| `js/core/` | 144 | 約 34,700 | 計算核心（最大的：`jobs.js` 145KB、`kangxi-data.js` 129KB 是產生的資料、`master-texts.js` 117KB、`topics.js` 93KB、`occupations.js` 81KB、`bazi.js` 51KB） |
+| `js/views/` | 30 | 約 10,500 | 分頁與命盤工具（`destiny.js` 有 18 個工具） |
+| `js/ui/` | 43（含子資料夾 52） | 約 7,000 | DOM 小工具、圖卡、名詞白話、動畫、牌組倉庫、手部辨識 |
+| `css/` | 7 | 約 2,100 | `tokens.css`（顏色、字級、間距、時長的變數）、`app.css`（127KB，gzip 33KB）、5 個用到才載入的動畫與分頁樣式 |
+| `tests/` | 171 個單元測試檔＋1 個 E2E | 約 45,300 | 單元測試＋E2E（`tests/e2e/app.spec.js` 13,178 行） |
 | `scripts/` | 24 | 約 5,500 | 產生檔、稽核、量測、CI 關卡 |
 
 ### 產生的檔案（改來源再重新產生，不要直接改）
@@ -96,35 +96,35 @@
 
 | 關卡 | 指令 | 現在 |
 |---|---|---|
-| 單元測試＋測試數 | `npm run test:coverage` | 1304 個全過（底線 812） |
-| 計算核心覆蓋率 | 同上（自己讀報表；Node 內建的門檻參數會捨去小數） | 行 99.66%、分支 96.48%、函式 99.33%（底線 98.5／90.5／97.5） |
-| E2E（iPhone 13 尺寸，Chromium；CI 另跑 WebKit） | `npm run test:e2e` | 169 項全過 |
-| 版面稽核（對比、觸控大小、焦點、320／390／1440 寬） | `npm run qa:design` | 194 張快照全部 CLEAN |
+| 單元測試＋測試數 | `npm run test:coverage` | 1,519 個全過（底線 812） |
+| 計算核心覆蓋率 | 同上（自己讀報表；Node 內建的門檻參數會捨去小數） | 行 99.72%、分支 96.95%、函式 99.46%（底線 98.5／90.5／97.5） |
+| E2E（iPhone 13 尺寸，Chromium；CI 另跑 WebKit） | `npm run test:e2e` | 216 項全過 |
+| 版面稽核（對比、觸控大小、焦點、320／390／1440 寬） | `npm run qa:design` | 204 張快照全部 CLEAN |
 | 文案稽核（唸標題、結論和依據重複、術語沒白話、壞掉的字、老師口吻、對不上命盤等十類） | `npm run qa:copy` | 726 張卡 0 問題 |
 | 品質底線沒被放寬（刪測試、加 skip、斷言變少、放寬門檻） | `node scripts/floor-guard.mjs` | 通過 |
 | 金鑰掃描 | `secret_gate.py --range` | 乾淨 |
 | 套件漏洞 | `npm audit --audit-level=high` | 0 個 |
 | 程式碼弱點（Semgrep 1.187.0、規則固定 commit） | `node scripts/code-scan.mjs` | ERROR 0、WARNING 34（上限 34）、掃不了的 0（上限 0） |
-| 首次開啟下載量（gzip） | `node scripts/perf-budget.mjs` | 354.1KB（上限 360KB） |
+| 首次開啟下載量（gzip） | `node scripts/perf-budget.mjs` | 359.2KB（上限 360KB） |
 
 門檻只能往上調；要放寬得由使用者同意，並在 commit 說明寫「底線例外：規則名稱 原因」。
 GitHub Actions 的 action 都固定到 commit（不用版本標籤）。
 
 ## 效能現況
 
-- **第一次打開要下載**：57 個檔，gzip 後 354.1KB（2026-12-22 量；V2 前四輪從 351.5KB 加到 359.5KB，再把測驗題目改成打開測驗才下載，少 5.4KB。2026-11-30 從 413.9KB 瘦下來：名單驗證原本引用整份職業目錄，改成只用代號清單）。
-  - **這個數字少算一段**：它只算 `index.html` 宣告的檔。「今日」一打開還會動態載入 `master-texts.js`（47KB）、`timing-life.js`、`today-story.js`、
-    `warning-focus.js`、`warnings.js` 和它們用到的小檔，合計約 75KB，慢速網路下今日要等它們到齊才畫得出來。
-    最大的改善點是 `master-texts.js`：今日只用到其中一段（`dayVerdict`、`dailyMaster`），拆成小檔估計少等 35KB，還沒做。
-  - 最大的檔：`vendor/shared-chunk.js` 98.5KB（農曆函式庫）、`vendor/astronomy.min.js` 43KB、`css/app.css` 32.7KB、
+- **第一次打開要下載**：58 個檔，gzip 後 359.2KB（2026-12-22 量；V2 七輪從 351.5KB 加到這裡，中間把測驗題目改成打開測驗才下載，少 5.4KB。2026-11-30 從 413.9KB 瘦下來：名單驗證原本引用整份職業目錄，改成只用代號清單）。
+  - **這個數字少算一段**：它只算 `index.html` 宣告的檔。「今日」一打開還會接著動態載入 8 個檔、41.6KB（`today-master.js`、`timing-life.js`、`today-story.js` 等；
+    2026-12-22 從 82.7KB 拆小），慢速網路下今日要等它們到齊才畫得出來。`npm run check:perf` 會印這個數字，沒有設上限。
+    再來的改善點是部署時拿掉註解和空白：估計第一次打開再少 86KB（`docs/qa/performance.md`），要先改部署方式。
+  - 最大的檔：`vendor/shared-chunk.js` 98.5KB（農曆函式庫）、`vendor/astronomy.min.js` 43KB、`css/app.css` 33KB、
     `js/core/bazi.js` 20.8KB、`js/core/timing.js` 12.0KB、`js/views/me.js` 10.5KB。
   - 農曆、天文函式庫是「今日運勢」計算本身要用的（每日運勢 → 偏財 → 運勢 → 星盤 → 天文函式庫），目前判斷拿不掉。
 - **時間**（`scripts/load-time.mjs`：Chromium 模擬 iPhone 13、CPU 降速 4 倍、第一次打開不走快取、5 次中位數）：
 
   | 網路 | 骨架出現 | 今日運勢完成 |
   |---|---|---|
-  | 4G | 約 0.25 秒 | 1.97 秒 |
-  | 慢速 4G（1.6Mbps、150ms） | 約 0.31 秒 | 3.47 秒 |
+  | 4G | 約 0.47 秒 | 2.70 秒 |
+  | 慢速 4G（1.6Mbps、150ms） | 約 0.4 秒 | 3.99 秒 |
 
   雲端量時間不穩，所以只拿來比前後、不當門檻；門檻用下載量。**沒有在真的 iPhone 上量過。**
 - 第二次以後由 service worker 快取直接開，今日運勢約 0.3～0.4 秒出現（較早的量測，見 `docs/qa/performance.md`）。
@@ -168,8 +168,8 @@ GitHub Actions 的 action 都固定到 commit（不用版本標籤）。
    - 今日運勢要下載＋解析約 350KB，還要在主執行緒算八字、星盤、吉時。值不值得把計算搬到 Web Worker？
    - 能不能讓「今日」先畫出一部分（例如先畫日期、吉時）再補星盤？
    - `astronomy` 是不是只用到一小部分、可以更小？
-2. **CSS**：`app.css` 118KB raw 有沒有死掉的規則（從來沒有元素用到的 selector）、能不能安全拆分。
-3. **大型計算模組的可維護性**：`jobs.js`（144KB）、`occupations.js`、`topics.js`、`master-texts.js` 是不是該拆，
+2. **CSS**：`app.css` 127KB raw 有沒有死掉的規則（從來沒有元素用到的 selector）、能不能安全拆分。
+3. **大型計算模組的可維護性**：`jobs.js`（145KB）、`occupations.js`、`topics.js`、`master-texts.js` 是不是該拆，
    資料和邏輯有沒有混在一起。
 4. **正確性的邊界**：1900／2100 年、閏月、夏令時間、子時、節氣已有測試（第一次審查後補了 `tests/edge-dates.test.js`）。
    還歡迎找：算錯、但測試沒蓋到的具體日期（請附日期和你認為的正確答案）。
