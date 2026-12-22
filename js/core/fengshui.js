@@ -11,6 +11,7 @@
 import { Solar, LunarYear } from '../../vendor/lunar.js';
 import { tw } from './zh.js';
 import { yearGanZhi, yongShen, avoidReason, liChunYear, beforeLiChun } from './bazi.js';
+import { FLY_ORDER, flyAt, yearCenter, taisuiOfYear, yearSha } from './year-sha.js';
 import { ZIWEI_STARS } from './reading-texts.js';
 import { KUA_STAR_DETAIL } from './fengshui-fix.js';
 
@@ -79,17 +80,9 @@ const STAR_INFO = {
   8: { name: '八白左輔', kind: 'good', theme: '正財、置產（傳統財星）', tip: '擺黃水晶、聚寶盆或陶瓷擺件，保持乾淨明亮' },
   9: { name: '九紫右弼', kind: 'good', theme: '喜慶、名聲', tip: '擺紅色、紫色物品或綠色植物，燈要亮' },
 };
-// 洛書飛行順序：中宮 → 西北 → 西 → 東北 → 南 → 北 → 西南 → 東 → 東南
-const FLY_ORDER = ['中', '西北', '西', '東北', '南', '北', '西南', '東', '東南'];
-const ZHI_DIR = { 子: '北', 丑: '東北', 寅: '東北', 卯: '東', 辰: '東南', 巳: '東南', 午: '南', 未: '西南', 申: '西南', 酉: '西', 戌: '西北', 亥: '西北' };
-const OPPOSITE = { 北: '南', 南: '北', 東: '西', 西: '東', 東北: '西南', 西南: '東北', 東南: '西北', 西北: '東南' };
-
 /** 某顆星入中宮後，依洛書順序飛到八方 */
 function flyFrom(center) {
-  const at = {};
-  FLY_ORDER.forEach((dir, i) => {
-    at[dir] = ((center - 1 + i) % 9) + 1;
-  });
+  const at = flyAt(center);
   return { center, at, stars: FLY_ORDER.map((dir) => ({ dir, star: at[dir], ...STAR_INFO[at[dir]] })) };
 }
 
@@ -105,9 +98,7 @@ export function periodOf(year) {
 
 /** 某一年（以立春為界）的九宮飛星，以及太歲、歲破方位 */
 export function flyingStars(year) {
-  const zhi = yearGanZhi(year)[1];
-  const taisui = ZHI_DIR[zhi];
-  return { year, ...flyFrom((11 - (year % 9)) % 9 || 9), taisui: { dir: taisui, zhi, breaker: OPPOSITE[taisui] }, period: periodOf(year) };
+  return { year, ...flyFrom(yearCenter(year)), taisui: taisuiOfYear(year), period: periodOf(year) };
 }
 
 /**
@@ -277,21 +268,10 @@ export function ziweiWealthStore(ziwei) {
 }
 
 /**
- * 那一年開運擺設不放的方位：飛星的五黃、二黑，地支的太歲、歲破。
- * 歲破照《欽定協紀辨方書》卷三歲破條：引《廣聖曆》「歲破者，太歲所衝之辰也，其地不可興造、移徙」，按語「歲破為最凶之神」，和太歲一起算；
- * 以前只算五黃、二黑、太歲，有利方位落在歲破時不提醒，同一張表上面叫人避開、下面又叫人擺。
+ * 那一年開運擺設不放的方位（算法和出處在 year-sha.js，解惑、今日用同一份）。
  * 宅盤建議（xuankong.js houseAdvice）也用這一份：以前宅盤只疊五黃，同一頁飛星卡寫南方有五黃、太歲，宅盤只寫五黃（V2 F4）。
- * @returns {Record<string, string[]>} {方位: ['五黃'|'二黑'|'太歲'|'歲破', …]}，五黃、二黑入中時方位是「中」
  */
-export function badDirs(fs) {
-  const bad = {};
-  const add = (dir, what) => (bad[dir] ||= []).push(what);
-  add(fs.stars.find((s) => s.star === 5).dir, '五黃');
-  add(fs.stars.find((s) => s.star === 2).dir, '二黑');
-  add(fs.taisui.dir, '太歲');
-  add(fs.taisui.breaker, '歲破');
-  return bad;
-}
+export const badDirs = (fs) => yearSha(fs.year);
 // 五行方位的土寫「中央」，飛星的中宮寫「中」：比對前換成同一個，五黃、二黑入中的年份（2025、2031…）才對得上
 const badAt = (bad, dir) => bad[dir === '中央' ? '中' : dir];
 

@@ -299,11 +299,13 @@ test('換過的字再換一次不會變：老師卡、老師說今天拿換過�
       const daily = dailyIndex({ date: today, bazi, signIndex: PEOPLE[who].sign, birth: PEOPLE[who].date });
       const parts = partsFor(daily.parts, life);
       assert.deepEqual(partsFor(parts, life), parts);
-      // 老師說今天的「幾點做什麼」：給原始的或換過的吉時表，講的一樣（today-story.js 的 ACT_LIFE 是同一份）
+      // 老師說今天的吉時那一段：給原始的或換過的吉時表，講的一樣（today-story.js 的 ACT_LIFE 是同一份）
       const master = { life, points: [], verdict: '' };
       const a = todayStory({ daily, master, hours: raw, today, name: who });
       const b = todayStory({ daily, master, hours: once, today, name: who });
-      assert.deepEqual(b.paras.find((p) => p.k === '幾點做什麼'), a.paras.find((p) => p.k === '幾點做什麼'));
+      const at = (s) => s.paras.find((p) => p.k === '吉時與方位');
+      if (raw.some((x) => x.clashMe && x.start >= '07:00' && x.start <= '21:00')) assert.ok(at(a), `${who} ${today.m}/${today.d} 有要避開的時段，這一段一定要在`);
+      assert.deepEqual(at(b), at(a));
     }
   }
   // actsFor：孩子拿掉的事不留空字串、不重複

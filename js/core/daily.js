@@ -1,5 +1,7 @@
-// 今日綜合指數與幸運小物：把星座日運、八字流日、農民曆黃道黑道、生命靈數流日數合成一個分數，
-// 每一項加減分都列出來源。幸運色／數字取八字的喜用五行（bazi.js 的 yongShen），方位取農民曆的喜神與財神。
+// 今日綜合指數與幸運小物：把星座日運、八字流日、生命靈數流日數合成一個分數，每一項加減分都列出來源。
+// 農民曆的黃道黑道列在依據裡當背景，不算進分數（V2 第 4 輪，X4）：那是大家都一樣的日子，以前凶日每個人都扣 4 分、吉日都加 4 分，
+// 交叉分析「大環境不算票」、今日卻算，同一個 App 兩種做法；講給人聽時放在「要小心」或「吉時與方位」（today-story.js）。
+// 幸運色／數字取八字的喜用五行（bazi.js 的 yongShen），方位取農民曆的喜神與財神。
 
 import { Solar } from '../../vendor/lunar.js';
 import { tw } from './zh.js';
@@ -31,16 +33,12 @@ export const LUCKY_COLORS = {
 };
 const HETU = { 水: [1, 6], 火: [2, 7], 木: [3, 8], 金: [4, 9], 土: [5, 0] };
 
-const LEVELS = [
-  [75, '大吉', '順風的一天：適合處理重要的事、主動爭取機會。'],
-  [60, '小吉', '整體不錯：照計畫進行，小事順手，大事穩穩推。'],
-  [45, '平', '平穩的一天：適合例行公事，重要決定可以再想想。'],
-  [0, '宜守', '多一點耐心：少衝動、少爭執，把力氣留給自己。'],
-];
+const LEVELS = [[75, '大吉'], [60, '小吉'], [45, '平'], [0, '宜守']];
 
 /**
  * @param {{date:{y,m,d}, bazi?:object, signIndex?:number|null, birth?:{y,m,d}|null, tz?:string}} input
- * @returns {{score:number, level:string, advice:string, parts:Array<{system,delta,text,note?}>, factors:object}}
+ * @returns {{score:number, level:string, parts:Array<{system,delta,text,note?,score?}>, factors:object, signScore:number|null}}
+ *   delta 是 null 的不加減分：星座是底分（score）、農民曆是大家都一樣的背景
  */
 export function dailyIndex({ date, bazi = null, signIndex = null, birth = null, tz = DEFAULT_TZ }) {
   const parts = [];
@@ -83,21 +81,20 @@ export function dailyIndex({ date, bazi = null, signIndex = null, birth = null, 
   const lunar = Solar.fromYmd(date.y, date.m, date.d).getLunar();
   const luck = tw(lunar.getDayTianShenLuck());
   const tianShen = tw(lunar.getDayTianShen());
-  const dl = luck === '吉' ? 4 : -4;
   factors.black = luck !== '吉';
   factors.tianShen = tianShen;
-  score += dl;
-  parts.push({ system: '農民曆', delta: dl, text: `${tianShen}${luck === '吉' ? '黃道吉日' : '黑道日'}，${luck === '吉' ? '傳統上適合辦事' : '傳統上重要的事宜低調'}。` });
   if (birth) {
     const n = personalDayNumber(birth, date);
     const dn = NUMBER_DAY[n] || 0;
     score += dn;
     parts.push({ system: '生命靈數', delta: dn, text: `流日數 ${n}。` });
   }
+  // 排在最後：上面是這個人自己的，這一行是大家都一樣的日子
+  parts.push({ system: '農民曆', delta: null, text: `${tianShen}${factors.black ? '黑道日，傳統上重要的事宜低調' : '黃道吉日，傳統上適合辦事'}；大家都一樣，不算進分數。` });
   score = Math.max(5, Math.min(95, Math.round(score)));
-  const { level, advice } = levelOf(score);
+  const { level } = levelOf(score);
   // signScore：只看星座的那一段（時運的「今日」就是這個數），今日的「老師說」拿來比兩邊是不是同一級
-  return { score, level, advice, parts, factors, signScore: signIndex !== null && signIndex !== undefined ? parts[0].score : null };
+  return { score, level, parts, factors, signScore: signIndex !== null && signIndex !== undefined ? parts[0].score : null };
 }
 
 /**
@@ -105,8 +102,22 @@ export function dailyIndex({ date, bazi = null, signIndex = null, birth = null, 
  * 只看星座沒有加減時，今日和時運講的是同一級；tests/today-story.test.js 檢查兩邊門檻一致
  */
 export function levelOf(score) {
-  const [, level, advice] = LEVELS.find(([min]) => score >= min);
-  return { level, advice };
+  return { level: LEVELS.find(([min]) => score >= min)[1] };
+}
+
+/**
+ * 各系統自己怎麼看今天（順、普通、要守），給分數旁邊那一行：['獅子座 順', '八字 要守', '生命靈數 順']。
+ * 分數把方向相反的系統合成一個數（24 個虛構生日 × 365 天，43.6% 的日子有一家說順、另一家說要守），只看「73 小吉」看不出來（V2 X4）。
+ * 星座照等級的門檻分（大吉、小吉是順，平是普通）；加減分的系統 ±1 以內算普通。農民曆大家都一樣，不列。
+ * @param {{parts:object[]}} daily
+ * @param {string|null} [sign] 太陽星座名：有就寫星座名（分數卡上本來就有），沒有寫「星座」
+ */
+export function sidesOf(daily, sign = null) {
+  const side = (p) => {
+    const n = p.score === undefined ? p.delta : { 大吉: 2, 小吉: 2, 平: 0, 宜守: -2 }[levelOf(p.score).level];
+    return n > 1 ? '順' : n < -1 ? '要守' : '普通';
+  };
+  return daily.parts.filter((p) => p.system !== '農民曆').map((p) => `${(p.system === '星座' && sign) || p.system} ${side(p)}`);
 }
 
 /** 幸運色、幸運數字、喜神與財神方位 */

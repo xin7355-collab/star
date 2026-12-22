@@ -13,7 +13,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBazi } from '../js/core/bazi.js';
-import { buildFengshui, fishAdvice } from '../js/core/fengshui.js';
+import { buildFengshui, fishAdvice, flyingStars, badDirs } from '../js/core/fengshui.js';
+import { yearSha as appSha, dirShaNote } from '../js/core/year-sha.js';
 
 const inputOf = (date, time) => ({ date, time, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null });
 const who = (y, m, d, gender, time = { h: 10, mi: 0 }) => ({ date: { y, m, d }, time, gender });
@@ -227,4 +228,39 @@ test('性質：不叫人面向那段時間的太歲；吉方、吉星、本月�
   for (const k of ['plan:是', 'plan:還是', 'plan:都是', 'desk:生氣', 'desk:天醫', 'desk:延年', 'boost:year', 'boost:later', 'boost:both', 'boost:wait', 'star', 'month', 'fish:skip', 'fish:wait', 'fish:none', 'fish:merge']) {
     assert.ok(seen[k] > 0, `沒有人走到 ${k}：${JSON.stringify(seen)}`);
   }
+});
+
+test('今日用的年煞方位（year-sha.js）和開運佈置同一份：2026、2027 年照表核對，1900–2100 年和飛星圖、上面自己算的一致', () => {
+  // 2026 丙午（一白入中）：五黃在南、太歲午在南、二黑在西北、歲破在北
+  assert.deepEqual(appSha(2026), { 南: ['五黃', '太歲'], 西北: ['二黑'], 北: ['歲破'] });
+  // 2027 丁未（九紫入中）：五黃在北、二黑在西、太歲未在西南、歲破在東北
+  assert.deepEqual(appSha(2027), { 北: ['五黃'], 西: ['二黑'], 西南: ['太歲'], 東北: ['歲破'] });
+  // 五黃、二黑入中宮的年份寫「中」：喜神、財神都在八方，碰不到
+  assert.deepEqual([appSha(2031).中, appSha(2034).中], [['五黃'], ['二黑']]);
+  for (let y = 1900; y <= 2100; y += 1) {
+    const fs = flyingStars(y);
+    const sha = appSha(y);
+    assert.deepEqual(badDirs(fs), sha, String(y));
+    const mine = yearSha(y);
+    assert.deepEqual(new Set(Object.keys(sha)), mine.bad, String(y));
+    for (const [dir, list] of Object.entries(sha)) {
+      if (list.includes('五黃')) assert.equal(fs.at[dir], 5, `${y} 五黃`);
+      if (list.includes('二黑')) assert.equal(fs.at[dir], 2, `${y} 二黑`);
+      if (list.includes('太歲')) assert.deepEqual([fs.taisui.dir, mine.taisui], [dir, dir], `${y} 太歲`);
+      if (list.includes('歲破')) assert.equal(fs.taisui.breaker, dir, `${y} 歲破`);
+    }
+    assert.equal(Object.values(sha).flat().length, 4, String(y));
+  }
+});
+
+test('今天的喜神、財神方位碰到那一年的煞：講清楚長期擺東西照開運佈置（V2 F6）；沒碰到不寫；立春前用上一年的煞、寫「立春前」', () => {
+  const at = (dirs, y = 2026, m = 12, d = 22) => dirShaNote(dirs, { y, m, d });
+  // 2026 年的煞：南（五黃、太歲）、北（歲破）、西北（二黑）；農民曆的方位寫「正南」，對得上「南」
+  assert.equal(at(['西北', '正東']), '西北今年有煞，長期擺東西照命盤的「開運佈置」。');
+  assert.equal(at(['正北', '正南']), '正北、正南今年有煞，長期擺東西照命盤的「開運佈置」。');
+  assert.equal(at(['正南', '正南']), '正南今年有煞，長期擺東西照命盤的「開運佈置」。');
+  assert.equal(at(['東北', '正東']), '');
+  // 2027/1/20 立春前還是丙午年的煞；2027/2/4 立春起換成丁未年：西南（太歲）、東北（歲破）、北（五黃）、西（二黑）
+  assert.equal(at(['西北', '東北'], 2027, 1, 20), '西北立春前有煞，長期擺東西照命盤的「開運佈置」。');
+  assert.equal(at(['西北', '東北'], 2027, 2, 4), '東北今年有煞，長期擺東西照命盤的「開運佈置」。');
 });

@@ -9,7 +9,7 @@ import { h } from './dom.js';
 const TONE = { good: 'tone-good', bad: 'tone-bad', info: 'tone-info' };
 
 /**
- * 一段一段的白話。每段開頭一個粗體小標，滑過去一眼找得到「幾點做什麼」「要小心什麼」；沒有字的段落不畫（不留空的小標）。
+ * 一段一段的白話。每段開頭一個粗體小標，滑過去一眼找得到「要小心」「吉時與方位」；沒有字的段落不畫（不留空的小標）。
  * @param {{label?:string, lead?:string, paras?:({k?:string, text:string, tone?:string}|null)[]}} story
  *   label：放在別的卡裡時（今日的分數卡）上面的小字「老師說今天」，讓人知道下面是老師的話
  */

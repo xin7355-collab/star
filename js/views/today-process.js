@@ -12,6 +12,7 @@ import { partsList } from '../ui/parts.js';
 import { masterCard } from '../ui/master.js';
 import * as MK from '../core/maya-kin.js';
 import * as MT from '../core/maya-texts.js';
+import { dirShaNote } from '../core/year-sha.js';
 import { mayaGlyph } from '../ui/maya-glyphs.js';
 
 const LEVEL_CLASS = { 偏財旺: 'lv-high', 小有偏財: 'lv-mid', 平穩: 'lv-low', 保守為宜: 'lv-poor' };
@@ -132,7 +133,7 @@ function luckyCard(data, ctx, TITLE) {
     { class: 'card', id: 'today-lucky' },
     cardHead(h, 'gem', TITLE.lucky, lucky.element ? `依你的喜用五行「${lucky.element}」` : '填生日後依你的八字推算'),
     h('div', { class: 'stat-row' }, stats.map((s) => h('div', { class: 'stat' }, h('div', { class: 'sv' }, s.v), h('div', { class: 'sl', text: s.l })))),
-    h('p', { class: 'hint', text: '幸運色與尾數看你的喜用五行（依日主強弱）；方位取自當天農民曆。' }),
+    h('p', { class: 'hint', text: `幸運色與尾數看你的喜用五行（依日主強弱）；方位取自當天農民曆，只管今天往哪邊走。${dirShaNote([lucky.xi, lucky.cai], data.today)}` }),
     lucky.element ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: '財位與開運擺設', onclick: () => ctx.go('destiny', { tool: 'fengshui' }) })) : null,
   );
 }

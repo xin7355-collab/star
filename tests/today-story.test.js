@@ -8,7 +8,7 @@ import { hourGuide, upcoming } from '../js/core/timing.js';
 import { windfallDay } from '../js/core/windfall.js';
 import { dailyIndex, luckyItems, levelOf } from '../js/core/daily.js';
 import { almanac } from '../js/core/calendar.js';
-import { dailyMaster, periodMaster, periodHead } from '../js/core/master-texts.js';
+import { dailyMaster, dayVerdict, periodMaster, periodHead } from '../js/core/master-texts.js';
 import { computeFortune } from '../js/core/fortune.js';
 import { SIGNS } from '../js/core/zodiac.js';
 import { yearWarnings } from '../js/core/warnings.js';
@@ -46,25 +46,26 @@ function storyOf(who, today, { name = '你', withBirth = true } = {}) {
 }
 const texts = (s) => [s.lead, ...s.paras.map((p) => p.text)];
 
-test('一段話講完今天：總結＋順的地方、要小心、幾點做什麼、今年提醒、財運、開運、接下來（2026-12-13 小明）', () => {
+test('一段話講完今天：總結＋工作、財運、感情與人際（沒有可講的不放）、要小心、吉時與方位、今年提醒、開運、接下來（2026-12-13 小明）', () => {
   const { story, master } = storyOf('ming', { y: 2026, m: 12, d: 13 });
   assert.equal(story.lead, master.verdict);
-  assert.equal(story.lead, '今天小吉，照計畫走就順：大事穩穩推，不貪快。');
-  assert.deepEqual(story.paras.map((p) => p.k), ['順的地方', '要小心', '幾點做什麼', '今年提醒', '財運', '開運', '接下來', '和時運不同']);
+  // 這天做事費力：小吉也不叫人推大事（以前同一張卡寫「大事穩穩推」又寫「今天做事費力、易累」）
+  assert.equal(story.lead, '今天小吉，照計畫走就順：一件一件來，不排滿。');
+  assert.deepEqual(story.paras.map((p) => p.k), ['工作', '財運', '要小心', '吉時與方位', '今年提醒', '開運', '接下來', '和時運不同']);
   const by = Object.fromEntries(story.paras.map((p) => [p.k, p]));
-  // 老師卡的好結論和提醒分兩段，各接第一個做法
-  assert.equal(by.順的地方.text, '貴人到，宜請教、進修；黃道吉日，宜辦事。卡住的事今天開口問前輩或老師；上課、讀書排今天。');
+  // 老師卡的重點照面向分段，各接一個做法；農民曆的吉日是大家都一樣的，放在「吉時與方位」開頭，不混進個人的運
+  assert.equal(by.工作.text, '貴人到，宜請教、進修。卡住的事今天開口問前輩或老師；上課、讀書排今天。');
   assert.equal(by.要小心.text, '今天做事費力、易累；防計畫被小事打亂。重要的事排在精神最好的時段，做完再檢查一次。');
   assert.equal(by.要小心.tone, 'bad');
-  assert.equal(by.幾點做什麼.text, '11:00–12:59 宜談錢、求財；13:00–14:59 宜拜拜祈福；17:00–18:59 宜談錢、求財。');
+  assert.equal(by.吉時與方位.text, '今天是黃道吉日（大家都一樣）。11:00–12:59、17:00–18:59 宜談錢、求財；13:00–14:59 宜拜拜祈福。今天喜神在西南、財神在正東，談事情、見客戶往這兩邊去。');
   // 今年：太歲先講，再講兩個生活領域和第一個的做法；神煞名稱（災煞、天剋地沖）不出現
   assert.match(by.今年提醒.text, /^今年犯太歲（值太歲、刑太歲），最要注意意外與出門安全，其次是身體健康：開車、騎車放慢/);
-  assert.equal(by.財運.text, '偏財普通，把力氣放在本業與正財上比較划算。財神在正東。');
-  assert.equal(by.開運.text, '幸運色紅色、紫色，幸運數字 2、7，談事情、見客戶往西南（喜神方）去。');
+  assert.equal(by.財運.text, '偏財普通，把力氣放在本業與正財上比較划算。');
+  assert.equal(by.開運.text, '幸運色紅色、紫色，幸運數字 2、7。');
   assert.equal(by.接下來.text, '12/16（三）沖生肖日：這天沖你的生肖（屬馬），重要決定與簽約能緩就緩。');
   // 這天時運（只看獅子座）說「運勢旺：該衝就衝」，今日加上八字是小吉：說一聲以哪個為準（12/15 使用者問的就是這一天）
-  assert.equal(by.和時運不同.text, '時運只看獅子座，今天「運勢旺」，同星座的人都一樣；這裡加上你的八字、生命靈數和今天的農民曆，講的是你自己，以這裡為準。');
-  assert.ok(storyText(story).startsWith('今天小吉，照計畫走就順：大事穩穩推，不貪快。順的地方：貴人到'));
+  assert.equal(by.和時運不同.text, '時運只看獅子座，今天「運勢旺」，同星座的人都一樣；這裡加上你的八字、生命靈數，以這裡為準。');
+  assert.ok(storyText(story).startsWith('今天小吉，照計畫走就順：一件一件來，不排滿。工作：貴人到'));
 });
 
 test('和時運不同：只看星座和加上八字是同一級就不講；不同級才講，引的就是時運那天的斷語（2026-12-15）', () => {
@@ -93,7 +94,7 @@ test('和時運不同：只看星座和加上八字是同一級就不講；不�
   assert.ok(shown > 0 && hidden > 0, `講 ${shown} 天、不講 ${hidden} 天`);
   // 看家人：寫名字；沒給星座名（舊的呼叫方式）不講
   const mom = storyOf('ming', { y: 2026, m: 12, d: 13 }, { name: '媽媽' }).story.paras.find((p) => p.k === '和時運不同');
-  assert.match(mom.text, /這裡加上媽媽的八字、生命靈數和今天的農民曆，講的是媽媽自己/);
+  assert.match(mom.text, /這裡加上媽媽的八字、生命靈數，以這裡為準。$/);
   const { daily } = storyOf('ming', { y: 2026, m: 12, d: 13 });
   assert.ok(!todayStory({ daily }).paras.some((p) => p.k === '和時運不同'));
 });
@@ -104,36 +105,91 @@ test('今日和時運的等級門檻一致（75／60／45）：只看星座、�
   for (let s = 0; s <= 100; s += 1) assert.equal(L.indexOf(levelOf(s).level), H.indexOf(periodHead(s)), `${s} 分`);
 });
 
-test('幾點做什麼：相連又宜同一件事的時段併成一段；諸事不宜的吉時不推薦，和沖生肖分開講', () => {
+test('吉時：相連又宜同一件事的時段併成一段；諸事不宜的吉時不推薦，和沖生肖分開講', () => {
   const { story, hours } = storyOf('ming', { y: 2026, m: 12, d: 16 });
-  const t = story.paras.find((p) => p.k === '幾點做什麼').text;
-  assert.equal(t, '15:00–18:59 宜談錢、求財。11:00–12:59 諸事不宜，重要的事避開。');
+  const t = story.paras.find((p) => p.k === '吉時與方位').text;
+  assert.equal(t, '15:00–18:59 宜談錢、求財。11:00–12:59 諸事不宜，重要的事避開。今天喜神、財神都在東北，談事情、見客戶往那邊去。');
   const noon = hours.find((x) => x.start === '11:00');
   assert.equal(noon.luck, '吉', '11:00 是黃道吉時，但時辰宜忌寫諸事不宜');
   // 老師卡的做法也不能叫人挑 11:00–12:59（以前老師卡和吉時表在這裡打架）
   assert.ok(!story.paras.find((p) => p.k === '要小心').text.includes('11:00–12:59'));
   // 沖生肖的時段：寫「沖你的生肖」
-  const t2 = storyOf('mei', { y: 2027, m: 3, d: 20 }).story.paras.find((p) => p.k === '幾點做什麼').text;
-  assert.match(t2, /11:00–12:59 沖你的生肖，重要的事避開。$/);
+  const t2 = storyOf('mei', { y: 2027, m: 3, d: 20 }).story.paras.find((p) => p.k === '吉時與方位').text;
+  assert.match(t2, /11:00–12:59 沖你的生肖，重要的事避開。今天喜神/);
 });
 
 test('看家人：沖的是「媽媽的生肖」，斷語開頭是名字', () => {
   const { story } = storyOf('mei', { y: 2027, m: 3, d: 20 }, { name: '媽媽' });
   assert.match(story.lead, /^媽媽今天/);
-  assert.match(story.paras.find((p) => p.k === '幾點做什麼').text, /沖媽媽的生肖/);
+  assert.match(story.paras.find((p) => p.k === '吉時與方位').text, /沖媽媽的生肖/);
 });
 
-test('沒有生日（只有星座）：總結用今日指數的建議，沒有老師的好壞兩段、沒有幸運色和今年提醒', () => {
+test('沒有生日（只有星座）：總結照等級講，沒有工作、感情兩段和今年提醒、幸運色；農民曆凶日照樣提醒、總結不說諸事大吉', () => {
   const { story, daily } = storyOf('ming', { y: 2026, m: 12, d: 13 }, { withBirth: false });
-  assert.equal(story.lead, daily.advice);
-  const keys = story.paras.map((p) => p.k);
-  for (const k of ['順的地方', '要小心', '今年提醒']) assert.ok(!keys.includes(k), k);
-  assert.ok(!story.paras.find((p) => p.k === '開運').text.includes('幸運色'));
+  assert.equal(daily.level, '大吉');
+  assert.equal(story.lead, '今天諸事大吉：天時人和都到位，是出手的好日子。');
+  assert.equal(story.lead, dayVerdict(daily));
+  assert.deepEqual(story.paras.map((p) => p.k), ['財運', '吉時與方位']);
+  // 隔天農民曆是凶日：分數一樣大吉，但不叫人出手；凶日寫明大家都一樣
+  const bad = storyOf('ming', { y: 2026, m: 12, d: 14 }, { withBirth: false });
+  assert.equal(bad.daily.level, '大吉');
+  assert.equal(bad.story.lead, '今天運很旺，但不是辦大事的日子：小事放手做。');
+  assert.equal(bad.story.paras.find((p) => p.k === '要小心').text, '農民曆今天是凶日（大家都一樣），大事挑吉時再辦。');
+});
+
+/** 每一天的「老師說」裡，兩句話不能互相拆台（改以前 4,320 天有 61% 至少中一條；四個條件和量測腳本一樣） */
+function clashes({ story, daily }) {
+  const by = Object.fromEntries(story.paras.map((p) => [p.k, p.text]));
+  const area = ['工作', '辦事', '學業', '財運', '感情與人際', '人緣'].map((k) => by[k] || '').join('');
+  const care = by.要小心 || '';
+  const all = `${story.lead}${area}`;
+  return [
+    /出手的好日子|大事穩穩推|諸事大吉/.test(story.lead) && /大事宜緩|凶日/.test(care) ? '叫人辦大事，又說大事宜緩或今天是凶日' : '',
+    /天時人和|大事穩穩推|事情會自己順/.test(story.lead) && /做事費力/.test(care) ? '說事情順，又說做事費力' : '',
+    /力氣容易用錯地方/.test(story.lead) && /做事順手、省力/.test(area) ? '說力氣用錯地方，又說做事省力' : '',
+    /宜守|守好例行/.test(story.lead) && /想推的事今天推|簽約、拜訪排今天/.test(all) ? '叫人守，又叫人推新的事' : '',
+    daily.factors.black && !/凶日/.test(care) ? '農民曆凶日，第一層沒有講' : '',
+    daily.factors.black && /黃道吉日/.test(by.吉時與方位 || '') ? '同一天又凶日又吉日' : '',
+    daily.factors.clash.includes('生肖') && /黃道吉日/.test(by.吉時與方位 || '') ? '沖生肖那天說是辦事的好日子' : '',
+  ].filter(Boolean);
+}
+
+test('同一張卡不自己打架：結論、三個面向、要小心講的是同一天（三個人一整年，每一天）；農民曆凶日加上個人大吉，不說「諸事大吉」', () => {
+  const seen = { 大吉凶日: 0, 大吉費力: 0, 宜守省力: 0, 小吉沖生肖: 0, 大吉沖生肖: 0, 吉日: 0 };
+  for (const [who, p] of Object.entries(PEOPLE)) {
+    // 命盤一個人排一次（排盤和哪一天無關），只組跟這幾段有關的資料：一整年每一天都看得到，不會剛好跳過
+    const bazi = buildBazi({ date: p.date, time: p.time, lat: 25.04, lon: 121.5, tz: 'Asia/Taipei' }, { gender: p.gender, today: { y: 2026, m: 12, d: 1 } });
+    for (let i = 0; i < 365; i += 1) {
+      const t = new Date(Date.UTC(2026, 11, 1 + i));
+      const day = { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() };
+      const daily = dailyIndex({ date: day, bazi, signIndex: p.sign, birth: p.date });
+      const hours = hourGuide(day, bazi);
+      const master = dailyMaster(daily, { hours, birth: p.date, today: day });
+      const story = todayStory({ daily, master, hours, windfall: windfallDay(day, { bazi, signIndex: p.sign, birth: p.date }), today: day });
+      assert.deepEqual(clashes({ story, daily }), [], `${who} ${day.y}/${day.m}/${day.d}：${story.lead}／${story.paras.map((x) => `${x.k}：${x.text}`).join('')}`);
+      const f = daily.factors;
+      if (daily.level === '大吉' && f.black) { seen.大吉凶日 += 1; assert.doesNotMatch(story.lead, /諸事大吉|出手/); }
+      if (daily.level === '大吉' && f.avoid) seen.大吉費力 += 1;
+      if (daily.level === '宜守' && f.favor) seen.宜守省力 += 1;
+      if (daily.level === '小吉' && f.clash.includes('生肖')) seen.小吉沖生肖 += 1;
+      if (daily.level === '大吉' && f.clash.includes('生肖')) seen.大吉沖生肖 += 1;
+      if (/黃道吉日/.test(storyText(story))) seen.吉日 += 1;
+    }
+  }
+  // 真的碰到會打架的那幾種日子，不是因為沒碰到才過
+  for (const [k, v] of Object.entries(seen)) assert.ok(v > 0, `沒有碰到「${k}」`);
+});
+
+test('吉時與方位：喜神、財神同一個方位只講一次；講明是「今天」的方位，年煞的提醒不放這裡（六、七成的日子都碰到，放在幸運小物卡）', () => {
+  const daily = { level: '平', factors: { clash: [] } };
+  const text = (lucky) => todayStory({ daily, lucky }).paras.find((p) => p.k === '吉時與方位').text;
+  assert.equal(text({ xi: '正南', cai: '正南' }), '今天喜神、財神都在正南，談事情、見客戶往那邊去。');
+  assert.equal(text({ xi: '西北', cai: '正東' }), '今天喜神在西北、財神在正東，談事情、見客戶往這兩邊去。');
 });
 
 test('接下來：兩週內最近的「要注意」優先、再找好日子；今天的事不算（逆行中除外）；流月沖生肖用白話，不寫干支十神', () => {
   const day = { y: 2026, m: 12, d: 13 };
-  const base = { daily: { level: '平', advice: '平平。' }, today: day };
+  const base = { daily: { level: '平' }, today: day };
   const item = (o) => ({ level: 'info', kind: 'moon', title: '某某・12/20（日）', text: '說明。', date: { y: 2026, m: 12, d: 20 }, ...o });
   const next = (items) => (todayStory({ ...base, items }).paras.find((p) => p.k === '接下來') || {}).text;
   assert.equal(next([item({ level: 'good', title: '摩羯座新月・12/20（日）', text: '許願。' }), item({ level: 'warn', title: '沖生肖日・12/25（五）', text: '能緩就緩。', date: { y: 2026, m: 12, d: 25 } })]), '12/25（五）沖生肖日：能緩就緩。');

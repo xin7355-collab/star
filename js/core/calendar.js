@@ -140,6 +140,21 @@ export function almanac({ y, m, d }) {
   };
 }
 
+/**
+ * 交節前後 3 天的小字，放在今日的日期行（V2 U13）：「冬至前 2 天」「今天冬至」「冬至後 1 天」；其他日子是空字串。
+ * 以前日期行只有國曆、農曆，節氣只在時運的農民曆裡、交節當天才看得到
+ */
+export function jieqiNear(alm) {
+  const day = (d) => Date.UTC(d.y, d.m - 1, d.d) / 86400000;
+  const at = day(alm.solar);
+  const [prev, next] = [alm.prevJieQi, alm.nextJieQi];
+  const after = prev ? at - day(prev.date) : null;
+  const before = next ? day(next.date) - at : null;
+  if (after === 0) return `今天${prev.name}`;
+  if (before !== null && before >= 1 && before <= 3) return `${next.name}前 ${before} 天`;
+  return after !== null && after >= 1 && after <= 3 ? `${prev.name}後 ${after} 天` : '';
+}
+
 /** 民俗生肖（以農曆正月初一為界） */
 export function folkZodiac({ y, m, d }) {
   const lunar = Solar.fromYmd(y, m, d).getLunar();

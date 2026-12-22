@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { solarToLunar, lunarToSolar, leapMonthOf, almanac, folkZodiac, folkDays } from '../js/core/calendar.js';
+import { solarToLunar, lunarToSolar, leapMonthOf, almanac, folkZodiac, folkDays, jieqiNear } from '../js/core/calendar.js';
 import { buildBazi, shiShen, GAN, yearGanZhi, taiSui, taiSuiList, liunian, equationOfTime, branchRelations, yongShen } from '../js/core/bazi.js';
 import { geju } from '../js/core/geju.js';
 import { tiaohou } from '../js/core/tiaohou.js';
@@ -46,6 +46,26 @@ test('農民曆：宜忌、沖煞、節氣都轉成台灣繁體', () => {
   assert.equal(a.nextJieQi.name, '大雪');
   assert.deepEqual(a.nextJieQi.date, { y: 2026, m: 12, d: 7 });
   for (const s of [...a.yi, ...a.ji, a.chong, a.sha, ...a.pengzu, a.zhiXing, a.tianShen, a.lunarText, a.positions.xi, a.positions.cai]) assertTraditional(s, '農民曆');
+});
+
+test('節氣前後三天的小字（今日的日期行，V2 U13）：前 3 天到後 3 天才寫，第 4 天不寫；一年 24 個節氣都有', () => {
+  const at = (y, m, d) => jieqiNear(almanac({ y, m, d }));
+  // 2026 年冬至是 12/22（中央氣象署節氣表）
+  assert.deepEqual([18, 19, 20, 21, 22, 23, 24, 25, 26].map((d) => at(2026, 12, d)), ['', '冬至前 3 天', '冬至前 2 天', '冬至前 1 天', '今天冬至', '冬至後 1 天', '冬至後 2 天', '冬至後 3 天', '']);
+  // 跨月、跨年：2027 年小寒 1/5、立春 2/4
+  assert.deepEqual([at(2027, 1, 1), at(2027, 1, 2), at(2027, 1, 5), at(2027, 1, 8), at(2027, 2, 4), at(2027, 2, 1)], ['', '小寒前 3 天', '今天小寒', '小寒後 3 天', '今天立春', '立春前 3 天']);
+  // 整年：每個節氣剛好 7 天（前 3、當天、後 3），名字都是繁體
+  const seen = {};
+  for (let i = 0; i < 365; i += 1) {
+    const t = new Date(Date.UTC(2026, 0, 1) + i * 86400000);
+    const s = at(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
+    assertTraditional(s, '節氣');
+    const m = /^(?:今天(..)|(..)(前|後) ([123]) 天)$/.exec(s);
+    assert.ok(!s || m, s);
+    if (m) (seen[m[1] || m[2]] ??= []).push(m[1] ? 0 : (m[3] === '前' ? -1 : 1) * Number(m[4]));
+  }
+  assert.equal(Object.keys(seen).length, 24, Object.keys(seen).join('、'));
+  for (const [name, list] of Object.entries(seen)) assert.deepEqual(list, [-3, -2, -1, 0, 1, 2, 3], name);
 });
 
 test('一整年的農民曆都沒有殘留簡體字', () => {

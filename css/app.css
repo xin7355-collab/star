@@ -255,6 +255,7 @@ tbody th { font-weight: 600; }
    右半圓管 0–50 分、左半圓管 50–100 分，最後的角度在 --r、--l。只轉 transform 才能交給 GPU：
    以前用 @property --p 補間 conic-gradient，每格都要主執行緒重畫，換頁一忙環就停住再跳到底（2026-12-08 實測）。 */
 .score-hero { display: flex; align-items: center; gap: var(--sp-4); margin: var(--sp-2) 0 var(--sp-3); }
+.sides span { display: inline-block; }
 .score-ring {
   position: relative;
   width: 92px; height: 92px; flex: none; border-radius: 50%;

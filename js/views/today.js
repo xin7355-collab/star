@@ -1,5 +1,5 @@
 // 「今日」：打開 App 第一眼看到的個人運勢。2026-12-13 起一張卡講完：今日指數＋「老師說今天」一段白話
-// （順的地方、要小心、幾點做什麼、今年提醒、財運、開運、接下來，由 core/today-story.js 合成）；
+// （工作、財運、感情與人際、要小心、吉時與方位、今年提醒、開運、接下來，由 core/today-story.js 合成）；
 // 老師卡、今天要注意、吉時表、偏財與幸運號碼、幸運小物、瑪雅印記、近期重點收進「看推算過程」（ui/fold.js），要看再打開；
 // 2026-12-18 起這些卡第一次打開才做，畫卡的程式在 views/today-process.js（打開才下載，首次開啟少下載）。
 // 使用者：「今日為何資料那麼多不能把各個合併起來後直接敘述嗎？」「平時我要的是老師說的結果」。
@@ -77,6 +77,7 @@ export function mountToday(root, ctx) {
       person,
       today,
       alm,
+      jieqi: CAL.jieqiNear(alm),
       daily: D.dailyIndex({ date: today, bazi, signIndex, birth }),
       hours: T.hourGuide(today, bazi),
       windfall: W.windfallDay(today, { bazi, signIndex, birth }),
@@ -87,6 +88,7 @@ export function mountToday(root, ctx) {
       signIndex,
     };
     Object.assign(data, TL.todayForLife(data));
+    data.sides = D.sidesOf(data.daily, signIndex !== null ? SIGNS[signIndex].name : null);
     // 今年最要注意哪方面（2026-12-08 使用者要「說詞確定一點」）：以立春換年、和人生時間軸同一份預警
     // （yearWarnings → focusAreas），兩邊不會一個說要注意意外、另一個沒提；碰到太歲先講太歲（focusLine 說明）；照今年的年紀講
     let year = null;
@@ -124,10 +126,10 @@ export function mountToday(root, ctx) {
     fill(root, ...reveal([person ? heroCard(data) : welcomeCard(data), fold].filter(Boolean)));
   }
 
-  function dateLine({ today, alm }) {
+  function dateLine({ today, alm, jieqi }) {
     const wd = WEEKDAYS[new Date(Date.UTC(today.y, today.m - 1, today.d)).getUTCDay()];
     // 日柱干支（甲子日）是推算用的，放在老師卡的「為什麼」裡，日期這行只寫一般人看得懂的國曆、農曆
-    return `${today.m}/${today.d}（${wd}）・${alm.lunarText}`;
+    return `${today.m}/${today.d}（${wd}）・${alm.lunarText}${jieqi ? `・${jieqi}` : ''}`;
   }
 
   function heroCard(data) {
@@ -136,12 +138,14 @@ export function mountToday(root, ctx) {
     ringTo(ring, daily.score);
     countUp(ring.querySelector('b'), daily.score);
     const sign = data.signIndex !== null ? SIGNS[data.signIndex] : null;
+    // 各系統的方向一塊一塊排（css .sides）：320 寬會換行，只斷在兩個系統中間，不把「要守」拆成兩行
+    const sides = data.sides.map((t, i, all) => h('span', { text: `${i || !sign ? '' : `${sign.glyph} `}${t}${i < all.length - 1 ? '・' : ''}` }));
     return h(
       'section',
       { class: 'card feature', id: 'today-hero' },
       h('div', { class: 'kicker', text: 'TODAY ・ 今日運勢' }),
       h('p', { class: 'muted fine', text: dateLine(data) }),
-      h('div', { class: 'score-hero' }, ring, h('div', {}, h('h2', { text: heroTitle(person) }), sign ? h('p', { class: 'muted fine', text: `${sign.glyph} ${sign.name}` }) : null)),
+      h('div', { class: 'score-hero' }, ring, h('div', {}, h('h2', { text: heroTitle(person) }), h('p', { class: 'muted fine sides' }, sides))),
       storyBody({ label: '老師說今天', ...data.story }),
       speakButton(data),
       h(
@@ -150,7 +154,7 @@ export function mountToday(root, ctx) {
         { class: 'more', 'data-gloss-here': '' },
         h('summary', { text: '這個分數怎麼來的' }),
         partsList(daily.parts),
-        h('p', { class: 'hint', text: '以星座日運為底，再依八字流日、農民曆黃道黑道、生命靈數流日數加減分。娛樂參考，不是科學預測。' }),
+        h('p', { class: 'hint', text: '以星座日運為底，再依八字流日、生命靈數流日數加減分；農民曆的日子大家都一樣，只當背景。娛樂參考，不是科學預測。' }),
       ),
     );
   }

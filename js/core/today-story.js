@@ -1,5 +1,5 @@
-// 今日「老師說」：把今天的運勢合成一段白話，像老師當面講——先一句總結，再講今天順在哪、要小心什麼、幾點做什麼、
-// 今年的提醒、財運、開運，最後提一下接下來要留意的日子。純函式，可在 Node 測試（tests/today-story.test.js）。
+// 今日「老師說」：把今天的運勢合成一段白話，像老師當面講——先一句總結，再三個面向（工作、財運、感情與人際，沒有可講的不放）、
+// 要小心什麼、吉時與方位，後面是今年的提醒、開運、接下來要留意的日子。純函式，可在 Node 測試（tests/today-story.test.js）。
 //
 // 為什麼要合（2026-12-13 使用者：「今日為何資料那麼多不能把各個合併起來後直接敘述嗎？」）：
 // 以前今日有 8 張卡（老師怎麼看、今天要注意、吉時表、偏財、幸運小物、瑪雅、近期重點），同一件事散在三張卡——
@@ -7,16 +7,18 @@
 // 這裡只挑結論、用一般人聽得懂的話講；干支、十神、黃道黑道的神名這些推算過程留在「看推算過程」裡（ui/fold.js），
 // 看得到的字不用術語（scripts/copy-rules.mjs 的 JARGON，單元測試會擋）。
 //
+// 順序（V2 第 4 輪）：以前分「順的地方、要小心」，錢的事一半在「順的地方」、一半在第五段「財運」，方位在第六段「開運」，離吉時很遠。
+// 現在照生活的面向分：老師卡每一點的 topic（master-texts.js）決定放哪一段；農民曆是大家都一樣的日子，
+// 凶日放「要小心」最後一句、吉日放「吉時與方位」開頭，不混進個人的運。
+//
 // 只改講法、不改判斷：好壞、時段、方位全部照原本各模組算出來的結果（dailyMaster、hourGuide、windfallDay、
 // luckyItems、focusAreas、upcoming），這裡不另外打分數。等級的門檻用 daily.js 的 levelOf、時運的說法用 master-texts.js 的 periodHead。
 
 import { levelOf } from './daily.js';
-import { periodHead } from './master-texts.js';
+import { dayVerdict, periodHead } from './master-texts.js';
 import { ACT_LIFE, WINDFALL_OLD, SOON_LIFE } from './timing-life.js';
 
 const AWAKE = (x) => x.start >= '07:00' && x.start <= '21:00';
-// 老師卡 tone 是 info 的重點，講的是提醒（凶日宜低調）還是建議（宜研究、宜找朋友）：看結論的字
-const CAUTION = /低調|防|緩|別|少/;
 
 // 看孩子、長輩時換掉的講法（2026-12-18 第十輪：看 6 歲的孩子寫「07:00–08:59 宜開張、簽約」「偏財普通，把力氣放在本業與正財上」
 // 「重要決定與簽約能緩就緩」，看 81 歲的長輩也寫「本業與正財」）。年紀跟老師卡（dailyMaster 的 life）走；好壞、時段、方位不變。
@@ -31,16 +33,38 @@ const addDays = (d, n) => {
   return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() };
 };
 
-/** 今天順在哪、要小心什麼：老師卡的重點分兩堆，各取兩個結論和第一個做法 */
-function fromMaster(master) {
-  if (!master || !master.points) return [];
-  const pts = master.points.filter((p) => p && p.claim);
-  const bad = pts.filter((p) => p.tone === 'bad' || (p.tone === 'info' && CAUTION.test(p.claim)));
-  const good = pts.filter((p) => !bad.includes(p));
-  const para = (list, k, tone) => (list.length
-    ? { k, tone, text: `${end(join(list.slice(0, 2).map((p) => p.claim)))}${list[0].so ? end(list[0].so) : ''}` }
-    : null);
-  return [para(good, '順的地方', 'good'), para(bad, '要小心', 'bad')];
+const isClash = (daily) => ((daily.factors && daily.factors.clash) || []).includes('生肖');
+
+/** 老師卡裡講同一個面向的重點合成一段：最多兩個結論，接一個做法（有要小心的先講它的做法，沒有就用最後一點、最具體的） */
+function pointsText(list) {
+  const how = list.find((p) => p.tone === 'bad') || list[list.length - 1];
+  return `${end(join(list.slice(0, 2).map((p) => p.claim)))}${how.so ? end(how.so) : ''}`;
+}
+const toneOf = (list) => {
+  const bad = list.filter((p) => p.tone === 'bad').length;
+  return !bad ? 'good' : bad === list.length ? 'bad' : 'info';
+};
+
+/** 三個面向各一段：工作、財運（接偏財等級的那一句）、感情與人際。小標照年紀（master.areas），孩子不講財運 */
+function fromAreas(pts, windfall, areas, life) {
+  const wf = fromWindfall(windfall, life);
+  return ['work', 'money', 'love'].map((topic) => {
+    const list = pts.filter((p) => p.topic === topic);
+    // 偏財「平穩」就是沒有特別的事：八字已經講了錢的事時不再多接一句（沒有別的可講才寫）
+    const more = topic === 'money' && !(list.length && wf && wf.plain) ? wf : null;
+    if (!areas[topic] || (!list.length && !more)) return null;
+    return { k: areas[topic], tone: list.length ? toneOf(list) : more.tone, text: `${list.length ? pointsText(list) : ''}${more ? more.text : ''}` };
+  });
+}
+
+/** 要小心：這個人自己的先講，農民曆凶日最後補一句背景（大家都一樣）。以前最多講兩點，凶日有兩成的日子被擠掉沒講到 */
+function fromCare(pts, daily) {
+  const list = pts.filter((p) => p.topic === 'care');
+  // 沖生肖的做法已經寫「改不了，挑今天的吉時」，凶日那一句不再講一次挑吉時
+  const black = daily.factors && daily.factors.black
+    ? (isClash(daily) && list.length ? '農民曆今天也是凶日（大家都一樣）。' : '農民曆今天是凶日（大家都一樣），大事挑吉時再辦。') : '';
+  const text = `${list.length ? pointsText(list) : ''}${black}`;
+  return text ? { k: '要小心', tone: 'bad', text } : null;
 }
 
 /** 這個時段配哪一件事：上班年紀是第一件；孩子、長輩跳過這個年紀不做的事，都不做回 null */
@@ -51,26 +75,42 @@ function actOf(x, life) {
 }
 
 /** 幾點做什麼：醒著的時段裡，黃道吉時又不沖生肖的最多三段（每段配它最適合的一件事），再講要避開的時段 */
-function fromHours(hours, W, life) {
-  if (!hours || !hours.length) return null;
+function hoursText(hours, W, life) {
+  if (!hours || !hours.length) return '';
   const best = hours.filter((x) => AWAKE(x) && x.good && x.friendly && x.friendly.length && actOf(x, life)).slice(0, 3);
   const span = (list) => list.map((x) => `${x.start}–${x.end}`).join('、');
   const clash = hours.filter((x) => AWAKE(x) && x.clashMe);
   const none = hours.filter((x) => AWAKE(x) && !x.clashMe && (x.ji || []).includes('諸事不宜'));
   const parts = [];
-  // 相連又宜同一件事的時段併成一段（「15:00–18:59 宜談錢、求財」，不寫兩次）
-  const runs = [];
+  // 宜同一件事的時段寫在一起（「11:00–12:59、17:00–18:59 宜談錢、求財」，不寫兩次），相連的併成一段（15:00–18:59）
+  const acts = [];
   for (const x of best) {
-    const last = runs[runs.length - 1];
     const act = actOf(x, life);
-    if (last && last.act === act && minutes(last.end) + 1 === minutes(x.start)) last.end = x.end;
-    else runs.push({ start: x.start, end: x.end, act });
+    const same = acts.find((a) => a.act === act);
+    const last = same && same.runs[same.runs.length - 1];
+    if (last && minutes(last.end) + 1 === minutes(x.start)) last.end = x.end;
+    else if (same) same.runs.push({ start: x.start, end: x.end });
+    else acts.push({ act, runs: [{ start: x.start, end: x.end }] });
   }
-  if (runs.length) parts.push(runs.map((x) => `${x.start}–${x.end} 宜${x.act}`).join('；'));
+  if (acts.length) parts.push(acts.map((a) => `${span(a.runs)} 宜${a.act}`).join('；'));
   const avoid = [clash.length ? `${span(clash)} 沖${W}的生肖` : '', none.length ? `${span(none)} 諸事不宜` : ''].filter(Boolean);
   if (avoid.length) parts.push(`${avoid.join('；')}，重要的事避開`);
-  if (!parts.length) return null;
-  return { k: '幾點做什麼', tone: 'info', text: end(parts.join('。')) };
+  return end(parts.join('。'));
+}
+
+/** 今天往哪邊去：喜神、財神方位（當天農民曆），拿來做什麼跟老師卡的加分同一句。和年煞的關係寫在幸運小物卡（year-sha.js 的 dirShaNote） */
+function dirsText(lucky, dirUse) {
+  if (!lucky || !lucky.xi) return '';
+  return lucky.xi === lucky.cai ? `今天喜神、財神都在${lucky.xi}，${dirUse}往那邊去。` : `今天喜神在${lucky.xi}、財神在${lucky.cai}，${dirUse}往這兩邊去。`;
+}
+
+/** 吉時與方位：今天是不是辦事的好日子（農民曆吉日，大家都一樣）→ 幾點做什麼 → 往哪邊去 */
+function fromHours({ daily, hours, lucky, dirUse, W, life }) {
+  const f = daily.factors || {};
+  // 沖生肖那天不講黃道吉日：對這個人不是辦事的好日子（和老師卡一致）
+  const good = f.tianShen && !f.black && !isClash(daily) ? '今天是黃道吉日（大家都一樣）。' : '';
+  const text = `${good}${hoursText(hours, W, life)}${dirsText(lucky, dirUse)}`;
+  return text ? { k: '吉時與方位', tone: 'info', text } : null;
 }
 
 /**
@@ -87,21 +127,19 @@ function fromYear(year) {
   return { k: b ? '流年提醒' : '今年提醒', tone: 'bad', text: end(`${lead}${ts}最要注意${top.label}${next ? `，其次是${next.label}` : ''}：${top.advice}`) };
 }
 
-/** 財運：偏財等級的一句話，加上財神方位（孩子不講） */
+/** 偏財等級的一句話（孩子不講）；財神方位和喜神方位放在「吉時與方位」 */
 function fromWindfall(windfall, life) {
   if (!windfall || life === 'young') return null;
   const tone = /旺|小有/.test(windfall.level) ? 'good' : windfall.level === '保守為宜' ? 'bad' : 'info';
-  const advice = (life === 'old' && WINDFALL_OLD.get(windfall.level)) || windfall.advice;
-  return { k: '財運', tone, text: `${end(advice)}${windfall.caiPosition ? `財神在${windfall.caiPosition}。` : ''}` };
+  return { tone, plain: windfall.level === '平穩', text: end((life === 'old' && WINDFALL_OLD.get(windfall.level)) || windfall.advice) };
 }
 
-/** 開運：幸運色、幸運數字（有生日才有，依最需要的五行）、喜神方位（拿來做什麼跟老師卡的加分同一句） */
-function fromLucky(lucky, dirUse) {
+/** 開運：幸運色、幸運數字（有生日才有，依最需要的五行） */
+function fromLucky(lucky) {
   if (!lucky) return null;
   const bits = [
     lucky.color ? `幸運色${lucky.color.name}` : '',
     lucky.numbers && lucky.numbers.length ? `幸運數字 ${lucky.numbers.join('、')}` : '',
-    lucky.xi ? `${dirUse}往${lucky.xi}（喜神方）去` : '',
   ].filter(Boolean);
   return bits.length ? { k: '開運', tone: 'good', text: end(bits.join('，')) } : null;
 }
@@ -140,46 +178,44 @@ function fromUpcoming(items, today, W, life, animal) {
 
 /**
  * 和時運講法不同時說一聲以哪個為準（2026-12-15：同一天今日說「小吉，大事穩穩推」、時運說「運勢旺，該衝就衝」）。
- * 時運只看太陽星座，同星座的人都一樣；今日再加上八字、生命靈數和當天的農民曆，講的是這個人自己。
+ * 時運只看太陽星座，同星座的人都一樣；今日再加上八字、生命靈數，講的是這個人自己（農民曆大家都一樣，不加）。
  * 兩邊門檻一樣（75／60／45），只看星座是同一級就不講——今日要精簡，沒打架不多一段。
  */
 function fromSign(daily, sign, W) {
   if (!sign || daily.signScore === null || daily.signScore === undefined) return null;
   if (levelOf(daily.signScore).level === daily.level) return null;
-  const extra = (daily.parts || []).map((p) => p.system).filter((s) => s !== '星座');
-  const mine = extra.filter((s) => s !== '農民曆');
-  const added = [mine.length ? `${W}的${mine.join('、')}` : '', extra.includes('農民曆') ? '今天的農民曆' : ''].filter(Boolean).join('和');
-  if (!added) return null;
+  const mine = (daily.parts || []).map((p) => p.system).filter((s) => s !== '星座' && s !== '農民曆');
   return {
     k: '和時運不同',
     tone: 'info',
-    text: `時運只看${sign}，今天「${periodHead(daily.signScore)}」，同星座的人都一樣；這裡加上${added}，講的是${W}自己，以這裡為準。`,
+    text: `時運只看${sign}，今天「${periodHead(daily.signScore)}」，同星座的人都一樣；這裡加上${W}的${mine.join('、')}，以這裡為準。`,
   };
 }
 
 /**
- * @param {{daily:{level:string, advice:string, signScore?:number|null, parts?:object[]}, sign?:string|null, master?:object|null, hours?:object[], windfall?:object|null, lucky?:object|null,
+ * @param {{daily:{level:string, factors?:object, signScore?:number|null, parts?:object[]}, sign?:string|null, master?:object|null, hours?:object[], windfall?:object|null, lucky?:object|null,
  *   year?:{areas:object[], taisui?:string[]}|null, items?:object[], today?:{y:number,m:number,d:number}|null, name?:string}} o
  *   master：dailyMaster（有生日才有）；hours：hourGuide；year：今年的 focusAreas 和 taisuiOf；items：upcoming；sign：太陽星座名
  * @returns {{lead:string, paras:{k:string, tone:string, text:string}[]}}
  */
 export function todayStory({ daily, sign = null, master = null, hours = [], windfall = null, lucky = null, year = null, items = [], today = null, name = '你' }) {
   const W = name && name !== '你' ? name : '你';
-  // 年紀跟老師卡走（老師卡有出生日才分得出孩子、長輩）；沒有老師卡照上班年紀講
+  // 年紀跟老師卡走（老師卡有出生日才分得出孩子、長輩）；沒有老師卡照上班年紀講，只有財運講得出來
   const life = (master && master.life) || 'work';
+  const pts = ((master && master.points) || []).filter((p) => p && p.claim);
   const paras = [
-    ...fromMaster(master),
-    fromHours(hours, W, life),
+    ...fromAreas(pts, windfall, (master && master.areas) || { money: '財運' }, life),
+    fromCare(pts, daily),
+    fromHours({ daily, hours, lucky, W, life, dirUse: (master && master.dirUse) || '談事情、見客戶' }),
     fromYear(year),
-    fromWindfall(windfall, life),
-    fromLucky(lucky, (master && master.dirUse) || '談事情、見客戶'),
+    fromLucky(lucky),
     fromUpcoming(items, today, W, life, daily.factors && daily.factors.animal),
     fromSign(daily, sign, W),
   ].filter((p) => p && p.text);
-  return { lead: master && master.verdict ? master.verdict : daily.advice, paras };
+  return { lead: master ? master.verdict : dayVerdict(daily, { name }), paras };
 }
 
-/** 朗讀稿用：「順的地方：…。要小心：…。」（小標也唸出來，聽的人才知道現在講到哪一段） */
+/** 朗讀稿用：「工作：…。要小心：…。」（小標也唸出來，聽的人才知道現在講到哪一段） */
 export function storyText(story) {
   return [story.lead, ...story.paras.map((p) => `${p.k}：${p.text}`)].filter(Boolean).join('');
 }

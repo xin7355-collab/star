@@ -2094,10 +2094,14 @@ test('看孩子第十輪（12/22）：今日的老師說今天和老師卡照年
   const master = page.locator('#view-today section.card.master');
   await who.selectOption(BAO.id);
   await expect(hero.locator('h2')).toHaveText('小寶的今天');
-  await expect(story.locator('.story-lead')).toHaveText('小寶今天小吉，照計畫走就順：大事穩穩推，不貪快。');
+  await expect(story.locator('.story-lead')).toHaveText('小寶今天平平，守好例行的事：重要的決定隔一晚再定。');
+  // 段落照生活的面向分（V2 第 4 輪），小標跟著年紀：孩子是學業、人緣，不講財運
+  await expect(para('學業')).toHaveText('今天做事順手、省力。功課、練習趁今天做完，做起來快。');
+  await expect(para('人緣')).toHaveText('心情好、人緣好。畫畫、唱歌、做手作排今天，想法說出來。');
   await expect(para('要小心')).toHaveText('沖生肖，大事宜緩不宜急。出遠門、新的安排能改期就改期；改不了，挑今天的吉時 15:00–16:59、17:00–18:59 辦。');
-  await expect(para('幾點做什麼')).toHaveText('15:00–16:59 宜見老師、長輩。11:00–12:59 沖小寶的生肖，重要的事避開。');
-  await expect(para('開運')).toHaveText('幸運色藍色、黑色，幸運數字 1、6，出門、出遊往西北（喜神方）去。');
+  // 沖他生肖的日子不說「黃道吉日」；喜神、財神方位和時段放在一起
+  await expect(para('吉時與方位')).toHaveText('15:00–16:59 宜見老師、長輩。11:00–12:59 沖小寶的生肖，重要的事避開。今天喜神在西北、財神在正東，出門、出遊往這兩邊去。');
+  await expect(para('開運')).toHaveText('幸運色藍色、黑色，幸運數字 1、6。');
   await expect(para('接下來')).toHaveText('1/3（日）沖生肖日：這天沖小寶的生肖（屬鼠），出遠門、新的安排能緩就緩。');
   // 零用錢不是偏財：孩子不講財運
   await expect(para('財運')).toHaveCount(0);
@@ -2106,15 +2110,17 @@ test('看孩子第十輪（12/22）：今日的老師說今天和老師卡照年
   await openFold(page, 'today');
   await expect(master).toContainText('出門前把東西再確認一次，上下學、過馬路多留意，大人多陪同。');
   await expect(master).toContainText('畫畫、唱歌、做手作排今天，想法說出來。');
-  await expect(master).toContainText('報名、出遊、拜訪親友排今天。');
+  // 沖生肖那天老師卡也不放「黃道吉日，宜辦事」（以前同一張卡一邊叫人改期、一邊寫「報名、出遊、拜訪親友排今天」）
+  await expect(master).not.toContainText('黃道吉日');
+  await expect(master).not.toContainText('報名、出遊、拜訪親友排今天');
   await expect(master).toContainText('今天喜神在西北、財神在正東：出門、出遊往這兩個方位去（民俗說法）。');
   await expect(master).not.toContainText(/簽約|提案|告白|開車騎車|聚餐|送件|談事情、見客戶/);
   // 阿嬤（81 歲）：吉時講處理錢的事，財運講穩，方位講出門走走、拜訪親友
   await who.selectOption(GRAN.id);
   await expect(hero.locator('h2')).toHaveText('阿嬤的今天');
-  await expect(para('幾點做什麼')).toHaveText('11:00–12:59 宜處理錢的事；15:00–18:59 宜處理錢的事。');
-  await expect(para('財運')).toHaveText('偏財普通，錢放在穩的地方就好。財神在正東。');
-  await expect(para('開運')).toHaveText('幸運色白色、金色，幸運數字 4、9，出門走走、拜訪親友往西北（喜神方）去。');
+  await expect(para('吉時與方位')).toHaveText('今天是黃道吉日（大家都一樣）。11:00–12:59、15:00–18:59 宜處理錢的事。今天喜神在西北、財神在正東，出門走走、拜訪親友往這兩邊去。');
+  await expect(para('財運')).toHaveText('偏財普通，錢放在穩的地方就好。');
+  await expect(para('開運')).toHaveText('幸運色白色、金色，幸運數字 4、9。');
   await expect(para('接下來')).toHaveText('12/30（三）沖生肖日：這天沖阿嬤的生肖（屬猴），出遠門、辦大事能緩就緩。');
   await expect(master).toContainText('約朋友、請人幫忙，排今天。');
   await expect(master).toContainText('辦手續、拜訪親友排今天。');
@@ -2123,11 +2129,13 @@ test('看孩子第十輪（12/22）：今日的老師說今天和老師卡照年
   await expect(master).not.toContainText(/送件|談合作|談事情、見客戶/);
   // 看自己（36 歲）照原本的說法
   await who.selectOption(ME.id);
-  await expect(para('幾點做什麼')).toHaveText('11:00–12:59 宜談錢、求財；15:00–18:59 宜談錢、求財。');
-  await expect(para('財運')).toHaveText('偏財普通，把力氣放在本業與正財上比較划算。財神在正東。');
-  await expect(para('開運')).toHaveText('幸運色紅色、紫色，幸運數字 2、7，談事情、見客戶往西北（喜神方）去。');
+  await expect(para('吉時與方位')).toHaveText('今天是黃道吉日（大家都一樣）。11:00–12:59、15:00–18:59 宜談錢、求財。今天喜神在西北、財神在正東，談事情、見客戶往這兩邊去。');
+  await expect(para('財運')).toHaveText('偏財普通，把力氣放在本業與正財上比較划算。');
+  await expect(para('開運')).toHaveText('幸運色紅色、紫色，幸運數字 2、7。');
   await expect(para('接下來')).toHaveText('12/28（一）沖生肖日：這天沖你的生肖（屬馬），重要決定與簽約能緩就緩。');
-  await expect(master).toContainText('送件、簽約、拜訪排今天。');
+  // 這天是「平」，第一句寫「重要的決定隔一晚再定」：黃道吉日那一點不再叫人「送件、簽約、拜訪排今天」
+  await expect(master).toContainText('早就說定的事排今天，新的決定不急。');
+  await expect(master).not.toContainText('送件、簽約、拜訪排今天');
   const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
   expect(foreign, '不可連到其他網站').toEqual([]);
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
@@ -9041,6 +9049,60 @@ test('今日：朗讀今天的重點（只用內建語音、可以停止），�
   await page.locator('#today-hero').getByRole('button', { name: '停止朗讀' }).click();
   await expect(btn).toHaveAttribute('aria-pressed', 'false');
   expect(await page.evaluate(() => window.__cancelled)).toBeGreaterThan(0);
+});
+
+test('今日第一屏：一句結論和第一段重點不用捲就看得到、分數旁列出各系統方向、日期行有節氣；農民曆凶日不寫「諸事大吉」、也不算進分數（V2 第 4 輪）', async ({ page }) => {
+  // 改以前 12/18 的王小明：第一句「今天諸事大吉：天時人和都到位，是出手的好日子。」，下一段「要小心」寫「農民曆凶日，大事宜低調」；
+  // 農民曆的日子大家都一樣，卻每天加減 4 分算進個人的分數；有一家說順、另一家說要守的日子，只看得到一個合起來的分數
+  await seed(page);
+  const hero = page.locator('#today-hero');
+  const lead = hero.locator('.story-lead');
+  const open = async (day) => {
+    await page.clock.setFixedTime(new Date(`${day}T10:00:00+08:00`));
+    await page.goto('/');
+    await settled(page, 'today');
+    await animationsDone(page);
+  };
+  await open('2026-12-18');
+  await expect(hero.locator('.score-ring')).toHaveAttribute('aria-label', '今日指數 95 分，大吉');
+  await expect(lead).toHaveText('今天運很旺，但不是辦大事的日子：小事放手做。');
+  // 第一層的順序：工作、財運、感情 → 要小心 → 吉時與方位 → 今年提醒、開運、接下來
+  await expect(hero.locator('.story-k')).toHaveText(['工作', '財運', '感情與人際', '要小心', '吉時與方位', '今年提醒', '開運', '接下來']);
+  const care = hero.locator('.story-p').filter({ has: page.locator('.story-k', { hasText: /^要小心$/ }) });
+  await expect(care).toContainText('農民曆今天是凶日（大家都一樣），大事挑吉時再辦。');
+  await expect(hero.locator('p').first()).toHaveText('12/18（五）・農曆冬月初十');
+  const sides = hero.locator('.sides span');
+  await expect(sides).toHaveText([/^♌\S* 獅子座 順・$/, '八字 順・', '生命靈數 普通']);
+  await hero.locator('summary', { hasText: '這個分數怎麼來的' }).click();
+  const almanac = hero.locator('li', { has: page.locator('span.sys', { hasText: /^農民曆$/ }) });
+  await expect(almanac).toHaveText(/白虎黑道日，傳統上重要的事宜低調；大家都一樣，不算進分數。$/);
+  // 第一屏：最小的手機（320×568）也看得到結論和第一段重點，不被底下的分頁列蓋住；方向那一行只在兩個系統中間換行，不把「要守」拆開
+  for (const [width, height, day, solar, says] of [
+    [390, 664, '2026-12-19', '冬至前 3 天', null],
+    [320, 568, '2026-12-22', '今天冬至', [/獅子座 順・$/, '八字 要守・', '生命靈數 要守']],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await open(day);
+    await expect(hero.locator('p').first()).toHaveText(new RegExp(`・${solar}$`));
+    if (says) await expect(sides).toHaveText(says);
+    const m = await page.evaluate(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      return {
+        width: innerWidth,
+        bar: box('.tabbar').top,
+        lead: box('#today-hero .story-lead').bottom,
+        first: box('#today-hero .story-p').bottom,
+        lines: [...document.querySelectorAll('#today-hero .sides span')].map((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight))),
+      };
+    });
+    expect(m.width).toBe(width);
+    expect(m.lead, `${width} 寬：結論要在第一屏`).toBeLessThan(m.bar);
+    expect(m.first, `${width} 寬：第一段重點要在第一屏`).toBeLessThan(m.bar);
+    expect(m.lines, `${width} 寬：每個系統的方向不能從中間斷行`).toEqual(m.lines.map(() => 1));
+  }
+  // 12/22 喜神方「西北」今年有二黑：今天往哪邊走和一整年的擺設是兩件事，寫在幸運小物卡（方位旁邊）
+  await openFold(page, 'today');
+  await expect(page.locator('#today-lucky .hint')).toContainText('方位取自當天農民曆，只管今天往哪邊走。西北今年有煞，長期擺東西照命盤的「開運佈置」。');
 });
 
 test('今日：遇到困難直接到解惑，幸運小物直接到財位與開運擺設', async ({ page }) => {
