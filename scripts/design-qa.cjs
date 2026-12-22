@@ -898,7 +898,7 @@ async function tour(browser, width, prefix, opts) {
   await page.waitForSelector('#qimen-master .master-verdict');
   files.push(await snap(page, `${prefix}qimen`, width));
   await tool(page, 'family');
-  await page.waitForSelector('#view-destiny .fam-map, #view-destiny .card .btn.primary');
+  await page.waitForSelector('#family-master .master-verdict, #view-destiny .card .btn.primary');
   files.push(await snap(page, `${prefix}family`, width));
   await tool(page, 'blood');
   await page.waitForSelector('#view-destiny select[aria-label="血型"]');

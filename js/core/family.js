@@ -83,7 +83,8 @@ const SIBLING_CLASH = '生肖相沖：東西先講好怎麼分、怎麼輪流，
 /**
  * 兩個人之間的互相影響。A、B 的稱呼由呼叫端給（例如「你」「媽媽」），文字照著用。
  * a、b 有 young（memberOf 給了年份）時，孩子和大人之間的講法用 KID_PAIR；結論（label、tone、分數）不變
- * @returns {{tone:'good'|'mid'|'care', label:string, notes:{tone:string,text:string}[], tips:string[], bridge:string|null}}
+ * @returns {{tone:'good'|'mid'|'care', label:string, notes:{tone:string,text:string}[], tips:string[], bridge:string|null,
+ *   score:{plus:number,minus:number}, facts:{helpsA:boolean,helpsB:boolean,hurtsA:boolean,hurtsB:boolean,strong:'a'|'b'|null,clash:boolean,friction:boolean}}}
  */
 export function pairOf(a, b, A = a.name, B = b.name) {
   const notes = [];
@@ -210,7 +211,9 @@ export function pairOf(a, b, A = a.name, B = b.name) {
   else if (plus >= 1) verdict = { tone: 'good', label: '合得來' };
   else verdict = { tone: 'mid', label: '平穩，各自獨立' };
 
-  return { ...verdict, notes, tips: tips.slice(0, 3), bridge, score: { plus, minus } };
+  // facts：結論是從哪幾件事來的，老師卡（family-master.js）照這個挑話講，不用再從文字裡猜
+  const facts = { helpsA, helpsB, hurtsA, hurtsB, strong: attacker, clash: zr.includes('六沖'), friction };
+  return { ...verdict, notes, tips: tips.slice(0, 3), bridge, score: { plus, minus }, facts };
 }
 
 // ── 從我的命盤看某一種家人
@@ -320,8 +323,9 @@ export function seenFromMe(me, relation, gender, { myGender = me.gender, ziwei =
 /**
  * 全家的五行分布、誰是家裡的貴人、全家最需要的五行、今年要注意的人、房間方位。
  * @param members memberOf 的結果陣列
+ * @param word 這一年怎麼稱呼：流年剩不到三個月時老師講明年（畫面傳 year + 1、「明年」）
  */
-export function familyOverview(members, year) {
+export function familyOverview(members, year, word = '今年') {
   const byWx = Object.fromEntries(WX.map((w) => [w, members.filter((m) => m.dm === w).map((m) => m.name)]));
   const missing = WX.filter((w) => !byWx[w].length);
   const helpers = members
@@ -341,7 +345,7 @@ export function familyOverview(members, year) {
       watch.push({
         name: m.name,
         items: [
-          ...(ts.length ? [`今年${ts.join('、')}：${m.young ? '家人多陪伴、多照應' : '重大決定緩一緩，家人多互相照應'}；民俗可以安太歲。`] : []),
+          ...(ts.length ? [`${word}${ts.join('、')}：${m.young ? '家人多陪伴、多照應' : '重大決定緩一緩，家人多互相照應'}；民俗可以安太歲。`] : []),
           ...trig.map((t) => t.text),
         ],
       });

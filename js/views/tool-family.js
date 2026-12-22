@@ -1,14 +1,17 @@
-// 命盤 → 家人關係：名單上的人彼此怎麼互相影響（誰幫誰、哪裡會摩擦、怎麼相處更好），
-// 從你的命盤看各種家人（六親星、宮位、紫微），今年家裡誰要注意，每個人的房間與床頭方位。
+// 命盤 → 家人關係：老師先講誰最幫得上、跟誰要磨合、哪一年誰要多留意（core/family-master.js），接著是每位家人點開看的清單；
+// 關係圖、其他家人之間、今年家裡要注意、每個人的房間與床頭方位收進「看關係圖、其他人之間和房間方位」（V2 第 5 輪 5C）。
 // 只用手機上的名單計算，不送出任何資料。
 
 import { h, s, fill } from '../ui/dom.js';
 import { cardHead } from '../ui/icons.js';
+import { masterCard } from '../ui/master.js';
+import { asProcess } from '../ui/fold.js';
 import { relationLabel } from '../core/records.js';
 import { loadProfile } from './profile.js';
 import { playWhenVisible } from '../ui/motion.js';
 import { legible } from '../ui/svg-fit.js';
-import { ageAt } from '../core/age.js';
+import { ageAt, lateInYear } from '../core/age.js';
+import { basisText } from '../core/sources.js';
 
 const MAX = 8; // 關係圖最多放 8 個人，再多手機上看不清楚
 const WX_VAR = { 木: 'wood', 火: 'fire', 土: 'earth', 金: 'metal', 水: 'water' };
@@ -55,7 +58,7 @@ function relationMap(center, others) {
 export async function drawFamily(p, input, opts, { ctx, actions }) {
   const people = ctx.getPeople();
   const settings = ctx.getSettings();
-  const [B, F, FM] = await Promise.all([import('../core/bazi.js'), import('../core/fengshui.js'), import('../core/family.js')]);
+  const [B, F, FM, { familyMaster }] = await Promise.all([import('../core/bazi.js'), import('../core/fengshui.js'), import('../core/family.js'), import('../core/family-master.js')]);
   const year = opts.today.y;
 
   // 中間的人排第一，其他人家人優先（配偶、父母、子女…），朋友同事放後面
@@ -101,7 +104,12 @@ export async function drawFamily(p, input, opts, { ctx, actions }) {
     myZiwei = prof.ziwei;
   }
   // 全家的統計用稱呼（自己顯示成「你」）
-  const overview = FM.familyOverview(members.map((m) => ({ ...m, name: m.call })), year);
+  const named = members.map((m) => ({ ...m, name: m.call }));
+  const overview = FM.familyOverview(named, year);
+  // 今年的流年剩不到三個月時，老師講明年誰要多留意（和工作頁、人生專題同一條線）；推算過程兩年都列
+  const next = lateInYear(opts.today, { year }) ? { year: year + 1, word: '明年' } : null;
+  const nextWatch = next ? FM.familyOverview(named, next.year, next.word).watch : null;
+  const m = familyMaster({ me: center, others, overview, when: next || { year, word: '今年' }, watch: nextWatch || overview.watch });
 
   const summary = [];
   // 看得到的字不用日主、喜用這些術語（使用者 12/13）：講「天生的五行」「需要的五行」，怎麼看的收在下面的小摺疊
@@ -140,42 +148,52 @@ export async function drawFamily(p, input, opts, { ctx, actions }) {
   );
 
   const cards = [
-    mapCard,
+    masterCard({
+      id: 'family-master',
+      sub: `${center.call}和 ${others.length} 位家人`,
+      verdict: m.verdict,
+      points: m.points,
+      closing: m.closing,
+      basis: basisText(m.basis),
+      tail: actions(p, 'family', '家人關係', others.map((o) => `${o.call}：${o.pair.label}`).join('；')),
+    }),
     h('section', { class: 'card' }, cardHead(h, 'heart', `${center.call === '你' ? '你' : center.call}和每位家人`, '點開看互相影響、怎麼相處更好'),
       others.map(pairEl),
       p.self && others.some((o) => !o.relation) ? h('p', { class: 'hint', text: '在「我的」幫家人填上「和我的關係」，就會多一段「從你的命盤看父母、另一半、子女…」。' }) : null),
   ];
 
+  const folded = [mapCard];
   // 其他人彼此之間（例如爸媽之間）
   const between = [];
   for (let i = 0; i < others.length; i += 1) {
     for (let j = i + 1; j < others.length; j += 1) between.push({ a: others[i], b: others[j], pair: FM.pairOf(others[i], others[j], others[i].call, others[j].call) });
   }
   if (between.length) {
-    cards.push(h('section', { class: 'card' }, cardHead(h, 'twins', '其他家人之間', '例如爸媽之間、兄弟姊妹之間'),
+    folded.push(h('section', { class: 'card' }, cardHead(h, 'twins', '其他家人之間', '例如爸媽之間、兄弟姊妹之間'),
       between.map((x) => h('details', { class: 'fam-pair' },
         h('summary', {}, h('span', { class: 'fam-who', text: `${x.a.call} ↔ ${x.b.call}` }), h('span', { class: `badge fam-${VERDICT_CLASS[x.pair.tone]}`, text: x.pair.label })),
         h('ul', { class: 'reasons' }, x.pair.notes.map((n) => h('li', { class: TONE_LI[n.tone], text: n.text }))),
         h('ol', { class: 'plan' }, x.pair.tips.map((t) => h('li', { text: t })))))));
   }
 
-  cards.push(h('section', { class: 'card' }, cardHead(h, 'bell', `${year} 年家裡要注意`, '犯太歲、流年沖剋'),
-    overview.watch.length
-      ? h('ul', { class: 'reasons' }, overview.watch.map((w) => {
-        // 今年幾歲（實歲，國曆出生年）：家裡誰要注意時一眼看出是長輩還是小孩
-        const m = members.find((x) => x.call === w.name);
-        const age = m ? ageAt(year, m.bazi.birthYear) : null;
+  const watchCard = (y, word, list) => h('section', { class: 'card' }, cardHead(h, 'bell', `${y} 年家裡要注意`, '犯太歲、流年沖剋'),
+    list.length
+      ? h('ul', { class: 'reasons' }, list.map((w) => {
+        // 那一年幾歲（實歲，國曆出生年）：家裡誰要注意時一眼看出是長輩還是小孩
+        const who = members.find((x) => x.call === w.name);
+        const age = who ? ageAt(y, who.bazi.birthYear) : null;
         return h('li', { class: 'tone-bad' }, h('b', { text: `${w.name}${age === null ? '' : `（${age} 歲）`}：` }), h('span', { text: w.items.join(' ') }));
       }))
-      : h('p', { class: 'gold', text: `今年沒有人犯太歲或流年沖剋：家運平穩，適合一起規劃大事。` })));
+      : h('p', { class: 'gold', text: `${word}沒有人犯太歲或流年沖剋：家運平穩，適合一起規劃大事。` }));
+  folded.push(watchCard(year, '今年', overview.watch));
+  if (next) folded.push(watchCard(next.year, next.word, nextWatch));
 
   if (overview.rooms.length) {
     const g = overview.groups;
-    cards.push(h('section', { class: 'card' }, cardHead(h, 'compass', '房間怎麼分（八宅）', `東四命 ${g.東四命} 人・西四命 ${g.西四命} 人`),
+    folded.push(h('section', { class: 'card' }, cardHead(h, 'compass', '房間怎麼分（八宅）', `東四命 ${g.東四命} 人・西四命 ${g.西四命} 人`),
       h('ul', { class: 'reasons' }, overview.rooms.map((r) => h('li', { class: 'tone-info' }, h('b', { text: `${r.name}（${r.kua}・${r.group}）：` }), h('span', { text: r.text })))),
       h('p', { class: 'hint', text: g.東四命 && g.西四命 ? '家裡東四命、西四命都有：大門、客廳以主要負擔家計的人為準，其他人用自己的臥室位置和床頭方向調整。' : '全家同一組（都是東四命或都是西四命），房子的方位很好安排。' }),
       overview.rooms.length < members.length ? h('p', { class: 'muted small', text: '沒有填性別的家人算不出命卦，到「我的」補上就會出現。' }) : null));
   }
-  cards.push(h('section', { class: 'card' }, actions(p, 'family', '家人關係', others.map((o) => `${o.call}：${o.pair.label}`).join('；'))));
-  return cards;
+  return [...cards, ...folded.map(asProcess)];
 }

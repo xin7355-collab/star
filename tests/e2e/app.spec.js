@@ -1193,7 +1193,7 @@ test('八字補強：調候（《窮通寶鑑》）和扶抑法的喜用並列�
   await expect(dv.getByText(/調候法（看出生季節的寒暖，《窮通寶鑑》）先用戊土，和這裡的喜用一致。/)).toBeVisible();
 });
 
-test('家人關係：關係圖、誰幫誰、從你的命盤看家人、其他家人之間、今年要注意、房間方位', async ({ page }) => {
+test('家人關係：老師先講誰最幫得上你、跟誰要磨合，點開看每位家人；關係圖、其他家人之間、今年和明年要注意、房間方位收在摺疊裡', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-24T10:00:00+08:00'));
   const raw = (y, m, d, time) => ({ calendar: 'solar', era: 'ad', year: y, month: m, day: d, leap: false, knowTime: !!time, time: time || '', placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null });
   const at = '2026-11-24T00:00:00.000Z';
@@ -1208,6 +1208,11 @@ test('家人關係：關係圖、誰幫誰、從你的命盤看家人、其他�
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('family');
+  // 以前打開先是一張關係圖和「每個人天生的五行：…」，誰要多留意排在第四張
+  const master = page.locator('#family-master');
+  await expect(master.locator('.master-verdict')).toHaveText('一家人只有一對會卡住；那一對鬆開，大家都輕鬆。');
+  await expect(master.locator('.sum-claim')).toHaveText(['最幫得上你的是老婆', '和媽媽最要磨合', '明年要多留意老婆（36 歲）、爸爸（67 歲）']);
+  await expect(dv.locator('#fold-family')).not.toHaveAttribute('open', '');
   await expect(dv.locator('svg.fam-map .fam-edge')).toHaveCount(4);
   await expect(dv.locator('svg.fam-map')).toHaveAttribute('aria-label', /爸爸：爸爸是你的助力/);
   const pairs = dv.locator('section.card', { hasText: '你和每位家人' }).locator('details.fam-pair');
@@ -1215,9 +1220,13 @@ test('家人關係：關係圖、誰幫誰、從你的命盤看家人、其他�
   await pairs.filter({ hasText: '老婆（配偶、伴侶）' }).locator('summary').click();
   await expect(pairs.filter({ hasText: '老婆' })).toContainText('從你的命盤看另一半');
   await expect(pairs.filter({ hasText: '老婆' })).toContainText('流年午沖到日支（夫妻宮）');
+  await openFold(page, 'family');
+  await expect(dv.locator('svg.fam-map')).toBeVisible();
   await expect(dv.getByRole('heading', { name: '其他家人之間' })).toBeVisible();
   await expect(dv.getByText(/^爸爸 ↔ 媽媽$/)).toBeVisible();
+  // 十一月底離立春不到三個月：老師講明年誰要多留意，推算過程兩年都列
   await expect(dv.getByRole('heading', { name: '2026 年家裡要注意' })).toBeVisible();
+  await expect(dv.getByRole('heading', { name: '2027 年家裡要注意' })).toBeVisible();
   await expect(dv.getByRole('heading', { name: '房間怎麼分（八宅）' })).toBeVisible();
   // 「我的」編輯家人時看得到「和我的關係」
   await tab(page, 'me');
@@ -1944,7 +1953,8 @@ test('看孩子第七輪（12/17）：家人關係裡大人和孩子之間講大
   // 兩個孩子之間照兄弟姊妹的講法（誰比較強勢、有意見早點說）
   const kids = dv.locator('details.fam-pair').filter({ has: page.locator('.fam-who', { hasText: /^小寶 ↔ 小豆$/ }) });
   await expect(kids.locator('ul.reasons li').first()).toHaveText('小寶的土剋小豆的水：小寶比較強勢、主導，小豆容易覺得被管。');
-  // 今年家裡要注意：孩子寫家人多陪伴，不寫伴侶、重大決定；大人照原本的說法
+  // 今年家裡要注意（收在摺疊裡）：孩子寫家人多陪伴，不寫伴侶、重大決定；大人照原本的說法
+  await openFold(page, 'family');
   const watch = dv.locator('section.card').filter({ has: page.getByRole('heading', { name: '2026 年家裡要注意' }) });
   const watchOf = (name) => watch.locator('ul.reasons > li').filter({ has: page.locator('b', { hasText: new RegExp(`^${name}（`) }) });
   await expect(watchOf('你')).toContainText('重大決定緩一緩，家人多互相照應');
@@ -6575,7 +6585,7 @@ test('配對不把家人當情侶（12/15）：精準配對第二格先放配偶
   await note.getByRole('button', { name: '看家人關係' }).click();
   const dv = page.locator('#view-destiny');
   await expect(dv.getByRole('combobox', { name: '選擇命理工具' })).toHaveValue('family');
-  await expect(dv.locator('svg.fam-map')).toBeVisible();
+  await expect(page.locator('#family-master .master-verdict')).toBeVisible();
   // 換回老婆：情侶的老師解盤回來
   await oracle(page, '配對');
   await mv.getByRole('combobox', { name: '第 2 位' }).selectOption(WIFE.id);
