@@ -348,6 +348,8 @@ export function careerTimeline(lifeYears = [], future = null, { old = false } = 
       // 不是衝的正官年不算：官星來了但干支是忌神或壓力疊在一起，傳統說「官來壓身」，升了也辛苦
       promo: go && !isOld ? PROMO_OF[shishen] || null : null,
       ...(isOld ? oldWords(shishen) : { focus: sc ? sc.focus : '', do: sc ? sc.do : '', watch: sc ? sc.watch : '' }),
+      // 衝、穩、守看的是八字和占星加總的等級：兩家說法不同時畫面兩邊都列（sides.js，和人生時間軸同一句）
+      sides: y.sides || [],
       detail: detail.get(y.year) || null,
     };
   });

@@ -11,6 +11,7 @@ import { load, save } from '../ui/storage.js';
 import { loadProfile } from './profile.js';
 import { illustration } from '../ui/illustration.js';
 import { yearAge } from '../core/age.js';
+import { sidesText } from '../core/sides.js';
 import { basisText } from '../core/sources.js';
 import { topicBasis } from '../core/master-basis.js';
 
@@ -65,7 +66,9 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
     h('ul', { class: 'reasons' }, yp.all.map((y) => {
       const lv = y.score >= yp.goodAt ? ['旺', 'tone-good', 'good'] : y.score <= yp.careAt ? ['要守', 'tone-bad', 'care'] : ['平', 'tone-info', ''];
       const x = topic === 'love' && love && lv[2] ? shareX(y.year, lv[2]) : null;
-      return h('li', { class: lv[1] }, h('b', { text: `${ya(y.year)}　${lv[0]}` }), h('span', { class: 'note', text: y.why.length ? `：${y.why.join('、')}` : '：流年平穩' }),
+      // 八字和紫微方向相反：等級是兩家加總，後面把兩家各怎麼看寫出來（V2 X4）
+      const two = sidesText(y.sides);
+      return h('li', { class: lv[1] }, h('b', { text: `${ya(y.year)}　${lv[0]}` }), two ? h('span', { class: 'two-sides', text: `（${two}）` }) : null, h('span', { class: 'note', text: y.why.length ? `：${y.why.join('、')}` : '：流年平穩' }),
         x !== null ? h('span', { class: 'muted small', text: x >= 0.995 ? '（每個時辰都是）' : `（${BV.shareWord(x)}的出生時間也是）` }) : null);
     })),
     h('p', { class: 'muted small', text: '依據：八字流年的十神、喜忌、沖合，紫微流年的命宮與四化。命理講趨勢，事情還是看人怎麼做。' }));

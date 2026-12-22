@@ -21,6 +21,7 @@ import { MONEY_TYPE, CHANNELS, KEEP_TIPS, ELEMENT_CARE, TOPIC_LIST, HELPER_LIFE,
 import { yearWarnings, toneSumOf } from './warnings.js';
 import { warningsFor } from './warning-focus.js';
 import { yearAge, ADULT, lifeAt, lateInYear } from './age.js';
+import { sidesFrom, sidesText, scoreTone } from './sides.js';
 import { natalSpan, yearSpan, withSpan, YEAR_RULE } from './span.js';
 
 const GAN = '甲乙丙丁戊己庚辛壬癸';
@@ -229,8 +230,8 @@ const end = (t) => (/[。！？]$/.test(t) ? t : `${t}。`);
 // 和人生時間軸、工作時間軸的「N 歲」同一個算法；不用 pillarYear（1 月出生的人是前一年，會多一歲）
 const birthYearOf = (C) => (C.bazi ? C.bazi.birthYear : null);
 const ya = (C, year) => yearAge(year, birthYearOf(C));
-/** 年份的依據（給「為什麼」用）：2026（36 歲）丙午年：正財年、流年化祿進財帛宮 */
-const yearsWhy = (C, list) => list.map((y) => `${ya(C, y.year)}${y.gz ? `${y.gz}年` : ''}：${y.why.join('、')}`).join('；');
+/** 年份的依據（給「為什麼」用）：2026（36 歲）丙午年：正財年、流年化祿進財帛宮。八字和紫微方向相反的年份把兩家都寫出來（V2 X4） */
+const yearsWhy = (C, list) => list.map((y) => `${ya(C, y.year)}${y.gz ? `${y.gz}年` : ''}：${[y.why.join('、'), sidesText(y.sides)].filter(Boolean).join('，')}`).join('；');
 /**
  * 結論放得下（40 字內）就列全部年份，放不下就少列幾年：完整的年份和原因都在「為什麼」。
  * best：最旺的那一年。以前寫在斷語（「2026（36 歲）財運最旺」），和這一行的年份連看兩遍（2026-12-15）；
@@ -382,6 +383,7 @@ function moneyTopic(C) {
       s += gz.v;
       if (gz.why) w.push(gz.why);
     }
+    const own = s; // 到這裡都是八字，下面是紫微
     const z = C.zyear(y);
     if (z) {
       if (z.lu === '財帛' || z.lu === '田宅') { s += 1; w.push(`流年化祿進${pal(z.lu)}`); }
@@ -389,7 +391,7 @@ function moneyTopic(C) {
       if (z.palace === '財帛') { s += 0.5; w.push('流年命宮走到財帛宮'); }
     }
     if (bws.openYears.includes(y)) w.push('財庫被沖動（進出變大）');
-    return { year: y, gz: ln ? ln.ganzhi : null, score: round(s), why: w };
+    return { year: y, gz: ln ? ln.ganzhi : null, score: round(s), sides: sidesFrom({ 八字: scoreTone(own), 紫微: scoreTone(s - own) }), why: w };
   });
   const yp = pickYears(yrs);
 
@@ -543,6 +545,7 @@ export function loveYears(C) {
         else if (ln.ganzhi[1] === hx.天喜) { s += 0.5; w.push('天喜星動（主喜事）'); }
       }
     }
+    const own = s; // 到這裡都是八字，下面是紫微
     const z = C.zyear(y);
     if (z) {
       const good = [['化祿', z.lu], ['化權', z.quan], ['化科', z.ke]].filter(([, p]) => p === '夫妻');
@@ -550,7 +553,7 @@ export function loveYears(C) {
       if (z.ji === '夫妻') { s -= 1; w.push('流年化忌進夫妻宮'); }
       if (z.palace === '夫妻') { s += 0.5; w.push('流年命宮走到夫妻宮'); }
     }
-    return { year: y, gz: ln ? ln.ganzhi : null, score: round(s), why: w };
+    return { year: y, gz: ln ? ln.ganzhi : null, score: round(s), sides: sidesFrom({ 八字: scoreTone(own), 紫微: scoreTone(s - own) }), why: w };
   });
   return pickYears(yrs, { goodAt: 1, careAt: -1 });
 }
@@ -789,12 +792,13 @@ function helpersTopic(C) {
       if (groupOf(ln.shishen) === need) { s += 1; if (!jie) w.push(`${ln.shishen}年（${P.year[L]}）`); }
       if (jie) { s -= 1; w.push(`劫財年（${need === '比劫' ? H.jieBoth[L] : H.jie[L]}）`); }
     }
+    const own = s; // 到這裡都是八字，下面是紫微
     const z = C.zyear(y);
     if (z) {
       if ([z.lu, z.quan, z.ke].some((p) => p === '僕役' || p === '父母')) { s += 0.5; w.push('流年祿權科進僕役或父母宮'); }
       if (z.ji === '僕役') { s -= 1; w.push('流年化忌進僕役宮'); }
     }
-    return { year: y, gz: ln ? ln.ganzhi : null, score: round(s), why: w };
+    return { year: y, gz: ln ? ln.ganzhi : null, score: round(s), sides: sidesFrom({ 八字: scoreTone(own), 紫微: scoreTone(s - own) }), why: w };
   });
   const yp = pickYears(yrs, { goodAt: 1, careAt: -1 });
   // 十年一定有兩年天干屬喜用：沒有貴人年，是那幾年都碰上要防的記號、好壞抵消，照實講
@@ -882,6 +886,7 @@ function homeTopic(C) {
       if (ln.shishen === '正印') { s += 0.5; w.push('正印年（文書、房產）'); }
       if (ln.taisui.includes('沖太歲')) w.push('沖太歲（容易搬家、變動）');
     }
+    const own = s; // 到這裡都是八字，下面是紫微
     const z = C.zyear(y);
     if (z) {
       const good = [['化祿', z.lu], ['化權', z.quan], ['化科', z.ke]].filter(([, p]) => p === '田宅');
@@ -889,7 +894,7 @@ function homeTopic(C) {
       if (z.palace === '田宅') { s += 0.5; w.push('流年命宮走到田宅宮'); }
       if (z.ji === '田宅') { s -= 1.5; w.push('流年化忌進田宅宮'); }
     }
-    return { year: y, gz: ln ? ln.ganzhi : null, score: round(s), why: w };
+    return { year: y, gz: ln ? ln.ganzhi : null, score: round(s), sides: sidesFrom({ 八字: scoreTone(own), 紫微: scoreTone(s - own) }), why: w };
   });
   const yp = pickYears(yrs, { goodAt: 1, careAt: -1 });
   // 照那幾年的年紀講（第三十八輪）：宜置產的年份全在 60 歲以後，標題、怎麼做、叮嚀照長輩講（宜整修、搬家）；
@@ -1008,12 +1013,13 @@ function studyTopic(C) {
       const wy = wcl.find((x) => x.zhi === ln.ganzhi[1]);
       if (wy) { s += 1; w.push(`文昌年（以${wy.by.join('、')}查）`); }
     }
+    const own = s; // 到這裡都是八字，下面是紫微
     const z = C.zyear(y);
     if (z) {
       if (['命宮', '官祿', '父母'].includes(z.ke)) { s += 1; w.push(`流年化科進${pal(z.ke)}`); }
       if (z.ji === '父母') { s -= 0.5; w.push('流年化忌進父母宮（文書多檢查）'); }
     }
-    return { year: y, gz: ln ? ln.ganzhi : null, score: round(s), why: w };
+    return { year: y, gz: ln ? ln.ganzhi : null, score: round(s), sides: sidesFrom({ 八字: scoreTone(own), 紫微: scoreTone(s - own) }), why: w };
   });
   // 要守的門檻 −0.5：考試唯一扣分的記號是流年化忌進父母宮（−0.5），以前門檻 −1 永遠到不了，「文書要多檢查」那一點寫了卻從來不出現
   // （第四十輪：190 位虛構的人有 41 位碰到那種年份，逐年看標「平」）。那一年只有這個記號、沒有任何加分才算；有加分的照舊抵掉
@@ -1101,9 +1107,10 @@ function healthTopic(C) {
         if (!w.includes(x.title)) w.push(x.title);
       }
     }
+    const own = s; // 到這裡都是八字，下面是紫微
     const z = C.zyear(y);
     if (z && z.ji === '疾厄') { s -= 1.5; w.push('流年化忌進疾厄宮'); }
-    return { year: y, gz: ln ? ln.ganzhi : null, score: round(s), why: w };
+    return { year: y, gz: ln ? ln.ganzhi : null, score: round(s), sides: sidesFrom({ 八字: scoreTone(own), 紫微: scoreTone(s - own) }), why: w };
   });
   // 最要照顧的兩年列進結論；其他有提醒的年份另列一點（年份照列，讓兩邊對得起來）
   const yp = pickYears(yrs, { goodAt: 99, careAt: -0.5 });

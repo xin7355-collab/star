@@ -589,9 +589,10 @@ const YEAR_DO = {
  * @param {{name?:string, year:number, animal:string, zodiacZhi:string, taisui:string[], level:string, watchYears?:number[], goodYears?:number[],
  *   hardMonths?:string[], birthYear?:number|null, life?:string, ahead?:boolean}} o year：月曆上的今年（人生時間軸的老師卡）；hardMonths：接下來 12 個流月裡「小心」的那幾段；
  *   birthYear：國曆出生年（bazi.birthYear），有給才在年份後面括號實歲；life：今年的年紀（age.js 的 lifeAt），做法照年紀講；
- *   ahead：1 月到立春前（這一年的流年還沒開始），斷語在年份後面加「（2 月初立春起）」，和綜合解讀的「N 年重點」同一個寫法
+ *   ahead：1 月到立春前（這一年的流年還沒開始），斷語在年份後面加「（2 月初立春起）」，和綜合解讀的「N 年重點」同一個寫法；
+ *   opposite、sides：這一年八字和占星方向相反時，斷語後面、「為什麼」裡各補一句（lifeline-texts.js 的 oppositeText、sides.js 的 sidesText），一致就是空字串
  */
-export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [], level, watchYears = [], goodYears = [], hardMonths = [], goodMonths = [], birthYear = null, life = 'work', ahead = false }) {
+export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [], level, watchYears = [], goodYears = [], hardMonths = [], goodMonths = [], birthYear = null, life = 'work', ahead = false, opposite = '', sides = '' }) {
   const W = who(name);
   const ya = animalOfYear(year);
   const gz = yearGz(year);
@@ -602,7 +603,7 @@ export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [],
   // 今年整體的好壞就是斷語（順風年、平穩年、要用心的一年），三行結論不再列一次（inVerdict）；完整解讀照樣列
   const points = [{
     tone: L.tone, claim: L.claim, inVerdict: true,
-    because: `${yg}的干支對照${W}的八字，論喜忌、沖合、太歲，再加土星、木星回歸：${L.why}。`,
+    because: `${yg}的干支對照${W}的八字，論喜忌、沖合、太歲，再加土星、木星回歸：${L.why}${sides ? `（${sides}）` : ''}。`,
     so: L.so,
   }];
   const remedies = [];
@@ -681,7 +682,7 @@ export function yearMaster({ name = '你', year, animal, zodiacZhi, taisui = [],
       : `${yv}${kinds.length ? `${kinds.join('、')}，` : ''}是${W}要用心的一年：提早準備、穩住不冒進，就能平安過。`;
   return {
     badge: level,
-    verdict,
+    verdict: verdict + opposite,
     closing,
     points: withSpan(points.slice(0, 7), yearSpan([year], { birthYear, rule: YEAR_RULE.bazi })),
     why: [],

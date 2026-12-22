@@ -169,7 +169,7 @@ export function windfallDay(date, { bazi = null, ziwei = null, signIndex = null,
     const s = dayScores(signIndex, date, tz).scores.money;
     const d = Math.round((s - 50) * 0.3);
     score += d;
-    parts.push({ system: '星座', delta: d, text: `今天的星座財運 ${s} 分（看金星、木星等行星和你太陽星座的角度）。` });
+    parts.push({ system: '星座', delta: d, score: s, text: `今天的星座財運 ${s} 分（看金星、木星等行星和你太陽星座的角度）。` });
   }
   if (birth) {
     const n = personalDayNumber(birth, date);

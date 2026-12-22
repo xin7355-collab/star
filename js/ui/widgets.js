@@ -55,6 +55,9 @@ export function ballsRow(r, { still = false } = {}) {
   return h('div', { class: still ? 'balls still' : 'balls', role: 'img', 'aria-label': `${r.game.name}：${r.main.join('、')}${r.second ? `，第二區 ${r.second}` : ''}` }, balls);
 }
 
+/** 分數底下各系統自己的方向（daily.sidesOf 的結果）：一塊一塊排，換行只斷在兩個系統中間（css .sides） */
+export const sidesRow = (sides) => h('span', { class: 'muted fine sides' }, sides.map((t, i) => h('span', { text: `${t}${i < sides.length - 1 ? '・' : ''}` })));
+
 /** 近期提醒時間軸（timing.upcoming() 的結果） */
 export function timelineList(items, { withBasis = false } = {}) {
   return h('ol', { class: 'timeline' }, items.map((x) => h(

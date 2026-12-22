@@ -9,11 +9,12 @@ import { focusAreas, taisuiOf } from './warning-focus.js';
 import { bodyLongitude } from './astro.js';
 import { monthChangesBetween, retrogradePeriods, eclipsesBetween } from './timing.js';
 import { addDays, isoDate } from './date.js';
-import { personalYearNumber, personalYearText } from './reading.js';
+import { personalYearNumber, personalYearText, gzTone, baziYearTone } from './reading.js';
 import { yearKin } from './maya-kin.js';
 import { SEAL_TEXT } from './maya-texts.js';
 import { yearOf, ASPECTS, spouseNoteOf, taisuiText, toneText, returnText, MONTH_NOTE } from './lifeline-texts.js';
 import { lifeAt, liunianWords } from './age.js';
+import { sidesFrom, scoreTone } from './sides.js';
 
 // 太歲、伏吟、天剋地沖、沖柱、合日支的分數與去重在 warnings.js（同一個沖只扣一次）
 const DAY_MS = 86400000;
@@ -79,7 +80,8 @@ export function returnsIn(year, natalPos) {
  * 未來幾年的時間軸。
  * @param {{bazi?:object, natal?:object, birth:{y,m,d}, today:{y,m,d}, gender?:string, years?:number, from?:number|null}} input
  *   from：從哪一年排起（不給就是今年）。看未滿 18 歲的孩子，工作運從 18 歲那年排起（tool-career.js）
- * @returns {{years:Array<{year,age,ganzhi,shishen,score,level,tags:string[],events:Array<{system,tone,text}>}>, watch:Array, good:Array}}
+ * @returns {{years:Array<{year,age,ganzhi,shishen,score,level,sides:Array<{system,side}>,tags:string[],events:Array<{system,tone,text}>}>, watch:Array, good:Array}}
+ *   sides：八字、占星各自怎麼看（分數是兩家加總，方向相反會抵消，畫面兩邊都要列；sides.js）
  */
 export function buildLifeline({ bazi = null, natal = null, birth, today, gender = '', years = 10, mayaCount = 'dreamspell', from = null }) {
   // 八字的一年從立春算：1 月到立春前，第一列是上一個立春年（以前用國曆年，這五週「今年」會是下一年的干支）
@@ -145,6 +147,7 @@ export function buildLifeline({ bazi = null, natal = null, birth, today, gender 
       }
       add('八字', 'bad', `要注意：${sy.watch}`);
     }
+    const own = score; // 到這裡都是八字；下面的行星回歸是占星
     if (slow) {
       const r = returnsCached(natal, slow, year);
       if (r.saturn) {
@@ -163,6 +166,7 @@ export function buildLifeline({ bazi = null, natal = null, birth, today, gender 
         add('占星', 'bad', returnText('uranus', life));
       }
     }
+    const sides = sidesFrom({ 八字: ln ? baziYearTone(ln) : 'neutral', 占星: scoreTone(score - own) });
     const py = personalYearNumber(birth, year);
     if (py === 1) tags.push('新循環');
     add('生命靈數', 'info', `流年數 ${py}：${personalYearText(py, birth.y, year)}`);
@@ -174,7 +178,7 @@ export function buildLifeline({ bazi = null, natal = null, birth, today, gender 
     // focus：這一年的預警歸納成「要注意哪方面、怎麼做」（使用者要的明確說法），分數和等級不受影響；
     // taisui：碰到的太歲另外列，畫面上先講太歲再講領域（傳統上太歲是那一年的第一句話）
     // life：這一年用哪個年紀的講法，畫面上的等級說明、「其他傳統說法」跟著用
-    return { year, age: year - birth.y, life, ganzhi: ln ? ln.ganzhi : null, shishen: ln ? ln.shishen : null, score, level, tags, events, focus: focusAreas(warnings, 'year', life), taisui: taisuiOf(warnings), warnings: markCaution(warnings, level === '小心') };
+    return { year, age: year - birth.y, life, ganzhi: ln ? ln.ganzhi : null, shishen: ln ? ln.shishen : null, score, level, sides, tags, events, focus: focusAreas(warnings, 'year', life), taisui: taisuiOf(warnings), warnings: markCaution(warnings, level === '小心') };
   });
   const watch = out.filter((y) => y.level === '注意' || y.level === '小心').sort((a, b) => a.score - b.score || a.year - b.year).slice(0, 3);
   const good = out.filter((y) => y.level === '順' || y.level === '小順').sort((a, b) => b.score - a.score || a.year - b.year).slice(0, 3);
@@ -185,7 +189,7 @@ const md = (d) => `${d.m}/${d.d}`;
 
 /**
  * 接下來幾個月（以節氣換月）：流月十神、干支喜忌、沖合日支與生肖、水星逆行、日月食。
- * @returns {Array<{start,end,ganzhi,shishen,score,level,notes:Array<{tone,text}>}>}
+ * @returns {Array<{start,end,ganzhi,shishen,score,level,sides:Array<{system,side}>,notes:Array<{tone,text}>}>}
  */
 export function monthsAhead({ bazi = null, today, months = 12 }) {
   const birthYear = bazi ? bazi.birthYear : null;
@@ -203,6 +207,7 @@ export function monthsAhead({ bazi = null, today, months = 12 }) {
     const notes = [];
     let score = 0;
     let shishen = null;
+    let baziTone = 'neutral';
     let warnings = [];
     // 這個月所在的流年（以立春換年；寅月從立春那天開始），年紀照那一年算（和人生時間軸同一套）
     const y = liChunYear(addDays(start, 1));
@@ -221,11 +226,16 @@ export function monthsAhead({ bazi = null, today, months = 12 }) {
       warnings = monthWarnings(bazi, { ganzhi: gz, start }, { yearGz: yearGanZhi(y), dayun });
       for (const w of warnings) score += w.score;
       const has = (pillar, type) => warnings.some((w) => w.pillar === pillar && w.trigger.type === type);
+      // 和一年的好壞同一個道理（baziYearTone）：干支喜忌，碰到沖就打折
+      const moved = has('日柱', '六沖') || has('生肖', '六沖');
+      const gzt = gzTone(tone);
+      baziTone = !moved ? gzt : gzt === 'good' ? 'mixed' : gzt === 'neutral' ? 'bad' : gzt;
       // 會影響等級的原因照舊寫進說明（文字不變，行事曆提醒也用這幾句）
       if (has('日柱', '六沖')) notes.push({ tone: 'bad', text: MONTH_NOTE[life].沖日支 });
       else if (has('日柱', '六合')) notes.push({ tone: 'good', text: MONTH_NOTE[life].合日支 });
       if (has('生肖', '六沖')) notes.push({ tone: 'bad', text: '沖生肖：家庭、長輩、居住方面容易有變化。' });
     }
+    const own = score; // 到這裡都是八字；水星逆行是占星
     const sIso = isoDate(start);
     const eIso = isoDate(end);
     for (const p of mercury) {
@@ -238,9 +248,10 @@ export function monthsAhead({ bazi = null, today, months = 12 }) {
       const iso = isoDate(e.date);
       if (iso >= sIso && iso <= eIso) notes.push({ tone: 'info', text: `${e.type}${e.kind === 'lunar' ? '月食' : '日食'}（${md(e.date)}）：傳統上的轉折點，重大決定避開前後幾天。` });
     }
+    const sides = sidesFrom({ 八字: baziTone, 占星: scoreTone(score - own) });
     score = Math.round(score * 10) / 10;
     const level = levelOf(score);
-    out.push({ start, end, ganzhi: gz, shishen, score, level, life, notes, warnings: markCaution(warnings, level === '小心') });
+    out.push({ start, end, ganzhi: gz, shishen, score, level, sides, life, notes, warnings: markCaution(warnings, level === '小心') });
   }
   return out;
 }

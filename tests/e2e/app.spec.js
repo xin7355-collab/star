@@ -10929,6 +10929,61 @@ test('第二層的說明（V2 第 5 輪）：紫微宮位標出現在的大限�
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
+test('加總的分數旁邊列各系統自己的方向（V2 第 6 輪 X4）：人生時間軸、接下來 12 個月、工作時間軸、人生專題、七天偏財、今日偏財卡；流年老師卡補另一邊；320 寬不超出', async ({ page }) => {
+  // 以前只看得到加總後的等級：王小明 2026 八字好壞參半、占星順，時間軸只寫「平」；財運 2032 八字要守、紫微順，只寫「要守」；
+  // 七天偏財只有一個數字（288 位虛構的人，53% 的日子有一家看順、另一家看要守）
+  await seed(page, [ME, MOM]);
+  await page.goto('/');
+  await openFold(page, 'today');
+  const luck = page.locator('#today-luck .sides span');
+  await expect(luck).toHaveText([/^八字 (順|普通|要守)・$/, /^獅子座 (順|普通|要守)・$/, /^生命靈數 (順|普通|要守)$/]);
+  await tab(page, 'destiny');
+  await settled(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  await tool.selectOption('liunian');
+  // 老師卡：斷語講完平穩年，補一句另一邊（不寫「占星看順」：老師解盤的占星看的是別的事）
+  await expect(dv.locator('.master-verdict')).toContainText('平穩年');
+  await expect(dv.locator('.master-verdict')).toContainText('八字看好壞參半、12 年一次的機會年看順：機會接，步子放小。');
+  await openFold(page, 'liunian');
+  const year = (y) => dv.locator('.ly', { has: page.locator('.ly-year b', { hasText: String(y) }) });
+  await expect(year(2026).locator('.two-sides')).toHaveText('八字看好壞參半、占星看順');
+  await expect(year(2026).locator('.ly-level')).toHaveText('平');
+  await expect(year(2027).locator('.two-sides')).toHaveCount(0); // 只有八字看得出方向：不多一行
+  await expect(dv.getByText('最需要注意：').locator('..')).not.toContainText('undefined');
+  const mo = dv.locator('#life-months .mo', { has: page.locator('.two-sides') });
+  await expect(mo.first().locator('.two-sides')).toHaveText(/^八字看(順|好壞參半)、占星看要守$/);
+  // 右邊的＋和等級同一行：多出來的這一句排在最後，不把＋擠到下一行
+  const rows = await mo.locator('summary').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+  for (const hh of rows) expect(hh).toBeLessThan(64);
+  // 工作頁的衝、穩、守用的是同一個等級：2034 標「衝」，占星看要守也要講
+  await tool.selectOption('career');
+  await openFold(page, 'career');
+  const work = (y) => dv.locator('#job-timeline li.cy').filter({ has: page.locator('.cy-head > b', { hasText: new RegExp(`^${y}$`) }) });
+  await expect(work(2034).locator('.cy-head .badge').first()).toHaveText('衝');
+  await expect(work(2034).locator('.two-sides')).toHaveText('八字看順、占星看要守');
+  await expect(work(2027).locator('.two-sides')).toHaveCount(0);
+  await tool.selectOption('topics');
+  const m = dv.locator('#topic-master');
+  await m.locator('details.master-full > summary').first().click();
+  await m.locator('#topic-years-money > summary').click();
+  const y32 = m.locator('#topic-years-money li', { hasText: '2032（42 歲）' });
+  await expect(y32).toContainText('要守（八字看要守、紫微看順）：');
+  // 加起來是「平」的年份更看不出來：2035 八字順、紫微要守
+  await expect(m.locator('#topic-years-money li', { hasText: '2035（45 歲）' })).toContainText('平（八字看順、紫微看要守）：');
+  await tab(page, 'oracle');
+  await oracle(page, '樂透');
+  await openFold(page, 'lotto');
+  const days = page.locator('#lotto-days ol.days > li');
+  await expect(days).toHaveCount(7);
+  for (const li of await days.all()) await expect(li.locator('.sides span')).toHaveText([/^八字 (順|普通|要守)・$/, /^獅子座 (順|普通|要守)・$/, /^生命靈數 (順|普通|要守)$/]);
+  await resizeTo(page, 320);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  // 一天一行排得下：方向那一行不折成兩行
+  const lines = await days.locator('.sides').evaluateAll((els) => els.map((e) => new Set([...e.children].map((x) => Math.round(x.getBoundingClientRect().top))).size));
+  expect(lines).toEqual([1, 1, 1, 1, 1, 1, 1]);
+});
+
 test('每個工具的第二層都看得到流派、出處、限制（V2 第 5 輪 5E）：今日、時運、命盤 18 個工具、占卜四種，每張老師卡最後都有「依據與限制」；開運佈置、解惑沒有老師卡，接在第一張卡最後；預設收著，打開看得到', async ({ page }) => {
   test.setTimeout(240_000);
   await seed(page, [{ ...ME, bloodType: 'O' }, WIFE, MOM]);

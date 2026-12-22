@@ -9,13 +9,14 @@ import { order, reveal, motionPolicy } from '../ui/motion.js';
 import { askMotion } from '../ui/orientation.js';
 import { failureText } from '../ui/stale-module.js';
 import { revealResult } from '../ui/reveal.js';
-import { ballsRow } from '../ui/widgets.js';
+import { ballsRow, sidesRow } from '../ui/widgets.js';
 import { partsList } from '../ui/parts.js';
 import { masterCard } from '../ui/master.js';
 import { processFold } from '../ui/fold.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
-import { mainSunSign } from '../core/zodiac.js';
+import { mainSunSign, SIGNS } from '../core/zodiac.js';
 import { lifeAt } from '../core/age.js';
+import { sidesOf } from '../core/daily.js';
 import { basisText } from '../core/sources.js';
 
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
@@ -68,7 +69,7 @@ export function mountLotto(root, ctx) {
     const teacher = masterCard({ id: 'lotto-master', sub: '這七天的偏財', verdict: m.verdict, points: m.points, closing: m.closing, basis: basisText(m.basis) });
     // 長輩的建議不講「副業、投資機會」「本業與正財」（和今日頁同一份 WINDFALL_OLD）；等級、分數不變
     const best = TL.windfallFor(outlook.best, life);
-    fill(root, ...reveal([pick.card, teacher, folded([pick.how, outlookCard({ list: outlook.list, best }), oddsCard(W)])]));
+    fill(root, ...reveal([pick.card, teacher, folded([pick.how, outlookCard({ list: outlook.list, best }, signIndex !== null ? SIGNS[signIndex].name : null), oddsCard(W)])]));
   }
 
   const folded = (cards) => processFold(cards, { key: 'lotto' });
@@ -96,7 +97,8 @@ export function mountLotto(root, ctx) {
     );
   }
 
-  function outlookCard({ list, best }) {
+  /** sign：太陽星座名。每一天底下列各系統自己的方向：指數是加總，八字看順、星座看要守會抵成「平穩」（V2 X4） */
+  function outlookCard({ list, best }, sign) {
     const rows = list.map((d) => {
       const wd = WEEKDAYS[new Date(Date.UTC(d.date.y, d.date.m - 1, d.date.d)).getUTCDay()];
       return h(
@@ -105,6 +107,7 @@ export function mountLotto(root, ctx) {
         h('span', { class: 'day-label', text: `${d.date.m}/${d.date.d}（${wd}）` }),
         h('span', { class: 'day-track' }, h('span', { class: 'day-fill', style: { width: `${d.score}%` } })),
         h('b', { text: String(d.score) }),
+        sidesRow(sidesOf(d, sign)),
       );
     });
     order(rows);

@@ -736,8 +736,8 @@ export function mountDestiny(root, ctx) {
 
   // ── 流年・大運・太歲
   async function drawLiunian(p, input, opts) {
-    const [{ buildBazi, liunian, taiSuiList, ZHI, liChunYear, yearGanZhi }, { buildLifeline, monthsAhead, WARN_TAGS, GOOD_TAGS }, { levelText, shishenTextOf, warnTextOf, toneText, ASPECTS, LIFELINE_NOTE }, { baiHu }, { SHENGXIAO }, { SCHOOLS, citeText }, { warnRule }] = await Promise.all([
-      import('../core/bazi.js'), import('../core/lifeline.js'), import('../core/lifeline-texts.js'), import('../core/shensha-rules.js'), import('../core/calendar.js'), import('../core/sources.js'), import('../core/warnings.js')]);
+    const [{ buildBazi, liunian, taiSuiList, ZHI, liChunYear, yearGanZhi }, { buildLifeline, monthsAhead, WARN_TAGS, GOOD_TAGS }, { levelText, shishenTextOf, warnTextOf, toneText, oppositeText, ASPECTS, LIFELINE_NOTE }, { baiHu }, { SHENGXIAO }, { SCHOOLS, citeText }, { warnRule }, { sidesText }] = await Promise.all([
+      import('../core/bazi.js'), import('../core/lifeline.js'), import('../core/lifeline-texts.js'), import('../core/shensha-rules.js'), import('../core/calendar.js'), import('../core/sources.js'), import('../core/warnings.js'), import('../core/sides.js')]);
     const src = { SCHOOLS, citeText, warnRule };
     const b = buildBazi(input, opts);
     if (!b.ok) return warnCard(b.error, true);
@@ -747,7 +747,9 @@ export function mountDestiny(root, ctx) {
     const LV = { 順: 'lv-high', 小順: 'lv-mid', 平: 'lv-flat', 注意: 'lv-low', 小心: 'lv-poor' };
     const barPct = (score) => Math.round(Math.max(6, Math.min(100, ((score + 4) / 7) * 100))); // -4～+3 對到長條長度
     // 注意的年份只講壓力的原因、順的年份只講助力的原因（依重要程度排）；都沒有就講那一年的十神
-    const why = (y, keys) => keys.filter((t) => y.tags.includes(t)).slice(0, 2).join('、') || y.tags[0] || y.level;
+    // 八字和占星方向相反的年份、月份：等級是兩家加總，另一邊也要列（V2 X4）
+    const two = (y) => { const t = sidesText(y.sides); return t ? `（${t}）` : ''; };
+    const why = (y, keys) => (keys.filter((t) => y.tags.includes(t)).slice(0, 2).join('、') || y.tags[0] || y.level) + two(y);
     const M = monthsAhead({ bazi: b, today: opts.today });
     // 年份都帶實歲（使用者：「年份會發生的事情，都括弧幾歲」）；歲數用國曆出生年（1 月出生的人八字年柱是前一年）
     const ya = (y) => yearAge(y, input.date.y);
@@ -765,6 +767,7 @@ export function mountDestiny(root, ctx) {
           h('span', { class: 'ly-year' }, h('b', { text: String(y.year) }), h('small', { class: 'muted', text: `（${y.age} 歲）` })),
           h('span', { class: `ly-bar ${LV[y.level]}`, style: { '--w': `${barPct(y.score)}%` }, 'aria-hidden': 'true' }),
           h('span', { class: `ly-level ${LV[y.level]}`, text: y.level }),
+          two(y) ? h('span', { class: 'ly-tags two-sides small', text: sidesText(y.sides) }) : null,
           h('span', { class: 'ly-tags muted small', text: y.tags.slice(0, 4).join('・') })),
         h('p', { class: 'ly-advice', text: levelText(y.level, y.life) }),
         focusBlock(y.focus, y.level, y.taisui),
@@ -780,7 +783,8 @@ export function mountDestiny(root, ctx) {
           h('summary', { class: 'mo-head' },
             h('b', { text: `${m.start.m}/${m.start.d}～${m.end.m}/${m.end.d}` }),
             h('span', { class: 'muted small', text: `${m.ganzhi}月${m.shishen ? `・${m.shishen}` : ''}` }),
-            h('span', { class: `ly-level ${LV[m.level]}`, text: m.level })),
+            h('span', { class: `ly-level ${LV[m.level]}`, text: m.level }),
+            two(m) ? h('span', { class: 'two-sides small', text: sidesText(m.sides) }) : null),
           m.notes.length ? h('ul', { class: 'reasons small' }, m.notes.map((n) => h('li', { class: `tone-${n.tone}`, text: n.text }))) : null,
           extraWarnings(m.warnings.map((w) => warnTextOf(w, m.life)), src))))),
       h('p', { class: 'hint', text: `點月份看那個月要注意什麼。流月以節氣換月（例如 12/7 大雪起是子月），和國曆、農曆的月份不一樣。「注意」「小心」的月份，${M.every((m) => m.life === 'young') ? '出遠門、搬家這類安排' : '重要的決定和簽約'}可以避開或多準備。` }));
@@ -862,6 +866,8 @@ export function mountDestiny(root, ctx) {
       life: LM.life,
       // 1 月到立春前：這一年的流年還沒開始，斷語寫「（2 月初立春起）」
       ahead: LM.year > y0,
+      opposite: oppositeText(LM),
+      sides: sidesText(LM.sides),
     });
     // 老師怎麼看放最上面、講哪幾年衝哪幾年守；逐年的時間軸、接下來 12 個月、今年細節、太歲收進「看每一年、每個月的細節」
     // 加到行事曆、存到紀錄是對老師結論的動作：放老師卡底下，不用打開細節就按得到

@@ -7,6 +7,7 @@
 // 用每一年的年紀，不用今年的：十五歲的人看未來十年，前三年講讀書、滿 18 歲那年起講工作。
 
 import { liunianWords } from './age.js';
+import { differ } from './sides.js';
 
 /** 流年（或流月、大運）的十神：core 十年／一個月的重心，theme 這一年的主題，work 工作，money 財務，love 感情，watch 要注意 */
 export const SHISHEN_YEAR = {
@@ -129,6 +130,19 @@ const RETURN_TEXT_LIFE = {
 };
 /** 那一種回歸照年紀怎麼講（天王星對分約 40～42 歲，只有大人碰得到） */
 export const returnText = (kind, life = 'work') => (RETURN_TEXT_LIFE[life] && RETURN_TEXT_LIFE[life][kind]) || RETURN_TEXT[kind];
+
+/**
+ * 八字和占星今年說法不同時，老師卡的斷語後面補一句（V2 X4）：等級是兩家加總，「平穩年」可能是一家看要守、一家看順抵出來的。
+ * 講碰到的是哪一個人生節點，不寫「占星看順」：老師解盤的占星看木星、土星走到哪個星座，同一年可能說要守，兩頁會對不起來。
+ * @param {{sides:Array<{system,side}>, tags:string[]}} y 人生時間軸的那一年
+ */
+export function oppositeText(y) {
+  if (!differ(y.sides)) return '';
+  const side = (system) => y.sides.find((x) => x.system === system).side;
+  const when = side('占星') === '順' ? '12 年一次的機會年看順：機會接，步子放小。'
+    : y.tags.includes('土星回歸') ? '29 年一次的大整理看要守：責任先扛好。' : '中年轉變看要守：想換先試一點。';
+  return `八字看${side('八字')}、${when}`;
+}
 
 /** 每個等級：一句話的定位＋建議 */
 export const LEVEL_TEXT = {

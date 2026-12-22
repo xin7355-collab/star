@@ -353,11 +353,11 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
     for (const t of ln.triggers) yearPoints.push({ system: '八字', text: t.text });
     for (const r of ln.relations.slice(0, 2)) yearPoints.push({ system: '八字', text: r.text });
     // 好壞：流年干支對你的喜忌；主題：流年十神（喜忌不明顯時看十神本身）、沖到哪一柱、犯太歲
-    let tone = gzTone(ln.tone);
-    const sig = signal('八字', tone, `流年${ln.ganzhi}是「${ln.shishen}」年${ln.tone ? `（天干${ln.tone.gan}、地支${ln.tone.zhi}）` : ''}${ln.taisui.length ? `、${ln.taisui.join('、')}` : ''}`);
+    const sig = signal('八字', baziYearTone(ln), `流年${ln.ganzhi}是「${ln.shishen}」年${ln.tone ? `（天干${ln.tone.gan}、地支${ln.tone.zhi}）` : ''}${ln.taisui.length ? `、${ln.taisui.join('、')}` : ''}`);
     const sy = SHISHEN_YEAR[ln.shishen];
     if (sy) {
-      const pol = tone === 'good' ? 'good' : tone === 'bad' ? 'bad' : sy.nature;
+      const gz = gzTone(ln.tone);
+      const pol = gz === 'good' || gz === 'bad' ? gz : sy.nature;
       put(sig, pol, sy.theme, `${ln.ganzhi}是${ln.shishen}年`);
       // 女命的官殺、男命的財星也代表伴侶（傳統看法）
       if ((gender === '女' && ['正官', '七殺'].includes(ln.shishen)) || (gender === '男' && ['正財', '偏財'].includes(ln.shishen))) put(sig, pol, '感情', `${ln.shishen}是${gender === '女' ? '夫星' : '妻星'}`);
@@ -366,11 +366,8 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
       if (r.type === '六沖') put(sig, 'bad', PILLAR_THEME[r.pillar], `流年沖${r.pillar}`);
       else if (r.type === '六合') put(sig, 'good', PILLAR_THEME[r.pillar], `流年合${r.pillar}`);
     }
-    if (ln.taisui.length || ln.triggers.some((t) => t.type !== '歲運並臨')) {
-      put(sig, 'bad', '變動', [...ln.taisui, ...ln.triggers.filter((t) => t.type !== '歲運並臨').map((t) => t.type)].join('、'));
-      tone = tone === 'good' ? 'mixed' : tone === 'neutral' ? 'bad' : tone;
-    }
-    sig.tone = tone;
+    const moves = yearMoves(ln);
+    if (moves.length) put(sig, 'bad', '變動', moves.join('、'));
   }
   if (zw && zw.horoscope) {
     const [lu, quan, ke, ji] = zw.horoscope.yearlyMutagen || [];
@@ -490,6 +487,19 @@ export function gzTone(t) {
   const good = parts.includes('喜');
   const bad = parts.includes('忌');
   return good && bad ? 'mixed' : good ? 'good' : bad ? 'bad' : 'neutral';
+}
+
+/** 這一年的變動：犯太歲、伏吟、天剋地沖、沖大運（歲運並臨只提醒，不算） */
+const yearMoves = (ln) => [...ln.taisui, ...ln.triggers.filter((t) => t.type !== '歲運並臨').map((t) => t.type)];
+
+/**
+ * 八字這一年的好壞：干支喜忌，再看有沒有變動（有變動的好年是好壞參半）。
+ * 老師解盤和人生時間軸講同一年用同一條規則：時間軸的分數是加總，同一年曾經一頁寫「看要守」、另一頁寫「好壞參半」（V2 X4 做的時候抓到）
+ */
+export function baziYearTone(ln) {
+  const t = gzTone(ln.tone);
+  if (!yearMoves(ln).length) return t;
+  return t === 'good' ? 'mixed' : t === 'neutral' ? 'bad' : t;
 }
 
 /** 流年印記落在你五大神諭的哪個位置（老師解盤的依據文字） */

@@ -109,7 +109,8 @@ export function levelOf(score) {
  * 各系統自己怎麼看今天（順、普通、要守），給分數旁邊那一行：['獅子座 順', '八字 要守', '生命靈數 順']。
  * 分數把方向相反的系統合成一個數（24 個虛構生日 × 365 天，43.6% 的日子有一家說順、另一家說要守），只看「73 小吉」看不出來（V2 X4）。
  * 星座照等級的門檻分（大吉、小吉是順，平是普通）；加減分的系統 ±1 以內算普通。農民曆大家都一樣，不列。
- * @param {{parts:object[]}} daily
+ * 偏財指數（windfall.js 的 windfallDay）同一個道理，也用這一支；八字本命是天生的偏財緣，每天都一樣，不是那一天的方向，不列。
+ * @param {{parts:object[]}} daily dailyIndex 或 windfallDay 的結果
  * @param {string|null} [sign] 太陽星座名：有就寫星座名（分數卡上本來就有），沒有寫「星座」
  */
 export function sidesOf(daily, sign = null) {
@@ -117,7 +118,7 @@ export function sidesOf(daily, sign = null) {
     const n = p.score === undefined ? p.delta : { 大吉: 2, 小吉: 2, 平: 0, 宜守: -2 }[levelOf(p.score).level];
     return n > 1 ? '順' : n < -1 ? '要守' : '普通';
   };
-  return daily.parts.filter((p) => p.system !== '農民曆').map((p) => `${(p.system === '星座' && sign) || p.system} ${side(p)}`);
+  return daily.parts.filter((p) => p.system !== '農民曆' && p.system !== '八字本命').map((p) => `${(p.system === '星座' && sign) || p.system} ${side(p)}`);
 }
 
 /** 幸運色、幸運數字、喜神與財神方位 */

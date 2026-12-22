@@ -36,6 +36,7 @@ import { quizCard } from './quiz-card.js';
 import { EMERGING, EMERGING_NOTE, EMERGING_NOTE_YOUNG } from '../core/emerging.js';
 import { workFitReport } from '../core/work-fit.js';
 import { basisText } from '../core/sources.js';
+import { sidesText } from '../core/sides.js';
 import { workBasis } from '../core/master-basis.js';
 import {
   TENURES, PRIORITIES, RUNWAYS, MAX_TARGETS, TRAIT_KEYS, TRAIT_LEVEL,
@@ -461,6 +462,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
   };
   function yearRow(y, i, res) {
     const st = shareText(y);
+    const two = sidesText(y.sides);
     return h('li', { class: `cy cy-${y.mode}` },
       h('div', { class: 'cy-head' },
         h('b', { text: String(y.year) }), h('small', { class: 'muted', text: `（${y.age} 歲）` }),
@@ -468,6 +470,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
         y.promo ? h('span', { class: 'badge alt cy-promo', text: C.PROMO_KIND[y.promo].label }) : null,
         res.path && res.path.year === y.year ? h('span', { class: 'badge good', text: MARK_TEXT[res.path.id] || '建議轉換' }) : null,
         h('span', { class: 'cy-focus small', text: y.focus ? `${y.focus}` : y.level })),
+      two ? h('p', { class: 'two-sides small', text: two }) : null,
       st ? h('p', { class: 'muted small cy-share', text: st }) : null,
       y.detail && i < 3 ? h('details', { class: 'more' },
         h('summary', { text: '這一年做什麼、小心什麼' }),

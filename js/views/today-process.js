@@ -7,12 +7,14 @@ import { h, fill } from '../ui/dom.js';
 import { load, save } from '../ui/storage.js';
 import { cardHead } from '../ui/icons.js';
 import { countUp, playWhenVisible } from '../ui/motion.js';
-import { hourTimeline, ballsRow, timelineList } from '../ui/widgets.js';
+import { hourTimeline, ballsRow, sidesRow, timelineList } from '../ui/widgets.js';
 import { partsList } from '../ui/parts.js';
 import { masterCard } from '../ui/master.js';
 import * as MK from '../core/maya-kin.js';
 import * as MT from '../core/maya-texts.js';
 import { dirShaNote } from '../core/year-sha.js';
+import { sidesOf } from '../core/daily.js';
+import { SIGNS } from '../core/zodiac.js';
 import { basisText } from '../core/sources.js';
 import { dayBasis } from '../core/master-basis.js';
 import { mayaGlyph } from '../ui/maya-glyphs.js';
@@ -94,7 +96,8 @@ function hoursCard(data, TITLE) {
 }
 
 function luckCard(data, ctx, W, TITLE) {
-  const { windfall, profile, person, today } = data;
+  const { windfall, profile, person, today, signIndex } = data;
+  const sides = sidesOf(windfall, signIndex !== null ? SIGNS[signIndex].name : null);
   let game = load('lottoGame', 'lotto649');
   if (!W.GAMES[game]) game = 'lotto649';
   const num = h('b', { class: 'gold', style: { fontSize: '40px', lineHeight: '1' } });
@@ -113,7 +116,7 @@ function luckCard(data, ctx, W, TITLE) {
     'section',
     { class: 'card feature', id: 'today-luck' },
     cardHead(h, 'coin', TITLE.luck, `財神方位：${windfall.caiPosition}`),
-    h('div', { class: 'score-hero' }, h('div', { class: 'center', style: { minWidth: '92px' } }, num, h('div', { class: `fine ${LEVEL_CLASS[windfall.level] || ''}`, text: windfall.level })), h('p', { class: 'summary', text: windfall.advice })),
+    h('div', { class: 'score-hero' }, h('div', { class: 'center', style: { minWidth: '92px' } }, num, h('div', { class: `fine ${LEVEL_CLASS[windfall.level] || ''}`, text: windfall.level })), h('div', {}, h('p', { class: 'summary', text: windfall.advice }), sides.length ? sidesRow(sides) : null)),
     windfall.parts.length ? h('details', { class: 'more' }, h('summary', { text: '偏財指數的依據' }), partsList(windfall.parts)) : null,
     h('div', { class: 'field' }, h('span', { class: 'field-label', text: '今日幸運號碼' }), gameSel),
     ballsBox,

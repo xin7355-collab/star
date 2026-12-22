@@ -315,6 +315,7 @@ tbody th { font-weight: 600; }
 .ly-bar::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--w); border-radius: inherit; background: currentColor; }
 .ly-level { font-weight: 800; font-size: var(--fs-body-s); white-space: nowrap; }
 .ly-tags { grid-column: 1 / -1; }
+.two-sides { font-weight: 700; } /* 兩家說法相反：等級是加總，這一句比標籤重要 */
 .ly[open] > summary { border-bottom: 1px solid var(--line); }
 .ly-advice { font-weight: 700; margin: 10px 0 var(--sp-1); }
 .ly-focus { margin: var(--sp-1) 0 var(--sp-2); }
@@ -331,6 +332,7 @@ ol.months { list-style: none; margin: var(--sp-2) 0; padding: 0; display: flex; 
 .mo { border-bottom: 1px solid var(--line); padding-bottom: var(--sp-2); }
 .mo-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) 10px; }
 .mo-head .ly-level { margin-left: auto; }
+.mo-head .two-sides { order: 1; flex-basis: 100%; } /* order：排在右邊的＋號後面，不然＋號會被擠到下一行 */
 /* 接下來 12 個月、八字流年細節：只攤開最近的一個，其他收成一行；整行可以點（44px 高），右邊的＋打開後轉成× */
 .mo > details > summary, ol.liunian > li > details > summary { list-style: none; cursor: pointer; min-height: 44px; align-items: center; }
 .mo > details > summary::-webkit-details-marker, ol.liunian > li > details > summary::-webkit-details-marker { display: none; }
@@ -352,6 +354,7 @@ ol.days li { display: grid; grid-template-columns: 92px 1fr 32px; align-items: c
 .day-track { height: 8px; background: var(--track); border-radius: 5px; overflow: hidden; }
 .day-fill { display: block; height: 100%; background: currentColor; border-radius: 5px; transform-origin: left; animation: grow 0.8s var(--ease-out) both; }
 ol.days b { text-align: right; font-variant-numeric: tabular-nums; }
+ol.days .sides { grid-column: 1 / -1; }
 
 ul.reasons { list-style: none; padding: 0; margin: var(--sp-1) 0; }
 ul.reasons li { padding: 6px 0 6px 18px; position: relative; font-size: var(--fs-body-s); }
