@@ -59,7 +59,7 @@ const TOOLS = [
 ];
 // 摺疊上的字：預設「看推算過程」；收起來的是逐年、各系統原文這類「細節」而不是算法的，照內容講
 // 宅盤要自己填坐向、入住年：摺疊上直接寫出來，不然不會想到要打開「推算過程」找
-const FOLD_LABEL = { liunian: '看每一年、每個月的細節', reading: '看各系統的原文和說中與不像', cross: '看各主題每個系統怎麼說', maya: '看印記、神諭和瑪雅密碼', fengshui: '看羅盤方位、今年飛星和宅盤', people: '看五種人怎麼分', career: '看推薦的工作、收入和每一年的時機', qimen: '看九宮盤和年命落在哪一格' };
+const FOLD_LABEL = { liunian: '看每一年、每個月的細節', reading: '看各系統的原文和說中與不像', cross: '看各主題每個系統怎麼說', maya: '看印記、神諭和瑪雅密碼', fengshui: '看羅盤方位、今年飛星和宅盤', people: '看五種人怎麼分', career: '看推薦的工作、收入和每一年的時機', qimen: '看九宮盤和年命落在哪一格', chenggu: '看歌訣原文和骨重怎麼算' };
 // 長輩的工作頁沒有綜合推薦（第三十一輪）
 const FOLD_LABEL_OLD = { career: '看每一年的時機' };
 // 紫微某一宮要看星曜的哪一段白話
@@ -380,7 +380,7 @@ export function mountDestiny(root, ctx) {
     const opts = { gender: p.gender || null, sect: settings.sect, solarTime: settings.solarTime, today: zoneToday(DEFAULT_TZ), mayaCount: settings.mayaCount, ziweiSchool: settings.ziweiSchool, ziweiYear: settings.ziweiYear };
     // 新工具放在各自的檔案，用到才載入；共用存紀錄按鈕與多胞胎瑪雅設定
     // focus：存檔會整頁重畫，畫完捲回這張卡；onTool：換到別的工具（例如「去做測驗」）
-    const kit = { ctx, actions, mayaTime: mayaTwinTime(p, input), focus: (id) => { focusAfter = { id, miss: null }; }, onTool: (id, f) => switchTool(id, f) };
+    const kit = { ctx, actions, warnCard, mayaTime: mayaTwinTime(p, input), focus: (id) => { focusAfter = { id, miss: null }; }, onTool: (id, f) => switchTool(id, f) };
     const draw = {
       reading: () => drawReading(p, input, opts),
       career: () => import('./tool-career.js').then((m) => m.drawCareer(p, input, opts, kit)),
@@ -405,7 +405,9 @@ export function mountDestiny(root, ctx) {
       ziwei: () => drawZiwei(p, input, opts),
       maya: () => drawMaya(p, input, opts),
       numerology: () => drawNumerology(p, input, opts),
-      chenggu: () => drawChenggu(p, input, opts),
+      chenggu: async () => (input.time
+        ? (await import('./tool-chenggu.js')).drawChenggu(p, input, opts, kit)
+        : noTimeCard('稱骨需要出生時間（時辰）。請到「我的」補上時間，或先看 13 個時辰各是多重。')),
     }[tool];
     // 出生時間是推測的（時辰不確定工具採用的）：每個工具最上面先講清楚，時辰工具自己會顯示，不重複
     const guessNote = input.timeGuess && tool !== 'hours'
@@ -1523,51 +1525,6 @@ export function mountDestiny(root, ctx) {
       h('p', { class: 'hint', text: '以西元生日計算；連線名稱為台灣常見說法，各派略有不同。解說為本 App 撰寫，僅供參考。' }),
     ))];
   }
-
-  // ── 袁天罡稱骨
-  async function drawChenggu(p, input, opts) {
-    if (!input.time) return noTimeCard('稱骨需要出生時間（時辰）。請到「我的」補上時間，或先看 13 個時辰各是多重。');
-    const [{ buildBazi, baziClock }, { solarToLunar }, { chengGu, patternOf, bandOf, percentileOf, formatWeight }, { CHENGGU_PLAIN }] = await Promise.all([import('../core/bazi.js'), import('../core/calendar.js'), import('../core/chenggu.js'), import('../core/reading-texts.js')]);
-    const clk = baziClock(input, { solarTime: opts.solarTime });
-    if (!clk.ok) return warnCard(clk.error, true);
-    const b = buildBazi(input, opts);
-    const lunar = solarToLunar(clk.clock);
-    const yearGz = b.pillars[0].gan + b.pillars[0].zhi;
-    const r = chengGu({ yearGanZhi: yearGz, lunarMonth: lunar.month, lunarDay: lunar.day, hour: clk.clock.h });
-    if (!r.ok) return warnCard(r.error);
-    const pat = patternOf(r.total);
-    const band = bandOf(r.total);
-    const pct = percentileOf(r.total);
-    // 骨重怎麼來：年、月、日、時各一段，長度照重量
-    const parts = [['年', `${yearGz}年`, r.parts.year], ['月', `農曆${lunar.monthName}`, r.parts.month], ['日', lunar.dayName, r.parts.day], ['時', `${r.shichen}時`, r.parts.hour]];
-    const STAGE = { 苦: ['辛苦', 'lv-poor'], 平: ['平穩', 'lv-flat'], 順: ['順利', 'lv-high'] };
-    return h(
-      'section',
-      { class: 'card' },
-      h('h2', { text: `${p.name}的稱骨` }),
-      h('div', { class: 'cg-hero' },
-        h('b', { class: 'cg-weight', text: r.text }),
-        h('span', { class: 'badge', text: `骨重${band.name}` }),
-        h('span', { class: 'muted note', text: pct <= 0 ? '幾乎是最輕的組合' : pct >= 99 ? '幾乎是最重的組合' : `所有年月日時的組合裡，比你輕的約占 ${pct}%` })),
-      h('div', { class: 'cg-bar', role: 'img', 'aria-label': `骨重的組成：${parts.map(([k, , q]) => `${k} ${formatWeight(q)}`).join('、')}` },
-        parts.map(([k, , q], i) => h('span', { class: `cg-seg s${i}`, style: { flexGrow: String(q) } }, h('b', { text: k }), h('small', { text: formatWeight(q) })))),
-      h('p', { class: 'muted small', text: `${parts.map(([k, label, q]) => `${k}（${label}）${formatWeight(q)}`).join('、')}，合計 ${r.text}。` }),
-      h('blockquote', { class: 'poem', text: r.poem }),
-      CHENGGU_PLAIN[r.total] ? h('p', {}, h('b', { text: '白話：' }), h('span', { text: CHENGGU_PLAIN[r.total] })) : null,
-      pat ? [
-        h('h3', { text: `人生三段：${pat.name}` }),
-        h('div', { class: 'cg-stages', role: 'img', 'aria-label': `歌訣說：早年${STAGE[pat.stages[0]][0]}、中年${STAGE[pat.stages[1]][0]}、晚年${STAGE[pat.stages[2]][0]}` },
-          ['早年', '中年', '晚年'].map((n, i) => h('div', { class: `cg-stage ${STAGE[pat.stages[i]][1]}` }, h('small', { text: n }), h('b', { text: STAGE[pat.stages[i]][0] })))),
-        h('p', { text: pat.text }),
-      ] : null,
-      h('details', { class: 'more' }, h('summary', { text: `骨重「${band.name}」代表什麼、稱骨怎麼算` }),
-        h('p', { text: band.text }),
-        h('p', { class: 'muted small', text: '稱骨把出生的年（干支）、農曆月、農曆日、時辰各配一個重量加起來（最輕 2 兩 1 錢、最重 7 兩 1 錢），再對照袁天罡稱骨歌。人生三段是依歌訣內容整理的；骨重只是民俗，輕不等於壞、重不等於好。' })),
-      h('p', { class: 'hint', text: '民俗娛樂，不代表命運。年份以立春為界、閏月以本月計、23 點後日期以當天計（各家規則不同，結果可能和其他網站不一樣）。' }),
-      actions(p, 'chenggu', '稱骨', `${r.text}：${r.poem}`, { title: `${p.name}的稱骨`, big: r.text, bigLabel: pat ? pat.name : '', lines: [r.poem, pat ? `早年${STAGE[pat.stages[0]][0]}・中年${STAGE[pat.stages[1]][0]}・晚年${STAGE[pat.stages[2]][0]}` : ''].filter(Boolean) }),
-    );
-  }
-
 
   // ── 綜合解讀：星座、八字、紫微、生命靈數、瑪雅、姓名、稱骨一起看
   // 說中與不像：各系統說的個性和測驗逐句對照（固定順序，不排行；附「隨便挑也會說中多少」）

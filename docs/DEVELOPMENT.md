@@ -189,6 +189,7 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   ziwei-pattern.js            紫微雙主星組合、三方四正、命宮格局
   ziwei-flow.js               紫微流月、流日的白話：命宮走到哪一宮、四化落在哪、祿忌入命的順與要小心、逐日記號（流月流日本身在 ziwei.js 的 flows）
   maya.js numerology.js chenggu.js  瑪雅曆、生命靈數、稱骨
+  chenggu-master.js            稱骨的老師怎麼看：這副骨頭怎麼走、現在在哪一段（三段苦順照 chenggu.js 的歌訣）
   name.js name-texts.js zhuyin.js kangxi-data.js  姓名學（康熙筆畫、五格三才、81 數理、注音）
   timing.js                   吉時表、擇日、近期提醒（逆行、日月食、月相、換流月）
   career.js                   工作性質（多系統投票）、喜用行業、未來三年與十年方向

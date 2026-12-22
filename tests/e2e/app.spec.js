@@ -1061,6 +1061,11 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   await dv.locator('summary', { hasText: '另一派' }).click();
   await expect(dv.getByText(/多了智慧線/)).toBeVisible();
   await tool.selectOption('chenggu');
+  // 稱骨：老師先講這副骨頭怎麼走、三十六歲現在走到哪一段（以前一打開是一首文言詩）；歌訣原文和骨重怎麼算收在摺疊裡
+  const cg = page.locator('#chenggu-master');
+  await expect(cg.locator('.master-verdict')).toHaveText(/^骨重 5 兩.*你忙著賺錢、忙著爭一口氣，忙出來的到老都看得到。$/);
+  await expect(cg.locator('.sum-claim')).toHaveText(['三十歲以前走得平穩，沒有大風浪', '現在正是收成的時候', '五十歲以後最輕鬆']);
+  await openFold(page, 'chenggu');
   await expect(dv.locator('blockquote.poem')).toBeVisible();
   await expect(dv.getByText(/現代看法/).first()).toBeVisible(); // 白話和骨重區間的說明都有「現代看法」
   // 1990/8/15 卯時：庚午年 9 錢＋六月 1 兩 6 錢＋廿五 1 兩 5 錢＋卯時 1 兩＝5 兩；歌訣「中年福祿也多遭」→ 中年起飛型

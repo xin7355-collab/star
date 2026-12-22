@@ -903,6 +903,9 @@ async function tour(browser, width, prefix, opts) {
   await tool(page, 'blood');
   await page.waitForSelector('#view-destiny select[aria-label="血型"]');
   files.push(await snap(page, `${prefix}blood`, width));
+  await tool(page, 'chenggu');
+  await page.waitForSelector('#chenggu-master .master-verdict');
+  files.push(await snap(page, `${prefix}chenggu`, width));
   await tool(page, 'numerology');
   await page.waitForSelector('#view-destiny .nine-wrap');
   files.push(await snap(page, `${prefix}numerology`, width));

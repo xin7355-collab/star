@@ -8,7 +8,7 @@
 // 發佈新版時 VERSION 要跟 js/version.js 的 APP_VER、version.json 一致（tests/pwa.test.js 會檢查），
 // 舊快取會在新版啟用時清除。
 
-const VERSION = '2026.12.18-61';
+const VERSION = '2026.12.18-62';
 
 const ASSETS = [
   './',
@@ -31,6 +31,7 @@ const ASSETS = [
   './js/core/bazi.js',
   './js/core/calendar.js',
   './js/core/chenggu.js',
+  './js/core/chenggu-master.js',
   './js/core/maya.js',
   './js/core/memo.js',
   './js/core/maya-kin.js',
@@ -226,6 +227,7 @@ const ASSETS = [
   './js/views/jiehuo-log.js',
   './js/views/profile.js',
   './js/views/tool-blood.js',
+  './js/views/tool-chenggu.js',
   './js/views/tool-palm.js',
   './js/views/tool-career.js',
   './js/views/tool-hours.js',
