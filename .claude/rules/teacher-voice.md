@@ -7,6 +7,7 @@ paths:
   - js/core/synthesis-texts.js
   - js/core/*-master.js
   - js/core/master-basis.js
+  - js/core/data-gap.js
   - js/core/span.js
   - js/core/couple.js
   - js/core/jobs.js
@@ -21,6 +22,7 @@ paths:
   - js/ui/fold.js
   - tests/helpers/copy-lint.js
   - scripts/copy-rules.mjs
+  - scripts/chart-facts.mjs
 ---
 # 老師卡文案：硬規則
 
@@ -49,3 +51,7 @@ paths:
    第一層最後一行「看的是」由這些期間組出來（`spanLine()`）；標題已經寫了期間的卡傳 `span: false`，不寫兩次。
 10. 每張老師卡都要有「依據與限制」（流派、出處、換年換日、限制）：代號登記在 `js/core/sources.js`、`js/core/date-rules.js`，
     句子寫在 `js/core/master-basis.js` 或那張卡自己的 master 檔。限制句寫程式真的沒看什麼，不寫「你」；改了算法，這一句要一起改。沒有老師卡的頁用 `basisDetails()`。
+11. 寫的事要對得回命盤：結論和理由同一個方向（好壞都有就兩邊都講，`tone` 用 `info`）；斷語、叮嚀提到的年份和系統，
+    重點或「為什麼」裡要有；同一句不混兩派。`copy-rules.mjs` 的 `crossed()`、`ungrounded()`、`mixedSchools()` 和
+    `scripts/chart-facts.mjs` 會擋（`lintMaster`、文案稽核 J 類）。
+12. 用到時辰的頁，沒填出生時間時第一層就要講少看了什麼：句子放 `js/core/data-gap.js`，不要各頁自己寫。

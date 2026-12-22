@@ -15,6 +15,7 @@
 // 2026-12-18 重現：頁首選媽媽（虛構）起卦，寫「你的命盤…」「對你有幫助的五行是「土」」，其實都是媽媽的。
 
 import { youTo } from './you-name.js';
+import { gapChart } from './data-gap.js';
 
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
 const TONE = { good: 'good', mid: 'info', care: 'bad' };
@@ -170,7 +171,7 @@ function luckyPara(extra) {
  * 老師解卦。
  * @param {object} a 解惑畫面 analyze() 的結果（再加上起卦時才有的 extra）：{topic, cast, verdict, ly, timing, params, extra?}
  * @param {object} R iching-interpret.js interpret() 的結果（這一卦讀哪幾句）
- * @returns {{lead:string, paras:Array<{k:string, tone:string, text:string}>, steps:string[]}}
+ * @returns {{lead:string, paras:Array<{k:string, tone:string, text:string}>, steps:string[], gap:string}}
  *   steps：先做這幾件事（困擾類型的做法全部列出：健康、感情、錢、家人那幾類的求助專線在裡面，不能截掉）
  */
 export function jiehuoStory(a, R) {
@@ -198,6 +199,7 @@ export function jiehuoStory(a, R) {
     const s = cast.stages;
     paras.push({ k: '時間怎麼走', tone: TONE[cast.verdict.tone], text: `一開始：${START[s[0].relation]}；過程：${middleOf(s)}；到最後：${FINISH[s[3].relation]}。` });
   }
-  paras.push(daysPara(a, today), chartPara(extra), luckyPara(extra));
-  return { lead: verdict.text, paras: paras.filter(Boolean), steps: topic.steps.slice() };
+  const chart = chartPara(extra);
+  paras.push(daysPara(a, today), chart, luckyPara(extra));
+  return { lead: verdict.text, paras: paras.filter(Boolean), steps: topic.steps.slice(), gap: chart && extra.noHour ? gapChart(whoOf(extra)) : '' };
 }

@@ -249,7 +249,9 @@ export function ziweiWealthStore(ziwei) {
   const names = all.map((s) => s.name);
   const lines = [];
   const major = p.major.length ? p.major : (ziwei.palaces.find((q) => q.index === (p.index + 6) % 12) || { major: [] }).major;
-  if (major.length) lines.push(`田宅宮${p.major.length ? '' : '（無主星，借對宮）'}主星是${major.map((s) => s.name).join('、')}：${major.map((s) => (ZIWEI_STARS[s.name] ? ZIWEI_STARS[s.name].wealth : '')).filter(Boolean).join('')}`);
+  const stars = major.map((s) => s.name).join('、');
+  // 借對宮時不寫「主星是」：以前寫成「田宅宮（無主星，借對宮）主星是武曲、貪狼」，同一句先說沒有又說有（和紫微工具的命宮同一種講法）
+  if (major.length) lines.push(`${p.major.length ? `田宅宮主星是${stars}` : `田宅宮沒有主星，借對宮的${stars}來看`}：${major.map((s) => (ZIWEI_STARS[s.name] ? ZIWEI_STARS[s.name].wealth : '')).filter(Boolean).join('')}`);
   let tone = 0;
   if (all.some((s) => s.mutagen === '化祿') || names.includes('祿存')) {
     tone += 1;

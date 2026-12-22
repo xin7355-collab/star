@@ -105,7 +105,7 @@ export function mountToday(root, ctx) {
     // 老師卡和「老師說今天」用同一份 dailyMaster：白話段落裡的結論就是老師卡的結論，打開推算過程不會看到兩種說法
     const name = person && !person.self ? person.name : '你';
     data.master = person && bazi ? MS.dailyMaster(data.daily, { name, lucky: data.lucky, hours: data.hours, dayGz: alm.ganzhi.day, birth, today }) : null;
-    data.story = TS.todayStory({ daily: data.daily, sign: signIndex !== null ? SIGNS[signIndex].name : null, master: data.master, hours: data.hours, windfall: data.windfall, lucky: data.lucky, year, items: data.items, today, name });
+    data.story = TS.todayStory({ daily: data.daily, sign: signIndex !== null ? SIGNS[signIndex].name : null, master: data.master, hours: data.hours, windfall: data.windfall, lucky: data.lucky, year, items: data.items, today, name, noHour: !!bazi && !input.time });
     // 朗讀稿：畫面上攤開的就是分數和「老師說今天」，唸的也是這些（按下朗讀時才組）
     data.speechInput = () => ({
       title: person ? heroTitle(person) : '今天',

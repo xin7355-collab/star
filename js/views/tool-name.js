@@ -45,7 +45,7 @@ export async function drawName(p, input, opts, { ctx, actions, warnCard }) {
     return alt ? alt.kind : name === p.name ? '' : `照${p.self ? '你' : p.name}的年紀和八字看`;
   };
   const teacher = (r) => {
-    const m = nameMaster(r, { birthYear: input.date.y, year: opts.today.y });
+    const m = nameMaster(r, { birthYear: input.date.y, year: opts.today.y, noHour: !input.time });
     const label = labelOf(r.fullName);
     return masterCard({
       id: 'name-master',

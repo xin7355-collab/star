@@ -105,7 +105,9 @@ test('虛構的姑婆（1948/3/12 10:00 女，78 歲）：財運逐句照長輩�
   assert.equal(m.points[5].so, a.points[5].so);
   assert.equal(m.closing, O.closing.later);
   assert.equal(a.closing, '現在把本事練好、存款存好：財運到了才接得住，不用急。');
-  assert.deepEqual(m.remedies[0].steps, [O.keep.base, O.keep.emergency, KEEP_TIPS.pian, KEEP_TIPS.leak, O.keep.noVault]);
+  // 田宅宮有化忌或空劫（理由寫「家用支出容易超出預期」）：做法要跟著有一步（V2 6H）
+  assert.match(m.points[2].because, /家用支出容易超出預期/);
+  assert.deepEqual(m.remedies[0].steps, [O.keep.base, O.keep.emergency, KEEP_TIPS.pian, KEEP_TIPS.leak, KEEP_TIPS.home, O.keep.noVault]);
   assert.equal(m.boosts[2], O.talent);
   assert.deepEqual(m.channels.map((c) => c.label), ['兼差、額外的小收入', '專長變現（教課、手藝、作品）', '做生意、開店', '固定收入（薪水、退休金、租金）', '長期投資（定期定額、存股）', '短線操作、高風險投資', '彩券、抽獎', '房地產']);
   assert.equal(m.channels.find((c) => c.id === 'biz').note, O.channel.biz.note);

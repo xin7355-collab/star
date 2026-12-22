@@ -85,10 +85,12 @@ test('塔羅老師卡：只換講法——每張牌順或不順照逐張解讀�
         assert.equal(m.points[0].tone, TONE[c.tone]);
         assert.ok(m.points[0].claim.endsWith(CARD_SAY[c.id][rev ? 2 : 0]));
         assert.ok(m.points[1].claim.endsWith(CARD_SAY[c.id][rev ? 0 : 2]), '第二點講同一張牌的另一面');
-        // 另一面比較好寫「調整過來」，比較差寫「放著不管」，一樣才寫「另一面」
+        // 另一面是好的才寫「調整過來」：權杖五的另一面是「悶著不吵，心裡在耗」，寫成調整過來會變成這樣是反的。比較差寫「放著不管」
         const rank = { light: 2, neutral: 1, shadow: 0 };
         const d = rank[cardMeta(c.id, !rev).tone] - rank[c.tone];
-        assert.match(m.points[1].claim, d > 0 ? /^調整過來就會變成：/ : d < 0 ? /^放著不管會變成：/ : /^這張牌的另一面：/);
+        const light = cardMeta(c.id, !rev).tone === 'light';
+        assert.match(m.points[1].claim, d > 0 && light ? /^調整過來就會變成：/ : d < 0 ? /^放著不管會變成：/ : /^這張牌的另一面：/);
+        assert.equal(m.points[1].tone, d > 0 && light ? 'good' : d < 0 ? 'bad' : 'info');
         continue;
       }
       assert.deepEqual(m.points.map((p) => p.tone), cards.map((c) => TONE[c.tone]), sp.id);

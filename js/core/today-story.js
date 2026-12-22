@@ -17,6 +17,7 @@
 import { levelOf } from './daily.js';
 import { dayVerdict, periodHead } from './master-texts.js';
 import { ACT_LIFE, WINDFALL_OLD, SOON_LIFE } from './timing-life.js';
+import { GAP_BAZI } from './data-gap.js';
 
 const AWAKE = (x) => x.start >= '07:00' && x.start <= '21:00';
 
@@ -195,10 +196,10 @@ function fromSign(daily, sign, W) {
 /**
  * @param {{daily:{level:string, factors?:object, signScore?:number|null, parts?:object[]}, sign?:string|null, master?:object|null, hours?:object[], windfall?:object|null, lucky?:object|null,
  *   year?:{areas:object[], taisui?:string[]}|null, items?:object[], today?:{y:number,m:number,d:number}|null, name?:string}} o
- *   master：dailyMaster（有生日才有）；hours：hourGuide；year：今年的 focusAreas 和 taisuiOf；items：upcoming；sign：太陽星座名
- * @returns {{lead:string, paras:{k:string, tone:string, text:string}[]}}
+ *   master：dailyMaster（有生日才有）；hours：hourGuide；year：今年的 focusAreas 和 taisuiOf；items：upcoming；sign：太陽星座名；noHour：沒填出生時間
+ * @returns {{lead:string, paras:{k:string, tone:string, text:string}[], gap:string}} gap：少看了什麼（data-gap.js），畫面放最後一行小字，朗讀不唸
  */
-export function todayStory({ daily, sign = null, master = null, hours = [], windfall = null, lucky = null, year = null, items = [], today = null, name = '你' }) {
+export function todayStory({ daily, sign = null, master = null, hours = [], windfall = null, lucky = null, year = null, items = [], today = null, name = '你', noHour = false }) {
   const W = name && name !== '你' ? name : '你';
   // 年紀跟老師卡走（老師卡有出生日才分得出孩子、長輩）；沒有老師卡照上班年紀講，只有財運講得出來
   const life = (master && master.life) || 'work';
@@ -212,7 +213,7 @@ export function todayStory({ daily, sign = null, master = null, hours = [], wind
     fromUpcoming(items, today, W, life, daily.factors && daily.factors.animal),
     fromSign(daily, sign, W),
   ].filter((p) => p && p.text);
-  return { lead: master ? master.verdict : dayVerdict(daily, { name }), paras };
+  return { lead: master ? master.verdict : dayVerdict(daily, { name }), paras, gap: noHour ? GAP_BAZI : '' };
 }
 
 /** 朗讀稿用：「工作：…。要小心：…。」（小標也唸出來，聽的人才知道現在講到哪一段） */

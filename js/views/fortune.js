@@ -135,7 +135,7 @@ export function mountFortune(root, ctx) {
         .then((T) => {
           if (token !== renderToken) return;
           const r = transitsOf(T);
-          fill(storyBox, storyBody({ label: '老師說', ...periodStory({ fortune: f, master: pm, aspects: r.aspects, name }) }));
+          fill(storyBox, storyBody({ label: '老師說', ...periodStory({ fortune: f, master: pm, aspects: r.aspects, name, noHour: ctx.getNatal().mode !== 'timed' }) }));
         })
         // 載不到或算不出來：老師說照樣顯示，但要說一聲少了「對你個人」那段、去哪裡看原因（推算過程的行運卡會寫是網路還是程式出錯），
         // 不然看起來像這段期間對他個人沒什麼事

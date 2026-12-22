@@ -17,6 +17,9 @@ export { pickTop };
 const TONE = { good: 'tone-good', bad: 'tone-bad', info: 'tone-info' };
 const WHY_DEFAULT = '為什麼這樣說';
 
+/** 沒填出生時間少看了什麼（core/data-gap.js）：影響結論準不準，不收進「依據與限制」。沒有老師卡的頁（開運佈置）自己放 */
+export const gapLine = (basis) => (basis && basis.gap ? h('p', { class: 'muted fine data-gap', text: basis.gap }) : null);
+
 /**
  * 依據與限制（收著的一段）：照哪一派算、出處、從哪天換年幾點換日、程式沒有看什麼；和交叉分析的「各系統的流派、出處與限制」同一種寫法。
  * 用段落不用 ul.reasons：清單的字級會蓋過 fine，限制句看起來比依據還大
@@ -96,13 +99,14 @@ export function masterCard({ title = '老師怎麼看', sub = '斷語、原因�
         (p.sumSo || p.so) ? h('p', { class: 'sum-do' }, h('span', { class: 'pt-k so', text: '怎麼做' }), h('span', { text: p.sumSo || p.so })) : null))),
       close,
       about,
+      gapLine(basis),
       notice,
       h('details', { class: 'more master-full', open: fullOpen },
         h('summary', { text: `看完整解讀（${pts.length} 個重點${remedies.length ? `、${remedyTitle}` : ''}）` }),
         full,
         extra,
         basisBox),
-    ] : [full, close, about, notice, extra, basisBox],
+    ] : [full, close, about, gapLine(basis), notice, extra, basisBox],
     combos.length && onGo ? [
       h('h3', { text: '搭配看，看得更準' }),
       h('ul', { class: 'combos' }, combos.map((c) => h('li', {},

@@ -135,14 +135,18 @@ function closingOf(cards, spread) {
   return '牌講的是目前這條路：路一改，結局就跟著改。';
 }
 
-/** 單張：同一張牌的另一面（倒過來的意思），講它會怎麼變好、怎麼走樣，只給一句也有「要留意什麼」 */
+/**
+ * 單張：同一張牌的另一面（倒過來的意思），講它會怎麼變好、怎麼走樣，只給一句也有「要留意什麼」。
+ * 另一面真的是好的才寫「調整過來就會變成」：以前比較好就寫，權杖五會變成「調整過來就會變成：悶著不吵，心裡在耗」
+ */
 function flipPoint(c) {
   const other = !isRev(c);
   const now = RANK[c.tone];
   const then = RANK[cardMeta(c.id, other).tone];
-  const lead = then > now ? '調整過來就會變成' : then < now ? '放著不管會變成' : '這張牌的另一面';
+  const better = then > now && then === RANK.light;
+  const lead = better ? '調整過來就會變成' : then < now ? '放著不管會變成' : '這張牌的另一面';
   return {
-    tone: then > now ? 'good' : then < now ? 'bad' : 'info',
+    tone: better ? 'good' : then < now ? 'bad' : 'info',
     top: true,
     claim: `${lead}：${sayOf(c, other)}`,
     because: `${c.card}有正反兩面，這次抽到的是${c.orientation}，另一面是${other ? '逆位' : '正位'}的意思。`,

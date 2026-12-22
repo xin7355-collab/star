@@ -381,12 +381,50 @@ test('貴人：五種人各一套說法，六十歲以上不叫人跑客戶、�
   const fb = T({ ...at(1945, 12, 11), time: { h: 11, mi: 0 } });
   assert.equal(fb.closing, '朋友照交，心不用太軟：該說不就說不。');
   // 八十一歲：紫微僕役宮管「朋友、晚輩」，不寫「朋友、同事」（12/15 修小孩和爸媽的講法）
-  assert.ok(fb.points.some((p) => p.claim === '朋友的事別一肩扛'));
+  assert.ok(fb.points.some((p) => p.claim === '做事常有人幫忙，朋友的事別一肩扛'), '左輔右弼天魁天鉞在、出外有助力：兩邊都講');
   assert.ok(!fb.points.some((p) => p.claim === '老朋友多，錢的事要分清楚'));
   assert.equal(fb.remedies[0].steps[2], '常和親友聯絡，不要有事才找人。', '錢和責任紫微那一點已經講了');
   // 上班年紀照舊
   const fbWork = T(at(1975, 12, 11));
-  assert.ok(fbWork.points.every((p) => !/^(朋友的事|同學、朋友的事)別一肩扛$/.test(p.claim)));
+  assert.ok(fbWork.points.every((p) => !/(朋友的事|同學、朋友的事)別一肩扛$/.test(p.claim)));
+});
+
+test('結論和理由同一個方向（V2 6H）：配偶星不缺但要磨合、有變動，不寫「感情能順順發展」；八字真的偏好才和紫微「同斷」；人際有要小心的宮、財庫會漏，就兩邊都講', () => {
+  const loveOf = (C) => { const m = buildTopic('love', C); return { m, p: m.points.find((x) => /配偶星，代表伴侶的字/.test(x.because)) }; };
+  const helpOf = (C) => buildTopic('helpers', C).points.find((x) => /（管出外遇到的人）|（管長輩|（管爸媽|（管同學|（管朋友|貴人的星/.test(x.because));
+  const seen = { smooth: 0, helped: 0, plain: 0, agree: 0, quiet: 0, both: 0, res: 0, friends: 0, keep: 0, spend: 0, shared: 0, flow: 0 };
+  for (let i = 0; i < 90; i += 1) {
+    const input = at(1945 + ((i * 7) % 70), 1 + ((i * 5) % 12), 1 + ((i * 11) % 28));
+    const gender = i % 2 ? '女' : '男';
+    const tag = `${input.date.y}/${input.date.m}/${input.date.d} ${gender}`;
+    const C = ctxOf(input, { gender });
+    const { m, p } = loveOf(C);
+    const bad = (p.because.match(/感情容易帶來壓力|相處要多磨合|感情、婚姻變動多/g) || []).length;
+    const good = (p.because.match(/的助力|能幫/g) || []).length;
+    if (/順順發展/.test(p.claim)) { seen.smooth += 1; assert.equal(bad, 0, `${tag}：${p.because}`); assert.equal(p.tone, 'good', tag); }
+    if (p.claim === '另一半幫得上忙，相處要多花心思') { seen.helped += 1; assert.ok(good > 0 && bad > 0, `${tag}：${p.because}`); assert.equal(p.tone, 'info', tag); }
+    if (p.claim === '緣分不缺，相處要多花心思') { seen.plain += 1; assert.ok(good === 0 && bad > 0, `${tag}：${p.because}`); assert.equal(p.tone, 'info', tag); }
+    // 斷語「緣分不錯（八字、紫微同斷）」：八字這邊好的要比要小心的多（命裡有配偶星也算一個好）
+    if (/緣分不錯/.test(m.verdict)) { seen.agree += 1; assert.ok(1 + good - bad > 0, `${tag}：${p.because}`); } else if (bad > good) seen.quiet += 1;
+    // 財庫：八字有財庫，紫微說家用容易超支、或財帛宮卡關，不寫「天生存得了錢」；「被分走」要真的有比劫
+    const k = buildTopic('money', C).points.find((x) => /^八字(?:沒)?有財庫/.test(x.because));
+    if (/^八字有財庫（收藏/.test(k.because)) {
+      const [home, taken, stuck] = [/家用支出容易超出預期/, /容易把錢分走/, /錢財容易起伏|來得快也去得快/].map((re) => re.test(k.because));
+      const [key, claim] = taken ? ['shared', '有財庫，但要防錢被分走'] : stuck ? ['flow', '有財庫，但錢的進出要管好'] : home ? ['spend', '存得了錢，花費要抓緊'] : ['keep', '守得住：天生存得了錢'];
+      seen[key] += 1;
+      assert.deepEqual([k.claim, k.tone], [claim, key === 'keep' ? 'good' : 'info'], `${tag}：${k.because}`);
+      if (key === 'spend') assert.match(k.so, /每個月的上限/, tag);
+    }
+    const h = helpOf(C);
+    if (!h) continue;
+    const care = /煞星多|有化忌/.test(h.because);
+    const help = /吉星多|貴人的星/.test(h.because);
+    if (/的資源$/.test(h.claim) || /^做事常有人幫忙$/.test(h.claim)) { seen.res += 1; assert.ok(help && !care, `${tag}：${h.claim}／${h.because}`); }
+    if (/幫忙，|幫得上忙，/.test(h.claim)) { seen.both += 1; assert.ok(help && care, `${tag}：${h.claim}／${h.because}`); }
+    if (help && care) assert.match(h.claim, /幫忙，|幫得上忙，/, `${tag}：${h.because}`);
+    if (/別一肩扛$/.test(h.claim)) seen.friends += 1;
+  }
+  assert.ok(Object.values(seen).every((n) => n > 0), JSON.stringify(seen));
 });
 
 test('貴人（未滿 18 歲）：不叫孩子跑客戶、找主管、合夥借貸、求職；紫微管同學和爸媽師長；綜合解讀的人際也用孩子的講法', () => {
@@ -408,7 +446,7 @@ test('貴人（未滿 18 歲）：不叫孩子跑客戶、找主管、合夥借�
     if (m.points[0].so === '多和這些生肖的老師、同學來往；交朋友仍以人品為先。') seen.tianyi += 1;
     if (m.points.some((p) => p.so === '找好老師、參加營隊和比賽，排在這幾年。')) seen.good += 1;
     if (m.points.some((p) => p.so === '這幾年交朋友多留心，東西、零用錢不隨便借。')) seen.care += 1;
-    if (m.points.some((p) => p.claim === '同學、朋友的事別一肩扛')) seen.friendsBad += 1;
+    if (m.points.some((p) => p.claim.endsWith('同學、朋友的事別一肩扛'))) seen.friendsBad += 1;
     if (m.points.some((p) => ['大人照顧得多，別太依賴', '朋友多，自己的主意要拿穩'].includes(p.claim))) seen.crowd += 1;
     if (m.points.some((p) => /（管(同學、朋友|爸媽、師長)）/.test(p.because || ''))) seen.zw += 1;
     // 綜合解讀的人際：八字、紫微兩句都用孩子的講法（紫微交友宮管同學、朋友，不寫「朋友、部屬與人脈」：12/15 使用者回報的第 4 項）

@@ -159,9 +159,10 @@ export const SCHOOLS = {
 /**
  * 老師卡「依據與限制」那一段的字（V2 第 2 批）：core 回傳流派、出處、換年換日的代號，這裡換成畫面上的字。
  * 流派、出處的代號查不到的不顯示（寫錯代號由各工具的單元測試擋：每個代號都要查得到），限制是 core 組好的事實句，照原樣。
- * @param {{schools?:string[], cites?:string[], dates?:string[], limits?:string[]}|null} b dates 是 date-rules.js 的代號
+ * gap（沒填出生時間少看了什麼，data-gap.js）不收進「依據與限制」，畫在老師叮嚀下面，這裡只是帶過去。
+ * @param {{schools?:string[], cites?:string[], dates?:string[], limits?:string[], gap?:string}|null} b dates 是 date-rules.js 的代號
  * @param {{sect?:1|2, ziweiYear?:string}} settings 排盤設定：換日、紫微換年照它寫（V2 X6），一定要傳
- * @returns {{schools:string[], cites:string[], dates:string[], limits:string[]}|null}
+ * @returns {{schools:string[], cites:string[], dates:string[], limits:string[], gap:string}|null}
  */
 export function basisText(b, settings) {
   if (!b) return null;
@@ -170,5 +171,6 @@ export function basisText(b, settings) {
     cites: [...new Set(b.cites || [])].map(citeText).filter(Boolean),
     dates: dateLines(b.dates || [], settings),
     limits: [...(b.limits || [])],
+    gap: b.gap || '',
   };
 }

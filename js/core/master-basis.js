@@ -9,7 +9,10 @@
 // 限制句只寫程式真的這樣做的事實，不寫猜測語，和老師的話過同一套口吻檢查（tests/tool-basis.test.js）。
 // 照這一張卡實際用到的東西列：沒排紫微就不列紫微，沒填血型就不列血型。句子裡不寫「你」（有的頁面看別人時不換成名字）。
 
+import { GAP_BAZI, GAP_HOME, gapPair } from './data-gap.js';
+
 const NO_HOUR = '沒有出生時間：八字只看年、月、日三柱。';
+const NO_ZIWEI = '沒有出生時間：紫微排不出來；八字只看年、月、日三柱。';
 const GENG = '天干是庚的人，貴人生肖有兩種說法：這裡用牛、羊，也有書寫馬、虎。';
 const mayaSchool = (count) => (count === 'traditional' ? 'maya-traditional' : 'maya-dreamspell');
 const ziweiSchool = (school) => (school === 'zhongzhou' ? 'ziwei-zhongzhou' : 'ziwei-default');
@@ -21,13 +24,15 @@ const ZIWEI_DATES = ['ziwei.year', 'ziwei.birth'];
 /**
  * 只留有值的，重複的只列一次。
  * dates：從哪天換年、幾點換日（V2 第 6 輪 X6，代號見 date-rules.js）。只寫這張卡真的用到的，
- * 掌紋、瑪雅密碼這種和年份、時刻無關的留空，那一行就不畫
+ * 掌紋、瑪雅密碼這種和年份、時刻無關的留空，那一行就不畫。
+ * gap：沒填出生時間時，外面要多講的那一行（data-gap.js）；專題、工作、我需要的人在畫面上另外有更細的一段，不帶
  */
-const basis = (schools, cites, dates, limits) => ({
+const basis = (schools, cites, dates, limits, gap = '') => ({
   schools: [...new Set(schools.filter(Boolean))],
   cites: [...new Set(cites.filter(Boolean))],
   dates: [...new Set(dates.filter(Boolean))],
   limits: limits.filter(Boolean),
+  gap,
 });
 
 /** 這張老師卡的字裡有沒有講到某一家（占星、生命靈數、薪資…）：專題和工作頁照命盤挑重點，用到哪幾家每個人不一樣 */
@@ -78,6 +83,7 @@ export function yearBasis({ natal = true, noHour = false } = {}) {
       '犯太歲是民俗，安不安都可以。',
       noHour && NO_HOUR,
     ],
+    noHour ? GAP_BAZI : '',
   );
 }
 
@@ -246,8 +252,8 @@ export function palmBasis({ school = 'gender' } = {}) {
   );
 }
 
-/** 配對：full 兩個人都有生日（兩張星盤的度數），沒有就只看太陽星座；bazi 有沒有加八字合婚；noHour 其中有人沒有出生時間 */
-export function matchBasis({ full = false, bazi = false, noHour = false } = {}) {
+/** 配對：full 兩個人都有生日（兩張星盤的度數），沒有就只看太陽星座；bazi 有沒有加八字合婚；untimed 誰沒有出生時間（名字） */
+export function matchBasis({ full = false, bazi = false, untimed = [] } = {}) {
   return basis(
     ['western', bazi && 'fuyi'],
     [full ? 'match:合盤' : 'match:星座', bazi && 'family:生剋'],
@@ -255,24 +261,27 @@ export function matchBasis({ full = false, bazi = false, noHour = false } = {}) 
     [
       !full && '只比兩個人的太陽星座：同樣這兩個星座的人，說法都一樣。',
       bazi && '星盤和八字各佔一半；兩邊怎麼合起來沒有公認的算法，各家老師說法不同。',
-      full && noHour && '有人沒有出生時間：月亮的位置最多差到六、七度，感情的細節說得比較粗。',
+      full && untimed.length > 0 && '有人沒有出生時間：月亮的位置最多差到六、七度，感情的細節說得比較粗。',
       '講的是哪裡容易卡、怎麼相處，不替兩個人決定要不要在一起。',
     ],
+    full ? gapPair(untimed) : '',
   );
 }
 
-/** 開運佈置：kua 排得出命卦（要有性別）；ys 有沒有喜用（八字排得出來） */
-export function fengshuiBasis({ kua = true, ys = true } = {}) {
+/** 開運佈置：kua 排得出命卦（要有性別）；ys 有沒有喜用（八字排得出來）；noHour 沒有出生時間（紫微田宅宮看不到） */
+export function fengshuiBasis({ kua = true, ys = true, noHour = false } = {}) {
   return basis(
     [kua && 'bazhai', 'feixing', 'xuankong', ys && 'fuyi'],
     ['fengshui:通行', 'fengshui:歲破'],
-    [kua && 'bazhai.year', 'feixing.year', 'feixing.month', 'house.year', ...(ys ? baziDates() : [])],
+    [kua && 'bazhai.year', 'feixing.year', 'feixing.month', 'house.year', ...(ys ? baziDates(noHour) : [])],
     [
       '個人的吉方和這一年的煞位碰在一起時，先避開煞位，擺設改放別的方位。',
       !kua && '還沒填性別：命卦排不出來，只看這一年的方位和喜用。',
       '宅盤要填坐向和入住年才排得出來，沒填就不看。',
       '風水是民俗，不是保證；採光、通風、整齊，比擺什麼東西要緊。',
+      noHour && NO_ZIWEI,
     ],
+    noHour ? GAP_HOME : '',
   );
 }
 
@@ -287,6 +296,7 @@ export function divineBasis({ coins = false, chart = false, noHour = false } = {
         ? '順不順看六爻的用神（代表這件事的那一爻）有沒有力；卦辭、爻辭講的是道理，說法不同時以用神為準。'
         : '順不順看體用（代表自己和這件事的兩個卦）誰生誰、誰剋誰；六爻和卦辭、爻辭拿來對照，說法不同時以體用為準。',
       chart && '卦看這件事、接下來幾週；今年的運勢看一整年，只寫成背景，不改卦的吉凶。',
+      chart && noHour && NO_ZIWEI,
       '卦不讀打的字，只照選的困擾類型看。',
       '同一件事以第一次起的卦為準，連著問不會更準。',
     ],

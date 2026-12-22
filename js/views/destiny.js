@@ -538,7 +538,7 @@ export function mountDestiny(root, ctx) {
       noHour: !b.pillars[3],
       dirNote: (dirs) => lifeDirNote(dirs, opts.today),
       // 整串大運給老師叮嚀用：連續順的幾步接成「幾歲到幾歲這幾年走順運」
-      yunList: b.yun ? b.yun.list.map((d) => ({ startYear: d.startYear, endYear: d.endYear, tone: ganzhiTone(b, d.ganzhi) })) : null,
+      yunList: b.yun ? b.yun.list.map((d) => ({ ganzhi: d.ganzhi, startYear: d.startYear, endYear: d.endYear, tone: ganzhiTone(b, d.ganzhi) })) : null,
     }) : null;
     const cols = b.pillars;
     const cell = (fn) => cols.map((c) => h('td', {}, c ? fn(c) : '—'));

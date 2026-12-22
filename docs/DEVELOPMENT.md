@@ -129,6 +129,16 @@
   改了算法，限制句要一起改：`tests/tool-basis.test.js` 把時運的取樣日、綜合推薦比哪幾項這些和句子綁在一起，
   新增流派時要先想清楚它從哪天換年（`RULE_OF`）；`tests/date-rules.test.js` 把 2026 年一天一天走過去，看程式在哪一天換年、換月，和那句話對照；
   E2E「每個工具的第二層都看得到」逐頁數，新工具要加進去。
+- 老師寫的事要對得回命盤（V2 第 6 輪 6H）。`lintMaster()` 和 `npm run qa:copy` 的 J 類會擋四種錯，擋到時改字或改算法，不要放寬規則：
+  - 干支、十神、太歲、紅鸞天喜、天乙貴人、四化、大運大限起訖、宮裡的星、行星星座、喜忌寫錯：`scripts/chart-facts.mjs` 從一句話裡抓出這些事，
+    和命盤比。對照表另外寫一份、不拿 App 自己的（表抄錯時兩邊一起錯就抓不到）；只核對認得出來的寫法，所以另外數核對了幾件，
+    太少也算錯（`FACTS_MIN`）。老師換了一種寫法、件數掉下來，要教它認新的寫法。
+  - 斷語、叮嚀提到的年份和系統，重點或「為什麼」裡找不到：`copy-rules.mjs` 的 `ungrounded()`。
+  - 結論和理由方向相反（標成好的、理由卻多半是要小心的）：`crossed()`。兩邊都有的寫成兩邊都講，`tone` 用 `info`。
+  - 同一句混用兩派（坊間文昌和《三命通會》、扶抑和調候…）：`mixedSchools()`。明講在比較兩派的不算。
+- 沒填出生時間要先講：用到時辰的頁，老師的話下面要有一行「少看了什麼」。句子都在 `js/core/data-gap.js`（白話、一句、不用術語），
+  老師卡放進 `basis.gap`、「老師說」放進 `storyBody({ gap })`，畫面的 class 是 `data-gap`。新工具用到時辰就要接，
+  並加進 E2E「沒填出生時間（V2 第 6 輪 6H）」那張逐頁對照表（和時間無關的頁也列在裡面，寫空的）。
 - 沒填出生時間（或時辰是推測的）：`js/core/birth-variants.js` 把出生那天切成八字不同的幾段（13 個時辰含早子、晚子，
   交節氣那天在節氣交接那一分鐘再切一刀），每段排一張盤、用分鐘數當權重，結果寫成「幾成的出生時間」（`shareWord()`：
   差不到半個百分點才講「六成」，否則講「近六成」「六成多」，一整組列出來加起來才不會超過十成）。
@@ -147,6 +157,26 @@
 - `index.html` 有內容安全政策（CSP）：不要寫行內 `<script>`、`onclick="…"` 這類 HTML 屬性、`style="…"` 字串或 `eval`／`new Function`；
   樣式用 `h()` 的 style 物件（CSSOM，CSP 不管）。新功能需要別的來源時要改 CSP，而放寬 CSP 要使用者同意
   （floor-guard 的 `csp-loosened` 會擋；每個 E2E 都監聽違規事件，漏了會紅燈）。
+
+## 解讀內容的規則由哪條測試守著（V2 驗收）
+
+改到這些地方先跑右邊那一條；規則真的要改，期望值和 `docs/DECISIONS.md` 一起改。
+
+| 規則 | 測試 |
+|---|---|
+| 不編造、不引用沒排的盤 | `tests/chart-facts.test.js`（90 位虛構人物、三個日子逐句對回命盤）、`npm run qa:copy` J 類 |
+| 第一層提到的年份、系統在第二層找得到 | `lintMaster()` 的 `ungrounded()`（每張老師卡） |
+| 結論和理由同一個方向 | `lintMaster()` 的 `crossed()`；`tests/topics.test.js`「結論和理由同一個方向」 |
+| 同一句不混兩派 | `lintMaster()` 的 `mixedSchools()`、`npm run qa:copy` J 類 |
+| 沒填出生時間要先講 | `tests/data-gap.test.js`、E2E「沒填出生時間（V2 第 6 輪 6H）」 |
+| 交叉分析點名的每一家都查得到依據 | `tests/cross-analysis.test.js`「結論點名的每一家都查得到」 |
+| 交叉分析的契約欄位齊全 | `tests/cross-analysis.test.js`「資料契約」兩條 |
+| 今年不點票、說法不同兩邊都寫 | `tests/synthesis.test.js`「今年不點票」、`tests/sides.test.js` |
+| 解惑的結論只照卦 | `tests/guidance.test.js`「結論只照卦的吉凶」 |
+| 同一年哪天打開都一樣 | `tests/year-parts.test.js`「同一年哪天打開都一樣」 |
+| 今日的結論不看農民曆 | `tests/daily.test.js`、E2E「今日第一屏」 |
+| 短期的方位碰到年煞要提醒 | `tests/fengshui-year-sha.test.js` |
+| 換年、換日寫的和程式算的一樣 | `tests/date-rules.test.js` |
 
 ## 自動檢查（GitHub Actions：`.github/workflows/test.yml`）
 
@@ -214,6 +244,7 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   career.js                   工作性質（多系統投票）、喜用行業、未來三年與十年方向
   fengshui.js                 開運佈置：財庫、八宅命卦、九宮飛星、明財位、水晶／魚／植物
   system-roles.js             哪一種問題主要看哪幾家、哪幾家當參考（個性、十年、今年、這個月、今天）
+  data-gap.js                 沒填出生時間時，老師的話下面那一行「少看了什麼」（每一頁的句子集中一份）
   date-rules.js               每個系統從哪天換年、換月、幾點換日：第二層「換年換日」那一行、交叉分析的契約共用一張表
   year-sha.js                 一年的煞位（五黃、二黑、太歲、歲破）：開運佈置、宅盤、解惑「往哪裡走」、今日幸運小物、奇門順的方向、家人的房間、八字補運的方位共用；
                               新寫到方位的地方都要接這一份：一整年用的（座位、床、找工作）用 taisuiFacing、shaTimes、lifeDirNote，當天或一個時辰的用 dirShaNote

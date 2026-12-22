@@ -25,17 +25,25 @@ function wanted(cands) {
 
 /** 都一樣的那幾項：「年柱庚午、太陽星座獅子座」 */
 const sameText = (s) => s.stable.map((f) => `${f.label}${f.value}`).join('、');
-/** 會變的那幾項裡，先看得懂的：紫微命宮、上升星座、骨重 */
-const TOP_VARY = ['ming', 'rising', 'gu', 'hour'];
-const varyText = (s) => TOP_VARY.map((k) => has(s.vary, k)).filter(Boolean).slice(0, 2)
+/**
+ * 會變的那幾項裡，先看得懂的：紫微（命宮主星在隔壁時辰碰巧一樣時改講身宮，身宮每個時辰一定不同）、上升星座、骨重。
+ * 以前只看命宮主星，碰巧一樣時結論寫「紫微差一個時辰就是另一張盤」、為什麼裡卻一個字都沒有紫微
+ */
+const TOP_VARY = [['ming', 'body', 'ju'], ['rising'], ['gu'], ['hour']];
+const varyText = (s) => TOP_VARY.map((keys) => keys.map((k) => has(s.vary, k)).find(Boolean)).filter(Boolean).slice(0, 2)
   .map((f) => `${f.system === f.label.slice(0, 2) ? '' : f.system}${f.label}：${f.groups.map((g) => `${slotNames(g.slots)}${g.value}`).join('、')}`).join('；');
 
 const HARD = { work: '紫微、晚年和孩子', young: '紫微和上升星座', old: '紫微和上升星座' };
+/** 沒填性別的人排不出紫微：不說「紫微先不要看」，沒算的東西不拿來講 */
+const hardOf = (life, s) => (s.vary.some((f) => f.system === '紫微') ? HARD[life] : HARD[life].replace(/^紫微[、和]/, ''));
 const FIND = {
   work: ['真正的時間查得到', '打電話問當初辦出生登記的戶政，申請出生證明影本。', '出生證明書記到幾點幾分，正本留在當初辦出生登記的戶政事務所；也可以問當初接生的醫院。'],
   young: ['出生證明上就有時間', '翻出來照著填，整張命盤就能看。', '出生證明書記到幾點幾分；找不到的話，當初辦出生登記的戶政事務所留有正本。'],
   old: ['老一輩的時辰，寫在紅紙上', '翻合八字的紅紙、以前算命的命書，也問問兄姊。', '早年在家裡生、請產婆接生的，戶籍資料只有日期；結婚合八字的庚帖、命書上寫著時辰。'],
 };
+
+/** 命宮、身宮、五行局是紫微的：第一個寫上「紫微的」，結論講「紫微先不要看」才對得到是哪幾樣 */
+const sayVary = (list) => list.map((f) => (f === list.find((x) => x.system === '紫微') ? `紫微的${f.label}` : f.label)).join('、');
 
 /** 沒有出生時間 */
 function unknownMaster({ cands, s, narrowed, guess, g, life, canGuess }) {
@@ -57,9 +65,9 @@ function unknownMaster({ cands, s, narrowed, guess, g, life, canGuess }) {
   });
   if (!one) {
     points.push({
-      ...natal(), tone: 'info', top: !guess, claim: `${HARD[life]}，先不要看`,
+      ...natal(), tone: 'info', top: !guess, claim: `${hardOf(life, s)}，先不要看`,
       so: guess ? '照推測的時辰看得到，看看就好，別當真。' : '沒有時間就排出來的，先別當真。',
-      because: `這幾樣每兩個小時換一次：${s.vary.map((f) => f.label).join('、')}都跟著時辰變。`,
+      because: `這幾樣每兩個小時換一次：${sayVary(s.vary)}都跟著時辰變。`,
     });
   }
   points.push(find);
@@ -117,7 +125,7 @@ function knownMaster({ near, nearCands, known, clock, adjust = '', margin, life 
       ? { ...natal(), tone: 'good', top: true, claim: `幸運色不受影響，都是${color(want.el)}`, so: '顏色和方位放心照著用。', because: `${around}，最需要的五行都是「${want.el}」。` }
       : { ...natal(), tone: 'info', top: true, claim: '差一個時辰，幸運色就不同', so: '花錢改佈置之前，先核對時間。', because: `${around}最需要的五行不一樣：${nearCands.filter((c) => c.bazi && c.bazi.ys).map((c) => `${c.name}時「${c.bazi.ys[0]}」`).join('、')}。` });
   }
-  points.push({ ...natal(), tone: 'info', top: !day && !midnight, claim: `${HARD[life]}，差一個時辰就是另一張盤`, so: '看這幾樣之前，時間要對。', because: `${varyText(near)}。` });
+  points.push({ ...natal(), tone: 'info', top: !day && !midnight, claim: `${hardOf(life, near)}，差一個時辰就是另一張盤`, so: '看這幾樣之前，時間要對。', because: `${varyText(near)}。` });
   if (clock.mi === 0) points.push({ ...natal(), tone: 'info', claim: '填的是整點，先問是不是約略的', so: '問家人：剛好整點，還是差不多那時候？', because: '出生證明會寫到幾點幾分；寫整點的，有些是後來憑記憶填的。' });
   const [verdict, closing] = margin < 15 ? ['你出生的時間卡在兩個時辰中間，先核對再看。', '差十分鐘，就是另一張命盤。']
     : margin < 30 ? ['時辰是對的，只是靠邊了一點。', '多查一次，往後每次看都安心。']

@@ -54,6 +54,18 @@ test('時辰老師卡：沒有時間、家人記得時段、採用推測、已�
   assert.deepEqual(bad.slice(0, 8), []);
 });
 
+test('時辰老師卡：「紫微先不要看」的理由寫得出是紫微的哪幾樣；沒填性別的人排不出紫微，就不提紫微（V2 6H）', () => {
+  const hard = (m) => m.points.find((p) => /先不要看$|差一個時辰就是另一張盤$/.test(p.claim));
+  const [ming, , ama, , noGender] = BIRTHS;
+  assert.deepEqual([hard(unknown(ming)).claim, hard(unknown(noGender)).claim], ['紫微、晚年和孩子，先不要看', '晚年和孩子，先不要看']);
+  assert.match(hard(unknown(ming)).because, /紫微的命宮主星、身宮、五行局、骨重都跟著時辰變。$/);
+  assert.doesNotMatch(hard(unknown(noGender)).because, /紫微|命宮/);
+  // 隔壁時辰的命宮主星碰巧一樣：改講身宮（每個時辰一定不同）
+  assert.match(hard(known(ama, { h: 0, mi: 0 })).because, /^紫微身宮：/);
+  assert.match(hard(known(ming, { h: 6, mi: 20 })).because, /^紫微命宮主星：/);
+  assert.equal(hard(known(noGender, { h: 9, mi: 0 })).claim, '晚年和孩子，差一個時辰就是另一張盤');
+});
+
 test('時辰老師卡（沒有時間）：日柱 13 個時辰都一樣才說個性看得準；幸運色照最需要的五行有幾個時辰相同；記得時段、採用推測，總評跟著換', () => {
   for (const b of BIRTHS) {
     const cands = CANDS.get(b);

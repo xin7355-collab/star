@@ -16,7 +16,7 @@ import { ROLE_PEOPLE, ROLE_BRIEF, CROWDED_PEOPLE, say, starOf } from './people-t
 import { sanFang } from './ziwei-pattern.js';
 import { SHENGXIAO, ZHI } from './calendar.js';
 import { SIGN_DETAIL, TAGS, SHISHEN_GROUPS, tagLove, zwStar, signLove } from './reading-texts.js';
-import { SIGNS } from './zodiac.js';
+import { SIGNS, mainSunSign } from './zodiac.js';
 import { MONEY_TYPE, CHANNELS, KEEP_TIPS, ELEMENT_CARE, TOPIC_LIST, HELPER_LIFE, YOUNG_TOPIC, OLD_TOPIC, MIXED_60, MIXED_18 } from './topics-texts.js';
 import { yearWarnings, toneSumOf } from './warnings.js';
 import { warningsFor } from './warning-focus.js';
@@ -432,10 +432,16 @@ function moneyTopic(C) {
     zws && zws.tone < 0 && '田宅宮（紫微看存錢的宮）有化忌或空劫，家用支出容易超出預期',
   ].filter(Boolean);
   const leak = f.bijie || (zw && (zw.ji || zw.void));
-  const keepClaim = f.vault ? (leak ? '有財庫，但要防錢被分走' : '守得住：天生存得了錢') : f.vaultOpen ? '大進大出：要靠規則守財' : '錢不會自己留下來：要靠方法守';
+  // 八字有財庫、紫微卻說家用容易超支：兩邊都講。以前寫「天生存得了錢」，理由裡是「家用支出容易超出預期」
+  const homeLeak = !!zws && zws.tone < 0;
+  // 「被分走」是比劫（朋友、同儕）的事；只有財帛宮有卡關的星時，錢是進出不穩，不是被人分走
+  const vaultClaim = f.bijie ? '有財庫，但要防錢被分走' : leak ? '有財庫，但錢的進出要管好' : homeLeak ? '存得了錢，花費要抓緊' : '守得住：天生存得了錢';
+  const keepClaim = f.vault ? vaultClaim : f.vaultOpen ? '大進大出：要靠規則守財' : '錢不會自己留下來：要靠方法守';
   const K = Y ? Y.keep : O ? { ...KEEP_TIPS, ...O.keep } : { ...KEEP_TIPS, vault: '把錢慢慢換成看得到的資產（房子、定存、長期投資），讓財庫發揮作用。' };
-  const keepSo = [f.noVault && K.noVault, f.vaultOpen && K.openVault, f.vault && K.vault, f.bijie && K.bijie, zw && (zw.ji || zw.void) && K.leak].filter(Boolean).slice(0, 2).join('');
-  points.push({ top: true, tone: f.vault && !leak ? 'good' : leak || f.vaultOpen ? 'bad' : 'info', claim: keepClaim, because: end(keepWhy.join('；')), so: keepSo });
+  const keepSo = [f.noVault && K.noVault, f.vaultOpen && K.openVault, f.vault && K.vault, f.bijie && K.bijie, zw && (zw.ji || zw.void) && K.leak, homeLeak && K.home].filter(Boolean).slice(0, 2).join('');
+  const lucky = !!((zw && zw.lu) || (zws && zws.tone > 0)); // 紫微管錢、存錢的宮有祿
+  const keepTone = f.vault ? (leak || homeLeak ? 'info' : 'good') : leak ? 'bad' : f.vaultOpen && !lucky ? 'bad' : 'info';
+  points.push({ top: true, tone: keepTone, claim: keepClaim, because: end(keepWhy.join('；')), so: keepSo });
   // 4. 最適合、不建議的賺錢方式（8 種全部比一比在下面）；孩子講的是長大以後
   const topList = ch.top.map(shortLabel).join('、');
   const badList = ch.bad.map((c) => `${shortLabel(c)}（${firstReason(c, -1)}）`).join('；');
@@ -463,6 +469,7 @@ function moneyTopic(C) {
   if (f.bijie) keep.push(S.bijie);
   if (f.pian) keep.push(S.pian);
   if (zw && (zw.ji || zw.void)) keep.push(S.leak);
+  if (homeLeak) keep.push(S.home);
   if (f.noVault) keep.push(S.noVault);
   if (f.vaultOpen) keep.push(S.openVault);
   if (f.weak) keep.push(S.weak);
@@ -516,6 +523,11 @@ const LOVE_STYLE = {
   romance: { label: '魅力桃花型', fix: '桃花多：選擇時多看人品和價值觀，不急著定下來。' },
 };
 const AMOUNT_CLAIM = { low: '感情來得慢一點，要主動經營', mid: '緣分自然，感情能順順發展', high: '異性緣好、選擇多' };
+/**
+ * 配偶星不多不少，但配偶星、配偶宮是忌神，或日支被沖：結論兩邊都講。以前只看配偶星有幾個，一律寫「感情能順順發展」，
+ * 下面的理由卻是「感情容易帶來壓力」「相處要多磨合」「變動多」（360 位虛構的人裡 246 位有壞的、137 位只有壞的，2026-12-22）
+ */
+const MID_CARE = { helped: '另一半幫得上忙，相處要多花心思', plain: '緣分不缺，相處要多花心思' };
 const AMOUNT_SO = {
   low: '多參加有興趣的團體、課程，讓感情在相處裡自然發生；別因為年紀焦慮。',
   mid: '照自己的步調交往，重要的事多溝通就好。',
@@ -601,6 +613,8 @@ function loveTopic(C) {
   }
   // 緣分：八字配偶星（要有性別）、配偶宮、日支被沖、桃花
   let amount = null;
+  // 八字看緣分好不好：命裡有配偶星算一個好，配偶星、配偶宮是喜用各加一個，是忌神、日支被沖各扣一個
+  let fateGood = false;
   if (C.bazi && (C.gender === '男' || C.gender === '女')) {
     const stars = C.gender === '女' ? ['正官', '七殺'] : ['正財', '偏財'];
     let n = 0;
@@ -614,6 +628,9 @@ function loveTopic(C) {
     const dt = C.ys ? (ZHI_WX[day.zhi] === C.ys.primary || ZHI_WX[day.zhi] === C.ys.secondary ? '喜' : C.ys.avoid.includes(ZHI_WX[day.zhi]) ? '忌' : '平') : '平';
     const clashed = C.bazi.pillars.filter((p) => p && p.label !== '日柱' && branchRelations(p.zhi, day.zhi).includes('六沖'));
     const peach = C.ss.find((x) => x.name === '桃花');
+    const helps = [st, dt].filter((x) => x === '喜').length;
+    const cares = [st, dt].filter((x) => x === '忌').length + (clashed.length ? 1 : 0);
+    fateGood = amount !== 'low' && 1 + helps - cares > 0;
     const extra = [
       st === '喜' && `配偶星又是${W}的喜用（對${W}有幫助的五行），另一半是${W}的助力`,
       st === '忌' && `配偶星是${W}的忌神（對${W}不利的五行），${O ? O.starBad : '感情容易帶來壓力，選對人比早結婚重要'}`,
@@ -623,8 +640,8 @@ function loveTopic(C) {
       peach && `命帶桃花（${peach.at.join('、')}，主人緣和吸引力）`,
     ].filter(Boolean);
     points.push({
-      tone: amount === 'mid' ? 'good' : 'info',
-      claim: (O && O.amountClaim[amount]) || AMOUNT_CLAIM[amount],
+      tone: amount === 'mid' && !cares ? 'good' : 'info',
+      claim: amount === 'mid' && cares ? MID_CARE[helps ? 'helped' : 'plain'] : (O && O.amountClaim[amount]) || AMOUNT_CLAIM[amount],
       because: end(`${C.gender === '女' ? '女命以官殺為夫星' : '男命以財星為妻星'}（配偶星，代表伴侶的字），${W}命中有 ${n} 個${extra.length ? `；${extra.join('；')}` : ''}`),
       so: `${Y ? Y.amountSo[amount] : O ? O.amountSo[amount] : AMOUNT_SO[amount]}${clashed.length ? (O ? O.clashSo : '晚一點定下來、多溝通，變動就少。') : ''}`,
     });
@@ -658,7 +675,7 @@ function loveTopic(C) {
     });
   }
   // 兩個系統一致才講緣分的結論
-  const fateAgree = amount && wifeTone ? ((amount === 'low' && wifeTone === 'bad') ? 'late' : (amount !== 'low' && wifeTone === 'good') ? 'good' : null) : null;
+  const fateAgree = amount && wifeTone ? ((amount === 'low' && wifeTone === 'bad') ? 'late' : (fateGood && wifeTone === 'good') ? 'good' : null) : null;
   const yp = loveYears(C);
   // 照那幾年的年紀講（第三十八輪）：感情運旺的年份全在 60 歲以後照長輩講，跨過 60 歲分兩段（MIXED_60）
   const OL = OLD_TOPIC.love;
@@ -746,20 +763,29 @@ function helpersTopic(C) {
     const LUCKY = ['左輔', '右弼', '天魁', '天鉞'];
     const lucky = [C.palace('命宮'), C.palace('遷移')].flatMap((p) => p.minor.filter((s) => LUCKY.includes(s.name)).map((s) => `${s.name}在${pal(p.name)}`));
     const notes = [];
-    let good = lucky.length > 0;
+    // 幫得上忙的、相處要有耐心的各是哪些人。以前三個宮只要有一個好，結論就寫「人際是你的資源」，理由裡卻寫著
+    // 另外兩個宮煞星多、有化忌（360 位虛構的人裡 130 位看到這句，49 位的理由同時有壞的，2026-12-22）
+    const helps = [];
+    const cares = [];
     for (const [n, role] of [['僕役', H.zwRoles[life].僕役], ['父母', H.zwRoles[life].父母], ['遷移', '出外遇到的人']]) {
       const p = C.palace(n);
       const sf = sanFang(C.ziwei, p);
       const ji = [...p.major, ...p.minor].some((s) => s.mutagen === '化忌');
       if (n === '僕役' && ji) friendsBad = true;
       if (ji) notes.push(`${pal(n)}（管${role}）有化忌（卡關的記號），${role}的事容易牽掛`);
-      else if (sf.tone === 'good') { notes.push(`${pal(n)}（管${role}）連同三方四正（相關的三個宮）吉星多，${role}是${W}的助力`); good = true; }
+      else if (sf.tone === 'good') notes.push(`${pal(n)}（管${role}）連同三方四正（相關的三個宮）吉星多，${role}是${W}的助力`);
       else if (sf.tone === 'bad') notes.push(`${pal(n)}（管${role}）煞星多，和${role}相處要多一分耐心`);
+      if (ji || sf.tone === 'bad') cares.push(role);
+      else if (sf.tone === 'good') helps.push(role);
     }
+    const plus = helps.length + (lucky.length ? 1 : 0);
+    const bad = plus <= cares.length;
+    const good = !plus ? '' : lucky.length ? '做事常有人幫忙' : cares.length ? `${helps.join('、')}幫得上忙` : `人際是${W}的資源`;
+    const care = friendsBad ? H.friendsBad[life].claim : !cares.length ? '' : plus ? `和${cares.join('、')}相處要有耐心` : '人際要多一分耐心';
     if (lucky.length || notes.length) {
       zwPoint = {
-        tone: friendsBad ? 'bad' : good ? 'good' : 'info',
-        claim: friendsBad ? H.friendsBad[life].claim : lucky.length ? '做事常有人幫忙' : good ? `人際是${W}的資源` : '人際要多一分耐心',
+        tone: friendsBad ? (bad ? 'bad' : 'info') : bad ? 'info' : 'good',
+        claim: [good, care].filter(Boolean).join('，'),
         because: end([lucky.length && `紫微的${lucky.join('、')}（左輔右弼是助力、天魁天鉞是貴人的星）`, ...notes].filter(Boolean).join('；')),
         so: friendsBad ? H.friendsBad[life].so : say(H.thanks, life, W),
       };
@@ -1091,8 +1117,8 @@ function healthTopic(C) {
     else if (sf.tone === 'bad') points.push({ tone: 'info', claim: '壓力容易反映在身體上', because: '紫微疾厄宮（管身體的宮）連同三方四正（相關的三個宮）一起看，煞星多。', so: O ? O.busySo : '忙的時候也要排休息，睡眠第一個顧。' });
     else if (sf.tone === 'good') points.push({ tone: 'good', claim: '身體的底子不錯', because: '紫微疾厄宮（管身體的宮）連同三方四正（相關的三個宮）一起看，吉星多。', so: '維持現在的好習慣。' });
   }
-  const sun = C.natal ? C.natal.sun.sign : null;
-  if (sun !== null && sun !== undefined) points.push({ tone: 'info', claim: `太陽${SIGNS[sun].name}：多留意${SIGN_DETAIL[sun].body.split('，')[0].split('、').slice(0, 2).join('和')}`, because: `占星以星座配身體部位，${W}的太陽星座（出生時太陽在哪一座）是${SIGNS[sun].name}：${SIGN_DETAIL[sun].body}。`, so: '當作日常多留意的方向。' });
+  const sun = mainSunSign(C.natal);
+  if (sun !== null) points.push({ tone: 'info', claim: `太陽${SIGNS[sun].name}：多留意${SIGN_DETAIL[sun].body.split('，')[0].split('、').slice(0, 2).join('和')}`, because: `占星以星座配身體部位，${W}的太陽星座（出生時太陽在哪一座）是${SIGNS[sun].name}：${SIGN_DETAIL[sun].body}。`, so: '當作日常多留意的方向。' });
   // 身體的年份和人生時間軸同一套（warning-focus.js 的 warningsFor）：時間軸列「身體健康」的年份這裡一定講到。
   // 以前這裡自己挑（只看伏吟、天剋地沖、沖日支、太歲），不看災煞、白虎、羊刃，時間軸列了、這裡卻說「沒有要小心的年份」。
   // 輕重：伏吟、天剋地沖是整柱衝撞（−1），其他每一筆 −0.5；紫微化忌進疾厄宮 −1.5（時間軸沒有紫微，只有這裡多看）

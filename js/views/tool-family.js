@@ -65,6 +65,7 @@ export async function drawFamily(p, input, opts, { ctx, actions }) {
   const sorted = [p, ...people.filter((x) => x.id !== p.id).sort((a, b) => FAMILY_FIRST.indexOf(a.relation || '') - FAMILY_FIRST.indexOf(b.relation || ''))];
   const skipped = [];
   const members = [];
+  const untimed = []; // 沒填出生時間的人（老師卡外面點名）
   for (const x of sorted) {
     if (members.length >= MAX) {
       skipped.push(x.name);
@@ -83,6 +84,7 @@ export async function drawFamily(p, input, opts, { ctx, actions }) {
     m.call = x.id === p.id && p.self ? '你' : x.name;
     m.rel = x.self ? '' : relationLabel(x.relation, x.gender);
     members.push(m);
+    if (!inp.time) untimed.push(m.call);
   }
   const center = members[0];
   const others = members.slice(1);
@@ -109,7 +111,7 @@ export async function drawFamily(p, input, opts, { ctx, actions }) {
   // 今年的流年剩不到三個月時，老師講明年誰要多留意（和工作頁、人生專題同一條線）；推算過程兩年都列
   const next = lateInYear(opts.today, { year }) ? { year: year + 1, word: '明年' } : null;
   const nextWatch = next ? FM.familyOverview(named, next.year, next.word).watch : null;
-  const m = familyMaster({ me: center, others, overview, when: next || { year, word: '今年' }, watch: nextWatch || overview.watch });
+  const m = familyMaster({ me: center, others, overview, when: next || { year, word: '今年' }, watch: nextWatch || overview.watch, untimed });
 
   const summary = [];
   // 看得到的字不用日主、喜用這些術語（使用者 12/13）：講「天生的五行」「需要的五行」，怎麼看的收在下面的小摺疊

@@ -100,7 +100,7 @@
 | 計算核心覆蓋率 | 同上（自己讀報表；Node 內建的門檻參數會捨去小數） | 行 99.66%、分支 96.48%、函式 99.33%（底線 98.5／90.5／97.5） |
 | E2E（iPhone 13 尺寸，Chromium；CI 另跑 WebKit） | `npm run test:e2e` | 169 項全過 |
 | 版面稽核（對比、觸控大小、焦點、320／390／1440 寬） | `npm run qa:design` | 194 張快照全部 CLEAN |
-| 文案稽核（唸標題、結論和依據重複、術語沒白話、壞掉的字、老師口吻等九類） | `npm run qa:copy` | 688 張卡 0 問題 |
+| 文案稽核（唸標題、結論和依據重複、術語沒白話、壞掉的字、老師口吻、對不上命盤等十類） | `npm run qa:copy` | 726 張卡 0 問題 |
 | 品質底線沒被放寬（刪測試、加 skip、斷言變少、放寬門檻） | `node scripts/floor-guard.mjs` | 通過 |
 | 金鑰掃描 | `secret_gate.py --range` | 乾淨 |
 | 套件漏洞 | `npm audit --audit-level=high` | 0 個 |

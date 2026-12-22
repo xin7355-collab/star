@@ -346,6 +346,46 @@ test('真實的盤：看法相反的主題一定是觀點不同，不會被合�
   }
 });
 
+test('真實的盤：結論點名的每一家都查得到（V2 6H 可追溯）——說順的、提醒的那一列真的有同方向的依據，沒訊號的真的能看又沒有方向；注意清單也是', () => {
+  const SYS = /八字|紫微|占星|生命靈數|瑪雅曆/g;
+  const seen = new Set();
+  let named = 0;
+  const people = [ME, person({ gender: '女', birth: at(1962, 11, 20) }), person({ time: null, birth: at(1988, 3, 3) }), person({ gender: '女', birth: at(2020, 5, 5) })];
+  for (const p of people) for (const [type, date] of [['day', at(2026, 12, 6)], ['month', at(2026, 12, 6)], ['year', at(2026, 12, 6)], ['year', at(2028, 6, 1)]]) {
+    const r = run(p, type, date);
+    for (const x of r.rows) {
+      const tag = `${type} ${x.label}：${x.conclusion}`;
+      seen.add(x.cls);
+      const able = x.able.map((id) => sys(r, id).name);
+      const dirOfView = (name) => x.views.filter((v) => v.name === name && v.direction !== 'info').map((v) => v.direction);
+      // 一段一段看：這一段點名的系統，和這一段講的方向（說順、提醒、好壞都有、沒有訊號）對得上
+      for (const part of x.conclusion.split(/[，。；]/)) {
+        for (const name of part.match(SYS) || []) {
+          named += 1;
+          assert.ok(able.includes(name) || x.views.some((v) => v.name === name), `${tag}\n${name}不在這一列`);
+          const dirs = dirOfView(name);
+          if (/沒有特別的訊號/.test(part)) assert.deepEqual(dirs, [], `${tag}\n${name}明明有看法`);
+          else if (/好壞都有/.test(part)) assert.deepEqual(dirs, ['mixed'], tag);
+          else if (/都?說/.test(part) && !/當參考|主要看/.test(part)) assert.deepEqual(dirs, ['good'], tag);
+          else if (/提醒/.test(part)) assert.deepEqual(dirs, ['bad'], tag);
+          else if (/的看法/.test(part) && !/系統只有/.test(part)) assert.equal(dirs.length, 1, tag);
+        }
+      }
+      // 有方向的看法都要有依據：規則代號、哪一派、寫得出這件事本身
+      for (const v of x.views.filter((y) => y.direction !== 'info')) {
+        assert.ok(v.evidence.some((e) => e.ruleId && e.detail && Object.hasOwn(SCHOOLS, e.school) && (e.dir === v.direction || v.direction === 'mixed')), `${tag}\n${v.name}沒有同方向的依據`);
+      }
+    }
+    for (const w of r.warnings) {
+      const x = row(r, w.topic);
+      for (const name of w.systems) assert.ok(x.views.some((v) => v.name === name && ['bad', 'mixed'].includes(v.direction)), `${x.label}：${name}`);
+      for (const name of w.text.match(SYS) || []) assert.ok(x.able.some((id) => sys(r, id).name === name) || x.views.some((v) => v.name === name), `${x.label}：${w.text}`);
+    }
+  }
+  assert.deepEqual([...seen].sort(), ['agree', 'differ', 'insufficient', 'none', 'partial']);
+  assert.ok(named > 300, `只核對到 ${named} 個系統名`);
+});
+
 test('真實的盤：大環境不算票——拿掉天象、農民曆，每一列的分類都不變', () => {
   for (const [type, date] of [['day', at(2026, 12, 6)], ['day', at(2026, 3, 10)], ['day', at(2026, 3, 7)], ['year', at(2026, 3, 10)]]) {
     const r = run(ME, type, date);

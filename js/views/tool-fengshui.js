@@ -4,7 +4,7 @@
 import { h, s as svg, fill, segmented } from '../ui/dom.js';
 import { load, save, remove } from '../ui/storage.js';
 import { cardHead } from '../ui/icons.js';
-import { basisDetails } from '../ui/master.js';
+import { basisDetails, gapLine } from '../ui/master.js';
 import { asProcess } from '../ui/fold.js';
 import { order, playWhenVisible, scrollToEl } from '../ui/motion.js';
 import { AREAS, ISSUES, PRINCIPLE, tailor, pickIssues, STAR_CURE_WHY } from '../core/fengshui-fix.js';
@@ -277,6 +277,7 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
     onclick: () => askOrientation().then((st) => (st === 'granted' ? openCompass({ sheet: ctx.sheet, personal: r.personal, targets: compassTargets }) : compassDenied(ctx.sheet))),
   });
 
+  const basis = basisText(fengshuiBasis({ kua: !!r.personal, ys: !!ys, noHour: !input.time }), opts);
   const cards = [
     h(
       'section',
@@ -290,7 +291,8 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
       // 怎麼算出「對你有幫助的五行」是推算過程（日主強弱、扶抑、調候），收在小摺疊裡；結論的擺設照樣攤開
       ys ? h('details', { class: 'more' }, h('summary', { text: `「${ys.primary}」怎麼算出來的` }), h('p', { class: 'small', text: `${ys.reasons.join('')}${th ? ` ${th.brief}` : ''}` })) : h('p', { class: 'warn', text: '生日資料不完整，擺設建議只能給一般原則。' }),
       // 這一頁沒有老師卡，第一張就是結論：依據跟在它後面
-      basisDetails(basisText(fengshuiBasis({ kua: !!r.personal, ys: !!ys }), opts)),
+      gapLine(basis),
+      basisDetails(basis),
     ),
     h(
       'section',

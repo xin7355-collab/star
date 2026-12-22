@@ -8,6 +8,8 @@
 //
 // 只改講法、不改判斷：好壞、最順的日子、行運的吉凶全部照 periodMaster、computeFortune、natalTransits 算好的結果。
 
+import { gapSky } from './data-gap.js';
+
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 const end = (t) => (t && !/[。！？]$/.test(t) ? `${t}。` : t);
 const trim = (t) => String(t || '').replace(/[。；]$/, '');
@@ -95,16 +97,18 @@ export function scopeNote({ sign, period, own = false, name = '你' }) {
 /**
  * @param {{fortune:object, master:object, aspects?:object[]|null, name?:string}} o
  *   fortune：computeFortune；master：periodMaster（同一份 fortune）；aspects：natalTransits 的 aspects（看自己的星座才有，
- *   看別的星座不放：那是查看的人自己的星盤，放在別的星座底下會以為是那個星座的事）；name：「你」或家人的名字
- * @returns {{lead:string, paras:{k:string, tone:string, text:string}[]}}
+ *   看別的星座不放：那是查看的人自己的星盤，放在別的星座底下會以為是那個星座的事）；name：「你」或家人的名字；
+ *   noHour：沒填出生時間（那一段少看了什麼要在外面講；沒有那一段就沒有東西可少，不寫）
+ * @returns {{lead:string, paras:{k:string, tone:string, text:string}[], gap:string}}
  */
-export function periodStory({ fortune, master, aspects = null, name = '你' }) {
+export function periodStory({ fortune, master, aspects = null, name = '你', noHour = false }) {
   const W = name && name !== '你' ? name : '你';
+  const mine = fromTransits(aspects, W);
   const paras = [
     ...fromMaster(master),
     fromTiming(fortune, master),
     fromNotes(fortune, master),
-    fromTransits(aspects, W),
+    mine,
   ].filter((p) => p && p.text);
-  return { lead: master && master.verdict ? master.verdict : '', paras };
+  return { lead: master && master.verdict ? master.verdict : '', paras, gap: mine && noHour ? gapSky(W) : '' };
 }

@@ -11,6 +11,7 @@ import { addDays, isoDate, daysInMonth, MAX_YEAR } from '../core/date.js';
 import { DIR_WORD, DATA_NOTE, LEVEL_LABEL, STEP_LABEL, LIMITS, TOPIC_GROUPS, groupTitles } from '../core/cross-texts.js';
 import { SCHOOLS, citeText } from '../core/sources.js';
 import { rolesLine } from '../core/system-roles.js';
+import { gapCross } from '../core/data-gap.js';
 import { loadProfile, ziweiOpts } from './profile.js';
 
 const TONE = { good: 'tone-good', bad: 'tone-bad', mixed: 'tone-info', info: 'tone-info' };
@@ -81,6 +82,7 @@ export async function drawCross(p, input, opts, { ctx }) {
   const nextBtn = h('button', { type: 'button', class: 'btn small ghost', onclick: () => go(clamp(shift(date, type, 1), birth)) });
   const todayBtn = h('button', { type: 'button', class: 'btn small', text: '回到今天', onclick: () => go(clamp(today, birth)) });
   const note = h('p', { class: 'muted small', id: 'cross-period-note' });
+  const gapBox = h('div'); // 沒填出生時間、性別少看了哪幾家（換期間時跟著換）
   const periods = h('div', { class: 'cross-periods' });
   const warnBody = h('div', { class: 'cross-warn-body' });
   const groupBodies = TOPIC_GROUPS.map(() => h('div', { class: 'cross-rows-body' }));
@@ -167,6 +169,7 @@ export async function drawCross(p, input, opts, { ctx }) {
     nextBtn.disabled = isoDate(date) >= isoDate(LAST);
     todayBtn.hidden = isoDate(date) === isoDate(clamp(today, birth));
     note.textContent = `${rolesLine(type)}${X.PERIOD_NOTE[type]}`;
+    fill(gapBox);
     let r;
     try {
       r = compute();
@@ -179,6 +182,8 @@ export async function drawCross(p, input, opts, { ctx }) {
       topicCards(shownLife || 'work');
       return;
     }
+    const gap = gapCross(r.systems);
+    fill(gapBox, gap ? h('p', { class: 'muted fine data-gap', text: gap }) : null);
     fill(periods, h('h3', { text: r.label }), h('ul', { class: 'cross-systems' }, r.systems.map(sysLine)));
     fill(warnBody, r.warnings.length
       ? h('ul', { class: 'reasons cross-warn-list' }, r.warnings.map((w) => h('li', { class: 'tone-bad' },
@@ -205,6 +210,7 @@ export async function drawCross(p, input, opts, { ctx }) {
     h('div', { class: 'cross-date' }, h('label', { class: 'field' }, h('span', { class: 'field-label', text: '以哪一天為準' }), dateInput)),
     h('div', { class: 'actions cross-step' }, prevBtn, nextBtn, todayBtn),
     note,
+    gapBox,
     prof.edgeNote ? h('p', { class: 'warn', text: prof.edgeNote }) : null,
     h('details', { class: 'more', id: 'cross-periods' }, h('summary', { text: '各系統看的期間（起訖不一樣）' }), periods));
   const warnCard = h('section', { class: 'card', id: 'cross-warn' },

@@ -7,6 +7,7 @@
 
 import { ageAt, lifeAt } from './age.js';
 import { natalSpan, yearSpan, YEAR_RULE } from './span.js';
+import { gapFamily } from './data-gap.js';
 
 /** 對方是哪一型的幫手（日主五行）→ 什麼事找這個人 */
 const askText = (wx, B) => ({
@@ -164,7 +165,7 @@ function kindOf(others) {
  * @param {{name:string, items:string[]}[]} o.watch 那一年要注意的人（familyOverview 的 watch）
  * @returns {{verdict:string, points:object[], closing:string, basis:object}|null} 只有一個人時回傳 null
  */
-export function familyMaster({ me, others, overview, when, watch }) {
+export function familyMaster({ me, others, overview, when, watch, untimed = [] }) {
   if (!others.length) return null;
   const members = [me, ...others];
   const friends = others.some(isFriend);
@@ -214,6 +215,7 @@ export function familyMaster({ me, others, overview, when, watch }) {
         '沒有出生時間的人少一柱，合沖會看得比較粗。',
         '怎麼樣算「合得來」「要磨合」沒有公認的算法，各家老師說法不同。',
       ],
+      gap: gapFamily(untimed),
     },
   };
 }

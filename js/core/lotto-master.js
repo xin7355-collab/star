@@ -6,6 +6,7 @@
 // 看得到的字不寫十神、身強身弱（放「為什麼」）。純函式，可在 Node 測試（tests/lotto-master.test.js）。
 
 import { natalSpan, daySpan } from './span.js';
+import { GAP_BAZI } from './data-gap.js';
 
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 
@@ -122,7 +123,7 @@ function because(d, which) {
  * @param {object|null} o.natal natalWealth(bazi)
  * @param {'young'|'work'|'old'} [o.life]
  * @param {string} [o.natalText] 「天生靠哪一種財」的為什麼（長輩先換好講法）；沒給就用 natal.lines
- * @param {boolean} [o.noHour] 沒有出生時間：「換年換日」不講 23 點後出生算哪一天
+ * @param {boolean} [o.noHour] 沒有出生時間：「換年換日」不講 23 點後出生算哪一天，外面多一行少看了什麼
  */
 export function lottoMaster({ list, natal, life = 'work', natalText = '', noHour = false }) {
   if (!natal || !list || list.length < 2) return null;
@@ -170,6 +171,7 @@ export function lottoMaster({ list, natal, life = 'work', natalText = '', noHour
       cites: ['windfall:指數'],
       dates: ['daily.day', ...(noHour ? [] : ['bazi.birth'])],
       limits: ['哪一天買、選哪一組號碼，中獎機率都一樣；這裡講的是錢運，不是中獎的日子。', '只看這七天，沒有看大運和流年。'],
+      gap: noHour ? GAP_BAZI : '',
     },
   };
 }

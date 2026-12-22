@@ -40,8 +40,9 @@ const ALL = [
   ['我需要的人', B.peopleBasis({ gan: ['庚', '甲'], noHour: true })],
   ...HAND_SCHOOLS.map(({ id }) => [`掌紋 ${id}`, B.palmBasis({ school: id })]),
   ['配對 快速', B.matchBasis({})],
-  ['配對 精準', B.matchBasis({ full: true, bazi: true, noHour: true })],
+  ['配對 精準', B.matchBasis({ full: true, bazi: true, untimed: ['林小美'] })],
   ...[true, false].map((kua) => [`開運佈置 命卦 ${kua}`, B.fengshuiBasis({ kua })]),
+  ['開運佈置 沒時間', B.fengshuiBasis({ noHour: true })],
   ...[true, false].flatMap((coins) => [true, false].map((chart) => [`解惑 銅錢 ${coins} 命盤 ${chart}`, B.divineBasis({ coins, chart })])),
   ['解惑 命盤沒時間', B.divineBasis({ chart: true, noHour: true })],
 ];
@@ -122,6 +123,15 @@ test('5E：照這個人實際用到的列——沒排紫微、沒填血型、沒
     assert.ok(make({ noHour: true }).limits.includes(noHour));
     assert.ok(!make({ noHour: false }).limits.includes(noHour));
   }
+  // 開運佈置、解惑的命盤那一段還用到紫微：沒有時間排不出來，也不講 23 點後出生算哪一天
+  const noZiwei = '沒有出生時間：紫微排不出來；八字只看年、月、日三柱。';
+  for (const make of [B.fengshuiBasis, (o) => B.divineBasis({ chart: true, ...o })]) {
+    assert.ok(make({ noHour: true }).limits.includes(noZiwei));
+    assert.ok(!make({ noHour: false }).limits.includes(noZiwei));
+    assert.ok(!make({ noHour: true }).dates.includes('bazi.birth'));
+    assert.ok(make({ noHour: false }).dates.includes('bazi.birth'));
+  }
+  assert.ok(!B.divineBasis({ noHour: true }).limits.includes(noZiwei), '沒有加命盤那一段就不講');
   // 換星座那天出生、沒填時間：今天的好壞沒有用到星座，就不列西洋占星
   assert.deepEqual(B.dayBasis({ systems: ['八字', '生命靈數', '農民曆'] }).schools, ['fuyi', 'numerology']);
   assert.ok(!B.yearBasis({ natal: false }).schools.includes('western'));
@@ -147,7 +157,9 @@ test('5E：照這個人實際用到的列——沒排紫微、沒填血型、沒
   assert.deepEqual(B.matchBasis({}).cites, ['match:星座']);
   assert.deepEqual(B.matchBasis({ full: true }).cites, ['match:合盤']);
   assert.deepEqual(B.matchBasis({ full: true, bazi: true }).cites, ['match:合盤', 'family:生剋']);
-  assert.doesNotMatch(limits(B.matchBasis({ noHour: true })), /月亮/, '只比太陽星座時不講月亮');
+  assert.doesNotMatch(limits(B.matchBasis({ untimed: ['林小美'] })), /月亮/, '只比太陽星座時不講月亮');
+  assert.match(limits(B.matchBasis({ full: true, untimed: ['林小美'] })), /有人沒有出生時間/);
+  assert.doesNotMatch(limits(B.matchBasis({ full: true })), /有人沒有出生時間/);
   // 沒填性別排不出命卦：不列八宅派
   assert.ok(!B.fengshuiBasis({ kua: false }).schools.includes('bazhai'));
   assert.match(limits(B.fengshuiBasis({ kua: false })), /還沒填性別/);

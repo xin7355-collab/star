@@ -225,7 +225,7 @@ test('八字讀盤版：喜用五行換成十神講白話（需要貴人、夥�
   const m = baziMaster({
     ys, gejuStatus: g.status, dayun: { ganzhi: cur.ganzhi, tone: ganzhiTone(b, cur.ganzhi) },
     dm: b.dayMaster, image: '像大江大海', dom: dominantShishen(b), geju: g, nextYun: { ganzhi: next.ganzhi, startYear: next.startYear, tone: ganzhiTone(b, next.ganzhi) }, year: 2026, birthYear: b.birthYear,
-    yunList: b.yun.list.map((d) => ({ startYear: d.startYear, endYear: d.endYear, tone: ganzhiTone(b, d.ganzhi) })),
+    yunList: b.yun.list.map((d) => ({ ganzhi: d.ganzhi, startYear: d.startYear, endYear: d.endYear, tone: ganzhiTone(b, d.ganzhi) })),
   });
   // 先總評（口吻範本）：成格才說「底子不錯」，有計算依據
   assert.equal(m.verdict, '你的命底子不錯：壬水像大江大海、能量足，最需要「火」（扶抑法）——資源、金錢和實際成果。');

@@ -660,11 +660,11 @@ export function mountJiehuo(root, ctx) {
     const thisYear = career.future.years[0];
     const ys = prof.bazi ? (await import('../core/bazi.js')).yongShen(prof.bazi) : null;
     // walk：老師解卦「往哪個方位走走」避開這一年的煞位（和開運佈置同一張表，V2 第 1 輪 F2）
-    return { p, who, area, days, thisYear, birthYear: input.date.y, blood: BLOOD[p.bloodType] || null, ys, items: ys ? F.ELEMENT_ITEMS[ys.primary] : null, walk: F.walkDirs(ys, today) };
+    return { p, who, area, days, thisYear, noHour: !input.time, birthYear: input.date.y, blood: BLOOD[p.bloodType] || null, ys, items: ys ? F.ELEMENT_ITEMS[ys.primary] : null, walk: F.walkDirs(ys, today) };
   }
 
   /** 依據與限制：這個工具沒有老師卡，放在推算過程第一張的最後面（照哪一派起卦、斷吉凶，卦讀不到什麼） */
-  const basisBox = (coins, extra) => basisDetails(basisText(divineBasis({ coins, chart: !!extra, noHour: !!extra && !ctx.inputOf(extra.p).time }), ctx.getSettings()));
+  const basisBox = (coins, extra) => basisDetails(basisText(divineBasis({ coins, chart: !!extra, noHour: !!extra && extra.noHour }), ctx.getSettings()));
 
   /** 換個角度看：互卦、錯卦、綜卦。梅花的互卦遇乾坤改取變卦的互卦，和上面體用四階段用的是同一個 */
   function anglesBlock(cast, T) {
@@ -843,7 +843,7 @@ export function mountJiehuo(root, ctx) {
         hexaEl(cast.base, mv, '現在'),
         mv.length ? h('span', { class: 'hexa-arrow', 'aria-hidden': 'true', text: '→' }) : null,
         mv.length ? hexaEl(cast.bian, [], '之後', mv) : null),
-      storyBody({ lead: s.lead, paras: s.paras }),
+      storyBody({ lead: s.lead, paras: s.paras, gap: s.gap }),
       h('h3', { text: '先做這幾件事' }),
       h('ol', { class: 'plan' }, order(s.steps.map((t) => h('li', { text: t })))),
       h('div', { class: 'actions' },

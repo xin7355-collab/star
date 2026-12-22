@@ -123,6 +123,7 @@ test('八字老師卡的依據與限制：只列這張卡用到的流派和出�
       '格局只看月令（出生月份那個字）定一生的主軸，和喜用神是兩套看法；兩者說法不同時，開運佈置、幸運色照喜用神。',
       '大運的好壞照喜用神看天干、地支各自的喜忌；交運日照出生時間和節氣推算。',
     ],
+    gap: '',
   });
   assert.deepEqual(baziCard('三姨').m.basis.schools, ['fuyi', 'geju', 'waige']);
   assert.ok(baziCard('三姨').m.basis.limits.includes('外格一派順勢取五行，和扶抑法的取法不同；兩派並列，不合成一個答案。'));
@@ -212,6 +213,7 @@ test('basisText：代號換成畫面上的字，重複的只列一次、查不�
     cites: ['《子平真詮》的取格與成敗救應（待考證）'],
     dates: ['瑪雅・生日換年'],
     limits: ['限制句照原樣。'],
+    gap: '',
   });
-  assert.deepEqual(basisText({}), { schools: [], cites: [], dates: [], limits: [] });
+  assert.deepEqual(basisText({}), { schools: [], cites: [], dates: [], limits: [], gap: '' });
 });

@@ -19,6 +19,8 @@
 //   I 斷語重講三行結論：斷語緊接著就是三行結論，斷語逐字重講某一行的標題或「怎麼做」6 個字以上（「」裡的字照算：
 //     「你是「主動熱烈型」」也是重講），同一句話一打開就連看兩遍。斷語講總評，三行結論講細節（2026-12-15：
 //     生命靈數斷語就是第一行結論、紫微斷語把三行標題接起來、健康斷語和第三行列同一串年份）。
+//   J 對不上命盤：老師寫「2027 丁未年是正財年」「命宮借對宮的天機」，這個人的命盤不是這樣（V2 第 6 輪 6H；怎麼比在 chart-facts.mjs）。
+//     認得出來的寫法才核對，所以另外記核對了幾件：改了寫法、認不出來，件數會掉，低於 FACTS_MIN 也算問題。
 //
 // 用法：node scripts/copy-audit.mjs              印出摘要；全部的卡片文字和問題寫到 test-results/copy-audit.json
 //       node scripts/copy-audit.mjs --fail       有任何問題就以失敗結束（給 CI 用）
@@ -27,7 +29,8 @@ import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { hasGloss, jargonIn, voiceProblems, restated, restatedYear } from './copy-rules.mjs';
+import { hasGloss, jargonIn, voiceProblems, restated, restatedYear, mixedSchools } from './copy-rules.mjs';
+import { chartOf, checkFacts } from './chart-facts.mjs';
 import { termsIn } from '../js/core/glossary.js';
 import { QUESTIONS, scoreQuiz, itemsOf } from '../js/core/quiz.js';
 
@@ -49,6 +52,8 @@ const PEOPLE = [
   // 放最後：PEOPLE[1] 是配對用的
   { id: `p-${hex(4)}`, name: '小寶', fullName: '王小寶', gender: '男', relation: 'child', createdAt: '2026-11-24T00:00:00.000Z', raw: raw(2020, 5, 5, '10:00') },
 ];
+
+const TODAY = { y: 2026, m: 11, d: 29 }; // 稽核固定的「今天」：瀏覽器的時鐘和 J 類的命盤用同一天
 
 async function server() {
   const proc = spawn(process.execPath, [`${ROOT}scripts/serve.mjs`, '0'], { stdio: ['ignore', 'pipe', 'inherit'] });
@@ -142,7 +147,7 @@ async function crawl() {
     }
   }, PEOPLE);
   const page = await ctx.newPage();
-  await page.clock.setFixedTime(new Date('2026-11-29T10:00:00+08:00'));
+  await page.clock.setFixedTime(new Date(Date.UTC(TODAY.y, TODAY.m - 1, TODAY.d, 2))); // 台北早上 10 點
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(url);
@@ -393,15 +398,50 @@ export function analyze(cards) {
   return issues;
 }
 
+/** J 類至少要核對到幾件（四個人合計，2026-12-22 是 740 多件）。掉到這條以下＝寫法改了、認不出來，不是沒有錯 */
+const FACTS_MIN = 600;
+/** J：每張卡看得到的句子和「為什麼」一句一句對回這個人的命盤 */
+export function factIssues(cards) {
+  const charts = new Map(PEOPLE.map((p) => [p.name, chartOf({
+    date: { y: p.raw.year, m: p.raw.month, d: p.raw.day }, gender: p.gender, bloodType: p.bloodType || '',
+    time: p.raw.time ? { h: Number(p.raw.time.slice(0, 2)), mi: Number(p.raw.time.slice(3)) } : null,
+  }, TODAY)]));
+  const issues = [];
+  const seen = new Set();
+  let n = 0;
+  for (const c of cards) {
+    const [first, second = ''] = c.where.split('｜');
+    const chart = charts.get(first === '我的' ? second.replace(/的卡片$/, '') : first);
+    // 太陽回歸盤是另一張盤（這一年的上升，不是命盤的上升）；占卜的卡沒有寫是誰的
+    if (!chart || c.title.endsWith('的太陽回歸盤')) continue;
+    const o = { others: /家人關係|我需要的人|的卡片$/.test(c.where), years: /人生時間軸|未來 \d+ 年|歲起 \d+ 年/.test(c.title) };
+    const lines = [...c.verdict, ...c.why, ...(c.points || []).flatMap((p) => [p.claim, ...p.lines]), ...(c.story || []), ...(c.combos || [])];
+    for (const t of new Set(lines)) {
+      const mixed = mixedSchools(t);
+      if (mixed) issues.push({ kind: 'J', card: `${c.where}｜${c.title}`, text: mixed });
+      const r = checkFacts(t, chart, o);
+      n += r.n;
+      for (const b of r.bad) {
+        const k = `${c.title}|${b}`;
+        if (!seen.has(k)) issues.push({ kind: 'J', card: `${c.where}｜${c.title}`, text: `${b}：${t.slice(0, 80)}` });
+        seen.add(k);
+      }
+    }
+  }
+  if (n < FACTS_MIN) issues.push({ kind: 'J', card: '全部', text: `只核對到 ${n} 件命盤上的事，至少要 ${FACTS_MIN} 件：老師卡的寫法改了的話，chart-facts.mjs 要跟著認得` });
+  return { n, issues };
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { shots, errors } = await crawl();
-  const issues = analyze(shots);
+  const facts = factIssues(shots);
+  const issues = [...analyze(shots), ...facts.issues];
   mkdirSync(OUT, { recursive: true });
   writeFileSync(`${OUT}/copy-audit.json`, JSON.stringify({ cards: shots, issues, errors }, null, 1));
   const by = (k) => issues.filter((x) => x.kind === k);
-  console.log(`文案稽核：${shots.length} 張卡；唸標題 ${by('A').length}、結論和依據重複 ${by('B').length}、術語沒白話 ${by('C').length} 張卡、壞掉的字 ${by('D').length}、老師口吻 ${by('E').length}、看得到的老師字有術語 ${by('F').length}、叮嚀重講看得到的話 ${by('G').length}、叮嚀再判一次看得到的年份 ${by('H').length}、斷語重講三行結論 ${by('I').length}`);
+  console.log(`文案稽核：${shots.length} 張卡；唸標題 ${by('A').length}、結論和依據重複 ${by('B').length}、術語沒白話 ${by('C').length} 張卡、壞掉的字 ${by('D').length}、老師口吻 ${by('E').length}、看得到的老師字有術語 ${by('F').length}、叮嚀重講看得到的話 ${by('G').length}、叮嚀再判一次看得到的年份 ${by('H').length}、斷語重講三行結論 ${by('I').length}、對不上命盤 ${by('J').length}（核對 ${facts.n} 件）`);
   if (errors.length) console.log(`頁面錯誤 ${errors.length} 個：${errors.slice(0, 3).join('；')}`);
   // G、H 以前沒列出明細（只有數字），CI 紅燈時要去翻 JSON 才知道是哪張卡
-  for (const k of ['D', 'A', 'B', 'C', 'E', 'F', 'G', 'H', 'I']) for (const x of by(k).slice(0, 400)) console.log(`${k}　${x.card}\n　　${x.text}`);
+  for (const k of ['D', 'A', 'B', 'C', 'E', 'F', 'G', 'H', 'I', 'J']) for (const x of by(k).slice(0, 400)) console.log(`${k}　${x.card}\n　　${x.text}`);
   if (process.argv.includes('--fail') && (issues.length || errors.length)) process.exit(1);
 }

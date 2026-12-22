@@ -130,3 +130,50 @@ export function restatedYear(close, visible, year = null) {
   }
   return '';
 }
+
+/**
+ * 結論和理由方向相反（V2 第 6 輪 6H：白話和專業要一致）：標成好的重點，理由裡要小心的比幫得上的多；標成壞的反過來。回傳哪裡相反，空字串＝沒有。
+ * 2026-12-22 抓到：感情專題寫「緣分自然，感情能順順發展」，理由是「感情容易帶來壓力；相處要多磨合；變動多」；人際專題寫「人際是你的資源」，
+ * 三個宮有兩個要小心。只數命盤看好壞的固定講法，不猜一般的字：拿單元測試排出的三萬多點量過，抓到的都是真的寫反
+ */
+const WHY_GOOD = /的助力|能幫|幫得上|吉星多|福氣|喜用|整體順|較順|越順|平順|貴人的星|助力多|走順運|不沖|不刑|(?<!沒)有財庫(?!（[^）]*），但)|有祿/g;
+const WHY_BAD = /帶來壓力|多磨合|變動多|煞星多|多一分耐心|有化忌|容易牽掛|忌神|阻力較多|壓力較大|壓力大|常遇阻礙|把錢分走|容易起伏|去得快|超出預期|進出都大|不會自己留下來/g;
+export function crossed(tone, because) {
+  const count = (re) => (String(because || '').match(re) || []).length;
+  const [good, bad] = [count(WHY_GOOD), count(WHY_BAD)];
+  if (tone === 'good' && bad > good) return `標成好的，理由裡要小心的比較多（${good} 比 ${bad}）`;
+  return tone === 'bad' && good > bad ? `標成壞的，理由裡幫得上的比較多（${good} 比 ${bad}）` : '';
+}
+
+/**
+ * 同一句話不能混用兩派（V2 第 6 輪 6H）：同一件事兩派算法不同，寫在同一句裡讀起來像同一個來源。
+ * 明講是在比較的可以（「兩派並列」「在扶抑法裡是要少碰的」）。文昌兩版的規則見 .claude/rules/wenchang.md。回傳混了哪兩派，空字串＝沒有
+ */
+const SCHOOL_PAIRS = [['紫微通行版和中州派', /中州派/, /通行版|全書|飛星派/], ['瑪雅的 13 月亮曆和傳統曆', /13 月亮曆/, /傳統(?:瑪雅|馬雅)?曆/], ['坊間文昌和《三命通會》', /坊間/, /三命通會/],
+  ['白虎的黃道和年煞', /黃道|黑道/, /年煞|歲神/], ['扶抑和調候', /扶抑/, /調候/], ['八宅和飛星', /八宅/, /飛星/]];
+const COMPARING = /兩派|兩種|另一|不同|並列|相反|對照|分開|法裡/;
+export function mixedSchools(text) {
+  for (const s of String(text || '').split(/(?<=[。；])/)) {
+    const hit = COMPARING.test(s) ? null : SCHOOL_PAIRS.find(([, a, b]) => a.test(s) && b.test(s));
+    if (hit) return `${hit[0]}寫在同一句：${s}`;
+  }
+  return '';
+}
+
+/**
+ * 看得到的字（斷語、結論、叮嚀）寫到的年份和系統，同一張卡的重點或「為什麼」裡要找得到（V2 第 6 輪 6H：不編造、不引用沒有的推算）。
+ * 「2028–2037」這種一段的只看起頭那一年：依據常寫「2028 年交運」。今年不算：整張卡講的就是今年。
+ * 命盤上有沒有那一顆星、那一年是不是正財年，由 scripts/chart-facts.mjs 核對；這裡只管「講了卻沒有依據」。
+ */
+const SYSTEM_BASIS = [['八字', /八字|日主|干支|五行|大運|流年/], ['紫微', /紫微|[命財遷福父田官僕疾子夫兄].{1,2}宮/], ['占星', /占星|星盤|太陽|月亮|上升/], ['星盤', /占星|星盤|太陽|月亮|上升/],
+  ['生命靈數', /生命靈數|主命數|流年數/], ['瑪雅', /瑪雅|印記/], ['血型', /血型/], ['姓名學', /姓名|五格/], ['稱骨', /稱骨|骨重/]];
+export function ungrounded(first, second, year = null) {
+  const found = new Set();
+  for (const m of String(second).matchAll(/(?<!\d)(20\d\d)(?:[–-](20\d\d))?(?!\d)/g)) for (let y = Number(m[1]); y <= Number(m[2] || m[1]); y += 1) found.add(y);
+  const out = [];
+  for (const m of String(first).matchAll(/(?<![\d–-])(20\d\d)(?!\d)/g)) if (Number(m[1]) !== year && !found.has(Number(m[1]))) out.push(m[1]);
+  // 「一輩子的事看八字」是指路（請到別的工具看），不是照八字下的結論
+  const said = String(first).replace(/的事看(?:八字|紫微|占星)/g, '');
+  for (const [name, re] of SYSTEM_BASIS) if (said.includes(name) && !re.test(second)) out.push(name);
+  return [...new Set(out)];
+}

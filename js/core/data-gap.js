@@ -1,0 +1,36 @@
+// 沒填出生時間時，老師的話下面多一行：少看了什麼（V2 第 6 輪 6H，規格「缺資料要說」）。
+// 以前只有人生專題、工作、綜合解讀、我需要的人在外面講；今日、時運、八字、人生時間軸、家人、開運佈置、配對、姓名、樂透、解惑、
+// 交叉分析都收在推算過程或「依據與限制」裡，沒打開的人不知道這份結論少看了一部分，會當成和有時間的人一樣準。
+// 句子集中一份：每頁各寫一句，久了同一件事會講成不一樣的意思。第二層的限制寫得比較細（少一柱、月亮差幾度），這裡是白話，不用術語。
+// 查不到出生時間的人每天都會看到這一行：只寫一句、用小字，不用警告色。
+
+const LACK = '沒填出生時間：';
+const THREE = '只看年、月、日';
+
+/** 只用到八字的（今日、八字、人生時間軸、樂透） */
+export const GAP_BAZI = `${LACK}八字${THREE}，補上更準。`;
+/** 開運佈置：需要的五行照八字、命裡的財庫照八字和紫微 */
+export const GAP_HOME = `${LACK}五行${THREE}，財庫少看紫微。`;
+/** 姓名學：筆畫和出生時間無關，只有「八字需要的五行」那一點會不一樣 */
+export const GAP_NAME = `${LACK}八字需要的五行${THREE}。`;
+
+/** 時運的「對你個人」那一段：出生時的月亮、上升要有時間才看 */
+export const gapSky = (name) => `${LACK}「對${name}個人」沒看月亮和上升。`;
+/** 解惑的「你的命盤」那一段（卦和出生時間無關） */
+export const gapChart = (name) => `${LACK}「${name}的命盤」少看紫微，八字${THREE}。`;
+
+/** 好幾個人一起看時點名是誰沒填；最多列三個，再多寫人數 */
+const who = (names) => (names.length > 3 ? `${names.slice(0, 3).join('、')}等 ${names.length} 個人` : names.join('、'));
+export const gapFamily = (names) => (names.length ? `${who(names)}${LACK}八字${THREE}，補上更準。` : '');
+/** 配對的精準模式：月亮一天走 12° 左右，沒有時間只能用當天中間的位置 */
+export const gapPair = (names) => (names.length ? `${who(names)}${LACK}月亮的位置差幾度，感情看得比較粗。` : '');
+
+/**
+ * 交叉分析：各系統自己記的缺口（cross-analysis.js 的 gaps），同一項資料合成一句。
+ * @param {{gaps:{fix:string, what:string}[]}[]} systems
+ */
+export function gapCross(systems) {
+  const byFix = new Map();
+  for (const g of systems.flatMap((s) => s.gaps)) byFix.set(g.fix, [...(byFix.get(g.fix) || []), g.what]);
+  return [...byFix].map(([fix, what]) => `沒填${fix}：少看${[...new Set(what)].join('、')}，補上更準。`).join('');
+}

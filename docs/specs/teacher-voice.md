@@ -10,7 +10,7 @@
 2026-12-13 起也包括「老師說」的白話敘述：`today-story.js`（今日）、`period-story.js`（時運）、`jiehuo-story.js`（解惑的老師解卦）。
 
 自動檢查：`scripts/copy-rules.mjs` 的 `VOICE_RULES`、`yearsWithoutAge`、`JARGON`。單元測試的 `lintMaster`（`tests/helpers/copy-lint.js`）
-和文案稽核 `npm run qa:copy` 的 E 類（口吻）、F 類（看得到的字有術語）共用。
+和文案稽核 `npm run qa:copy` 的 E 類（口吻）、F 類（看得到的字有術語）、J 類（對不上命盤、同一句混兩派）共用。
 
 ## 三個字：專業、明確、簡單
 

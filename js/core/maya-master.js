@@ -410,7 +410,7 @@ export function mayaSelfMaster(mine, { name = '你', yearKin = null } = {}) {
     yearRel,
     combos: [
       { label: '今日', why: '每天的瑪雅印記和你的關係', go: ['today', {}] },
-      { label: '綜合解讀', why: '瑪雅和八字、紫微、星盤一起看，哪些說法一致', go: ['destiny', { tool: 'reading' }] },
+      { label: '綜合解讀', why: '瑪雅和八字、星盤這些一起看，哪些說法一致', go: ['destiny', { tool: 'reading' }] },
     ],
   };
 }

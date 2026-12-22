@@ -8,6 +8,7 @@ import { ageAt, lifeAt } from './age.js';
 import { LUCKY_COLORS } from './daily.js';
 import { SANCAI_RELATION } from './name-texts.js';
 import { natalSpan as natal } from './span.js';
+import { GAP_NAME } from './data-gap.js';
 
 /** 代表自己那一格（人格）的數 → [這個名字是哪一種（接在「這個名字」後面）, 老師叮嚀] */
 const SELF = {
@@ -143,10 +144,10 @@ function soundPoint(ph) {
 
 /**
  * @param {object} r name.js analyzeName 的結果（ok 為 true）
- * @param {{birthYear?:number|null, year:number}} o 正在看的人的出生年、今年（決定講前半段還是後半段）
+ * @param {{birthYear?:number|null, year:number, noHour?:boolean}} o 正在看的人的出生年、今年（決定講前半段還是後半段）、有沒有填出生時間
  * @returns {{verdict:string, points:object[], closing:string, basis:object}}
  */
-export function nameMaster(r, { birthYear = null, year }) {
+export function nameMaster(r, { birthYear = null, year, noHour = false }) {
   const life = lifeAt(birthYear, year);
   const age = ageAt(year, birthYear);
   const { 人格: self, 地格: early, 總格: later } = r.grids;
@@ -196,6 +197,7 @@ export function nameMaster(r, { birthYear = null, year }) {
         '約 1% 的字各家筆畫不同，五格怎麼加成一個總分也沒有公認的算法。',
         '三才用五行生剋推，和部分書上的固定表會有出入。',
       ],
+      gap: noHour && r.bazi ? GAP_NAME : '',
     },
   };
 }

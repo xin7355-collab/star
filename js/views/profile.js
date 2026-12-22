@@ -1,5 +1,6 @@
 // 一個人的各系統命盤一次算好：綜合解讀、工作與方向、開運佈置、解惑共用同一份結果。
 // 為什麼要共用：每個畫面各自組一次很容易漏掉多胞胎借宮、瑪雅加時分這類細節，同一個人在不同畫面看到不同說法。
+import { SIGNS, mainSunSign } from '../core/zodiac.js';
 
 /**
  * @param ctx app 的共用介面（natalOf、getSettings）
@@ -10,6 +11,13 @@
  */
 /** 紫微的派別設定（排盤設定裡選的）：子時換日和八字一致 */
 export const ziweiOpts = (opts) => ({ sect: opts.sect || 1, school: opts.ziweiSchool || 'default', yearDivide: opts.ziweiYear || 'normal' });
+
+/** 沒有出生時間、那天太陽又換星座：先講清楚照哪一座看（以前只有「我的」那頁講，這裡直接寫成一定是那一座） */
+function sunNote(natal) {
+  if (!natal || !natal.sun || natal.sun.certain) return null;
+  const [a, b] = natal.sun.options.map((i) => SIGNS[i].name);
+  return `出生那天 ${natal.sun.switchLocal} 太陽從${a}換到${b}：沒有出生時間，先照佔那天比較久的${SIGNS[mainSunSign(natal)].name}看。`;
+}
 
 export async function loadProfile(ctx, p, input, opts, { mayaTime = null, withName = true } = {}) {
   const [B, Z, M, C, CAL, R, NM] = await Promise.all([
@@ -55,7 +63,7 @@ export async function loadProfile(ctx, p, input, opts, { mayaTime = null, withNa
   const risingEdge = natal && natal.risingEdge;
   if (risingEdge) edgeParts.push('上升星座');
   const where = [edgeParts.length > (risingEdge ? 1 : 0) && '八字、紫微命盤上方', risingEdge && '「我的」星盤'].filter(Boolean).join('和');
-  const edgeNote = edgeParts.length ? `出生時間靠近交界：${edgeParts.join('、')}可能不同，下面的解讀也會跟著變；細節看${where}的提醒。` : null;
+  const edgeNote = edgeParts.length ? `出生時間靠近交界：${edgeParts.join('、')}可能不同，下面的解讀也會跟著變；細節看${where}的提醒。` : sunNote(natal);
   const missing = [];
   if (!input.time) missing.push('出生時間（上升星座、紫微、稱骨）');
   if (!p.gender) missing.push('性別（紫微、大運、個人吉方）');

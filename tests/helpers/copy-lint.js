@@ -6,7 +6,7 @@
 // 2026-12-13 加「看得到的結論不用術語」：斷語、結論、怎麼做不打開摺疊就看得到，術語只能放在為什麼和細節（jargonIn）。
 // 2026-12-13 加「老師叮嚀不重講看得到的話」：叮嚀緊接在總結、三行結論下面，逐字重講就是同一件事連看兩遍（restated）。
 // 同日再加「叮嚀不再判一次看得到的年份」：換句話說的重講（「今年財運就旺」接在「2026（36 歲）財運最旺」後面）逐字比對抓不到（restatedYear）。
-import { voiceProblems, yearsWithoutAge, jargonIn, restated, restatedYear } from '../../scripts/copy-rules.mjs';
+import { voiceProblems, yearsWithoutAge, jargonIn, restated, restatedYear, ungrounded, crossed, mixedSchools } from '../../scripts/copy-rules.mjs';
 import { pickTop } from '../../js/ui/master.js';
 import { spanLine } from '../../js/core/span.js';
 import { scaleProblems } from './master-scale.js';
@@ -93,7 +93,17 @@ export function lintMaster(m, { minPoints = 2, birthYear = null, year = null } =
     if (!p.because || p.because.length < 10) problems.push(`沒有寫為什麼：${p.claim}`);
     // 為什麼大半是結論講過的字 → 沒有新的原因（為什麼本來就會用到結論的關鍵字，所以看的是「為什麼」裡有多少是重複的）
     else if (cover(p.because, p.claim) >= 0.5) problems.push(`為什麼只是把結論再說一次：${p.claim}／${p.because}`);
+    // 結論和理由方向相反（V2 第 6 輪 6H）：寫「感情能順順發展」，理由卻是「感情容易帶來壓力、變動多」
+    const x = crossed(p.tone, p.because);
+    if (x) problems.push(`${x}：${p.claim}／${p.because}`);
   }
+  // 同一句不混兩派（V2 第 6 輪 6H）
+  for (const t of all) { const x = mixedSchools(t); if (x) problems.push(x); }
+  // 斷語、叮嚀寫到的年份和系統，重點或細節裡要有（V2 第 6 輪 6H）：以前年份挑錯、說了沒排的系統，只要字順就沒有東西會紅
+  const given = [...pts.flatMap((p) => [p.claim, p.because]), ...(m.why || []).map((w) => w.text), ...(m.remedies || []).map((r) => r.title)].join('｜');
+  for (const x of ungrounded([m.verdict, m.closing].join('｜'), given, year)) problems.push(`斷語、叮嚀寫到「${x}」，重點和細節裡都沒有：${m.verdict}／${m.closing || ''}`);
+  const reasons = [...pts.map((p) => p.because), ...(m.why || []).map((w) => w.text)].join('｜');
+  for (const p of pts) for (const x of ungrounded(p.claim, reasons).filter((x) => !/^\d/.test(x))) problems.push(`結論寫到「${x}」，為什麼裡沒有：${p.claim}`);
   // 每一點都要標講的是哪一段時間（2026-12-22，V2 的 L2）：不同系統放在一起比，只能拿同一種長短的來比
   problems.push(...scaleProblems(m, { year }));
   for (const w of m.why || []) {

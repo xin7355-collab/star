@@ -9,7 +9,7 @@
 // 5. 另外整理成結構化的訊號（signals）：老師解盤（synthesis.js）用它挑「好幾個系統都指向同一件事」的結論，不用再拆文字。
 // 全部在手機上計算；解讀文字由本 App 撰寫，僅供參考。
 
-import { SIGNS, signAspect } from './zodiac.js';
+import { SIGNS, signAspect, mainSunSign } from './zodiac.js';
 import { addDays } from './date.js';
 import { signParts, since, overlap, wholeYear, partLabel, partsLabel } from './year-parts.js';
 import { backedByMain } from './system-roles.js';
@@ -187,7 +187,9 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
     said.push({ system, source, tags, ...(hour ? { hour: true } : {}) });
     for (const t of tags) (votes[t] ||= []).push(source);
   };
-  const sun = natal ? natal.sun.sign : null;
+  // 沒有出生時間、又生在太陽換星座那天：取那天佔比較久的一座，和今日、時運同一個取法（zodiac.js 的 mainSunSign）。
+  // 直接拿 natal.sun.sign 是凌晨零點那一座：上午就換座的人，今日寫射手座、這裡寫天蠍座（V2 第 6 輪 6H 逐句核對抓到）
+  const sun = mainSunSign(natal);
   if (sun !== null) vote('占星', SIGN_DETAIL[sun].tags, `占星：太陽${signName(sun)}`);
   if (natal && natal.rising !== undefined && natal.rising !== null) vote('占星', SIGN_DETAIL[natal.rising].tags, `占星：上升${signName(natal.rising)}`, true);
   let dom = null;

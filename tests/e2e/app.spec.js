@@ -3249,7 +3249,8 @@ test('第二十三輪（2026/12/18）：長輩的感情照長輩講——阿公�
   await dv.getByRole('combobox', { name: '選擇專題' }).selectOption('love');
   await expect(m.locator('.master-verdict')).toContainText('阿公是「照顧付出型」：很會照顧人，也別忘了讓自己被照顧。');
   await openFull();
-  await expect(pts.filter({ hasText: '緣分自然，感情能順順發展' })).toContainText('感情容易帶來壓力，相處多互相體諒；配偶宮（日支戌，代表婚姻生活的位置）是忌神，相處要多磨合，多體諒對方的個性。');
+  // 理由全是要磨合的，結論不寫「感情能順順發展」（V2 6H）
+  await expect(pts.filter({ hasText: '緣分不缺，相處要多花心思' })).toContainText('感情容易帶來壓力，相處多互相體諒；配偶宮（日支戌，代表婚姻生活的位置）是忌神，相處要多磨合，多體諒對方的個性。');
   await expect(pts.filter({ hasText: '感情要多經營、多溝通' })).toContainText('主星是天機、太陰：感情裡愛分析，變化多，兩個人要常聊天、多溝通。');
   await expect(pts.filter({ hasText: '感情運旺：' })).toContainText('和另一半出遊、一起完成想做的事，排在這幾年；一個人的，多參加聚會、認識新朋友。');
   // 叮嚀是長輩「以後」那一句：12/18 看，2026 的流年剩不到三個月，感情年份從 2027 起（第三十七輪）。
@@ -11128,6 +11129,8 @@ test('第一層寫得出在看哪段時間（V2 第 6 輪 6F）：每張老師�
     }));
     seen[at] = list.map((x) => x.t);
     for (const x of list) if (x.h > 30) twoLines.push(`${at}：${x.t}`);
+    // 三個人都填了出生時間：哪一頁都沒有「沒填出生時間」那一行（V2 6H）
+    await expect(page.locator(box).locator('.data-gap'), at).toHaveCount(0);
   };
   await settled(page, 'today');
   await openFold(page, 'today');
@@ -11191,6 +11194,93 @@ test('第一層寫得出在看哪段時間（V2 第 6 輪 6F）：每張老師�
   await tool.selectOption('cross');
   await settled(page, 'destiny');
   await expect(dv.locator('#cross-period-note')).toBeVisible();
+});
+
+test('沒填出生時間（V2 第 6 輪 6H）：用到時辰的頁，第一層就寫少看了什麼；和時間無關的頁不寫；生在換星座那天的，寫出照哪一座看；同一個人補上時間，那一行就不見', async ({ page }) => {
+  test.setTimeout(240_000);
+  const noTime = (id, name, fullName, gender, year, month, day) => ({ ...ME, id, name, fullName, gender, bloodType: 'O', self: false, raw: { ...ME.raw, era: 'ad', year, month, day, knowTime: false, time: '' } });
+  const JIE = { ...noTime('p-0000000000000c01', '阿傑', '王大明', '男', 1988, 3, 3), self: true };
+  const FANG = noTime('p-0000000000000c02', '阿芳', '王小芳', '女', 1980, 11, 22);
+  await seed(page, [JIE, FANG]);
+  await page.goto('/');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  const seen = {};
+  const look = async (at, view, box = `#view-${view}`) => {
+    await settled(page, view);
+    seen[at] = await page.locator(box).evaluate((el) => [...el.querySelectorAll('.data-gap')].filter((p) => p.checkVisibility()).map((p) => p.textContent));
+  };
+  await look('今日', 'today');
+  await tab(page, 'fortune');
+  await look('時運', 'fortune');
+  await tab(page, 'destiny');
+  await settled(page, 'destiny');
+  for (const id of ['cross', 'liunian', 'bazi', 'name', 'fengshui', 'family', 'maya', 'numerology', 'blood', 'palm']) {
+    await tool.selectOption(id);
+    if (id === 'palm') await dv.locator('.palm-options').getByRole('button', { name: '半斷掌', exact: true }).click();
+    await look(id, 'destiny');
+  }
+  await oracle(page, '樂透');
+  await expect(page.locator('#lotto-master')).toBeVisible();
+  await look('樂透', 'oracle', '#oracle-lotto');
+  await oracle(page, '解惑');
+  const jh = page.locator('#oracle-jiehuo');
+  await jh.getByRole('button', { name: '起卦', exact: true }).click();
+  await expect(jh.locator('#jh-story')).toBeVisible();
+  await look('解惑', 'oracle', '#oracle-jiehuo');
+  await oracle(page, '配對');
+  const mv = page.locator('#oracle-match');
+  await mv.locator('.seg label', { hasText: '精準' }).click();
+  await mv.getByRole('button', { name: '開始配對' }).click();
+  await expect(mv.locator('.master-box')).toContainText('星盤＋八字');
+  await look('配對 精準', 'oracle', '#oracle-match');
+  const BAZI = '沒填出生時間：八字只看年、月、日，補上更準。';
+  expect(seen).toEqual({
+    今日: [BAZI], liunian: [BAZI], bazi: [BAZI], 樂透: [BAZI],
+    時運: ['沒填出生時間：「對你個人」沒看月亮和上升。'],
+    cross: ['沒填出生時間：少看紫微、占星的月亮，補上更準。'],
+    name: ['沒填出生時間：八字需要的五行只看年、月、日。'],
+    fengshui: ['沒填出生時間：五行只看年、月、日，財庫少看紫微。'],
+    family: [`你、阿芳${BAZI}`],
+    解惑: ['沒填出生時間：「你的命盤」少看紫微，八字只看年、月、日。'],
+    '配對 精準': ['阿傑、阿芳沒填出生時間：月亮的位置差幾度，感情看得比較粗。'],
+    // 只看生日、血型、手掌的，有沒有出生時間都一樣
+    maya: [], numerology: [], blood: [], palm: [],
+  });
+
+  // 生在太陽換星座那天（11:41 從天蠍座換到射手座）：今日照佔那天比較久的那一座，綜合解讀、專題以前照半夜那一座，同一個人兩邊寫不同
+  const NOTE = '出生那天 11:41 太陽從天蠍座換到射手座：沒有出生時間，先照佔那天比較久的射手座看。';
+  await tab(page, 'destiny');
+  await who.selectOption(FANG.id);
+  for (const id of ['cross', 'topics', 'reading']) {
+    await tool.selectOption(id);
+    await settled(page, 'destiny');
+    await expect(dv.getByText(NOTE), id).toBeVisible();
+  }
+  await openFold(page, 'reading');
+  await expect(dv.locator('#reading-systems')).toContainText('太陽射手座');
+  await expect(dv.locator('#reading-systems')).not.toContainText('太陽天蠍座');
+  await tab(page, 'today');
+  await settled(page, 'today');
+  await expect(page.locator('#today-hero')).toContainText('射手座');
+
+  // 補上時間：缺資料那一行就不見
+  await page.evaluate((id) => {
+    const list = JSON.parse(localStorage.getItem('star.v1.people'));
+    Object.assign(list.find((x) => x.id === id).raw, { knowTime: true, time: '14:30' });
+    localStorage.setItem('star.v1.people', JSON.stringify(list));
+  }, FANG.id);
+  await page.reload();
+  await settled(page, 'today');
+  await expect(who).toHaveValue(FANG.id);
+  await expect(page.locator('#view-today .data-gap')).toHaveCount(0);
+  await tab(page, 'destiny');
+  for (const id of ['cross', 'bazi', 'fengshui']) {
+    await tool.selectOption(id);
+    await settled(page, 'destiny');
+    await expect(dv.locator('.data-gap'), id).toHaveCount(0);
+  }
 });
 
 test('排盤設定改成 0 點換日，第二層「換年換日」跟著改（V2 第 6 輪 X6）：八字、紫微、交叉分析、奇門、樂透都換成算當天；稱骨本來就算當天、解惑起卦固定 23 點，兩個都不動', async ({ page }) => {

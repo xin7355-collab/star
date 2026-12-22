@@ -22,6 +22,7 @@ import { RELATION } from './warning-texts.js';
 import { yearAge, yearsAge, spanAge, ageAt, lifeAt, OLD_WORK } from './age.js';
 import { pickTop } from './master-pick.js';
 import { natalSpan, decadeSpan, yearSpan, monthSpan, daySpan, withSpan, calendarYear, YEAR_RULE } from './span.js';
+import { GAP_BAZI } from './data-gap.js';
 
 /** 地支六合：民俗化解「沖」常用和自己六合的生肖 */
 export const LIUHE = { 子: '丑', 丑: '子', 寅: '亥', 亥: '寅', 卯: '戌', 戌: '卯', 辰: '酉', 酉: '辰', 巳: '申', 申: '巳', 午: '未', 未: '午' };
@@ -995,6 +996,20 @@ export function yunClosing(list, year, birthYear, life = 'work', { said = null, 
   return luckClosing(spans, label, startOf, now === null || now < 50, told);
 }
 
+/**
+ * 叮嚀寫到的大運，把那幾步的干支喜忌列進「為什麼」（V2 第 6 輪 6H：第一層的每一句都要在第二層找得到依據）。
+ * 大運那一點只講現在這一步和五年內要換的那一步（told）；叮嚀常寫更後面的（「2071–2080 走順運」「2038 年起轉順」），
+ * 以前要自己去翻大運表才知道為什麼。since：叮嚀省略了轉運那一年（「接下來的壓力到 2037 年為止」），從那一年算起
+ */
+function yunWhy(closing, yunList, { birthYear, told, since }) {
+  const years = [...closing.matchAll(/(?<!\d)\d{4}(?!\d)/g)].map((m) => Number(m[0]));
+  if (!years.length) return [];
+  const [from, to] = [since === null ? Math.min(...years) : since, Math.max(...years)];
+  return yunList.filter((d) => !told.includes(d.startYear) && d.startYear <= to && d.endYear >= from)
+    .map((d) => ({ tone: 'info', text: `${spanAge(d.startYear, d.endYear, birthYear)}走${d.ganzhi}大運：天干${d.ganzhi[0]}${d.tone.ganWx}${LIKES[d.tone.gan]}、地支${d.ganzhi[1]}${d.tone.zhiWx}${LIKES[d.tone.zhi]}。` }));
+}
+const LIKES = { 喜: '是喜用', 忌: '是忌神', 平: '不喜不忌' };
+
 /** 日主強弱的證據（從 yongShen 的理由取出生月和幫身比例，講成得令、失令；取不到就照原句） */
 function strengthWhy(W, dm, ys) {
   const r0 = (ys.reasons || [])[0] || '';
@@ -1224,6 +1239,13 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
   const said = turnYear !== null && shown.includes(yunPoint) ? turnYear : null;
   const deep = gapPoint !== null && shown.includes(gapPoint);
   const closing = yunList && year ? yunClosing(yunList.map((d) => ({ startYear: d.startYear, endYear: d.endYear, w: gzWord(d.tone) })), year, birthYear, life, { said, deep }) : '';
+  if (closing) {
+    const cur = yunList.find((d) => d.startYear <= year && d.endYear >= year);
+    const next = turnYear === null ? null : yunList.find((d) => d.startYear === turnYear);
+    // 轉運那一步大運那一點講過了，叮嚀只寫到哪一年為止：把這一步的最後一年補在同一點
+    if (next && yunPoint && closing.includes(`${next.endYear} 年`)) yunPoint.because += `這一步走到 ${yearIn(next.endYear, birthYear)}。`;
+    why.push(...yunWhy(closing, yunList, { birthYear, told: yunPoint ? [cur, next].filter(Boolean).map((d) => d.startYear) : [], since: said }));
+  }
   // 依據與限制（V2 第 2 批，放在「看完整解讀」最後）：這張卡的話照哪一派算、出處在哪、有什麼限制。
   // 流派、出處、換年換日給代號（sources.js 的 SCHOOLS、CITES，date-rules.js），畫面用 basisText 換成字；只列這張卡真的用到的
   //（總評照格局成敗，所以有格局就列子平真詮；調候只在兩派相反、細節裡寫了的時候列）
@@ -1232,7 +1254,7 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
   if (special) { basis.schools.push('waige'); basis.limits.push(BAZI_LIMITS.special); }
   if (t0) { basis.schools.push('tiaohou'); basis.cites.push('bazi:調候'); }
   if (yunPoint) basis.limits.push(BAZI_LIMITS.yun);
-  if (noHour) basis.limits.push(BAZI_LIMITS.noHour);
+  if (noHour) { basis.limits.push(BAZI_LIMITS.noHour); basis.gap = GAP_BAZI; }
   return {
     badge: `喜${p}`,
     verdict,
@@ -1670,7 +1692,7 @@ export function numerologyMaster({ name = '你', lp, grid, py, year = null, birt
     remedies: remedies.slice(0, 3),
     boosts,
     combos: [
-      { label: '綜合解讀', why: '生命靈數和八字、紫微、星盤一起看，哪些說法一致', go: ['destiny', { tool: 'reading' }] },
+      { label: '綜合解讀', why: '生命靈數和八字、星盤這些一起看，哪些說法一致', go: ['destiny', { tool: 'reading' }] },
       { label: '工作與未來方向', why: CAREER_WHY[life] || CAREER_WHY.work, go: ['destiny', { tool: 'career' }] },
     ],
   };
