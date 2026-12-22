@@ -94,6 +94,9 @@
 - 函式庫輸出的簡體字經 `js/core/zh.js` 的 `tw()` 轉成台灣繁中。
 - 長頁面的「跳到」（`js/ui/jump-nav.js` 的 `jumpNav()`）：把這一頁的卡依畫面順序傳進去，有標題（`.card-head h2`）的卡才列，3 張以上才出現。
   會跟著選擇重畫的卡，傳「外框」（下一層放 `section.card`），不要傳卡本身：外框換內容時「跳到」會跟著換，傳卡本身的話重畫後點了不會動。
+  只要一排可以左右滑的標籤用同一個檔的 `slideRow()`（按鈕的 class 要有 `jump-chip`）：鍵盤移過去會把那顆整個捲進來。
+- 命盤的 18 個工具怎麼分組、怎麼排，只寫在 `js/views/destiny.js` 的 `TOOL_GROUPS`（工具格、下拉選單、第一次進來露出的那一排共用）。
+  加工具要一起加 `TOOLS`（選單上的全名）、`TOOL_SHORT`（按鈕上的短名）、`TOOL_GROUPS` 和 `js/core/find-index.js` 的找功能索引。
 - 命理預警（流年、流月、流日、神煞）：判斷在 `js/core/warnings.js`／`warnings-base.js`，文字在 `warning-texts.js`，
   神煞查表在 `shensha-rules.js`。加新的預警類型：在 warnings 產生一筆（給 id、type、pillar、score），文字加在 warning-texts，
   分數預設 0（只提醒）；要扣分得先問使用者（平衡提醒）。`tests/warnings.test.js` 會掃描禁用字（一定、必有、血光…）。

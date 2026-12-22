@@ -1,5 +1,5 @@
 // 找功能（12/8 介面盤點 #232）：命盤的「找功能・看全部工具」裡打字找，例如「大運」「農民曆」，點了直接帶到那一段。
-// 以前要先知道「大運在八字命盤裡、八字命盤在單一系統那一排、農民曆在時運最下面」：
+// 以前要先知道「大運在八字命盤裡、八字命盤在命理核心那一排、農民曆在時運最下面」：
 // 18 個工具、5 個分頁、幾十張卡，只能一個一個點開找。
 // 第一次打字才載入（不算進第一次打開的下載量）；全部在手機上比對，不連外。
 //
@@ -12,7 +12,7 @@
 import { tw } from './zh.js';
 
 export const FEATURES = [
-  // ── 命盤：整體看
+  // ── 命盤：整體分析
   { name: '綜合解讀', where: '命盤', keys: ['綜合', '總覽', '整體', '多系統', '老師解盤', '解盤'], go: { tool: 'reading' } },
   { name: '各系統怎麼說', where: '命盤・綜合解讀', keys: ['各系統', '每個系統', '原始資料'], go: { tool: 'reading', focus: 'reading-systems' } },
   { name: '財運（正財、偏財）', where: '命盤・人生專題', keys: ['財運', '正財', '偏財', '賺錢', '錢', '財庫', '投資', '副業', '守財'], go: { tool: 'topics', topic: 'money', focus: 'topic-master' } },
@@ -27,7 +27,7 @@ export const FEATURES = [
   { name: '適合什麼工作', where: '命盤・工作與未來方向', keys: ['天賦', '適合的工作', '職業性向', '適合做什麼'], go: { tool: 'career', focus: 'job-talent' } },
   { name: '工作運：未來 10 年', where: '命盤・工作與未來方向', keys: ['工作運', '事業運', '升遷', '什麼時候換工作'], go: { tool: 'career', focus: 'job-timeline' } },
   { name: '興趣與性格測驗', where: '命盤・工作與未來方向', keys: ['測驗', '性格測驗', '興趣測驗', '個性測驗', '五大性格', '何倫', 'mbti'], go: { tool: 'career', focus: 'quiz-card' } },
-  // ── 命盤：生活應用
+  // ── 命盤：時空風水、人與生活
   { name: '開運佈置', where: '命盤', keys: ['開運', '風水', '擺設', '財位', '財庫', '招財', '佈置', '布置'], go: { tool: 'fengshui' } },
   { name: '九宮飛星', where: '命盤・開運佈置', keys: ['飛星', '五黃', '二黑', '流年飛星', '年星', '今年財位'], go: { tool: 'fengshui', focus: 'fs-flying' } },
   { name: '宅盤（房子座向）', where: '命盤・開運佈置', keys: ['宅盤', '座向', '坐向', '玄空', '房子方位'], go: { tool: 'fengshui', focus: 'fs-house' } },
@@ -61,7 +61,7 @@ export const FEATURES = [
   { name: '紫微格局', where: '命盤・紫微命盤', keys: ['三方四正', '機月同梁', '殺破狼', '主星'], go: { tool: 'ziwei', focus: 'ziwei-pattern' } },
   { name: '大限', where: '命盤・紫微命盤', keys: ['紫微大限', '十年大限'], go: { tool: 'ziwei', focus: 'ziwei-decades' } },
   { name: '紫微流年流月', where: '命盤・紫微命盤', keys: ['流日', '紫微流年', '紫微流月', '斗君'], go: { tool: 'ziwei', focus: 'ziwei-flow' } },
-  // ── 命盤：其他單一系統
+  // ── 命盤：命理核心的其他系統
   { name: '姓名分析', where: '命盤', keys: ['姓名', '名字', '改名', '筆畫', '五格', '三才', '81 數理', '藝名', '筆名'], go: { tool: 'name' } },
   { name: '血型', where: '命盤', keys: ['a 型', 'b 型', 'o 型', 'ab 型'], go: { tool: 'blood' } },
   { name: '瑪雅曆', where: '命盤', keys: ['瑪雅', '銀河印記', 'kin', '13 月亮曆', '圖騰', '波符', '五大神諭'], go: { tool: 'maya' } },
@@ -82,7 +82,7 @@ export const FEATURES = [
   { name: '我的行運', where: '時運', keys: ['行運', '行星', '星象', '土星回歸', '木星', '冥王星'], go: { view: 'fortune', focus: 'my-transits' } },
   { name: '太陽回歸盤', where: '時運・今年', keys: ['太陽回歸', '回歸盤', '生日盤', '生日運勢'], go: { view: 'fortune', period: 'year', focus: 'solar-return' } },
   // ── 占卜
-  { name: '解惑（問一卦）', where: '占卜', keys: ['解惑', '問事', '問卦', '卜卦', '起卦', '梅花易數', '梅花', '六爻', '易經', '周易', '擲銅錢', '金錢卦'], go: { view: 'oracle', panel: 'jiehuo' } },
+  { name: '解惑（問一卦）', where: '占卜', keys: ['解惑', '問事', '問卦', '卜卦', '起卦', '易經占卜', '梅花易數', '梅花', '六爻', '易經', '周易', '擲銅錢', '金錢卦'], go: { view: 'oracle', panel: 'jiehuo' } },
   { name: '塔羅', where: '占卜', keys: ['塔羅牌', '抽牌', '牌陣', '今日一張', '自訂牌組'], go: { view: 'oracle', panel: 'tarot' } },
   { name: '樂透選號', where: '占卜', keys: ['樂透', '大樂透', '威力彩', '今彩539', '539', '選號', '彩券', '中獎機率'], go: { view: 'oracle', panel: 'lotto' } },
   { name: '配對', where: '占卜', keys: ['合盤', '合婚', '速配', '星座配對', '八字合婚', '另一半', '對象', '交往'], go: { view: 'oracle', panel: 'match' } },

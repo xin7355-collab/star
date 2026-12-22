@@ -6071,6 +6071,7 @@ test.describe('動畫開啟時', () => {
     // 結果卡本身不動：以前輕量是把整張結果卡從透明淡入，等爻畫完的那一秒整張是空白的
     expect(seen.filter((a) => /\bcard\b/.test(a.cls))).toEqual([]);
     await tab(page, 'destiny');
+    await page.locator('#tool-grid > summary').click();
     await page.locator('#view-destiny #tool-grid .tool-chip', { hasText: '紫微' }).click();
     await expect.poll(() => page.evaluate(() => window.__animate.filter((a) => a.cls === 'destiny-out').map((a) => [a.keyframes, a.timing.duration]))).toEqual([[[{ opacity: 0 }, { opacity: 1 }], 200]]);
   });
@@ -6327,6 +6328,7 @@ test.describe('動畫開啟時', () => {
     await recordAnimate(page);
     await page.goto('/');
     await tab(page, 'destiny');
+    await page.locator('#tool-grid > summary').click();
     const chip = page.locator('#view-destiny #tool-grid .tool-chip', { hasText: '紫微' });
     await chip.scrollIntoViewIfNeeded();
     const at = await chip.evaluate((el) => {
@@ -8827,6 +8829,8 @@ test('占卜：解惑看到聽到（外應）：老人往東南、卯時邊走�
   await oracle(page, '解惑');
   const jv = page.locator('#oracle-jiehuo');
   await jv.locator('.seg label', { hasText: '看到聽到' }).click();
+  // 梅花、六爻、周易在這一頁：起卦方式那一組寫明是「易經占卜」（V2 第 4 輪）
+  await expect(jv.getByText('易經占卜：選一種起卦方式', { exact: true })).toBeVisible();
   // 四個起卦方式排成兩排兩個，每顆至少 44 高
   const box = async (t) => jv.locator('.seg label', { hasText: t }).boundingBox();
   const [b1, b2, b4] = [await box('現在時間'), await box('三個數字'), await box('看到聽到')];
@@ -9541,6 +9545,7 @@ test('奇門遁甲：選時辰排出九宮盤（上南下北，逐宮和外部�
   await page.goto('/');
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
+  await dv.locator('#tool-grid > summary').click();
   await dv.locator('#tool-grid .tool-chip', { hasText: '奇門遁甲' }).click();
   const chart = dv.locator('#qimen-chart');
   const sum = chart.locator('.qm-summary');
@@ -9703,7 +9708,7 @@ test('AR 星空：跟著手機轉、對準月亮看說明、iPhone 指南針換�
   expect(requests.filter((r) => r.method !== 'GET')).toEqual([]);
 });
 
-test('找東西更快：每頁的「跳到」標籤、往上滑才出現的回到頂端、名詞白話只在講解型的卡；命盤工具格（第一次打開展開、分三組、點了切換並收起）、紫微 12 宮大字地圖、八字十神關係圖', async ({ page }) => {
+test('找東西更快：每頁的「跳到」標籤、往上滑才出現的回到頂端、名詞白話只在講解型的卡；命盤工具格（點了切換並收起）、紫微 12 宮大字地圖、八字十神關係圖', async ({ page }) => {
   await seed(page);
   await page.goto('/');
   const tv = page.locator('#view-today');
@@ -9738,13 +9743,11 @@ test('找東西更快：每頁的「跳到」標籤、往上滑才出現的回�
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await expect(toTop).toBeHidden();
 
-  // 命盤：第一次打開，18 個工具分三組攤開；目前的工具標出來；工具選單那張卡不放名詞白話
+  // 命盤：打開工具格，18 個工具分四組；目前的工具標出來；工具選單那張卡不放名詞白話
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
   const grid = dv.locator('#tool-grid');
-  await expect(grid).toHaveAttribute('open', '');
-  await expect(grid.locator('.tool-group-label')).toHaveText(['整體看', '生活應用', '單一系統']);
-  await expect(grid.locator('.tool-chip')).toHaveCount(18);
+  await grid.locator('> summary').click();
   await expect(grid.locator('.tool-chip[aria-current="true"]')).toHaveText('綜合解讀');
   await expect(dv.locator('section.controls .gloss-btn')).toHaveCount(0);
   // 點「八字」：切過去、工具格收起來（選過一次就不再占第一屏），上面的下拉選單同步
@@ -10261,12 +10264,65 @@ async function findBox(page) {
   return { grid, box: grid.getByRole('searchbox', { name: '找功能' }), status: grid.getByRole('status'), hits: grid.locator('.job-hit') };
 }
 
+test('第一次進命盤（V2 第 4 輪）：結論在第一屏，工具只露出「整體分析」一排、其他收在「看全部工具」；選過就不再佔第一屏；工具格和選單照四組分；一個人時也寫正在看誰', async ({ page }) => {
+  await seed(page);
+  const dv = page.locator('#view-destiny');
+  const first = dv.getByRole('navigation', { name: '整體分析' });
+  const grid = dv.locator('#tool-grid');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  // 以前第一次進來整個工具格攤開：390 寬結論在 832、320 寬在 1039，都要先捲一屏才看得到
+  for (const [width, height] of [[390, 664], [320, 568]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await tab(page, 'destiny');
+    await settled(page, 'destiny');
+    const at = await page.evaluate(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      return { top: box('#view-destiny .master-verdict').top, bottom: box('#view-destiny .master-verdict').bottom, bar: box('.tabbar').top };
+    });
+    if (width === 390) expect(at.bottom, '390 寬：結論整段都在分頁列上面').toBeLessThanOrEqual(at.bar);
+    expect(at.top, `${width} 寬：結論在第一屏`).toBeLessThan(at.bar);
+    // 一排：放不下的往右滑，不換成好幾行；用鍵盤移到最後一顆會整顆捲進來
+    await expect(first.locator('.tool-chip')).toHaveText(['綜合解讀', '交叉分析', '人生時間軸', '人生專題', '工作方向']);
+    expect(new Set(await first.locator('.tool-chip').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))).size, `${width} 寬：只有一排`).toBe(1);
+    await first.locator('.tool-chip').last().focus();
+    await expect(first.locator('.tool-chip').last()).toBeInViewport({ ratio: 1 });
+  }
+  await expect(first.locator('.tool-chip[aria-current="true"]')).toHaveText('綜合解讀');
+  // 只有一個人：也寫正在看誰（沒有別人可以換，不寫「換人在右上角」）
+  await expect(dv.locator('section.controls .field-label').first()).toHaveText('工具（正在看：我）');
+  // 打開「看全部工具」：四組 18 個都在裡面，外面那一排收起來（同一顆不列兩次）；按的那一行停在原地，不會從手指底下跑掉
+  await expect(grid).not.toHaveAttribute('open', '');
+  const summary = grid.locator('> summary');
+  const y = (await summary.boundingBox()).y;
+  await summary.click();
+  await expect(first).toBeHidden();
+  expect(Math.abs((await summary.boundingBox()).y - y)).toBeLessThan(1);
+  const groups = await grid.locator('.tool-group').evaluateAll((els) => els.map((g) => [g.querySelector('.tool-group-label').textContent, g.querySelectorAll('.tool-chip').length]));
+  expect(groups).toEqual([['整體分析', 5], ['命理核心', 7], ['時空風水', 2], ['人與生活', 4]]);
+  // 下拉選單照同樣的四組、同樣的順序
+  const ids = await tool.locator('optgroup').evaluateAll((els) => els.map((g) => [g.label, g.children.length]));
+  expect(ids).toEqual(groups);
+  // 收起來再選外面那一排的：選過一次就不再佔位置，工具格也收著
+  await summary.click();
+  await first.locator('.tool-chip', { hasText: '工作方向' }).click();
+  await expect(tool).toHaveValue('career');
+  await expect(first).toHaveCount(0);
+  await expect(grid).not.toHaveAttribute('open', '');
+  // 重新打開 App：選過了，一樣只有收著的工具格
+  await page.goto('/');
+  await tab(page, 'destiny');
+  await settled(page, 'destiny');
+  await expect(first).toHaveCount(0);
+  await expect(grid).not.toHaveAttribute('open', '');
+});
+
 test('找功能（12/8 介面盤點）：工具格裡打「大運」「農民曆」，點了直接帶到那一段（也會換分頁）；選字中不搜、找不到和缺資料都會說', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-08T10:00:00+08:00'));
   const AUNT = { ...MOM, id: 'p-00000000000a0b0c', name: '阿姨', fullName: '林小華', raw: { ...MOM.raw, knowTime: false, time: '' } };
   await seed(page, [ME, MOM, AUNT]);
   await page.goto('/');
-  // 第一次打開工具格是攤開的，最上面就是找功能（不另外佔第一屏）
+  // 工具格打開後最上面就是找功能（不另外佔第一屏）
   let { grid, box, status, hits } = await findBox(page);
   await expect(grid.locator('> summary')).toHaveText('找功能・看全部工具（18 個）');
   // 大運：寫出在哪裡；點了換到八字、大運那張卡停在標題列下面，焦點在它的標題；工具格收起來、搜尋清掉

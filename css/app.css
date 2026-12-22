@@ -1517,7 +1517,8 @@ nav.jump { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var
 .to-top { position: fixed; right: 16px; bottom: calc(var(--tabbar-h) + var(--safe-b) + 16px); z-index: 40; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--c-moon); display: grid; place-items: center; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); cursor: pointer; }
 .to-top[hidden] { display: none; }
 body[data-view="fortune"] .to-top { bottom: calc(var(--tabbar-h) + var(--period-h) + var(--safe-b) + 16px); }
-/* 命盤的全部工具：三組標籤，目前的工具是金色 */
+/* 命盤的全部工具：四組標籤，目前的工具是金色。第一次進來下面多露出第一組一排，打開後裡面就有，那一排收起來 */
+.tool-grid[open] + nav.jump { display: none; }
 .tool-group { display: grid; gap: 6px; margin: var(--sp-2) 0; }
 .tool-group-label { color: var(--muted); font-size: var(--fs-label); }
 .tool-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }

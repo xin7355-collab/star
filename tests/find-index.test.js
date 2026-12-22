@@ -95,3 +95,13 @@ test('清單本身：名字不重複；要去的工具、分頁、專題、面�
   for (const t of TOOLS) assert.ok(FEATURES.some((f) => f.go.tool === t), `工具 ${t} 沒有收進找功能`);
   for (const p of PANELS) assert.ok(FEATURES.some((f) => f.go.panel === p), `占卜 ${p} 沒有收進找功能`);
 });
+
+test('命盤的工具：每個工具剛好在一組裡、都有按鈕上的短名（工具格和下拉選單都照 TOOL_GROUPS 畫，漏掉的工具會兩邊都找不到）', () => {
+  const text = src('js/views/destiny.js');
+  const grouped = listIn(text, 'const TOOL_GROUPS = [', /'([a-z]+)'/g);
+  assert.equal(TOOLS.length, 18);
+  assert.deepEqual([...grouped].sort(), [...TOOLS].sort());
+  const from = text.indexOf('const TOOL_SHORT = {');
+  const short = [...text.slice(from, text.indexOf('};', from)).matchAll(/(\w+): '/g)].map((m) => m[1]);
+  assert.deepEqual([...short].sort(), [...TOOLS].sort());
+});

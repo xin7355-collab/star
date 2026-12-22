@@ -75,7 +75,7 @@
 
 | 指標 | 今天 | 方向 |
 |---|---|---|
-| E2E 測試數（iphone-chromium） | 184 | 不能變少（刪測試由 floor-guard 擋） |
+| E2E 測試數（iphone-chromium） | 185 | 不能變少（刪測試由 floor-guard 擋） |
 
 ## 例外
 

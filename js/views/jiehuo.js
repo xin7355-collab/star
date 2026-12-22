@@ -464,7 +464,7 @@ export function mountJiehuo(root, ctx) {
       whomField,
       genderField,
       h('div', { class: 'field' }, h('span', { class: 'field-label', text: '想問的事（可不填）' }), question),
-      h('p', { class: 'field-label', text: '起卦方式' }),
+      h('p', { class: 'field-label', text: '易經占卜：選一種起卦方式' }),
       methodSeg,
       numBox,
       coinBox,

@@ -26,6 +26,12 @@ function go(card) {
 }
 
 /**
+ * 一排可以左右滑的標籤（class 要有 jump-chip）。用鍵盤（或 iPad 外接鍵盤、讀螢幕軟體）一個一個往右移時，把那顆完整捲進來：
+ * Chrome 看到標籤還露出幾 px 就當作「看得到」不捲，焦點會停在看不到的地方（design-qa 量到的 FOCUS_OBSCURED，WCAG 2.4.11）
+ */
+export const slideRow = (chips = []) => h('div', { class: 'jump-row', onfocusin: (e) => { if (e.target.classList.contains('jump-chip')) e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } }, chips);
+
+/**
  * 一頁裡每張有標題的卡做一個標籤（3 張以上才放，太少不需要）。
  * @param {Element[]} cards 這一頁的卡片或卡片的外框（依畫面順序）
  * @param {{name?:string}} o name：標題開頭的「某某的」拿掉（「我的八字」→「八字」），標籤短一點
@@ -35,9 +41,7 @@ export function jumpNav(cards, { name = '' } = {}) {
   let items = cardsIn(list);
   if (items.length < 3) return null;
   const strip = (t) => (name && t.startsWith(`${name}的`) ? t.slice(name.length + 1) : t);
-  // 用鍵盤（或 iPad 外接鍵盤、讀螢幕軟體）一個一個往右移時，把那顆完整捲進來：Chrome 看到標籤還露出幾 px
-  // 就當作「看得到」不捲，焦點會停在看不到的地方（design-qa 量到的 FOCUS_OBSCURED，WCAG 2.4.11）
-  const row = h('div', { class: 'jump-row', onfocusin: (e) => { if (e.target.classList.contains('jump-chip')) e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } });
+  const row = slideRow();
   // 點的時候才拿 items[i]：外框重畫後 items 換成新的卡，記住舊的卡的話點了不會動（舊卡已經不在頁面上）
   const paint = () => fill(row, items.map((x, i) => h('button', { type: 'button', class: 'jump-chip', text: strip(x.title), onclick: () => go(items[i].card) })));
   paint();

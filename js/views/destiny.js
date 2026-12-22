@@ -13,7 +13,7 @@ import { loadProfile } from './profile.js';
 import { wuxingWheel, loader } from '../ui/charts.js';
 import { shareFile } from '../ui/poster.js';
 import { masterCard } from '../ui/master.js';
-import { jumpNav } from '../ui/jump-nav.js';
+import { jumpNav, slideRow } from '../ui/jump-nav.js';
 import { processFold, splitProcess, asProcess } from '../ui/fold.js';
 import { revealResult } from '../ui/reveal.js';
 import { scrollToSection } from '../ui/scroll-to.js';
@@ -26,15 +26,17 @@ import { failureText, STALE_TEXT } from '../ui/stale-module.js';
 // 匿名試算的名字：只放在這次開著的 App 記憶體裡，不存檔、不進紀錄，換人也保留（不屬於任何人）；重開 App 就清掉
 const trial = { names: [], bazi: false };
 
-// 18 個工具分三組：第一次用的人一眼看到全部（以前只有一個下拉選單，看不到還有人生專題、開運佈置、掌紋）
+// 18 個工具分四組（V2 D3），工具格和下拉選單同一份分法、同一個順序。第一組是整體的答案，第一次進來先看這一組
 const TOOL_GROUPS = [
-  { label: '整體看', ids: ['reading', 'topics', 'liunian', 'cross', 'career'] },
-  { label: '生活應用', ids: ['fengshui', 'qimen', 'family', 'people', 'hours', 'palm'] },
-  { label: '單一系統', ids: ['bazi', 'ziwei', 'maya', 'numerology', 'name', 'blood', 'chenggu'] },
+  { label: '整體分析', ids: ['reading', 'cross', 'liunian', 'topics', 'career'] },
+  { label: '命理核心', ids: ['bazi', 'ziwei', 'maya', 'numerology', 'name', 'blood', 'chenggu'] },
+  { label: '時空風水', ids: ['fengshui', 'qimen'] },
+  { label: '人與生活', ids: ['family', 'people', 'hours', 'palm'] },
 ];
 const TOOL_SHORT = { reading: '綜合解讀', topics: '人生專題', liunian: '人生時間軸', cross: '交叉分析', career: '工作方向', fengshui: '開運佈置', qimen: '奇門遁甲', family: '家人關係', people: '我需要的人', hours: '時辰對照', palm: '掌紋', bazi: '八字', ziwei: '紫微', maya: '瑪雅曆', numerology: '生命靈數', name: '姓名分析', blood: '血型', chenggu: '稱骨' };
 // 看別人時已經自己帶名字、還有對看的人說話的工具（我需要的人、工作、人生專題）：畫面層不再把「你」換成名字
 const VIEWER_TOOLS = new Set(['people', 'career', 'topics']);
+// 每個工具在下拉選單上的全名（哪一組、排第幾看 TOOL_GROUPS）
 const TOOLS = [
   { id: 'reading', label: '綜合解讀（多系統一起看）' },
   { id: 'topics', label: '人生專題（財運正偏財、感情、貴人…）' },
@@ -192,8 +194,10 @@ function growFrom(el, at) {
 }
 
 export function mountDestiny(root, ctx) {
-  // 第一次打開命盤（還沒選過工具）：全部工具的格子預設打開
-  let gridOpen = load('destinyTool', null) === null;
+  // 第一次打開命盤（還沒選過工具）：工具格收著，下面先露出第一組「整體分析」一排。
+  // 以前整個工具格攤開（490px），老師的結論被推到第 2 屏，第一次用的人看到的是一面按鈕牆
+  let firstLook = load('destinyTool', null) === null;
+  let gridOpen = false;
   let tool = load('destinyTool', 'reading');
   if (!TOOLS.some((t) => t.id === tool)) tool = 'reading';
   let compareId = null;
@@ -211,11 +215,12 @@ export function mountDestiny(root, ctx) {
   // 兩個綁成一筆：分開記的話，找功能跳到「工具本身」留下的 miss 會被下一次捲動撿去，
   // 改測驗答案、那一項改完消失時，會跳出「看不到「綜合解讀」」這種不相干的話
   let focusAfter = null;
-  // 換工具（工具格、搭配看的按鈕、別的分頁連過來）都算「選過了」：工具格收起來
+  // 換工具（工具格、搭配看的按鈕、別的分頁連過來）都算「選過了」：工具格收起來，外面那一排也不用再放
   const switchTool = (id, focus = null, miss = null, from = null) => {
     // 點的是工具格裡的哪一顆：先記下它在頁面上的位置（重畫後工具格會收起來，按鈕就不見了）
     const at = from ? pageCenter(from) : null;
     gridOpen = false;
+    firstLook = false;
     tool = id;
     save('destinyTool', tool);
     focusAfter = focus ? { id: focus, miss } : null;
@@ -316,23 +321,27 @@ export function mountDestiny(root, ctx) {
     const settings = ctx.getSettings();
 
     // 用哪一種方式換工具（下拉選單或工具格）都算「選過了」：工具格收起來，不再每一頁都占掉第一屏的一大塊
-    const toolSel = h('select', { 'aria-label': '選擇命理工具', onchange: (e) => { gridOpen = false; tool = e.target.value; save('destinyTool', tool); render(); } }, TOOLS.map((t) => h('option', { value: t.id, text: t.label })));
+    const toolSel = h('select', { 'aria-label': '選擇命理工具', onchange: (e) => { gridOpen = false; firstLook = false; tool = e.target.value; save('destinyTool', tool); render(); } },
+      TOOL_GROUPS.map((g) => h('optgroup', { label: g.label }, g.ids.map((id) => h('option', { value: id, text: TOOLS.find((t) => t.id === id).label })))));
     toolSel.value = tool;
+    const chips = (g, cls = '') => g.ids.map((id) => h('button', {
+      type: 'button', class: `${cls}tool-chip${id === tool ? ' on' : ''}`, text: TOOL_SHORT[id], 'aria-current': id === tool ? 'true' : null,
+      onclick: (e) => switchTool(id, null, null, e.currentTarget),
+    }));
 
     root.append(
       h(
         'section',
         { class: 'card controls', 'data-no-glossary': '' },
-        h('div', { class: 'field' }, h('span', { class: 'field-label', text: people.length > 1 ? `工具（正在看：${p.name}，換人在右上角）` : '工具' }), toolSel),
+        h('div', { class: 'field' }, h('span', { class: 'field-label', text: `工具（正在看：${p.name}${people.length > 1 ? '，換人在右上角' : ''}）` }), toolSel),
         h('details', { class: 'more first tool-grid', id: 'tool-grid', open: gridOpen, ontoggle: (e) => { gridOpen = e.target.open; } },
           h('summary', { text: `找功能・看全部工具（${TOOLS.length} 個）` }),
           findBox(),
           h('nav', { 'aria-label': '全部命理工具' }, TOOL_GROUPS.map((g) => h('div', { class: 'tool-group' },
             h('span', { class: 'tool-group-label', text: g.label }),
-            h('div', { class: 'tool-chips' }, g.ids.map((id) => h('button', {
-              type: 'button', class: `tool-chip${id === tool ? ' on' : ''}`, text: TOOL_SHORT[id], 'aria-current': id === tool ? 'true' : null,
-              onclick: (e) => switchTool(id, null, null, e.currentTarget),
-            }))))))),
+            h('div', { class: 'tool-chips' }, chips(g)))))),
+        // 工具格打開時這一排收起來（css/app.css）：裡面的第一組就是它，同一顆不列兩次。放在工具格下面，打開時標題才不會跳走
+        firstLook ? h('nav', { class: 'jump', 'aria-label': TOOL_GROUPS[0].label }, h('span', { class: 'jump-label', text: TOOL_GROUPS[0].label }), slideRow(chips(TOOL_GROUPS[0], 'jump-chip '))) : null,
         h(
           'details',
           { class: 'more', id: 'chart-settings', open: settingsOpen, ontoggle: (e) => { settingsOpen = e.target.open; } },
