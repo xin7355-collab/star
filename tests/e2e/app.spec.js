@@ -10920,6 +10920,95 @@ test('第二層的說明（V2 第 5 輪）：紫微宮位標出現在的大限�
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
+test('名單只有自己、沒有紀錄（V2 驗收）：每一頁、每個工具、每個占卜面板都看得到內容或「接下來做什麼」，沒有空白的卡；沒填出生時間的人，要時間的工具給兩條路', async ({ page }) => {
+  test.setTimeout(120_000);
+  await seed(page, [{ ...ME, fullName: '', bloodType: undefined }]);
+  await page.goto('/');
+  const blank = [];
+  let looked = 0;
+  // 看得到的卡（不含卡裡的卡）：每張至少講一句話；整頁要有一句話，或是要填的欄位加一顆主要按鈕（配對的「開始配對」）。
+  // 收在摺疊裡的不算（checkVisibility）：Chrome 的 details 收著時，裡面的卡照樣有位置、讀出來是空的。
+  // 字自己收、不用 innerText：Chrome 會把下拉選單的每個選項都算成字，Safari 不會，同一張卡兩邊量出來差兩百字
+  const look = async (at, view) => {
+    await settled(page, view);
+    const { cards, go } = await page.locator(`#view-${view}`).evaluate((el) => {
+      const words = (c) => {
+        const walk = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+        let s = '';
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) if (!n.parentElement.closest('option') && n.parentElement.checkVisibility()) s += n.nodeValue;
+        return s.replace(/\s+/g, '');
+      };
+      return {
+        cards: [...el.querySelectorAll('.card')].filter((c) => c.checkVisibility() && !c.parentElement.closest('.card'))
+          .map((c) => ({ title: c.querySelector('h2, h3, summary')?.textContent || '', text: words(c), form: !!c.querySelector('input, select, textarea') })),
+        go: [...el.querySelectorAll('.btn.primary')].some((b) => b.checkVisibility()),
+      };
+    });
+    if (!cards.some((c) => c.text.length >= 20) && !(go && cards.some((c) => c.form))) blank.push(`${at}：整頁沒有一張卡講得出一句話，也沒有要填的欄位`);
+    for (const c of cards) if ((!c.form && c.text.length < 5) || /undefined|null|NaN|\[object/.test(c.text)) blank.push(`${at}：「${c.title}」只有「${c.text.slice(0, 40)}」`);
+    looked += 1;
+  };
+  await look('今日', 'today');
+  await tab(page, 'fortune');
+  await look('時運', 'fortune');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  await expect(tool.locator('option')).not.toHaveCount(0);
+  const tools = await tool.locator('option').evaluateAll((os) => os.map((o) => o.value));
+  for (const id of tools) {
+    await tool.selectOption(id);
+    await look(`命盤 ${id}`, 'destiny');
+  }
+  const ov = page.locator('#view-oracle');
+  for (const name of ['解惑', '塔羅', '樂透', '配對']) {
+    await oracle(page, name);
+    await look(`占卜 ${name}`, 'oracle');
+  }
+  await tab(page, 'me');
+  await look('我的', 'me');
+  expect(blank).toEqual([]);
+  expect(looked, '看過幾頁').toBe(tools.length + 7);
+  expect(tools.length).toBeGreaterThanOrEqual(17);
+
+  // 缺什麼就講缺什麼、按哪裡補
+  const mv = page.locator('#view-me');
+  await mv.locator('summary', { hasText: '查詢紀錄（0）' }).click();
+  await expect(mv.getByText(/^還沒有紀錄。/)).toBeVisible();
+  await oracle(page, '解惑');
+  await ov.locator('summary', { hasText: '起卦紀錄（0 筆）' }).click();
+  await expect(ov.getByText(/^還沒有起卦紀錄。/)).toBeVisible();
+  await tab(page, 'destiny');
+  await tool.selectOption('blood');
+  await expect(dv.getByText(/^選一個血型看看。/)).toBeVisible();
+  await tool.selectOption('name');
+  await expect(dv.getByRole('textbox', { name: '姓名（含姓氏）' })).toBeVisible();
+  await tool.selectOption('people');
+  await expect(dv.getByText(/^名單上只有你自己：到「我的」新增家人朋友/)).toBeVisible();
+  await tool.selectOption('family');
+  await dv.getByRole('button', { name: '去新增家人' }).click();
+  await expect(mv).toBeVisible();
+
+  // 沒填出生時間：紫微、稱骨排不出來，說明要什麼、給兩條路（看 13 個時辰、去補時間）
+  await page.evaluate(() => {
+    const people = JSON.parse(localStorage.getItem('star.v1.people'));
+    Object.assign(people[0].raw, { knowTime: false, time: '' });
+    localStorage.setItem('star.v1.people', JSON.stringify(people));
+  });
+  await page.reload();
+  for (const id of ['ziwei', 'chenggu']) {
+    await tab(page, 'destiny');
+    await tool.selectOption(id);
+    await expect(dv.getByText(/需要出生時間/)).toBeVisible();
+    await dv.getByRole('button', { name: '到「我的」補時間' }).click();
+    await expect(mv).toBeVisible();
+    await tab(page, 'destiny');
+    await dv.getByRole('button', { name: '不知道時間？看 13 個時辰對照' }).click();
+    await expect(tool).toHaveValue('hours');
+    await expect(page.locator('#hours-master .master-verdict')).toBeVisible();
+  }
+});
+
 test('配對換「你們現在的關係」（V2 第 5 輪 U9）：老師解盤跟著變長變短，那排按鈕停在手指下、鍵盤焦點還在、打開的紅燈照樣開著——以前整張卡拆掉重做，Chrome 往回跳一千多 px，iPhone 跑掉 108px', async ({ page }) => {
   await seed(page, [ME, WIFE]);
   await page.goto('/');
