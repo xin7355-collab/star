@@ -66,7 +66,7 @@ export function mountLotto(root, ctx) {
     const outlook = W.windfallOutlook(today, 7, { bazi, signIndex, birth });
     const natal7 = W.natalWealth(bazi);
     const m = lottoMaster({ list: outlook.list, natal: natal7, life, natalText: TL.natalWealthText(natal7, life), noHour: !input.time });
-    const teacher = masterCard({ id: 'lotto-master', sub: '這七天的偏財', verdict: m.verdict, points: m.points, closing: m.closing, basis: basisText(m.basis, ctx.getSettings()) });
+    const teacher = masterCard({ id: 'lotto-master', sub: '這七天的偏財', verdict: m.verdict, points: m.points, closing: m.closing, basis: basisText(m.basis, ctx.getSettings()), span: false });
     // 長輩的建議不講「副業、投資機會」「本業與正財」（和今日頁同一份 WINDFALL_OLD）；等級、分數不變
     const best = TL.windfallFor(outlook.best, life);
     fill(root, ...reveal([pick.card, teacher, folded([pick.how, outlookCard({ list: outlook.list, best }, signIndex !== null ? SIGNS[signIndex].name : null), oddsCard(W)])]));

@@ -233,6 +233,7 @@ export async function drawQimen(p, input, opts) {
         lichunNote ? h('p', { class: 'warn', text: '出生那天剛好是立春，少了出生時間，算哪一年生的還不能確定：補上時間，「你自己」和「哪個時辰順」才準。' }) : null,
       ],
       fullOpen: !!masterBox.querySelector('details.master-full')?.open,
+      span: false,
     });
   }
 

@@ -119,7 +119,8 @@
   `tests/helpers/copy-lint.js` 的 `lintMaster()` 與 `npm run qa:copy`（E 類）都會擋。只改講法，不改計算出來的判斷。
 - 老師卡的每一點（`points`）要標講的是哪段時間：`scale`（一輩子、十年、年、月、日、時辰、這件事）和 `period`（名稱、起訖日、哪天換年），
   一律用 `js/core/span.js` 的 `natalSpan()`、`yearSpan()`、`daySpan()`… 產生，不要自己組。算不出起訖日就不寫，不能猜一個。
-  `lintMaster()` 會核對：結論點名的年份要在期間裡、期間不能多記卡片沒講的年份。畫面目前不顯示這些欄位，給跨系統比較用。
+  `lintMaster()` 會核對：結論點名的年份要在期間裡、期間不能多記卡片沒講的年份。第一層最後一行「看的是」由 `spanLine()` 從這些欄位組出來（大運、大限一律寫「這十年」，不露干支和虛歲），
+  所以期間標錯，使用者看得到。標題或副標已經寫了期間的卡（今日、時運、流年、奇門、樂透、綜合解讀、工作的深入說明、精準配對）傳 `masterCard({ span: false })`。
 - 每張老師卡最後都有「依據與限制」：流派、出處的代號登記在 `js/core/sources.js`（`SCHOOLS`、`CITES`；不是古書的來源加 `modern: true`），
   句子寫在 `js/core/master-basis.js`；八字、綜合解讀、奇門、塔羅、樂透、稱骨、血型、家人、姓名、時辰寫在各自的 master 檔。
   從哪天換年、幾點換日（`dates`）的代號和字都在 `js/core/date-rules.js`，交叉分析契約的 `yearRule`／`dayRule` 也從那裡拿。

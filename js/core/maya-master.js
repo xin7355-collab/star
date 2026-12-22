@@ -12,7 +12,7 @@
 import { dayRelation, kinOf, kinInfo, validDate, pairSummary, kinWithLeapDays, compositeKin } from './maya-kin.js';
 import { SEAL_TEXT, TONE_TEXT, COLOR_TEXT, PAIR_MAIN, PAIR_RELATION_TEXT, COLOR_PAIR_TEXT, SEAL_SELF, TONE_HOW, CODE_KW } from './maya-texts.js';
 import { MAYA_KEYWORD_TEXT } from './reading-texts.js';
-import { natalSpan, yearSpan, withSpan, YEAR_RULE } from './span.js';
+import { natalSpan, pairSpan, yearSpan, withSpan, YEAR_RULE } from './span.js';
 
 // 句子裡只取第一段（「；」前面），整句放進引號太長
 const short = (t) => t.split('；')[0].replace(/。$/, '');
@@ -241,7 +241,7 @@ export function mayaPairMaster({ a, b, sum, code = null, days = null }) {
     head: M.head,
     verdict: verdictOf(sum, a, b),
     closing: pairClosing(sum, a, b),
-    points: withSpan(points, natalSpan()),
+    points: withSpan(points, pairSpan()),
     why,
     remedies,
     boosts: days && days.length ? ['重要的事、要談的話，排在兩個人都順的日子。'] : [],

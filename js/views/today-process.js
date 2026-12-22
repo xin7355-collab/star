@@ -54,6 +54,7 @@ function masterOfDay(data, ctx, TITLE) {
     basis: basisText(dayBasis({ systems: data.daily.parts.map((x) => x.system), noHour: !ctx.inputOf(data.person).time }), ctx.getSettings()),
     combos: m.combos,
     onGo: (view, opts) => ctx.go(view, opts),
+    span: false,
   });
 }
 

@@ -29,6 +29,7 @@ import { masterCard, pickTop } from '../ui/master.js';
 import { asProcess } from '../ui/fold.js';
 import { inPlace } from '../ui/in-place.js';
 import { yearAge, spanAge, ageToday, lifeAt, ADULT, QUIZ_AGE, OLD_AGE, lateInYear, yearLeftWord } from '../core/age.js';
+import { spanLine } from '../core/span.js';
 import { loadProfile } from './profile.js';
 import { jobPicker } from './job-picker.js';
 import { multiPicker } from './multi-picker.js';
@@ -500,7 +501,9 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     if (!m) return h('section', { class: 'card', id: 'job-talent' }, h('h2', { text: fitTitle }), h('p', { class: 'warn', text: '這個人的生日資料不夠排盤：到「我的」補上生日後重新儲存。' }));
     return masterCard({
       title: fitTitle,
-      sub: old ? '天賦、做事的方式、吃力的地方、適合做的事' : '天賦、工作方式、行業、吃力的地方、具體工作',
+      // 期間寫在副標、不另外多一行「看的是」：這一頁有兩張老師卡，兩張都多一行就超過 5 屏（狀況填好、測驗做完的人）
+      sub: `看${spanLine(m.points)}：${old ? '天賦、適合做的事' : '天賦、行業、工作'}`,
+      span: false,
       // 沒有一型兩家同斷（split）時標「說法分散」，不用綠色（第二十九輪）
       badge: { text: m.badge, cls: m.split ? 'alt' : 'good' },
       verdict: m.verdict,

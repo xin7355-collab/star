@@ -23,6 +23,7 @@ import { baziMaster, ziweiMaster, yearMaster, numerologyMaster } from '../core/m
 import { MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS, ziweiMethod } from '../core/schools.js';
 import { basisText } from '../core/sources.js';
 import * as MB from '../core/master-basis.js';
+import { spanLine } from '../core/span.js';
 import { failureText, STALE_TEXT } from '../ui/stale-module.js';
 
 // 18 個工具分四組（V2 D3），工具格和下拉選單同一份分法、同一個順序。第一組是整體的答案，第一次進來先看這一組
@@ -632,10 +633,11 @@ export function mountDestiny(root, ctx) {
   /** master-texts 的結果 → 「老師怎麼看」卡片（搭配工具的按鈕切到命盤的其他工具或其他分頁） */
   // tail：存到紀錄、存成圖卡這類對結論的動作。命盤卡收進「看推算過程」後，動作要跟著老師卡留在外面
   // basis：依據與限制（字已經用 sources.js 的 basisText 換好；八字的寫在 master-texts.js，其餘工具在 master-basis.js）
-  function masterOf(m, { title = '老師怎麼看', sub, tail = [], basis = null } = {}) {
+  function masterOf(m, { title = '老師怎麼看', sub, tail = [], basis = null, span } = {}) {
     return masterCard({
       title,
       sub,
+      span,
       tail,
       basis,
       badge: m.badge ? { text: m.badge, cls: /順|成格/.test(m.badge) ? 'good' : /小心|注意/.test(m.badge) ? 'danger' : 'alt' } : null,
@@ -874,6 +876,7 @@ export function mountDestiny(root, ctx) {
     // 加到行事曆、存到紀錄是對老師結論的動作：放老師卡底下，不用打開細節就按得到
     return [masterOf(ym, {
       title: `老師怎麼看 ${yearAge(LM.year, input.date.y, ' 年')}`,
+      span: false,
       sub: '今年哪裡要小心、怎麼化解、哪幾年可以衝',
       basis: basisText(MB.yearBasis({ natal: !!ctx.natalOf(p), noHour: !input.time }), opts),
       tail: [
@@ -1650,7 +1653,10 @@ export function mountDestiny(root, ctx) {
     ));
     const master = masterCard({
       title: `${p.name}的老師解盤`,
-      sub: `${syn.systems.length} 家合參：兩家以上同斷才下結論，說法不同就都寫`,
+      // 期間寫在副標、不另外多一行「看的是」：缺血型、出生時間的人還有一行「補上…」，再多一行就超過 1.6 屏。
+      // 結論怎麼下的在「老師解盤怎麼整合的」
+      sub: `看${spanLine(syn.points)}：${syn.systems.length} 家合參`,
+      span: false,
       badge: syn.badge,
       lead: edgeNote ? [h('p', { class: 'warn', text: edgeNote })] : [],
       verdict: syn.verdict,

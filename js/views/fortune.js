@@ -208,6 +208,7 @@ export function mountFortune(root, ctx) {
       basis: basisText(periodBasis(period), ctx.getSettings()),
       combos: pm.combos,
       onGo: (view, opts) => ctx.go(view, opts),
+      span: false,
     });
     const ai = aiEnabled() ? renderAi(sign, token) : null;
     // 看別的星座：同星座的人都一樣的星座運勢，裡面的「你」是那個星座的人、不是頁首選的人，畫面層不換成名字（ui/you-watch.js）

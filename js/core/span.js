@@ -1,6 +1,6 @@
 // 老師卡每一點講的是哪一段時間（V2 的 L2）：一輩子、這十年、哪一年、哪個月、哪一天、這個時辰、這件事。
-// 先只加資料、畫面的字不變。之後把不同系統放在一起比，只能拿同一種長短的來比——今年的運不和一輩子的個性比，
-// 所以每一點都要標；漏標的由 tests/master-scale.test.js 擋。
+// 第一層最後一行「看的是」由這些期間組出來（spanLine），標錯了使用者看得到。
+// 把不同系統放在一起比，也只能拿同一種長短的來比——今年的運不和一輩子的個性比；漏標的由 tests/master-scale.test.js 擋。
 // ・代號和 contract.js 的 SCALES 同一套（同一個測試對照）；不載入它，免得每張老師卡多載一份出處表。
 // ・起訖一律是 {y, m, d}，和交叉分析、大運卡同一種寫法。以前各工具各寫各的：樂透是「2026-12-22」、家人是數字 2026，
 //   放在一起比會全部對不上。
@@ -18,6 +18,8 @@ const span = (scale, label, rest) => ({ scale, period: { type: scale, label, ...
 
 /** 一輩子的事：個性、天賦、兩個人的緣分 */
 export const natalSpan = (label = '一輩子') => span('natal', label);
+/** 配對、瑪雅合盤：講的是兩個人天生的盤，寫「一輩子」會像在說這段感情一輩子 */
+export const pairSpan = () => natalSpan('兩個人天生合不合');
 /** 這步大運、大限；知道交運日才給起訖 */
 export const decadeSpan = (label, start, end) => span('decade', label, range(start, end));
 /**
@@ -31,13 +33,38 @@ export function yearSpan(years, { birthYear = null, label = '', rule = '', start
   const name = list.length >= 3 && b - a === list.length - 1 ? spanAge(a, b, birthYear) : yearsAge(list, birthYear, ' 年');
   return span('year', label || name || '今年', {
     ...(list.length ? { years: list } : {}), ...range(start, end), ...(rule ? { yearRule: rule } : {}),
+    // 「看的是」把好幾點的年份合成頭尾時要寫歲數
+    ...(list.length && Number.isInteger(birthYear) ? { birthYear } : {}),
   });
 }
 export const monthSpan = (label, start, end) => span('month', label, range(start, end));
 export const daySpan = (label, start, end = start) => span('day', label, range(start, end));
 export const hourSpan = (label) => span('hour', label, {});
 /** 占卜問的那一件事 */
-export const eventSpan = (label = '這件事') => span('event', label, {});
+export const eventSpan = (label = '眼前這件事') => span('event', label, {});
 
 /** 整張卡（或剩下的點）講的都是同一段時間：沒標的補上，已經標的不動 */
 export const withSpan = (points, s) => points.map((p) => (p.scale ? p : { ...p, ...s }));
+
+const LONG_TO_SHORT = ['natal', 'decade', 'year', 'month', 'day', 'hour', 'event'];
+/**
+ * 第一層最後一行「看的是」後面那幾個字：這張卡講的是哪段時間，由長到短各寫一次（V2 雙層規格的「分析期間」）。
+ * 同一張卡常常又講天生的、又講今年的，以前要打開完整解讀、一點一點看才分得出來。
+ * 點名好幾年時寫頭尾：哪一年做什麼，上面三行結論已經寫了
+ */
+export function spanLine(points) {
+  const all = (points || []).flatMap((p) => [p, ...(p.also || [])]);
+  return LONG_TO_SHORT.flatMap((scale) => {
+    const list = all.filter((p) => p.scale === scale && p.period).map((p) => p.period);
+    if (!list.length) return [];
+    // 看得到的字不寫干支和虛歲（「丁亥大運」「虛歲 34–43 歲」）：大運、大限都說「這十年」
+    if (scale === 'decade') return ['這十年'];
+    // 稱骨、姓名分幾歲講，合起來還是一輩子
+    if (scale === 'natal' && new Set(list.map((q) => q.label)).size > 1) return ['一輩子'];
+    const years = [...new Set(list.flatMap((q) => q.years || []))];
+    if (years.length < 2) return [...new Set(list.map((q) => q.label))];
+    // 沒有列年份的期間（瑪雅「2026/8/15 生日起的一年」）照名稱寫，不會被別的年份蓋掉
+    const ends = spanAge(Math.min(...years), Math.max(...years), list.find((q) => q.birthYear)?.birthYear);
+    return [...new Set([ends, ...list.filter((q) => !q.years).map((q) => q.label)])];
+  }).join('、');
+}

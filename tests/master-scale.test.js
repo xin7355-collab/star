@@ -3,7 +3,7 @@
 // 例子都是虛構人物，離線可跑。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { natalSpan, decadeSpan, yearSpan, monthSpan, daySpan, hourSpan, eventSpan, withSpan, calendarYear, YEAR_RULE } from '../js/core/span.js';
+import { natalSpan, pairSpan, decadeSpan, yearSpan, monthSpan, daySpan, hourSpan, eventSpan, withSpan, calendarYear, spanLine, YEAR_RULE } from '../js/core/span.js';
 import { SCALES } from '../js/core/contract.js';
 import { analyzePeriod, toContracts } from '../js/core/cross-analysis.js';
 import { dailyMaster, periodMaster, numerologyMaster } from '../js/core/master-texts.js';
@@ -41,8 +41,8 @@ test('期間的寫法：七種尺度代號都認得；起訖一律是 {y, m, d}�
 });
 
 test('年份逐年列：跳著的年不連成一段，連著三年以上寫頭尾；有出生年就帶實歲；重複、不是年份的不算', () => {
-  assert.deepEqual(yearSpan([2031, 2028], { birthYear: 1990 }).period, { type: 'year', label: '2028 年（38 歲）、2031 年（41 歲）', years: [2028, 2031] });
-  assert.deepEqual(yearSpan([2028, 2029, 2030], { birthYear: 1990 }).period, { type: 'year', label: '2028–2030（38–40 歲）', years: [2028, 2029, 2030] });
+  assert.deepEqual(yearSpan([2031, 2028], { birthYear: 1990 }).period, { type: 'year', label: '2028 年（38 歲）、2031 年（41 歲）', years: [2028, 2031], birthYear: 1990 });
+  assert.deepEqual(yearSpan([2028, 2029, 2030], { birthYear: 1990 }).period, { type: 'year', label: '2028–2030（38–40 歲）', years: [2028, 2029, 2030], birthYear: 1990 });
   assert.deepEqual(yearSpan([2028, 2029]).period, { type: 'year', label: '2028 年、2029 年', years: [2028, 2029] });
   assert.deepEqual(yearSpan([2028, 2028, null, undefined], { rule: YEAR_RULE.bazi }).period, { type: 'year', label: '2028 年', years: [2028], yearRule: '立春換年' });
   // 呼叫端不知道是哪一年：寫「今年」，不編年份
@@ -125,7 +125,7 @@ test('今日、時運、生命靈數、瑪雅：期間寫死核對（今天那�
   const num = numerologyMaster({ lp: lifePath(birth), grid: grid(birth), py: 6, year: 2026, birthYear: 1990, meanings: MEANINGS, missingText: MISSING_TEXT, manyText: MANY_TEXT, pyText: PERSONAL_YEAR, detail: LIFEPATH_DETAIL });
   const yearly = num.points.filter((p) => p.scale !== 'natal');
   assert.equal(yearly.length, 1);
-  assert.deepEqual(yearly[0].period, { type: 'year', label: '2026 年（36 歲）', years: [2026], start: D(2026, 1, 1), end: D(2026, 12, 31), yearRule: '國曆 1 月 1 日換年' });
+  assert.deepEqual(yearly[0].period, { type: 'year', label: '2026 年（36 歲）', years: [2026], start: D(2026, 1, 1), end: D(2026, 12, 31), yearRule: '國曆 1 月 1 日換年', birthYear: 1990 });
   assert.deepEqual(lintMaster(num, { birthYear: 1990, year: 2026 }), []);
 
   // 流年印記：這次生日到下次生日的前一天。2/29 出生的人平年從 2/28 起算，頭尾都要跟著挪
@@ -134,4 +134,39 @@ test('今日、時運、生命靈數、瑪雅：期間寫死核對（今天那�
   const leap = D(1992, 2, 29);
   assert.deepEqual(mayaYear(leap, D(2027, 3, 1)).map((p) => [p.start, p.end]), [[D(2027, 2, 28), D(2028, 2, 28)]], '隔年是閏年：2028/2/29 才換');
   assert.deepEqual(mayaYear(leap, D(2028, 3, 1)).map((p) => [p.start, p.end]), [[D(2028, 2, 29), D(2029, 2, 27)]], '隔年是平年：2029/2/28 就換');
+});
+
+test('6F：第一層最後一行「看的是」——由長到短各寫一次；大運大限說「這十年」；分幾歲講的合起來是一輩子；點名好幾年寫頭尾', () => {
+  const line = (...list) => spanLine(list.map((s) => point(s)));
+  // 每一種尺度都要有字，順序和契約的代號同一套：以後多一種尺度忘了接，這裡會少一段
+  const each = [eventSpan(), hourSpan('這個時辰'), daySpan('今天'), monthSpan('3 月'), yearSpan([2028], { birthYear: 1990 }), decadeSpan('丁亥大運'), natalSpan()];
+  assert.equal(line(...each), '一輩子、這十年、2028 年（38 歲）、3 月、今天、這個時辰、眼前這件事');
+  assert.equal(line(...each).split('、').length, Object.keys(SCALES).length);
+  assert.equal(line(natalSpan(), natalSpan(), yearSpan([2026], { birthYear: 1990 }), yearSpan([2026], { birthYear: 1990 })), '一輩子、2026 年（36 歲）', '同一段時間只寫一次');
+  // 大運寫干支、大限寫虛歲，兩種都不露出來；同一張卡八字和紫微都講十年也只寫一次
+  assert.equal(line(decadeSpan('丁亥大運'), decadeSpan('虛歲 34–43 歲')), '這十年');
+  // 稱骨分早年、中年、晚年；姓名有「三十六歲前後兩段」
+  assert.equal(line(natalSpan('三十歲以前'), natalSpan('三、四十歲'), natalSpan('五十歲以後')), '一輩子');
+  assert.equal(line(pairSpan(), pairSpan()), '兩個人天生合不合');
+  // 哪一年做什麼，三行結論已經寫了：這裡只寫頭尾，順序亂給也一樣
+  const by = { birthYear: 1990 };
+  assert.equal(line(yearSpan([2036, 2027], by), yearSpan([2030, 2033], by)), '2027–2036（37–46 歲）');
+  assert.equal(line(yearSpan([2027]), yearSpan([2030])), '2027–2030', '家人關係一次講好幾個人，不寫歲數');
+  // 瑪雅的一年從生日起，沒有列年份：照名稱寫，不會被別的年份蓋掉
+  const maya = yearSpan([], { label: '2026/8/15 生日起的一年' });
+  assert.equal(line(maya), '2026/8/15 生日起的一年');
+  assert.equal(line(yearSpan([2027, 2029], by), maya), '2027–2029（37–39 歲）、2026/8/15 生日起的一年');
+  // 併進今年那一點的換大運（also）也算：以前綜合解讀的年輕人看不出有講到十年
+  assert.equal(spanLine([point({ ...yearSpan([2026], { birthYear: 1990 }), also: [decadeSpan('丁亥大運')] })]), '這十年、2026 年（36 歲）');
+  assert.equal(spanLine([]), '');
+  assert.equal(spanLine([point({})]), '', '沒標期間的點不寫，不冒出 undefined');
+});
+
+test('6F：文案檢查擋得住「看的是」露出干支、虛歲，和整張卡都沒標期間', () => {
+  const card = (s) => ({ verdict: '先把手上的事做好。', points: [point(s), point({ ...s, claim: '做事有條理' })] });
+  const hit = (m) => lintMaster(m).filter((t) => t.startsWith('「看的是」'));
+  assert.deepEqual(hit(card(natalSpan())), []);
+  assert.equal(hit(card(natalSpan('丙午年以前'))).length, 1);
+  assert.equal(hit(card(hourSpan('虛歲 34 歲'))).length, 1);
+  assert.equal(hit(card({})).length, 1);
 });

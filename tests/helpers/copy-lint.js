@@ -8,6 +8,7 @@
 // 同日再加「叮嚀不再判一次看得到的年份」：換句話說的重講（「今年財運就旺」接在「2026（36 歲）財運最旺」後面）逐字比對抓不到（restatedYear）。
 import { voiceProblems, yearsWithoutAge, jargonIn, restated, restatedYear } from '../../scripts/copy-rules.mjs';
 import { pickTop } from '../../js/ui/master.js';
+import { spanLine } from '../../js/core/span.js';
 import { scaleProblems } from './master-scale.js';
 
 /** 雙字組重疊比例（中文沒有空白分詞，雙字組最穩）：1 表示短的那句的字組全部出現在另一句 */
@@ -55,6 +56,10 @@ export function lintMaster(m, { minPoints = 2, birthYear = null, year = null } =
     const j = jargonIn(t);
     if (j.length) problems.push(`看得到的結論有術語「${j.join('、')}」（術語放進為什麼）：${t}`);
   }
+  // 第一層最後一行「看的是」（js/core/span.js 的 spanLine）：由每一點的期間組出來，名稱裡的干支、虛歲不能跟著露出來
+  const when = spanLine(pts);
+  if (pts.length && !when) problems.push('「看的是」是空的：每一點都沒有標期間');
+  if (jargonIn(when).length || /[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]|虛歲|undefined|null|NaN/.test(when)) problems.push(`「看的是」有術語或壞掉的字：${when}`);
   // 原因是空的會留下「2034：。」「（）」這種斷掉的句子（2026-12-05 財運年份踩過，約四成的盤會遇到）
   for (const t of all) if (/：[。；，、]|（）/.test(String(t))) problems.push(`原因是空的：${t}`);
   if (!m.verdict || m.verdict.length > 90) problems.push(`斷語要一句話（現在 ${m.verdict ? m.verdict.length : 0} 字）：${m.verdict}`);

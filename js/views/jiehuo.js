@@ -836,7 +836,7 @@ export function mountJiehuo(root, ctx) {
     return h(
       'section',
       { class: 'card feature story', id: 'jh-story' },
-      cardHead(h, 'sparkle', `${topic.label}：${cast.base.name}${mv.length ? ` → ${cast.bian.name}` : ''}`, '老師解卦'),
+      cardHead(h, 'sparkle', `${topic.label}：${cast.base.name}${mv.length ? ` → ${cast.bian.name}` : ''}`, '老師解卦・看這件事，接下來幾週'),
       asked ? h('p', { class: 'muted', text: asked }) : null,
       // 卦名下面寫「現在／之後」：寫「本卦／變卦」的話這張卡會多一顆「名詞白話」（這兩個詞在推算過程的卦圖裡）
       h('div', { class: 'hexa-row' },

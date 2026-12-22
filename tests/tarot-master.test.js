@@ -49,7 +49,7 @@ test('塔羅老師卡：七種牌陣 × 四個主題，每一副都過口吻與�
         const { m } = master(sp.id, t.id, 1000 + n, i % 2 ? NAMES : {});
         n += 1;
         for (const p of lintMaster(m)) bad.add(`${sp.id} ${t.id}：${p}`);
-        const [scale, label] = sp.id === 'single' ? ['day', '今天'] : ['event', '這件事'];
+        const [scale, label] = sp.id === 'single' ? ['day', '今天'] : ['event', '眼前這件事'];
         for (const p of m.points) assert.deepEqual([p.scale, p.period.type, p.period.label], [scale, scale, label], p.claim);
         closings.set(m.closing, (closings.get(m.closing) || 0) + 1);
         verdicts.add(m.verdict);

@@ -6622,7 +6622,7 @@ test('配對：老師怎麼看——星盤＋八字合婚一起看，依關係�
   await mv.getByRole('button', { name: '開始配對' }).click();
   const card = mv.locator('section.master');
   await expect(card.getByRole('heading', { name: '老師怎麼看' })).toBeVisible();
-  await expect(card.locator('.sub')).toHaveText('星盤合盤＋八字合婚一起看');
+  await expect(card.locator('.sub')).toHaveText('兩個人天生合不合：星盤＋八字');
   // 斷語前面是等級徽章，接著直接斷（不用「老師看…：」開場，2026-12-12 老師口吻）
   await expect(card.locator('.master-verdict')).toContainText(/^(\S+ )?我和小美(是少見的好組合|合得來|是要用心經營的組合|先天拉扯多|星盤上)/);
   await expect(card.locator('.master-verdict')).not.toContainText('老師看');
@@ -10571,7 +10571,7 @@ test('長頁結論在第一屏（V2 第 5 輪 U7、U9、5B）：工作方向一�
     await mv.getByRole('combobox', { name: '第 2 位' }).selectOption(WIFE.id);
     await start();
     // 八字合婚算好會把老師解盤重畫一次：等到重畫完再量，量到的才是停下來的位置
-    await expect(mv.locator('.match-result .master-box')).toContainText('八字合婚一起看');
+    await expect(mv.locator('.match-result .master-box')).toContainText('星盤＋八字');
     await settled(page, 'oracle');
     seen['配對（配偶）'] = await onScreen(mv.locator('.match-result .master-verdict'));
     // 家人不套情侶的老師解盤：最關鍵的連結那句就是結論，和分數在同一張卡
@@ -11100,6 +11100,87 @@ test('每個工具的第二層都看得到流派、出處、限制（V2 第 5 �
   await readable(dv.locator('.destiny-out .card').first().locator(':scope > details.master-basis'));
 });
 
+test('第一層寫得出在看哪段時間（V2 第 6 輪 6F）：每張老師卡最後一行「看的是」，由長到短、一行放得下；標題已經寫了期間的（今日、時運、流年、奇門、樂透、綜合解讀、工作的深入說明、精準配對）不寫兩次；開運佈置、解惑寫在標題下面', async ({ page }) => {
+  test.setTimeout(240_000);
+  await seed(page, [{ ...ME, bloodType: 'O' }, WIFE, MOM]);
+  await page.goto('/');
+  const seen = {};
+  const twoLines = [];
+  /** 每張看得到的老師卡：有那一行就取那一行，沒有就取標題列（標題、副標） */
+  const look = async (at, view, box = `#view-${view}`) => {
+    await settled(page, view);
+    const list = await page.locator(box).evaluate((el) => [...el.querySelectorAll('.master')].filter((m) => m.checkVisibility()).map((m) => {
+      const p = m.querySelector(':scope > .master-span');
+      const head = m.querySelector('.card-head');
+      return p ? { t: p.textContent, h: p.getBoundingClientRect().height } : { t: [head.querySelector('h2, h3'), head.querySelector('.sub')].map((x) => x?.textContent || '').join('｜'), h: 0 };
+    }));
+    seen[at] = list.map((x) => x.t);
+    for (const x of list) if (x.h > 30) twoLines.push(`${at}：${x.t}`);
+  };
+  await settled(page, 'today');
+  await openFold(page, 'today');
+  await look('今日', 'today');
+  await tab(page, 'fortune');
+  await look('時運', 'fortune');
+  await tab(page, 'destiny');
+  await settled(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  for (const id of await tool.locator('option').evaluateAll((os) => os.map((o) => o.value))) {
+    await tool.selectOption(id);
+    if (id === 'palm') await dv.locator('.palm-options').getByRole('button', { name: '半斷掌', exact: true }).click();
+    if (id === 'maya') { await openFold(page, 'maya'); await dv.locator('#maya-with').selectOption(WIFE.id); await expect(dv.locator('#maya-pair .pair-main')).toBeAttached(); }
+    await look(id, 'destiny');
+  }
+  await oracle(page, '塔羅');
+  await page.locator('#oracle-tarot').getByRole('button', { name: '洗牌並抽牌' }).click();
+  await expect(page.locator('#tarot-result .master-verdict')).toBeVisible();
+  await look('塔羅', 'oracle', '#oracle-tarot');
+  await oracle(page, '樂透');
+  await expect(page.locator('#lotto-master')).toBeVisible();
+  await look('樂透', 'oracle', '#oracle-lotto');
+  await oracle(page, '配對');
+  await quickMatch(page, [['小明', 4], ['小美', 11]]);
+  await look('配對 快速', 'oracle', '#oracle-match');
+  await page.locator('#oracle-match .seg label', { hasText: '精準' }).click();
+  await page.locator('#oracle-match').getByRole('combobox', { name: '第 2 位' }).selectOption(WIFE.id);
+  await page.locator('#oracle-match').getByRole('button', { name: '開始配對' }).click();
+  // 八字的部分晚一點才算好、整張卡重畫一次：等到兩種都有了再看
+  await expect(page.locator('#oracle-match .master .card-head .sub')).toHaveText(/八字$/);
+  await look('配對 精準', 'oracle', '#oracle-match');
+  const life = '看的是：一輩子';
+  expect(seen).toEqual({
+    // 標題列已經寫了期間：不再重複一行
+    今日: ['老師怎麼看今天｜今天哪裡順、哪裡卡，卡的地方怎麼化解'], liunian: ['老師怎麼看 2026 年（36 歲）｜今年哪裡要小心、怎麼化解、哪幾年可以衝'],
+    qimen: ['老師怎麼看｜現在・巳時（9–11 點）'], 樂透: ['老師怎麼看｜這七天的偏財'],
+    // 時運的老師卡收在推算過程裡；交叉分析、開運佈置沒有老師卡。這三頁下面另外核對
+    時運: [], cross: [], fengshui: [],
+    reading: ['我的老師解盤｜看一輩子、這十年、2026 年（36 歲）：6 家合參'], topics: [`${life}、2027–2036（37–46 歲）`], career: [`${life}、2034 年（44 歲）`, '你適合什麼工作（深入說明）｜看一輩子：天賦、行業、工作'],
+    bazi: [`${life}、這十年`], ziwei: [`${life}、這十年、2026 年（36 歲）`],
+    maya: [`${life}、2026/8/15 生日起的一年`, '看的是：兩個人天生合不合'], numerology: [`${life}、2026 年（36 歲）`],
+    name: [life], blood: [life], chenggu: [life], family: [`${life}、2027 年`], people: [life], hours: [life], palm: [life],
+    塔羅: ['看的是：眼前這件事'], '配對 快速': ['看的是：兩個人天生合不合'], '配對 精準': ['老師怎麼看｜兩個人天生合不合：星盤＋八字'],
+  });
+  expect(twoLines).toEqual([]);
+
+  // 沒有老師卡在外面的頁：標題自己寫得出期間
+  await oracle(page, '解惑');
+  const jh = page.locator('#oracle-jiehuo');
+  await jh.getByRole('button', { name: '起卦', exact: true }).click();
+  await expect(jh.locator('#jh-story .card-head .sub')).toHaveText('老師解卦・看這件事，接下來幾週');
+  await tab(page, 'today');
+  await expect(page.locator('#today-hero')).toContainText('12/18（五）');
+  await tab(page, 'fortune');
+  await expect(page.locator('#view-fortune')).toContainText('今日 12/18');
+  await tab(page, 'destiny');
+  await tool.selectOption('fengshui');
+  await settled(page, 'destiny');
+  await expect(dv.locator('.destiny-out .card-head .sub').first()).toHaveText(/・2026 年$/);
+  await tool.selectOption('cross');
+  await settled(page, 'destiny');
+  await expect(dv.locator('#cross-period-note')).toBeVisible();
+});
+
 test('排盤設定改成 0 點換日，第二層「換年換日」跟著改（V2 第 6 輪 X6）：八字、紫微、交叉分析、奇門、樂透都換成算當天；稱骨本來就算當天、解惑起卦固定 23 點，兩個都不動', async ({ page }) => {
   test.setTimeout(120_000);
   await seed(page);
@@ -11238,7 +11319,7 @@ test('配對換「你們現在的關係」（V2 第 5 輪 U9）：老師解盤�
     await mv.locator('.seg label', { hasText: mode }).click();
     await mv.getByRole('button', { name: '開始配對' }).click();
     // 精準要等八字合婚算好、老師解盤重畫完
-    if (mode === '精準') await expect(mv.locator('.master-box')).toContainText('八字合婚一起看');
+    if (mode === '精準') await expect(mv.locator('.master-box')).toContainText('星盤＋八字');
     else await expect(card).toBeVisible();
     await settled(page, 'oracle');
     const rel = mv.locator('#match-path');
@@ -11647,7 +11728,7 @@ test('頁長（V2 驗收第 6 條）：390 寬每個畫面打開時都不超過 
     const mv = page.locator('#oracle-match');
     await mv.getByRole('combobox', { name: '第 2 位' }).selectOption(WIFE.id);
     await mv.getByRole('button', { name: '開始配對' }).click();
-    await expect(mv.locator('.match-result .master-box')).toContainText('八字合婚一起看');
+    await expect(mv.locator('.match-result .master-box')).toContainText('星盤＋八字');
   } };
   const stops = [...UI_STOPS.slice(0, at), ...others, ...UI_STOPS.slice(at).flatMap((stop) => (stop.name === '配對' ? [stop, couple] : [stop]))];
   const long = [];

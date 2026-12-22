@@ -17,6 +17,7 @@ import { cardHead } from '../ui/icons.js';
 import { coupleReading, sharedDays, STATUSES, RED_FLAGS, notCouple, notCoupleNote, defaultPartner } from '../core/couple.js';
 import { basisText } from '../core/sources.js';
 import { matchBasis } from '../core/master-basis.js';
+import { spanLine } from '../core/span.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 import { lifeAt } from '../core/age.js';
 import { ringTo, scrollToEl, reveal, playWhenVisible } from '../ui/motion.js';
@@ -335,8 +336,11 @@ export function mountMatch(root, ctx) {
           h('p', { class: 'muted small', text: '看兩人各自的流日沖合、農民曆宜忌；只有一個人填生日的話，到「時運」→擇日看自己的。' }),
         ] : null,
       ];
+      const both = people.every((p) => p.input);
       const next = masterCard({
-        sub: bazi ? '星盤合盤＋八字合婚一起看' : people.every((p) => p.input) ? '星盤合盤' : '只看太陽星座；用「精準」選有生日的人，會加上八字合婚',
+        // 選名單的人：期間寫在副標、不另外多一行「看的是」，多那一行就 1.63 屏，超過 1.6 屏的上限
+        sub: both ? `${spanLine(m.points)}：${bazi ? '星盤＋八字' : '星盤合盤'}` : '只看太陽星座；用「精準」選有生日的人，會加上八字合婚',
+        span: !both,
         badge: { text: m.levelLabel, cls: m.level === 'great' || m.level === 'good' ? 'good' : m.level === 'hard' ? 'danger' : 'alt' },
         verdict: m.verdict,
         points: m.points,
@@ -346,7 +350,7 @@ export function mountMatch(root, ctx) {
         boosts: m.boosts,
         lead: baziNote ? [h('p', { class: 'muted small', text: baziNote })] : [],
         extra,
-        basis: basisText(matchBasis({ full: people.every((p) => p.input), bazi: !!bazi, noHour: people.some((p) => p.input && !p.input.time) }), ctx.getSettings()),
+        basis: basisText(matchBasis({ full: both, bazi: !!bazi, noHour: people.some((p) => p.input && !p.input.time) }), ctx.getSettings()),
         combos: m.combos,
         tail: share(),
         onGo: (view, opts) => ctx.go(view, opts),
