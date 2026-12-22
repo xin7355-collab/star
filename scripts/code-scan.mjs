@@ -100,7 +100,9 @@ function main() {
   if (ver.stdout.trim() !== version) console.warn(`code-scan：裝的 Semgrep 是 ${ver.stdout.trim()}，固定的是 ${version}，結果可能和 CI 不同。`);
   const rules = process.env.SEMGREP_RULES || join(ROOT, 'node_modules/.cache/semgrep-rules');
   ensureRules(rules);
-  const args = ['scan', '--metrics=off', '--disable-version-check', '--json', '--quiet',
+  // 每條規則、每個檔的時限預設 5 秒：機器同時在跑別的測試時，最長的 js/views/destiny.js 會逾時，報成「掃不了」的假紅燈，
+  // 逾時三條還會整個檔跳過（少掃，不只是紅燈）。給足 60 秒，忙的時候慢一點、掃得一樣完整
+  const args = ['scan', '--metrics=off', '--disable-version-check', '--json', '--quiet', '--timeout', '60',
     ...CONFIGS.flatMap((c) => ['--config', join(rules, c)]), ...EXCLUDES.flatMap((x) => ['--exclude', x]), '.'];
   const run = spawnSync(bin, args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   let json;
