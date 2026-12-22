@@ -25,7 +25,7 @@ export const FEATURES = [
   // ── 命盤：工作
   { name: '工作與未來方向', where: '命盤', keys: ['工作', '事業', '換工作', '轉職', '轉行', '職業', '求職', '未來方向', '退伍', '軍職'], go: { tool: 'career' } },
   { name: '適合什麼工作', where: '命盤・工作與未來方向', keys: ['天賦', '適合的工作', '職業性向', '適合做什麼'], go: { tool: 'career', focus: 'job-talent' } },
-  { name: '工作運：未來 10 年', where: '命盤・工作與未來方向', keys: ['工作運', '事業運', '升遷', '什麼時候換工作'], go: { tool: 'career', focus: 'job-timeline' } },
+  { name: '工作運：每一年的時機', where: '命盤・工作與未來方向', keys: ['工作運', '事業運', '升遷', '什麼時候換工作'], go: { tool: 'career', focus: 'job-timeline' } },
   { name: '興趣與性格測驗', where: '命盤・工作與未來方向', keys: ['測驗', '性格測驗', '興趣測驗', '個性測驗', '五大性格', '何倫', 'mbti'], go: { tool: 'career', focus: 'quiz-card' } },
   // ── 命盤：時空風水、人與生活
   { name: '開運佈置', where: '命盤', keys: ['開運', '風水', '擺設', '財位', '財庫', '招財', '佈置', '布置'], go: { tool: 'fengshui' } },

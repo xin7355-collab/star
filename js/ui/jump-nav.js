@@ -32,21 +32,22 @@ function go(card) {
 export const slideRow = (chips = []) => h('div', { class: 'jump-row', onfocusin: (e) => { if (e.target.classList.contains('jump-chip')) e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } }, chips);
 
 /**
- * 一頁裡每張有標題的卡做一個標籤（3 張以上才放，太少不需要）。
+ * 一頁裡每張有標題的卡做一個標籤（3 張以上才放，太少不需要；外框裡的卡會變多的，先藏著、夠 3 張再出來）。
  * @param {Element[]} cards 這一頁的卡片或卡片的外框（依畫面順序）
  * @param {{name?:string}} o name：標題開頭的「某某的」拿掉（「我的八字」→「八字」），標籤短一點
  */
 export function jumpNav(cards, { name = '' } = {}) {
   const list = cards.filter((c) => c && c.nodeType === 1);
+  const boxes = list.filter((el) => !isCard(el));
   let items = cardsIn(list);
-  if (items.length < 3) return null;
+  if (items.length < 3 && !boxes.length) return null;
   const strip = (t) => (name && t.startsWith(`${name}的`) ? t.slice(name.length + 1) : t);
   const row = slideRow();
   // 點的時候才拿 items[i]：外框重畫後 items 換成新的卡，記住舊的卡的話點了不會動（舊卡已經不在頁面上）
   const paint = () => fill(row, items.map((x, i) => h('button', { type: 'button', class: 'jump-chip', text: strip(x.title), onclick: () => go(items[i].card) })));
   paint();
-  const nav = h('nav', { class: 'jump', 'aria-label': '這一頁有哪些段落' }, h('span', { class: 'jump-label', text: '跳到' }), row);
-  const boxes = list.filter((el) => !isCard(el));
+  // 還不到 3 張的先藏起來：工作頁的摺疊沒填工作時只有兩張，選了工作才多出「選項比一比」「本事能去哪裡」（V2 U7）
+  const nav = h('nav', { class: 'jump', 'aria-label': '這一頁有哪些段落', hidden: items.length < 3 }, h('span', { class: 'jump-label', text: '跳到' }), row);
   if (boxes.length) {
     const sig = () => items.map((x) => x.title).join('\n');
     // 外框換內容時重新點名：標題一樣只換掉記住的卡（標籤不重畫，橫向捲到一半的位置不會跳回去）

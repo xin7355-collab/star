@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { computeFortune, periodDates } from '../js/core/fortune.js';
-import { scorePair, scoreGroup, sunSignMatrix, lookupMatrix, relationStory } from '../js/core/synastry.js';
+import { scorePair, scoreGroup, groupVerdict, sunSignMatrix, lookupMatrix, relationStory } from '../js/core/synastry.js';
 import { buildNatal } from '../js/core/natal.js';
 import { DECK, drawSpread, seededRandom, secureRandomInt } from '../js/core/tarot.js';
 import { SIGN_INDEX } from '../js/core/zodiac.js';
@@ -82,6 +82,27 @@ test('多人合盤取人對均值', () => {
   const avg = Math.round(g.pairs.reduce((a, p) => a + p.total, 0) / 3);
   assert.equal(g.total, avg);
   assert.throws(() => scoreGroup(people.slice(0, 1)));
+});
+
+// V2 U9：多人合盤的第一張卡以前只寫「分數是所有兩兩組合的平均」（算法），沒講誰和誰合
+test('多人合盤的結論句：都合、都要磨合、有合有不合、每對同分，四種講法；同分取先輸入的那一對', () => {
+  const P = (...list) => list.map(([a, b, total]) => ({ a, b, total }));
+  const mixed = groupVerdict(P(['甲', '乙', 88], ['甲', '丙', 52], ['乙', '丙', 71]));
+  assert.equal(mixed.text, '最合的是甲和乙，最需要磨合的是甲和丙。');
+  assert.deepEqual([mixed.best.total, mixed.worst.total], [88, 52]);
+  // 最低的也有 70（「合得來」的門檻）：不說「最需要磨合的是…」，免得把合得來的兩個人講成有問題
+  assert.equal(groupVerdict(P(['甲', '乙', 88], ['甲', '丙', 70], ['乙', '丙', 71])).text, '每一對都合得來，最合的是甲和乙。');
+  assert.equal(groupVerdict(P(['甲', '乙', 60], ['甲', '丙', 40], ['乙', '丙', 69])).text, '每一對都要多磨合：乙和丙相對好一點，甲和丙最需要花時間。');
+  assert.equal(groupVerdict(P(['甲', '乙', 90], ['甲', '丙', 90], ['乙', '丙', 90])).text, '每一對都一樣合得來，沒有誰特別突出。');
+  assert.equal(groupVerdict(P(['甲', '乙', 55], ['甲', '丙', 55], ['乙', '丙', 55])).text, '每一對都一樣要多磨合，沒有誰特別突出。');
+  const tie = groupVerdict(P(['甲', '乙', 90], ['甲', '丙', 90], ['乙', '丙', 50]));
+  assert.deepEqual([tie.best.a, tie.best.b], ['甲', '乙']);
+  // 真的分數：結論句點名的兩對，就是分數最高和最低的那兩對
+  const people = ['aries', 'virgo', 'leo', 'cancer'].map((s) => ({ name: s, sunSign: SIGN_INDEX[s] }));
+  const g = scoreGroup(people);
+  const v = groupVerdict(g.pairs);
+  assert.equal(v.best.total, Math.max(...g.pairs.map((p) => p.total)));
+  assert.equal(v.worst.total, Math.min(...g.pairs.map((p) => p.total)));
 });
 
 // 精準配對：看兩張星盤的實際度數相位。手排的星盤（只放黃經）可以精準控制相位與度數差

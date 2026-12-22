@@ -19,6 +19,9 @@ const DRAFT_KEY = 'quiz-draft';
 const isAnswer = (a) => Number.isInteger(a) && a >= 1 && a <= 5;
 // 「逐題看、改答案」打開了沒：改一題就存檔、整頁重畫，不記的話改一題就收起來
 let editOpen = false;
+// 分數和逐項說明打開了沒：剛做完測驗那一次直接打開，之後再打開 App 先收著（V2 U7：做完測驗的人這張卡有 2.6 屏，
+// 天天來看的是老師總評，不是同一份分數）
+let detailOpen = false;
 const isoDate = (t) => `${t.y}-${String(t.m).padStart(2, '0')}-${String(t.d).padStart(2, '0')}`;
 
 /**
@@ -114,10 +117,13 @@ export function quizCard({ p, who, ctx, today, age = null, young: kid = null, ol
     if (!result) return ask(0);
     remove(DRAFT_KEY);
     answers = [];
+    detailOpen = true;
     showResult(result);
     const career = pendingCareer();
     const res = ctx.savePerson({ ...p, quiz: result, ...(career ? { career } : {}) });
     if (!res.ok) return ctx.toast(res.error);
+    // 整頁重畫時頁面會先變短，iPhone 上捲動位置被夾到頁首（2026-12-22 WebKit 量到結果在 2,488px 以下）：畫完帶到結果
+    focus('quiz-card');
     ctx.toast(career ? '測驗結果和工作的選擇都存在這支手機了' : '測驗結果已存在這支手機');
   }
 
@@ -127,6 +133,13 @@ export function quizCard({ p, who, ctx, today, age = null, young: kid = null, ol
     const o = old ? RIASEC_OLD[t] : null;
     return o ? `${o.desc || x.desc}適合的環境：${o.env}。例如：${o.ex}。` : `${x.desc}適合的環境：${x.env}。例如：${x.jobs}。`;
   };
+
+  // 收著時看得到的一句性格：哪幾項明顯偏高、偏低。外向性由 E／I 講，不重複列
+  function traitLine(r) {
+    const at = (lv) => BIG5_ORDER.filter((t) => t !== 'E' && big5Level(r.big5[t]) === lv).map((t) => BIG5[t].name).join('、');
+    const parts = [[at('high'), '偏高'], [at('low'), '偏低']].filter(([names]) => names).map((x) => x.join(''));
+    return `性格：${eiOf(r).label}；${parts.length ? parts.join('、') : '其他四項都在中間'}。`;
+  }
 
   function showResult(r) {
     const code = hollandCode(r);
@@ -138,23 +151,26 @@ export function quizCard({ p, who, ctx, today, age = null, young: kid = null, ol
             : old ? '六種興趣都不算特別高：代表還在摸索，或對這些活動本身的興趣普通，那就挑做得順手、身體負擔小的事。'
               : `六種興趣都不算特別高：代表還在摸索，或對「工作」本身的興趣普通，那就更要看收入、穩定、生活平衡哪個對${who}重要。`,
         r.at ? h('small', { class: 'muted', text: `（${r.at} 測）` }) : null),
-      h('h3', { text: '職業興趣（何倫六型）' }),
-      h('div', { class: 'quiz-bars' }, top.map(({ t, n }) => bar(`${RIASEC[t].name} ${t}`, n))),
-      code ? h('ul', { class: 'reasons' }, code.split('').map((t) => h('li', { class: 'tone-good' },
-        h('b', { text: `${RIASEC[t].name}：` }), h('span', { text: riasecText(t) })))) : null,
-      h('h3', { text: '五大性格' }),
-      h('div', { class: 'quiz-bars' }, BIG5_ORDER.map((t) => bar(BIG5[t].name, r.big5[t]))),
-      h('ul', { class: 'reasons' }, BIG5_ORDER.map((t) => {
-        const lv = big5Level(r.big5[t]);
-        const x = BIG5[t];
-        // 後半句：大人講工作，長輩講平常做的事（前半句是個性本身，照原句）
-        const tail = (k) => (old ? BIG5_OLD[t][k] : x[k === 'high' ? 'workHigh' : 'workLow']);
-        const text = lv === 'high' ? `${x.high}${tail('high')}` : lv === 'low' ? `${x.low}${tail('low')}` : `${x.name}在中間：兩種情況都應付得來，看環境調整。`;
-        return h('li', { class: lv === 'mid' ? 'tone-info' : 'tone-good' }, h('b', { text: `${x.name}${lv === 'high' ? '偏高' : lv === 'low' ? '偏低' : '中等'}：` }), h('span', { text }));
-      })),
-      eiBlock(r),
-      h('p', { class: 'hint', text: old ? `這份結果會拿去和命盤說的天賦對照（看「${who}適合做什麼（深入說明）」），選了想做的工作也會比興趣相不相符；不混進命理的天賦投票。`
-        : '這份結果會用在上面的「綜合推薦」：每個工作各比一次興趣相符（例如業務看企業型）和性格相符（例如業務看外向、行政看盡責），不混進命理的天賦投票。' }),
+      h('p', { text: traitLine(r) }),
+      h('details', { class: 'more', id: 'quiz-detail', open: detailOpen, ontoggle: (e) => { detailOpen = e.target.open; } },
+        h('summary', { text: '看六型和五大性格的分數、說明' }),
+        h('h3', { text: '職業興趣（何倫六型）' }),
+        h('div', { class: 'quiz-bars' }, top.map(({ t, n }) => bar(`${RIASEC[t].name} ${t}`, n))),
+        code ? h('ul', { class: 'reasons' }, code.split('').map((t) => h('li', { class: 'tone-good' },
+          h('b', { text: `${RIASEC[t].name}：` }), h('span', { text: riasecText(t) })))) : null,
+        h('h3', { text: '五大性格' }),
+        h('div', { class: 'quiz-bars' }, BIG5_ORDER.map((t) => bar(BIG5[t].name, r.big5[t]))),
+        h('ul', { class: 'reasons' }, BIG5_ORDER.map((t) => {
+          const lv = big5Level(r.big5[t]);
+          const x = BIG5[t];
+          // 後半句：大人講工作，長輩講平常做的事（前半句是個性本身，照原句）
+          const tail = (k) => (old ? BIG5_OLD[t][k] : x[k === 'high' ? 'workHigh' : 'workLow']);
+          const text = lv === 'high' ? `${x.high}${tail('high')}` : lv === 'low' ? `${x.low}${tail('low')}` : `${x.name}在中間：兩種情況都應付得來，看環境調整。`;
+          return h('li', { class: lv === 'mid' ? 'tone-info' : 'tone-good' }, h('b', { text: `${x.name}${lv === 'high' ? '偏高' : lv === 'low' ? '偏低' : '中等'}：` }), h('span', { text }));
+        })),
+        eiBlock(r),
+        h('p', { class: 'hint', text: old ? `這份結果會拿去和命盤說的天賦對照（看「${who}適合做什麼（深入說明）」），選了想做的工作也會比興趣相不相符；不混進命理的天賦投票。`
+          : '這份結果會用在「綜合推薦」：每個工作各比一次興趣相符（例如業務看企業型）和性格相符（例如業務看外向、行政看盡責），不混進命理的天賦投票。' })),
       h('div', { class: 'actions' },
         // 綜合解讀的「說中與不像」：各系統說的個性和這份結果逐句對照
         h('button', { type: 'button', class: 'btn small', text: '看各系統說中幾句', onclick: () => ctx.go('destiny', { tool: 'reading', focus: 'trait-check' }) }),

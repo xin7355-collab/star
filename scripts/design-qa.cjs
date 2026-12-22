@@ -751,6 +751,8 @@ async function abilityTour(browser, width, prefix, opts) {
   await tab(page, 'destiny');
   await tool(page, 'career');
   await page.waitForSelector('#view-destiny .career-years .cy');
+  // 表單平常收著（V2 U7）；這裡還沒量過，沒有 snap() 幫忙打開
+  await page.locator('#job-form').evaluate((d) => { d.open = true; });
   await page.locator('#job-plan').getByRole('button', { name: /^目前的工作/ }).click();
   await fillMil(page);
   await page.waitForSelector('#job-ability .pension-note');

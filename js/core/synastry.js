@@ -92,6 +92,23 @@ export function scoreGroup(people) {
   return { total, label: labelFor(total), pairs };
 }
 
+/**
+ * 三個人以上的結論：誰和誰最合、誰和誰最要磨合（同分時取先輸入的那一對，星宿圖的圖說用同一組）。
+ * 以前卡上只有「多人分數是所有兩兩組合的平均」，那是算法，不是答案
+ * @param {{a:string, b:string, total:number}[]} pairs scoreGroup 的 pairs
+ */
+export function groupVerdict(pairs) {
+  const best = pairs.reduce((m, p) => (p.total > m.total ? p : m));
+  const worst = pairs.reduce((m, p) => (p.total < m.total ? p : m));
+  const top = `${best.a}和${best.b}`;
+  const low = `${worst.a}和${worst.b}`;
+  const text = best.total === worst.total ? `每一對都一樣${best.total >= 70 ? '合得來' : '要多磨合'}，沒有誰特別突出。`
+    : worst.total >= 70 ? `每一對都合得來，最合的是${top}。`
+      : best.total < 70 ? `每一對都要多磨合：${top}相對好一點，${low}最需要花時間。`
+        : `最合的是${top}，最需要磨合的是${low}。`;
+  return { best, worst, text };
+}
+
 export function labelFor(total) {
   if (total >= 85) return '非常合拍';
   if (total >= 70) return '合得來';

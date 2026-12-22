@@ -80,7 +80,7 @@ main { max-width: 640px; margin: 0 auto; padding: var(--sp-card) var(--sp-4) 0; 
 @keyframes view-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 /* 裝卡片的外框也隔 14px（V2 U1，以前卡片黏在一起）：用 gap 不靠每張卡的外距；空外框不佔位，不然那裡變 28px */
 .destiny-out, #cross-topics, .hours-body, .jiehuo-out, .person-list { display: flex; flex-direction: column; gap: var(--sp-card); }
-.destiny-out > :empty { display: none; }
+.destiny-out > :empty, .pf-body > :empty { display: none; }
 
 h2 { font-size: var(--fs-title); margin: 0 0 var(--sp-2); font-weight: 800; letter-spacing: 0.02em; }
 h3 { font-size: var(--fs-body); margin: 6px 0 var(--sp-2); font-weight: 700; }
@@ -1503,8 +1503,9 @@ details.process-fold[open] > summary { margin-bottom: var(--sp-card); border-sty
 .story-k { margin-right: 6px; color: var(--c-moon); font-weight: 800; }
 .story-p.tone-bad .story-k { color: var(--c-risk); }
 .story-p.tone-good .story-k { color: var(--c-positive); }
-/* 長頁面最上面的「跳到」：一排可以左右滑的標籤（手機一行放不下時橫向捲動，不換很多行占空間） */
-nav.jump { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-3); }
+/* 長頁面最上面的「跳到」：一排可以左右滑的標籤（手機一行放不下時橫向捲動，不換很多行占空間）。
+   和下面那張卡的距離由外框的間距管（14px，和卡片之間一樣），這裡不另外加，加了會變 26px */
+nav.jump { display: flex; align-items: center; gap: var(--sp-2); }
 .jump-label { flex: none; color: var(--muted); font-size: var(--fs-label); }
 .jump-row { display: flex; gap: var(--sp-2); overflow-x: auto; scrollbar-width: none; padding: 2px; -webkit-overflow-scrolling: touch; }
 .jump-row::-webkit-scrollbar { display: none; }
@@ -1518,6 +1519,7 @@ nav.jump { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var
 .to-top[hidden] { display: none; }
 body[data-view="fortune"] .to-top { bottom: calc(var(--tabbar-h) + var(--period-h) + var(--safe-b) + 16px); }
 /* 命盤的全部工具：四組標籤，目前的工具是金色。第一次進來下面多露出第一組一排，打開後裡面就有，那一排收起來 */
+.tool-grid + nav.jump { margin-bottom: var(--sp-3); }
 .tool-grid[open] + nav.jump { display: none; }
 .tool-group { display: grid; gap: 6px; margin: var(--sp-2) 0; }
 .tool-group-label { color: var(--muted); font-size: var(--fs-label); }

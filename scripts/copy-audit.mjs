@@ -87,8 +87,8 @@ function grab(viewId) {
       .map((li) => ({ claim: clean((li.querySelector('.pt-claim') || {}).textContent), lines: [...li.querySelectorAll('.pt-line')].map((x) => clean(x.textContent)) }));
     // 「老師說」的白話段落（今日的分數卡、時運、解惑）：總結一句＋每一段
     // 老師叮嚀（老師卡最後一句）也是看得到的老師字，和「老師說」段落一起檢查口吻和術語
-    // 孩子的專題斷語上面那一行（年份為什麼從 18 歲起，#topic-lead）也是看得到的老師字
-    const story = [...card.querySelectorAll('.story-lead, .story-p, .master-close, #topic-lead')].filter((p) => p.closest('section.card, .master-inline') === card).map((p) => clean(p.textContent));
+    // 孩子的專題斷語上面那一行（年份為什麼從 18 歲起，#topic-lead）、工作總評的升官年那一行（#job-promo-line）也是看得到的老師字
+    const story = [...card.querySelectorAll('.story-lead, .story-p, .master-close, #topic-lead, #job-promo-line')].filter((p) => p.closest('section.card, .master-inline') === card).map((p) => clean(p.textContent));
     // 三行結論的標題、「怎麼做」和老師叮嚀（G、H 類用：叮嚀緊接在三行結論下面，不能重講看得到的話；
     // 「怎麼做」也看得到——12/13 收尾 3：置產（沒有置產年）的「怎麼做」和叮嚀都有「頭期款和緩衝金備好」，只比標題抓不到）
     const sum = [...card.querySelectorAll('ol.master-sum .sum-claim')].filter((x) => x.closest('section.card, .master-inline') === card).map((x) => clean(x.textContent));

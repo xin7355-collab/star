@@ -18,7 +18,7 @@ import { geju } from './geju.js';
 import { dominantShishen, personalYearNumber, personalYearText } from './reading.js';
 import { SHISHEN_GROUPS, ZIWEI_STARS, LIFEPATH_DETAIL, SIGN_DETAIL, decadeFocus, joinParts } from './reading-texts.js';
 import { BLOOD } from './blood.js';
-import { lifeAt, liunianWords } from './age.js';
+import { lifeAt, liunianWords, yearAge, OLD_AGE } from './age.js';
 import { decadalNow, sanFang } from './ziwei-pattern.js';
 import { yearOf } from './lifeline-texts.js';
 
@@ -411,4 +411,33 @@ export function promotionOutlook(timeline = [], { soon = 5, late = false } = {})
     // 看有沒有 60 歲以後的年份：跳過今年時 work 也少一年，不能用 work.length < timeline.length 判斷
     untilOld: timeline.some((y) => y.old),
   };
+}
+
+/**
+ * 升官年的短句（大人的老師總評用，前面有「升官年」標籤）：使用者要的是「哪一年、沒有就要等到哪一年」，
+ * 工作運卡收進「看推算過程」之後（V2 U7），這一句不能跟著收。
+ * 只講年份，不寫正官年、七殺年（術語在工作運卡）；總評看得到的字（seen）已經講過要動挑哪一年，就不再報一次年份。
+ * @param promo promotionOutlook 的結果
+ * @param {{birthYear:number, seen?:string[]}} o seen：總評看得到的句子（斷語、三行結論、叮嚀）
+ */
+export function promoShort(promo, { birthYear, seen = [] } = {}) {
+  if (!promo.span) return '';
+  const ya = (y) => yearAge(y.year, birthYear);
+  const before60 = `${OLD_AGE} 歲前`;
+  const near = promo.untilOld && promo.workYears <= promo.soonYears ? before60 : `近 ${promo.soonYears} 年`;
+  const whole = promo.untilOld ? before60 : `未來 ${promo.span} 年`;
+  const soon = promo.soon.map(ya).join('、');
+  // 今年就是升官年、流年快過完了：先講今年這個到什麼時候，再講下一個
+  if (promo.passed && promo.passed.promo) {
+    const next = soon ? `接下來是 ${soon}` : promo.waitUntil ? `下一個要等到 ${ya(promo.waitUntil)}` : `${whole}沒有下一個`;
+    return `${ya(promo.passed)}就是，到隔年 2 月初為止；${next}。`;
+  }
+  if (soon) return `${near}就有：${soon}。`;
+  if (promo.waitUntil) return `${near}沒有，要等到 ${ya(promo.waitUntil)}。`;
+  if (!promo.fallback) return `${whole}沒有：以累積實力、守住位子為主。`;
+  const y = ya(promo.fallback);
+  const named = seen.filter((t) => t.includes(y));
+  if (!named.length) return `${whole}沒有；要動就挑 ${y}。`;
+  // 總評已經點名那一年：寫「好時機」的照樣指過去；用別的字講的（留在原職的人寫「衝的年份」）不再提，免得對不上
+  return `${whole}沒有${named.some((t) => t.includes('好時機')) ? '；要動就挑好時機那一年' : ''}。`;
 }

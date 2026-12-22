@@ -23,6 +23,8 @@ const MOM = {
   raw: { calendar: 'solar', era: 'roc', year: 51, month: 11, day: 20, leap: false, knowTime: true, time: '09:00', placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null },
 };
 
+const WIFE = { ...MOM, id: 'p-00000000000000bb', name: '老婆', fullName: '', self: false, relation: 'spouse', raw: { ...MOM.raw, year: 80, month: 12, day: 1, time: '22:10' } };
+
 /** 預先放一筆名單（只在第一次載入時），讓測試直接從有資料的狀態開始 */
 async function seed(page, people = [ME], settings = {}) {
   await page.addInitScript(([list, extra]) => {
@@ -101,6 +103,32 @@ async function resizeTo(page, width) {
   await page.waitForFunction((w) => window.innerWidth === w, width);
   await frames(page);
   await animationsDone(page);
+}
+/**
+ * 量「按的地方有沒有跑掉」（js/ui/in-place.js）：按下去之後上面那塊（above）會變長變短，按的那一塊要留在畫面上原來的位置。
+ * still(說明, 量哪一塊, 動作)：做完等六格畫面再量——名詞白話的按鈕、瀏覽器自己補的捲動都在下一次畫面更新，太早量抓不到。
+ * @returns {{still:Function, near:Function, jumps:string[], changed:() => number}} jumps：跑掉的清單；changed()：上面那塊的高度變過幾次
+ */
+function stayPut(page, above) {
+  const y = (loc) => loc.evaluate((el) => el.getBoundingClientRect().top);
+  const tall = () => above.evaluate((el) => el.getBoundingClientRect().height);
+  const rest = async () => { await frames(page); await frames(page); };
+  const jumps = [];
+  let changed = 0;
+  return {
+    jumps,
+    changed: () => changed,
+    /** 先把要按的捲到畫面中間偏上：上下都有內容，才量得到往哪邊跑 */
+    near: async (loc) => { await loc.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 300)); await rest(); },
+    still: async (what, loc, act) => {
+      const [y0, h0] = [await y(loc), await tall()];
+      await act();
+      await rest();
+      const [y1, h1] = [await y(loc), await tall()];
+      if (Math.abs(h1 - h0) >= 1) changed += 1;
+      if (Math.abs(y1 - y0) > 2) jumps.push(`${what}：上面那塊 ${Math.round(h0)}→${Math.round(h1)}，按的地方從 ${Math.round(y0)} 跑到 ${Math.round(y1)}`);
+    },
+  };
 }
 /**
  * 等有限長度的動畫都播完再量尺寸：減少動態時動畫只播 0.01ms，但 WebKit 要等下一次畫面更新才開始算時間，在那之前元件停在動畫起點——
@@ -1500,6 +1528,7 @@ test('看孩子第二輪（12/15）：孩子不列成大人的幫手（名單對
   await expect(dv.locator('details.job-form')).not.toHaveAttribute('open', '');
   await expect(dv.locator('#job-form > summary')).toHaveText('填寫想做的工作');
   const tl = dv.locator('#job-timeline');
+  await openFold(page, 'career');
   await expect(tl.getByRole('heading', { name: '工作運：18 歲起 30 年' })).toBeVisible();
   await expect(tl.locator(':scope > ul.reasons')).toHaveCount(0);
   await expect(tl.locator('.cy-head').first()).toContainText('2038（18 歲）');
@@ -1700,6 +1729,7 @@ test('看孩子第五輪（12/17）：6 歲的小寶工作方向不推基層工�
   // 工作與未來方向：綜合推薦不推基層工作（官方大類 9）；AI 時代講現在練得到的（以前「用 AI 處理行銷、客服、記帳」）；
   // 新興產業的角色標明是將來，怎麼開始改講現在做得到的
   await tool.selectOption('career');
+  await openFold(page, 'career');
   await expect(dv.locator('#job-recommend')).toBeVisible();
   await openAll('destiny');
   await expect(dv.locator('#job-recommend')).not.toContainText(/官方分類 9\d{3}/);
@@ -3777,7 +3807,8 @@ test('第三十一輪（2026/12/18）：工作與未來方向看六十歲以上�
   await expect(fit.locator('.card-head h2')).toHaveText('你適合什麼工作（深入說明）');
   await expect(master.locator('ol.master-sum > li', { hasText: '是轉換的好時機' })).toHaveCount(1);
   await expect(tl.locator('#job-promo')).toHaveCount(1);
-  await expect(dv.locator('#job-form')).toHaveAttribute('open', '');
+  // 表單大人也先收著（V2 U7）：以前整張攤開，老師總評排在一屏半之後
+  await expect(dv.locator('#job-form')).not.toHaveAttribute('open', '');
 
   const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
   expect(foreign, '不可連到其他網站').toEqual([]);
@@ -6234,6 +6265,7 @@ test.describe('動畫開啟時', () => {
     const mv = page.locator('#oracle-match');
     await mv.locator('.seg label', { hasText: '精準' }).click();
     await mv.getByRole('button', { name: '開始配對' }).click();
+    await openFold(page, 'match');
     const map = mv.locator('.match-result svg.syn-map');
     await expect(map).toHaveAttribute('role', 'img');
     const m = (await map.getAttribute('aria-label')).match(/^兩張星盤的連線圖：(\d+) 條主要相位，互相加分 (\d+) 條、容易摩擦 (\d+) 條、有好有壞 (\d+) 條。逐條說明在下面的相位清單。$/);
@@ -6445,10 +6477,11 @@ test('名單：新增農曆生日的家人（不搶走「我」）、從名單�
   await mv.locator('.seg label', { hasText: '精準' }).click();
   await mv.getByRole('button', { name: '開始配對' }).click();
   await expect(mv.locator('.match-result h2').first()).toHaveText('我 × 媽媽'); // 第二個標題是「老師怎麼看」
-  // 精準配對看兩張星盤的度數相位：四項分類、主要相位附度數差
-  await expect(mv.locator('.match-result .bar')).toHaveCount(4);
+  // 精準配對看兩張星盤的度數相位：四項分類、主要相位附度數差（收在看推算過程裡）
+  await openFold(page, 'match');
+  await expect(mv.locator('#match-score .bar')).toHaveCount(4);
   await expect(mv.getByRole('heading', { name: '兩張星盤的主要相位' })).toBeVisible();
-  await expect(mv.locator('.match-result ul.reasons li').first()).toContainText('°');
+  await expect(mv.locator('#match-aspects ul.reasons li').first()).toContainText('°');
   // 配對圖卡勾匿名：兩個人換成 A、B（不是兩個「某人」，相位才看得出是誰的行星）
   await mv.locator('.match-result').getByRole('button', { name: '存成圖卡' }).click();
   const sheet = page.locator('.sheet');
@@ -6481,7 +6514,6 @@ test('名單：新增農曆生日的家人（不搶走「我」）、從名單�
 
 test('配對不把家人當情侶（12/15）：精準配對第二格先放配偶、不放排在前面的媽媽；選了媽媽，分數照給，但不出情侶的老師解盤，改指去家人關係', async ({ page }) => {
   const MOM_P = { ...MOM, id: 'p-00000000000000aa', self: false, relation: 'parent' };
-  const WIFE = { ...MOM, id: 'p-00000000000000bb', name: '老婆', fullName: '', self: false, relation: 'spouse', raw: { ...MOM.raw, year: 80, month: 12, day: 1, time: '22:10' } };
   await seed(page, [ME, MOM_P, WIFE]);
   await page.goto('/');
   await oracle(page, '配對');
@@ -6593,14 +6625,16 @@ test('對照表：名字很長也整個看得到——表頭的名字換行、�
   };
   await oracle(page, '配對');
   const mv = page.locator('#oracle-match');
-  const table = () => mv.locator('.match-result section.card').first().locator('.table-wrap');
+  const table = () => mv.locator('#match-signs .table-wrap');
   await mv.locator('.seg label', { hasText: '精準' }).click();
   await mv.getByRole('button', { name: '開始配對' }).click();
   await expect(mv.locator('.match-result h2').first()).toHaveText(`${A.name} × ${B.name}`);
+  await openFold(page, 'match');
   const precise = await check(table(), '精準配對');
   // 只有名字換行：星座照舊一行
   expect(Object.entries(precise.lines).filter(([k, n]) => n > 1 && k !== A.name && k !== B.name), '精準配對：星座一行').toEqual([]);
   await quickMatch(page, [[A.name, 2], [B.name, 9]]);
+  await openFold(page, 'match');
   await expect(mv.locator('.match-result table.compare tbody th')).toHaveText(['太陽']);
   await check(table(), '快速配對');
   await tab(page, 'destiny');
@@ -6624,6 +6658,8 @@ test('配對多人：星宿圖——每個人一顆星、兩兩連線，線的�
   const sky = mv.locator('.match-result svg.group-sky');
   await expect(sky).toHaveAttribute('role', 'img');
   await expect(sky).toHaveAttribute('aria-label', '4 人的星宿圖：最合的是測試乙和測試丁（93 分），最需要磨合的是測試乙和測試丙（13 分）。線越粗越合，各組分數在下面的清單。');
+  // 結論一句話放在分數旁邊：誰和誰最合、誰和誰要磨合（以前這裡寫的是平均怎麼算）
+  await expect(mv.locator('.match-result .score-hero .summary')).toHaveText('最合的是測試乙和測試丁，最需要磨合的是測試乙和測試丙。');
   await expect(sky.locator('.sky-star')).toHaveCount(4);
   await expect(sky.locator('line.fam-edge')).toHaveCount(6);
   const facts = await mv.locator('.match-result').evaluate((root) => {
@@ -6684,7 +6720,7 @@ test('配對多人：星宿圖——每個人一顆星、兩兩連線，線的�
   }
 });
 
-test('工作與未來：照問題排——你的狀況（含最在意的、能撐多久）→ 老師總評（建議路線）→ 適合什麼工作（深入說明）→ 選項比一比（綜合分數、月薪）→ 綜合推薦 → 工作運 30 年；存檔、編輯資料不會洗掉', async ({ page }) => {
+test('工作與未來：照問題排——老師總評（建議路線）→ 你的狀況（要填再打開）→ 適合什麼工作（深入說明）→ 測驗 → 收起來的選項比一比（綜合分數、月薪）、綜合推薦、工作運 30 年；存檔帶回老師總評、編輯資料不會洗掉', async ({ page }) => {
   await seed(page);
   await page.goto('/');
   await tab(page, 'destiny');
@@ -6692,6 +6728,9 @@ test('工作與未來：照問題排——你的狀況（含最在意的、能�
   const form = page.locator('#job-plan');
   await expect(form.getByRole('heading', { name: '你的狀況' })).toBeVisible();
   await expect(form.locator('.job-summary')).toHaveText('還沒填：先選現在的工作，老師才能幫你比。');
+  // 表單先收著，按「填寫」才打開（V2 U7：老師總評排最上面）
+  await expect(form.locator('#job-form')).not.toHaveAttribute('open', '');
+  await form.locator('#job-form > summary', { hasText: '填寫你的狀況' }).click();
   // 目前的工作：打字搜尋（常見工作＋官方職業分類全部 380 種）
   await form.getByRole('button', { name: /^目前的工作/ }).click();
   await form.getByRole('searchbox', { name: '搜尋目前的工作' }).fill('會計');
@@ -6711,6 +6750,8 @@ test('工作與未來：照問題排——你的狀況（含最在意的、能�
   await expect(master.locator('.master-verdict')).toContainText('宜留著現職，「AI 工程師」先當副業');
   await expect(master.locator('.master-verdict .badge')).toHaveText('副業先行');
   await expect(master.locator('details.remedy summary').first()).toHaveText('建議路線：留著現職，「AI 工程師」先當副業');
+  // 選項比一比、綜合推薦、工作運收在「看推算過程」：先打開
+  await openFold(page, 'career');
   // 選項比一比：現在和想做的並排，綜合分數（各項指標）、真實月薪和現實面的傾向
   const opts = page.locator('#view-destiny section.card').filter({ has: page.getByRole('heading', { name: '你的選項比一比' }) });
   await expect(opts.locator('.opt')).toHaveCount(2);
@@ -6726,7 +6767,7 @@ test('工作與未來：照問題排——你的狀況（含最在意的、能�
   const recCard = page.locator('#job-recommend');
   await expect(recCard.getByRole('heading', { name: '你的綜合推薦' })).toBeVisible();
   await expect(recCard).toContainText('這次一起比的：命理天賦、你在意的穩定、AI 與未來性。');
-  await expect(recCard).toContainText('還沒算進來：興趣、性格（做下面的測驗）；準備度');
+  await expect(recCard).toContainText('還沒算進來：興趣、性格（做「興趣與性格」測驗）；準備度');
   await expect(recCard.locator(':scope > ul.reasons > li')).toHaveCount(5);
   const rec = recCard.locator('li').first();
   await expect(rec).toContainText('收入：');
@@ -6734,9 +6775,11 @@ test('工作與未來：照問題排——你的狀況（含最在意的、能�
   const recName = await rec.locator('b').first().textContent();
   await rec.getByRole('button', { name: '加到想做的工作' }).click();
   await expect(form.getByRole('button', { name: /^想做的工作 2/ }).locator('.job-pick-name')).toHaveText(recName);
+  // 表單在畫面外：加進去了用提示講一聲，也提醒要存
+  await expect(page.locator('#toast')).toHaveText(`已加「${recName}」，記得按「存到我的資料」`);
   await recCard.locator('summary', { hasText: '分數怎麼算' }).click();
   await expect(recCard).toContainText('勞動部 114 年職類別薪資調查');
-  // 適合什麼工作（深入說明，使用者要「針對適合什麼工作做一個深入的說明」）：排在總評下面、選項比一比上面；
+  // 適合什麼工作（深入說明，使用者要「針對適合什麼工作做一個深入的說明」）：排在總評、你的狀況下面，不收起來；
   // 天賦前兩名、工作方式、行業、比較吃力、具體工作、一個月內確認；票數和新興產業收在同一張卡
   const fit = page.locator('#job-talent');
   await expect(fit.getByRole('heading', { name: '你適合什麼工作（深入說明）' })).toBeVisible();
@@ -6749,8 +6792,10 @@ test('工作與未來：照問題排——你的狀況（含最在意的、能�
   await expect(fit.locator('#job-votes .count').first()).toHaveText(/\d 個系統/);
   await expect(fit.locator('summary', { hasText: '新興產業適不適合你' })).toBeVisible();
   const top = async (sel) => page.locator(sel).evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
-  expect(await top('#job-master')).toBeLessThan(await top('#job-talent'));
-  expect(await top('#job-talent')).toBeLessThan(await top('#job-compare'));
+  const order = ['#job-master', '#job-plan', '#job-talent', '#quiz-card', '#job-compare', '#job-recommend', '#job-ability', '#job-timeline'];
+  const tops = [];
+  for (const sel of order) tops.push(await top(sel));
+  expect(tops, order.join(' → ')).toEqual([...tops].sort((a, b) => a - b));
   // 工作運：30 年（前 10 年攤開、後 20 年收起）、衝穩守，標出建議轉換的那一年；最上面一句話回答升官年在哪一年
   const tl = page.locator('#view-destiny section.card').filter({ has: page.getByRole('heading', { name: '工作運：未來 30 年' }) });
   await expect(tl.locator('ol.career-years').first().locator(':scope > .cy')).toHaveCount(10);
@@ -6767,6 +6812,10 @@ test('工作與未來：照問題排——你的狀況（含最在意的、能�
   await expect(form.getByText('有變更還沒儲存')).toBeVisible();
   await form.getByRole('button', { name: '存到我的資料' }).click();
   await expect(page.locator('#toast')).toContainText('已存在這支手機');
+  // 存好：表單收起來，畫面帶回老師總評看新的結果
+  await expect(page.locator('#job-form')).not.toHaveAttribute('open', '');
+  await expect(page.locator('#job-master h2')).toBeFocused();
+  await expect(page.locator('#job-master .master-verdict')).toBeInViewport();
   const people = () => page.evaluate(() => JSON.parse(localStorage.getItem('star.v1.people')));
   const saved = (await people())[0].career;
   expect(saved).toMatchObject({ current: 'accountant', tenure: '5-10', priority: 'stable', runway: 'none' });
@@ -6794,6 +6843,7 @@ test('工作與未來：照問題排——你的狀況（含最在意的、能�
   await expect(form3.locator('.job-summary')).toHaveText('還沒填：先選現在的工作，老師才能幫你比。');
   await expect(form3.locator('details.job-form')).toHaveAttribute('open', '');
   await expect(form3.getByRole('button', { name: '全部清除，重新填寫' })).toHaveCount(0);
+  await expect(form3.getByRole('heading', { name: '你的狀況' })).toBeInViewport();
 });
 
 test('沒填出生時間：工作運每一年標「幾成的出生時間」是衝、是升官年，要等到哪一年也分時辰講；感情年份同樣標比例（虛構人物 1995-04-05，清明那天）', async ({ page }) => {
@@ -6803,6 +6853,9 @@ test('沒填出生時間：工作運每一年標「幾成的出生時間」是�
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('career');
+  // 總評上的升官年短句（工作運收在推算過程裡）：升官年跟著時辰走，幾成的時辰是這樣也要講
+  await expect(dv.locator('#job-promo-line')).toHaveText(/^升官年.+（沒填出生時間，.+的時辰是這樣）。$/);
+  await openFold(page, 'career');
   const tl = dv.locator('section.card').filter({ has: page.getByRole('heading', { name: '工作運：未來 30 年' }) });
   await expect(tl.locator('ol.career-years').first().locator(':scope > .cy')).toHaveCount(10);
   // 年份帶實歲：2026 − 1995 = 31
@@ -6836,6 +6889,7 @@ test('工作選單包含官方職業分類全部職業：口語搜尋、注音�
   await tab(page, 'destiny');
   await page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' }).selectOption('career');
   const form = page.locator('#job-plan');
+  await form.locator('#job-form > summary').click();
   await form.getByRole('button', { name: /^目前的工作/ }).click();
   const search = form.getByRole('searchbox', { name: '搜尋目前的工作' });
   await expect(search).toBeFocused();
@@ -6869,6 +6923,7 @@ test('工作選單包含官方職業分類全部職業：口語搜尋、注音�
   await form.getByRole('combobox', { name: '想做的工作 2：工作' }).selectOption('0100');
   await expect(form.locator('.job-summary')).toContainText('想做：土木工程師、軍人');
   // 選項比一比：官方職業標出分類；基層想轉專業人員，提醒入行門檻
+  await openFold(page, 'career');
   const opts = page.locator('#view-destiny section.card').filter({ has: page.getByRole('heading', { name: '你的選項比一比' }) });
   await expect(opts.locator('.opt')).toHaveCount(3);
   await expect(opts.locator('.opt', { hasText: '機車駕駛人員' }).locator('.opt-meta')).toHaveText('官方分類 8321・駕駛及移運設備操作人員');
@@ -6886,6 +6941,7 @@ test('擺攤與小販照賣什麼分：官方「街頭非餐飲小販」是沿�
   await page.goto('/');
   await tab(page, 'destiny');
   await page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' }).selectOption('career');
+  await openFold(page, 'career');
   const opts = page.locator('#job-compare');
   const card = opts.locator('.opt', { hasText: '街頭非餐飲小販' });
   // 官方這一類講清楚是什麼：沒有固定攤位、沿街叫賣；收入用主計總處的攤販調查（沿街叫賣沒有單獨統計，照實寫）
@@ -6911,7 +6967,11 @@ test('擺攤與小販照賣什麼分：官方「街頭非餐飲小販」是沿�
   await expect(pick.locator('option')).toHaveCount(11); // （選一種）＋ 10 種（不含流動叫賣，就是這一類本身）
   const scoreOf = (loc) => loc.locator('.bar-head b').first().textContent().then(Number);
   const before = await scoreOf(card);
-  await pick.selectOption('stall_wear');
+  // 上面的總評、表單（會自動打開）都變長：換掉的那一格停在原地
+  const { still, near, jumps } = stayPut(page, page.locator('#job-master'));
+  await near(pick);
+  await still('改選更細的一種', opts.locator('.opt').nth(1), () => pick.selectOption('stall_wear'));
+  expect(jumps, '改選更細的一種，那一格跑掉').toEqual([]);
   // 換成「擺攤：服飾…」：舊的那張卡不見、新卡標官方 5211、不再有改選（已經是細的）
   const wear = opts.locator('.opt', { hasText: '擺攤：服飾、包包、鞋子' });
   await expect(wear.locator('.opt-meta')).toHaveText('常見工作・官方分類 5211 攤販及市場銷售人員');
@@ -6946,6 +7006,7 @@ test('軍職海巡：通電資訊專長、身分與年資（月退門檻）、�
   await tab(page, 'destiny');
   await page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' }).selectOption('career');
   const form = page.locator('#job-plan');
+  await form.locator('#job-form > summary').click();
   await form.getByRole('button', { name: /^目前的工作/ }).click();
   await form.getByRole('searchbox', { name: '搜尋目前的工作' }).fill('通電資訊');
   await form.locator('.job-hit').first().click();
@@ -6992,6 +7053,8 @@ test('軍職海巡：通電資訊專長、身分與年資（月退門檻）、�
   await master.locator('details.remedy summary').first().click();
   await expect(master.locator('details.remedy').first()).toContainText('申請調單位或換職務');
   await expect(master.locator('details.remedy').first()).toContainText(/2033（\d+ 歲）：服滿 20 年、可以領月退之後，再決定要不要轉到外面。/);
+  // 選項比一比、本事卡收在看推算過程裡（V2 U7）
+  await openFold(page, 'career');
   // 選項比一比：綜合分數多一項準備度，寫出你已經有的；月薪照調查，軍職照實寫不在調查裡
   const opts = page.locator('#view-destiny section.card').filter({ has: page.getByRole('heading', { name: '你的選項比一比' }) });
   const tele = opts.locator('.opt', { hasText: '電信工程技術員' });
@@ -7056,6 +7119,7 @@ test('第四十六輪（2026/12/19）：軍職已經是以前的工作——68 �
   await expect(master.locator('.master-verdict .badge')).toHaveText('從頭開始');
   await expect(master).not.toContainText(AS_CURRENT);
   await expect(nowTag).toHaveCount(0);
+  await openFold(page, 'career');
   const ab = dv.locator('#job-ability');
   await expect(ab.locator('.pension-note')).toContainText('堂哥今年 59 歲，已經過了軍職現役的年齡上限');
   await expect(ab.getByRole('heading', { name: '「軍職：通信、電子、資訊」在民間對應的工作' })).toBeVisible();
@@ -7599,6 +7663,10 @@ test('興趣與性格測驗：一題一頁、可以上一題、先停下次接�
   // 結果：興趣代碼只列 40 分以上的（實作、研究），性格中等 → 中間型；綜合推薦多了興趣相符、性格相符兩項
   const result = page.locator('#quiz-card');
   await expect(result.locator('.master-verdict')).toContainText('興趣代碼 RI：實作型、研究型。');
+  // 存好會整頁重畫：畫面要停在結果上，剛做完分數直接攤開（V2 U7 把測驗移到前面之後，iPhone 上曾跳回頁首，答了 56 題看不到結果）
+  await expect(page.locator('h2:focus')).toHaveText('你的興趣與性格');
+  await expect(result.locator('.master-verdict')).toBeInViewport();
+  await expect(result.locator('.quiz-bars').first()).toBeVisible();
   await expect(result.locator('.quiz-row', { hasText: '實作型 R' }).locator('.quiz-num')).toHaveText('100');
   await expect(result.getByRole('heading', { name: 'E 人還是 I 人' })).toBeVisible();
   await expect(result).toContainText('中間型（E、I 都行），外向性 50。');
@@ -7617,6 +7685,14 @@ test('興趣與性格測驗：一題一頁、可以上一題、先停下次接�
   // 每一題的答案也存（使用者要能逐題看、直接改那一題）
   expect(saved.answers).toHaveLength(56);
   expect(await page.evaluate(() => localStorage.getItem('star.v1.quiz-draft'))).toBeNull();
+  // 之後再打開 App：留興趣代碼和一句性格，分數和逐項說明收著、要看再打開（攤開的話這張卡 2.6 屏）
+  await page.reload();
+  await tab(page, 'destiny');
+  await expect(result.locator('.master-verdict')).toContainText('興趣代碼 RI：實作型、研究型。');
+  await expect(result).toContainText('性格：中間型（E、I 都行）；其他四項都在中間。');
+  await expect(result.locator('.quiz-bars').first()).toBeHidden();
+  await result.locator('#quiz-detail > summary').click();
+  await expect(result.locator('.quiz-bars').first()).toBeVisible();
   // 測驗結果 → 綜合解讀的「說中與不像」：換工具、捲到那張卡
   await result.getByRole('button', { name: '看各系統說中幾句' }).click();
   await expect(page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' })).toHaveValue('reading');
@@ -8616,6 +8692,7 @@ test('命盤：工作與方向、開運佈置（財庫、財位、九宮飛星�
   await expect(dv.locator('details.em')).toHaveCount(13);
   await expect(dv.locator('details.em').first()).toContainText('你可以做的角色：');
   await expect(dv.locator('details.em').first()).toContainText('怎麼開始：');
+  await openFold(page, 'career');
   await expect(dv.getByText(/大運 丁亥/)).toBeVisible();
   await tool.selectOption('fengshui');
   await expect(dv.getByRole('heading', { name: '怎麼改善：開運佈置重點' })).toBeVisible();
@@ -9871,27 +9948,33 @@ test('「跳到」補齊（12/8 介面盤點）：時運有跳到、不分期間
   await expect(fj.locator('.jump-chip')).toHaveText(['分數明細', '老師怎麼看', '你的行運', '你的太陽回歸盤']);
   await expect(tj.locator('.jump-chip')).toHaveText(['近期提醒', '擇日：想做的事挑哪天', '農民曆與時辰吉凶']);
 
-  // 工作與未來方向：老師總評、深入說明、綜合推薦包在跟著選擇重畫的外框裡，原本「跳到」漏掉這三張（正好是最長的）
+  // 工作與未來方向：老師總評、深入說明、綜合推薦包在跟著選擇重畫的外框裡，原本「跳到」漏掉這三張（正好是最長的）。
+  // V2 U7 起逐個工作、逐年的細節收在「看推算過程」，外面和摺疊裡各一排、各列各的卡；摺疊裡還沒填工作時只有兩張，不放
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('career');
   await settled(page, 'destiny');
-  const dj = dv.locator('nav.jump');
-  await expect(dj.locator('.jump-chip')).toHaveText(['你的狀況', '老師總評', '你適合什麼工作（深入說明）', '你的綜合推薦', '你的興趣與性格', '工作運：未來 30 年']);
+  const dj = dv.locator('.destiny-out > nav.jump');
+  const cj = dv.locator('#fold-career nav.jump');
+  await expect(dj.locator('.jump-chip')).toHaveText(['老師總評', '你的狀況', '你適合什麼工作（深入說明）', '你的興趣與性格']);
+  await openFold(page, 'career');
+  await expect(dv.locator('#fold-career > summary .pf-list')).toHaveText('你的綜合推薦、工作運：未來 30 年');
+  await expect(cj).toBeHidden();
   // 改了選項，外框裡的卡整張換掉：標籤要跳到現在那一張（記住舊的卡，重畫後點了不會動）
+  await dv.locator('#job-form > summary').click();
   await dv.locator('#job-plan').getByRole('combobox', { name: '你最在意的' }).selectOption('stable');
   await page.evaluate(() => window.scrollTo(0, 0));
   await dj.locator('.jump-chip', { hasText: '老師總評' }).click();
   await expect(page.locator('h2:focus')).toHaveText('老師總評');
   await expect(dv.locator('#job-master h2')).toBeInViewport();
-  // 選了現在的工作，外框裡多出「選項比一比」「本事能去哪裡」：「跳到」也跟著多兩顆，點了跳得到
+  // 選了現在的工作，外框裡多出「選項比一比」「本事能去哪裡」：摺疊裡的「跳到」出來、列四顆，點了跳得到
   const form = dv.locator('#job-plan');
   await form.getByRole('button', { name: /^目前的工作/ }).click();
   await form.getByRole('searchbox', { name: '搜尋目前的工作' }).fill('會計');
   await form.locator('.job-hit', { has: page.locator('b', { hasText: /^會計$/ }) }).click();
-  await expect(dj.locator('.jump-chip')).toHaveText(['你的狀況', '老師總評', '你適合什麼工作（深入說明）', '你的選項比一比', '你的綜合推薦', '你的本事能去哪裡', '你的興趣與性格', '工作運：未來 30 年']);
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await dj.locator('.jump-chip', { hasText: '你的選項比一比' }).click();
+  await expect(dj.locator('.jump-chip')).toHaveText(['老師總評', '你的狀況', '你適合什麼工作（深入說明）', '你的興趣與性格']);
+  await expect(cj.locator('.jump-chip')).toHaveText(['你的選項比一比', '你的綜合推薦', '你的本事能去哪裡', '工作運：未來 30 年']);
+  await cj.locator('.jump-chip', { hasText: '你的選項比一比' }).click();
   await expect(page.locator('h2:focus')).toHaveText('你的選項比一比');
   await expect(dv.locator('#job-compare h2')).toBeInViewport();
 
@@ -10179,15 +10262,15 @@ test('老師解盤先給三行結論（12/8 介面盤點）：斷語下面三點
   const rel = mv.locator('#match-path');
   await expect(rel.getByRole('heading', { name: '交往中：要不要走向婚姻？' })).toBeVisible();
   await expect(rel.locator('summary', { hasText: '不管命盤怎麼說，先保護自己' })).toBeVisible();
-  // 分數、老師怎麼看、你們現在的關係三張卡之間有間距（以前黏在一起）。
+  // 分數、老師怎麼看、你們現在的關係、看推算過程之間有間距（以前黏在一起）。
   // 等進場動畫播完再量：WebKit 在下一次畫面更新之前，剛加進來的分數卡和老師那塊都停在動畫起點（往下 16px、各自縮成 98.5%），
   // getBoundingClientRect 量到的是動畫中的位置、不是排版的間距（2026-12-09 CI 的 WebKit 量到 [37, 14]）
   await expect.poll(() => mv.locator('.match-result').evaluate((r) => r.getAnimations({ subtree: true }).every((a) => a.playState === 'finished')), { message: '配對結果的進場動畫播完' }).toBe(true);
   const gaps = await mv.locator('.match-result').evaluate((r) => {
-    const cs = [...r.querySelectorAll('section.card')].map((c) => c.getBoundingClientRect());
+    const cs = [...r.querySelectorAll('section.card, details.process-fold')].filter((c) => !c.parentElement.closest('details.process-fold')).map((c) => c.getBoundingClientRect());
     return cs.slice(1).map((c, i) => Math.round(c.top - cs[i].bottom));
   });
-  expect(gaps).toEqual([14, 14]);
+  expect(gaps).toEqual([14, 14, 14]);
   // 換關係會連老師解盤一起重畫（搭配看跟著換）：打開的完整解讀照樣開著，不然上面突然縮短、畫面跳走
   await card.locator('details.master-full > summary').click();
   const status = rel.getByRole('radiogroup', { name: '你們現在的關係' });
@@ -10315,6 +10398,133 @@ test('第一次進命盤（V2 第 4 輪）：結論在第一屏，工具只露�
   await settled(page, 'destiny');
   await expect(first).toHaveCount(0);
   await expect(grid).not.toHaveAttribute('open', '');
+});
+
+/** 某個元件在畫面上的上下緣，和分頁列的上緣（結論要在它上面才看得到） */
+const onScreen = (loc) => loc.evaluate((el) => {
+  const r = el.getBoundingClientRect();
+  return { top: Math.round(r.top), bottom: Math.round(r.bottom), bar: Math.round(document.querySelector('.tabbar').getBoundingClientRect().top) };
+});
+
+test('長頁結論在第一屏（V2 第 5 輪 U7、U9）：工作方向一打開就是老師總評，表單收在下面；配對按下「開始配對」就看到分數和老師怎麼看——以前要再滑兩三屏', async ({ page }) => {
+  const MOM_P = { ...MOM, self: false, relation: 'parent' };
+  await seed(page, [ME, WIFE, MOM_P]);
+  const mv = page.locator('#oracle-match');
+  const start = () => mv.getByRole('button', { name: '開始配對' }).click();
+  for (const [width, height] of [[390, 664], [320, 568]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await tab(page, 'destiny');
+    await page.getByRole('combobox', { name: '選擇命理工具' }).selectOption('career');
+    await settled(page, 'destiny');
+    const seen = { 工作方向: await onScreen(page.locator('#job-master .master-verdict')) };
+    // 表單收著，標題下面寫要填什麼；順序：總評 → 你的狀況
+    await expect(page.locator('#job-form')).not.toHaveAttribute('open', '');
+    await oracle(page, '配對');
+    await start();
+    await expect(mv.locator('.match-result .master-verdict')).toBeVisible();
+    await settled(page, 'oracle');
+    seen['配對（快速）'] = await onScreen(mv.locator('.match-result .master-verdict'));
+    await mv.locator('.seg label', { hasText: '精準' }).click();
+    await mv.getByRole('combobox', { name: '第 2 位' }).selectOption(WIFE.id);
+    await start();
+    // 八字合婚算好會把老師解盤重畫一次：等到重畫完再量，量到的才是停下來的位置
+    await expect(mv.locator('.match-result .master-box')).toContainText('八字合婚一起看');
+    await settled(page, 'oracle');
+    seen['配對（配偶）'] = await onScreen(mv.locator('.match-result .master-verdict'));
+    // 家人不套情侶的老師解盤：最關鍵的連結那句就是結論，和分數在同一張卡
+    await mv.getByRole('combobox', { name: '第 2 位' }).selectOption(MOM.id);
+    await start();
+    await expect(page.locator('#match-not-couple')).toBeVisible();
+    await settled(page, 'oracle');
+    seen['配對（家人）'] = await onScreen(mv.locator('.match-result .score-hero .summary'));
+    for (const [where, { top, bottom, bar }] of Object.entries(seen)) {
+      expect(top, `${width} 寬 ${where}：結論不能躲在頁首後面`).toBeGreaterThan(60);
+      expect(top, `${width} 寬 ${where}：結論在第一屏`).toBeLessThan(bar);
+      if (width === 390) expect(bottom, `390 寬 ${where}：結論整段都在分頁列上面`).toBeLessThanOrEqual(bar);
+    }
+  }
+});
+
+test('填工作方向的表單（V2 第 5 輪 U7）：每選一項，上面的老師總評跟著變長變短，正在選的那一格停在原地；加到想做的工作，清單也停在原地；存檔帶回總評', async ({ page }) => {
+  await seed(page);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('career');
+  await settled(page, 'destiny');
+  const summary = dv.locator('#job-form > summary');
+  await summary.click();
+  const form = dv.locator('#job-plan');
+  const { still, near, jumps, changed } = stayPut(page, dv.locator('#job-master'));
+  // 從還沒填到選了現在的工作：總評整段換掉，變化最大
+  await form.getByRole('button', { name: /^目前的工作/ }).click();
+  await form.getByRole('searchbox', { name: '搜尋目前的工作' }).fill('會計');
+  const hit = form.locator('.job-hit', { has: page.locator('b', { hasText: /^會計$/ }) });
+  await near(hit);
+  await still('目前的工作＝會計', summary, () => hit.click());
+  for (const name of ['這份工作做了多久', '你最在意的', '換工作時收入變少，能撐多久']) {
+    const pick = form.locator('.field', { hasText: name }).locator('select').first();
+    await near(pick);
+    for (const value of await pick.locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean))) {
+      await still(`${name}＝${value}`, pick, () => pick.selectOption(value));
+    }
+  }
+  // 總評真的有跟著變長變短，不然這條什麼都沒測到
+  expect(changed(), '總評的高度變過幾次').toBeGreaterThanOrEqual(3);
+  expect(jumps, '選了一項，按的地方跑掉').toEqual([]);
+  // 「加到想做的工作」在摺疊裡的綜合推薦：總評、表單、選項卡都變長，前面幾項的字也跟著變。
+  // 加進去的那一項從推薦清單拿掉、下一項補上來：補上來的要停在同一格，不是整張清單跑掉
+  await openFold(page, 'career');
+  const fifth = dv.locator('#job-recommend > ul.reasons > li').nth(4);
+  const added = await fifth.locator('> b').textContent();
+  const add = fifth.getByRole('button', { name: '加到想做的工作' });
+  await near(add);
+  await still('加到想做的工作', fifth, () => add.click());
+  await expect(dv.locator('#job-compare .opt-head b')).toHaveText(['會計', added]);
+  await expect(fifth.locator('> b')).not.toHaveText(added);
+  expect(jumps, '加了想做的工作，按的那一格跑掉').toEqual([]);
+  // 存檔：表單收起、帶回老師總評（填完就是想看老師怎麼說）
+  await form.getByRole('button', { name: '存到我的資料' }).click();
+  await expect(dv.locator('#job-form')).not.toHaveAttribute('open', '');
+  await expect(dv.locator('#job-master h2')).toBeFocused();
+  await expect(dv.locator('#job-master .master-verdict')).toBeInViewport();
+});
+
+test('配對換「你們現在的關係」（V2 第 5 輪 U9）：老師解盤跟著變長變短，那排按鈕停在手指下、鍵盤焦點還在、打開的紅燈照樣開著——以前整張卡拆掉重做，Chrome 往回跳一千多 px，iPhone 跑掉 108px', async ({ page }) => {
+  await seed(page, [ME, WIFE]);
+  await page.goto('/');
+  await oracle(page, '配對');
+  const mv = page.locator('#oracle-match');
+  const card = mv.locator('.match-result section.master');
+  const { still, near, jumps, changed } = stayPut(page, card);
+  for (const mode of ['快速', '精準']) {
+    await mv.locator('.seg label', { hasText: mode }).click();
+    await mv.getByRole('button', { name: '開始配對' }).click();
+    // 精準要等八字合婚算好、老師解盤重畫完
+    if (mode === '精準') await expect(mv.locator('.master-box')).toContainText('八字合婚一起看');
+    else await expect(card).toBeVisible();
+    await settled(page, 'oracle');
+    const rel = mv.locator('#match-path');
+    const status = rel.getByRole('radiogroup', { name: '你們現在的關係' });
+    const flags = rel.locator('details.red-flags');
+    await flags.locator('summary').click();
+    await near(status);
+    for (const label of ['還在認識', '交往中', '已婚／同居', '還在認識']) {
+      await still(`${mode}・${label}`, status, () => status.locator('label', { hasText: label }).click());
+      await expect(status.getByRole('radio', { name: label })).toBeChecked();
+    }
+    await expect(rel.getByRole('heading', { name: '還在認識：要不要繼續？' })).toBeVisible();
+    await expect(flags).toHaveAttribute('open', '');
+    // 用鍵盤（或切換控制）選：換到下一個，焦點還在這排按鈕上，才能再按下一次
+    await status.getByRole('radio', { name: '還在認識' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(status.getByRole('radio', { name: '交往中' })).toBeChecked();
+    await expect(status.getByRole('radio', { name: '交往中' })).toBeFocused();
+    await expect(rel.getByRole('heading', { name: '交往中：要不要走向婚姻？' })).toBeVisible();
+  }
+  expect(changed(), '老師解盤的高度變過幾次').toBeGreaterThanOrEqual(2);
+  expect(jumps, '換關係，那排按鈕跑掉').toEqual([]);
 });
 
 test('找功能（12/8 介面盤點）：工具格裡打「大運」「農民曆」，點了直接帶到那一段（也會換分頁）；選字中不搜、找不到和缺資料都會說', async ({ page }) => {
@@ -10597,13 +10807,14 @@ test('觸控 ≥44px（V2 U2）：390 寬 16 個畫面裡看得到的可點元�
 });
 
 /**
- * 照畫面順序相鄰的兩張卡之間的距離。推算過程摺疊量它看得到的那一條（打開時下面接裡面的卡）；
+ * 照畫面順序相鄰的兩張卡之間的距離；「跳到」那一排也算一塊（第 5 輪 5A 前它下面多留 12px，離第一張卡 26px）。
+ * 推算過程摺疊量它看得到的那一條（打開時下面接裡面的卡）；
  * 卡外面包了幾層 div 都算（工作方向的總評、深入說明各包一層，只比同一個外框裡的兄弟元素會漏掉）。
- * 只量上下排（左緣、寬度都對齊）、中間沒有別的看得到的東西的：夾著「跳到」的不算，它自己有下邊距
+ * 只量上下排（左緣、寬度都對齊）、中間沒有別的看得到的東西的
  */
 function cardGaps() {
   const shown = (el) => el.getClientRects().length > 0 && (!el.checkVisibility || el.checkVisibility());
-  const title = (el) => (el.querySelector('h2, h3, .pf-label') || el).textContent.replace(/\s+/g, ' ').trim().slice(0, 12);
+  const title = (el) => (el.querySelector('h2, h3, .pf-label, .jump-label') || el).textContent.replace(/\s+/g, ' ').trim().slice(0, 12);
   const name = (el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${typeof el.className === 'string' && el.className.trim() ? `.${el.className.trim().split(/\s+/).join('.')}` : ''}`;
   const after = (x) => { let n = x; while (n && !n.nextElementSibling) n = n.parentElement; return n && n.nextElementSibling; };
   // a 的內容結束後、b 開始前的元素（b 的外框不算）：有看得到、有高度的，兩張卡就不算相鄰
@@ -10616,7 +10827,7 @@ function cardGaps() {
     }
     return null;
   };
-  const boxes = [...document.querySelectorAll('.view:not([hidden]) .card, .view:not([hidden]) details.process-fold > summary')]
+  const boxes = [...document.querySelectorAll('.view:not([hidden]) .card, .view:not([hidden]) nav.jump, .view:not([hidden]) details.process-fold > summary')]
     .filter((el) => shown(el) && !el.parentElement.closest('.card'));
   const out = [];
   for (let i = 1; i < boxes.length; i += 1) {
@@ -10672,6 +10883,70 @@ test('卡片間距 14px（V2 U1）：命盤 18 個工具（預設和打開推算
   expect(bad, '相鄰的卡不是隔 14px').toEqual([]);
   // 量到的對數：防止選擇器改名後什麼都沒量到也通過
   expect(pairs).toBeGreaterThanOrEqual(40);
+});
+
+/**
+ * 390 寬預設（摺疊都收著）超過 5 屏的頁：為什麼還沒處理、現在最多幾屏。只准變短，不准變長；處理完就從這裡拿掉。
+ * 開運佈置、我需要的人外面放的都是「要你做的事」，不是推算過程，收起來等於把答案藏起來，要先問過使用者
+ */
+const LONG_PAGES = {
+  '命盤／fengshui': [8.5, '12/13 決定把建議卡留在外面，收起來要使用者同意（V2 U8）'],
+  '命盤／people': [7.6, '六張都是結論，和開運佈置同一種情形（V2 規劃沒量到這頁）'],
+  '命盤／hours': [5.6, '第 5 輪 5C 補老師結論時一起收'],
+};
+
+test('頁長（V2 驗收第 6 條）：390 寬每個畫面打開時都不超過 5 屏——以前工作方向 10.2 屏、配對 6.2 屏；還超過的寫明原因，而且不能再變長', async ({ page }) => {
+  test.setTimeout(240_000);
+  await seed(page, [ME, WIFE, MOM]);
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.goto('/');
+  await tab(page, 'destiny');
+  await settled(page, 'destiny');
+  const tools = await page.getByRole('combobox', { name: '選擇命理工具' }).locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
+  expect(tools.length).toBeGreaterThanOrEqual(18);
+  const others = tools.filter((id) => !UI_STOPS.some((stop) => stop.name === `命盤／${id}`)).map((id) => ({
+    name: `命盤／${id}`, view: 'destiny', go: () => page.getByRole('combobox', { name: '選擇命理工具' }).selectOption(id),
+  }));
+  const at = UI_STOPS.findIndex((stop) => stop.view === 'oracle');
+  const couple = { name: '配對（配偶）', view: 'oracle', go: async () => {
+    const mv = page.locator('#oracle-match');
+    await mv.getByRole('combobox', { name: '第 2 位' }).selectOption(WIFE.id);
+    await mv.getByRole('button', { name: '開始配對' }).click();
+    await expect(mv.locator('.match-result .master-box')).toContainText('八字合婚一起看');
+  } };
+  const stops = [...UI_STOPS.slice(0, at), ...others, ...UI_STOPS.slice(at).flatMap((stop) => (stop.name === '配對' ? [stop, couple] : [stop]))];
+  const long = [];
+  const measured = [];
+  await tab(page, 'today');
+  for (const stop of stops) {
+    await stop.go(page);
+    await settled(page, stop.view);
+    const screens = await page.evaluate(() => document.documentElement.scrollHeight / window.innerHeight);
+    const [max, why] = LONG_PAGES[stop.name] || [5, ''];
+    measured.push(stop.name);
+    if (screens > max) long.push(`${stop.name} ${screens.toFixed(2)} 屏（上限 ${max}${why ? `，${why}` : ''}）`);
+    // 已經處理好的要從清單拿掉，不然清單會越留越長、上限也沒意義
+    if (why && screens <= 5) long.push(`${stop.name} 只剩 ${screens.toFixed(2)} 屏：從 LONG_PAGES 拿掉`);
+  }
+  // 天天在用的人：狀況填好、測驗也做完（改之前這一頁 14.8 屏；只量空白狀態看不出來）
+  await page.evaluate((more) => {
+    const people = JSON.parse(localStorage.getItem('star.v1.people'));
+    Object.assign(people[0], more);
+    localStorage.setItem('star.v1.people', JSON.stringify(people));
+    localStorage.setItem('star.v1.destinyTool', JSON.stringify('career'));
+  }, {
+    quiz: { v: 1, at: '2026-12-01', riasec: { R: 40, I: 70, A: 45, S: 55, E: 60, C: 50 }, big5: { E: 45, A: 60, C: 70, S: 55, O: 65 } },
+    career: { current: 'accountant', years: '3-5', targets: ['ai_builder', 'creator'] },
+  });
+  await page.reload();
+  await tab(page, 'destiny');
+  await expect(page.locator('#quiz-card .master-verdict')).toContainText('興趣代碼');
+  await expect(page.locator('#job-plan .job-summary')).toContainText('會計');
+  await settled(page, 'destiny');
+  const filled = await page.evaluate(() => document.documentElement.scrollHeight / window.innerHeight);
+  if (filled > 5) long.push(`工作方向（狀況填好、測驗做完） ${filled.toFixed(2)} 屏`);
+  expect(long, '390 寬超過 5 屏的畫面').toEqual([]);
+  expect(Object.keys(LONG_PAGES).filter((name) => !measured.includes(name)), 'LONG_PAGES 寫了沒走過的畫面').toEqual([]);
 });
 
 /** 第一層：老師說的結論和建議（V2 U3：不小於 15px）。每一個都要在走過的畫面裡真的出現過，改名後才不會什麼都沒量到也通過 */

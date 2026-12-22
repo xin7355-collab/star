@@ -1,15 +1,17 @@
 // 命盤 → 工作與未來方向。照使用者的問題排（不是照計算系統排），每個問題只回答一次：
-// 1. 你的狀況：現在的工作、做多久、最在意的事、收入變少能撐多久、想做的工作（都可以不填）。
+// 1. 老師總評：天賦、現況、建議路線（留下往上走／先換環境／副業先行／準備好再換／全力轉換／撐到月退再轉／從頭開始）、時機、升官年，並修正想法
+// 2. 你的狀況：現在的工作、做多久、最在意的事、收入變少能撐多久、想做的工作（都可以不填，表單收著，按「填寫」才打開）。
 //    工作用 job-picker.js 挑：常見工作＋官方職業分類全部 380 種，打字搜尋或從類別找（上一版只有 82 個，使用者回饋沒有包含全部）
 //    軍警公職多問身分、單位、階級、年資（月退門檻）；「讓分析更準」收著工作型態、學歷科系、技能、證照、學習時間、想換的時間
-// 2. 老師總評：天賦、現況、建議路線（留下往上走／先換環境／副業先行／準備好再換／全力轉換／撐到月退再轉／從頭開始）、時機，並修正想法
 // 3. 適合什麼工作（深入說明）：天賦前兩名、工作方式、行業、比較吃力的型態、測驗對照、具體工作、怎麼確認（work-fit.js）。
 //    原本是排在最下面、只列標籤的「天賦」卡（使用者：「我要針對適合什麼工作做一個深入的說明」）
-// 4. 選項比一比：現在的工作和想做的工作並排，綜合分數（各項指標）、月薪、準備度、穩定、自由、生活平衡、AI 影響、轉換難度
-// 5. 綜合推薦：全部工作用同一把尺（命理天賦、興趣、性格、準備度、你在意的、AI 與未來性）排，附真實月薪
+// 4. 興趣與性格測驗（quiz-card.js）：結果是綜合推薦裡的「興趣相符」「性格相符」兩項，不混進命理投票
+// 以下收進一個摺疊（V2 U7，ui/fold.js）：老師總評已經點名最合的工作和要動的年份，逐個工作、逐年的細節要看再打開。
+// 以前表單攤在最上面、八張卡全攤開，390 寬要滑過兩屏才看到老師總評，整頁 10.5 屏
+// 5. 選項比一比：現在的工作和想做的工作並排，綜合分數（各項指標）、月薪、準備度、穩定、自由、生活平衡、AI 影響、轉換難度
+// 6. 綜合推薦：全部工作用同一把尺（命理天賦、興趣、性格、準備度、你在意的、AI 與未來性）排，附真實月薪
 //    （使用者回饋「有把各項指標結合比對嗎？沒有推薦工作、沒有各個工作收入」：上一版推薦只看命理，收入只有高中低）
-// 6. 你的本事能去哪裡：軍警專長在民間對應的工作、轉換管道、用現有技能證照就搆得到的工作
-// 7. 興趣與性格測驗（quiz-card.js）：結果是綜合推薦裡的「興趣相符」「性格相符」兩項，不混進命理投票
+// 7. 你的本事能去哪裡：軍警專長在民間對應的工作、轉換管道、用現有技能證照就搆得到的工作
 // 8. 工作運：未來 30 年（把「未來三年」「十年大方向」「換跑道時機」合成一條：衝、穩、守），標出升官年、要等到哪一年；
 //    前 10 年攤開、後 20 年收起。沒填出生時間：每一年標「幾成的出生時間」是衝、是升官年（birth-variants.js）
 // 看未滿 18 歲的孩子：不問現在的工作、年資、能撐多久，不排轉換路線；工作運從 18 歲那年排起
@@ -23,7 +25,9 @@
 import { h, fill, scoreBar } from '../ui/dom.js';
 import { cardHead } from '../ui/icons.js';
 import { partsList } from '../ui/parts.js';
-import { masterCard } from '../ui/master.js';
+import { masterCard, pickTop } from '../ui/master.js';
+import { asProcess } from '../ui/fold.js';
+import { inPlace } from '../ui/in-place.js';
 import { yearAge, spanAge, ageToday, lifeAt, ADULT, QUIZ_AGE, OLD_AGE, lateInYear, yearLeftWord } from '../core/age.js';
 import { loadProfile } from './profile.js';
 import { jobPicker } from './job-picker.js';
@@ -52,6 +56,9 @@ const lvOf = (n) => (n >= 70 ? 'lv-high' : n >= 50 ? 'lv-mid' : 'lv-low');
 const partsText = (o) => o.parts.map((x) => `${x.label} ${x.value}`).join('・');
 // 時間軸上標記建議路線的那一年
 const MARK_TEXT = { stay: '建議衝刺', move: '建議換環境', start: '正式投入', side: '建議轉換', prep: '建議轉換', switch: '建議轉換', try: '建議轉換', pension: '建議轉換' };
+
+// 按了「全部清除，重新填寫」：存檔整頁重畫後表單要打開讓人重填（平常收著），用一次就清掉
+let refill = false;
 
 export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus = () => {} }) {
   // 沒填出生時間（或時辰是推測的）：每個時辰都排一次盤，才講得出「幾成的出生時間」那一年是衝、是升官年
@@ -120,8 +127,10 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
   // 全部清除重填：存過才有；清掉後整頁重畫，表單自動打開、回到還沒填
   const clearBtn = h('button', { type: 'button', class: 'btn small ghost', text: '全部清除，重新填寫', onclick: () => {
     if (!window.confirm('已存的工作、年資、技能、證照都會清掉，重新填寫（測驗結果不受影響）。確定？')) return;
+    refill = true;
     const res = ctx.savePerson({ ...p, career: undefined });
-    if (!res.ok) return ctx.toast(res.error);
+    if (!res.ok) { refill = false; return ctx.toast(res.error); }
+    focus('job-plan'); // 整頁重畫是非同步的：存成功再記，畫完捲到打開的表單
     ctx.toast('已清除，可以重新填寫');
   } });
   const savedHint = h('p', { class: 'muted small', role: 'status' });
@@ -138,12 +147,15 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       refresh(true);
     },
   }).el));
-  const setCurrent = (v) => {
+  const takeCurrent = (v) => {
     state.current = v;
     state.targets = state.targets.filter((t) => t !== v);
     // 換成不是軍警公職的工作：身分、年資清掉（不然會拿軍職的月退規則去算一般工作）
     if (!asksService(jobOf(v))) Object.assign(state, { service: '', org: '', rank: '', svcYears: '' });
     paintService();
+  };
+  const setCurrent = (v) => {
+    takeCurrent(v);
     refresh(true);
   };
   // 目前的工作的挑選器放在框裡：在選項卡「改選更細的一種」時要用新的值重畫
@@ -182,12 +194,15 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     h('p', { class: 'hint', text: young ? '技能、證照決定「準備度」：興趣學的、比賽練的都算。'
       : old ? '技能、證照、科系決定「準備度」：已經會的，做起來就比較順手。以前工作、軍中、興趣學的都算。'
         : '技能、證照、科系決定「準備度」：已經會的，轉過去就比較近。軍中的專長也算，例如無線電、修電腦、帶人、裝備保養。' }));
-  // 孩子：現在的工作、年資、能撐多久不問（還在讀書），表單先收起來——要看的是天賦和將來的方向
-  // 長輩：年資、能撐多久、想何時換、工作型態不問（那是要轉職的人用的），表單也先收起來
+  // 表單每個人都先收著，要填再打開（V2 U7）：以前大人第一次進來整張攤開，老師總評排在一屏半之後。
+  // 孩子：現在的工作、年資、能撐多久不問（還在讀書）——要看的是天賦和將來的方向
+  // 長輩：年資、能撐多久、想何時換、工作型態不問（那是要轉職的人用的）
+  const formOpen = refill;
+  refill = false;
   const formCard = h('section', { class: 'card feature', id: 'job-plan' },
     cardHead(h, 'compass', `${who}的狀況`, young ? '想做的工作、最在意的事；都可以不填' : old ? '現在的工作（退休也可以選）、最在意的事、想做的工作；都可以不填' : '現在的工作、最在意的事、想做的工作；都可以不填'),
     summaryLine,
-    h('details', { class: 'more job-form', id: 'job-form', open: !hasSaved && !young && !old },
+    h('details', { class: 'more job-form', id: 'job-form', open: formOpen },
       // 存過之後表單收起：按鈕要看得出能按（使用者回饋「存了之後沒有重新填寫的地方」，原本只有一行小字「修改」）
       h('summary', { text: hasSaved ? '修改或重新填寫' : young ? '填寫想做的工作' : `填寫${who}的狀況` }),
       young ? h('p', { class: 'hint', text: '還在讀書：現在的工作、年資長大再填；可以先選想做的工作，老師幫你比。' }) : null,
@@ -201,20 +216,25 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       h('div', { class: 'actions' }, saveBtn),
       // 清除放下一列：和「存到…」擠一列時，320 寬的手機會把存檔按鈕擠成一個字一行
       hasSaved ? h('div', { class: 'actions' }, clearBtn) : null,
-      savedHint),
-    h('p', { class: 'hint', text: young ? '只存選單代碼（工作、技能、證照都是選單），存在這支手機。「最在意的」不影響適合度，會影響綜合推薦的排序；技能證照影響「準備度」。'
+      savedHint,
+      h('p', { class: 'hint', text: young ? '只存選單代碼（工作、技能、證照都是選單），存在這支手機。「最在意的」不影響適合度，會影響綜合推薦的排序；技能證照影響「準備度」。'
       : old ? '只存選單代碼（工作、技能、證照都是選單），存在這支手機。「最在意的」不影響適合度，會影響想做的工作的綜合分數；技能證照影響「準備度」。'
-      : '只存選單代碼（工作、技能、證照都是選單），存在這支手機。「最在意的」和「能撐多久」不影響適合度，會影響建議走哪一條路；技能證照影響「準備度」。' }));
+      : '只存選單代碼（工作、技能、證照都是選單），存在這支手機。「最在意的」和「能撐多久」不影響適合度，會影響建議走哪一條路；技能證照影響「準備度」。' })));
+  const jobForm = formCard.querySelector('#job-form');
+  // 選了一項，上面的老師總評跟著變長變短（V2 U7 把它移到表單上面）：表單留在畫面上原來的位置
+  const refresh = (repaintTargets = false) => inPlace([() => jobForm], () => paint(repaintTargets));
   saveBtn.onclick = () => {
     const career = sanitizeCareer(state);
     // 先帶上原本的資料：名單整筆覆蓋儲存，不帶的話掌紋、藝名這類別處存的欄位會被洗掉
     const res = ctx.savePerson({ ...p, career: career || undefined });
     if (!res.ok) return ctx.toast(res.error);
+    // 整頁重畫、表單收起來：直接帶到老師總評看新的結果，不讓人停在收起來的表單底下自己往回找
+    focus('job-master');
     // 提示保持短：長的提示在 320 寬會折成三行，蓋住下面的欄位 3.5 秒（design-qa FOCUS_OBSCURED）
     ctx.toast('已存在這支手機');
   };
 
-  // ── 2～5. 老師總評、深入說明、選項比一比、綜合推薦（跟著選擇更新）
+  // ── 老師總評、深入說明、選項比一比、綜合推薦、本事能去哪裡（跟著選擇更新）
   const masterBox = h('div', { class: 'job-master', id: 'job-master' });
   const fitBox = h('div', { class: 'job-fit' });
   const optionsBox = h('div', { class: 'job-options', id: 'job-options' });
@@ -226,26 +246,39 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     const have = [...rd.haveSkills, ...rd.haveCerts];
     return `${rd.level}${have.length ? `：${who}已經有${have.join('、')}` : ''}${rd.gaps.length ? `。${rd.gaps.join('')}` : '。'}`;
   };
-  // 加到想做的工作（推薦、本事卡片共用）
-  const addTarget = (id) => (state.targets.length < MAX_TARGETS && !state.targets.includes(id) && id !== state.current
-    ? h('button', { type: 'button', class: 'btn small', text: '加到想做的工作', onclick: () => {
-      state.targets = [...state.targets, id];
-      formCard.querySelector('details.job-form').open = true;
-      refresh(true);
+  // 清單重畫之後留住「同一格」，不是同一個工作：加進想做的工作會從推薦清單拿掉、下一項補上來，
+  // 換成更細的一種也是換在原來那一格。只留住整張卡不夠，前面幾項的字也會跟著變
+  const slot = (box, el) => {
+    const all = () => [...box.querySelectorAll('[data-job]')];
+    const at = all().indexOf(el.closest('[data-job]'));
+    return () => all()[at];
+  };
+  // 加到想做的工作（推薦、本事卡片共用）。表單和選項卡都在上面，會打開、會多一張；
+  // 表單在畫面外，加進去了用提示講一聲，也提醒要存
+  const addTarget = (id, box) => (state.targets.length < MAX_TARGETS && !state.targets.includes(id) && id !== state.current
+    ? h('button', { type: 'button', class: 'btn small', text: '加到想做的工作', onclick: (e) => {
+      inPlace([slot(box, e.currentTarget), () => box], () => {
+        state.targets = [...state.targets, id];
+        jobForm.open = true;
+        paint(true);
+      });
+      ctx.toast(`已加「${jobOf(id).name}」，記得按「${saveBtn.textContent}」`);
     } })
     : null);
   const abilityBox = h('div', { class: 'job-ability' });
   // 官方分類太粗（例如攤販：賣什麼差很多）時，換成更細的一種。改的是畫面上的選擇，和其他欄位一樣按「存」才進名單
-  const refineTo = (fromId, toId) => {
+  const refineTo = (fromId, toId, sel) => {
     if (!toId || toId === fromId) return;
-    if (state.current === fromId) {
-      setCurrent(toId);
-      paintCur();
-    } else {
-      state.targets = state.targets.map((t) => (t === fromId ? toId : t)).filter((t, k, a) => t !== state.current && a.indexOf(t) === k);
-      refresh(true);
-    }
-    formCard.querySelector('details.job-form').open = true;
+    inPlace([slot(optionsBox, sel)], () => {
+      if (state.current === fromId) {
+        takeCurrent(toId);
+        paintCur();
+      } else {
+        state.targets = state.targets.map((t) => (t === fromId ? toId : t)).filter((t, k, a) => t !== state.current && a.indexOf(t) === k);
+      }
+      jobForm.open = true;
+      paint(true);
+    });
     ctx.toast(`已改成「${jobOf(toId).name}」，記得按「${saveBtn.textContent}」`);
   };
   const refineBlock = (job) => {
@@ -255,14 +288,14 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     return h('div', { class: 'refine', id: `refine-${job.id}` },
       h('p', { class: 'small', text: rf.note }),
       h('div', { class: 'field' }, h('span', { class: 'field-label', text: '賣什麼？改選更細的一種' }),
-        h('select', { 'aria-label': `${job.name}：改選更細的一種`, onchange: (e) => refineTo(job.id, e.target.value) },
+        h('select', { 'aria-label': `${job.name}：改選更細的一種`, onchange: (e) => refineTo(job.id, e.target.value, e.target) },
           h('option', { value: '', text: '（選一種）' }),
           rf.options.map((o) => h('option', { value: o.id, text: o.name, disabled: taken.includes(o.id) })))));
   };
 
   // 綜合分數攤開；命理的適合度變成其中一項（徽章標「命理」，不然「很適合」會被當成整體的結論）
   function optionBlock(job, { tag, fit, overall, item }) {
-    return h('div', { class: 'opt' },
+    return h('div', { class: 'opt', 'data-job': job.id },
       h('div', { class: 'opt-head' }, h('b', { text: job.name }), h('span', { class: 'badge', text: tag }), h('span', { class: `badge ${FIT_CLASS[fit.level]}`, text: `命理${fit.level}` }),
         item && item.distance !== 'start' ? h('span', { class: 'muted small', text: old ? `上手：${UPTAKE[item.distance]}` : `轉換：${DISTANCE[item.distance]}` }) : null),
       h('p', { class: 'muted fine opt-meta', text: jobMeta(job, { detail: true }) }),
@@ -288,7 +321,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
         h('p', {}, h('b', { text: `AI 的影響（${['低', '中', '高'][job.ai]}）：` }), h('span', { text: aiNoteOf(job, old) }))));
   }
 
-  function refresh(repaintTargets = false) {
+  function paint(repaintTargets) {
     if (repaintTargets) paintTargets();
     const res = planNow();
     const c = clean();
@@ -307,9 +340,11 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       : old ? '還沒填：不填也看得到擅長的事、適合做的事和時機；還在上班的，可以先選現在的工作。' : '還沒填：先選現在的工作，老師才能幫你比。';
     const dirty = JSON.stringify(c) !== JSON.stringify(savedOf());
     saveBtn.disabled = !dirty;
-    savedHint.textContent = dirty ? '有變更還沒儲存（下面的分析已經照新的選擇算好了）。' : hasSaved ? '已存在這支手機。' : '';
+    savedHint.textContent = dirty ? '有變更還沒儲存（這一頁的分析已經照新的選擇算好了）。' : hasSaved ? '已存在這支手機。' : '';
 
     const m = careerMaster(res, r.natures);
+    // 沒在上班的人（待業、學生、照顧家庭、退休）總評不談升遷（第四十九輪），升官年也不放；逐年的在工作運卡照樣有
+    const promoText = res.from && res.from.status ? '' : promoLineOf([m.verdict, m.closing, ...pickTop(m.points).map((x) => x.claim)]);
     fill(masterBox, masterCard({
       title: '老師總評',
       sub: young ? '天賦、將來的方向' : old ? '天賦、適合做的事、時機' : '天賦、現況、建議路線、時機',
@@ -324,6 +359,8 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       onGo: (view, o) => ctx.go(view, o),
       whyTitle: `補充或修正${who}的想法`,
       remedyTitle: '怎麼做',
+      notice: promoText ? [h('p', { class: 'pt-line', id: 'job-promo-line' }, h('span', { class: 'pt-k so', text: '升官年' }), h('span', { text: promoText }))] : [],
+      tail: actions(p, 'career', '工作與方向', summary),
     }));
     fill(fitBox, fitCard(res));
 
@@ -340,7 +377,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
 
     // 綜合推薦：全部工作（常見＋官方 380 種）同一把尺排；前 5 個攤開、其餘收起（10 個全展開在手機上太長）
     // 每一個推薦都寫為什麼（使用者回饋：「告訴我原因」）、從現在的工作轉過去差多遠、同一類還有哪些（被擠掉的不會不見）
-    const recItem = (s) => h('li', { class: 'tone-good' },
+    const recItem = (s) => h('li', { class: 'tone-good', 'data-job': s.job.id },
       h('b', { text: s.job.name }), ' ', h('span', { class: `badge ${lvOf(s.overall.score)}`, text: `綜合 ${s.overall.score}` }),
       s.job.trend ? h('span', { class: 'badge alt', text: `趨勢：${TREND_NAME[s.job.trend]}` }) : null,
       s.distance ? h('span', { class: 'muted small', text: ` 轉換：${DISTANCE[s.distance]}` }) : null,
@@ -349,10 +386,10 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       h('div', { class: 'muted fine', text: partsText(s.overall) }),
       s.similar.length ? h('div', { class: 'muted small', text: `同一類還有：${s.similar.map((x) => x.name).join('、')}` }) : null,
       h('div', { class: 'muted fine', text: jobMeta(s.job) }),
-      addTarget(s.job.id));
+      addTarget(s.job.id, recBox));
     // 還沒算進來的指標：講清楚去哪裡補（「做適合自己的事」不對應工作傾向，選了就不算缺）
     const missing = [
-      !p.quiz ? (quizLater ? `興趣、性格（${QUIZ_AGE} 歲以後自己做下面的測驗）` : '興趣、性格（做下面的測驗）') : null,
+      !p.quiz ? (quizLater ? `興趣、性格（${QUIZ_AGE} 歲以後自己做「興趣與性格」測驗）` : '興趣、性格（做「興趣與性格」測驗）') : null,
       !res.filled ? '準備度（在「讓分析更準」選技能、證照、學歷）' : null,
       !res.priority ? `${who}在意的（選「${who}最在意的」）` : null,
     ].filter(Boolean);
@@ -371,13 +408,13 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
         h('p', { class: 'hint', text: `收入：${WAGE_SOURCE}。擺攤用${STALL_SOURCE}（利潤是扣掉進貨、攤租等成本後的，還沒扣自己的工錢）。軍職、公職、公立學校老師、自己接案的不在調查裡，照實寫，不拿別的職類硬套。` }))) : null);
 
     // 你的本事能去哪裡：軍警專長對應的民間工作、轉換管道；用現有技能證照就搆得到的工作
-    const abilityItem = (s) => h('li', { class: 'tone-good' },
+    const abilityItem = (s) => h('li', { class: 'tone-good', 'data-job': s.job.id },
       h('b', { text: s.job.name }), ' ', h('span', { class: `badge ${FIT_CLASS[s.fit.level]}`, text: s.fit.level }),
       s.readiness ? h('span', { class: 'badge alt', text: `準備度 ${s.readiness.pct}` }) : null,
       h('div', { class: 'muted fine', text: jobMeta(s.job) }),
       s.readiness && (s.readiness.haveSkills.length || s.readiness.haveCerts.length)
         ? h('div', { class: 'small', text: `${who}已經有：${[...s.readiness.haveSkills, ...s.readiness.haveCerts].join('、')}` }) : null,
-      addTarget(s.job.id));
+      addTarget(s.job.id, abilityBox));
     const list = (key, rows, n = 4) => [
       h('ul', { class: 'reasons' }, rows.slice(0, n).map(abilityItem)),
       rows.length > n ? h('details', { class: 'more', id: `job-more-${key}` }, h('summary', { text: `再看 ${rows.length - n} 個` }), h('ul', { class: 'reasons' }, rows.slice(n).map(abilityItem))) : null,
@@ -395,7 +432,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
         h('ul', { class: 'reasons' }, MIL_CHANNELS.map((x) => h('li', { class: 'tone-info' }, h('b', { text: `${x.title}：` }), h('span', { text: x.text })))),
         h('p', { class: 'hint', text: '名額、類科、補助以當年的簡章和退輔會公告為準。' })) : null,
       res.ready.length ? [h('h3', { text: `用${who}現在的本事就搆得到的工作` }), list('ready', res.ready, 3)] : null,
-      !res.filled ? h('p', { class: 'muted', text: `在上面「讓分析更準」選${who}會的技能、證照、學歷，這裡會列出現在就搆得到的工作，每個想做的工作也會多一個「準備度」。` })
+      !res.filled ? h('p', { class: 'muted', text: `在「${who}的狀況」的「讓分析更準」選${who}會的技能、證照、學歷，這裡會列出現在就搆得到的工作，每個想做的工作也會多一個「準備度」。` })
         : !res.ready.length && !res.civil.some((x) => x.readiness && x.readiness.pct >= 60)
           ? h('p', { class: 'muted', text: `目前選的技能、證照還沒有準備度到 60 的工作：再補幾項${who}會的（軍中、興趣學的都算），或看想做的工作「可以考的證照」。` }) : null) : null);
 
@@ -433,7 +470,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
         h('details', { class: 'more' }, h('summary', { text: '依據' }), partsList(y.detail.points))) : null);
   }
 
-  // ── 3. 適合什麼工作（深入說明）：老師解盤格式，畫在總評下面（refresh 裡 fill(fitBox)，選了現在的工作、最在意的會跟著變）。
+  // ── 適合什麼工作（深入說明）：老師解盤格式（refresh 裡 fill(fitBox)，選了現在的工作、最在意的會跟著變）。
   // 原本天賦卡的全部工作性質票數、AI 建議、新興產業收在同一張卡的摺疊裡
   // 血型只算半個（第二十八輪）：「1 個系統＋血型」，只有血型投的寫「只有血型」；兩個以上系統才是天賦（綠色）
   const voteList = h('ul', { class: 'reasons' }, r.ranked.map((n) => h('li', { class: n.count >= 2 ? 'tone-good' : 'tone-info' },
@@ -479,7 +516,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     });
   }
 
-  // ── 8. 工作運：未來 30 年
+  // ── 工作運：未來 30 年
   const f = r.future;
   const decadeLines = [];
   // 大運的歲數照八字排法寫虛歲（和八字命盤的大運表一樣）
@@ -538,6 +575,13 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     if (rows.length === 1 && rows[0][1] >= 0.995) return rows[0][0] ? `${where}${since}每個時辰的第一個升官年都是 ${ya(rows[0][0])}。` : `${where}每個時辰排出來都一樣：${since}${range}沒有升官年。`;
     return `${input.timeGuess ? '時辰是推測的' : '沒填出生時間'}，${since}第一個升官年看時辰：${where}${rows.map(([yr, x]) => `${nameOf(yr)}占${BV.shareWord(x)}`).join('、')}。`;
   })();
+  // 老師總評上的短句，只有大人有：孩子的升官年從 18 歲起算、還早；長輩不講升官年，總評的重點已經點名哪一年適合開始新的事。
+  // 沒填出生時間：升官年跟著時辰走，這一句幾成的時辰是這樣也要講（逐年的比例在工作運卡）
+  function promoLineOf(seen) {
+    const line = young || old ? '' : C.promoShort(promo, { birthYear: input.date.y, seen });
+    const x = line && shares ? shares.first.get(promo.first ? promo.first.year : 0) || 0 : 1;
+    return x >= 0.995 ? line : `${line.replace(/。$/, '')}（${input.timeGuess ? '時辰是推測的' : '沒填出生時間'}，${BV.shareWord(x)}的時辰是這樣）。`;
+  }
   // 長輩：不講升官年，改講哪幾年適合開始新的事（和老師總評「適合開始新的事」同一個判斷：動的年份）。
   // 今年的流年快過完時從明年看（第四十一輪；總評第三十六輪起就從明年看，這一句還列今年，同一頁兩種說法）
   const goPassed = late && timeline[0].mode === 'go' ? timeline[0] : null;
@@ -571,8 +615,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     shares ? h('p', { class: 'muted small', text: `${input.timeGuess ? '時辰是推測的' : '沒填出生時間'}：${shares.window ? '記得的時段裡' : '一天'}每個時辰各排一次盤（交節氣那天，節氣前後分開排）。「出生時間：九成是${MODE.go.label}」＝九成的出生時間排出來，那一年都是${MODE.go.label}。` }) : null,
     shareFailed ? h('p', { class: 'warn', text: '各時辰的比例這次沒算出來；時間軸照常看，重新整理再試一次。' }) : null,
     h('p', { class: 'hint', text: old ? '和「人生時間軸」同一套：流年十神決定那一年的重點；順、小順又有變動的訊號是「動」，注意、小心是「守」。命理是參考，做得開心、量力而為最要緊。'
-      : '和「人生時間軸」同一套：流年十神決定那一年工作的重點；順、小順又有升遷或變動的訊號是「衝」，注意、小心是「守」。命理是參考，真正決定方向的，是肯花時間累積的能力。' }),
-    actions(p, 'career', '工作與方向', summary));
+      : '和「人生時間軸」同一套：流年十神決定那一年工作的重點；順、小順又有升遷或變動的訊號是「衝」，注意、小心是「守」。命理是參考，真正決定方向的，是肯花時間累積的能力。' }));
 
   // 興趣與性格測驗：做完自動存；工作表單有沒存的變更就一起存（存檔會整頁重畫）
   const quizEl = quizCard({ p, who, ctx, today: opts.today, age, young, old, focus, pendingCareer: () => (JSON.stringify(clean()) !== JSON.stringify(savedOf()) ? sanitizeCareer(state) : null) });
@@ -580,5 +623,5 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
   paintTargets();
   paintService();
   refresh();
-  return [formCard, masterBox, fitBox, optionsBox, recBox, abilityBox, quizEl, timelineCard];
+  return [masterBox, formCard, fitBox, quizEl, ...[optionsBox, recBox, abilityBox, timelineCard].map(asProcess)];
 }

@@ -59,7 +59,9 @@ const TOOLS = [
 ];
 // 摺疊上的字：預設「看推算過程」；收起來的是逐年、各系統原文這類「細節」而不是算法的，照內容講
 // 宅盤要自己填坐向、入住年：摺疊上直接寫出來，不然不會想到要打開「推算過程」找
-const FOLD_LABEL = { liunian: '看每一年、每個月的細節', reading: '看各系統的原文和說中與不像', cross: '看各主題每個系統怎麼說', maya: '看印記、神諭和瑪雅密碼', fengshui: '看羅盤方位、今年飛星和宅盤', people: '看五種人怎麼分' };
+const FOLD_LABEL = { liunian: '看每一年、每個月的細節', reading: '看各系統的原文和說中與不像', cross: '看各主題每個系統怎麼說', maya: '看印記、神諭和瑪雅密碼', fengshui: '看羅盤方位、今年飛星和宅盤', people: '看五種人怎麼分', career: '看推薦的工作、收入和每一年的時機' };
+// 長輩的工作頁沒有綜合推薦（第三十一輪）
+const FOLD_LABEL_OLD = { career: '看每一年的時機' };
 // 紫微某一宮要看星曜的哪一段白話
 const PALACE_FIELD = { 命宮: 'ming', 官祿: 'career', 夫妻: 'love', 財帛: 'wealth' };
 // 官祿、財帛那段白話講的是大人的工作和賺錢（「適合管理與領導職」「越努力越有錢」）：孩子和長輩的官祿、財帛
@@ -420,7 +422,7 @@ export function mountDestiny(root, ctx) {
         // 推測時辰的提醒不算進「外面有沒有東西」：只剩它的話整頁等於只有一個摺疊，要多按一下才看得到結果
         const { shown, folded } = splitProcess([].concat(nodes));
         const cards = [guessNote, ...shown].filter(Boolean);
-        const fold = processFold(folded, { key: tool, label: FOLD_LABEL[tool], name: p.name });
+        const fold = processFold(folded, { key: tool, label: (lifeAt(input.date.y, opts.today.y) === 'old' && FOLD_LABEL_OLD[tool]) || FOLD_LABEL[tool], name: p.name });
         // 長頁面最上面列「跳到」：這一頁有哪幾張卡，點了直接捲過去（第二次介面健檢 P5-1）；收起來的卡在摺疊裡另有一列
         const jump = jumpNav(cards, { name: p.name });
         fill(out, ...reveal([jump, ...cards, fold].filter(Boolean)));
