@@ -70,6 +70,7 @@ export const CITES = {
   'chenggu:歌訣': { book: null, part: '坊間流傳的袁天罡稱骨歌', pending: true, note: '歌訣的錯字依通行版本改正（chenggu.js）；是不是唐代袁天罡作的，沒有查證。' },
   'blood:性格': { book: null, part: '血型性格說法', note: '1927 年古川竹二提出、1970 年代能見正比古的書讓它普及；研究上沒有找到血型和個性的關聯（blood.js）。' },
   'family:生剋': { book: null, part: '子平通行的五行生剋、地支合沖與喜用', pending: true, note: '誰生誰、誰剋誰、對方是不是自己需要的五行、生肖與日柱的合沖（family.js 的 pairOf）；合成「互相加分」「容易摩擦」的分法是這個 App 自己訂的。' },
+  'name:五格': { book: null, part: '熊崎式五格剖象法；81 數的白話是這個 App 自己寫的', note: '五格怎麼算寫在 name.js 開頭；81 數的名稱是通行名稱，分成吉、吉凶參半、凶三級，各家對其中幾個數說法不一（name-texts.js 的 disputed）。' },
   'windfall:指數': { book: null, part: '偏財指數是這個 App 把八字、星座、生命靈數三邊的看法合起來的算法', note: '各家沒有公認的合併方式；每一項加減多少寫在 windfall.js，畫面的依據逐項列出' },
   'bazi:調候': { book: '窮通寶鑑', part: '依日干和出生月查的調候用神', note: '十天干各分十二個月，逐條寫先用哪幾個天干；tiaohou.js 的引文逐字對過兩份錄文。' },
 };
@@ -114,6 +115,7 @@ export const SCHOOLS = {
   tarot: '韋特系塔羅（78 張，正位逆位都讀）',
   // 稱骨、姓名（5C）
   chenggu: '袁天罡稱骨・坊間通行版',
+  wuge: '熊崎式姓名學（五格、三才、81 數，康熙筆畫）',
 };
 
 /**

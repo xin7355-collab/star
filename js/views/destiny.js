@@ -2,8 +2,7 @@
 // 紫微命盤、姓名分析、血型、瑪雅密碼、生命靈數、袁天罡稱骨。各工具的函式庫用到才載入（紫微約 51KB、康熙筆畫約 85KB gzip）。
 // 結果可「存到紀錄」（只存在手機）或存成圖卡。多胞胎依「我的」裡填的出生順序套用紫微借宮。
 
-import { h, s as svg, clear, segmented, fill, nextId } from '../ui/dom.js';
-import { ALT_NAME_KINDS } from '../core/records.js';
+import { h, s as svg, clear, segmented, fill } from '../ui/dom.js';
 import { load, save } from '../ui/storage.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 import { isoWeekday, addDays } from '../core/date.js';
@@ -22,9 +21,6 @@ import { yearAge, spanAge, ageToday, QUIZ_AGE, lifeAt, liunianWords, OLD_WORK } 
 import { baziMaster, ziweiMaster, yearMaster, numerologyMaster } from '../core/master-texts.js';
 import { MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS, ziweiMethod } from '../core/schools.js';
 import { failureText, STALE_TEXT } from '../ui/stale-module.js';
-
-// 匿名試算的名字：只放在這次開著的 App 記憶體裡，不存檔、不進紀錄，換人也保留（不屬於任何人）；重開 App 就清掉
-const trial = { names: [], bazi: false };
 
 // 18 個工具分四組（V2 D3），工具格和下拉選單同一份分法、同一個順序。第一組是整體的答案，第一次進來先看這一組
 const TOOL_GROUPS = [
@@ -398,7 +394,7 @@ export function mountDestiny(root, ctx) {
       })),
       palm: () => import('./tool-palm.js').then((m) => m.drawPalm(p, kit)),
       hours: () => import('./tool-hours.js').then((m) => m.drawHours(p, input, opts, kit)),
-      name: () => drawName(p, input, opts),
+      name: () => import('./tool-name.js').then((m) => m.drawName(p, input, opts, kit)),
       bazi: () => drawBazi(p, input, opts),
       liunian: () => drawLiunian(p, input, opts),
       cross: () => import('./tool-cross.js').then((m) => m.drawCross(p, input, opts, kit)),
@@ -1675,204 +1671,6 @@ export function mountDestiny(root, ctx) {
       cards.push(asProcess(h('section', { class: 'card' }, cardHead(h, 'twins', '多胞胎怎麼看', `第 ${p.birthOrder} 個出生`), h('ul', { class: 'reasons' }, r.twins.lines.map((t) => h('li', { class: 'tone-info', text: t }))))));
     }
     return cards;
-  }
-
-  // ── 姓名分析（熊崎式五格＋三才＋81 數理＋唸法＋與八字搭配）
-  async function drawName(p, input, opts) {
-    const [NM, B] = await Promise.all([import('../core/name.js'), import('../core/bazi.js')]);
-    // 暱稱像「媽媽」不是本名；看起來像 2～4 字中文姓名才拿來預填
-    const looksLikeName = /^\p{Script=Han}{2,4}$/u.test(p.name) && !/^(媽媽|爸爸|阿公|阿嬤|哥哥|姊姊|姐姐|弟弟|妹妹|老公|老婆|寶貝|兒子|女兒)$/.test(p.name);
-    const nameInput = h('input', { type: 'text', maxlength: 6, value: p.fullName || (looksLikeName ? p.name : ''), 'aria-label': '姓名（含姓氏）', placeholder: '例如：王小明' });
-    const surSel = h('select', { 'aria-label': '姓氏字數' }, h('option', { value: '0', text: '姓氏：自動判斷' }), h('option', { value: '1', text: '單姓（1 個字）' }), h('option', { value: '2', text: '複姓／雙姓（2 個字）' }));
-    const out = h('div', {});
-    // 五格、三才、唸法的卡放在輸入卡外面（12/8 介面盤點：包在輸入卡裡面，一張 4.3 屏、「跳到」也看不到）；分數留在輸入卡。
-    // 外層要有 id：design-qa 只往上找 4 層組量測代號，沒有 id 時這裡的「名詞白話」和輸入卡的會組成同一個代號
-    const results = h('div', { id: 'name-results' });
-    const overrides = {};
-    const bz = B.buildBazi(input, opts);
-    const bazi = bz.ok ? bz : null;
-    let data;
-    try {
-      data = await NM.loadNameData();
-    } catch {
-      return warnCard('康熙筆畫資料載入失敗，請確認網路後重新開啟 App。');
-    }
-    const analyze = () => {
-      const r = NM.analyzeName(nameInput.value, data, { surnameLength: Number(surSel.value), bazi, overrides });
-      if (!r.ok) {
-        fill(out, h('p', { class: 'warn', text: r.error }), r.hint ? h('p', { class: 'hint', text: r.hint }) : null, r.needStrokes ? h('div', {}, r.needStrokes.map((ch) => {
-          const box = h('input', { type: 'text', inputmode: 'numeric', maxlength: 2, 'aria-label': `「${ch}」的康熙筆畫`, placeholder: `「${ch}」幾畫`, onchange: (e) => { const n = parseInt(e.target.value, 10); if (n > 0) overrides[ch] = n; } });
-          return h('div', { class: 'field' }, h('span', { class: 'field-label', text: `「${ch}」的康熙筆畫` }), box);
-        }), h('button', { type: 'button', class: 'btn small', text: '用這些筆畫分析', onclick: analyze })) : null);
-        fill(results);
-        return;
-      }
-      const [score, ...rest] = nameResult(p, r);
-      fill(out, ...reveal([score]));
-      // 五格白話、三才、唸法是推算過程：每次分析重做一個摺疊（標題清單跟著這次的名字），開關照這次打開 App 記住的
-      fill(results, ...reveal([processFold(rest, { key: 'name', name: p.name })]));
-    };
-    const card = h(
-      'section',
-      { class: 'card feature' },
-      cardHead(h, 'pen', '姓名分析', '康熙筆畫・五格・三才・81 數理・唸法'),
-      h('div', { class: 'row2' }, h('div', { class: 'field' }, h('span', { class: 'field-label', text: '姓名' }), nameInput), h('div', { class: 'field' }, h('span', { class: 'field-label', text: '姓氏' }), surSel)),
-      h('div', { class: 'actions' },
-        h('button', { type: 'button', class: 'btn primary', text: '分析', onclick: analyze }),
-        h('button', {
-          type: 'button',
-          class: 'btn',
-          text: '設為本名',
-          onclick: () => {
-            const v = nameInput.value.trim();
-            if (!/^\p{Script=Han}{2,6}$/u.test(v)) return ctx.toast('本名請輸入 2～6 個中文字');
-            const saved = ctx.savePerson({ ...p, fullName: v });
-            ctx.toast(saved.ok ? '已存成本名（只在這支手機），綜合解讀會一起分析' : saved.error);
-          },
-        })),
-      h('p', { class: 'hint', text: '多胞胎、同生日的人，命盤可能一樣，但名字一定不同，姓名學是最能區分的一項。' }),
-      out,
-    );
-    if (nameInput.value) analyze();
-
-    // ── 比較表：綜合分、人格、總格、三才（分數不含八字，不同名字可以直接比；分數最高的標 ★）
-    const showFull = (name) => {
-      nameInput.value = name;
-      surSel.value = '0';
-      analyze();
-      scrollToEl(card);
-    };
-    const cmpTable = (items, { baziCol = false } = {}) => {
-      const best = Math.max(...items.filter((x) => x.r.ok).map((x) => x.r.score));
-      return h('div', { class: 'table-wrap' }, h('table', { class: 'compare name-cmp' },
-        h('thead', {}, h('tr', {}, ['名字', '綜合分', '人格', '總格', '三才', baziCol ? '補到喜用' : null].filter(Boolean).map((t) => h('th', { scope: 'col', text: t })))),
-        h('tbody', {}, items.map(({ label, name, r, tools }) => h('tr', { class: r.ok && r.score === best && items.length > 1 ? 'best' : '' },
-          h('th', { scope: 'row' }, h('div', { text: name }), label ? h('div', { class: 'muted fine', text: label }) : null, tools ? h('div', { class: 'cmp-tools' }, tools) : null),
-          ...(r.ok
-            ? [
-              h('td', { text: `${r.score}${r.score === best && items.length > 1 ? ' ★' : ''}` }),
-              h('td', { text: `${r.grids.人格.value}・${r.grids.人格.gradeText}` }),
-              h('td', { text: `${r.grids.總格.value}・${r.grids.總格.gradeText}` }),
-              h('td', { text: `${r.sancai.elements}・${r.sancai.gradeText}` }),
-              baziCol ? h('td', { text: r.bazi && r.bazi.helps.length ? r.bazi.helps.join('、') : '沒有' }) : null,
-            ]
-            : [h('td', { colspan: baziCol ? 5 : 4, class: 'muted small', text: '有罕用字查不到筆畫：按「看完整分析」補筆畫' })]))))));
-    };
-
-    // ── 藝名、筆名：存在這個人底下，和本名並排比較
-    const alts = p.altNames || [];
-    const kindSel = h('select', { 'aria-label': '名字種類' }, ALT_NAME_KINDS.map((k) => h('option', { value: k, text: k })));
-    const altInput = h('input', { type: 'text', maxlength: 6, 'aria-label': '藝名或筆名', placeholder: '例如：王明星' });
-    const saveAlts = (list, msg) => {
-      const saved = ctx.savePerson({ ...p, altNames: list });
-      ctx.toast(saved.ok ? msg : saved.error || '儲存失敗');
-    };
-    const altItems = [
-      ...(p.fullName ? [{ label: '本名', name: p.fullName, r: NM.analyzeName(p.fullName, data, { bazi }), tools: [h('button', { type: 'button', class: 'link', text: '看完整分析', onclick: () => showFull(p.fullName) })] }] : []),
-      ...alts.map((a) => ({
-        label: a.kind,
-        name: a.name,
-        r: NM.analyzeName(a.name, data, { bazi }),
-        tools: [
-          h('button', { type: 'button', class: 'link', text: '看完整分析', onclick: () => showFull(a.name) }),
-          h('button', { type: 'button', class: 'link', text: '移除', 'aria-label': `移除${a.kind}「${a.name}」`, onclick: () => saveAlts(alts.filter((x) => x.name !== a.name), `已移除${a.kind}「${a.name}」`) }),
-        ],
-      })),
-    ];
-    const altCard = h('section', { class: 'card' },
-      cardHead(h, 'pen', '藝名、筆名', '和本名並排比較，存在這支手機'),
-      alts.length ? cmpTable(altItems) : h('p', { class: 'muted', text: p.fullName ? '還沒有加藝名或筆名。加了會和本名並排比較。' : '還沒有加藝名或筆名；在上面設好本名，就能一起比較。' }),
-      alts.length < 3
-        ? [
-          h('div', { class: 'row2' }, h('div', { class: 'field' }, h('span', { class: 'field-label', text: '種類' }), kindSel), h('div', { class: 'field' }, h('span', { class: 'field-label', text: '名字' }), altInput)),
-          h('div', { class: 'actions' }, h('button', {
-            type: 'button',
-            class: 'btn',
-            text: '加入比較',
-            onclick: () => {
-              const v = altInput.value.trim();
-              if (!/^\p{Script=Han}{2,6}$/u.test(v)) return ctx.toast('請輸入 2～6 個中文字');
-              if (v === p.fullName || alts.some((a) => a.name === v)) return ctx.toast('這個名字已經在表上了');
-              saveAlts([...alts, { kind: kindSel.value, name: v }], `已加入${kindSel.value}「${v}」（只在這支手機）`);
-            },
-          })),
-        ]
-        : h('p', { class: 'hint', text: '最多 3 個；要換的話先移除一個。' }),
-      h('p', { class: 'hint', text: '常被叫的名字（藝名、筆名、大家平常叫的名字）姓名學一樣可以看，分數高低參考就好。' }),
-    );
-
-    // ── 匿名試算：幫朋友看、取名時比較候選名字；不存、不進紀錄
-    const trialBox = h('div', { 'aria-live': 'polite' });
-    const trialInput = h('input', { type: 'text', maxlength: 6, 'aria-label': '要試算的名字', placeholder: '例如：林小雨', enterkeyhint: 'done', onkeydown: (e) => { if (e.key === 'Enter') addTrial(); } });
-    const baziId = nextId('trial-bazi');
-    function paintTrial() {
-      const items = trial.names.map((n) => ({
-        name: n,
-        r: NM.analyzeName(n, data, { bazi: trial.bazi ? bazi : null }),
-        tools: [
-          h('button', { type: 'button', class: 'link', text: '看完整分析', onclick: () => showFull(n) }),
-          h('button', { type: 'button', class: 'link', text: '移除', 'aria-label': `移除「${n}」`, onclick: () => { trial.names = trial.names.filter((x) => x !== n); paintTrial(); } }),
-        ],
-      }));
-      fill(trialBox, items.length ? cmpTable(items, { baziCol: trial.bazi && !!bazi }) : h('p', { class: 'muted', text: '還沒有加名字。一次可以比 6 個。' }));
-    }
-    function addTrial() {
-      const v = trialInput.value.trim();
-      if (!/^\p{Script=Han}{2,6}$/u.test(v)) return ctx.toast('請輸入 2～6 個中文字');
-      if (trial.names.includes(v)) return ctx.toast('這個名字已經在表上了');
-      if (trial.names.length >= 6) return ctx.toast('一次最多比 6 個，先移除一個');
-      trial.names = [...trial.names, v];
-      trialInput.value = '';
-      paintTrial();
-    }
-    paintTrial();
-    const trialCard = h('section', { class: 'card' },
-      cardHead(h, 'pen', '匿名試算', '不儲存：幫朋友看、比較候選名字'),
-      h('div', { class: 'field' }, h('span', { class: 'field-label', text: '名字（含姓氏）' }), trialInput),
-      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: '加入比較', onclick: addTrial })),
-      bazi ? h('label', { class: 'check', for: baziId }, h('input', { type: 'checkbox', id: baziId, checked: trial.bazi, onchange: (e) => { trial.bazi = e.target.checked; paintTrial(); } }), h('span', { text: `配合${p.name}的八字，看名字補不補得到喜用五行（取名時用）` })) : null,
-      trialBox,
-      h('p', { class: 'hint', text: '這裡的名字不會存檔、不會進紀錄，重新開啟 App 就清掉；分數不含八字，可以直接比較。' }),
-    );
-    return [card, results, altCard, trialCard];
-  }
-
-  function nameResult(p, r) {
-    const chars = order(r.surname.concat(r.given).map((c) => h('div', { class: 'name-char' }, h('div', { class: 'zy', text: c.zhuyin || '—' }), h('div', { class: 'hz', text: c.char }), h('div', { class: 'st', text: `${c.strokes} 畫` }))));
-    const gridOrder = ['天格', '人格', '地格', '外格', '總格'];
-    const ring = ringTo(h('div', { class: `score-ring ${r.score >= 80 ? 'lv-high' : r.score >= 65 ? 'lv-mid' : 'lv-low'}` }, h('b', { text: String(r.score) }), h('small', { text: '綜合' })), r.score);
-    const gridCards = h('div', { class: 'grids' }, gridOrder.map((k) => h('div', { class: `grid-cell ${r.grids[k].grade}` }, h('div', { class: 'gv', text: String(r.grids[k].value) }), h('div', { class: 'gl', text: k }), h('div', { class: 'gl', text: `${r.grids[k].element}・${r.grids[k].gradeText}` }))));
-    const gridDetails = h('ul', { class: 'plain' }, gridOrder.map((k) => {
-      const g = r.grids[k];
-      return h('li', {}, h('b', { text: `${k} ${g.value}${g.n81 !== g.value ? `（${g.n81}）` : ''}・${g.title}・${g.gradeText}` }), h('div', { class: 'muted small', text: `${g.scope}。${g.note}` }), h('div', { text: g.text }), g.disputed ? h('div', { class: 'muted small', text: '這個數各家書籍的吉凶說法不一，參考就好。' }) : null);
-    }));
-    // 外面只留分數和白話的三行；五格的數字格子和格名移到「五格白話」（收在看推算過程裡）
-    return [
-      h('div', { class: 'name-score' },
-        h('div', { class: 'name-chars' }, chars),
-        r.manual && r.manual.length ? h('p', { class: 'muted small', text: `「${r.manual.join('、')}」是手動填的筆畫（手動筆畫），分數照填的筆畫算，沒有和康熙筆畫資料核對。` }) : null,
-        h('div', { class: 'score-hero' }, ring, h('ul', { class: 'reasons' }, r.plain.slice(0, 4).map((t) => h('li', { class: 'tone-info', text: t })))),
-        // 存檔、圖卡留在外面的分數區：五格、三才、唸法收進摺疊後，以前要打開才存得了
-        actions(p, 'name', `姓名分析（${r.fullName}）`, `人格${r.grids.人格.value}${r.grids.人格.gradeText}、總格${r.grids.總格.value}${r.grids.總格.gradeText}、三才${r.sancai.elements}${r.sancai.gradeText}`, { title: `${r.fullName}・姓名分析`, big: String(r.score), bigScore: r.score, bigLabel: '綜合分', lines: r.plain.slice(0, 4) })),
-      h('section', { class: 'card' }, cardHead(h, 'book', '五格白話', '人格最重要，天格由姓氏決定、不計分'), gridCards, gridDetails),
-      h('section', { class: 'card' },
-        cardHead(h, 'compass', `三才「${r.sancai.elements}」・${r.sancai.gradeText}`, '天格、人格、地格的五行生剋'),
-        h('p', { text: r.sancai.summary }),
-        h('ul', { class: 'reasons' }, r.sancai.lines.map((t) => h('li', { class: 'tone-info', text: t }))),
-        h('p', { class: 'hint', text: '三才依五行生剋推算，和部分書上的固定表會有出入（例如有的派別把「木剋土」當成「樹種在土裡」的好搭配）。' })),
-      h('section', { class: 'card' },
-        cardHead(h, 'star', '唸法與音律', r.phonetics.ok ? `平仄：${r.phonetics.pattern}` : ''),
-        h('ul', { class: 'reasons' }, (r.phonetics.ok ? r.phonetics.notes : [r.phonetics.text]).map((t) => h('li', { class: 'tone-info', text: t }))),
-        r.bazi ? h('h3', { text: '和八字五行的搭配' }) : null,
-        r.bazi ? h('ul', { class: 'reasons' }, r.bazi.lines.map((t) => h('li', { class: 'tone-info', text: t }))) : null,
-        r.bazi ? h('p', { class: 'hint', text: '喜用五行依日主強弱判斷（扶抑法），怎麼算的在「開運佈置」有完整說明。' }) : null,
-        h('details', { class: 'more' }, h('summary', { text: '計算規則' }), h('ul', { class: 'plain small' },
-          h('li', { text: '台灣最常見的熊崎式：筆畫用康熙字典筆畫（部首還原本字：氵4、扌4、忄4、艹6、阝左 8 右 7、王字旁 5）。' }),
-          h('li', { text: '國字數字一～十以數值計（「四」算 4 畫）。罕用字查不到時可以手動輸入筆畫。' }),
-          h('li', { text: '天格＝單姓＋1（複姓兩字相加）；人格＝姓末字＋名首字；地格＝單名＋1（複名相加）；總格＝全部相加；外格＝天格＋地格－人格。' }),
-          h('li', { text: '超過 81 減 80；五行看個位數：1、2 木，3、4 火，5、6 土，7、8 金，9、0 水。' }),
-          h('li', { text: '筆畫資料由 Unicode Unihan 換算；約 1% 的字各家筆畫不同（多為異體字）。' })))),
-    ];
   }
 
   ctx.onProfile(render);

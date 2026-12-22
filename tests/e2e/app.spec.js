@@ -1017,6 +1017,9 @@ test('命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生�
   // 王小明：天格 5、人格 7、地格 11、外格 9、總格 15
   await expect(dv.locator('.grid-cell .gv')).toHaveText(['5', '7', '11', '9', '15']);
   await expect(dv.locator('.name-char .zy')).toHaveText(['ㄨㄤˊ', 'ㄒㄧㄠˇ', 'ㄇㄧㄥˊ']);
+  // 老師先講這是哪一種名字、要不要改（V2 第 5 輪 5C；以前打開先看到輸入框，分數在第二屏）
+  await expect(page.locator('#name-master .master-verdict')).toHaveText(/^94 分.*這個名字硬氣，說做就做，自己扛得起事。$/);
+  await expect(page.locator('#name-master .sum-claim')).toHaveText(['好名字，不用改', '年輕時有底，中年以後越走越穩', '對身邊的人要求高']);
   await tool.selectOption('maya');
   await expect(dv.locator('.maya-cell')).toHaveCount(5);
   // 銀河印記的老師解盤：五個位置對「你」是什麼（誰幫你、你缺什麼、迷惘時往哪走）
@@ -10246,23 +10249,24 @@ test('拆大卡（12/8 介面盤點）：姓名、開運佈置的方位、紫微
   const tall = () => dv.locator('.destiny-out section.card:not(.master)').evaluateAll((cs) => cs
     .map((c) => [(c.querySelector('h2') || {}).textContent, Math.round((c.getBoundingClientRect().height / innerHeight) * 10) / 10])
     .filter(([, n]) => n > 3));
-  // 姓名：分數留在輸入卡，五格、三才、唸法各自一張（以前包在輸入卡裡面，「跳到」看不到）
+  // 姓名：分數在老師卡，五格、三才、唸法各自一張（以前包在輸入卡裡面，「跳到」看不到）
   await tool.selectOption('name');
   await expect(dv.locator('.name-chars .hz')).toHaveText(['王', '小', '明']);
   // 五格、三才、唸法是推算過程：收在摺疊裡，摺疊裡有自己的「跳到」；外面的「跳到」只列外面的卡
   await openFold(page, 'name');
   expect(await tall()).toEqual([]);
   await expect(dv.locator('section.card section.card')).toHaveCount(0);
-  await expect(dv.locator('.destiny-out > nav.jump .jump-chip')).toHaveText(['姓名分析', '藝名、筆名', '匿名試算']);
+  await expect(dv.locator('.destiny-out > nav.jump .jump-chip')).toHaveText(['老師怎麼看', '姓名分析', '藝名、筆名', '匿名試算']);
   await expect(dv.locator('#fold-name nav.jump .jump-chip')).toHaveText(['五格白話', /^三才「/, '唸法與音律']);
-  // 存檔、圖卡在外面的分數區
-  await expect(dv.locator('.name-score').getByRole('button', { name: '存成圖卡' })).toBeVisible();
+  // 存檔、圖卡在外面的老師卡
+  await expect(dv.locator('#name-master').getByRole('button', { name: '存成圖卡' })).toBeVisible();
   // 改名字重新分析：結果卡整組換掉，不會多出一份
   const nameBox = dv.getByRole('textbox', { name: '姓名（含姓氏）' });
   await nameBox.fill('王大明');
   await dv.getByRole('button', { name: '分析', exact: true }).click();
   await expect(dv.locator('.name-chars .hz')).toHaveText(['王', '大', '明']);
   await expect(dv.locator('section.card', { has: page.getByRole('heading', { name: '五格白話' }) })).toHaveCount(1);
+  await expect(dv.locator('#name-master')).toHaveCount(1);
   // 開運佈置：方位拆成「方位」（羅盤、八宅）和「今年的財位與煞位」（九宮飛星）
   await tool.selectOption('fengshui');
   await openFold(page, 'fengshui');

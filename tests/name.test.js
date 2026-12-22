@@ -1,12 +1,14 @@
 // 姓名學：康熙筆畫、五格四種姓名結構、三才、81 數理、注音、錯誤處理。
 import { test } from 'node:test';
-import { voiceProblems } from '../scripts/copy-rules.mjs';
 import assert from 'node:assert/strict';
 import { buildBazi } from '../js/core/bazi.js';
 import { loadNameData, analyzeName, wuge, sancai, reduce81, elementOfNumber, splitName, charInfo, relationTo } from '../js/core/name.js';
 import { NUMBERS_81 } from '../js/core/name-texts.js';
+import { nameMaster } from '../js/core/name-master.js';
+import { SCHOOLS, CITES, basisText } from '../js/core/sources.js';
 import { toZhuyin } from '../js/core/zhuyin.js';
 import { STROKES } from '../js/core/kangxi-data.js';
+import { lintMaster } from './helpers/copy-lint.js';
 
 const data = await loadNameData();
 
@@ -139,35 +141,61 @@ test('與八字搭配：用喜用神判斷名字有沒有補到', () => {
   assert.ok(r.summary.length >= 3);
 });
 
-test('看得到的白話：第一句評分直講及不及格，接著講每一格管什麼，不講格名；吉凶換成順、有起有落、要多留意', () => {
-  // 2026-12-13 使用者：「術語太專業了…平時我要的是老師說的結果」：人格、地格、總格、三才收進「看推算過程」
-  const grids = /人格|地格|總格|天格|外格|三才/;
-  const ming = analyzeName('王小明', data);
-  // 口吻範本（老師評房子「超過 60 分，屬好房」）：分數旁第一句直接講好不好、要不要改
-  assert.equal(ming.plain[0], `${ming.score} 分，好名字，不用改。`);
-  assert.equal(ming.plain[1], `最要緊的「代表自己」那一格順：${ming.grids.人格.text}`);
-  assert.equal(ming.plain[2], '年輕時的根基順（旱苗逢雨），中年以後順（福壽）。');
-  assert.equal(ming.plain[3], '名字上下的五行順：上有助力、下有根基，做事比較不卡。');
-  assert.ok(ming.plain.includes('名字裡有姓名學常說的「財源數」，對理財與累積有加分。'));
-  // 地格 12 凶、總格 19 凶：不寫「凶」，寫要多留意
-  assert.equal(analyzeName('王小美', data).plain[2], '年輕時的根基要多留意（掘井無泉），中年以後順（厚重）。');
-  assert.equal(analyzeName('林小雨', data).plain[2], '年輕時的根基順（旱苗逢雨），中年以後要多留意（多難）。');
+// 姓名老師卡（V2 第 5 輪 5C，L5）：以前看得到的是「94 分，好名字」加三句各格的說明，沒有講跟誰相處要注意什麼、現在該做什麼
+const card = (name, birthYear = 1990, bazi = null) => nameMaster(analyzeName(name, data, { bazi }), { birthYear, year: 2026 });
+const line = (m, i) => m.points[i].claim;
+const SAMPLES = ['王小明', '王小美', '王大同', '林小雨', '司馬光', '歐陽娜娜', '李白', '陳美玲', '黃一一'];
+
+test('看得到的白話：先講這是哪一種名字，再講及不及格、年輕時和中年以後、跟長輩和家人怎麼相處；不講格名，不寫「凶」嚇人', () => {
+  // 2026-12-13 使用者：「術語太專業了…平時我要的是老師說的結果」：人格、地格、總格、三才只放「為什麼」和「看五格、三才和唸法怎麼算」
+  const grids = /人格|地格|總格|天格|外格|三才|凶/;
+  const ming = card('王小明');
+  assert.equal(ming.verdict, '這個名字硬氣，說做就做，自己扛得起事。');
+  assert.equal(line(ming, 0), '好名字，不用改');
+  assert.equal(line(ming, 1), '年輕時有底，中年以後越走越穩');
+  // 三才「土金木」：天格生人格（長輩肯幫）、人格剋地格（對身邊的人要求高）；受剋受耗的先講
+  assert.deepEqual(ming.points.slice(2, 4).map((p) => [p.claim, p.top]), [['長輩、上司肯拉一把', false], ['對身邊的人要求高', true]]);
+  assert.ok(ming.points.some((p) => p.claim === '名字裡帶財'));
+  assert.ok(!card('王小美').points.some((p) => p.claim === '名字裡帶財'));
+  // 地格 12 凶、總格 19 凶：講要靠自己、要會守
+  assert.equal(line(card('王小美'), 1), '年輕時要靠自己，中年以後越走越穩');
+  assert.equal(line(card('林小雨'), 1), '年輕時有底，中年以後要會守');
   // 四個級距各一句（門檻和分數圈一樣：80、65；60 是及格線）；不及格不嚇人，講本名不用急著改
-  const lines = new Map();
-  for (const n of ['王小明', '王小美', '王大同', '林小雨', '司馬光', '歐陽娜娜', '李白', '陳美玲', '張三', '黃一一', '劉凶凶']) {
-    const r = analyzeName(n, data);
-    if (r.ok) lines.set(r.score >= 80 ? 'A' : r.score >= 65 ? 'B' : r.score >= 60 ? 'C' : 'D', r.plain[0].replace(/^\d+ 分/, 'N 分'));
+  const lines = Object.fromEntries(['王小明', '林小雨', '黃一一', '李白'].map((n) => [analyzeName(n, data).score, line(card(n), 0)]));
+  assert.deepEqual(lines, { 94: '好名字，不用改', 77: '過得去，安心用', 64: '剛好及格，不用急著改', 48: '還不到及格，本名也不用急著改' });
+  for (const n of SAMPLES) {
+    for (const birthYear of [2015, 1995, 1980, 1950, null]) {
+      const m = card(n, birthYear);
+      assert.deepEqual(lintMaster(m, { birthYear, year: 2026 }), [], `${n} ${birthYear}`);
+      assert.doesNotMatch([m.verdict, m.closing, ...m.points.flatMap((p) => [p.claim, p.so])].join(''), grids, n);
+    }
   }
-  // 王小明 94、林小雨 77、黃一一 64、李白 48：四個級距都有
-  assert.deepEqual([...lines.keys()].sort(), ['A', 'B', 'C', 'D']);
-  assert.equal(lines.get('A'), 'N 分，好名字，不用改。');
-  assert.equal(lines.get('B'), 'N 分，及格以上，可以安心用。');
-  assert.equal(lines.get('C'), 'N 分，剛好及格：可以用，常用的暱稱、筆名可以挑高分的。');
-  assert.equal(lines.get('D'), 'N 分，還不到及格：本名不用急著改，常用的暱稱、筆名可以挑高分的。');
-  for (const t of lines.values()) assert.deepEqual(voiceProblems(t), [], t);
-  for (const n of ['王小明', '王小美', '王大同', '林小雨', '司馬光', '歐陽娜娜', '李白']) {
-    const r = analyzeName(n, data);
-    assert.ok(r.plain.length >= 3, n);
-    for (const line of r.plain) assert.doesNotMatch(line, grids, `${n}：${line}`);
+});
+
+test('姓名老師卡：81 個數各有一句，不重複；三十六歲前看年輕時、之後看中年以後；孩子不講上司、長輩不叫人改名', () => {
+  // 81 個數不是每個都湊得出名字，直接換掉「代表自己」那一格的數
+  const base = analyzeName('王小明', data);
+  const kinds = Array.from({ length: 81 }, (_, i) => {
+    const m = nameMaster({ ...base, grids: { ...base.grids, 人格: { ...base.grids.人格, n81: i + 1 } } }, { birthYear: 1990, year: 2026 });
+    assert.deepEqual(lintMaster(m, { birthYear: 1990, year: 2026 }), [], `數 ${i + 1}`);
+    return m.verdict;
+  });
+  assert.equal(new Set(kinds).size, 81);
+  // 林小雨：年輕時有底（吉）、中年以後要會守（凶）——35 歲講前半段，36 歲起講後半段
+  assert.equal(card('林小雨', 1991).points[1].tone, 'good');
+  assert.equal(card('林小雨', 1990).points[1].tone, 'bad');
+  for (const n of SAMPLES) {
+    assert.doesNotMatch(card(n, 2015).points.flatMap((p) => [p.claim, p.so]).join(''), /上司|主管|名片|賺/, n);
+    assert.doesNotMatch(card(n, 1950).points[0].so, /筆名|暱稱|改名/, n);
   }
+  // 八字需要的五行名字補不到：給得出顏色，不叫人改名
+  const bazi = buildBazi({ date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: null, fold: null }, {});
+  const need = card('陳美玲', 1990, bazi).points.find((p) => /八字需要/.test(p.claim));
+  assert.equal(need.claim, '八字需要的「火」，名字沒有補到');
+  assert.equal(need.so, '穿的、用的挑紅色、紫色來補。');
+  assert.equal(card('王小明', 1990, bazi).points.find((p) => /八字需要/.test(p.claim)).claim, '名字補到了八字需要的五行');
+  const { basis } = card('王小明');
+  for (const k of basis.schools) assert.ok(Object.hasOwn(SCHOOLS, k), k);
+  for (const k of basis.cites) assert.ok(Object.hasOwn(CITES, k), k);
+  assert.match(basisText(basis).limits[0], /同名同姓的人結果都一樣/);
 });

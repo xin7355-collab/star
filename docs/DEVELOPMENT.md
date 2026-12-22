@@ -191,6 +191,7 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   maya.js numerology.js chenggu.js  瑪雅曆、生命靈數、稱骨
   chenggu-master.js            稱骨的老師怎麼看：這副骨頭怎麼走、現在在哪一段（三段苦順照 chenggu.js 的歌訣）
   name.js name-texts.js zhuyin.js kangxi-data.js  姓名學（康熙筆畫、五格三才、81 數理、注音）
+  name-master.js               姓名的老師怎麼看：81 個數各一句、及不及格、前後半段、跟長輩和家人怎麼相處（分數和吉凶照 name.js）
   timing.js                   吉時表、擇日、近期提醒（逆行、日月食、月相、換流月）
   career.js                   工作性質（多系統投票）、喜用行業、未來三年與十年方向
   fengshui.js                 開運佈置：財庫、八宅命卦、九宮飛星、明財位、水晶／魚／植物

@@ -854,7 +854,7 @@ async function tour(browser, width, prefix, opts) {
   await page.waitForSelector('#cross-topics .cross-row');
   files.push(await snap(page, `${prefix}cross`, width));
   await tool(page, 'name');
-  await page.waitForSelector('#view-destiny .grids, #view-destiny .card .warn');
+  await page.waitForSelector('#name-master .master-verdict, #view-destiny .card .warn');
   files.push(await snap(page, `${prefix}name`, width));
   await tool(page, 'career');
   await page.waitForSelector('#view-destiny .career-years .cy');
