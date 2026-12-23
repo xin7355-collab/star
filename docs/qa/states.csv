@@ -291,3 +291,8 @@ AR 星空,action,failure,DONE,e2e:AR 星空：跟著手機轉、對準月亮看�
 昨天過得怎麼樣（準度紀錄）,form,submitting,NA,,存在手機，按了就存，沒有等待
 昨天過得怎麼樣（準度紀錄）,form,success,DONE,e2e:準度紀錄：今日只問一次昨天過得怎麼樣,
 昨天過得怎麼樣（準度紀錄）,form,server_error,DONE,e2e:準度紀錄：今日只問一次昨天過得怎麼樣,存不進去會講原因
+準度紀錄的對照結果,data_view,loading,DONE,code:js/views/day-check-card.js「對照中…」,要算一千多天，每算 60 天讓出一次主執行緒
+準度紀錄的對照結果,data_view,empty,DONE,e2e:準度紀錄滿 30 天：對照結果,只記過一種評分時寫還缺什麼；不到 30 天不放這一段，寫還差幾天
+準度紀錄的對照結果,data_view,error,DONE,code:js/views/day-check-card.js「對照這次沒有算出來」,沒打開、生日資料不完整也各有說明
+準度紀錄的對照結果,data_view,populated,DONE,e2e:準度紀錄滿 30 天：對照結果,
+準度紀錄的對照結果,data_view,long_content,NA,,固定三列的表加八字、占星兩行，不會更長

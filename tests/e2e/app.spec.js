@@ -9,6 +9,10 @@ import { test, expect, devices } from '@playwright/test';
 import { crc32 } from '../../js/core/zip.js';
 import { QUESTIONS, scoreQuiz, itemsOf } from '../../js/core/quiz.js';
 import { FEATURES } from '../../js/core/find-index.js';
+import { buildBazi } from '../../js/core/bazi.js';
+import { buildNatal } from '../../js/core/natal.js';
+import { verdictOfDay } from '../../js/core/verdict.js';
+import { addDays, isoDate } from '../../js/core/date.js';
 import { speakable } from '../../js/core/speech.js';
 import { synthPalm, RIGHT } from '../helpers/synth-palm.js';
 
@@ -1217,13 +1221,17 @@ test('擇日排除歲破月破、農民曆吉神與胎神、八字記號、流�
   await expect(dv.locator('.luoshu-wrap .fly-path polyline')).toHaveCount(1);
   // 格局改不了的化解：勾了之後出現三段做法，重新整理還記得
   const fix = dv.locator('#fs-fix');
+  await fix.locator('#fs-fix-pick > summary').click(); // 勾選的清單收在摺疊裡
   await fix.getByRole('combobox', { name: '哪個地方有狀況' }).selectOption('bedroom');
   await fix.locator('label.check', { hasText: '床的上方有橫樑' }).click();
   await expect(fix.locator('details.fix', { hasText: '床的上方有橫樑' }).locator('.fix-tag')).toHaveText(['能改就改', '改不了：擋', '擋不了：化']);
-  await expect(dv.getByText('改不了：').first()).toBeVisible(); // 辦公座位每條都有替代做法
+  await dv.locator('#fs-seat-more > summary').click();
+  await expect(dv.locator('#fs-seat .fix-alt', { hasText: '改不了：' }).first()).toBeVisible(); // 辦公座位每條都有替代做法
   await page.reload();
   await tab(page, 'destiny');
   await expect(page.locator('#fs-fix details.fix', { hasText: '床的上方有橫樑' })).toBeVisible();
+  // 勾過的人打開就看得到勾了什麼（沒勾過的人收著）
+  await expect(page.locator('#fs-fix-pick')).toHaveAttribute('open', '');
   // 八字：神煞、五行生剋圖；流年：干支各自對照喜用
   await page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' }).selectOption('bazi');
   await expect(page.locator('#view-destiny #bazi-shensha .card-head .sub')).toHaveText('你的盤上有：天乙貴人、羊刃、飛刃、桃花、驛馬、災煞');
@@ -1330,7 +1338,8 @@ test('喜用神三種取法並列、寫出把握高低；記過去的年份就�
   await expect(card.locator('#ys-methods > li').nth(1)).toContainText('調候法（現在用的）');
   expect((await saved()).ys).toEqual({ method: 'tiaohou', primary: '火', secondary: '木', avoid: ['水', '金'], key: '甲申丁丑壬寅甲辰' });
   await tool.selectOption('fengshui');
-  await expect(dv.locator('section.card.feature').first()).toContainText('對阿嬤有幫助的五行「火」');
+  await expect(dv.locator('section.card.feature .card-head .sub')).toHaveText(/^五行補「火」/);
+  await expect(dv.locator('#fs-head > li').first()).toHaveText('擺什麼紫水晶、紅邊竹蕉，或紅色、紫色、橘色的東西。');
   await tab(page, 'today');
   await span(page, '今年');
   await expect(cells(page).first()).toHaveAttribute('data-level', /順/);
@@ -1433,32 +1442,38 @@ test('我需要的人（12/15）：貴人專題點過來；老師總評、五種
   // 適量就好那一點接上太多的盲點：講接得上「錢要分清楚」的那一面（以前「你什麼都想自己來：朋友照交…」前後兜不起來）
   await expect(master.locator('.master-sum .sum-claim').nth(2)).toHaveText('你講義氣、出手大方：朋友照交，錢要分清楚');
   await expect(master.locator('.need-you')).toHaveCount(0);
-  // 卡片順序：剛認識的人是查詢工具，排在卡關找誰後面、推算過程前面
+  // 卡片順序：人生階段、剛認識的人收在五種人卡底下的摺疊（2026-12-23 收短，以前各自一張卡）
   expect(await dv.locator('[id^="people-"]').evaluateAll((els) => els.map((e) => e.id).filter((id) => /^people-(master|roles|stages|weak|stuck|quick|process)$/.test(id))))
-    .toEqual(['people-master', 'people-roles', 'people-stages', 'people-weak', 'people-stuck', 'people-quick', 'people-process']);
+    .toEqual(['people-master', 'people-roles', 'people-stages', 'people-quick', 'people-weak', 'people-stuck', 'people-process']);
   // 五種人照對你多重要排；名單比對完填進去：適量就好的兩類不列名字（媽媽、阿姨不會被說成「不必找的人」）
   const roles = dv.locator('#people-roles');
   await expect(roles.locator('.need-role h3')).toHaveText(['帶資源和機會給你的人', '你帶的人、聽你說話的人', '給你目標、管得住你的人', '照顧你、指點你的人', '跟你並肩打拚的人']);
-  await expect(roles.locator('.need-role-head .badge')).toHaveText(['最需要', '也需要', '平常', '適量就好', '適量就好']);
-  // 幫得上：每一類具體做什麼（以前只列「工作、錢」，五類有四類都寫工作）
-  await expect(roles.locator('.need-helps')).toHaveText([
+  await expect(roles.locator('.need-role-head .badge')).toHaveText(['最需要', '也需要', '平常']);
+  await expect(roles.locator('.need-role.lv-enough .badge')).toHaveText(['適量就好']);
+  // 幫得上：每一類具體做什麼（以前只列「工作、錢」，五類有四類都寫工作）；收在最下面「看五種人怎麼分、幫得上什麼」，打開才看得到
+  const helps = dv.locator('#people-helps');
+  await expect(helps.locator('.need-helps').first()).toBeHidden();
+  await expect(helps.locator('.need-helps')).toHaveText([
     '幫得上：工作（牽線、介紹客戶）；錢（介紹生意、指點門路）',
     '幫得上：工作（把事做出來、做出口碑）；錢（靠手藝和口碑帶來客人）；感情家庭（聽心事、陪散心）',
     '幫得上：工作（給方向、拉一把）；身體（盯作息、提醒回診）；想學東西（訂進度、盯到做完）',
     '幫得上：感情家庭（出主意、當靠山）；身體（噓寒問暖、提醒休息）；想學東西（教本事、帶入門）',
     '幫得上：工作（分工合作、互相支援）；錢（合力分擔、幫忙想辦法）；感情家庭（陪著商量、互相打氣）']);
   // 自己的頁面：名字是按鈕；旁邊是這個人兩家以上同斷的第一項優點（和每個人的卡片同一套，第二輪算完補上）
-  await expect(roles.locator('.need-role.lv-need .need-chip')).toHaveText(['阿傑']);
-  await expect(roles.locator('.need-role.lv-also .need-chip')).toHaveText(['小美', '小陳']);
+  await expect(roles.locator('.need-role.lv-need button.need-chip .need-name')).toHaveText(['阿傑']);
+  await expect(roles.locator('.need-role.lv-also button.need-chip .need-name')).toHaveText(['小美', '小陳']);
   await expect(roles.locator('.need-role.lv-need .need-good')).toHaveText(['細膩敏感、直覺強']);
   await expect(roles.locator('.need-role.lv-also .need-good')).toHaveText(['有主見、能帶頭', '有主見、能帶頭']);
-  await expect(roles.locator('.need-role.lv-normal')).toContainText('名單上還沒有。');
+  // 平常那一類不用特地找：外面只寫名單上有沒有，怎麼找收在摺疊裡
+  await expect(roles.locator('.need-role.lv-normal .need-names')).toHaveText('名單上還沒有。');
+  await expect(helps).toContainText('怎麼找：進制度清楚的單位，主動跟主管要目標、爭取扛責任的位置。');
   await expect(roles.locator('.need-role.lv-enough .need-chips')).toHaveCount(0);
-  await expect(roles.locator('.need-role.lv-enough')).toHaveText([/這一類不必刻意多找；名單上的人照平常相處。$/, /這一類不必刻意多找；名單上的人照平常相處。$/]);
+  // 適量就好的兩類合成一段，只寫一次（以前各寫一次）
+  await expect(roles.locator('.need-role.lv-enough')).toHaveText([/適量就好 不必刻意多找，名單上的人照常相處。$/]);
   await expect(roles).not.toContainText('媽媽');
-  await expect(roles.locator('.need-foot')).toContainText('貴人生肖：屬兔、蛇、牛、羊的人，名單上是阿姨。');
+  await expect(roles.locator('.need-foot')).toContainText('貴人生肖（兔、蛇、牛、羊）：名單上是阿姨。');
   // 名單上四個朋友沒填時間：註明放在名字第一次出現的這張卡（優點也在這裡第一次看到）
-  await expect(roles.locator('.need-foot')).toContainText('名單上有 4 個人沒填出生時間，照出生那天算；晚上 11 點以後出生、或生在換星座那天的人，優點和是哪一種人會不會換，打開那個人的卡片就看得到。');
+  await expect(roles.locator('.need-foot')).toContainText('有 4 人沒填出生時間：準不準，打開他的卡片看。');
   // 點名字：在那一類底下直接打開那個人的卡片（和「我的」同一張），一次只開一張；再點一次收起、焦點回到名字
   const aj = roles.getByRole('button', { name: '阿傑' });
   await expect(aj).toHaveAttribute('aria-expanded', 'false');
@@ -1486,6 +1501,9 @@ test('我需要的人（12/15）：貴人專題點過來；老師總評、五種
   await expect(aj).toBeFocused();
   // 人生階段：這十年、下一次換類的時候，附年份和虛歲；戊子、己丑都是官殺，合成一段二十年（不會同一句講兩遍）
   const stages = dv.locator('#people-stages .need-stage');
+  await expect(stages.first()).toBeHidden();
+  await dv.locator('#people-stages > summary').click();
+  await expect(stages.first()).toBeVisible();
   await expect(stages.locator('b')).toHaveText(['這十年', '下個二十年']);
   await expect(stages.first()).toContainText('2018–2027（虛歲 29–38 歲）');
   await expect(stages.first()).toContainText('帶資源、帶案子的人緣分多，正是你最需要的人');
@@ -1496,8 +1514,14 @@ test('我需要的人（12/15）：貴人專題點過來；老師總評、五種
   await expect(weak.locator('.need-weak h3')).toHaveText(['什麼都想自己來，別人的話聽不進去', '本事好，卻不太會變成錢']);
   await expect(weak.locator('.need-weak').first()).toContainText('要找：有紀律、會督促你、敢對你說不的人。');
   await expect(weak.locator('.need-names')).toHaveText(['個性補得到：小美（有主見、能帶頭）、小陳（有主見、能帶頭）。', '八字上是「帶資源和機會給你的人」：阿傑。']);
-  await expect(weak.locator('.need-weak').first()).toContainText('下一段大運 2028–2047（虛歲 39–58 歲）走到這一類');
-  await expect(weak.locator('.need-weak').nth(1)).toContainText('這段大運 2018–2027（虛歲 29–38 歲）正好走到這一類');
+  // 盲點的白話、走到哪步大運收在摺疊裡
+  const why = weak.locator('#people-weak-why');
+  await expect(why.locator('summary')).toHaveText('盲點怎麼來、哪幾年自己補得到');
+  await expect(why.locator('.need-stage').first()).toBeHidden();
+  await why.locator('summary').click();
+  await expect(why.locator('.need-stage').first()).toBeVisible();
+  await expect(why.locator('.need-stage').first()).toContainText('下一段大運 2028–2047（虛歲 39–58 歲）走到這一類');
+  await expect(why.locator('.need-stage').nth(1)).toContainText('這段大運 2018–2027（虛歲 29–38 歲）正好走到這一類');
   // 你有出生時間：盲點不用註明；名單上沒填時間的註明在五種人那張卡（上面驗過），這裡不重複
   await expect(weak.locator('.hint')).toHaveCount(0);
   await expect(weak.locator('.need-foot')).toHaveCount(0);
@@ -1515,6 +1539,7 @@ test('我需要的人（12/15）：貴人專題點過來；老師總評、五種
   // 推算過程收起來；術語放裡面
   await expect(dv.locator('#people-process')).toBeHidden();
   await openFold(page, 'people');
+  await expect(helps.locator('.need-helps').first()).toBeVisible();
   await expect(dv.locator('#people-process .need-table tbody tr')).toHaveCount(5);
   await expect(dv.locator('#people-process')).toContainText('弱點怎麼挑：十神最多是比劫（2），又是忌神');
   // 看媽媽（六十歲以上）：標題換人，講法不提案子、主管；卡關的選擇沿用
@@ -1531,8 +1556,8 @@ test('我需要的人（12/15）：貴人專題點過來；老師總評、五種
   const shownMom = (await master.locator('.need-you, .master-verdict, .master-sum, .master-close').allInnerTexts()).join('｜');
   expect(shownMom.split('媽媽').length - 1, shownMom).toBe(1);
   // 看別人的頁面：名字不是按鈕（卡片一律是「我」看對方，講的不是媽媽和他的關係）；幫得上用六十歲以上的講法
-  await expect(roles.locator('.need-chip')).toHaveCount(0);
-  await expect(roles.locator('.need-role.lv-also .need-helps')).toHaveText('幫得上：辦事、手續（介紹熟人、問到對的窗口）；錢（指點門路、通報好消息）');
+  await expect(roles.locator('button.need-chip')).toHaveCount(0);
+  await expect(helps.locator('.need-helps').nth(1)).toHaveText('幫得上：辦事、手續（介紹熟人、問到對的窗口）；錢（指點門路、通報好消息）');
   await expect(what).toHaveValue('health');
   await expect(answer).toContainText('先找督促她、管得住她的人：盯作息、提醒回診。');
   // 媽媽沒有明顯的盲點：照實說，不硬湊；她六十歲以上，講平常多走動（12/17 以前是大人的「來往就好」）；說明「個性補得到」的那行跟著不放
@@ -1551,14 +1576,16 @@ test('我需要的人（12/15）：貴人專題點過來；老師總評、五種
   await expect(weak.locator('.need-weak h3')).toHaveText(['想得多、做得少，常卡在準備', '本事好，卻不太會變成錢']);
   await expect(weak.locator('.need-weak').nth(1)).toContainText('要找：一樣是務實、算得清楚、講結果的人：找對一個人，兩個盲點一起補。');
   await expect(weak.locator('.need-names')).toHaveText(['八字上是「帶資源和機會給她的人」：小美、小陳。']);
-  await expect(weak.locator('.need-weak .hint')).toHaveText(['沒填出生時間：十二個時辰逐一排過，六成多的出生時間也有這個盲點。', '沒填出生時間：十二個時辰逐一排過，近四成的出生時間也有這個盲點。']);
+  await expect(weak.locator('.need-weak .hint')).toHaveText(['沒填出生時間：六成多的時辰也有這個盲點。', '沒填出生時間：近四成的時辰也有這個盲點。']);
   // 沒填性別的小陳：大運排不出來，說要去哪裡補
   await page.getByRole('combobox', { name: '目前查看的人' }).selectOption('p-8888888888888888');
   await expect(master.getByRole('heading', { name: '小陳需要哪些人' })).toBeVisible();
+  await expect(dv.locator('#people-stages > summary')).toHaveText('人生階段：沒填性別，排不出來');
   await expect(dv.locator('#people-stages')).toContainText('大運要知道性別才排得出來');
   // 排不出大運：弱點要誰補不寫大運那一句；名單上的人（含「我」）個性和八字都對得上的，只放個性那一行並標「八字上也是」
   await expect(weak.locator('.need-weak h3')).toHaveText(['遇到難題習慣自己悶著頭做']);
   await expect(weak).not.toContainText('大運');
+  await expect(why.locator('summary')).toHaveText('盲點怎麼來');
   await expect(weak.locator('.need-names')).toHaveText(['個性補得到：我（會照顧人、重家庭；八字上也是）、媽媽（愛思考、會分析；八字上也是）、小美（會照顧人、重家庭）、阿姨（愛思考、會分析）。']);
   // 名單、生日都只在手機上算：沒有連到別的網站、沒有送出資料
   const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
@@ -1592,7 +1619,7 @@ test('看孩子（12/15）：未滿 18 歲用孩子的講法——五種人的�
   // 五種人的名字是孩子那一套（以前是「他帶的人、聽他說話的人」「跟他並肩打拚的人」）
   const roles = dv.locator('#people-roles');
   await expect(roles.locator('.need-role h3')).toHaveText(['帶他見世面、給他機會的人', '聽他說、看他表現的人', '替他訂規矩、管得住他的人', '照顧他、教他的人', '跟他一起玩、一起學的人']);
-  await expect(roles.locator('.need-role.lv-need .need-helps')).toHaveText('幫得上：才藝、興趣（找課程、報名比賽）');
+  await expect(dv.locator('#people-helps .need-helps').first()).toHaveText('幫得上：才藝、興趣（找課程、報名比賽）');
   // 卡關的選項換成孩子的事：沒有工作、錢；記住的「工作」對到讀書
   const stuck = dv.locator('#people-stuck');
   const what = stuck.getByRole('combobox', { name: '卡在哪一件事' });
@@ -1606,7 +1633,7 @@ test('看孩子（12/15）：未滿 18 歲用孩子的講法——五種人的�
   // 人生階段：第一段（10 歲起）用孩子的講法；第二段（30 歲起）那時已經在上班，照上班年紀講（不檢查）
   const stages = dv.locator('#people-stages .need-stage');
   await expect(stages.first()).toContainText('給資源、給機會的人緣分多，正是小寶最需要的人');
-  for (const part of [master.locator('.need-you'), master.locator('.master-verdict'), master.locator('.master-sum'), master.locator('.master-close'), roles, stages.first(), weak, stuck]) {
+  for (const part of [master.locator('.need-you'), master.locator('.master-verdict'), master.locator('.master-sum'), master.locator('.master-close'), ...await roles.locator('.need-role').all(), dv.locator('#people-quick'), stages.first(), weak, stuck]) {
     await expect(part).not.toContainText(WORK);
   }
   // 推算過程：表格的「哪種人」、十神的白話也用孩子的講法（以前寫「主管、給目標的人」「代表錢、客戶和資源」）
@@ -1658,9 +1685,9 @@ test('看孩子第二輪（12/15）：孩子不列成大人的幫手（名單對
   // 自己的「我需要的人」：孩子不列進五種人、貴人生肖、卡關的名單，另外一行說到哪裡看
   const roles = dv.locator('#people-roles');
   await expect(roles.locator('#people-kids')).toHaveText('未滿 18 歲的孩子不列進這五種人：小寶、小安。你和孩子的關係，到「我的」打開卡片看。');
-  await expect(roles.locator('.need-role.lv-need .need-chip')).toHaveText(['阿傑']);
+  await expect(roles.locator('.need-role.lv-need .need-name')).toHaveText(['阿傑']);
   await expect(roles.locator('.need-role.lv-normal')).toContainText('名單上還沒有。');
-  await expect(roles.locator('.need-foot')).toContainText('貴人生肖：屬兔、蛇、牛、羊的人，名單上還沒有。');
+  await expect(roles.locator('.need-foot')).toContainText('貴人生肖（兔、蛇、牛、羊）：名單上還沒有。');
   await expect(roles.locator('.need-chip', { hasText: /小寶|小安/ })).toHaveCount(0);
   const stuck = dv.locator('#people-stuck');
   const what = stuck.getByRole('combobox', { name: '卡在哪一件事' });
@@ -1775,7 +1802,7 @@ test('看孩子第三輪（12/16）：看媽媽時講的是媽媽，不把她寫
   // 我需要的人：頁尾講的是媽媽（以前「先找對你最重要的那一種」「對方的日主五行對你是哪一類」）
   await tool.selectOption('people');
   await expect(dv).toContainText('先找對她最重要的那一種。');
-  await expect(dv).toContainText('名單比對：名單上每個人的日主五行，對媽媽是哪一類');
+  await expect(dv).toContainText('名單比對：對方天生的五行（出生那天的天干）對媽媽是哪一類');
   // 看小寶的綜合解讀：判斷照舊，講法換成孩子的（以前「宜做…的工作」「感情：…專一是功課」）
   await who.selectOption(KID.id);
   await tool.selectOption('reading');
@@ -3315,8 +3342,9 @@ test('第二十二輪（2026/12/18）：特質名稱照年紀講——孩子不�
   // 我需要的人：名單旁外婆的優點、剛認識的人（虛構：民國 101 年 4 月 21 日，14 歲，沒填時間）的優點都照對方的年紀
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('people');
   const roles = dv.locator('#people-roles');
-  await expect(roles.locator('ul.need-chips > li', { has: page.locator('.need-chip', { hasText: /^外婆$/ }) }).locator('.need-good')).toHaveText('有魅力、受歡迎');
+  await expect(roles.locator('ul.need-chips > li', { has: page.locator('.need-name', { hasText: /^外婆$/ }) }).locator('.need-good')).toHaveText('有魅力、受歡迎');
   const quick = dv.locator('#people-quick');
+  await quick.locator('summary').click();
   await quick.locator('input[inputmode="numeric"]').fill('101');
   await quick.locator('.birth-form select').nth(0).selectOption('4');
   await quick.locator('.birth-form select').nth(1).selectOption('21');
@@ -4502,7 +4530,7 @@ test.describe('我需要的人：名單比對跑完前標忙碌中、出錯時�
     expect(await page.evaluate(() => window.firstPass)).toEqual({ busy: ['true', 'true', 'true'], untimed: true, good: 0 });
     await expect(page.locator(BUSY)).toHaveCount(0);
     // 註明只放一次（第二輪不再補一次）
-    await expect(roles.locator('.need-foot p').filter({ hasText: '沒填出生時間' })).toHaveText(['名單上有 2 個人沒填出生時間，照出生那天算；晚上 11 點以後出生、或生在換星座那天的人，優點和是哪一種人會不會換，打開那個人的卡片就看得到。']);
+    await expect(roles.locator('.need-foot p').filter({ hasText: '沒填出生時間' })).toHaveText(['有 2 人沒填出生時間：準不準，打開他的卡片看。']);
     const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
     expect(foreign, '不可連到其他網站').toEqual([]);
     expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
@@ -4523,7 +4551,8 @@ test.describe('我需要的人：名單比對跑完前標忙碌中、出錯時�
     await page.goto('/');
     await openPeople(page);
     const dv = page.locator('#view-destiny');
-    await expect(page.locator('#people-roles .need-names')).toHaveText([FAIL, FAIL, FAIL, FAIL, FAIL]);
+    // 列名字的三類（適量就好的兩類本來就不列名字）
+    await expect(page.locator('#people-roles .need-names')).toHaveText([FAIL, FAIL, FAIL]);
     await expect(page.locator('#people-weak .need-names').first()).toHaveText(FAIL);
     await expect(page.locator('#people-stuck .need-answer')).toContainText(FAIL);
     await expect(page.locator(BUSY)).toHaveCount(0);
@@ -4537,7 +4566,7 @@ test.describe('我需要的人：名單比對跑完前標忙碌中、出錯時�
     await page.route('**/js/core/people-need.js', broken('whoFills'));
     await page.reload();
     await openPeople(page);
-    await expect(page.locator('#people-roles .need-role.lv-need .need-chip')).toHaveText(['阿傑']);
+    await expect(page.locator('#people-roles .need-role.lv-need .need-name')).toHaveText(['阿傑']);
     await expect(page.locator('#people-roles .need-role.lv-need .need-good')).toHaveText(['細膩敏感、直覺強']);
     await expect(page.locator('#people-weak .need-names').first()).toHaveText(FAIL);
     await expect(page.locator(BUSY)).toHaveCount(0);
@@ -5060,7 +5089,11 @@ test('剛認識的人（#288）：只輸入生日看對方是哪一種人；沒�
   const dv = page.locator('#view-destiny');
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('people');
   const card = dv.locator('#people-quick');
-  await expect(card.getByRole('heading', { name: '剛認識的人' })).toBeVisible();
+  // 收在五種人卡底下的摺疊：打開才看得到表單
+  await expect(card.locator('summary')).toHaveText('剛認識的人：輸入生日查是哪一種');
+  await expect(card.getByRole('button', { name: '看是哪一種人' })).toBeHidden();
+  await card.locator('summary').click();
+  await expect(card.getByRole('button', { name: '看是哪一種人' })).toBeVisible();
   await expect(dv.locator('#people-roles .need-foot')).toContainText('貴人生肖');
   // 手機裡存的所有東西：查前查後要一模一樣（不存名單、也不偷存表單）
   const dump = () => page.evaluate(() => JSON.stringify(Object.keys(localStorage).sort().map((k) => [k, localStorage.getItem(k)])));
@@ -8935,6 +8968,57 @@ test('準度紀錄：今日只問一次昨天過得怎麼樣，不寫昨天 App 
   await expect(ask).not.toContainText('記好了');
 });
 
+test('準度紀錄滿 30 天：對照結果寫 App 說順、說守的日子你過得怎麼樣，附錯開日期的對照；看不出來照實寫、不排誰比較準；改了昨天那筆照樣重畫', async ({ page, baseURL }) => {
+  const requests = [];
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  await page.clock.setFixedTime(new Date('2027-03-02T09:00:00+08:00'));
+  // 虛構的王小明：60 天都照 App 說的過（說順就順、說守就不順），看得出「對得上」；三種各幾天直接用同一份判法數
+  const input = { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5654, lat: 25.033 }, fold: null };
+  const today = { y: 2027, m: 3, d: 2 };
+  const [bazi, natal] = [buildBazi(input, { gender: '男', today }), buildNatal(input)];
+  const dirs = Array.from({ length: 60 }, (_, i) => addDays(today, -i - 1)).map((date) => ({ date, dir: verdictOfDay(date, { bazi, natal }).dir }));
+  const n = (dir) => dirs.filter((x) => x.dir === dir).length;
+  const put = (list) => page.evaluate((v) => localStorage.setItem('star.v1.dayLog', JSON.stringify(v)), Object.fromEntries(list.map(({ date, v }) => [`${isoDate(date)}|${ME.id}`, v])));
+  await seed(page, [ME, MOM]);
+  await page.goto('/');
+  await put(dirs.slice(1).map(({ date, dir }) => ({ date, v: { good: 1, flat: 0, bad: -1 }[dir] })));
+  // 運勢記完第 60 天：說對照結果在哪裡
+  await page.reload();
+  const ask = page.locator('#today-log');
+  await ask.getByRole('button', { name: { good: '順', flat: '普通', bad: '不順' }[dirs[0].dir], exact: true }).click();
+  await expect(ask).toContainText('已經記 60 天。對照結果在「我的 → 準度紀錄」。');
+  await tab(page, 'me');
+  const box = page.locator('#view-me details:has(> #me-log)');
+  await box.locator('#me-log').click();
+  const check = box.locator('#log-check');
+  await expect(check.getByRole('heading')).toHaveText('對照結果（前 60 天）');
+  await expect(check.locator('.gold')).toHaveText('對得上：這 60 天裡，App 說順的日子你過得比較順。把日期往前、往後錯開，再對 1,000 次，只有 1% 也對得這麼好，不像碰巧。');
+  await expect(check.locator('tbody tr')).toHaveText([`順、偏順（${n('good')} 天）${n('good')}00`, `平（${n('flat')} 天）0${n('flat')}0`, `偏守、守（${n('bad')} 天）00${n('bad')}`]);
+  await expect(check.locator('ul.reasons > li')).toHaveText([/^八字（.+）：說順的 \d+ 天，你順 \d+ 天；說守的 \d+ 天，你順 \d+ 天。錯開再對，\d+% 也對得這麼好。$/, /^占星（.+）：說順的 \d+ 天/]);
+  await expect(check).toContainText('滿 90 天再對一次。');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth), '沒有左右捲動').toBeLessThanOrEqual(390);
+  // 改了昨天那筆：整塊重畫，結果跟著換
+  await box.getByRole('button', { name: { good: '不順', flat: '順', bad: '順' }[dirs[0].dir], exact: true }).click();
+  await expect(check.locator('tbody')).not.toContainText(`（${n(dirs[0].dir)} 天）${{ good: `${n('good')}00`, flat: `0${n('flat')}0`, bad: `00${n('bad')}` }[dirs[0].dir]}`);
+  await expect(check.getByRole('heading')).toHaveText('對照結果（前 60 天）');
+
+  // 和 App 說的沒有關係（順、不順輪流）：寫看不出來，不說準也不說不準
+  await put(dirs.slice(0, 40).map(({ date }, i) => ({ date, v: i % 2 ? -1 : 1 })));
+  await page.reload();
+  await tab(page, 'me');
+  await box.locator('#me-log').click();
+  await expect(check.getByRole('heading')).toHaveText('對照結果（前 30 天）');
+  await expect(check.locator('p').first()).toHaveText(/^還看不出來準不準：把日期往前、往後錯開，再對 1,000 次，有 \d+% 也對得這麼好。$/);
+  // 一直都記「普通」：說還缺什麼，不硬湊一個結果
+  await put(dirs.slice(0, 31).map(({ date }) => ({ date, v: 0 })));
+  await page.reload();
+  await tab(page, 'me');
+  await box.locator('#me-log').click();
+  await expect(check).toContainText('這 30 天裡要有過得順、也有不順的日子才比得出來。滿 60 天再對一次。');
+  await expect(check.locator('table')).toHaveCount(0);
+  expect(requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url)), '不可連到其他網站').toEqual([]);
+});
+
 test('備份：換手機——舊手機匯出備份檔和牌組 zip，新手機（全新的瀏覽器）匯入後名單、紀錄、各工具的選擇、牌圖都在', async ({ page, browser, baseURL }) => {
   const requests = [];
   page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
@@ -9504,7 +9588,10 @@ test('命盤：工作與方向、開運佈置（財庫、財位、九宮飛星�
   await openFold(page, 'career');
   await expect(dv.getByText(/大運 丁亥/)).toBeVisible();
   await tool.selectOption('fengshui');
-  await expect(dv.getByRole('heading', { name: '怎麼改善：開運佈置重點' })).toBeVisible();
+  await expect(dv.getByRole('heading', { name: '開運佈置重點' })).toBeVisible();
+  // 第一屏：一句放哪裡、四件事各一行（2026-12-23 收短，以前第一屏只看得到八條重點的第一條）
+  await expect(dv.locator('#fs-lead')).toHaveText('今年開運的東西放在屋子的「東、東南」。');
+  await expect(dv.locator('#fs-head > li .fix-tag')).toHaveText(['擺什麼', '別動工', '坐哪裡', '睡哪裡']);
   await expect(dv.locator('.luoshu .ls-cell')).toHaveCount(9);
   // 大字是年星（小字「本月五黃」是月星，不算）
   await expect(dv.locator('.ls-cell', { has: page.locator('b', { hasText: '五黃' }) })).toContainText('南');
@@ -9512,7 +9599,11 @@ test('命盤：工作與方向、開運佈置（財庫、財位、九宮飛星�
   await expect(page.locator('#fold-fengshui > summary .pf-label')).toHaveText('看羅盤方位、今年飛星和宅盤');
   await openFold(page, 'fengshui');
   await expect(dv.getByText(/你是坎卦（東四命）/)).toBeVisible();
+  // 八條重點和原因、每一樣的用處收在各自的摺疊裡
+  await dv.locator('#fs-plan > summary').click();
   await expect(dv.getByText(/「南」今年剛好是五黃、太歲所在/)).toBeVisible();
+  await expect(dv.locator('#fs-items .fix-steps > li').last()).toHaveText('養魚不建議養魚');
+  await dv.locator('#fs-items-more > summary').click();
   await expect(dv.getByText('養魚：不建議養魚')).toBeVisible();
   await dv.locator('.seg label', { hasText: '左邊' }).click();
   await expect(dv.getByText(/右手邊最裡面/).first()).toBeVisible();
@@ -10024,7 +10115,7 @@ test('運勢：遇到困難直接到解惑，幸運小物直接到財位與開�
   await tab(page, 'today');
   await tv.getByRole('button', { name: '財位與開運擺設' }).click();
   await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toHaveValue('fengshui');
-  await expect(page.getByRole('heading', { name: '怎麼改善：開運佈置重點' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '開運佈置重點' })).toBeVisible();
 });
 
 test('今日：今天的瑪雅印記、和主印記的關係、下次銀河生日；直接到瑪雅曆，瑪雅密碼預設收起', async ({ page }) => {
@@ -10313,13 +10404,17 @@ test('開運佈置：隔年 1 月（立春前）講「立春前還是 2026 年�
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('fengshui');
   const feature = dv.locator('section.card.feature');
   const plan = feature.locator('ol.plan');
-  await expect(feature.locator('.card-head .sub')).toHaveText('對你有幫助的五行「火」・2026 年（到 2/3）');
+  await expect(feature.locator('.card-head .sub')).toHaveText('五行補「火」・2026 年（到 2/3）');
+  // 第一句就講兩段時間各放哪裡，別動工也是
+  await expect(feature.locator('#fs-lead')).toHaveText('立春（2/4）前，開運的東西先放在屋子的「東、東南」；立春起換到「南」。');
+  await expect(feature.locator('#fs-head > li').filter({ hasText: '招財' })).toHaveText('招財立春（2/4）前財星在「東南、東」，立春起換到「房子中央、東南」：保持明亮乾淨，也可以放。');
+  await expect(feature.locator('#fs-head > li').filter({ hasText: '別動工' })).toHaveText('別動工「南、北」立春（2/4）前不要動土、裝修，立春起換成「北、西南、東北」；這個月「東南」也先不要。');
   await expect(plan).toContainText('立春（2/4）前還是 2026 年的財星：九紫在「東南」、八白在「東」');
   await expect(plan).toContainText('立春前要避開：五黃在「南」');
   await expect(plan).toContainText('你的有利方位「南」立春前還是五黃、太歲所在。立春前那裡只做化解（金屬擺件、保持安靜），開運擺設先放在次要喜用「木」的方位「東、東南」。');
   await expect(plan).toContainText('立春（2/4）起換成 2027 年的飛星：九紫到「房子中央」、八白到「東南」；五黃到「北」，太歲在「西南」、歲破在「東北」。那天起擺設照新的方位調整：「南」不再有五黃、太歲，開運擺設可以放回「南」。');
   await expect(plan).not.toContainText('今年');
-  await expect(feature).toContainText('手機指南針會直接指出現在（立春前）的財星、你的生氣方');
+  await expect(feature).toContainText('會指出現在（立春前）的財星、你的生氣方和要避開的方位');
   await expect(dv.locator('p.warn', { hasText: '開運擺設先放' })).toHaveText('立春（2/4）前「南」有五黃、太歲，開運擺設先放「東、東南」；立春起可以放回「南」。');
 
   // 手機羅盤：選單和圖例寫「立春前財星」，提示句寫「東南的財星（九紫）」
@@ -10349,7 +10444,7 @@ test('開運佈置：隔年 1 月（立春前）講「立春前還是 2026 年�
   await expect(plan).toContainText('2026 年的財星：九紫在「東南」、八白在「東」');
   await expect(plan).toContainText('你的有利方位「南」今年剛好是五黃、太歲所在。今年那裡只做化解');
   await expect(plan).not.toContainText('立春');
-  await expect(feature.locator('.card-head .sub')).toHaveText('對你有幫助的五行「火」・2026 年');
+  await expect(feature.locator('.card-head .sub')).toHaveText('五行補「火」・2026 年');
   await expect(dv.locator('p.warn', { hasText: '開運擺設改放' })).toHaveText('2026 年「南」有五黃、太歲，今年開運擺設改放「東、東南」。');
   await openFold(page, 'fengshui');
   await expect(fly.locator('.card-head .sub')).toHaveText('九宮飛星：今年財星、五黃、太歲各在哪個方向');
@@ -10378,7 +10473,8 @@ test('開運佈置：有利方位在歲破也提醒，改放的方位跳過碰�
   await expect(dv.locator('#fs-flying p.warn')).toHaveText('太歲在南（午）、歲破在北：這兩個方位今年避免動土、裝修，座位不要面向太歲。');
   // 小寶：「北」是歲破；次要「金」的「西北」是二黑，只放「西」
   await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(KID.id);
-  await expect(feature.locator('.card-head .sub')).toHaveText('對小寶有幫助的五行「水」・2026 年');
+  await expect(feature.locator('.card-head .sub')).toHaveText('五行補「水」・2026 年');
+  await expect(feature.locator('#fs-lead')).toHaveText('今年開運的東西放在屋子的「西」。');
   await expect(plan).toContainText('注意：小寶的有利方位「北」今年剛好是歲破所在。今年那裡只做化解（金屬擺件、保持安靜），開運擺設改放在次要喜用「金」的方位「西」（「西北」有二黑）。');
   await expect(placeWarn).toHaveText('2026 年「北」有歲破，今年開運擺設改放「西」。');
   await expect(plan).toContainText('2026 年的財星：九紫在「東南」、八白在「東」，這兩個方位保持明亮乾淨，擺黑曜石或水耕黃金葛。');
@@ -10421,7 +10517,7 @@ test('開運佈置：生氣、天醫、延年碰上太歲不叫人面向，吉�
   await page.locator('#sheet-close').click();
   // 小寶：生氣方西北是二黑、一白入中，養魚只推九紫的東南；喜用「水」的北是歲破，羅盤指次要喜用「金」的西
   await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(KID.id);
-  await expect(dv.locator('section.card.feature .card-head .sub')).toHaveText('對小寶有幫助的五行「水」・2026 年');
+  await expect(dv.locator('section.card.feature .card-head .sub')).toHaveText('五行補「水」・2026 年');
   await expect(dv.locator('section.card', { hasText: '養魚：很適合養魚' }).locator('li', { hasText: '放在客廳或辦公室' })).toHaveText('放在客廳或辦公室的明亮處，最好在「東南」（今年九紫的方位）；不要放臥室、灶台旁、神桌下。今年「西北」（小寶的生氣方）有二黑，先不放。');
   await btn.click();
   // 羅盤面板開在分頁外面（#sheet），畫面層換名字管不到：生氣方那一項、圖例要自己寫小寶，整個面板不能剩「你」（V2 F3）
@@ -10435,7 +10531,7 @@ test('開運佈置：生氣、天醫、延年碰上太歲不叫人面向，吉�
   await tab(page, 'destiny');
   await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('fengshui');
   await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(ME.id);
-  await expect(dv.locator('section.card.feature .card-head .sub')).toHaveText('對你有幫助的五行「火」・2032 年');
+  await expect(dv.locator('section.card.feature .card-head .sub')).toHaveText('五行補「火」・2032 年');
   await expect(dv.locator('section.card.feature ol.plan')).toContainText('九紫到「西北」，那裡今年有五黃，保持乾淨就好、不加強擺設。');
   await btn.click();
   await expect(pick.locator('option')).toHaveText(['你的生氣方（個人財位）：東南', '次要喜用「木」的方位：東南', '要避開：五黃：西北', '要避開：太歲：北', '要避開：歲破：南']);
@@ -12532,16 +12628,7 @@ test('卡片間距 14px（V2 U1）：命盤 18 個工具（預設和打開推算
   expect(pairs).toBeGreaterThanOrEqual(40);
 });
 
-/**
- * 390 寬預設（摺疊都收著）超過 5 屏的頁：為什麼還沒處理、現在最多幾屏。只准變短，不准變長；處理完就從這裡拿掉。
- * 開運佈置、我需要的人外面放的都是「要你做的事」，不是推算過程，收起來等於把答案藏起來，要先問過使用者
- */
-const LONG_PAGES = {
-  '命盤／fengshui': [8.5, '12/13 決定把建議卡留在外面，收起來要使用者同意（V2 U8）'],
-  '命盤／people': [7.6, '六張都是結論，和開運佈置同一種情形（V2 規劃沒量到這頁）'],
-};
-
-test('頁長（V2 驗收第 6 條）：390 寬每個畫面打開時都不超過 5 屏——以前工作方向 10.2 屏、配對 6.2 屏；還超過的寫明原因，而且不能再變長', async ({ page }) => {
+test('頁長（V2 驗收第 6 條）：390 寬每個畫面打開時都不超過 5 屏——以前工作方向 10.2 屏、開運佈置 8.4、我需要的人 7.4、配對 6.2', async ({ page }) => {
   test.setTimeout(240_000);
   await seed(page, [ME, WIFE, MOM]);
   await page.setViewportSize({ width: 390, height: 664 });
@@ -12562,17 +12649,12 @@ test('頁長（V2 驗收第 6 條）：390 寬每個畫面打開時都不超過 
   } };
   const stops = [...UI_STOPS.slice(0, at), ...others, ...UI_STOPS.slice(at).flatMap((stop) => (stop.name === '配對' ? [stop, couple] : [stop]))];
   const long = [];
-  const measured = [];
   await tab(page, 'today');
   for (const stop of stops) {
     await stop.go(page);
     await settled(page, stop.view);
     const screens = await page.evaluate(() => document.documentElement.scrollHeight / window.innerHeight);
-    const [max, why] = LONG_PAGES[stop.name] || [5, ''];
-    measured.push(stop.name);
-    if (screens > max) long.push(`${stop.name} ${screens.toFixed(2)} 屏（上限 ${max}${why ? `，${why}` : ''}）`);
-    // 已經處理好的要從清單拿掉，不然清單會越留越長、上限也沒意義
-    if (why && screens <= 5) long.push(`${stop.name} 只剩 ${screens.toFixed(2)} 屏：從 LONG_PAGES 拿掉`);
+    if (screens > 5) long.push(`${stop.name} ${screens.toFixed(2)} 屏`);
   }
   // 天天在用的人：狀況填好、測驗也做完（改之前這一頁 14.8 屏；只量空白狀態看不出來）
   await page.evaluate((more) => {
@@ -12592,7 +12674,102 @@ test('頁長（V2 驗收第 6 條）：390 寬每個畫面打開時都不超過 
   const filled = await page.evaluate(() => document.documentElement.scrollHeight / window.innerHeight);
   if (filled > 5) long.push(`工作方向（狀況填好、測驗做完） ${filled.toFixed(2)} 屏`);
   expect(long, '390 寬超過 5 屏的畫面').toEqual([]);
-  expect(Object.keys(LONG_PAGES).filter((name) => !measured.includes(name)), 'LONG_PAGES 寫了沒走過的畫面').toEqual([]);
+});
+
+test('開運佈置、我需要的人：結論在第一屏（2026-12-23 收短）——以前開運佈置第一屏只看得到八條重點的第一條；長清單收進摺疊、字都還在，勾選和查生日從別的地方點過來會自己打開', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-23T10:00:00+08:00'));
+  await seed(page, [ME, WIFE, MOM]);
+  await page.goto('/');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  const pm = dv.locator('#people-master');
+  // 不用滑就看得到整段（最小的 320×568 看得到開頭就好）
+  for (const [width, height] of [[320, 568], [390, 664]]) {
+    await page.setViewportSize({ width, height });
+    await tab(page, 'destiny');
+    const seen = {};
+    await tool.selectOption('people');
+    await expect(pm.locator('.master-verdict')).toContainText('你最需要帶資源、帶案子的人');
+    await settled(page, 'destiny');
+    seen.我需要的人 = await onScreen(pm.locator('.master-verdict'));
+    await tool.selectOption('fengshui');
+    await expect(dv.locator('#fs-lead')).toHaveText('今年開運的東西放在屋子的「東、東南」。');
+    await settled(page, 'destiny');
+    seen['開運佈置（放哪裡）'] = await onScreen(dv.locator('#fs-lead'));
+    if (width === 390) seen['開運佈置（擺什麼）'] = await onScreen(dv.locator('#fs-head > li').first());
+    for (const [where, { top, bottom, bar }] of Object.entries(seen)) {
+      expect(top, `${width} 寬 ${where}：結論在第一屏`).toBeLessThan(bar);
+      if (width === 390) expect(bottom, `390 寬 ${where}：整段都在分頁列上面`).toBeLessThanOrEqual(bar);
+    }
+  }
+  // 收起來的都還在：重點 8 條、財位要與不要、每一樣的用處、座位原則；預設都收著
+  for (const id of ['fs-plan', 'fs-corner', 'fs-store', 'fs-fix-pick', 'fs-items-more', 'fs-seat-more']) await expect(dv.locator(`#${id}`), id).not.toHaveAttribute('open', '');
+  await expect(dv.locator('#fs-plan > summary')).toHaveText('看全部 8 條重點和原因');
+  await expect(dv.locator('#fs-plan ol.plan > li')).toHaveCount(8);
+  await expect(dv.locator('#fs-corner ul.reasons > li')).toHaveCount(10);
+  await expect(dv.locator('#fs-seat-more ul.reasons > li')).toHaveCount(6);
+  // 方塊以前寫「有利方位 南」，和今年改放「東、東南」打架：擺什麼那張卡外面不再寫方位
+  await expect(dv.locator('#fs-items .fix-steps')).not.toContainText(/方位|「南」/);
+  // 財位、座位卡的「看化解」：勾選的清單自己打開，停在那一類
+  await dv.locator('#fs-corner > summary').click();
+  await dv.getByRole('button', { name: '財位是窗戶、走道或廁所？看化解' }).click();
+  await expect(dv.locator('#fs-fix-pick')).toHaveAttribute('open', '');
+  await expect(dv.getByRole('combobox', { name: '哪個地方有狀況' })).toHaveValue('wealth');
+  // 找功能「查剛認識的人」：收著的表單自己打開
+  const { box, hits } = await findBox(page);
+  await box.fill('剛認識');
+  await hits.first().click();
+  await landed(page, 'people-quick');
+  await expect(dv.locator('#people-quick')).toHaveAttribute('open', '');
+  await expect(dv.locator('#people-quick').getByRole('button', { name: '看是哪一種人' })).toBeVisible();
+});
+
+test('我需要的人：名單 21 個人也在 5 屏內（2026-12-23）——每一種人先列 3 位、有好記號的排前面，按「還有 4 位」就地展開；弱點要誰補只列最合適的 3 位，其他人在摺疊裡', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.clock.setFixedTime(new Date('2026-12-23T10:00:00+08:00'));
+  const folk = [['小美', '女', 1992, 3, 9, '14:30'], ['阿傑', '男', 1988, 3, 3, ''], ['阿芳', '女', 1980, 11, 22, ''], ['小寶', '男', 2020, 5, 5, '10:00'], ['阿嬤', '女', 1945, 2, 2, '07:00'], ['阿月', '女', 1985, 11, 25, '20:00'], ['三姨', '女', 1954, 6, 7, '13:00'],
+    ['四姨', '女', 1958, 6, 18, '13:00'], ['五姨', '女', 1964, 12, 28, '07:00'], ['三嬸', '女', 1961, 6, 8, '14:00'], ['三叔', '男', 1966, 12, 25, '10:00'], ['姑婆', '女', 1948, 3, 12, '10:00'], ['舅公', '男', 1950, 5, 19, '09:00'],
+    ['姨婆', '女', 1956, 12, 24, '20:00'], ['二伯', '男', 1967, 1, 1, '12:00'], ['小凱', '男', 2018, 6, 24, '08:00'], ['阿哲', '男', 1999, 11, 18, '16:00'], ['表哥', '男', 1980, 6, 1, '10:00'], ['表姊', '女', 1980, 6, 13, '16:00']]
+    .map(([name, gender, year, month, day, time], i) => ({ id: `p-00000000000000${i + 10}`, name, gender, createdAt: '2026-12-15T00:00:00.000Z',
+      raw: { calendar: 'solar', era: 'ad', year, month, day, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null } }));
+  await seed(page, [ME, MOM, ...folk]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('people');
+  const roles = dv.locator('#people-roles');
+  const also = roles.locator('.need-role.lv-also');
+  const shown = also.locator('button.need-chip:visible .need-name');
+  const more = also.locator('.need-rest');
+  await expect(roles).not.toHaveAttribute('aria-busy', /./);
+  // 有好記號（貴人生肖、生肖合）的排前面，剩下的收成一格；平常的那一種只佔一排
+  await expect(shown).toHaveText(['阿哲', '舅公', '小美']);
+  await expect(also.locator('button.need-chip:visible .badge')).toHaveText(['貴人生肖', '生肖半合']);
+  await expect(more).toHaveText('還有 4 位');
+  await expect(roles.locator('.need-role.lv-need .need-rest')).toHaveCount(0); // 剛好 4 位：直接列完，不收
+  await expect(roles.locator('.need-role.lv-normal button.need-chip:visible .need-name')).toHaveText(['阿月']);
+  // 弱點要誰補：外面只列最合適的 3 位（個性和八字都對得上的先），五位都在摺疊裡
+  const weak = dv.locator('#people-weak');
+  await expect(weak.locator('.need-names').first()).toHaveText('個性補得到：三叔（自律負責、守規矩；八字上也是）、小美（有主見、能帶頭）、三姨（有主見、能帶頭）等 5 位。');
+  await expect(weak.locator('#people-weak-why .need-stage').first()).toContainText('、姑婆（有主見、能帶頭）、舅公（有主見、能帶頭）。');
+  await expect(weak.locator('#people-weak-why .need-stage').first()).toContainText('八字上是「給你目標、管得住你的人」：阿芳、阿月。');
+  await settled(page, 'destiny');
+  const screens = await page.evaluate(() => document.documentElement.scrollHeight / 664);
+  expect(screens, `${screens.toFixed(2)} 屏`).toBeLessThanOrEqual(5);
+  // 展開：同一格變「收起來」，全部的人都點得開
+  await more.click();
+  await expect(shown).toHaveCount(7);
+  await expect(more).toHaveText('收起來');
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
+  const last = await shown.last().innerText();
+  await also.getByRole('button', { name: last }).click();
+  await expect(also.getByRole('region', { name: `${last}的卡片` })).toBeVisible();
+  // 收起來：那個人的卡片一起收，焦點還在這一格
+  await more.click();
+  await expect(shown).toHaveCount(3);
+  await expect(roles.locator('.pcard')).toHaveCount(0);
+  await expect(more).toHaveText('還有 4 位');
+  await expect(more).toBeFocused();
 });
 
 /** 第一層：老師說的結論和建議（V2 U3：不小於 15px）。每一個都要在走過的畫面裡真的出現過，改名後才不會什麼都沒量到也通過 */

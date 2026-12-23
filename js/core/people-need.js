@@ -591,6 +591,26 @@ export function fillLines(f, spot, { name = '你', pron = '你', life = 'work' }
 }
 
 /**
+ * 卡片外面那幾行（2026-12-23）：名單 20 個人時，一個盲點常有七、八個人「補得到」，全部列出來看不出先找誰。
+ * 只列最合適的 3 位、每位一項優點：個性和八字都對得上的先、對得上比較多項的其次；個性就有 3 位時，只有八字對得上的那行也不列。
+ * 有省略時 all 是完整的那幾行（畫面收在摺疊裡），沒省略是 null。只多 1 位時直接列完，不寫「等 4 位」。
+ * @returns {{lines:string[], all:string[]|null}}
+ */
+export function fillShort(f, spot, o = {}) {
+  const PICK = 3;
+  const byTrait = [...f.byTrait].sort((a, b) => Number(b.also) - Number(a.also) || b.labels.length - a.labels.length);
+  const cut = (list) => (list.length > PICK + 1 ? list.slice(0, PICK) : list);
+  const some = { byTrait: cut(byTrait).map((x) => ({ ...x, labels: x.labels.slice(0, 1) })), byRole: byTrait.length >= PICK ? [] : cut(f.byRole) };
+  const lines = fillLines(some, spot, o).map((t) => {
+    const total = t.startsWith('個性') ? byTrait.length : f.byRole.length;
+    const shown = t.startsWith('個性') ? some.byTrait.length : some.byRole.length;
+    return total > shown ? t.replace(/。$/, `等 ${total} 位。`) : t;
+  });
+  const whole = some.byTrait.length === byTrait.length && some.byRole.length === f.byRole.length && byTrait.every((x) => x.labels.length < 2);
+  return { lines, all: whole ? null : fillLines({ byTrait, byRole: f.byRole }, spot, o) };
+}
+
+/**
  * 大運有沒有走到要找的那一類（人生階段同一份 lifeStages：最多兩段）。沒選性別排不出大運（null）、
  * 大運走完了（空陣列）就不寫這一句。
  */
@@ -633,9 +653,9 @@ export function blindWhy(spots, bazi, ys, { name = '你', life = 'work' } = {}) 
  */
 export function blindNote({ same, guess = false, window = false, zero = false }) {
   const head = `${guess ? '時辰是推測的' : '沒填出生時間'}：`;
-  const scan = `${window ? '記得的時段裡' : '十二個'}時辰逐一排過`;
+  // 十二個時辰怎麼排的，同一頁老師卡的註明已經講過；這裡每個盲點各一句，只留結果，一行放得下
+  const scan = window ? '記得的時段裡' : '';
   const it = zero ? '沒有明顯的盲點' : '有這個盲點';
-  if (same.none) return `${head}上面照${guess ? '推測的時辰' : '年、月、日三柱'}看；${scan}，${zero ? '排上時辰都看得到盲點' : '排上時辰都沒有這個盲點'}。補上出生時間才準。`;
-  if (same.all) return `${head}${scan}，每個時辰都${it}。`;
-  return `${head}${scan}，${same.word}的出生時間也${it}。`;
+  if (same.none) return `${head}上面照${guess ? '推測的時辰' : '年、月、日三柱'}看；${scan}${zero ? '排上時辰都看得到盲點' : '排上時辰都沒有這個盲點'}。補上出生時間才準。`;
+  return `${head}${scan}${same.all ? '每個時辰都' : `${same.word}的時辰也`}${it}。`;
 }

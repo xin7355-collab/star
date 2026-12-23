@@ -137,7 +137,7 @@ export const ELEMENT_ITEMS = {
     colors: '綠色、青色', shapes: '長條形、直立', materials: '木頭、竹、棉麻', direction: '東、東南',
     crystals: [{ name: '綠幽靈', use: '事業、正財' }, { name: '綠髮晶', use: '正財、貴人' }, { name: '東菱玉', use: '安定、人緣' }],
     plants: ['發財樹（馬拉巴栗）', '金錢樹', '富貴竹', '黃金葛', '龜背芋', '琴葉榕'],
-    plantNote: '植物本身屬木，是你最好的開運物，越有生氣越好。',
+    plantNote: '葉子越有生氣越好：綠葉本身屬木，是你最好的開運物。',
     flowers: ['綠色系盆栽為主', '白色或綠色繡球花'],
     desk: '小盆栽（黃金葛、富貴竹）、木質筆筒、綠色文具',
   },
@@ -145,7 +145,7 @@ export const ELEMENT_ITEMS = {
     colors: '紅色、紫色、橘色', shapes: '三角形、尖形', materials: '燈具、蠟燭、皮革', direction: '南',
     crystals: [{ name: '紫水晶', use: '智慧、貴人、靜心' }, { name: '紅紋石', use: '人緣、感情' }, { name: '石榴石', use: '活力、行動力' }],
     plants: ['紅邊竹蕉', '變葉木', '朱蕉（紅竹）'],
-    plantNote: '木生火，綠色植物對你也有幫助；配紅色或紫色的花更好。',
+    plantNote: '配紅色或紫色的花最好；只有綠葉也有幫助（木生火）。',
     flowers: ['火鶴花（安祖花）', '紅色長壽花', '紅色或紫色蝴蝶蘭', '聖誕紅'],
     desk: '一盞好看的檯燈、紫水晶、紅色或紫色小物',
   },
@@ -153,7 +153,7 @@ export const ELEMENT_ITEMS = {
     colors: '黃色、咖啡色、米色', shapes: '方形、扁平', materials: '陶瓷、石頭', direction: '中央、東北、西南',
     crystals: [{ name: '黃水晶', use: '偏財、聚財' }, { name: '虎眼石', use: '決斷力、偏財' }, { name: '黃玉髓', use: '穩定、守財' }],
     plants: ['多肉植物（種在陶盆）', '萬年青（陶盆）'],
-    plantNote: '植物屬木、木剋土，不用放太多；選陶盆、黃色系的花和盆器。',
+    plantNote: '不用放太多（木剋土）；選陶盆、黃色系的花和盆器。',
     flowers: ['文心蘭（跳舞蘭）', '向日葵', '黃色菊花'],
     desk: '陶瓷筆筒、黃水晶或聚寶盆、方形的收納盒',
   },
@@ -161,7 +161,7 @@ export const ELEMENT_ITEMS = {
     colors: '白色、金色、銀色', shapes: '圓形、弧形', materials: '金屬、銅、不鏽鋼', direction: '西、西北',
     crystals: [{ name: '白水晶', use: '淨化、平衡' }, { name: '鈦晶', use: '魄力、偏財' }, { name: '銀髮晶', use: '專注、貴人' }],
     plants: ['圓葉椒草', '銀皇后（粗肋草）', '白鶴芋', '銅錢草'],
-    plantNote: '植物適量就好，挑圓葉、開白花的，配金屬或白色盆器。',
+    plantNote: '適量就好，挑圓葉、開白花的，配金屬或白色盆器。',
     flowers: ['白色蝴蝶蘭', '白百合', '白玫瑰', '茉莉花', '梔子花'],
     desk: '金屬筆筒或名片架、白水晶、銅製小擺件',
   },
@@ -169,7 +169,7 @@ export const ELEMENT_ITEMS = {
     colors: '黑色、深藍色', shapes: '波浪形、不規則', materials: '玻璃、鏡面、水', direction: '北',
     crystals: [{ name: '黑曜石', use: '擋煞、護身' }, { name: '海藍寶', use: '溝通、表達' }, { name: '黑髮晶', use: '擋小人、專注' }],
     plants: ['水耕黃金葛', '水養富貴竹', '銅錢草（水養）'],
-    plantNote: '水耕植物最適合你，水和綠意一次都有。',
+    plantNote: '水耕的最適合你，水和綠意一次都有。',
     flowers: ['紫羅蘭', '藍色繡球花', '桔梗', '薰衣草'],
     desk: '水耕小植物、玻璃或藍黑色系文具、黑曜石',
   },
@@ -428,6 +428,51 @@ function placeNote({ year, spot, items, before, next }) {
   return null;
 }
 
+/** 常坐的位置可以面向的三個吉方；剛好是太歲的帶著說明（可坐不可向），第一個沒碰上的就是最好的 */
+function facesOf(personal, facing) {
+  return ['生氣', '天醫', '延年'].map((k) => {
+    const { dir } = personal.stars.find((s) => s.key === k);
+    return { k, dir, t: facing(dir) };
+  });
+}
+
+/**
+ * 一打開就看得到的結論（2026-12-23 把這一頁從 8 屏收到 5 屏內）：一句放哪裡，下面幾件事各一行。
+ * 以前第一屏只看得到八條重點的第一條（找財位），真正要做的事要往下滑兩屏、自己從八條裡拼。
+ * 方位和佈置重點（plan）、手機羅盤同一份（spotOf、badDirs、taisuiFacing），不另外算；為什麼是那個方位寫在完整的重點裡。
+ * 隔年 1 月到立春前只剩一兩週就換方位：兩段時間各放哪裡都講（和 placeNote 同一套）。
+ * @returns {{lead:string, rows:{tag:string, text:string}[]}}
+ */
+function headOf({ items, spot, next, before, fs, month, personal, facing }) {
+  const when = before ? `立春（${before.m}/${before.d}）` : '';
+  const at = (sp) => (sp.clash.length ? sp.to : items.primary.direction);
+  // 財星（九紫、八白）也可以放開運的東西，碰上太歲、歲破的那一顆不放（和重點那一條同一套）；已經在上面那一句裡就不再寫一行
+  const starsOf = (f) => [9, 8].map((n) => f.stars.find((s) => s.star === n).dir).filter((d) => !badAt(badDirs(f), d)).map(place);
+  const wealth = starsOf(fs);
+  const wealthNext = next ? starsOf(next.flying) : [];
+  const covered = (list, sp) => list.every((d) => at(sp).split('、').some((x) => x === d || `房子${x}` === d));
+  const wealthText = !next ? (wealth.length ? `今年財星在「${wealth.join('、')}」` : '')
+    : [wealth.length ? `${when}前財星在「${wealth.join('、')}」` : '',
+      wealthNext.length ? `${wealth.length ? '立春起換到' : `${when}起財星在`}「${wealthNext.join('、')}」` : ''].filter(Boolean).join('，');
+  let lead;
+  if (!items) lead = wealthText ? `${wealthText}：保持明亮乾淨。` : '屋子保持明亮、整齊，就是最好的佈置。'; // 八字排不出來：只講每個人都一樣的財星
+  else if (!next) lead = `今年開運的東西放在屋子的「${at(spot)}」。`;
+  else if (at(spot) === at(next.spot)) lead = `開運的東西放在屋子的「${at(spot)}」，${when}前後都一樣。`;
+  else lead = `${when}前，開運的東西先放在屋子的「${at(spot)}」；立春起換到「${at(next.spot)}」。`;
+  const rows = [{ tag: '擺什麼', text: items ? `${items.primary.crystals[0].name}、${items.primary.plants[0]}，或${items.primary.colors}的東西。` : '黃水晶、圓葉植物。' }];
+  if (items && wealthText && !(covered(wealth, spot) && (!next || covered(wealthNext, next.spot)))) rows.push({ tag: '招財', text: `${wealthText}：保持明亮乾淨，也可以放。` });
+  const quakeOf = (f) => [...new Set([f.stars.find((s) => s.star === 5).dir, f.taisui.dir, f.taisui.breaker])].map(place);
+  const quake = quakeOf(fs);
+  const m5 = place(month.stars.find((s) => s.star === 5).dir);
+  rows.push({ tag: '別動工', text: `「${quake.join('、')}」${before ? `${when}前` : '今年'}不要動土、裝修${next ? `，立春起換成「${quakeOf(next.flying).join('、')}」` : ''}${quake.includes(m5) ? '' : `；這個月「${m5}」也先不要`}。` });
+  if (personal) {
+    const d = (k) => personal.stars.find((s) => s.key === k).dir;
+    rows.push({ tag: '坐哪裡', text: `書桌、座位面向「${facesOf(personal, facing).find((f) => !f.t).dir}」。` },
+      { tag: '睡哪裡', text: `床頭和座位不要放在屋子的「${d('絕命')}、${d('五鬼')}」。` });
+  } else rows.push({ tag: '坐哪裡', text: '背後靠實牆、不要正對門口。到「我的」補上性別，就會算出適合面向哪一邊。' });
+  return { lead, rows };
+}
+
 /**
  * 開運佈置總表。
  * 隔年 1 月到立春前（before）：年飛星照立春還是上一年的，講成「立春前」，另外列立春起換到哪裡——
@@ -521,6 +566,8 @@ export function buildFengshui({ bazi = null, ziwei = null, birth, gender = null,
       : fishWhere({ sheng, fs, bad, label: '今年' })),
     store: { bazi: baziWealthStore(bazi, today.y), ziwei: ziweiWealthStore(ziwei) },
     desk: deskAdvice(personal, ys, facing),
+    // 座位卡外面那一句：面向哪裡在重點卡（head）講過，這裡只講靠山、門和桌面；每一條怎麼做、改不了怎麼辦在 desk
+    deskLead: `背後靠實牆、不正對門口、頭上沒有橫樑；桌面左高右低、保持清爽${ys ? `，放${ELEMENT_ITEMS[ys.primary].desk.split('、')[0]}` : ''}。`,
     kuaNow: kuaNow({ personal, bad, nbad: before ? badDirs(nfs) : null, facing }),
     bad,
     clash,
@@ -529,6 +576,7 @@ export function buildFengshui({ bazi = null, ziwei = null, birth, gender = null,
     next,
     placeNote: placeNote({ year, spot, items, before, next }),
     plan,
+    head: headOf({ items, spot, next, before, fs, month, personal, facing }),
   };
 }
 
@@ -542,7 +590,7 @@ function deskAdvice(personal, ys, facing = () => null) {
   if (personal) {
     const d = (k) => personal.stars.find((s) => s.key === k).dir;
     // 生氣、天醫、延年剛好是太歲時不叫人面向（可坐不可向）：拿掉那一個、寫出原因，其他照排
-    const face = ['生氣', '天醫', '延年'].map((k) => ({ k, dir: d(k), t: facing(d(k)) }));
+    const face = facesOf(personal, facing);
     const name = (f) => `${f.k === '生氣' ? '你的生氣方' : f.k}「${f.dir}」`;
     const no = (f) => `${name(f)}${f.t.is}太歲所在，${f.t.lead}座位不要面向${f.dir}`;
     const ok = face.filter((f) => !f.t);

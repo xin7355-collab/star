@@ -1,5 +1,6 @@
-// 命盤 → 開運佈置：怎麼改善（重點清單）、財庫在哪裡（命裡與家裡）、方位（個人吉方與今年九宮飛星）、
+// 命盤 → 開運佈置：重點（一句放哪裡、下面最多五件事各一行）、財庫在哪裡（命裡與家裡）、方位（個人吉方與今年九宮飛星）、
 // 格局改不了怎麼化解（勾選自家狀況）、擺什麼（水晶、植物、花、魚）、辦公座位。依據都是民俗風水，畫面上講明是參考。
+// 每張卡外面只留結論，為什麼、怎麼挑、怎麼照顧收在卡片自己的摺疊裡（2026-12-23 使用者同意收短：以前 8.4 屏，第一屏只看得到第一條重點）。
 
 import { h, s as svg, fill, segmented } from '../ui/dom.js';
 import { load, save, remove } from '../ui/storage.js';
@@ -17,6 +18,9 @@ import { basisText } from '../core/sources.js';
 import { fengshuiBasis } from '../core/master-basis.js';
 
 const STEP = [['move', '能改就改'], ['block', '改不了：擋'], ['cure', '擋不了：化']];
+
+/** 一行一件事：前面是小標籤（擺什麼、別動工…），後面一句話 */
+const tagRows = (rows, attrs = {}) => h('ul', { class: 'fix-steps', ...attrs }, rows.map((x) => h('li', {}, h('span', { class: `fix-tag ${x.cls || 'block'}`, text: x.tag }), h('span', { text: x.text }))));
 
 /** 一項狀況的化解：為什麼、三段做法、依喜用挑植物 */
 function remedyEl(issue, ys) {
@@ -167,9 +171,11 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
   let r = build();
 
   const planBox = h('ol', { class: 'plan' });
+  const planSum = h('summary');
   const cornerBox = h('div', { 'aria-live': 'polite' });
   const paint = () => {
     fill(planBox, ...order(r.plan.map((t) => h('li', { text: t }))));
+    planSum.textContent = `看全部 ${r.plan.length} 條重點和原因`;
     fill(cornerBox, roomDiagram(door, r.corner.corners), h('p', { class: 'gold', text: r.corner.text }));
   };
   paint();
@@ -205,22 +211,27 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
     const chosen = pickIssues(issueIds);
     fill(chosenBox, chosen.length
       ? h('div', {}, h('h3', { text: `勾選的 ${chosen.length} 個狀況怎麼化解` }), ...chosen.map((x) => remedyEl(x, r.ys)))
-      : h('p', { class: 'muted small', text: '勾選家裡或座位有的狀況，這裡會列出化解方法。' }));
+      : null);
   };
   paintFix();
+  // 勾選的清單收著（五、六個勾選框就半屏）；以前勾過的人打開就看得到勾了什麼
+  const fixPick = h('details', { class: 'more', id: 'fs-fix-pick', open: pickIssues(issueIds).length > 0 }, h('summary', { text: '勾選家裡或座位的狀況' }),
+    h('div', { class: 'field' }, h('span', { class: 'field-label', text: '哪個地方有狀況' }), areaSel),
+    checkBox);
   const fixCard = h(
     'section',
     { class: 'card', id: 'fs-fix' },
     cardHead(h, 'shield', '格局改不了？這樣化解', '租屋、固定座位也做得到'),
-    h('p', { class: 'gold', text: PRINCIPLE }),
-    h('div', { class: 'field' }, h('span', { class: 'field-label', text: '哪個地方有狀況' }), areaSel),
-    checkBox,
+    h('p', { text: '樑壓床、門對門、財位是窗戶…都有解：勾選家裡的狀況，就會列出怎麼化解。' }),
+    fixPick,
     chosenBox,
+    h('details', { class: 'more' }, h('summary', { text: '化解的順序' }), h('p', { class: 'small', text: PRINCIPLE })),
   );
   const gotoFix = (id) => {
     area = id;
     save('fsArea', area);
     areaSel.value = area;
+    fixPick.open = true;
     paintFix();
     scrollToEl(fixCard);
   };
@@ -283,12 +294,13 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
     h(
       'section',
       { class: 'card feature' },
-      cardHead(h, 'gem', '怎麼改善：開運佈置重點', `${ys ? `對你有幫助的五行「${ys.primary}」・` : ''}${r.year} 年${r.before ? `（到 ${r.before.m}/${r.before.d - 1}）` : ''}`),
-      planBox,
+      cardHead(h, 'gem', '開運佈置重點', `${ys ? `五行補「${ys.primary}」・` : ''}${r.year} 年${r.before ? `（到 ${r.before.m}/${r.before.d - 1}）` : ''}`),
+      h('p', { class: 'story-lead', id: 'fs-lead', text: r.head.lead }),
+      tagRows(r.head.rows, { id: 'fs-head' }),
       // 手機羅盤是動手找方位的工具，不是推算過程：留在外面（羅盤圖、八宅吉凶、飛星收進「看推算過程」後，以前要先打開才找得到）
       h('div', { class: 'actions' }, compassBtn),
-      h('p', { class: 'muted small', text: `站在家裡中心點打開，手機指南針會直接指出${r.before ? '現在（立春前）的財星' : '今年財星'}、你的生氣方和要避開的五黃、太歲、歲破在哪個方向。` }),
-      h('p', { class: 'hint', text: '家裡或座位的格局改不了（樑壓床、門對門、財位是窗戶…）也有解：往下看「格局改不了？這樣化解」，勾選家裡的狀況。' }),
+      h('p', { class: 'muted small', text: `站在家裡中心點打開，會指出${r.before ? '現在（立春前）的財星' : '今年財星'}、你的生氣方和要避開的方位。` }),
+      h('details', { class: 'more', id: 'fs-plan' }, planSum, planBox),
       // 怎麼算出「對你有幫助的五行」是推算過程（日主強弱、扶抑、調候），收在小摺疊裡；結論的擺設照樣攤開
       ys ? h('details', { class: 'more' }, h('summary', { text: `「${ys.primary}」怎麼算出來的` }), h('p', { class: 'small', text: `${ys.reasons.join('')}${th ? ` ${th.brief}` : ''}` })) : h('p', { class: 'warn', text: '生日資料不完整，擺設建議只能給一般原則。' }),
       // 這一頁沒有老師卡，第一張就是結論：依據跟在它後面
@@ -298,20 +310,20 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
     h(
       'section',
       { class: 'card' },
-      cardHead(h, 'coin', '財庫在哪裡', '命裡的財庫，和家裡的財位'),
-      // 命裡的財庫是八字、紫微的推算（庫、宮位、四化），收在小摺疊；家裡的財位要自己選大門位置、照著擺，攤開
-      h('details', { class: 'more', id: 'fs-store' }, h('summary', { text: '命裡的財庫（八字、紫微怎麼看）' }),
-        store.bazi ? h('ul', { class: 'reasons' }, store.bazi.lines.map((t) => h('li', { class: 'tone-info' }, h('span', { class: 'sys sys-八字', text: '八字' }), h('span', { text: t })))) : null,
-        store.ziwei ? h('ul', { class: 'reasons' }, store.ziwei.lines.map((t) => h('li', { class: store.ziwei.tone > 0 ? 'tone-good' : store.ziwei.tone < 0 ? 'tone-bad' : 'tone-info' }, h('span', { class: 'sys sys-紫微', text: '紫微' }), h('span', { text: t })))) : h('p', { class: 'muted small', text: '紫微的田宅宮（財庫）需要出生時間與性別。' })),
-      h('h3', { text: '家裡的財位（明財位）' }),
+      cardHead(h, 'coin', '財庫在哪裡', '家裡的財位，和命裡的財庫'),
       h('p', { class: 'field-label', text: '站在大門往屋裡看，大門在牆的哪一邊？' }),
       doorSeg,
       cornerBox,
-      h('b', { class: 'small', text: '財位要' }),
-      h('ul', { class: 'reasons' }, r.rules.do.map((t) => h('li', { class: 'tone-good', text: t }))),
-      h('b', { class: 'small', text: '財位不要' }),
-      h('ul', { class: 'reasons' }, r.rules.avoid.map((t) => h('li', { class: 'tone-bad', text: t }))),
-      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: '財位是窗戶、走道或廁所？看化解', onclick: () => gotoFix('wealth') })),
+      h('details', { class: 'more', id: 'fs-corner' }, h('summary', { text: '財位要擺什麼、不要放什麼' }),
+        h('b', { class: 'small', text: '財位要' }),
+        h('ul', { class: 'reasons' }, r.rules.do.map((t) => h('li', { class: 'tone-good', text: t }))),
+        h('b', { class: 'small', text: '財位不要' }),
+        h('ul', { class: 'reasons' }, r.rules.avoid.map((t) => h('li', { class: 'tone-bad', text: t }))),
+        h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: '財位是窗戶、走道或廁所？看化解', onclick: () => gotoFix('wealth') }))),
+      // 命裡的財庫是八字、紫微的推算（庫、宮位、四化）
+      h('details', { class: 'more', id: 'fs-store' }, h('summary', { text: '命裡的財庫（八字、紫微怎麼看）' }),
+        store.bazi ? h('ul', { class: 'reasons' }, store.bazi.lines.map((t) => h('li', { class: 'tone-info' }, h('span', { class: 'sys sys-八字', text: '八字' }), h('span', { text: t })))) : null,
+        store.ziwei ? h('ul', { class: 'reasons' }, store.ziwei.lines.map((t) => h('li', { class: store.ziwei.tone > 0 ? 'tone-good' : store.ziwei.tone < 0 ? 'tone-bad' : 'tone-info' }, h('span', { class: 'sys sys-紫微', text: '紫微' }), h('span', { text: t })))) : h('p', { class: 'muted small', text: '紫微的田宅宮（財庫）需要出生時間與性別。' })),
     ),
     // 羅盤八宅和今年九宮飛星分成兩張（12/8 介面盤點：合在一起 4.2 屏，「跳到」只看得到「方位」，找不到今年的財位）
     // 羅盤（八宅吉凶方）、今年九宮飛星、宅盤是推算過程：收進命盤頁的「看推算過程」，結論已經寫在上面的佈置重點
@@ -348,37 +360,42 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
 
   if (items) {
     const crystals = [...items.primary.crystals, ...items.secondary.crystals.slice(0, 1)];
+    // 以前最上面還有一格「有利方位」寫五行本來的方位（南），和重點卡今年改放的方位（東、東南）打架：放哪裡只在重點卡講
     cards.push(h(
       'section',
-      { class: 'card' },
+      { class: 'card', id: 'fs-items' },
       cardHead(h, 'sparkle', '擺什麼最好', `主要補「${ys.primary}」，其次「${ys.secondary}」`),
-      h('div', { class: 'stat-row' },
-        h('div', { class: 'stat' }, h('div', { class: 'sv', text: items.primary.colors.split('、')[0] }), h('div', { class: 'sl', text: '主色' })),
-        h('div', { class: 'stat' }, h('div', { class: 'sv', text: items.primary.direction.split('、')[0] }), h('div', { class: 'sl', text: '有利方位' })),
-        h('div', { class: 'stat' }, h('div', { class: 'sv', text: items.primary.shapes.split('、')[0] }), h('div', { class: 'sl', text: '形狀' }))),
-      h('p', { text: `顏色：${items.primary.colors}；材質：${items.primary.materials}。次要的「${ys.secondary}」：${items.secondary.colors}。` }),
-      r.placeNote ? h('p', { class: 'warn', text: r.placeNote }) : null,
-      h('h3', { text: '水晶' }),
-      h('ul', { class: 'reasons' }, crystals.map((c) => h('li', { class: 'tone-good', text: `${c.name}：${c.use}` }))),
-      h('h3', { text: '植物' }),
-      h('div', { class: 'chips' }, items.primary.plants.map((t) => h('span', { class: 'chip', text: t }))),
-      h('p', { class: 'muted small', text: items.primary.plantNote }),
-      h('h3', { text: '花' }),
-      h('div', { class: 'chips' }, items.primary.flowers.map((t) => h('span', { class: 'chip', text: t }))),
-      h('h3', { text: `養魚：${r.fish.title}` }),
-      h('p', { text: r.fish.text }),
-      h('ul', { class: 'reasons' }, h('li', { class: 'tone-info', text: r.fish.where }), h('li', { class: 'tone-info', text: r.fish.care })),
+      tagRows([
+        { tag: '顏色', text: `${items.primary.colors}；次要${items.secondary.colors}` },
+        { tag: '形狀', text: items.primary.shapes },
+        { tag: '材質', text: items.primary.materials },
+        { tag: '水晶', text: crystals.map((c) => c.name).join('、') },
+        { tag: '植物', text: items.primary.plants.join('、') },
+        { tag: '花', text: items.primary.flowers.join('、') },
+        { tag: '養魚', text: r.fish.title },
+      ]),
+      h('details', { class: 'more', id: 'fs-items-more' }, h('summary', { text: '每一樣的用處、養魚怎麼養' }),
+        r.placeNote ? h('p', { class: 'warn', text: r.placeNote }) : null,
+        h('h3', { text: '水晶' }),
+        h('ul', { class: 'reasons' }, crystals.map((c) => h('li', { class: 'tone-good', text: `${c.name}：${c.use}` }))),
+        h('h3', { text: '植物' }),
+        h('p', { text: items.primary.plantNote }),
+        h('h3', { text: `養魚：${r.fish.title}` }),
+        h('p', { text: r.fish.text }),
+        h('ul', { class: 'reasons' }, h('li', { class: 'tone-info', text: r.fish.where }), h('li', { class: 'tone-info', text: r.fish.care }))),
     ));
   }
 
   cards.push(h(
     'section',
-    { class: 'card' },
+    { class: 'card', id: 'fs-seat' },
     cardHead(h, 'pen', '辦公室與座位', '面向、靠山、桌上擺什麼'),
-    h('ul', { class: 'reasons' }, r.desk.map((t) => h('li', { class: 'tone-info' }, h('span', { text: t.rule }), t.fix ? h('span', { class: 'fix-alt' }, h('b', { text: '改不了：' }), t.fix) : null))),
-    h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: '座位的其他狀況怎麼化解', onclick: () => gotoFix('office') })),
+    h('p', { text: r.deskLead }),
+    h('details', { class: 'more', id: 'fs-seat-more' }, h('summary', { text: `${r.desk.length} 條原則，改不了怎麼辦` }),
+      h('ul', { class: 'reasons' }, r.desk.map((t) => h('li', { class: 'tone-info' }, h('span', { text: t.rule }), t.fix ? h('span', { class: 'fix-alt' }, h('b', { text: '改不了：' }), t.fix) : null))),
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: '座位的其他狀況怎麼化解', onclick: () => gotoFix('office') }))),
     h('p', { class: 'hint', text: '風水是民俗說法，不是保證；真正改善處境的是行動。擺設當作提醒自己的儀式感就好，不需要花大錢買開運物。' }),
-    actions(p, 'fengshui', '開運佈置', r.plan.slice(0, 3).join(' ')),
+    actions(p, 'fengshui', '開運佈置', [r.head.lead, ...r.head.rows.map((x) => `${x.tag}：${x.text}`)].join(' ')),
   ));
   return cards;
 }

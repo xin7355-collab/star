@@ -1,8 +1,7 @@
 // 命盤 → 我需要的人（2026-12-15 使用者：「我人生中需要哪些人？」，規格第 2 次上線）：
-// 老師總評（最需要、也需要、適量就好）→ 五種人各一段（名單上誰是）→ 人生階段（這十年、下個十年）→ 弱點要誰補 → 卡關時先找誰 → 剛認識的人。
+// 老師總評（最需要、也需要、適量就好）→ 五種人各一段（名單上誰是；人生階段、查剛認識的人收在底下）→ 弱點要誰補 → 卡關時先找誰。
 // 去模板化（12/15 使用者：「我怎麼覺得你每個人講的都差不多」）：老師總評講這個人自己的事（core 的 peopleMaster）；
-// 看別人的頁面最上面一行寫「你是他的哪一種人」；名字旁邊放他的優點；自己的頁面點名字直接打開那個人的卡片。
-// 剛認識的人是查詢工具、不是講這個人，排到最後（推算過程前面）。
+// 看別人的頁面最上面一行寫「你是他的哪一種人」；名字下面放他的優點；自己的頁面點名字直接打開那個人的卡片。
 // 計算在 core/people-need.js；名單只用手機上存的生日比對，不送出任何東西。
 // 「適量就好」那一類只講類別、不列名字（使用者規格：不給名單上的人貼標籤，也不說「他不是你的貴人」）。
 // 剛認識的人（#288）：只輸入生日，看對方是哪一種人；不存名單，表單和結果只在畫面上。
@@ -11,6 +10,8 @@
 // 卡片底下寫出不列的是誰；剛認識的人輸入的是孩子，也改用孩子的講法。
 // 「我」未滿 18 歲、看的是大人的頁面（12/17 第六輪）：最上面一行、怎麼做、叮嚀用孩子的講法（core 的 peopleMaster youLife），
 // 名單註記寫「你」，不把「我」當成孩子的名字列出來。
+// 2026-12-23 使用者同意收短（以前 7.4 屏）：卡片外面只留「哪一種人、名單上誰是、要找誰」，
+// 盲點為什麼、哪個十年找誰、查生日的表單各收在卡片的摺疊裡；分類方法、每種人幫得上什麼、「App 整理」的說明集中到最下面的推算過程。
 
 import { h, fill } from '../ui/dom.js';
 import { cardHead } from '../ui/icons.js';
@@ -27,6 +28,9 @@ import { peopleBasis } from '../core/master-basis.js';
 const LV_BADGE = { need: 'good', also: 'good', normal: 'alt', enough: '' };
 // 每排 5 個人讓出一次主執行緒：名單 50 人時（每人排一次八字），畫面先出來、捲動也不卡
 const BATCH = 5;
+// 每一種人先列幾位，最後一格是「還有 N 位」：名單 20 個人時全部往下排，光名字就佔掉一屏多（只多 1 位時直接列，不用再按一次）。
+// 需要的兩種各兩排，平常的不用特地找，一排就好
+const SHOW = { need: 3, also: 3, normal: 1 };
 const yieldFrame = () => new Promise((r) => setTimeout(r, 0));
 // 名單比對出錯：還停在「名單比對中…」的格子（五種人、弱點要誰補、卡關找誰）換成這一句，不一直停在比對中
 const MATCH_FAIL = '名單比對這次沒跑完：重新整理再試一次。';
@@ -84,7 +88,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
 
   const master = masterCard({
     title: p.self ? '我需要哪些人' : `${p.name}需要哪些人`,
-    sub: '人生最需要哪一種人、名單上誰是',
+    sub: '人生最需要哪一種人',
     badge: { text: m.badge, cls: 'good' },
     lead: m.lead ? [h('p', { class: 'need-you', text: m.lead })] : [],
     verdict: m.verdict,
@@ -99,20 +103,43 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     id: 'people-master',
   });
 
-  // ── 五種人：照重要度排；名單比對完才把名字填進每一段（先出畫面）
+  // ── 人生階段：大運換到哪一類，那一類的人緣分就多。老師總評已經寫了最需要的那種人哪幾年遇得到，這裡是整段的細節，
+  // 收在五種人卡底下（2026-12-23 收短，以前自己一張卡）；沒選性別排不出來，標題就寫，不用打開才知道
+  const stages = N.lifeStages(bazi, levels, year);
+  // 同一類的兩步大運合成一段（core 的 lifeStages），標籤跟著寫十年或二十年
+  const span = (st) => (st.decades > 1 ? '二十年' : '十年');
+  const stageLabel = (st) => (st.when === 'now' ? `這${span(st)}` : st.when === 'first' ? `起運後的${span(st)}`
+    : stages[0].when === 'now' && stages[0].decades === 1 ? `下個${span(st)}` : `再來的${span(st)}`);
+  const stagesFold = () => h('details', { class: 'more', id: 'people-stages' },
+    h('summary', { text: stages === null ? '人生階段：沒填性別，排不出來' : '人生階段：哪個十年找誰' }),
+    stages === null ? [
+      h('p', { class: 'hint', text: '大運要知道性別才排得出來：到「我的」編輯這個人，選男或女。' }),
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small', text: '去「我的」', onclick: () => ctx.go('me') })),
+    ] : !stages.length ? h('p', { class: 'hint', text: '大運已經走完一輪，這裡不再往下排；五種人照上面看。' })
+      : stages.map((st) => h('div', { class: 'need-stage' },
+        h('div', { class: 'need-role-head' }, h('b', { text: stageLabel(st) }), h('span', { class: 'muted small', text: `${st.startYear}–${st.endYear}（虛歲 ${st.startAge}–${st.endAge} 歲）` })),
+        h('p', { text: N.stageText(st, levels, { name: W, life: N.lifeOf(bazi, Math.max(year, st.startYear)) }) }))));
+
+  // ── 五種人：照重要度排；名單比對完才把名字填進每一段（先出畫面）。
+  // 適量就好的幾類不列名字，合成一段：以前每一類各寫一次「不必刻意多找」，兩類就佔掉三分之一屏
   const cards = N.roleCards(levels, { name: W, pron: P, life });
-  const slots = Object.fromEntries(cards.map((c) => [c.role, h('div', { class: 'need-names' }, h('p', { class: 'muted small', text: '名單比對中…' }))]));
+  const listed = cards.filter((c) => c.level !== 'enough');
+  const enough = cards.filter((c) => c.level === 'enough');
+  const badge = (level) => h('span', { class: `badge ${LV_BADGE[level]}`, text: T.LEVEL_TEXT[level] });
+  const slots = Object.fromEntries(listed.map((c) => [c.role, h('div', { class: 'need-names' }, h('p', { class: 'muted small', text: '名單比對中…' }))]));
   const tail = h('div', { class: 'need-foot' });
   // 名單比對（兩輪）跑完前，五種人、弱點要誰補、卡關找誰三張卡標忙碌中（matchList 跑完或出錯都拿掉）：
   // 讀螢幕軟體知道內容還在補，版面稽核也等做完才量（2026-12-18 wide-people-1440：第二輪還在跑就按 Tab，焦點被蓋住）
   const rolesCard = h('section', { class: 'card', id: 'people-roles', 'aria-busy': 'true' },
-    cardHead(h, 'twins', '五種人，名單上誰是', `照對${W}多重要排；名字旁邊是優點和好記號${p.self ? '，點名字打開卡片' : ''}`),
-    cards.map((c) => h('div', { class: `need-role lv-${c.level}` },
-      h('div', { class: 'need-role-head' }, h('h3', { text: c.title }), h('span', { class: `badge ${LV_BADGE[c.level]}`, text: T.LEVEL_TEXT[c.level] })),
-      h('p', { class: 'say need-helps', text: `幫得上：${c.helps}` }),
+    cardHead(h, 'twins', '五種人，名單上誰是', p.self ? '照重要排，點名字打開卡片' : `照對${P}多重要排`),
+    listed.map((c) => h('div', { class: `need-role lv-${c.level}` },
+      h('div', { class: 'need-role-head' }, h('h3', { text: c.title }), badge(c.level)),
       slots[c.role])),
+    enough.length ? h('div', { class: 'need-role lv-enough' },
+      h('div', { class: 'need-role-head' }, enough.map((c) => h('h3', { text: c.title }))),
+      h('p', { class: 'say' }, badge('enough'), ' 不必刻意多找，名單上的人照常相處。')) : null,
     tail,
-    h('p', { class: 'muted small', text: `怎麼分：對方天生的五行（出生那天的天干）對${W}是哪一類；名字旁邊的優點是兩家以上同斷的長處（和每個人的卡片同一套）。「幫得上」是 App 整理的生活經驗對照，不是古書原文。` }));
+    stagesFold());
 
   // ── 點名字打開那個人的卡片：只在自己的頁面（卡片一律是「我」看對方；看媽媽的頁面時，卡片講的不是媽媽和他的關係，不開）。
   // 一次只開一張，開在那一類的名單底下；和「我的」名單同一張卡片（person-card.js，用到才下載）
@@ -142,7 +169,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     };
     (cardMod ? Promise.resolve().then(() => draw(cardMod)) : import('./person-card.js').then((mod) => { cardMod = mod; return draw(mod); })).catch(fail);
   };
-  const chipOf = new Map(); // 名單上的人 → 他那一格（第二輪算完優點補在名字旁邊）
+  const chipOf = new Map(); // 名單上的人 → 他那一格（第二輪算完優點補在名字下面）
 
   // ── 剛認識的人（#288）：只輸入生日，看對方是哪一種人。不存名單、也不寫進手機：表單和結果只在這張卡上，
   // 換人、換工具（整頁重畫）就清掉
@@ -176,28 +203,12 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
       h('p', { class: 'say' }, h('b', { text: '怎麼跟對方說話：' }), t.talk.join('')),
       t.late ? h('p', { class: 'hint', text: t.late }) : null);
   };
-  const quickCard = h('section', { class: 'card', id: 'people-quick' },
-    cardHead(h, 'twins', '剛認識的人', `只輸入生日，看對方是${W}的哪一種人`),
+  // 接在五種人卡底下（名單上沒有的人，在同一張卡查是哪一種）；表單收著，攤開就佔一屏。從「找功能」點過來會自己打開
+  rolesCard.append(h('details', { class: 'more', id: 'people-quick' }, h('summary', { text: '剛認識的人：輸入生日查是哪一種' }),
     qForm.el,
     h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn primary', text: '看是哪一種人', onclick: runQuick })),
     qOut,
-    h('p', { class: 'muted small', text: '只在這支手機上算，不存進名單；要長期記著，到「我的」新增，還能寫喜好筆記。「幫得上」和說話方式是 App 整理的生活經驗對照。' }));
-
-  // ── 人生階段：大運換到哪一類，那一類的人緣分就多
-  const stages = N.lifeStages(bazi, levels, year);
-  // 同一類的兩步大運合成一段（core 的 lifeStages），標籤跟著寫十年或二十年
-  const span = (st) => (st.decades > 1 ? '二十年' : '十年');
-  const stageLabel = (st) => (st.when === 'now' ? `這${span(st)}` : st.when === 'first' ? `起運後的${span(st)}`
-    : stages[0].when === 'now' && stages[0].decades === 1 ? `下個${span(st)}` : `再來的${span(st)}`);
-  const stagesCard = h('section', { class: 'card', id: 'people-stages' },
-    cardHead(h, 'calendar', '人生階段', '哪個十年找誰：大運換到哪一類，那一類的人緣分就多'),
-    stages === null ? [
-      h('p', { class: 'hint', text: '大運要知道性別才排得出來：到「我的」編輯這個人，選男或女。' }),
-      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small', text: '去「我的」', onclick: () => ctx.go('me') })),
-    ] : !stages.length ? h('p', { class: 'hint', text: '大運已經走完一輪，這裡不再往下排；五種人照上面看。' })
-      : stages.map((st) => h('div', { class: 'need-stage' },
-        h('div', { class: 'need-role-head' }, h('b', { text: stageLabel(st) }), h('span', { class: 'muted small', text: `${st.startYear}–${st.endYear}（虛歲 ${st.startAge}–${st.endAge} 歲）` })),
-        h('p', { text: N.stageText(st, levels, { name: W, life: N.lifeOf(bazi, Math.max(year, st.startYear)) }) }))));
+    h('p', { class: 'muted small', text: '只在這支手機上算，不存進名單；要長期記著，到「我的」新增，還能寫喜好筆記。「幫得上」和說話方式是 App 整理的生活經驗對照。' })));
 
   // ── 弱點要誰補（#285）：盲點 → 要找哪種個性 → 名單上誰是。名單要逐人算優點（四家，每人排一次星盤拿太陽星座），
   // 放在五種人填完之後的第二輪，先出畫面
@@ -218,27 +229,30 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     return h('p', { class: 'hint', text: N.blindNote({ same: { all: x >= 0.995, none: x === 0, word: BV.shareWord(x) }, guess: !!input.timeGuess, window: !!vs.window, zero }) });
   };
   const weakSlots = [];
+  const weakWhy = []; // 收在摺疊裡的：盲點的白話、走到哪步大運自己補得到
   const weakCard = h('section', { class: 'card', id: 'people-weak', 'aria-busy': 'true' },
-    cardHead(h, 'shield', '弱點要誰補', `${W}最明顯的盲點，找哪種個性的人補`),
+    cardHead(h, 'shield', '弱點要誰補', '最明顯的盲點，找誰來補'),
     !spots.length ? [h('p', { text: T.WEAK_NONE(W, life) }), spotNote('none', true)]
       : spots.map((s, i) => {
         const t = N.weakText(s, { pron: P, life });
         // 兩個盲點要找的是同一類：「要找」、名單、大運只寫一次，第二個接一句同一種人一起補
         const same = i > 0 && spots[0].fix === s.fix;
         const slot = same ? null : h('div', { class: 'need-names' }, h('p', { class: 'muted small', text: '名單比對中…' }));
-        if (slot) weakSlots.push({ spot: s, slot });
+        const all = h('div'); // 名單人多時外面只列 3 位，全部的人放在摺疊裡
+        if (slot) weakSlots.push({ spot: s, slot, all });
         const dy = same ? null : N.weakDayun(s.fix, stages, { pron: P });
+        weakWhy.push(h('div', { class: 'need-stage' }, h('b', { text: t.claim }), h('p', { text: t.text }), dy ? h('p', { class: 'say', text: dy }) : null, all));
         return h('div', { class: 'need-weak' },
           h('h3', { text: t.claim }),
-          h('p', { text: t.text }),
           h('p', {}, h('b', { text: '要找：' }), same ? `一樣是${t.want}：找對一個人，兩個盲點一起補。` : `${t.want}。`),
           slot,
-          dy ? h('p', { class: 'say', text: dy }) : null,
           spotNote(N.spotKey(s)));
       }),
     shareFail ? h('p', { class: 'warn', text: '各時辰的比較這次沒算出來；上面的盲點照常看，重新整理再試一次。' }) : null,
     // 沒有盲點時不放：那時畫面上沒有「個性補得到」「八字上」，說明對不到東西
-    spots.length ? h('p', { class: 'muted small', text: '盲點的白話、要找哪種個性是 App 整理的生活經驗對照，不是古書原文。「個性補得到」看對方兩家以上同斷的優點（和每個人的卡片同一套）；「八字上」看對方出生那天的天干。' }) : null);
+    spots.length ? h('details', { class: 'more', id: 'people-weak-why' }, h('summary', { text: stages ? '盲點怎麼來、哪幾年自己補得到' : '盲點怎麼來' }),
+      weakWhy,
+      h('p', { class: 'muted small', text: '盲點的白話、要找哪種個性是 App 整理的生活經驗對照，不是古書原文。「個性補得到」看對方兩家以上同斷的優點（和每個人的卡片同一套）；「八字上」看對方出生那天的天干。' })) : null);
 
   // ── 卡關時先找誰：選一件事，答案和名單上的人一起出來。
   // 選項照這個人的年紀（domainsFor）：孩子是讀書、才藝、心情交友、身體，沒有「工作」「錢」；六十歲以上的「工作」是「辦事、手續」；
@@ -266,11 +280,10 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
   paintStuck();
   const stuckCard = h('section', { class: 'card', id: 'people-stuck', 'aria-busy': 'true' },
     cardHead(h, 'compass', '卡關時先找誰', '選一件事，看先找哪一種人'),
-    h('div', { class: 'field' }, h('span', { class: 'field-label', text: '卡在哪一件事' }), sel),
-    answer,
-    h('p', { class: 'muted small', text: `哪件事找哪一種人是 App 整理的生活經驗對照；同一件事有好幾種人幫得上時，先找對${P}最重要的那一種。` }));
+    sel,
+    answer);
 
-  // ── 推算過程：五種人怎麼分（收在摺疊裡；術語放這裡，看得到的字都講白話）
+  // ── 推算過程：五種人怎麼分、每一種幫得上什麼（收在摺疊裡；術語放這裡，看得到的字都講白話）
   const reasonOf = (role) => (levels[role] === 'need' ? `第一喜用「${ys.primary}」` : levels[role] === 'also' ? `第二喜用「${ys.secondary}」` : levels[role] === 'enough' ? '忌神' : '不是喜用也不是忌神');
   const processCard = asProcess(h('section', { class: 'card', id: 'people-process' },
     cardHead(h, 'grid', '五種人怎麼分', `日主${bazi.dayMaster.gan}${me.dm}（${ys.strength}）：五行對日主的生剋，換成五種人`),
@@ -281,10 +294,15 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
         h('td', { text: N.roleWx(me.dm, role) }),
         h('td', { text: T.starOf(role, life) }),
         h('td', { text: `${T.LEVEL_TEXT[levels[role]]}（${reasonOf(role)}）` }))))),
+    h('h3', { text: '每一種人幫得上什麼' }),
+    h('div', { id: 'people-helps' }, cards.map((c) => h('div', { class: 'need-stage' }, h('b', { text: c.title }), h('p', { class: 'say need-helps', text: `幫得上：${c.helps}` }),
+      // 平常那一類不用特地找：怎麼找收在這裡，外面只寫名單上有沒有
+      c.level === 'normal' ? h('p', { class: 'say', text: `怎麼找：${c.find}` }) : null))),
     stages && stages.length ? h('p', { class: 'small', text: `大運：${stages.map((st) => `${st.parts.map((x) => `${x.ganzhi}（天干${x.shishen}）`).join('、')} → ${T.whoOf(st.role, N.lifeOf(bazi, Math.max(year, st.startYear)))}`).join('；')}。` }) : null,
     h('p', { class: 'small', text: `天乙貴人：日干${me.dayGan}、年干${me.yearGan}查表，貴人在${tianyi.zhis.join('、')}（屬${tianyi.animals.join('、')}）。` }),
     h('p', { class: 'small', text: N.blindWhy(spots, bazi, ys, { name: W, life }) }),
-    h('p', { class: 'muted small', text: `名單比對：名單上每個人的日主五行，對${W}是哪一類；生肖六合、半合、拱合用民俗的農曆生肖。沒填出生時間的人照出生那天排，晚上 11 點以後出生的人，是哪一類要看出生時間。` })));
+    h('p', { class: 'muted small', text: `名單比對：對方天生的五行（出生那天的天干）對${W}是哪一類；名字下面的優點是兩家以上同斷的長處（和每個人的卡片同一套）；生肖六合、半合、拱合用民俗的農曆生肖。沒填出生時間的人照出生那天排：晚上 11 點以後出生的人，是哪一類要看出生時間；生在太陽換星座那天的人，優點也要看出生時間。` }),
+    h('p', { class: 'muted small', text: `「幫得上」、哪件事找哪一種人是 App 整理的生活經驗對照，不是古書原文；同一件事有好幾種人幫得上時，先找對${P}最重要的那一種。大運換到哪一類，那一類的人緣分就多。` })));
 
   // ── 名單比對：畫面出來之後才開始，一次 5 個人；換工具、換人（卡片不在畫面上了）就停
   async function matchList() {
@@ -294,7 +312,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     const skipped = [];
     const kids = []; // 未滿 18 歲、這一頁的人已經成年：孩子不是幫手，不列進五種人、貴人生肖、弱點和卡關的名單（core 的 kidOf）
     let youKid = false; // 「我」自己也是那樣的孩子：註記寫「你」，不把「我」當成孩子的名字（以前寫「…不列進這五種人：我、小寶」）
-    const valid = []; // 第二輪逐人算優點用（名字旁邊、弱點要誰補）
+    const valid = []; // 第二輪逐人算優點用（名字下面、弱點要誰補）
     for (let i = 0; i < others.length; i++) {
       if (i && i % BATCH === 0) await yieldFrame();
       if (!rolesCard.isConnected) return;
@@ -319,24 +337,42 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     }
     matched = { byRole };
     const untimed = valid.filter((v) => !v.inp.time || v.inp.timeGuess).length;
-    // 名字：自己的頁面是按鈕（點了打開那個人的卡片），看別人的頁面是字；優點第二輪算完補在名字後面
+    // 一個人一格：自己的頁面整格是按鈕（點了打開那個人的卡片），看別人的頁面是字；優點第二輪算完補在名字下面
     const chip = (host, { x, r }) => {
-      const nameEl = p.self
-        ? h('button', { type: 'button', class: 'need-chip', 'aria-expanded': 'false', text: x.name, onclick: (e) => (openId === x.id ? closeCard(e.currentTarget) : openCard(x, e.currentTarget, host)) })
-        : h('span', { text: x.name });
-      chipOf.set(x.id, nameEl);
-      return h('li', {}, nameEl,
+      const inner = [h('b', { class: 'need-name', text: x.name }),
         r.tianyi ? h('span', { class: 'badge good', text: '貴人生肖' }) : null,
-        r.he ? h('span', { class: 'badge alt', text: `生肖${r.he}` }) : null);
+        r.he ? h('span', { class: 'badge alt', text: `生肖${r.he}` }) : null];
+      const box = p.self
+        ? h('button', { type: 'button', class: 'need-chip', 'aria-expanded': 'false', onclick: (e) => (openId === x.id ? closeCard(e.currentTarget) : openCard(x, e.currentTarget, host)) }, inner)
+        : h('div', { class: 'need-chip' }, inner);
+      chipOf.set(x.id, box);
+      return h('li', {}, box);
     };
-    for (const c of cards) {
+    const names = (host, list, most) => {
+      // 有好記號的排前面：先收起來的是沒有記號的人
+      const mark = ({ r }) => (r.tianyi ? 2 : 0) + (r.he ? 1 : 0);
+      const items = [...list].sort((a, b) => mark(b) - mark(a)).map((e) => chip(host, e));
+      const hidden = items.length > most + 1 ? items.slice(most) : [];
+      if (!hidden.length) return h('ul', { class: 'need-chips' }, items);
+      const more = h('button', { type: 'button', class: 'need-rest' });
+      const show = (on) => {
+        // 收起來的人卡片正開著：一起收，不留一張不知道是誰的卡
+        if (!on && hidden.some((li) => li.querySelector('.need-chip[aria-expanded="true"]'))) shutCard();
+        for (const li of hidden) li.hidden = !on;
+        more.textContent = on ? '收起來' : `還有 ${hidden.length} 位`;
+        more.setAttribute('aria-expanded', String(on));
+      };
+      more.addEventListener('click', () => show(more.getAttribute('aria-expanded') !== 'true'));
+      show(false);
+      return h('ul', { class: 'need-chips' }, items, h('li', {}, more));
+    };
+    for (const c of listed) {
       const list = byRole[c.role];
-      fill(slots[c.role], c.level === 'enough' ? h('p', { class: 'muted say', text: '這一類不必刻意多找；名單上的人照平常相處。' })
-        : list.length ? h('ul', { class: 'need-chips' }, list.map((e) => chip(slots[c.role], e)))
-          : h('p', { class: 'say' }, h('span', { class: 'muted', text: '名單上還沒有。' }), c.find));
+      fill(slots[c.role], list.length ? names(slots[c.role], list, SHOW[c.level])
+        : h('p', { class: 'say' }, h('span', { class: 'muted', text: '名單上還沒有。' }), c.level === 'normal' ? null : c.find));
     }
     fill(tail,
-      h('p', { class: 'say', text: `貴人生肖：屬${tianyi.animals.join('、')}的人${tyNames.length ? `，名單上是${tyNames.join('、')}` : '，名單上還沒有'}。` }),
+      h('p', { class: 'say', text: `貴人生肖（${tianyi.animals.join('、')}）：名單上${tyNames.length ? `是${tyNames.join('、')}` : '還沒有'}。` }),
       !others.length ? [
         h('p', { class: 'hint', text: `名單上只有${p.self ? '你自己' : p.name}：到「我的」新增家人朋友（填生日），這裡就會標出誰是哪一種人。` }),
         h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small', text: '去新增', onclick: () => ctx.go('me') })),
@@ -345,13 +381,13 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
       skipped.length ? h('p', { class: 'muted small', text: `沒有列入：${skipped.join('、')}（生日資料不完整，到「我的」補上）。` }) : null,
       // 沒填出生時間的註明在第一輪就放（以前第二輪算完才補）：第二輪不再往這張卡底下插字，
       // 不會把已經捲到下面幾張卡的人、或剛拿到焦點的按鈕往下推（2026-12-18 wide-people-1440 被推到分頁列後面）
-      untimed ? h('p', { class: 'muted small', text: `名單上有 ${untimed} 個人沒填出生時間，照出生那天算；晚上 11 點以後出生、或生在換星座那天的人，優點和是哪一種人會不會換，打開那個人的卡片就看得到。` }) : null);
+      untimed ? h('p', { class: 'muted small', text: `有 ${untimed} 人沒填出生時間：準不準，打開他的卡片看。` }) : null);
     paintStuck();
     await fillPeople(valid);
   }
 
   // ── 第二輪：名單上每個人的優點（四家兩家以上同斷，和每個人的卡片同一份），每算一個人讓出一次主執行緒。
-  // 第一項補在名字旁邊（12/15 規格：名字旁邊加這個人的優點），整份拿去比對弱點要誰補
+  // 第一項補在名字下面（12/15 規格：名字旁邊加這個人的優點），整份拿去比對弱點要誰補
   async function fillPeople(valid) {
     const people = [];
     const failed = [];
@@ -362,19 +398,22 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
         // 名字旁的優點照那個人的年紀講（第二十二輪：名單上的長輩不寫「有魅力、桃花多」）
         const st = N.strengthsOf({ gan, natal: ctx.natalOf(x), date: inp.date, mayaCount: settings.mayaCount, bloodType: x.bloodType, quiz: x.quiz || null }, { life: hisLife });
         people.push({ name: x.name, role, top: st.top });
-        const nameEl = chipOf.get(x.id);
-        if (nameEl && st.top.length) nameEl.after(h('span', { class: 'need-good', text: st.top[0].label }));
+        const box = chipOf.get(x.id);
+        if (box && st.top.length) box.append(h('span', { class: 'need-good', text: st.top[0].label }));
       } catch {
         // 優點沒算出來的人還是看八字那一行，名字列在下面，不默默少一個人
         failed.push(x.name);
         people.push({ name: x.name, role, top: [] });
       }
     }
-    for (const { spot, slot } of weakSlots) {
-      fill(slot, N.fillLines(N.whoFills(spot, people), spot, { name: W, pron: P, life }).map((t) => h('p', { class: 'say', text: t })));
+    for (const { spot, slot, all } of weakSlots) {
+      const f = N.fillShort(N.whoFills(spot, people), spot, { name: W, pron: P, life });
+      const say = (lines) => lines.map((t) => h('p', { class: 'say', text: t }));
+      fill(slot, say(f.lines));
+      if (f.all) fill(all, say(f.all));
     }
     // 註明放在名字第一次出現的五種人卡底下（優點也是在那裡第一次看到）
-    if (failed.length) tail.append(h('p', { class: 'warn', text: `${failed.join('、')}的優點這次沒算出來，名字旁邊和弱點要誰補只看八字；重新整理再試一次。` }));
+    if (failed.length) tail.append(h('p', { class: 'warn', text: `${failed.join('、')}的優點這次沒算出來，名字下面和弱點要誰補只看八字；重新整理再試一次。` }));
   }
   // 出錯時（以前是沒人接的 Promise，畫面一直停在「名單比對中…」）：還沒填的格子換成說明；
   // 跑完、出錯、換人換工具提早停，三張卡的忙碌中都拿掉
@@ -388,6 +427,5 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     for (const c of [rolesCard, weakCard, stuckCard]) c.removeAttribute('aria-busy');
   });
 
-  // 剛認識的人是查詢工具（不是講這個人），排在最後、推算過程前面
-  return [master, rolesCard, stagesCard, weakCard, stuckCard, quickCard, processCard];
+  return [master, rolesCard, weakCard, stuckCard, processCard];
 }

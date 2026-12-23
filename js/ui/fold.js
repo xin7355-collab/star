@@ -84,13 +84,15 @@ export function processFold(cards, { key, label = '看推算過程', name = '' }
     h('summary', {}, h('span', { class: 'pf-label', text: label }), pfList),
     h('div', { class: 'pf-body', id: key ? `pf-${key}` : null }, jumpNav(list, { name }), ...list));
   fold.addEventListener('toggle', () => { if (key) opened.set(key, fold.open); });
+  // 只收一張卡、標題已經寫了卡名（「看五種人怎麼分」）就不再寫一次
+  const showList = () => { pfList.hidden = !pfList.textContent || label.includes(pfList.textContent); };
   // 外框裡的卡整張換掉時（交叉分析往後翻到滿 18 歲那天，卡名從「學校生活」換成「事業」）清單跟著改，和「跳到」一樣
   const boxes = list.filter((el) => !el.matches('section.card'));
   if (boxes.length) {
-    const mo = new MutationObserver(() => { pfList.textContent = what(); pfList.hidden = !pfList.textContent; });
+    const mo = new MutationObserver(() => { pfList.textContent = what(); showList(); });
     boxes.forEach((el) => mo.observe(el, { childList: true }));
   }
-  pfList.hidden = !pfList.textContent;
+  showList();
   return fold;
 }
 

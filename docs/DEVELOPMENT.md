@@ -98,6 +98,8 @@
 - 依序出現的動畫用 CSS 變數 `--i` 算延遲：`h()`／`s()` 的 style 物件會用 `setProperty` 寫 CSS 變數；
   不要自己寫 `el.style['--i'] = …`（瀏覽器會默默忽略）。
   分數環的 `--p` 要是可繼承的（進度弧畫在 `::before`）。
+- 點開 `<details>` 要連帶收起或顯示隔壁的元件：用 `ontoggle` 改那個元件的 `hidden`，不要寫 `[open] + 隔壁` 的樣式。
+  iPhone 核心（WebKit）點開後不會重算隔壁那個，外面那一排會一直留著（2026-12-23 在「看全部工具」遇到，Chromium 不會）。
 - 函式庫輸出的簡體字經 `js/core/zh.js` 的 `tw()` 轉成台灣繁中。
 - 長頁面的「跳到」（`js/ui/jump-nav.js` 的 `jumpNav()`）：把這一頁的卡依畫面順序傳進去，有標題（`.card-head h2`）的卡才列，3 張以上才出現。
   會跟著選擇重畫的卡，傳「外框」（下一層放 `section.card`），不要傳卡本身：外框換內容時「跳到」會跟著換，傳卡本身的話重畫後點了不會動。
@@ -109,7 +111,7 @@
   命盤工具裡換了內容要重畫的選單、勾選框，用 `destiny.js` 的 `redraw('#按的那一個')`：先算好新的卡再一次換上去，停在原位、焦點還在。
   不要用 `render()`：它先清成「排盤中…」，畫面會跑掉（瑪雅換合盤的人曾經跑掉兩千多 px）。
   E2E 用 `stayPut(page, 上面那塊)`：比對每個動作前後的位置（差 2px 以內），也要確認上面那塊的高度真的變過，不然等於沒測。
-- 頁面的長度：390 寬每個畫面預設不超過 5 屏（E2E「頁長」那條，例外寫在 `LONG_PAGES`，只能變短）。結論放最上面，
+- 頁面的長度：390 寬每個畫面預設不超過 5 屏（E2E「頁長」那條，2026-12-23 起沒有例外）。結論放最上面，
   算法、逐年、逐項的細節用 `asProcess()` 標起來，會收進「看推算過程」（`js/ui/fold.js`）。
 - 命盤的 18 個工具怎麼分組、怎麼排，只寫在 `js/views/destiny.js` 的 `TOOL_GROUPS`（工具格、下拉選單、第一次進來露出的那一排共用）。
   加工具要一起加 `TOOLS`（選單上的全名）、`TOOL_SHORT`（按鈕上的短名）、`TOOL_GROUPS` 和 `js/core/find-index.js` 的找功能索引。
@@ -255,7 +257,7 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   span-cells.js               運勢上面那排的 7 格：哪一段時間、答案、原因（這個月、今年）
   today-story.js span-story.js  「老師說今天」、「老師說這個月、今年」：合成一段白話（一句總結、三個面向、要小心、時機）
   today-master.js sky-day.js  一天的老師卡文字；占星的一天怎麼講（碰到本命的哪個點、能做什麼或要防什麼）
-  day-log.js                  準度紀錄：每天問一次昨天過得怎麼樣，只存日期和評分
+  day-log.js day-check.js     準度紀錄：每天問一次昨天過得怎麼樣，只存日期和評分；滿 30 天的對照（和日期錯開的 1,000 次比，看是不是碰巧）
   synastry.js                 配對（快速看星座；精準看兩張星盤的度數相位）
   fate-thread.js              配對結果的圖：兩人「紅線牽星」（命星、分數越低垂越多的紅線、星塵）、多人「星宿圖」（星位、連線粗細、名字標籤放得下才擺）的座標（只管畫面位置，分數由 synastry.js 決定）
   tarot.js tarot-reading.js   塔羅抽牌；牌位情境、主題（感情／工作／財運）、整副牌陣分析
@@ -319,7 +321,7 @@ js/ui/                共用元件（生日表單、圖卡、儲存、AI 佇列�
                       全畫面儀式（都用到才載入）：抽牌 tarot-ritual.js、龜殼擲銅錢 coin-shell.js、樂透星落 lotto-ritual.js，
                       背後頁面鎖住與關閉共用 ritual-layer.js、樣式表用到才下載 lazy-style.js；自訂牌圖倉庫 deck-store.js（IndexedDB））
 js/views/             today（運勢的外框：今天／這個月／今年、7 格；day-panel 今天、span-panel 這個月和今年、today-process 和 process-cards 推算過程、
-                      pick-day 挑日子，都是切過去或打開才載入；day-log-card 準度紀錄）、destiny（命盤：tool-career、tool-fengshui、tool-family、tool-blood、tool-palm、tool-cross（交叉分析）、tool-qimen（奇門遁甲）、tool-name（姓名）、
+                      pick-day 挑日子，都是切過去或打開才載入；day-log-card 準度紀錄、day-check-card 滿 30 天的對照結果）、destiny（命盤：tool-career、tool-fengshui、tool-family、tool-blood、tool-palm、tool-cross（交叉分析）、tool-qimen（奇門遁甲）、tool-name（姓名）、
                       tool-chenggu（稱骨）、tool-hours（時辰不確定）、tool-people（我需要的人）、tool-topics（人生專題）；ys-card 是八字「五行與喜用神」裡的三種取法和核對年份）、
                       oracle（占卜：jiehuo（起卦紀錄清單 jiehuo-log.js 打開才載入）、tarot、lotto、match）、me（我的）；profile.js 把一個人的各系統命盤一次算好
 vendor/               打包好的第三方函式庫（來源與授權見 NOTICE.md）

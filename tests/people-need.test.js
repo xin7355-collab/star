@@ -6,7 +6,7 @@ import { roleOf } from '../js/core/master-texts.js';
 import {
   PEOPLE_ROLES, lifeOf, personOf, needLevels, byLevel, tianyiOf, matchPerson, lifeStages, stageText, stuckPick, helpsOf, helpLine, roleCards,
   peopleMaster, needRoleOf, shareNote, roleWx, quickLook, quickText, dayunWhen,
-  CONTROL, blindSpots, spotKey, blindKeys, weakText, whoFills, fillLines, weakDayun, blindWhy, blindNote,
+  CONTROL, blindSpots, spotKey, blindKeys, weakText, whoFills, fillLines, fillShort, weakDayun, blindWhy, blindNote,
 } from '../js/core/people-need.js';
 import {
   PEOPLE_DOMAINS, ROLE_NAME, LEVEL_TEXT, ENOUGH_PEOPLE, ROLE_GIVE, STAGE_TEXT, QUICK_TIP, ROLE_PEOPLE, say,
@@ -565,6 +565,30 @@ test('名單上誰補得到：個性（兩家以上同斷的優點）和八字�
   assert.deepEqual(fillLines(whoFills(lack, []), lack, { name: '媽媽', pron: '她', life: 'old' }), [`名單上還沒有。${say(ROLE_PEOPLE.財.find, 'old', '媽媽')}`]);
 });
 
+test('名單人多時每個盲點外面只列最合適的 3 位（2026-12-23）：兩條都對得上的先、對得上比較多項的其次，其他人收在完整的那幾行；只多 1 位時直接列完', () => {
+  const [much, lack] = blindSpots(chart(XM).bazi, chart(XM).ys);
+  const p = (name, labels, also = false) => ({ name, labels, also });
+  const many = { byTrait: [p('甲', ['會帶頭']), p('乙', ['會帶頭', '人緣好']), p('丙', ['人緣好']), p('丁', ['人緣好'], true), p('戊', ['會帶頭'])], byRole: ['己', '庚'] };
+  const r = fillShort(many, much);
+  assert.deepEqual(r.lines, ['個性補得到：丁（人緣好；八字上也是）、乙（會帶頭）、甲（會帶頭）等 5 位。']);
+  // 收在摺疊裡的是全部的人：外面沒列的戊、丙，和只有八字對得上的己、庚
+  assert.deepEqual(r.all, ['個性補得到：丁（人緣好；八字上也是）、乙（會帶頭、人緣好）、甲（會帶頭）、丙（人緣好）、戊（會帶頭）。', '八字上是「給你目標、管得住你的人」：己、庚。']);
+  // 4 位直接列完（不寫「等 4 位」）；個性已經有 3 位以上，八字那行只放摺疊裡
+  const four = fillShort({ byTrait: many.byTrait.slice(0, 4), byRole: ['己'] }, much);
+  assert.match(four.lines.join('｜'), /^個性補得到：丁.*乙.*甲.*丙（人緣好）。$/);
+  assert.equal(four.all.length, 2);
+  // 個性只有兩位：八字那行照列；乙有兩項優點，外面只寫一項，兩項都在摺疊裡
+  assert.deepEqual(fillShort({ byTrait: many.byTrait.slice(0, 2), byRole: ['己'] }, much), {
+    lines: ['個性補得到：乙（會帶頭）、甲（會帶頭）。', '八字上是「給你目標、管得住你的人」：己。'],
+    all: ['個性補得到：乙（會帶頭、人緣好）、甲（會帶頭）。', '八字上是「給你目標、管得住你的人」：己。'] });
+  // 名單少、每人一項：沒有省略，不多放一份
+  assert.equal(fillShort({ byTrait: many.byTrait.slice(0, 1), byRole: ['己'] }, much).all, null);
+  assert.deepEqual(fillShort({ byTrait: [], byRole: ['甲', '乙', '丙', '丁', '戊'] }, lack, { pron: '她' }), {
+    lines: ['八字上是「帶資源和機會給她的人」：甲、乙、丙等 5 位。'], all: ['八字上是「帶資源和機會給她的人」：甲、乙、丙、丁、戊。'] });
+  // 名單上一個都沒有：和以前一樣說去哪找
+  assert.deepEqual(fillShort({ byTrait: [], byRole: [] }, lack), { lines: fillLines({ byTrait: [], byRole: [] }, lack), all: null });
+});
+
 test('大運有沒有走到要找的那一類：這段、下一段、起運後第一段和第二段、都沒有；排不出大運或走完了不寫', () => {
   const { bazi, ys } = chart(XM);
   const lv = needLevels(bazi.dayMaster.wx, ys);
@@ -600,14 +624,14 @@ test('沒填出生時間：每個盲點各比十二個時辰（整組比太嚴�
   const vs = birthVariants(raw, { gender: null, sect: 1, today: TODAY });
   const share = shareOf(vs, (v) => blindKeys(blindSpots(v.bazi, yongShen(v.bazi))));
   assert.deepEqual(sp.map((s) => shareWord(share.get(spotKey(s)))), ['六成多', '近四成']);
-  assert.equal(blindNote({ same: { word: '六成多' } }), '沒填出生時間：十二個時辰逐一排過，六成多的出生時間也有這個盲點。');
-  assert.equal(blindNote({ same: { all: true } }), '沒填出生時間：十二個時辰逐一排過，每個時辰都有這個盲點。');
-  assert.equal(blindNote({ same: { none: true } }), '沒填出生時間：上面照年、月、日三柱看；十二個時辰逐一排過，排上時辰都沒有這個盲點。補上出生時間才準。');
-  assert.equal(blindNote({ same: { word: '近四成' }, guess: true, window: true }), '時辰是推測的：記得的時段裡時辰逐一排過，近四成的出生時間也有這個盲點。');
-  assert.equal(blindNote({ same: { none: true }, guess: true }), '時辰是推測的：上面照推測的時辰看；十二個時辰逐一排過，排上時辰都沒有這個盲點。補上出生時間才準。');
+  assert.equal(blindNote({ same: { word: '六成多' } }), '沒填出生時間：六成多的時辰也有這個盲點。');
+  assert.equal(blindNote({ same: { all: true } }), '沒填出生時間：每個時辰都有這個盲點。');
+  assert.equal(blindNote({ same: { none: true } }), '沒填出生時間：上面照年、月、日三柱看；排上時辰都沒有這個盲點。補上出生時間才準。');
+  assert.equal(blindNote({ same: { word: '近四成' }, guess: true, window: true }), '時辰是推測的：記得的時段裡近四成的時辰也有這個盲點。');
+  assert.equal(blindNote({ same: { none: true }, guess: true }), '時辰是推測的：上面照推測的時辰看；排上時辰都沒有這個盲點。補上出生時間才準。');
   // 畫面上沒有盲點：比的是「沒有明顯的盲點」
-  assert.equal(blindNote({ same: { all: true }, zero: true }), '沒填出生時間：十二個時辰逐一排過，每個時辰都沒有明顯的盲點。');
-  assert.equal(blindNote({ same: { none: true }, zero: true }), '沒填出生時間：上面照年、月、日三柱看；十二個時辰逐一排過，排上時辰都看得到盲點。補上出生時間才準。');
+  assert.equal(blindNote({ same: { all: true }, zero: true }), '沒填出生時間：每個時辰都沒有明顯的盲點。');
+  assert.equal(blindNote({ same: { none: true }, zero: true }), '沒填出生時間：上面照年、月、日三柱看；排上時辰都看得到盲點。補上出生時間才準。');
 });
 
 test('推算過程：盲點怎麼挑出來的（術語放這裡），太多、太少、沒有各一種寫法', () => {

@@ -394,7 +394,7 @@ export function mountMe(root, ctx) {
     const me = ctx.getPeople().find((p) => p.self);
     if (!me) return null;
     const box = h('div', {});
-    const draw = () => import('./day-log-card.js').then((m) => m.logBody(box, { person: me, today: zoneToday(DEFAULT_TZ) })).catch((err) => {
+    const draw = () => import('./day-log-card.js').then((m) => m.logBody(box, { ctx, person: me, today: zoneToday(DEFAULT_TZ) })).catch((err) => {
       const text = failureText(err, '準度紀錄這次沒有打開：收起再打開一次；一直不行，把 App 從多工畫面往上滑掉再打開。', { net: STALE_TEXT.fetch });
       if (text) fill(box, h('p', { class: 'warn', text }));
     });

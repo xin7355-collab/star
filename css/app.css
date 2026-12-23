@@ -999,23 +999,26 @@ ol.plan li { padding: 5px 0; animation: rise 0.45s var(--ease-out) both; animati
 .badge.fam-good { background: var(--c-positive-bg); color: var(--text); }
 .badge.fam-mid { background: var(--badge-bg); color: var(--text); }
 .badge.fam-care { background: var(--c-risk-bg); color: var(--text); }
-/* 我需要的人（tool-people.js）：五種人各一段（照重要度排）、名單上的名字一個一個小方塊（長名字可以換行）、人生階段兩段。
+/* 我需要的人（tool-people.js）：五種人各一段（照重要度排）、名單上的人兩欄小格子（長名字可以換行）、人生階段兩段。
    用 need- 開頭：「我的」名單已經有 .people、.people-main，不要撞名 */
-.need-role { padding: 10px 0 var(--sp-2); }
+.need-role { padding: var(--sp-2) 0; }
 .need-role + .need-role, .need-stage + .need-stage { border-top: 1px solid var(--divider); }
 .need-role-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
 .need-role-head h3 { margin: 0; font-size: var(--fs-body); }
 .need-role.lv-enough h3 { color: var(--muted); }
+.need-role.lv-enough h3 + h3::before { content: '・'; margin-right: var(--sp-1); }
 .need-helps { margin: 2px 0 var(--sp-1); color: var(--muted); }
-.need-chips { list-style: none; padding: 0; margin: var(--sp-1) 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.need-chips li { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); max-width: 100%; padding: var(--sp-1) 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg2); font-size: var(--fs-body-s); }
-/* 名字旁邊的優點（兩家以上同斷的第一項）：比名字小一號、淡一點，和好記號的小標籤分開 */
-.need-good { font-size: var(--fs-label); color: var(--muted); }
-/* 自己的頁面點名字打開那個人的卡片：名字是按鈕，畫底線表示點得開；高 44px 和全 App 的小按鈕一樣好按，
-   外框上下的留白拿掉，免得一格變 52px 高、名單拉得太長 */
-.need-chip { min-height: 44px; min-width: 44px; padding: 0 2px; border: 0; background: none; color: var(--text); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; overflow-wrap: anywhere; text-align: left; }
-.need-chips li:has(> .need-chip) { padding-top: 0; padding-bottom: 0; }
-.need-chip[aria-expanded="true"] { color: var(--gold); }
+.need-chips { list-style: none; padding: 0; margin: var(--sp-1) 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 6px; }
+/* 一格一個人：第一行名字和好記號，第二行優點。高度先留兩行，優點晚一點補上時下面的卡不會往下跳 */
+.need-chip, .need-rest { box-sizing: border-box; width: 100%; height: 100%; min-height: 48px; padding: 2px var(--sp-2); border: 1px solid var(--line); border-radius: 12px; background: var(--bg2); color: var(--text); font: inherit; font-size: var(--fs-body-s); text-align: left; overflow-wrap: anywhere; }
+.need-chip { display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 0 var(--sp-1); }
+button.need-chip, .need-rest { cursor: pointer; }
+/* 自己的頁面整格點得開那個人的卡片：名字畫底線表示點得開 */
+button.need-chip .need-name { text-decoration: underline; text-underline-offset: 3px; }
+.need-chip[aria-expanded="true"] .need-name { color: var(--gold); }
+.need-rest { text-align: center; color: var(--muted); }
+/* 名字下面的優點（兩家以上同斷的第一項）：比名字小一號、淡一點，和好記號的小標籤分開 */
+.need-good { flex-basis: 100%; font-size: var(--fs-label); color: var(--muted); }
 .need-names .pcard { margin-top: var(--sp-2); }
 /* 看別人的頁面最上面一行：你是他的哪一種人 */
 .need-you { margin: 0 0 6px; font-weight: 700; }
@@ -1548,7 +1551,6 @@ nav.jump { display: flex; align-items: center; gap: var(--sp-2); }
 .to-top[hidden] { display: none; }
 /* 命盤的全部工具：四組標籤，目前的工具是金色。第一次進來下面多露出第一組一排，打開後裡面就有，那一排收起來 */
 .tool-grid + nav.jump { margin-bottom: var(--sp-3); }
-.tool-grid[open] + nav.jump { display: none; }
 .tool-group { display: grid; gap: 6px; margin: var(--sp-2) 0; }
 .tool-group-label { color: var(--muted); font-size: var(--fs-label); }
 .tool-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); }

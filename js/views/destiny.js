@@ -60,7 +60,7 @@ const TOOLS = [
 ];
 // 摺疊上的字：預設「看推算過程」；收起來的是逐年、各系統原文這類「細節」而不是算法的，照內容講
 // 宅盤要自己填坐向、入住年：摺疊上直接寫出來，不然不會想到要打開「推算過程」找
-const FOLD_LABEL = { liunian: '看每一年、每個月的細節', reading: '看各系統的原文和說中與不像', cross: '看各主題每個系統怎麼說', maya: '看印記、神諭和瑪雅密碼', fengshui: '看羅盤方位、今年飛星和宅盤', people: '看五種人怎麼分', career: '看推薦的工作、收入和每一年的時機', qimen: '看九宮盤和年命落在哪一格', chenggu: '看歌訣原文和骨重怎麼算', family: '看關係圖、其他人之間和房間方位', hours: '看 13 個時辰逐一比對' };
+const FOLD_LABEL = { liunian: '看每一年、每個月的細節', reading: '看各系統的原文和說中與不像', cross: '看各主題每個系統怎麼說', maya: '看印記、神諭和瑪雅密碼', fengshui: '看羅盤方位、今年飛星和宅盤', people: '看五種人怎麼分、幫得上什麼', career: '看推薦的工作、收入和每一年的時機', qimen: '看九宮盤和年命落在哪一格', chenggu: '看歌訣原文和骨重怎麼算', family: '看關係圖、其他人之間和房間方位', hours: '看 13 個時辰逐一比對' };
 // 長輩的工作頁沒有綜合推薦（第三十一輪）
 const FOLD_LABEL_OLD = { career: '看每一年的時機' };
 // 紫微某一宮要看星曜的哪一段白話
@@ -334,20 +334,22 @@ export function mountDestiny(root, ctx) {
       type: 'button', class: `${cls}tool-chip${id === tool ? ' on' : ''}`, text: TOOL_SHORT[id], 'aria-current': id === tool ? 'true' : null,
       onclick: (e) => switchTool(id, null, null, e.currentTarget),
     }));
+    // 工具格打開時這一排收起來：裡面的第一組就是它，同一顆不列兩次。用 hidden 收、不靠樣式 `.tool-grid[open] + nav`：
+    // 樣式表裡有日期欄位的 ::-webkit-date-and-time-value 時，iPhone（WebKit）點開後不會重算隔壁那個，這一排會一直留在那裡
+    const firstRow = firstLook ? h('nav', { class: 'jump', 'aria-label': TOOL_GROUPS[0].label, hidden: gridOpen }, h('span', { class: 'jump-label', text: TOOL_GROUPS[0].label }), slideRow(chips(TOOL_GROUPS[0], 'jump-chip '))) : null;
 
     root.append(
       h(
         'section',
         { class: 'card controls', 'data-no-glossary': '' },
         h('div', { class: 'field' }, h('span', { class: 'field-label', text: `工具（正在看：${p.name}${people.length > 1 ? '，換人在右上角' : ''}）` }), toolSel),
-        h('details', { class: 'more first tool-grid', id: 'tool-grid', open: gridOpen, ontoggle: (e) => { gridOpen = e.target.open; } },
+        h('details', { class: 'more first tool-grid', id: 'tool-grid', open: gridOpen, ontoggle: (e) => { gridOpen = e.target.open; if (firstRow) firstRow.hidden = gridOpen; } },
           h('summary', { text: `找功能・看全部工具（${TOOLS.length} 個）` }),
           findBox(),
           h('nav', { 'aria-label': '全部命理工具' }, TOOL_GROUPS.map((g) => h('div', { class: 'tool-group' },
             h('span', { class: 'tool-group-label', text: g.label }),
             h('div', { class: 'tool-chips' }, chips(g)))))),
-        // 工具格打開時這一排收起來（css/app.css）：裡面的第一組就是它，同一顆不列兩次。放在工具格下面，打開時標題才不會跳走
-        firstLook ? h('nav', { class: 'jump', 'aria-label': TOOL_GROUPS[0].label }, h('span', { class: 'jump-label', text: TOOL_GROUPS[0].label }), slideRow(chips(TOOL_GROUPS[0], 'jump-chip '))) : null,
+        firstRow, // 放在工具格下面，打開時標題才不會跳走
         h(
           'details',
           { class: 'more', id: 'chart-settings', open: settingsOpen, ontoggle: (e) => { settingsOpen = e.target.open; } },

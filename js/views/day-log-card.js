@@ -3,6 +3,7 @@
 
 import { h, fill } from '../ui/dom.js';
 import { load, save } from '../ui/storage.js';
+import { failureText, STALE_TEXT } from '../ui/stale-module.js';
 import { RATINGS, NEED_DAYS, ratingLabel, askedDay, logKey, cleanLog, rate, entriesOf, dropPerson } from '../core/day-log.js';
 
 const WEEK = '日一二三四五六';
@@ -45,7 +46,10 @@ export function askCard({ person, today }) {
     h('p', { class: 'hint', text: `${dayText(date)}那一天。記滿 ${NEED_DAYS} 天，就能對照 App 說得準不準；只存在這支手機。` }),
     rater({ date, person, value: readLog()[logKey(date, person.id)], onSaved: done }));
   const again = h('button', { type: 'button', class: 'link', text: '按錯了，改一下', onclick: () => { ask(); body.querySelector('button').focus({ preventScroll: true }); } });
-  const saved = (v) => fill(body, h('p', { text: `記好了：昨天「${ratingLabel(v)}」。${progressText(entriesOf(readLog(), person.id).length)}` }), again);
+  const saved = (v) => {
+    const n = entriesOf(readLog(), person.id).length;
+    fill(body, h('p', { text: `記好了：昨天「${ratingLabel(v)}」。${progressText(n)}${n < NEED_DAYS ? '' : '對照結果在「我的 → 準度紀錄」。'}` }), again);
+  };
   function done(v) {
     saved(v);
     again.focus({ preventScroll: true });
@@ -59,8 +63,8 @@ export function askCard({ person, today }) {
   return h('section', { class: 'card', id: 'today-log' }, h('h2', { text: '昨天過得怎麼樣？' }), body);
 }
 
-/** 「我的 → 準度紀錄」裡面：記了幾天、三種各幾天、昨天那筆可以改、整份刪掉 */
-export function logBody(box, { person, today }) {
+/** 「我的 → 準度紀錄」裡面：記了幾天、三種各幾天、滿 30 天的對照結果、昨天那筆可以改、整份刪掉 */
+export function logBody(box, { ctx, person, today }) {
   const changed = () => { draw(); syncAsk(); };
   const draw = () => {
     const list = entriesOf(readLog(), person.id);
@@ -72,15 +76,23 @@ export function logBody(box, { person, today }) {
       if (save('dayLog', dropPerson(readLog(), person.id))) changed();
       else stuck.hidden = false;
     };
+    const result = list.length < NEED_DAYS ? null : h('div', { id: 'log-check' });
     fill(box,
       h('p', { text: '每天在「運勢」記一次昨天過得順不順，再拿來對照 App 說的順、平、守。只存日期和你按的那一個，只存在這支手機；匯出備份檔會一起帶走。' }),
       h('p', {}, h('b', { text: progressText(list.length) }), list.length ? ` ${RATINGS.map((r) => `${r.label} ${list.filter((e) => e.v === r.v).length} 天`).join('、')}。` : ''),
-      h('p', { class: 'hint', text: `${NEED_DAYS} 天只看得出很明顯的差別，一般要三個月上下；看不出來也會照實寫。` }),
+      result || h('p', { class: 'hint', text: `${NEED_DAYS} 天只看得出很明顯的差別，一般要三個月上下；看不出來也會照實寫。` }),
       h('h3', { text: `昨天 ${dayText(date)}` }),
       rater({ date, person, value, onSaved: changed }),
       list.length ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'link danger', text: '刪掉準度紀錄', onclick: drop })) : null,
       stuck,
     );
+    // 對照要算一千多天的答案：滿 30 天才載入
+    if (result) {
+      import('./day-check-card.js').then((m) => m.checkBlock(result, { ctx, person, today, entries: list })).catch((err) => {
+        const text = failureText(err, '對照這次沒有打開：收起「準度紀錄」再打開一次；你的紀錄都還在。', { net: STALE_TEXT.fetch });
+        if (text) fill(result, h('p', { class: 'warn', text }));
+      });
+    }
   };
   draw();
 }
