@@ -17,7 +17,6 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { firstLoadFiles, measure } from './perf-budget.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
@@ -97,8 +96,7 @@ async function main() {
     process.exit(1);
   }
   writeSite(out, dest);
-  const first = (root) => { const html = readFileSync(join(root, 'index.html'), 'utf8'); return measure(root, ['index.html', ...firstLoadFiles(html)]).total; };
-  console.log(`build-site：${walk(dest).length} 個檔寫到 ${relative(process.cwd(), dest) || dest}；第一次打開 gzip 後 ${first(ROOT).toFixed(1)}KB → ${first(dest).toFixed(1)}KB；內容雜湊 ${siteHash(dest)}`);
+  console.log(`build-site：${walk(dest).length} 個檔寫到 ${relative(process.cwd(), dest) || dest}；內容雜湊 ${siteHash(dest)}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();

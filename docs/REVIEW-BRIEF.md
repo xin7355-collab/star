@@ -105,19 +105,19 @@
 | 金鑰掃描 | `secret_gate.py --range` | 乾淨 |
 | 套件漏洞 | `npm audit --audit-level=high` | 0 個 |
 | 程式碼弱點（Semgrep 1.187.0、規則固定 commit） | `node scripts/code-scan.mjs` | ERROR 0、WARNING 34（上限 34）、掃不了的 0（上限 0） |
-| 首次開啟下載量（gzip） | `node scripts/perf-budget.mjs` | 353.3KB（上限 360KB） |
+| 首次開啟下載量（gzip，上線的那一份） | `node scripts/perf-budget.mjs` | 267.6KB（上限 270KB；原始檔 354.9KB） |
 
 門檻只能往上調；要放寬得由使用者同意，並在 commit 說明寫「底線例外：規則名稱 原因」。
 GitHub Actions 的 action 都固定到 commit（不用版本標籤）。
 
 ## 效能現況
 
-- **第一次打開要下載**：55 個檔，gzip 後 353.3KB（2026-12-22 量；今日和時運合成「運勢」一頁後從 359.5KB 降下來。2026-11-30 從 413.9KB 瘦下來：名單驗證原本引用整份職業目錄，改成只用代號清單）。
-  - **這個數字少算一段**：它只算 `index.html` 宣告的檔。「運勢」一打開還會接著動態載入 15 個檔、47.7KB（`today-master.js`、`sky-day.js`、`day-panel.js` 等），
+- **第一次打開要下載**：55 個檔，gzip 後 267.6KB（2026-12-23 量 -85；上線的那一份，拿掉註解和空白，原始檔是 354.9KB）。
+  2026-11-30 原始檔從 413.9KB 瘦下來：名單驗證原本引用整份職業目錄，改成只用代號清單。
+  - **這個數字少算一段**：它只算 `index.html` 宣告的檔。「運勢」一打開還會接著動態載入 15 個檔、24.9KB（`today-master.js`、`sky-day.js`、`day-panel.js` 等），
     慢速網路下今天那一段要等它們到齊才畫得出來。`npm run check:perf` 會印這個數字，沒有設上限。
-    上線時會拿掉註解和空白（`npm run build:site`）：第一次打開 353.3 → 266.9KB，使用者切換 Pages 設定後生效（`docs/qa/performance.md`）。
-  - 最大的檔：`vendor/shared-chunk.js` 98.5KB（農曆函式庫）、`vendor/astronomy.min.js` 43KB、`css/app.css` 33KB、
-    `js/core/bazi.js` 20.8KB、`js/core/timing.js` 12.0KB、`js/views/me.js` 10.5KB。
+  - 最大的檔：`vendor/shared-chunk.js` 98.5KB（農曆函式庫）、`vendor/astronomy.min.js` 43KB、`css/app.css` 18.5KB、
+    `js/core/bazi.js` 13.5KB、`js/views/me.js` 8.4KB、`js/core/glossary.js` 6.7KB。
   - 農曆、天文函式庫是「運勢」計算本身要用的（一天的判斷看八字流日和占星行運，兩個都要），目前判斷拿不掉。
 - **時間**（`scripts/load-time.mjs`：Chromium 模擬 iPhone 13、CPU 降速 4 倍、第一次打開不走快取、5 次中位數）：
 

@@ -51,6 +51,8 @@ test('做出來的模組算出來和原始檔一樣（同一天、同一個人�
     assert.deepEqual(site.missing, []);
     assert.equal(site.rows.length, raw.rows.length, '檔案數一樣');
     assert.ok(site.total < raw.total * 0.85 && site.total > raw.total * 0.5, `${raw.total.toFixed(1)}KB → ${site.total.toFixed(1)}KB`);
+    // 下載量的上限（perf-budget.mjs）不寫檔、直接拿做好的內容算：要和真的寫出去的那一份一模一樣，上限才擋得到手機下載的東西
+    assert.deepEqual(measure(ROOT, raw.rows.map((r) => r.file), out).rows, site.rows, '上限量的不是上線的那一份');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

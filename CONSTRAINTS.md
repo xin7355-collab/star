@@ -44,7 +44,7 @@
 | 程式碼弱點（Semgrep ERROR） | ≤ 0 個 | `node scripts/code-scan.mjs` | CI |
 | 程式碼弱點（Semgrep WARNING） | ≤ 34 個 | `node scripts/code-scan.mjs` | CI |
 | 程式碼弱點（Semgrep 掃不了的） | ≤ 0 個 | `node scripts/code-scan.mjs` | CI |
-| 首次開啟下載量（gzip） | ≤ 360 KB | `node scripts/perf-budget.mjs` | 收尾、CI |
+| 首次開啟下載量（gzip） | ≤ 270 KB | `node scripts/perf-budget.mjs` | 收尾、CI |
 | 寫死的字級（css） | 剛好等於設計變數的寫變數；其他 ≤ 39 個 | `node scripts/design-tokens.mjs` | 收尾、CI |
 | 寫死的間距（css） | 剛好等於設計變數的寫變數；其他 ≤ 361 個 | `node scripts/design-tokens.mjs` | 收尾、CI |
 | 寫死的動畫時長（css） | 剛好等於設計變數的寫變數；其他 ≤ 79 個 | `node scripts/design-tokens.mjs` | 收尾、CI |
@@ -65,6 +65,9 @@
 首次開啟下載量是 index.html 宣告的樣式表、預載模組、入口程式加起來 gzip 後的大小。量大小不量時間：雲端 CI 量時間每次差很多。
 2026-11-30 從 414KB 瘦到 333KB（名單驗證改用代號清單，職業目錄約 81KB 不再第一次就下載），預算跟著從 450KB 收到 360KB：
 留約 8% 給正常的小功能；擋的是大退步（大函式庫或職業目錄被改成一開始就載入）。
+2026-12-23 起量的是上線的那一份（`scripts/build-site.mjs` 拿掉註解和空白），不是原始檔，上限跟著從 360KB 收到 270KB。
+同一版 -85 原始檔 354.9KB、上線的 267.6KB，照這個比例以前的 360KB 等於 271KB，所以是收緊。多寫註解不再佔額度；
+要加超過 2KB 的東西，放進用到才載入的模組。
 
 寫死的字級、間距、動畫時長（2026-12-20 起，V2 U12、M2）：`css/tokens.css` 定了字級 `--fs-*`、間距 `--sp-*`、動畫時長 `--dur-*`，
 值剛好等於變數的一律寫變數（tokens.css 加新變數時，等於那個值的寫死值也要一起換）。不在表上的舊值（11px、6px、0.45s…）分批換、

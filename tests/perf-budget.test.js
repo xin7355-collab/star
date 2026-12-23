@@ -7,6 +7,7 @@ import { readFileSync, mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildFiles } from '../scripts/build-site.mjs';
 import { firstLoadFiles, budgetOf, measure, todayFiles } from '../scripts/perf-budget.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -40,9 +41,14 @@ test('宣告了不存在的檔案會被列出來；大小照 gzip 算、由大�
   }
 });
 
-test('實際的 App：index.html 宣告的檔案都在，第一次打開的下載量在預算內', () => {
+// 量的是上線的那一份（拿掉註解和空白）：手機下載的是它。量成原始檔的話，數字會多四分之一
+test('實際的 App：index.html 宣告的檔案都在，第一次打開的下載量（上線的那一份）在預算內', async () => {
   const files = ['index.html', ...firstLoadFiles(readFileSync(join(ROOT, 'index.html'), 'utf8'))];
-  const res = measure(ROOT, files);
+  const res = measure(ROOT, files, await buildFiles());
+  const raw = measure(ROOT, files);
+  const kbOf = (r, f) => r.rows.find((x) => x.file === f).kb;
+  assert.ok(kbOf(res, 'js/app.js') < kbOf(raw, 'js/app.js') && kbOf(res, 'css/app.css') < kbOf(raw, 'css/app.css'), '量到的是原始檔，不是上線的那一份');
+  assert.equal(kbOf(res, 'vendor/shared-chunk.js'), kbOf(raw, 'vendor/shared-chunk.js'), 'vendor 原封不動，讀原始檔');
   assert.deepEqual(res.missing, []);
   assert.ok(files.includes('js/app.js') && files.includes('css/app.css'));
   assert.ok(res.total <= budgetOf(readFileSync(join(ROOT, 'CONSTRAINTS.md'), 'utf8')), `超過預算：${res.total.toFixed(1)}KB`);

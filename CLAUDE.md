@@ -75,7 +75,7 @@
 - 需要的 Secrets：GitHub 不需要。AI 短評（選用）在 Cloudflare Worker 設 `ANTHROPIC_API_KEY`（Secret）、
   `FORTUNE_KV`（KV 綁定）、`ALLOWED_ORIGINS`。
 - 部署在哪：GitHub Pages https://xin7355-collab.github.io/star/ ，推 main 後由 `.github/workflows/test.yml` 測完才上線
-  （Pages 的 Source 要設「GitHub Actions」；還是「Deploy from a branch」時照舊直接上線，見 docs/DEVELOPMENT.md）；Worker 手動貼
+  （Pages 的 Source 是「GitHub Actions」，2026-12-23 切換；有紅燈就不上線、網站留在上一版，見 docs/DEVELOPMENT.md）；Worker 手動貼
   `worker/dist/star-ai-worker.js` 到 Cloudflare。
 - 特別注意：
   - 使用者的生日、名單、紀錄只存在手機本機（localStorage／IndexedDB），不得新增任何會把個資送出去的請求；
