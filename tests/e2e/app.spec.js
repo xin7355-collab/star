@@ -299,6 +299,9 @@ test('運勢：最上面 7 格標出接下來哪一天順、哪一天要守，�
   await expect(strip.first()).toHaveAttribute('aria-pressed', 'true');
   await expect(strip.nth(4)).toHaveAttribute('aria-label', '12/26（六），順');
   await expect(hero.locator('.verdict')).toHaveText('偏守八字看要守，占星好壞參半・把握普通');
+  // 進場動畫播完才量：CI 的 WebKit 忙的時候，卡片還停在起點（往下 16px、縮成 0.985 倍），先量會剛好差 16.57px，
+  // 被當成「按下去跑掉了」（2026-12-23 兩次重跑才過）
+  await animationsDone(page);
   // 點 12/26：卡片換成那一天，字也換成「這天」，不會上面寫 12/26、裡面講今天
   const y0 = (await strip.nth(4).boundingBox()).y;
   await strip.nth(4).click();

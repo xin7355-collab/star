@@ -97,7 +97,7 @@ jobs:
       matrix:
         part: ['1/5', '2/5', '3/5', '4/5', '5/5', layout]
     # 最壞情況：安裝瀏覽器 3 次×5.5 分鐘（平常 30～60 秒）＋取回快取最多 3 分鐘、存最多 2 分鐘（平常幾秒）
-    # ＋E2E 最久 12 分鐘（平常每份 3～6 分鐘；分份的權重哪天沒生效，最久那份約 10 分鐘）＋其他 1 分鐘，約 34.5 分鐘。
+    # ＋E2E 最久 12 分鐘（平常每份 5～7 分鐘；分份的權重哪天沒生效，最久那份約 10 分鐘）＋其他 1 分鐘，約 34.5 分鐘。
     # tests/constraints.test.js 會算這筆帳：改了重試次數、每次的上限或步驟的時限，要放得進這個時限
     timeout-minutes: 35
     steps:
@@ -165,12 +165,12 @@ jobs:
         if: matrix.part != 'layout'
         run: npm run build:site
       # 每份條數一樣的話，最後一份全是 WebKit 的長測試，要 17 分鐘，前兩份 4、8 分鐘就跑完，上線都在等它（2026-12-23 量）。
-      # 改照每一條實際的秒數切：權重是每份的條數比，五份實測 3～6 分鐘。清單是連續切開的，權重只決定切在哪，不會漏掉或重複
+      # 改照每一條實際的秒數切：權重是每份的條數比，五份各約 5～7 分鐘（看 GitHub 給的機器快慢）。清單是連續切開的，權重只決定切在哪，不會漏掉或重複
       # （tests/constraints.test.js 真的把每一份列出來數）。PWTEST_SHARD_WEIGHTS 官方文件沒寫：以後被拿掉也只是退回平均分、變慢
       - name: E2E（Chromium 和 WebKit）
         if: matrix.part != 'layout'
         env:
-          PWTEST_SHARD_WEIGHTS: '207:106:78:36:19'
+          PWTEST_SHARD_WEIGHTS: '201:86:76:63:23'
           CI: '1'
           PW_WEBKIT: '1'
           SITE_DIR: _site
