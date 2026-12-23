@@ -580,11 +580,18 @@ export function whoFills(spot, people) {
 
 /**
  * 名單那幾行的白話。名單上一個都沒有時，給去哪裡找（和五種人卡同一句 find）。
+ * 優點一樣的人寫在一起、優點只講一次（2026-12-23）：名單長時三個人常常是同一項，
+ * 「（有主見、能帶頭；八字上也是）」連寫三遍，手機上佔四行，重點反而看不到。
  * @param {{name?:string, pron?:string, life?:'work'|'old'|'young'}} o name：稱呼（看自己是「你」）；pron：代名詞；life：這個人的年紀
  */
 export function fillLines(f, spot, { name = '你', pron = '你', life = 'work' } = {}) {
   const lines = [];
-  if (f.byTrait.length) lines.push(`個性補得到：${f.byTrait.map((x) => `${x.name}（${x.labels.join('、')}${x.also ? '；八字上也是' : ''}）`).join('、')}。`);
+  const same = new Map(); // 括號裡的字 → 名字（照第一次出現的順序）
+  for (const x of f.byTrait) {
+    const why = `${x.labels.join('、')}${x.also ? '；八字上也是' : ''}`;
+    same.set(why, [...(same.get(why) || []), x.name]);
+  }
+  if (same.size) lines.push(`個性補得到：${[...same].map(([why, names]) => `${names.join('、')}（${names.length > 1 ? '都是' : ''}${why}）`).join('、')}。`);
   if (f.byRole.length) lines.push(`八字上是「${roleName(spot.fix, pron, life)}」：${f.byRole.join('、')}。`);
   if (!lines.length) lines.push(`名單上還沒有。${say(ROLE_PEOPLE[spot.fix].find, life, name)}`);
   return lines;

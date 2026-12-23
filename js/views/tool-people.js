@@ -269,7 +269,8 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     const k = N.stuckPick(domain, levels, life);
     const names = matched ? matched.byRole[k.role].map((x) => x.name) : null;
     fill(answer,
-      h('p', {}, h('b', { text: `先找${titleOf[k.role]}` }), `：${k.help}。`),
+      // 卡片標題就是「卡關時先找誰」，答案不再唸一次「先找」：多那兩個字，手機上第二行只剩「戶。」，名單 20 人時整頁超過 5 屏
+      h('p', {}, h('b', { text: titleOf[k.role] }), `：${k.help}。`),
       !matched ? (matchFailed ? h('p', { class: 'warn', text: MATCH_FAIL }) : h('p', { class: 'muted small', text: '名單比對中…' }))
         : names.length ? h('p', { class: 'say', text: `名單上是：${names.join('、')}` })
           : h('p', { class: 'say', text: `名單上還沒有。${T.say(T.ROLE_PEOPLE[k.role].find, life, W)}` }));

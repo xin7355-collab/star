@@ -359,7 +359,7 @@ export const NEED_CLOSING = {
 
 /**
  * 五種人幫哪些生活領域、卡關時先找誰（App 整理的對照，不是古書原文，畫面要標明）。help 是「這種人在這件事上做什麼」，
- * 畫面寫成「先找帶資源、帶案子的人：牽線、介紹客戶」，所以不重複 ROLE_BRIEF 的字（以前「帶案子的人：帶案子、帶客戶」）；
+ * 畫面寫成「帶資源和機會給你的人：牽線、介紹客戶」，所以不重複 ROLE_BRIEF 的字（以前「帶案子的人：帶案子、帶客戶」）；
  * 沒有代名詞（看家人的盤也通）。roles 照這個領域的相關程度排，
  * 重要度一樣時先列的優先。每個領域至少放兩類、而且不會兩類都是忌神：身強忌印比劫、身弱忌財官殺、中和只忌一類，
  * 怎麼排都找得到不是「適量就好」的那一類（people-need.test.js 逐一驗過）。
@@ -456,7 +456,7 @@ export const KID_TIP = {
  */
 export const KID_SKIP = (names, self, you = false) => (you
   ? `${names.length ? `你和${names.join('、')}` : '你'}未滿 18 歲，不列進這五種人。`
-  : `未滿 18 歲的孩子不列進這五種人：${names.join('、')}。${self ? '你和孩子的關係，到「我的」打開卡片看。' : ''}`);
+  : `未滿 18 歲的孩子不列入：${names.join('、')}。${self ? '你和孩子的關係，到「我的」打開卡片看。' : ''}`);
 
 /**
  * 看的人（名單上的「我」）未滿 18 歲、對方已經成年（people-need.js 的 kidOf 反過來用）：每個人的卡片「反過來」的做法、
@@ -561,7 +561,7 @@ export const WEAK_LACK = {
  * 和每個人的卡片同一套）有其中一項，就是「個性補得到」的人
  */
 export const WEAK_WANT = {
-  印: { who: (P) => `沉得住氣、肯教${P}、會提醒${P}想後路的人`, tags: ['learning', 'analytic', 'caring'] },
+  印: { who: (P) => `沉得住氣、肯教${P}、會想後路的人`, tags: ['learning', 'analytic', 'caring'] },
   比劫: { who: (P) => `講義氣、肯跟${P}一起扛的夥伴`, tags: ['lead', 'social'] },
   食傷: { who: () => '會表達、敢講、點子多的人', tags: ['creative', 'social'] },
   財: { who: () => '務實、算得清楚、講結果的人', tags: ['wealth', 'steady'] },

@@ -189,6 +189,6 @@ test('名單註記：看大人的頁面時，「我」未滿 18 歲不列進名�
   assert.equal(KID_SKIP(['小寶'], false, true), '你和小寶未滿 18 歲，不列進這五種人。');
   assert.equal(KID_SKIP([], false, true), '你未滿 18 歲，不列進這五種人。');
   // 大人看：照舊
-  assert.equal(KID_SKIP(['小寶'], false), '未滿 18 歲的孩子不列進這五種人：小寶。');
-  assert.equal(KID_SKIP(['小寶', '小安'], true), '未滿 18 歲的孩子不列進這五種人：小寶、小安。你和孩子的關係，到「我的」打開卡片看。');
+  assert.equal(KID_SKIP(['小寶'], false), '未滿 18 歲的孩子不列入：小寶。');
+  assert.equal(KID_SKIP(['小寶', '小安'], true), '未滿 18 歲的孩子不列入：小寶、小安。你和孩子的關係，到「我的」打開卡片看。');
 });

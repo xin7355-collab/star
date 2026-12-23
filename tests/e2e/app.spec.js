@@ -1513,7 +1513,7 @@ test('我需要的人（12/15）：貴人專題點過來；老師總評、五種
   const weak = dv.locator('#people-weak');
   await expect(weak.locator('.need-weak h3')).toHaveText(['什麼都想自己來，別人的話聽不進去', '本事好，卻不太會變成錢']);
   await expect(weak.locator('.need-weak').first()).toContainText('要找：有紀律、會督促你、敢對你說不的人。');
-  await expect(weak.locator('.need-names')).toHaveText(['個性補得到：小美（有主見、能帶頭）、小陳（有主見、能帶頭）。', '八字上是「帶資源和機會給你的人」：阿傑。']);
+  await expect(weak.locator('.need-names')).toHaveText(['個性補得到：小美、小陳（都是有主見、能帶頭）。', '八字上是「帶資源和機會給你的人」：阿傑。']);
   // 盲點的白話、走到哪步大運收在摺疊裡
   const why = weak.locator('#people-weak-why');
   await expect(why.locator('summary')).toHaveText('盲點怎麼來、哪幾年自己補得到');
@@ -1531,10 +1531,10 @@ test('我需要的人（12/15）：貴人專題點過來；老師總評、五種
   const what = stuck.getByRole('combobox', { name: '卡在哪一件事' });
   const answer = stuck.locator('.need-answer');
   await expect(what).toHaveValue('work');
-  await expect(answer).toContainText('先找帶資源和機會給你的人：牽線、介紹客戶。');
+  await expect(answer.locator('p').first()).toHaveText('帶資源和機會給你的人：牽線、介紹客戶。');
   await expect(answer).toContainText('名單上是：阿傑');
   await what.selectOption('health');
-  await expect(answer).toContainText('先找給你目標、管得住你的人：盯作息、提醒回診。');
+  await expect(answer.locator('p').first()).toHaveText('給你目標、管得住你的人：盯作息、提醒回診。');
   await expect(answer).toContainText('名單上還沒有。');
   // 推算過程收起來；術語放裡面
   await expect(dv.locator('#people-process')).toBeHidden();
@@ -1559,7 +1559,7 @@ test('我需要的人（12/15）：貴人專題點過來；老師總評、五種
   await expect(roles.locator('button.need-chip')).toHaveCount(0);
   await expect(helps.locator('.need-helps').nth(1)).toHaveText('幫得上：辦事、手續（介紹熟人、問到對的窗口）；錢（指點門路、通報好消息）');
   await expect(what).toHaveValue('health');
-  await expect(answer).toContainText('先找督促她、管得住她的人：盯作息、提醒回診。');
+  await expect(answer.locator('p').first()).toHaveText('督促她、管得住她的人：盯作息、提醒回診。');
   // 媽媽沒有明顯的盲點：照實說，不硬湊；她六十歲以上，講平常多走動（12/17 以前是大人的「來往就好」）；說明「個性補得到」的那行跟著不放
   await expect(weak).toContainText('媽媽的命盤沒有特別多、也沒有特別缺的一類，沒有明顯的盲點：照上面五種人的建議，平常多和這些人走動就好。');
   await expect(weak).not.toContainText('個性補得到');
@@ -1625,9 +1625,9 @@ test('看孩子（12/15）：未滿 18 歲用孩子的講法——五種人的�
   const what = stuck.getByRole('combobox', { name: '卡在哪一件事' });
   await expect(what.locator('option')).toHaveText(['讀書', '才藝、興趣', '心情、交友', '身體']);
   const answer = stuck.locator('.need-answer');
-  await expect(answer).toContainText('先找替他訂規矩、管得住他的人：排進度、盯功課。');
+  await expect(answer.locator('p').first()).toHaveText('替他訂規矩、管得住他的人：排進度、盯功課。');
   await what.selectOption('learn');
-  await expect(answer).toContainText('先找帶他見世面、給他機會的人：找課程、報名比賽。');
+  await expect(answer.locator('p').first()).toHaveText('帶他見世面、給他機會的人：找課程、報名比賽。');
   const weak = dv.locator('#people-weak');
   await expect(weak.locator('.need-weak h3')).toHaveText(['很努力，成果卻常不如付出']);
   // 人生階段：第一段（10 歲起）用孩子的講法；第二段（30 歲起）那時已經在上班，照上班年紀講（不檢查）
@@ -1684,7 +1684,7 @@ test('看孩子第二輪（12/15）：孩子不列成大人的幫手（名單對
   await tool.selectOption('people');
   // 自己的「我需要的人」：孩子不列進五種人、貴人生肖、卡關的名單，另外一行說到哪裡看
   const roles = dv.locator('#people-roles');
-  await expect(roles.locator('#people-kids')).toHaveText('未滿 18 歲的孩子不列進這五種人：小寶、小安。你和孩子的關係，到「我的」打開卡片看。');
+  await expect(roles.locator('#people-kids')).toHaveText('未滿 18 歲的孩子不列入：小寶、小安。你和孩子的關係，到「我的」打開卡片看。');
   await expect(roles.locator('.need-role.lv-need .need-name')).toHaveText(['阿傑']);
   await expect(roles.locator('.need-role.lv-normal')).toContainText('名單上還沒有。');
   await expect(roles.locator('.need-foot')).toContainText('貴人生肖（兔、蛇、牛、羊）：名單上還沒有。');
@@ -1698,9 +1698,9 @@ test('看孩子第二輪（12/15）：孩子不列成大人的幫手（名單對
   await expect(dv.locator('#people-master').getByRole('heading', { name: '媽媽需要哪些人' })).toBeVisible();
   await expect(what.locator('option')).toHaveText(['辦事、手續', '錢', '感情家庭', '身體', '想學東西']);
   await expect(what).toHaveValue('work');
-  await expect(answer).toContainText('先找督促她、管得住她的人：記期限、提醒去辦。');
+  await expect(answer.locator('p').first()).toHaveText('督促她、管得住她的人：記期限、提醒去辦。');
   await expect(answer).toContainText('名單上還沒有。');
-  await expect(roles.locator('#people-kids')).toHaveText('未滿 18 歲的孩子不列進這五種人：小寶、小安。');
+  await expect(roles.locator('#people-kids')).toHaveText('未滿 18 歲的孩子不列入：小寶、小安。');
   for (const part of [roles, stuck]) await expect(part).not.toContainText(/工作|客戶|案子|主管/);
   // 「我的」打開孩子的卡片：第一段是孩子的講法，不標「最需要」這類等級、不列「幫得上」（以前小寶是「給你目標、管得住你的人」）
   await tab(page, 'me');
@@ -12724,15 +12724,17 @@ test('開運佈置、我需要的人：結論在第一屏（2026-12-23 收短）
   await expect(dv.locator('#people-quick').getByRole('button', { name: '看是哪一種人' })).toBeVisible();
 });
 
+/** 名單很長的人：連自己和媽媽共 21 位（虛構）。兩位沒填出生時間、兩位未滿 18 歲 */
+const FOLK = [['小美', '女', 1992, 3, 9, '14:30'], ['阿傑', '男', 1988, 3, 3, ''], ['阿芳', '女', 1980, 11, 22, ''], ['小寶', '男', 2020, 5, 5, '10:00'], ['阿嬤', '女', 1945, 2, 2, '07:00'], ['阿月', '女', 1985, 11, 25, '20:00'], ['三姨', '女', 1954, 6, 7, '13:00'],
+  ['四姨', '女', 1958, 6, 18, '13:00'], ['五姨', '女', 1964, 12, 28, '07:00'], ['三嬸', '女', 1961, 6, 8, '14:00'], ['三叔', '男', 1966, 12, 25, '10:00'], ['姑婆', '女', 1948, 3, 12, '10:00'], ['舅公', '男', 1950, 5, 19, '09:00'],
+  ['姨婆', '女', 1956, 12, 24, '20:00'], ['二伯', '男', 1967, 1, 1, '12:00'], ['小凱', '男', 2018, 6, 24, '08:00'], ['阿哲', '男', 1999, 11, 18, '16:00'], ['表哥', '男', 1980, 6, 1, '10:00'], ['表姊', '女', 1980, 6, 13, '16:00']]
+  .map(([name, gender, year, month, day, time], i) => ({ id: `p-00000000000000${i + 10}`, name, gender, createdAt: '2026-12-15T00:00:00.000Z',
+    raw: { calendar: 'solar', era: 'ad', year, month, day, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null } }));
+
 test('我需要的人：名單 21 個人也在 5 屏內（2026-12-23）——每一種人先列 3 位、有好記號的排前面，按「還有 4 位」就地展開；弱點要誰補只列最合適的 3 位，其他人在摺疊裡', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
   await page.clock.setFixedTime(new Date('2026-12-23T10:00:00+08:00'));
-  const folk = [['小美', '女', 1992, 3, 9, '14:30'], ['阿傑', '男', 1988, 3, 3, ''], ['阿芳', '女', 1980, 11, 22, ''], ['小寶', '男', 2020, 5, 5, '10:00'], ['阿嬤', '女', 1945, 2, 2, '07:00'], ['阿月', '女', 1985, 11, 25, '20:00'], ['三姨', '女', 1954, 6, 7, '13:00'],
-    ['四姨', '女', 1958, 6, 18, '13:00'], ['五姨', '女', 1964, 12, 28, '07:00'], ['三嬸', '女', 1961, 6, 8, '14:00'], ['三叔', '男', 1966, 12, 25, '10:00'], ['姑婆', '女', 1948, 3, 12, '10:00'], ['舅公', '男', 1950, 5, 19, '09:00'],
-    ['姨婆', '女', 1956, 12, 24, '20:00'], ['二伯', '男', 1967, 1, 1, '12:00'], ['小凱', '男', 2018, 6, 24, '08:00'], ['阿哲', '男', 1999, 11, 18, '16:00'], ['表哥', '男', 1980, 6, 1, '10:00'], ['表姊', '女', 1980, 6, 13, '16:00']]
-    .map(([name, gender, year, month, day, time], i) => ({ id: `p-00000000000000${i + 10}`, name, gender, createdAt: '2026-12-15T00:00:00.000Z',
-      raw: { calendar: 'solar', era: 'ad', year, month, day, leap: false, knowTime: Boolean(time), time, placeId: 'taipei', lat: null, lon: null, tz: 'Asia/Taipei', fold: null, solar: null } }));
-  await seed(page, [ME, MOM, ...folk]);
+  await seed(page, [ME, MOM, ...FOLK]);
   await page.goto('/');
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
@@ -12750,8 +12752,8 @@ test('我需要的人：名單 21 個人也在 5 屏內（2026-12-23）——每
   await expect(roles.locator('.need-role.lv-normal button.need-chip:visible .need-name')).toHaveText(['阿月']);
   // 弱點要誰補：外面只列最合適的 3 位（個性和八字都對得上的先），五位都在摺疊裡
   const weak = dv.locator('#people-weak');
-  await expect(weak.locator('.need-names').first()).toHaveText('個性補得到：三叔（自律負責、守規矩；八字上也是）、小美（有主見、能帶頭）、三姨（有主見、能帶頭）等 5 位。');
-  await expect(weak.locator('#people-weak-why .need-stage').first()).toContainText('、姑婆（有主見、能帶頭）、舅公（有主見、能帶頭）。');
+  await expect(weak.locator('.need-names').first()).toHaveText('個性補得到：三叔（自律負責、守規矩；八字上也是）、小美、三姨（都是有主見、能帶頭）等 5 位。');
+  await expect(weak.locator('#people-weak-why .need-stage').first()).toContainText('、小美、三姨、姑婆、舅公（都是有主見、能帶頭）。');
   await expect(weak.locator('#people-weak-why .need-stage').first()).toContainText('八字上是「給你目標、管得住你的人」：阿芳、阿月。');
   await settled(page, 'destiny');
   const screens = await page.evaluate(() => document.documentElement.scrollHeight / 664);
@@ -12770,6 +12772,30 @@ test('我需要的人：名單 21 個人也在 5 屏內（2026-12-23）——每
   await expect(roles.locator('.pcard')).toHaveCount(0);
   await expect(more).toHaveText('還有 4 位');
   await expect(more).toBeFocused();
+});
+
+test('我需要的人：名單 21 個人、名字都三個字，看誰的頁面都在 5 屏內（2026-12-23）——以前沒填出生時間的那位超過，優點一樣的三個人各寫一次佔四行', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 664 });
+  await page.clock.setFixedTime(new Date('2026-12-23T10:00:00+08:00'));
+  // 名字長短會多出好幾行：兩個字的名單量得過，換成常見的三個字就不一定
+  const folk = FOLK.map((x, i) => ({ ...x, name: `${'甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申'[i]}${x.name}` }));
+  await seed(page, [ME, MOM, ...folk]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('people');
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  const all = {};
+  for (const x of [ME, MOM, ...folk]) {
+    await who.selectOption(x.id);
+    await expect(dv.locator('#people-master h2')).toHaveText(`${x.self ? '我' : x.name}需要哪些人`);
+    // 名單、弱點、卡關三張都比對完，才是真正的高度
+    for (const id of ['people-roles', 'people-weak', 'people-stuck']) await expect(dv.locator(`#${id}`)).not.toHaveAttribute('aria-busy', /./);
+    all[x.name] = await page.evaluate(() => document.documentElement.scrollHeight / 664);
+  }
+  expect(Object.keys(all).length).toBe(21);
+  expect(Object.entries(all).filter(([, screens]) => screens > 5).map(([name, screens]) => `${name} ${screens.toFixed(2)} 屏`)).toEqual([]);
 });
 
 /** 第一層：老師說的結論和建議（V2 U3：不小於 15px）。每一個都要在走過的畫面裡真的出現過，改名後才不會什麼都沒量到也通過 */
