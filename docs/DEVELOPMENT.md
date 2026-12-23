@@ -6,7 +6,7 @@
   E2E（拆五份平行）、版面和文案稽核**全部綠燈才上線**；有一個紅燈，網站就留在上一版。
   - 上線的不是原始檔，是 `npm run build:site` 做出來的 `_site/`：只拿掉註解和多餘的空白，不改變數名、不改寫語法、不合併檔案
     （`vendor/`、圖示、授權檔原封不動）。E2E 測的就是這一份（`SITE_DIR=_site`）。
-  - Pages 的 Source 是「GitHub Actions」（使用者 2026-12-23 切換）。推上去到看得到約 14～17 分鐘；想提早知道結果，看那次執行的 `deploy`。
+  - Pages 的 Source 是「GitHub Actions」（使用者 2026-12-23 切換）。推上去到看得到約 8 分鐘；想提早知道結果，看那次執行的 `deploy`。
   - `site` 失敗但測試都過（問不到 GitHub、下載套件斷線）：到那次執行的頁面按「Re-run failed jobs」，只重跑上線那一段，約 1 分鐘。
   - 要退回舊方式：https://github.com/xin7355-collab/star/settings/pages 的 Source 選「Deploy from a branch」→「main」、「/ (root)」→「Save」，
     GitHub 會改成直接送 main 的原始檔（推了就上線，不等測試）；這時 `site` 只印一行說明就略過、不會紅燈。

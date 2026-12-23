@@ -129,8 +129,9 @@ test('CI 安裝瀏覽器：重試前收掉留下來的 apt-get，最壞的安裝
   const jobMin = Number(job.match(/\n {4}timeout-minutes: (\d+)/)[1]);
   // 有自己時限的步驟（取回、存快取）以最壞情況算滿
   const stepMin = [...job.matchAll(/\n {8}timeout-minutes: (\d+)/g)].reduce((sum, m) => sum + Number(m[1]), 0);
-  // 其餘步驟：E2E 最慢約 14 分鐘＋版面稽核 3 分鐘＋文案稽核與前置約 1 分鐘（2026-12 的 CI 紀錄）
-  const restMin = 18;
+  // 其餘步驟：E2E 最久 12 分鐘（2026-12-23 的 CI 紀錄每份 3～6 分鐘；分份的權重沒生效時，最久那份約 10 分鐘）＋前置約 1 分鐘。
+  // 版面和文案稽核自己一份，約 5 分鐘
+  const restMin = 13;
   const installMin = (tries * (limit + kill)) / 60;
   assert.ok(tries >= 2, '安裝要能重試');
   assert.ok(installMin + stepMin + restMin <= jobMin,
