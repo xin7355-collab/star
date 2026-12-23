@@ -3,7 +3,7 @@
 ## 部署
 
 - **網站**：GitHub Pages，https://xin7355-collab.github.io/star/ 。推 main 之後由 `.github/workflows/test.yml` 上線：單元測試、弱點掃描、
-  E2E（拆三份平行）、版面和文案稽核**全部綠燈才上線**；有一個紅燈，網站就留在上一版。
+  E2E（拆五份平行）、版面和文案稽核**全部綠燈才上線**；有一個紅燈，網站就留在上一版。
   - 上線的不是原始檔，是 `npm run build:site` 做出來的 `_site/`：只拿掉註解和多餘的空白，不改變數名、不改寫語法、不合併檔案
     （`vendor/`、圖示、授權檔原封不動）。E2E 測的就是這一份（`SITE_DIR=_site`）。
   - Pages 的 Source 是「GitHub Actions」（使用者 2026-12-23 切換）。推上去到看得到約 14～17 分鐘；想提早知道結果，看那次執行的 `deploy`。
@@ -224,6 +224,8 @@
    整段讀不懂；`tests/constraints.test.js` 檢查）。
 3. **e2e**：Chromium 與 WebKit（Safari 的引擎）各跑一次 E2E（預設在「減少動態效果」下跑，另有一組開著動畫），
    再跑 design-qa；報告與快照上傳成 Actions 附件（保留 7 天）。
+   E2E 分五台跑，照「時間」不照「條數」分（`PWTEST_SHARD_WEIGHTS`，每份的條數比）：WebKit 一條平均 12 秒、Chromium 4 秒，最慢的兩條各要兩分多鐘。
+   加了很多測試後，各份「E2E」那一步的時間差超過 3 分鐘時，把最久那一份的權重調小、最短的調大。有沒有漏掉測試由 `tests/constraints.test.js` 實際列出來數。
    WebKit 要的系統套件存在 Actions 快取，安裝前取回、測試後有新的才存（一週沒用會被 GitHub 清掉，清掉後第一次照舊從鏡像站下載）。
    記錄裡安裝那一步的 `Need to get 2400 kB/164 MB` 前面遠小於後面，就是快取有用到（前面是這次還要下載的量）。
    裝好時只存「現在裝著的那個版本」（比套件＋版本，不比架構：26.04 的檔名是 `_amd64v3.deb`、dpkg 記 `amd64`），

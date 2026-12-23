@@ -4,9 +4,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { RULES } from '../scripts/floor-guard.mjs';
 import { limitsOf, resultsOf, judge } from '../scripts/coverage-gate.mjs';
 
@@ -81,11 +83,38 @@ test('上線：每一個檢查都過、只在 main 才上線；能寫入網站�
   assert.match(site, /run: npm run build:site[\s\S]*uses: actions\/upload-pages-artifact@[\s\S]*path: _site/);
   assert.match(e2e, /run: npm run build:site[\s\S]*SITE_DIR: _site[\s\S]*npm run test:e2e -- --shard="\$PART"/);
   assert.match(read('playwright.config.js'), /process\.env\.SITE_DIR/);
-  // 拆開跑的幾份合起來要是全部（1/3、2/3、3/3），少一份就有測試沒跑到
+  // 拆開跑的幾份合起來要是全部（1/5、2/5…5/5），少一份就有測試沒跑到
   const parts = e2e.match(/\n {8}part: \[([^\]]+)\]/)[1].split(',').map((x) => x.trim().replace(/'/g, ''));
   const shards = parts.filter((p) => p !== 'layout');
   assert.ok(shards.length > 1 && parts.length === shards.length + 1, parts.join('、'));
   assert.deepEqual(shards, shards.map((_, i) => `${i + 1}/${shards.length}`));
+});
+
+// 照時間分份（PWTEST_SHARD_WEIGHTS）是 Playwright 沒寫在文件裡的設定：升級後行為變了，可能有測試沒分到任何一份，
+// 每一份照樣綠燈、照樣上線。所以真的把每一份列出來數，不只看設定寫得對不對
+test('E2E 照時間分份：每一份列出來加起來剛好是全部，沒有漏掉、沒有重複；最慢的那幾條自己一份', async () => {
+  const e2e = jobOf(read('.github/workflows/test.yml'), 'e2e');
+  const shards = [...e2e.match(/\n {8}part: \[([^\]]+)\]/)[1].matchAll(/\d+\/\d+/g)].map((m) => m[0]);
+  const weights = e2e.match(/\n {10}PWTEST_SHARD_WEIGHTS: '([\d:]+)'\n/)[1];
+  assert.equal(weights.split(':').length, shards.length, '權重的個數要和份數一樣');
+  // NODE_V8_COVERAGE 清掉：跑覆蓋率時子程式會跟著記，把 Playwright 自己的程式也算進去，只會變慢
+  const env = { ...process.env, PW_WEBKIT: '1', NODE_V8_COVERAGE: '' };
+  const list = async (args) => {
+    const { stdout } = await promisify(execFile)('npx', ['playwright', 'test', '--list', '--reporter=json', ...args],
+      { cwd: fileURLToPath(new URL('..', import.meta.url)), env: { ...env, PWTEST_SHARD_WEIGHTS: args.length ? weights : '' }, maxBuffer: 64e6 });
+    const out = [];
+    const walk = (s, path) => {
+      for (const p of s.specs || []) for (const t of p.tests) out.push([t.projectName, ...path, p.title].join('｜'));
+      for (const x of s.suites || []) walk(x, [...path, x.title]);
+    };
+    for (const s of JSON.parse(stdout).suites) walk(s, []);
+    return out;
+  };
+  const [all, ...parts] = await Promise.all([list([]), ...shards.map((x) => list([`--shard=${x}`]))]);
+  assert.ok(all.length > 400, `只列出 ${all.length} 條`);
+  assert.equal(new Set(all).size, all.length, '有兩條測試同名，數不準');
+  assert.deepEqual(parts.flat().sort(), [...all].sort(), '有測試沒分到任何一份，或分到兩份');
+  assert.ok(parts.at(-1).length < all.length / shards.length / 2, `權重沒有生效（最後一份 ${parts.at(-1).length} 條）：會退回平均分，上線要多等十分鐘`);
 });
 
 test('CI 安裝瀏覽器：重試前收掉留下來的 apt-get，最壞的安裝時間加上測試放得進 e2e 的時限', () => {
