@@ -84,18 +84,18 @@ test('狀態表：每個畫面該有的狀態一種都沒漏（資料畫面要�
     return need.filter((s) => states.filter((x) => x === s).length !== 1).map((s) => `${k}：${s}`);
   });
   assert.deepEqual(missing, []);
-  // 命盤的工具、占卜四種、今日、時運、我的都要在表上：新增一大塊畫面時一起補
-  for (const s of ['今日', '時運', '命盤的 18 個工具', '解惑的結果', '塔羅的結果', '配對的結果', '樂透的結果', '名單與「我的」']) {
+  // 命盤的工具、占卜四種、運勢（今天、這個月、今年、挑日子）、我的都要在表上：新增一大塊畫面時一起補
+  for (const s of ['運勢', '運勢的這個月、今年', '挑日子（擇日、近期提醒、農民曆）', '命盤的 18 個工具', '解惑的結果', '塔羅的結果', '配對的結果', '樂透的結果', '名單與「我的」']) {
     assert.ok(by.has(`${s}｜data_view`), `表上少了「${s}」`);
   }
 });
 
 test('狀態表檢查本身：改名的測試、不存在的快照、搬走的檔案、沒寫原因的不適用都抓得到', () => {
-  const T = { titles: ['今日：綜合指數', '今日：朗讀'], qa: 'snap(page, `${prefix}today`, w); snap(page, \'empty-me\', w)', has: (f, t) => f === 'js/a.js' && t === '有字' };
+  const T = { titles: ['運勢：綜合指數', '運勢：朗讀'], qa: 'snap(page, `${prefix}today`, w); snap(page, \'empty-me\', w)', has: (f, t) => f === 'js/a.js' && t === '有字' };
   const row = (status, evidence, note = '') => ['某畫面', 'data_view', 'error', status, evidence, note];
   const bad = (r) => staleRows([r], T).length;
-  assert.equal(bad(row('DONE', 'e2e:今日：綜合')), 0);
-  assert.equal(bad(row('DONE', 'e2e:今日：')), 1, '開頭一樣的有兩條，分不出是哪一條');
+  assert.equal(bad(row('DONE', 'e2e:運勢：綜合')), 0);
+  assert.equal(bad(row('DONE', 'e2e:運勢：')), 1, '開頭一樣的有兩條，分不出是哪一條');
   assert.equal(bad(row('DONE', 'e2e:以前的名字')), 1);
   assert.equal(bad(row('DONE', 'qa:long:today')), 0);
   assert.equal(bad(row('DONE', 'qa:standard:empty-me')), 0);
@@ -106,7 +106,7 @@ test('狀態表檢查本身：改名的測試、不存在的快照、搬走的�
   assert.equal(bad(row('DONE', '各測試都有看')), 1);
   assert.equal(bad(row('NA', '')), 1);
   assert.equal(bad(row('NA', '', '同步的')), 0);
-  assert.equal(bad(row('PARTIAL', 'e2e:今日：綜合')), 1);
+  assert.equal(bad(row('PARTIAL', 'e2e:運勢：綜合')), 1);
   assert.deepEqual(cells('a,"b,「c」","d ""e"" f",'), ['a', 'b,「c」', 'd "e" f', '']);
 });
 

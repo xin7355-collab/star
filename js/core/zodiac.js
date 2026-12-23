@@ -93,7 +93,7 @@ export function formatDegree(lon) {
 
 /**
  * 太陽星座取哪一座：時間確定就是那一座；沒有出生時間又剛好是換座日，取當天佔比較長的那一座。
- * 今日、時運、樂透、配對都用這個——以前各頁各取各的，換座日出生的人在今日看到巨蟹、到時運變獅子。
+ * 配對、綜合解讀、近期提醒都用這個——以前各頁各取各的，換座日出生的人在一頁看到巨蟹、到下一頁變獅子。
  */
 export function mainSunSign(natal) {
   if (!natal || !natal.sun) return null;

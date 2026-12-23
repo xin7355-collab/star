@@ -362,7 +362,7 @@ export function mountMatch(root, ctx) {
           days.length
             ? h('ul', { class: 'reasons' }, days.map((d) => h('li', { class: 'tone-good' }, h('b', { text: d.label }), h('span', { text: `　${d.reasons.map((x) => x.text).join('；') || '兩人都順'}` }))))
             : h('p', { class: 'muted small', text: '接下來 45 天沒有兩個人都順的日子：重要的事挑其中一人順的日子，另一人多包容。' }),
-          h('p', { class: 'muted small', text: '看兩人各自的流日沖合、農民曆宜忌；只有一個人填生日的話，到「時運」→擇日看自己的。' }),
+          h('p', { class: 'muted small', text: '看兩人各自的流日沖合、農民曆宜忌；只有一個人填生日的話，到「運勢 → 挑日子」看自己的。' }),
         ] : null,
       ];
       const both = people.every((p) => p.input);
@@ -393,10 +393,9 @@ export function mountMatch(root, ctx) {
     draw();
     if (!people.every((p) => p.input)) return;
     try {
-      const [B, F, FM, T] = await Promise.all([import('../core/bazi.js'), import('../core/fengshui.js'), import('../core/family.js'), import('../core/timing.js')]);
+      const [B, F, FM, T] = await Promise.all([import('../core/bazi.js'), import('../core/fengshui.js'), import('../core/family.js'), import('../core/choose-days.js')]);
       const settings = ctx.getSettings();
-      const tz = people[0].natal?.tz || DEFAULT_TZ;
-      const today = zoneToday(tz);
+      const today = zoneToday(DEFAULT_TZ);
       const ms = people.map((p, i) => {
         const bz = B.buildBazi(p.input, { gender: p.gender || null, sect: settings.sect, solarTime: settings.solarTime, today });
         if (!bz.ok) return null;
@@ -405,8 +404,8 @@ export function mountMatch(root, ctx) {
       if (!ms.every(Boolean)) throw new Error('生日資料不完整');
       bazi = { pair: FM.pairOf(ms[0], ms[1], names[0], names[1]), a: ms[0], b: ms[1] };
       watch = FM.familyOverview(ms, today.y).watch;
-      const pick = (m) => T.chooseDays('love', { from: today, days: 45, bazi: m.bazi, gender: m.gender || null, tz }).days;
-      days = sharedDays(pick(ms[0]), pick(ms[1]), 3, names);
+      const pick = (m, i) => T.chooseDays('love', { from: today, days: 45, bazi: m.bazi, natal: people[i].natal, gender: m.gender || null }).days;
+      days = sharedDays(pick(ms[0], 0), pick(ms[1], 1), 3, names);
     } catch (err) {
       // 八字算不出來（資料不完整、日期超出曆法範圍）：只用星盤，不讓整個配對失敗，但要說出來（不默默少一塊）。
       // 檔案下載不到是另一回事：叫人去檢查生日，怎麼看都是對的

@@ -52,7 +52,7 @@
   - 新版接手時，開著的舊頁面記憶體裡還是舊檔：一開始就載入的模組改了 export（改名、搬檔），舊頁面延後載入的新檔就會對不上。
     `js/ui/update.js` 會在接手時重載、`js/ui/stale-module.js` 會自動恢復，但改 export 時還是先想一下舊頁面會不會載到新檔。
   - `js/ui/stale-module.js` 不能 import 任何檔案（測試會擋）：換版途中舊頁面也可能載到新版的它。
-- 改了 import 關係後跑 `node scripts/gen-preload.mjs`（測試檢查清單同步）。預設分頁「今日」一定會動態載入的模組列在
+- 改了 import 關係後跑 `node scripts/gen-preload.mjs`（測試檢查清單同步）。預設分頁「運勢」一定會動態載入的模組列在
   `EAGER`，也一起預載；其他分頁的模組維持用到才載入。
 - 畫面文字一律用 `textContent`，不用 `innerHTML`（測試會擋）。換掉子元素用 `dom.js` 的 `fill()`，
   不要直接用 `replaceChildren`（它會把 null 印成文字「null」，測試會擋）。
@@ -125,13 +125,13 @@
 - 老師卡的每一點（`points`）要標講的是哪段時間：`scale`（一輩子、十年、年、月、日、時辰、這件事）和 `period`（名稱、起訖日、哪天換年），
   一律用 `js/core/span.js` 的 `natalSpan()`、`yearSpan()`、`daySpan()`… 產生，不要自己組。算不出起訖日就不寫，不能猜一個。
   `lintMaster()` 會核對：結論點名的年份要在期間裡、期間不能多記卡片沒講的年份。第一層最後一行「看的是」由 `spanLine()` 從這些欄位組出來（大運、大限一律寫「這十年」，不露干支和虛歲），
-  所以期間標錯，使用者看得到。標題或副標已經寫了期間的卡（今日、時運、流年、奇門、樂透、綜合解讀、工作的深入說明、精準配對）傳 `masterCard({ span: false })`。
+  所以期間標錯，使用者看得到。標題或副標已經寫了期間的卡（老師怎麼看今天、流年、奇門、樂透、綜合解讀、工作的深入說明、精準配對）傳 `masterCard({ span: false })`。
 - 每張老師卡最後都有「依據與限制」：流派、出處的代號登記在 `js/core/sources.js`（`SCHOOLS`、`CITES`；不是古書的來源加 `modern: true`），
   句子寫在 `js/core/master-basis.js`；八字、綜合解讀、奇門、塔羅、樂透、稱骨、血型、家人、姓名、時辰寫在各自的 master 檔。
   從哪天換年、幾點換日（`dates`）的代號和字都在 `js/core/date-rules.js`，交叉分析契約的 `yearRule`／`dayRule` 也從那裡拿。
   畫面用 `basisText(依據, 排盤設定)` 換成字（設定一定要傳：23 點後出生算哪一天照它寫），`js/ui/master.js` 的 `basisDetails()` 畫。
   照這個人真的用到的列（沒填血型就不列血型）。
-  改了算法，限制句要一起改：`tests/tool-basis.test.js` 把時運的取樣日、綜合推薦比哪幾項這些和句子綁在一起，
+  改了算法，限制句要一起改：`tests/tool-basis.test.js` 把今天、這個月、今年各看哪兩家、綜合推薦比哪幾項這些和句子綁在一起，
   新增流派時要先想清楚它從哪天換年（`RULE_OF`）；`tests/date-rules.test.js` 把 2026 年一天一天走過去，看程式在哪一天換年、換月，和那句話對照；
   E2E「每個工具的第二層都看得到」逐頁數，新工具要加進去。
 - 老師寫的事要對得回命盤（V2 第 6 輪 6H）。`lintMaster()` 和 `npm run qa:copy` 的 J 類會擋四種錯，擋到時改字或改算法，不要放寬規則：
@@ -152,6 +152,12 @@
   文字 `FOCUS` 放在這個檔（用到才載入），不放第一次就下載的 warning-texts.js。刑、害、破、合不列；
   `tests/warning-focus.test.js` 會掃描禁用字。
 - 八字的「今年」一律用 `bazi.js` 的 `liChunYear(today)`（立春換年），不要用 `today.y`。
+- **同一段時間只有一個答案**：順、偏順、平、偏守、守一律從 `verdict.js`（一天）、`verdict-span.js`（一個月、一年）拿，
+  不要在畫面或別的模組自己加總、自己訂門檻。以前每一頁各算各的，72 位虛構人物的同一年有 14 位一處說順、一處說要守。
+  `tests/one-answer.test.js` 會把同一天、同一月、同一年在各頁的等級拿來比，一處不同就紅。
+  - 一天＝八字＋占星，一個月、一年＝八字＋紫微；其他系統只列參考。要加減一家的影響，改那一家在 `verdict*.js` 的算法，所有頁一起變。
+  - 等級和「把握」的判法在 `levels.js` 的 `combine()`，等級的顏色、要不要寫「平」是哪一種也在那裡，不要自己比字串。
+  - 四柱、節氣用外部曆法產生的固定樣本守著（`tests/calendar-external.test.js`）：換曆法函式庫或升級 `vendor/` 時先看它。
 - 交叉分析（`cross-analysis.js`）：每個系統一個轉接函式，回傳 `{id, personal, available, covers, gaps, period, views}`；
   分類（多系統一致／部分一致／觀點不同／資料不足／沒有明顯訊號）寫死在 `compareSystems`，不加總、不換算機率。
   非個人的系統（天象、農民曆）`personal: false`，只放大環境、不算票。加新系統：寫轉接函式、在 `analyzePeriod` 的清單加一行，
@@ -179,7 +185,9 @@
 | 今年不點票、說法不同兩邊都寫 | `tests/synthesis.test.js`「今年不點票」、`tests/sides.test.js` |
 | 解惑的結論只照卦 | `tests/guidance.test.js`「結論只照卦的吉凶」 |
 | 同一年哪天打開都一樣 | `tests/year-parts.test.js`「同一年哪天打開都一樣」 |
-| 今日的結論不看農民曆 | `tests/daily.test.js`、E2E「今日第一屏」 |
+| 同一段時間只有一個答案 | `tests/one-answer.test.js`、`tests/verdict.test.js` |
+| 今天的等級不看農民曆 | `tests/daily.test.js`、E2E「運勢第一屏」 |
+| 四柱、節氣和外部曆法一樣 | `tests/calendar-external.test.js` |
 | 短期的方位碰到年煞要提醒 | `tests/fengshui-year-sha.test.js` |
 | 換年、換日寫的和程式算的一樣 | `tests/date-rules.test.js` |
 
@@ -234,15 +242,21 @@
 index.html, manifest.webmanifest, sw.js, version.json, icons/   PWA 外殼（App 圖示由 npm run gen:icons 產生；分頁圖示是 index.html 裡的 SVG）
 css/tokens.css        顏色、字級、間距、動畫時長等設計變數（全站只從這裡取；主題「星夜鎏金」）
 css/app.css           樣式與動畫（手機優先，檔尾是「減少動態效果」）
-js/app.js             分頁切換（今日、時運、命盤、占卜、我的）、分享面板、提示訊息、本機資料
+js/app.js             分頁切換（運勢、命盤、占卜、我的）、分享面板、提示訊息、本機資料
 js/config.js          AI Worker 網址（公開設定，不放金鑰）
 js/version.js         版本號
 js/core/              計算核心（不碰畫面，可在 Node 測試）
   date.js tz.js places.js     生日解析、時區與夏令時、出生地
   astro.js natal.js zodiac.js 行星位置、上升天頂、本命資料（natalPoints：沒有出生時間時取當天中間的位置，配對和行運共用）、星座
-  natal-transits.js           行運對本命：行運行星對本命點的相位、找最準的時刻、靠近或遠離、白話（時運「我的行運」，用到才載入）
-  solar-return.js solar-return-texts.js  太陽回歸盤：太陽回到出生度數的時刻、整宮制排盤、回歸上升與角宮行星的重點（時運「今年」、交叉分析的一年）
-  fortune.js synastry.js      運勢計分、配對（快速看星座；精準看兩張星盤的度數相位）
+  natal-transits.js           行運對本命：行運行星對本命點的相位、找最準的時刻、靠近或遠離、白話（運勢推算過程的「我的行運」，用到才載入）
+  solar-return.js solar-return-texts.js  太陽回歸盤：太陽回到出生度數的時刻、整宮制排盤、回歸上升與角宮行星的重點（運勢「今年」的推算過程、交叉分析的一年）
+  levels.js                   五個等級、把握高低，和「兩家說得一不一樣」的判法（一個答案的核心，全 App 共用）
+  verdict.js verdict-span.js verdict-texts.js  一天的答案（八字流日＋占星行運）；一個月、一年的答案（八字＋紫微）；加減了哪幾條寫成白話
+  span-cells.js               運勢上面那排的 7 格：哪一段時間、答案、原因（這個月、今年）
+  today-story.js span-story.js  「老師說今天」、「老師說這個月、今年」：合成一段白話（一句總結、三個面向、要小心、時機）
+  today-master.js sky-day.js  一天的老師卡文字；占星的一天怎麼講（碰到本命的哪個點、能做什麼或要防什麼）
+  day-log.js                  準度紀錄：每天問一次昨天過得怎麼樣，只存日期和評分
+  synastry.js                 配對（快速看星座；精準看兩張星盤的度數相位）
   fate-thread.js              配對結果的圖：兩人「紅線牽星」（命星、分數越低垂越多的紅線、星塵）、多人「星宿圖」（星位、連線粗細、名字標籤放得下才擺）的座標（只管畫面位置，分數由 synastry.js 決定）
   tarot.js tarot-reading.js   塔羅抽牌；牌位情境、主題（感情／工作／財運）、整副牌陣分析
   tarot-master.js tarot-say.js  塔羅的老師怎麼看：整副牌一句答案、最關鍵的三張（只換講法，好壞照 tarot-reading.js）；78 張正逆位各一句白話和做法
@@ -290,11 +304,12 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   windfall.js                 偏財指數、樂透幸運號碼
   lotto-master.js             樂透的老師怎麼看這七天：最旺、要守的一天、天生靠哪一種財（只換講法，高低照 windfall.js）；不能寫成挑日子買彩券
   star-fall.js                樂透星落：星空裡每顆號碼星的位置、道符和托盤（畫面矮時道符縮小）、光的角度、流星的關鍵影格（只管演出，號碼由 windfall.js 決定）
-  daily.js                    今日綜合指數（星座、八字、生命靈數；農民曆只當背景、不算分）、各系統說順還是要守（sidesOf）、幸運色與方位
+  daily.js                    一天的內容：等級（verdict.js）、各系統怎麼看、農民曆的凶日（只提醒、不影響等級）、幸運色與方位
   reading.js reading-texts.js 多系統綜合解讀、多胞胎、各系統白話內容
   year-parts.js               綜合解讀的「今年」看整年：木星、土星哪天換星座、流年印記哪天換，切成幾段；滿四個月才算那一年的好壞
   sides.js                    幾個系統加成一個等級時，各家自己怎麼看（順、好壞參半、要守）；說法不同就組成一句，人生時間軸、工作時間軸、人生專題用
   cross-analysis.js cross-texts.js  交叉分析：同一段期間（一天、一個月、一年）各系統怎麼看，依 9 個主題分五類並列（判斷和文字分開）
+  warnings.js warnings-base.js  流年、流月的預警與神煞；共用格式和流日（運勢一打開就要用，所以拆開）
   warning-focus.js            「今年要注意」：預警歸納成生活領域（意外與出門安全、身體健康…）、碰到的太歲（taisuiOf）＋預警的主題對照（交叉分析共用）
   records.js                  名單與紀錄的驗證、備份格式
   zh.js zh-data.js            簡轉台灣繁中
@@ -302,7 +317,8 @@ js/ui/                共用元件（生日表單、圖卡、儲存、AI 佇列�
                       吉時條／彩球／時間軸／擇日格／兩端刻度 widgets.js、掌紋圖 palm-chart.js、塔羅牌面與放大 tarot-art.js、
                       全畫面儀式（都用到才載入）：抽牌 tarot-ritual.js、龜殼擲銅錢 coin-shell.js、樂透星落 lotto-ritual.js，
                       背後頁面鎖住與關閉共用 ritual-layer.js、樣式表用到才下載 lazy-style.js；自訂牌圖倉庫 deck-store.js（IndexedDB））
-js/views/             today（今日）、fortune（時運）、destiny（命盤：tool-career、tool-fengshui、tool-family、tool-blood、tool-palm、tool-cross（交叉分析）、tool-qimen（奇門遁甲）、tool-name（姓名）、
+js/views/             today（運勢的外框：今天／這個月／今年、7 格；day-panel 今天、span-panel 這個月和今年、today-process 和 process-cards 推算過程、
+                      pick-day 挑日子，都是切過去或打開才載入；day-log-card 準度紀錄）、destiny（命盤：tool-career、tool-fengshui、tool-family、tool-blood、tool-palm、tool-cross（交叉分析）、tool-qimen（奇門遁甲）、tool-name（姓名）、
                       tool-chenggu（稱骨）、tool-hours（時辰不確定）、tool-people（我需要的人）、tool-topics（人生專題））、
                       oracle（占卜：jiehuo（起卦紀錄清單 jiehuo-log.js 打開才載入）、tarot、lotto、match）、me（我的）；profile.js 把一個人的各系統命盤一次算好
 vendor/               打包好的第三方函式庫（來源與授權見 NOTICE.md）

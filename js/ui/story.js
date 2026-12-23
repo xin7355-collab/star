@@ -11,7 +11,7 @@ const TONE = { good: 'tone-good', bad: 'tone-bad', info: 'tone-info' };
 /**
  * 一段一段的白話。每段開頭一個粗體小標，滑過去一眼找得到「要小心」「吉時與方位」；沒有字的段落不畫（不留空的小標）。
  * @param {{label?:string, lead?:string, paras?:({k?:string, text:string, tone?:string}|null)[], gap?:string}} story
- *   label：放在別的卡裡時（今日的分數卡）上面的小字「老師說今天」，讓人知道下面是老師的話
+ *   label：放在別的卡裡時（運勢的主卡）上面的小字「老師說今天」，讓人知道下面是老師的話
  *   gap：沒填出生時間少看了什麼（core/data-gap.js），放在最後一行小字；不是老師的話，朗讀、圖卡不唸
  */
 export function storyBody({ label = '', lead = '', paras = [], gap = '' } = {}) {

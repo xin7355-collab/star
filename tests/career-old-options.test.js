@@ -15,7 +15,7 @@ const RANKED = [
 ];
 const YS = { primary: '火', secondary: '木', avoid: ['金', '水'] };
 const YEARS = [
-  { year: 2026, level: '平', tags: ['偏財年'] }, { year: 2027, level: '順', tags: ['傷官年'] }, { year: 2028, level: '小順', tags: ['正財年'] },
+  { year: 2026, level: '平', tags: ['偏財年'] }, { year: 2027, level: '順', tags: ['傷官年'] }, { year: 2028, level: '偏順', tags: ['正財年'] },
 ];
 // 虛構的姑婆（1948 年生、今年 78 歲）和王小明（1990 年生、36 歲）：同一份填寫，只差年紀
 const GUPO = { ranked: RANKED, ys: YS, years: YEARS, name: '姑婆', age: 78, birthYear: 1948, life: 'old' };

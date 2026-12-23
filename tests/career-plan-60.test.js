@@ -51,7 +51,7 @@ function rng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const LEVELS = ['順', '小順', '平', '注意', '小心'];
+const LEVELS = ['順', '偏順', '平', '偏守', '守'];
 const TAGS = [...GO_TAGS, '比肩年', '劫財年', '正印年', '值太歲', '天干是喜用'];
 const decade = (r) => Array.from({ length: 10 }, (_, i) => ({
   year: 2026 + i,
@@ -84,7 +84,7 @@ test('50～59 歲：轉換、衝刺、別裸辭不排到 60 歲以後；60 歲�
           fallback += 1;
           const y = Number(go.claim.slice(0, 4));
           const line = years.find((x) => x.year === y);
-          assert.ok(y - by >= 60 && ['順', '小順'].includes(line.level) && line.tags.some((t) => GO_TAGS.includes(t)), `${at}：${go.claim}`);
+          assert.ok(y - by >= 60 && ['順', '偏順'].includes(line.level) && line.tags.some((t) => GO_TAGS.includes(t)), `${at}：${go.claim}`);
           assert.ok(!m.points.some((p) => /時機$|衝的年份$/.test(p.claim)), `${at}：有 60 歲前的時機就不用長輩講法`);
         }
         // 改以前：每一年都當上班年紀（不看 60 歲），同一組資料會講出「60 歲以後是轉換的好時機」這類話
@@ -100,14 +100,14 @@ test('50～59 歲：轉換、衝刺、別裸辭不排到 60 歲以後；60 歲�
 
 test('59 歲（明年滿 60）：路線不寫年份，「明年再轉」不排到 60 歲；今年流年不好照樣提醒別裸辭，但不說哪年再轉', () => {
   const Y = (year, level, ...tags) => ({ year, level, tags });
-  const years = [Y(2026, '小心', '七殺年'), Y(2027, '平', '比肩年'), Y(2028, '小順', '正財年', '交大運'), Y(2029, '順', '傷官年'),
-    Y(2030, '平'), Y(2031, '注意'), Y(2032, '小心', '沖月支'), Y(2033, '平'), Y(2034, '順', '正官年'), Y(2035, '平')];
+  const years = [Y(2026, '守', '七殺年'), Y(2027, '平', '比肩年'), Y(2028, '偏順', '正財年', '交大運'), Y(2029, '順', '傷官年'),
+    Y(2030, '平'), Y(2031, '偏守'), Y(2032, '守', '沖月支'), Y(2033, '平'), Y(2034, '順', '正官年'), Y(2035, '平')];
   const plan = careerPlan({ ...FORMS.prep, ranked: RANKED, ys: YS, years, name: '二伯', age: 59, birthYear: 1967, life: 'work' });
   assert.equal(plan.path.id, 'prep');
   assert.equal(plan.path.year, null);
   assert.deepEqual([plan.timing.best, plan.timing.soon, plan.timing.avoid], [[], null, [2026]]);
   assert.equal(plan.path.steps.at(-1), '正式轉換到「AI 工程師」。');
-  assert.ok(plan.notes.some((n) => n.text === '今年 2026（59 歲）流年「小心」，不建議裸辭：今年先上課、做作品、存錢。'));
+  assert.ok(plan.notes.some((n) => n.text === '今年 2026（59 歲）流年「守」，不建議裸辭：今年先上課、做作品、存錢。'));
   const m = careerMaster(plan, []);
   assert.equal(m.verdict, '二伯宜準備好再換到「AI 工程師」。');
   assert.deepEqual(m.points.at(-1), {
@@ -115,8 +115,8 @@ test('59 歲（明年滿 60）：路線不寫年份，「明年再轉」不排�
     period: { type: 'year', label: '2028 年（61 歲）', years: [2028], yearRule: '立春換年', birthYear: 1967 },
     tone: 'good',
     claim: '2028（61 歲）適合開始新的事',
-    because: '2028（61 歲）流年「小順」，逢正財年（主安穩、守成）、交大運（換下一個十年運）：宜學新東西、出門走走，想做的事可以開始。',
-    so: '2032（65 歲）流年「小心」，那一年新的事先緩，顧好身體。',
+    because: '2028（61 歲）流年「偏順」，逢正財年（主安穩、守成）、交大運（換下一個十年運）：宜學新東西、出門走走，想做的事可以開始。',
+    so: '2031（64 歲）、2032（65 歲）流年要守，那兩年新的事先緩，顧好身體。',
   });
   assert.equal(m.closing, '準備好再轉「AI 工程師」：這之前補能力、存生活費；沒成，「硬體研發工程師」也走得通。');
   // 同一組 10 年給 36 歲的人：每一年都是上班年紀，排法照舊（路線排在 2029，時機講轉換）
@@ -159,9 +159,10 @@ function person(I, gender, name) {
   const young = life === 'young';
   const old = life === 'old';
   const bazi = buildBazi(I, { gender, today: TODAY });
-  const career = buildCareer({ natal: buildNatal(I), bazi, ziwei: buildZiwei(I, { gender, at: TODAY }), birth: I.date, bloodType: '', today: TODAY,
+  const ziwei = buildZiwei(I, { gender, at: TODAY });
+  const career = buildCareer({ natal: buildNatal(I), bazi, ziwei, birth: I.date, bloodType: '', today: TODAY,
     lifePathNumber: lifePath(I.date).number ?? lifePath(I.date), who: name, young, old, byAge: true });
-  const L = buildLifeline({ bazi, natal: buildNatal(I), birth: I.date, today: TODAY, gender, years: old ? 10 : 30 });
+  const L = buildLifeline({ bazi, ziwei, natal: buildNatal(I), birth: I.date, today: TODAY, gender, years: old ? 10 : 30 });
   const ys = yongShen(bazi);
   const years = L.years.slice(0, 10);
   const plan = (form = {}, list = years) => careerPlan({ ...form, ranked: career.ranked, ys, years: list, name, age, life, birthYear: I.date.y });
@@ -179,10 +180,10 @@ test('姑丈（1967/1/3，59 歲）：60 歲前排不到好年份，照長輩講
     period: { type: 'year', label: '2028 年（61 歲）', years: [2028], yearRule: '立春換年', birthYear: 1967 },
     tone: 'good',
     claim: '2028（61 歲）適合開始新的事',
-    because: '2028（61 歲）流年「小順」，逢傷官年（主改變、表現）：宜學新東西、出門走走，想做的事可以開始。',
-    so: '2035（68 歲）流年「小心」，那一年新的事先緩，顧好身體。',
+    because: '2028（61 歲）流年「偏順」，逢傷官年（主改變、表現）：宜學新東西、出門走走，想做的事可以開始。',
+    so: '2027（60 歲）、2035（68 歲）流年要守，那兩年新的事先緩，顧好身體。',
   };
-  assert.equal(p.years[0].level, '小心', '60 歲前只有 2026 一年，而且不順');
+  assert.equal(p.years[0].level, '偏守', '60 歲前只有 2026 一年，而且不順');
   const stay = p.master(FORMS.stay);
   assert.equal(stay.verdict, '姑丈天賦屬管理決策型，宜留在「會計」，往上走。');
   assert.deepEqual(timing(stay), NEW);
@@ -202,15 +203,15 @@ test('姑丈（1967/1/3，59 歲）：60 歲前排不到好年份，照長輩講
   }
 });
 
-// V2 A3 後大舅換成表舅：大舅（1971/5/17 20:00）中和盤的次要喜用從土換成水，2026–2030 都「注意」，60 歲前沒有能轉換的年份，
-// 情境不成立。表舅 60 歲前有「平」的 2030，60 歲以後有更順的 2032（61 歲），時機照樣排在 60 歲前；小舅沒填出生時間，喜用沒變
+// V2 A3 後大舅換成表舅：大舅（1971/5/17 20:00）中和盤的次要喜用從土換成水，2026–2030 都要守，60 歲前沒有能轉換的年份，
+// 情境不成立。表舅 60 歲前有「平」的 2029、2030，60 歲以後有更順的 2032（61 歲），時機照樣排在 60 歲前；小舅沒填出生時間，喜用沒變
 test('表舅（1971/3/9）、小舅（1971/5/17 沒填出生時間），55 歲：轉換的時機排在 60 歲前（第三十三輪前小舅排在 2031（60 歲））', () => {
-  // 2030 流年「平」、工作時間軸標「穩」：第三十六輪起講「可以考慮轉換」，不講「好時機」（和時間軸同一個判斷）
+  // 2029 流年「平」、工作時間軸標「穩」：第三十六輪起講「可以考慮轉換」，不講「好時機」（和時間軸同一個判斷）
   const p = person(mk(1971, 3, 9, 12), '男', '表舅');
-  assert.deepEqual(['2030', '2032'].map((y) => p.years.find((x) => x.year === Number(y)).level), ['平', '順']);
+  assert.deepEqual(['2029', '2032'].map((y) => p.years.find((x) => x.year === Number(y)).level), ['平', '偏順']);
   const biaojiu = p.master({ edu: 'hs' });
-  assert.equal(timing(biaojiu).claim, '2030（59 歲）可以考慮轉換');
-  assert.equal(timing(biaojiu).so, '面試、簽約、遞辭呈的日子，用「時運 → 擇日」挑順的。');
+  assert.equal(timing(biaojiu).claim, '2029（58 歲）可以考慮轉換');
+  assert.equal(timing(biaojiu).so, '面試、簽約、遞辭呈的日子，用「運勢 → 挑日子」挑順的。');
   const xiaojiu = person(mk(1971, 5, 17, null), '男', '小舅').master({});
   assert.equal(timing(xiaojiu).claim, '2030（59 歲）可以考慮轉換');
   for (const m of [biaojiu, xiaojiu]) assert.deepEqual(lintMaster(m, { birthYear: 1971, year: 2026 }), []);
@@ -226,8 +227,8 @@ test('三叔（1966/12/25，今天 59 歲、今年滿 60）：整頁照長輩講
     period: { type: 'year', label: '2031 年（65 歲）', years: [2031], yearRule: '立春換年', birthYear: 1966 },
     tone: 'good',
     claim: '2031（65 歲）適合開始新的事',
-    because: '2031（65 歲）流年「順」，逢傷官年（主改變、表現）：宜學新東西、出門走走，想做的事可以開始。',
-    so: '2026（60 歲）流年「小心」，那一年新的事先緩，顧好身體。',
+    because: '2031（65 歲）流年「偏順」，逢傷官年（主改變、表現）：宜學新東西、出門走走，想做的事可以開始。',
+    so: '2026（60 歲）、2027（61 歲）流年要守，那兩年新的事先緩，顧好身體。',
   });
   assert.deepEqual(lintMaster(m, { birthYear: 1966, year: 2026 }), []);
   // 深入說明：畫面傳 old（年紀段），就算今天的實歲是 59 也是長輩版

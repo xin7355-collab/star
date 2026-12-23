@@ -8,6 +8,7 @@ import { careerTimeline, promotionOutlook } from '../js/core/career.js';
 import { GO_TAGS } from '../js/core/jobs.js';
 import { buildBazi } from '../js/core/bazi.js';
 import { buildNatal } from '../js/core/natal.js';
+import { buildZiwei } from '../js/core/ziwei.js';
 import { buildLifeline } from '../js/core/lifeline.js';
 import { birthVariants, careerShares } from '../js/core/birth-variants.js';
 import { lateInYear, yearLeftWord, lifeAt } from '../js/core/age.js';
@@ -18,7 +19,7 @@ const mk = ({ promoAt = [], dutyAt = [], goAt = [], oldFrom = 9999 } = {}) => ca
   const year = 2026 + i;
   const life = year >= oldFrom ? 'old' : 'work';
   if (promoAt.includes(year)) return { year, age: year - 1990, level: '順', tags: ['正官年', GO], life };
-  if (dutyAt.includes(year)) return { year, age: year - 1990, level: '小順', tags: ['七殺年', GO], life };
+  if (dutyAt.includes(year)) return { year, age: year - 1990, level: '偏順', tags: ['七殺年', GO], life };
   if (goAt.includes(year)) return { year, age: year - 1990, level: '順', tags: ['正財年', GO], life };
   return { year, age: year - 1990, level: '平', tags: ['比肩年'], life };
 }));
@@ -115,13 +116,14 @@ const chart = (y, m, d, h, g, today = DEC) => {
   const input = { date: { y, m, d }, time: h === null ? null : { h, mi: 0 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
   const bazi = buildBazi(input, { gender: g, today });
   const old = lifeAt(y, today.y) === 'old';
-  const L = buildLifeline({ bazi, natal: buildNatal(input), birth: input.date, today, gender: g, years: old ? 10 : 30 });
+  const L = buildLifeline({ bazi, ziwei: buildZiwei(input, { gender: g, at: today }), natal: buildNatal(input), birth: input.date, today, gender: g, years: old ? 10 : 30 });
   return careerTimeline(L.years, null, { old });
 };
 
 test('真的盤：12 月看四個虛構的人，今年（2026）的升官年、衝年不排進最上面一句', () => {
-  // 小芸（2000/9/9 08:00 女，26 歲）：今年七殺（扛責升）、明年正官
-  const yun = chart(2000, 9, 9, 8, '女');
+  // 小芸（1981/3/3 08:00 女，45 歲）：今年七殺（扛責升）、明年正官。同一段時間只給一個答案以後
+  // 用 2000/9/9 排，明年變成「平」、不是升官年，情境不成立，換人
+  const yun = chart(1981, 3, 3, 8, '女');
   assert.equal(lateInYear(DEC, yun[0]), true);
   assert.deepEqual(promotionOutlook(yun).soon.map((y) => `${y.year}${y.shishen}`), ['2026七殺', '2027正官']);
   const yunL = promotionOutlook(yun, { late: true });
@@ -132,8 +134,8 @@ test('真的盤：12 月看四個虛構的人，今年（2026）的升官年、�
   assert.deepEqual(zhen.soon, []);
   assert.equal(zhen.waitUntil.year, 2037);
   assert.equal(zhen.passed.shishen, '正官');
-  // 老周（1973/1/15 06:00 男，53 歲）：今年正官是 60 歲前唯一的升官年，也沒有別的衝年
-  const zhou = promotionOutlook(chart(1973, 1, 15, 6, '男'), { late: true });
+  // 老周（1969/6/15 06:00 男，57 歲）：今年正官是 60 歲前唯一的升官年，也沒有別的衝年（原本用 1973/1/15，今年變成「平」，換人）
+  const zhou = promotionOutlook(chart(1969, 6, 15, 6, '男'), { late: true });
   assert.equal(zhou.first, null);
   assert.equal(zhou.fallback, null);
   assert.equal(zhou.passed.year, 2026);
@@ -172,9 +174,9 @@ test('掃 120 個虛構的大人（12 月看）：late 時最上面一句的年�
 });
 
 test('沒填出生時間：late 時各時辰的第一個升官年也從明年看；每一年的比例照舊含今年（時間軸那一列用）', () => {
-  // 虛構的阿蓉沒填時辰（1983/10/10 女）：九成多的時辰排出來今年是升官年。
-  // V2 A3 前用阿珍（1985/3/3），中和盤的次要喜用改了以後只剩四成多，換一個今年明顯是升官年的人
-  const input = { date: { y: 1983, m: 10, d: 10 }, time: null, tz: 'Asia/Taipei', place: null, fold: null };
+  // 虛構的阿蓉沒填時辰（1983/9/9 女）：九成多的時辰排出來今年是升官年。
+  // 原本用 1983/10/10，同一段時間只給一個答案以後只剩不到一成，換一個今年明顯是升官年的人
+  const input = { date: { y: 1983, m: 9, d: 9 }, time: null, tz: 'Asia/Taipei', place: null, fold: null };
   const vs = birthVariants(input, { gender: '女', today: DEC });
   const a = careerShares(vs, { birth: input.date, today: DEC, gender: '女', years: 30 });
   const b = careerShares(vs, { birth: input.date, today: DEC, gender: '女', years: 30, late: true });

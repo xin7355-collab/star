@@ -21,6 +21,7 @@ import { BLOOD } from './blood.js';
 import { lifeAt, liunianWords, yearAge, OLD_AGE } from './age.js';
 import { decadalNow, sanFang } from './ziwei-pattern.js';
 import { yearOf, shishenTextOf, toneText } from './lifeline-texts.js';
+import { isGood, isBad } from './levels.js';
 
 // 工作性質的定義搬到 jobs.js（工作選單也要用；jobs.js 不能依賴這個比較重的模組，名單存檔會用到它）
 export { NATURES };
@@ -319,7 +320,7 @@ function toneOf(y) {
 
 /**
  * 工作運時間軸（10 年）：把「未來三年」「十年大方向」「換跑道時機」三個地方合成一條。
- * 每一年標「衝」（順或小順，而且有升遷、轉換的訊號）、「守」（注意、小心：先準備，不要裸辭）、其他是「穩」；
+ * 每一年標「衝」（順或偏順，而且有升遷、轉換的訊號）、「守」（偏守、守：先準備，不要裸辭）、其他是「穩」；
  * 重點照那一年的流年十神（正官＝升遷與責任、傷官＝改變與表現……）。前三年接上 buildFuture 的做什麼、小心什麼與依據。
  * old（今天 60 歲以上，第三十一輪）：衝、穩、守照算（畫面用 TIMELINE_MODE_OLD 講成動、穩、守），
  * 重點換長輩那一年的重點（yearOf 的 core），不標升官年（以前 78 歲的人寫「近 5 年沒有升官年，要等到 2043（95 歲）」）。
@@ -334,8 +335,8 @@ export function careerTimeline(lifeYears = [], future = null, { old = false } = 
     const ssTag = y.tags.find((t) => t.endsWith('年') && SHISHEN_CAREER[t.slice(0, -1)]);
     const shishen = ssTag ? ssTag.slice(0, -1) : '';
     const sc = shishen ? SHISHEN_CAREER[shishen] : null;
-    const go = (y.level === '順' || y.level === '小順') && y.tags.some((t) => GO_TAGS.includes(t));
-    const hold = y.level === '注意' || y.level === '小心';
+    const go = isGood(y.level) && y.tags.some((t) => GO_TAGS.includes(t));
+    const hold = isBad(y.level);
     const isOld = old || y.life === 'old';
     return {
       year: y.year,

@@ -8,7 +8,7 @@
 // 發佈新版時 VERSION 要跟 js/version.js 的 APP_VER、version.json 一致（tests/pwa.test.js 會檢查），
 // 舊快取會在新版啟用時清除。
 
-const VERSION = '2026.12.18-82';
+const VERSION = '2026.12.18-83';
 
 const ASSETS = [
   './',
@@ -36,6 +36,11 @@ const ASSETS = [
   './js/core/memo.js',
   './js/core/maya-kin.js',
   './js/core/lifeline.js',
+  './js/core/levels.js',
+  './js/core/verdict.js',
+  './js/core/verdict-span.js',
+  './js/core/verdict-texts.js',
+  './js/core/choose-days.js',
   './js/core/lifeline-texts.js',
   './js/core/warnings.js',
   './js/core/warnings-base.js',
@@ -62,7 +67,6 @@ const ASSETS = [
   './js/core/trait-check.js',
   './js/core/synthesis.js', './js/core/system-roles.js',
   './js/core/glossary.js',
-  './js/core/fortune-weights.js',
   './js/core/topics.js',
   './js/core/topics-texts.js',
   './js/core/hour-guess.js',
@@ -149,8 +153,10 @@ const ASSETS = [
   './js/core/palm.js',
   './js/core/palm-fields.js',
   './js/core/today-story.js',
+  './js/core/sky-day.js',
+  './js/core/span-story.js',
+  './js/core/span-cells.js',
   './js/core/timing-life.js',
-  './js/core/period-story.js',
   './js/core/undo.js',
   './js/core/palm-texts.js',
   './js/core/tarot-deck.js',
@@ -173,8 +179,6 @@ const ASSETS = [
   './js/core/date.js',
   './js/core/date-rules.js',
   './js/core/day-log.js',
-  './js/core/fortune.js',
-  './js/core/fortune-life.js',
   './js/core/natal.js',
   './js/core/natal-transits.js',
   './js/core/cross-analysis.js',
@@ -227,13 +231,17 @@ const ASSETS = [
   './js/ui/icons.js',
   './js/ui/widgets.js',
   './js/ui/parts.js',
+  './js/ui/verdict-card.js',
   './js/views/destiny.js',
-  './js/views/fortune.js',
   './js/views/match.js',
   './js/views/me.js',
   './js/views/tarot.js',
   './js/views/day-log-card.js',
   './js/views/today.js',
+  './js/views/day-panel.js',
+  './js/views/span-panel.js',
+  './js/views/process-cards.js',
+  './js/views/pick-day.js',
   './js/views/today-process.js',
   './js/views/oracle.js',
   './js/views/jiehuo.js',

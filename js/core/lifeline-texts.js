@@ -7,7 +7,6 @@
 // 用每一年的年紀，不用今年的：十五歲的人看未來十年，前三年講讀書、滿 18 歲那年起講工作。
 
 import { liunianWords } from './age.js';
-import { differ } from './sides.js';
 
 /** 流年（或流月、大運）的十神：core 十年／一個月的重心，theme 這一年的主題，work 工作，money 財務，love 感情，watch 要注意 */
 export const SHISHEN_YEAR = {
@@ -131,45 +130,40 @@ const RETURN_TEXT_LIFE = {
 /** 那一種回歸照年紀怎麼講（天王星對分約 40～42 歲，只有大人碰得到） */
 export const returnText = (kind, life = 'work') => (RETURN_TEXT_LIFE[life] && RETURN_TEXT_LIFE[life][kind]) || RETURN_TEXT[kind];
 
-/**
- * 八字和占星今年說法不同時，老師卡的斷語後面補一句（V2 X4）：等級是兩家加總，「平穩年」可能是一家看要守、一家看順抵出來的。
- * 講碰到的是哪一個人生節點，不寫「占星看順」：老師解盤的占星看木星、土星走到哪個星座，同一年可能說要守，兩頁會對不起來。
- * @param {{sides:Array<{system,side}>, tags:string[]}} y 人生時間軸的那一年
- */
-export function oppositeText(y) {
-  if (!differ(y.sides)) return '';
-  const side = (system) => y.sides.find((x) => x.system === system).side;
-  const when = side('占星') === '順' ? '12 年一次的機會年看順：機會接，步子放小。'
-    : y.tags.includes('土星回歸') ? '29 年一次的大整理看要守：責任先扛好。' : '中年轉變看要守：想換先試一點。';
-  return `八字看${side('八字')}、${when}`;
-}
-
 /** 每個等級：一句話的定位＋建議 */
 export const LEVEL_TEXT = {
   順: '好運年：適合主動爭取，換跑道、談加薪、投資自己都比較順。',
-  小順: '小順：大方向不錯，把握機會、穩中求進。',
-  平: '平穩：照自己的節奏走，適合打基礎。',
-  注意: '要注意：變動或壓力比較多，重大決定多想一步，健康與財務留點緩衝。',
-  小心: '最要小心：守成為主，避免借貸作保、衝動投資；健康檢查、保險先做好。',
+  偏順: '偏順：大方向不錯，把握機會、穩中求進。',
+  平: '平穩：沒有明顯的好壞，照自己的節奏走，適合打基礎。',
+  偏守: '要注意：變動或壓力比較多，重大決定多想一步，健康與財務留點緩衝。',
+  守: '最要小心：守成為主，避免借貸作保、衝動投資；健康檢查、保險先做好。',
 };
 
 // 等級的孩子版、長輩版（等級怎麼判斷不變；沒寫的照大人版）
 const LEVEL_TEXT_LIFE = {
   young: {
     順: '好運年：學習、比賽、交朋友都順，適合多嘗試新東西。',
-    注意: '要注意：變動或壓力比較多，作息正常，家人多陪伴。',
-    小心: '最要小心：家人多陪伴、多照應，注意安全和健康。',
+    偏守: '要注意：變動或壓力比較多，作息正常，家人多陪伴。',
+    守: '最要小心：家人多陪伴、多照應，注意安全和健康。',
   },
   old: {
     順: '好運年：心情好、做事順，適合出門走走、做想做的事。',
-    平: '平穩：照自己的節奏過日子。',
-    注意: '要注意：變動或壓力比較多，重大決定和家人商量，健康與積蓄留點緩衝。',
-    小心: '最要小心：守成為主，大筆的錢不借人、不作保；身體檢查按時做。',
+    平: '平穩：沒有明顯的好壞，照自己的節奏過日子。',
+    偏守: '要注意：變動或壓力比較多，重大決定和家人商量，健康與積蓄留點緩衝。',
+    守: '最要小心：守成為主，大筆的錢不借人、不作保；身體檢查按時做。',
   },
 };
 
-/** 那一年的等級怎麼講（人生時間軸每一年、行事曆提醒共用） */
-export const levelText = (level, life = 'work') => (LEVEL_TEXT_LIFE[life] && LEVEL_TEXT_LIFE[life][level]) || LEVEL_TEXT[level];
+// 平有兩種：沒有明顯的好壞（上面那一句）、順和要守的都有（這裡）。寫成「平穩」會讓人以為那一年沒事
+const BOTH_TEXT = {
+  work: '好壞都有：順的事照做，借貸、作保、大筆投資先緩。',
+  young: '好壞都有：順的事照做，沒把握的先跟家人商量。',
+  old: '好壞都有：順的事照做，大筆的錢先和家人商量。',
+};
+
+/** 那一年的等級怎麼講（人生時間軸每一年、行事曆提醒共用）。flat：平的原因（levels.js 的 combine） */
+export const levelText = (level, life = 'work', flat = 'calm') => (level === '平' && flat !== 'calm' && BOTH_TEXT[life])
+  || (LEVEL_TEXT_LIFE[life] && LEVEL_TEXT_LIFE[life][level]) || LEVEL_TEXT[level];
 
 // 八字流年細節（近 5 年）那一句十神白話的孩子版、長輩版；大人用 bazi.js 的 SHISHEN_TEXT（那個檔第一次打開就下載，不在那裡加字）
 const SHISHEN_TEXT_LIFE = {
@@ -273,4 +267,4 @@ export function warnTextOf(w, life = 'work') {
   return { ...w, position: scope ? `${w.pillar}（${scope}）` : w.position, explanation: t.explanation || w.explanation, advice: t.advice || w.advice };
 }
 
-export const LIFELINE_NOTE = '分數只是把各系統的提醒加總，方便一眼看出哪幾年、哪幾個月要多留意；不是預言。好運年也要努力，注意年做好準備就能平安度過。';
+export const LIFELINE_NOTE = '等級看八字和紫微：兩家都這樣說才寫「順」「守」，只有一家這樣說寫「偏順」「偏守」，說法相反或沒有明顯的好壞寫「平」。占星、生命靈數、瑪雅列在旁邊參考，不影響等級。不是預言：好運年也要努力，要守的年份做好準備就能平安度過。';

@@ -2,21 +2,26 @@
 // 生日是虛構的（1990/8/15 06:20 台北，其他測試也用這一個），日期都固定，結果不隨今天改變。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBazi } from '../js/core/bazi.js';
+import { buildBazi, liChunYear, yearGanZhi } from '../js/core/bazi.js';
 import { buildNatal } from '../js/core/natal.js';
 import { buildZiwei, flowYearRange } from '../js/core/ziwei.js';
 import { almanac, solarToLunar } from '../js/core/calendar.js';
+import { jieMonthOf } from '../js/core/timing.js';
+import { verdictOfDay } from '../js/core/verdict.js';
+import { verdictOfMonth, verdictOfYear } from '../js/core/verdict-span.js';
+import { toneOf, whyOf } from '../js/core/levels.js';
 import { personalDayNumber } from '../js/core/windfall.js';
 import { addDays, isoDate } from '../js/core/date.js';
-import { analyzePeriod, compareSystems, buildWarnings, srPlaceFor, toContracts, basisOf, TOPICS, PERIOD_TYPES, PERIOD_NOTE, CLASS_LABEL, RULES_TEXT } from '../js/core/cross-analysis.js';
+import { analyzePeriod, compareSystems, buildWarnings, srPlaceFor, toContracts, basisOf, ziweiDay, TOPICS, PERIOD_TYPES, PERIOD_NOTE, CLASS_LABEL, RULES_TEXT } from '../js/core/cross-analysis.js';
 import { returnMoment } from '../js/core/solar-return.js';
-import { TOPIC_GROUPS, groupTitles, crossWords, topicLabel, DAY_NUMBER_YOUNG, SHISHEN_FLIP } from '../js/core/cross-texts.js';
+import { TOPIC_GROUPS, groupTitles, crossWords, topicLabel, SHISHEN_FLIP } from '../js/core/cross-texts.js';
 import { wallFields } from '../js/core/tz.js';
 import { GOOD_SAY, BAD_SAY, GOOD_DO, BAD_DO, PARTIAL_NOTE, NONE_DO, FEW_NOTE, LIMITS, SYSTEM_LIMITS } from '../js/core/cross-texts.js';
 import { checkContract, makeContract, CONTRACT_FIELDS, isRuleId } from '../js/core/contract.js';
 import { SCHOOLS, CITES, citeText } from '../js/core/sources.js';
 import { SHISHEN_YEAR as SHISHEN_PLAIN, SHISHEN_YEAR_YOUNG, SHISHEN_YEAR_OLD, yearOf } from '../js/core/lifeline-texts.js';
 import { DAY_NUMBER_TEXT } from '../js/core/windfall.js';
+import { dayNumberText } from '../js/core/timing-life.js';
 
 const TZ = 'Asia/Taipei';
 const TAIPEI = { lat: 25.03, lon: 121.56 };
@@ -30,11 +35,12 @@ function person({ time = { h: 6, mi: 20 }, gender = '男', birth = BIRTH, timeGu
 }
 const ME = person();
 
-/** 照畫面的做法：有時間、有性別才排紫微，流月流日排到選的那一天 */
+/** 照畫面的做法：有時間、有性別才排紫微，流月流日排到 ziweiDay 給的那一天（一個月、一年是和八字同一個干支的農曆月、農曆年） */
 function run(p, type, date, extra = {}) {
   let ziwei = null;
   if (p.hasTime && (p.gender === '男' || p.gender === '女')) {
-    ziwei = { chart: buildZiwei(p.input, { gender: p.gender, flows: { from: date, to: date } }), yearRange: flowYearRange(date) };
+    const on = ziweiDay(type, date);
+    ziwei = { chart: buildZiwei(p.input, { gender: p.gender, flows: { from: on, to: on } }), yearRange: flowYearRange(on) };
   }
   return analyzePeriod({ type, date, birth: p.birth, gender: p.gender, hasTime: p.hasTime, timeGuess: p.timeGuess, bazi: p.bazi, ziwei, natal: p.natal, tz: TZ, ...extra });
 }
@@ -309,22 +315,85 @@ test('占星的一年看太陽回歸年（生日前後換年）並加上回歸�
   assert.equal(sys(run(ME, 'month', at(2026, 12, 6)), 'transit').period.edge, '國曆');
 });
 
-test('真實的盤：五種分類都找得到例子（虛構生日、固定日期），結論和分類對得上', () => {
+test('真實的盤：五種分類都找得到例子（虛構生日、固定日期），結論和分類對得上；整體狀態寫的是 App 的答案，不分類', () => {
   const day = run(ME, 'day', at(2026, 12, 6));
   const month = run(ME, 'month', at(2026, 12, 6));
-  const pick = { agree: row(day, 'family'), differ: row(day, 'overall'), insufficient: row(day, 'health'), none: row(day, 'travel'), partial: row(month, 'money') };
+  const pick = { agree: row(day, 'family'), differ: row(day, 'love'), insufficient: row(day, 'health'), none: row(day, 'travel'), partial: row(month, 'money') };
   for (const [cls, r] of Object.entries(pick)) assert.equal(r.cls, cls, `${r.label}：${r.conclusion}`);
   assert.equal(pick.agree.conclusion, `紫微、占星都說${GOOD_SAY.family}。`);
-  assert.equal(pick.differ.conclusion, `看法不同：八字說${GOOD_SAY.overall}，占星提醒${BAD_SAY.overall}。兩邊的依據都列在下面，不合成一個結論。`);
+  assert.equal(pick.differ.conclusion, `看法不同：紫微提醒${BAD_SAY.love}，占星好壞都有。兩邊的依據都列在下面，不合成一個結論。`);
+  // 以前寫「看法不同：八字說這段時間的狀態比較順，占星提醒這段時間要保守一點…不合成一個結論」，同一天的今日卻寫一個分數
+  const o = row(day, 'overall');
+  assert.deepEqual([o.cls, o.direction, o.badge], ['answer', 'good', '偏順・把握普通']);
+  assert.equal(o.conclusion, '八字看順，占星沒有明顯的好壞。參考：紫微、生命靈數、瑪雅曆都沒有明顯的好壞。');
+  assert.deepEqual(o.advice, [GOOD_DO.overall]);
   assert.equal(pick.insufficient.conclusion, '能判斷健康好壞的系統只有紫微，不夠兩個互相對照。');
   assert.equal(pick.partial.conclusion, `只有占星說${GOOD_SAY.money}，八字、紫微沒有特別的訊號：參考就好。`);
   assert.equal(pick.none.badge, CLASS_LABEL.none);
 });
 
+test('整體狀態就是 App 的答案（2026-12-22）：一天、一個月、一年都和運勢、人生時間軸算的同一份；大家都一樣的天象、農民曆不影響；「要注意」只在主要看的那兩家說要守時才列', () => {
+  const people = [ME, person({ gender: '女', birth: at(1962, 11, 20), time: { h: 9, mi: 0 } }), person({ time: null, birth: at(1988, 3, 3) }), person({ gender: '女', birth: at(1992, 3, 9), time: { h: 14, mi: 30 } })];
+  const seen = new Set();
+  let warned = 0;
+  for (const p of people) {
+    const z = p.hasTime ? buildZiwei(p.input, { gender: p.gender }) : null;
+    for (let i = 0; i < 40; i += 1) {
+      const date = addDays(at(2025, 1, 6), i * 23);
+      const type = ['day', 'month', 'year'][i % 3];
+      const r = run(p, type, date);
+      const tag = `${isoDate(p.birth)} ${type} ${isoDate(date)}`;
+      const want = type === 'day' ? verdictOfDay(date, { bazi: p.bazi, natal: p.natal, tz: TZ })
+        : type === 'month' ? verdictOfMonth(jieMonthOf(date), { bazi: p.bazi, ziwei: z })
+          : verdictOfYear(liChunYear(date), { bazi: p.bazi, ziwei: z });
+      assert.deepEqual([r.verdict.level, r.verdict.sure, r.verdict.score], [want.level, want.sure, want.score], tag);
+      const [o] = r.rows;
+      assert.equal(o.topic, 'overall');
+      assert.ok(o.badge.startsWith(want.level) && o.conclusion.startsWith(`${whyOf(want)}。`), `${tag}：${o.badge} ${o.conclusion}`);
+      // 主要看的那一家：方向和依據同一份。八字、占星的一天寫得出加減了哪幾條，每一條都在依據裡
+      for (const s of r.verdict.sides.filter((x) => x.role === 'main')) {
+        const v = o.views.find((x) => x.name === s.system);
+        // 占星那一天一個角度都沒有碰到：沒有依據可列，答案照樣寫「占星沒有明顯的好壞」
+        if (!v) { assert.deepEqual([s.system, s.dir, s.items.length], ['占星', 'flat', 0], tag); continue; }
+        assert.equal(v.direction, { neutral: 'info' }[toneOf(s)] || toneOf(s), `${tag} ${s.system}`);
+        const counted = s.items.filter((x) => x.v && x.k !== '天干' && x.k !== '地支');
+        const listed = v.evidence.filter((e) => e.dir !== 'info' && e.rule !== '干支喜忌');
+        if (s.system === '八字' && type !== 'day') assert.deepEqual(listed.map((e) => e.rule).sort(), counted.map((x) => x.k).sort(), `${tag} 八字加減的每一條都列`);
+        if (s.system === '占星') assert.equal(listed.length, counted.length, `${tag} 占星加減的每一條都列`);
+      }
+      const w = r.warnings.find((x) => x.topic === 'overall');
+      const mainCare = r.verdict.sides.some((s) => s.role === 'main' && (s.dir === 'bad' || s.mixed));
+      assert.equal(!!w, mainCare, tag);
+      if (w) assert.equal(w.text, o.conclusion);
+      warned += w ? 1 : 0;
+      seen.add(want.level);
+    }
+  }
+  assert.deepEqual([...seen].sort(), ['偏守', '偏順', '守', '平', '順'].sort(), '五個等級都遇得到');
+  assert.ok(warned > 40, `只有 ${warned} 段列出整體要注意`);
+});
+
+test('一個月、一年的紫微看的是和八字同一個干支的農曆月、農曆年：每個節氣月都對得上，包括閏月、2033 年底的假閏月，和立春到正月初一之間', () => {
+  const chart = (on) => buildZiwei(ME.input, { gender: '男', flows: { from: on, to: on } }).flows.months[0];
+  // 2025 閏六月、2028 閏五月、2033 閏十一月（2034 年一月只有中氣、二月有兩個），一般年份抽兩年
+  for (const y of [2025, 2026, 2028, 2033, 2034]) {
+    for (let m = 1; m <= 12; m += 1) {
+      for (const d of [1, 20]) {
+        const jie = jieMonthOf(at(y, m, d));
+        const month = chart(ziweiDay('month', at(y, m, d)));
+        assert.equal(month.stemBranch, jie.ganzhi, `${y}/${m}/${d}`);
+        assert.equal(month.yearly.stemBranch, yearGanZhi(liChunYear(addDays(jie.start, 1))), `${y}/${m}/${d} 的年`);
+      }
+    }
+    for (const date of [at(y, 1, 15), at(y, 2, 3), at(y, 2, 5), at(y, 12, 31)]) assert.equal(chart(ziweiDay('year', date)).yearly.stemBranch, yearGanZhi(liChunYear(date)), isoDate(date));
+  }
+  assert.deepEqual(ziweiDay('day', at(2026, 12, 6)), at(2026, 12, 6), '一天就是當天');
+});
+
 test('真實的盤：看法相反的主題一定是觀點不同，不會被合成「都說」或單一方向', () => {
   for (const [type, date] of [['day', at(2026, 12, 6)], ['month', at(2026, 12, 6)], ['year', at(2026, 12, 6)], ['day', at(2026, 3, 10)], ['month', at(2025, 7, 30)]]) {
     const r = run(ME, type, date);
-    for (const x of r.rows) {
+    for (const x of r.rows.filter((y) => y.cls !== 'answer')) {
       const dirs = x.views.map((v) => v.direction);
       const both = dirs.includes('mixed') || (dirs.includes('good') && dirs.includes('bad'));
       if (both && x.cls !== 'insufficient') {
@@ -364,8 +433,11 @@ test('真實的盤：結論點名的每一家都查得到（V2 6H 可追溯）�
           named += 1;
           assert.ok(able.includes(name) || x.views.some((v) => v.name === name), `${tag}\n${name}不在這一列`);
           const dirs = dirOfView(name);
-          if (/沒有特別的訊號/.test(part)) assert.deepEqual(dirs, [], `${tag}\n${name}明明有看法`);
-          else if (/好壞都有/.test(part)) assert.deepEqual(dirs, ['mixed'], tag);
+          if (/沒有特別的訊號|沒有明顯的好壞/.test(part)) assert.deepEqual(dirs, [], `${tag}\n${name}明明有看法`);
+          else if (/好壞都有|好壞參半/.test(part)) assert.deepEqual(dirs, ['mixed'], tag);
+          // 整體狀態的答案：「八字看要守」「占星、生命靈數都看順」
+          else if (/看順$/.test(part)) assert.deepEqual(dirs, ['good'], tag);
+          else if (/看要守$/.test(part)) assert.deepEqual(dirs, ['bad'], tag);
           else if (/都?說/.test(part) && !/當參考|主要看/.test(part)) assert.deepEqual(dirs, ['good'], tag);
           else if (/提醒/.test(part)) assert.deepEqual(dirs, ['bad'], tag);
           else if (/的看法/.test(part) && !/系統只有/.test(part)) assert.equal(dirs.length, 1, tag);
@@ -382,7 +454,7 @@ test('真實的盤：結論點名的每一家都查得到（V2 6H 可追溯）�
       for (const name of w.text.match(SYS) || []) assert.ok(x.able.some((id) => sys(r, id).name === name) || x.views.some((v) => v.name === name), `${x.label}：${w.text}`);
     }
   }
-  assert.deepEqual([...seen].sort(), ['agree', 'differ', 'insufficient', 'none', 'partial']);
+  assert.deepEqual([...seen].sort(), ['agree', 'answer', 'differ', 'insufficient', 'none', 'partial']);
   assert.ok(named > 300, `只核對到 ${named} 個系統名`);
 });
 
@@ -391,7 +463,9 @@ test('真實的盤：大環境不算票——拿掉天象、農民曆，每一�
     const r = run(ME, type, date);
     assert.ok(r.env.length, `${type} ${isoDate(date)} 要有大環境的資料才測得到`);
     const without = compareSystems(r.systems.filter((s) => s.personal));
-    assert.deepEqual(without.map((x) => x.cls), r.rows.map((x) => x.cls), `${type} ${isoDate(date)}`);
+    // 第一列是整體狀態的答案（只看主要的兩家，見下面「整體狀態就是 App 的答案」），其他 8 列照分類
+    assert.deepEqual(without.slice(1).map((x) => x.cls), r.rows.slice(1).map((x) => x.cls), `${type} ${isoDate(date)}`);
+    assert.ok(r.verdict.sides.every((s) => !['天象', '農民曆'].includes(s.system)));
     assert.ok(r.env.every((v) => !v.personal));
   }
 });
@@ -444,7 +518,7 @@ test('沒有填性別：紫微不能算並提示補性別；排不出來時講�
   const empty = analyzePeriod({ type: 'day', date: at(2026, 12, 6), birth: BIRTH, gender: '男', hasTime: false, bazi: null, ziwei: null, natal: null, tz: TZ });
   assert.match(sys(empty, 'bazi').reason, /八字排不出來/);
   assert.match(sys(empty, 'transit').reason, /本命盤算不出來/);
-  assert.equal(row(empty, 'overall').cls, 'none', '生命靈數、瑪雅曆照樣能看整體');
+  assert.deepEqual([row(empty, 'overall').badge, row(empty, 'overall').conclusion], ['平', '主要看的系統都算不出來。參考：生命靈數、瑪雅曆都沒有明顯的好壞。'], '生命靈數、瑪雅曆照樣列，不留空的開頭');
 });
 
 test('一個月：生命靈數、瑪雅曆沒有逐月的看法（不能算），占星只看木星到冥王星', () => {
@@ -456,13 +530,15 @@ test('一個月：生命靈數、瑪雅曆沒有逐月的看法（不能算）�
   assert.ok(rules.every((t) => /^行運(木星|土星|天王星|海王星|冥王星) /.test(t)), rules.join('、'));
   // 一天就看得到快行星
   const day = sys(run(ME, 'day', at(2026, 12, 6)), 'transit').views.flatMap((v) => v.evidence.map((e) => e.rule));
-  assert.ok(day.every((t) => /^行運/.test(t)));
+  assert.ok(day.every((t) => /^行運|^一天的行運$/.test(t)));
 });
 
-test('八字：一年犯太歲時整體也算要小心（綜合解讀的規則）；交大運的那一年列在人生變動；正官月但干支是壓力時講出原因', () => {
+test('八字：一年犯太歲、天剋地沖時整體也算進去，每一條加減都列在依據裡；交大運的那一年列在人生變動；正官月但干支是壓力時講出原因', () => {
   const y = sys(run(ME, 'year', at(2026, 12, 6)), 'bazi');
   const ov = y.views.find((v) => v.topic === 'overall');
-  assert.equal(ov.direction, 'mixed', '丙午干支都是喜用，但值太歲、天剋地沖日柱');
+  // 天干、地支都是喜用（+2），天剋地沖日柱 -1.5、值太歲 -1、刑太歲 -0.5：加減後 -1，要守（人生時間軸 2026 年同一個算法）
+  assert.equal(ov.direction, 'bad');
+  assert.equal(ov.finding, '丙午年：順的有天干屬火（喜用）、地支屬火（喜用）；要小心的有天剋地沖（日支）、值太歲、刑太歲。加減後看要守。');
   assert.deepEqual(ov.evidence.map((e) => [e.rule, e.dir]).slice(0, 3), [['干支喜忌', 'good'], ['天剋地沖（日支）', 'bad'], ['值太歲', 'bad']]);
   assert.equal(y.views.find((v) => v.topic === 'change').direction, 'bad');
   assert.equal(y.views.find((v) => v.topic === 'money').finding, '丙午是你的「偏財」年，干支對你是助力：偏財、投資、獎金的機會比較多，但來得快去得也快。');
@@ -477,15 +553,14 @@ test('八字：一年犯太歲時整體也算要小心（綜合解讀的規則�
   assert.equal(career.finding, '己亥是你的「正官」月：地位、名聲與責任這方面，干支對你是壓力。');
 });
 
-test('紫微：閏月上半月附上《全書》的算法；拿到沒排到這一天的盤就明講，不默默算錯月份', () => {
+test('紫微：看閏月上半月的某一天附上《全書》的算法，看一個月用不到（月建那個月不會落在閏月裡）；拿到沒排到這一天的盤就明講，不默默算錯月份', () => {
   // 2025 年閏六月，7/30 是閏六月初六（上半月）
-  for (const type of ['day', 'month']) {
-    const zw = sys(run(ME, type, at(2025, 7, 30)), 'ziwei');
-    const leap = zw.views.flatMap((v) => v.evidence).filter((e) => e.rule === '閏月兩派');
-    assert.equal(leap.length, 1, type);
-    assert.match(leap[0].detail, /是閏月上半月，兩派算法不同：照《全書》整個閏月算下個月/);
-    assert.equal(leap[0].dir, 'info', '兩派的差異只當依據，不算方向');
-  }
+  const leapIn = (type) => sys(run(ME, type, at(2025, 7, 30)), 'ziwei').views.flatMap((v) => v.evidence).filter((e) => e.rule === '閏月兩派');
+  const leap = leapIn('day');
+  assert.equal(leap.length, 1);
+  assert.match(leap[0].detail, /是閏月上半月，兩派算法不同：照《全書》整個閏月算下個月/);
+  assert.equal(leap[0].dir, 'info', '兩派的差異只當依據，不算方向');
+  assert.deepEqual([leapIn('month').length, sys(run(ME, 'month', at(2025, 7, 30)), 'ziwei').period.label], [0, '農曆六月（含閏六月上半）・癸未月（6/25～8/8）']);
   // 2026/11/4：化忌進這一天的命宮、化祿進本命命宮。流月流日卡寫「有收穫也容易卡關」，這裡兩面都算（好壞都有），不只算要小心
   const both = sys(run(ME, 'day', at(2026, 11, 4)), 'ziwei').views.find((v) => v.topic === 'overall');
   assert.equal(both.direction, 'mixed');
@@ -509,7 +584,8 @@ test('生命靈數流日數：8 算財運順、4 算要小心（照偏財運的�
 test('文字檢查：不出現定論、恐嚇、機率的字眼，也沒有斷掉的句子（多個期間，大人、孩子、長輩都掃過一遍）', () => {
   const BANNED = /一定|必有|必定|必然|注定|血光|車禍|車關|開刀|橫死|喪命|機率|%|剋夫|剋妻|命硬|守寡|短命|早死|保證|絕對會|普通/;
   // 例外：明講「不是機率」的免責句（規格書要求每筆觀點都附）、「不一定」（保留的說法，和打包票相反）
-  const ALLOWED = ['不換算機率', '不是事件發生的機率', '不一定'];
+  // 「普通」擋的是把看法相反的合成一句「普通」；「把握普通」講的是兩家說得一不一樣（levels.js 的 SURE_TEXT）
+  const ALLOWED = ['不換算機率', '不是事件發生的機率', '不一定', '把握普通'];
   const texts = [...LIMITS, ...Object.values(SYSTEM_LIMITS).flat(), ...Object.values(GOOD_SAY), ...Object.values(BAD_SAY), ...Object.values(GOOD_DO), ...Object.values(BAD_DO), PARTIAL_NOTE, NONE_DO, FEW_NOTE, ...RULES_TEXT, ...Object.values(PERIOD_NOTE)];
   // 孩子版、長輩版的列名、卡片標題、結論與做法（第十七輪）
   for (const life of ['young', 'old']) {
@@ -764,7 +840,7 @@ test('照年紀換講法：十神講錢的那一句、配偶星、紅鸞、水�
   let d8 = null;
   for (let i = 0; !d8 && i < 30; i += 1) if (personalDayNumber(KID.birth, addDays(at(2026, 12, 1), i)) === 8) d8 = addDays(at(2026, 12, 1), i);
   const kn = sys(run(KID, 'day', d8), 'numerology');
-  assert.deepEqual(kn.views.map((v) => [v.topic, v.finding]), [['overall', `流日數 8：${DAY_NUMBER_YOUNG[8]}。`]]);
+  assert.deepEqual(kn.views.map((v) => [v.topic, v.finding]), [['overall', `流日數 8：${dayNumberText(8, 'young')}。`]]);
   const an = sys(run(asAdult(KID), 'day', d8), 'numerology');
   assert.deepEqual(an.views.map((v) => [v.topic, v.finding]), [['overall', `流日數 8：${DAY_NUMBER_TEXT[8]}。`], ['money', `流日數 8：${DAY_NUMBER_TEXT[8]}。`]]);
 });
@@ -949,7 +1025,7 @@ test('依據拆三欄（V2 L1）：古籍、坊間、民俗分得出來——羊
   expectRule(run(ME, 'year', at(2029, 6, 1)), 'bazi.hongluan', 'hongluan', 'shensha:紅鸞');
   expectRule(run(ME, 'year', at(2030, 6, 1)), 'warn.shensha.白虎', 'baihu-classic', 'shensha:白虎');
   // 2025 年閏六月上半月：《全書》的閏月算法
-  expectRule(run(ME, 'month', at(2025, 7, 30)), 'ziwei.leap-alt', 'ziwei-leap-quanshu', 'ziwei:閏月');
+  expectRule(run(ME, 'day', at(2025, 7, 30)), 'ziwei.leap-alt', 'ziwei-leap-quanshu', 'ziwei:閏月');
   // 干支喜忌是扶抑法取的喜用神；占星、回歸盤沒有古籍出處
   expectRule(y2020, 'bazi.ganzhi-tone', 'fuyi', null);
   const placed = run(ME, 'year', at(2026, 12, 6), { srPlace: srPlaceFor(ME.input, null) });
@@ -1052,7 +1128,7 @@ test('第二層「各系統的流派、出處與限制」（V2 第 2 輪）：�
   assert.equal(new Set(bazi.cites).size, bazi.cites.length, '同一個出處只列一次');
   assert.deepEqual(b.find((x) => x.id === 'transit').cites, [], '占星沒有古籍出處');
   // 閏月上半月：紫微多列《全書》的閏月算法和出處
-  const zw = basisOf(run(ME, 'month', at(2025, 7, 30))).find((x) => x.id === 'ziwei');
+  const zw = basisOf(run(ME, 'day', at(2025, 7, 30))).find((x) => x.id === 'ziwei');
   assert.deepEqual(zw.schools, [SCHOOLS['ziwei-default'], SCHOOLS['ziwei-leap-quanshu']]);
   assert.deepEqual(zw.cites, ['《紫微斗數全書》安身命的閏月規則（待考證）']);
   // 一天多一個農民曆；沒有出生時間、沒有性別：紫微不能算，寫原因、不列流派和限制

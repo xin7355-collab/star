@@ -10,7 +10,7 @@ import { buildZiwei, flowYearRange } from '../js/core/ziwei.js';
 import { computeMaya } from '../js/core/maya.js';
 import { buildReading } from '../js/core/reading.js';
 import { synthesize, traitConsensus, yearView } from '../js/core/synthesis.js';
-import { analyzePeriod } from '../js/core/cross-analysis.js';
+import { analyzePeriod, ziweiDay } from '../js/core/cross-analysis.js';
 import { TAGS } from '../js/core/reading-texts.js';
 
 const TZ = 'Asia/Taipei';
@@ -25,7 +25,8 @@ const readingOf = (p, more = {}) => buildReading({
   today: TODAY, gender: p.gender, ...more,
 });
 function cross(p, type) {
-  const ziwei = p.I.time ? { chart: buildZiwei(p.I, { gender: p.gender, flows: { from: TODAY, to: TODAY } }), yearRange: flowYearRange(TODAY) } : null;
+  const on = ziweiDay(type, TODAY);
+  const ziwei = p.I.time ? { chart: buildZiwei(p.I, { gender: p.gender, flows: { from: on, to: on } }), yearRange: flowYearRange(on) } : null;
   return analyzePeriod({ type, date: TODAY, birth: p.I.date, gender: p.gender, hasTime: !!p.I.time, timeGuess: false, bazi: p.bazi, ziwei, natal: p.natal, tz: TZ });
 }
 const WANG = person(1990, 8, 15, { h: 6, mi: 20 }, '男');
@@ -66,9 +67,9 @@ test('綜合解讀的每一家都對得到表：個性、今年、這十年；�
   for (const [q, names] of Object.entries(seen)) assert.deepEqual([...names].sort(), [...ROLES[q].main, ...ROLES[q].aid].sort(), q);
 });
 
-test('今年先講主要看的那一家，叮嚀也照它：占星列在八字前面也一樣', () => {
+test('今年照主要看的那幾家給答案，叮嚀也照它：占星列在八字前面也一樣', () => {
   const v = yearView([{ system: '占星', tone: 'good', text: '' }, { system: '八字', tone: 'bad', text: '' }]);
-  assert.equal(v.word, '：八字看辛苦，占星看順');
+  assert.equal(v.word, '偏守：八字看要守');
   assert.equal(v.overall, 'bad');
 });
 

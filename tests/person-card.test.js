@@ -10,7 +10,7 @@ import { GAN_CARD, GIVE_TIP, say } from '../js/core/people-texts.js';
 import {
   backOf, backText, backKey, backNote, nextSolarBirthday, nextLunarBirthday, birthdays, birthdayLines, taisuiAhead, taisuiText, daysText, cardWhy,
 } from '../js/core/person-card.js';
-import { ACTIVITIES } from '../js/core/timing.js';
+import { ACTIVITIES } from '../js/core/choose-days.js';
 import { jargonIn, voiceProblems } from '../scripts/copy-rules.mjs';
 
 const TODAY = { y: 2026, m: 12, d: 15 };

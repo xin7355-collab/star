@@ -6,24 +6,26 @@ import { buildBazi } from '../js/core/bazi.js';
 import { windfallDay, windfallOutlook, natalWealth } from '../js/core/windfall.js';
 import { lottoMaster } from '../js/core/lotto-master.js';
 import { natalWealthText } from '../js/core/timing-life.js';
+import { buildNatal } from '../js/core/natal.js';
 import { lifeAt } from '../js/core/age.js';
 import { addDays, isoDate } from '../js/core/date.js';
 import { pickTop } from '../js/core/master-pick.js';
 import { SCHOOLS, CITES, basisText } from '../js/core/sources.js';
 import { lintMaster } from './helpers/copy-lint.js';
 
-// 國曆生日、時間、性別、太陽星座序號：身強、身弱、中和都有，三位長輩
+// 國曆生日、時間、性別：身強、身弱、中和都有，三位長輩
 const PEOPLE = [
-  [1990, 8, 15, '06:20', '男', 4], [1992, 3, 9, '14:30', '女', 11], [1988, 3, 3, null, '男', 11], [1969, 5, 5, '10:00', '男', 1],
-  [1979, 7, 22, '02:00', '女', 3], [1995, 10, 30, '11:00', '男', 7], [1945, 2, 2, '07:00', '女', 10], [1954, 6, 7, '13:00', '女', 2], [1948, 3, 12, '10:00', '女', 11],
+  [1990, 8, 15, '06:20', '男'], [1992, 3, 9, '14:30', '女'], [1988, 3, 3, null, '男'], [1969, 5, 5, '10:00', '男'],
+  [1979, 7, 22, '02:00', '女'], [1995, 10, 30, '11:00', '男'], [1945, 2, 2, '07:00', '女'], [1954, 6, 7, '13:00', '女'], [1948, 3, 12, '10:00', '女'],
 ];
 const START = { y: 2026, m: 1, d: 1 };
-const build = ([y, m, d, time, gender, signIndex]) => {
+const build = ([y, m, d, time, gender]) => {
   const [h, mi] = (time || '0:0').split(':').map(Number);
-  const bazi = buildBazi({ date: { y, m, d }, time: time ? { h, mi } : null, tz: 'Asia/Taipei', place: null, fold: null }, { gender, today: START });
+  const input = { date: { y, m, d }, time: time ? { h, mi } : null, tz: 'Asia/Taipei', place: null, fold: null };
+  const bazi = buildBazi(input, { gender, today: START });
   const life = lifeAt(y, 2026);
   const natal = natalWealth(bazi);
-  return { opts: { bazi, signIndex, birth: { y, m, d } }, natal, life, natalText: natalWealthText(natal, life) };
+  return { opts: { bazi, natal: buildNatal(input), birth: { y, m, d } }, natal, life, natalText: natalWealthText(natal, life) };
 };
 const card = (p, from) => {
   const list = windfallOutlook(from, 7, p.opts).list;
@@ -136,5 +138,5 @@ test('樂透老師卡：六十歲以上不講接案、請款、拚業績；固�
   }
   const { m } = card(build(PEOPLE[0]), { y: 2026, m: 12, d: 22 });
   assert.equal(m.verdict, '這七天有一點小財氣，先守後收：前面別急著花，小錢在後面。');
-  assert.deepEqual(pickTop(m.points).map((p) => p.claim), ['12/28（一）比較順：意外的小錢看得到', '12/25（五）要守：容易衝動花錢、被借錢', '你的錢是一點一點累積來的']);
+  assert.deepEqual(pickTop(m.points).map((p) => p.claim), ['12/26（六）比較順：整天都順手，好處跟著來', '12/25（五）要守：容易衝動花錢、被借錢', '你的錢是一點一點累積來的']);
 });

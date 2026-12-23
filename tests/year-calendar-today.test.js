@@ -1,19 +1,24 @@
-// 今日卡、人生時間軸老師卡在隔年 1 月（立春前）的「今年」（第五十四輪）。
-// 2026-12-19 用虛構的王小明（1990/8/15 06:20 台北男）把頁面時間調到 2027-01-20 重現：今日「老師說今天」寫
-// 「今年提醒｜今年犯太歲（值太歲、刑太歲），最要注意意外與出門安全…」，今天要注意寫「今年（丙午年）值太歲、刑太歲…」；
-// 人生時間軸的老師卡是「老師怎麼看 2026 年（36 歲）」，點「今年值太歲」、叮嚀「2027 年（37 歲）起放手做：今年穩穩走」。
+// 運勢「今年」、人生時間軸老師卡在隔年 1 月（立春前）的「今年」（第五十四輪）。
+// 2026-12-19 用虛構的王小明（1990/8/15 06:20 台北男）把頁面時間調到 2027-01-20 重現：當時的今日頁寫
+// 「今年提醒｜今年犯太歲（值太歲、刑太歲），最要注意意外與出門安全…」；人生時間軸的老師卡是「老師怎麼看 2026 年（36 歲）」，
+// 點「今年值太歲」、叮嚀「2027 年（37 歲）起放手做：今年穩穩走」。
 // 月曆上已經是 2027 年：丁未年對屬馬的人是午未六合、不犯太歲，讀的人會以為 2027 年犯太歲、2027 年還要穩穩走。
-// 根本原因：八字流年照立春換年（1/20 還是丙午年），今日卡、老師卡卻直接寫「今年」。
-// 怎麼修：今日卡照舊講今天所在的丙午年，寫明「立春（2/4）前還是丙午年」；人生時間軸的老師卡改講月曆上的今年，
-// 斷語寫「（2 月初立春起）」（js/views/destiny.js 的組法，下面 masterAt 照抄）。12 月、立春後一字不變。離線可跑。
+// 根本原因：八字流年照立春換年（1/20 還是丙午年），畫面卻直接寫「今年」。
+// 怎麼修：人生時間軸的老師卡、運勢的「今年」都講月曆上的今年，寫明從立春起（js/views/destiny.js 的組法，下面 masterAt 照抄；
+// 運勢第一格的 start 是立春，畫面照它加一行「在那之前還是去年的運」）。開運佈置的方位照樣要分立春前後（beforeLiChun）。
+// 12 月、立春後一字不變。離線可跑。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBazi, liunian, liChunYear, beforeLiChun } from '../js/core/bazi.js';
 import { buildNatal } from '../js/core/natal.js';
+import { buildZiwei } from '../js/core/ziwei.js';
+import { worstOf, bestOf, inOrder } from '../js/core/levels.js';
 import { buildLifeline, monthsAhead } from '../js/core/lifeline.js';
 import { yearWarnings } from '../js/core/warnings.js';
-import { yearFocus, focusLine, taisuiOf } from '../js/core/warning-focus.js';
-import { todayStory } from '../js/core/today-story.js';
+import { FOCUS, focusWords } from '../js/core/warning-focus.js';
+import { spanStory } from '../js/core/span-story.js';
+import { yearCells, monthCells, monthsLeft } from '../js/core/span-cells.js';
+import { isoDate } from '../js/core/date.js';
 import { yearMaster } from '../js/core/master-texts.js';
 import { yearAge } from '../js/core/age.js';
 import { lichunOf } from '../js/core/reminders.js';
@@ -40,34 +45,33 @@ const MAR = { y: 2027, m: 3, d: 1 };
 const inputOf = (p) => ({ date: p.date, time: p.time, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null });
 const baziOf = (p, today) => buildBazi(inputOf(p), { gender: p.gender, today });
 
-/** 今日頁「今年」那兩句（js/views/today.js 的組法）：今天要注意的一行、老師說今天的提醒段 */
-function todayYear(p, today) {
-  const b = baziOf(p, today);
-  const [ln] = liunian(b, [liChunYear(today)]);
-  const ws = yearWarnings(b, ln);
-  const before = beforeLiChun(today);
-  const year = { areas: yearFocus(ws, p.date.y, ln.year), taisui: taisuiOf(ws), before };
-  const story = todayStory({ daily: { level: '平', advice: '照計畫走。' }, year, today });
-  return { ln, line: focusLine(year.areas, ln.ganzhi, { taisui: year.taisui, before }), para: story.paras.find((x) => /提醒$/.test(x.k)) || null };
+/** 運勢「今年」的第一格和它的話（js/views/span-panel.js 的組法） */
+function thisYear(p, today) {
+  const bazi = baziOf(p, today);
+  const ziwei = p.time ? buildZiwei(inputOf(p), { gender: p.gender, at: today }) : null;
+  const [cell] = yearCells({ bazi, ziwei, today });
+  const story = spanStory({ type: 'year', verdict: cell.verdict, bazi: cell, life: cell.life });
+  const care = story.paras.find((x) => x.k === '要小心');
+  return { cell, bazi, story, care: care ? care.text : '', all: [story.lead, ...story.paras.map((x) => x.text)].join('') };
 }
 
 /** 人生時間軸的老師卡（js/views/destiny.js drawLiunian 的組法）：講月曆上的今年 */
 function masterAt(p, today, name = '你') {
   const b = baziOf(p, today);
   const natal = p.time ? buildNatal(inputOf(p)) : null;
-  const L = buildLifeline({ bazi: b, natal, birth: p.date, today, gender: p.gender });
-  const M = monthsAhead({ bazi: b, today });
+  const ziwei = p.time ? buildZiwei(inputOf(p), { gender: p.gender, at: today }) : null;
+  const L = buildLifeline({ bazi: b, ziwei, natal, birth: p.date, today, gender: p.gender });
+  const M = monthsAhead({ bazi: b, ziwei, today });
   const y0 = liChunYear(today);
   const LM = L.years.find((y) => y.year === today.y) || L.years[0];
   const [lnM] = liunian(b, [LM.year]);
   const span = (m) => `${m.start.m}/${m.start.d}～${m.end.m}/${m.end.d}`;
   const m = yearMaster({
     name, year: LM.year, animal: b.zodiac.name, zodiacZhi: ZHI[b.zodiac.index], taisui: lnM.taisui, level: LM.level,
-    goodYears: L.good.map((y) => y.year).filter((y) => y >= LM.year), hardMonths: M.filter((x) => x.level === '小心').map(span),
-    goodMonths: (M.some((x) => x.level === '順') ? M.filter((x) => x.level === '順') : M.filter((x) => x.level === '小順')).slice(0, 2).map(span),
-    birthYear: b.birthYear, life: LM.life, ahead: LM.year > y0,
+    goodYears: L.good.map((y) => y.year).filter((y) => y >= LM.year), hardMonths: inOrder(worstOf(M, 2), M).map(span), goodMonths: inOrder(bestOf(M, 2), M).map(span),
+    birthYear: b.birthYear, life: LM.life, ahead: LM.year > y0, flat: LM.flat, why: LM.why, ziwei: !!ziwei,
   });
-  return { m, year: LM.year, title: `老師怎麼看 ${yearAge(LM.year, p.date.y, ' 年')}`, taisui: lnM.taisui };
+  return { m, year: LM.year, level: LM.level, title: `老師怎麼看 ${yearAge(LM.year, p.date.y, ' 年')}`, taisui: lnM.taisui };
 }
 
 test('立春前一天以前回傳立春是幾日和還沒過完的那一年；立春當天起、12 月都是 null；日子和天文算的立春同一天', () => {
@@ -80,56 +84,57 @@ test('立春前一天以前回傳立春是幾日和還沒過完的那一年；�
   assert.deepEqual(beforeLiChun({ y: 2025, m: 2, d: 2 }), { m: 2, d: 3, gz: '甲辰' });
   assert.equal(beforeLiChun({ y: 2025, m: 2, d: 3 }), null);
   assert.deepEqual(beforeLiChun({ y: 2029, m: 1, d: 1 }), { m: 2, d: 3, gz: '戊申' });
-  // 換年日用 lunar 函式庫找，行事曆提醒的立春用天文曆算：二十年都要是同一天，不然今日卡和提醒會差一天
+  // 換年日用 lunar 函式庫找，行事曆提醒的立春用天文曆算：二十年都要是同一天，不然開運佈置和提醒會差一天
   for (let y = 2020; y <= 2040; y += 1) {
     const at = lichunOf(y);
     assert.deepEqual([at.m, beforeLiChun({ y, m: 1, d: 15 }).d], [2, at.d], `${y} 年的立春`);
   }
 });
 
-test('王小明 2027-01-20：今日卡講「立春（2/4）前還是丙午年」，不寫「今年」；值太歲、刑太歲和做法一字不變', () => {
-  const { ln, line, para } = todayYear(XM, JAN);
-  assert.equal(ln.year, 2026);
-  assert.equal(line, '立春（2/4）前還是丙午年，值太歲、刑太歲，最要注意意外與出門安全，其次是身體健康、感情與伴侶（依據：流年逢災煞、天剋地沖（日支）、沖日支等）。');
-  assert.equal(para.k, '流年提醒');
-  assert.match(para.text, /^立春（2\/4）前還是丙午年，犯太歲（值太歲、刑太歲），最要注意意外與出門安全，其次是身體健康：開車、騎車放慢/);
-  for (const t of [line, para.text]) assert.doesNotMatch(t, /今年/);
-  // 只換開頭：拿掉開頭以後和 12 月看的同一句
-  const dec = todayYear(XM, DEC);
-  assert.equal(dec.para.k, '今年提醒');
-  assert.equal(dec.line, '今年（丙午年）值太歲、刑太歲，最要注意意外與出門安全，其次是身體健康、感情與伴侶（依據：流年逢災煞、天剋地沖（日支）、沖日支等）。');
-  assert.equal(line.replace('立春（2/4）前還是丙午年，', ''), dec.line.replace('今年（丙午年）', ''));
-  assert.equal(para.text.replace('立春（2/4）前還是丙午年，', ''), dec.para.text.replace(/^今年/, ''));
-  // 立春前一天照樣是丙午年
-  assert.equal(todayYear(XM, EVE).para.k, '流年提醒');
+test('王小明 2027-01-20：運勢「今年」講月曆上的 2027 年、從立春 2/4 起算，不把還沒過完的丙午年（值太歲、刑太歲）寫成今年；「這個月」還是丙午年的辛丑月', () => {
+  const { cell, story, all } = thisYear(XM, JAN);
+  assert.deepEqual([cell.year, cell.ganzhi, cell.age], [2027, '丁未', 37]);
+  assert.deepEqual([isoDate(cell.start), isoDate(cell.end)], ['2027-02-04', '2028-02-03']);
+  assert.match(story.lead, /^今年/);
+  assert.doesNotMatch(all, /太歲/);
+  const [month] = monthCells({ bazi: baziOf(XM, JAN), today: JAN });
+  assert.deepEqual([month.ganzhi, isoDate(month.start), isoDate(month.end)], ['辛丑', '2027-01-05', '2027-02-03']);
+  // 12 月看的「今年」是丙午年：太歲、最要注意的照講
+  const dec = thisYear(XM, DEC);
+  assert.deepEqual([dec.cell.year, dec.cell.ganzhi, isoDate(dec.cell.start)], [2026, '丙午', '2026-02-04']);
+  assert.ok(dec.care.startsWith(`今年值太歲、刑太歲，最要注意意外與出門安全、身體健康。${FOCUS.travel.advice}`), dec.care);
+  // 「哪幾個月最順」只挑那一年裡還沒過的：1 月看從立春那個月起，12 月看只剩子月、丑月
+  const left = monthsLeft(cell, { bazi: baziOf(XM, JAN), today: JAN });
+  assert.deepEqual([left.length, left[0].ganzhi, isoDate(left[0].start), left[11].ganzhi], [12, '壬寅', '2027-02-04', '癸丑']);
+  assert.deepEqual(monthsLeft(dec.cell, { bazi: baziOf(XM, DEC), today: DEC }).map((m) => m.ganzhi), ['庚子', '辛丑']);
+  assert.match(spanStory({ type: 'year', verdict: cell.verdict, bazi: cell, list: left }).paras.at(-1).text, /^國曆 \d+\/\d+–\d+\/\d+/);
+  // 立春前一天照樣講 2027 年
+  assert.equal(thisYear(XM, EVE).all, all);
 });
 
-test('立春當天起講丁未年的「今年」：王小明不犯太歲，今日卡不再出現值太歲、刑太歲', () => {
-  for (const at of [LICHUN, MAR]) {
-    const { ln, line, para } = todayYear(XM, at);
-    assert.equal(ln.year, 2027);
-    for (const t of [line, para && para.text].filter(Boolean)) {
-      assert.match(t, /^今年/);
-      assert.doesNotMatch(t, /太歲/);
+test('立春當天起講的是同一格：等級、起訖、每一句都和 1 月看的一樣，不會跨過立春就換說法', () => {
+  for (const p of PEOPLE) {
+    const jan = thisYear(p, JAN);
+    for (const at of [LICHUN, MAR]) {
+      const x = thisYear(p, at);
+      assert.deepEqual([x.cell.year, x.cell.level, x.cell.start, x.cell.end], [2027, jan.cell.level, jan.cell.start, jan.cell.end], `${p.who} ${at.m}/${at.d}`);
+      assert.equal(x.all, jan.all, `${p.who} ${at.m}/${at.d}`);
     }
-    if (para) assert.equal(para.k, '今年提醒');
   }
 });
 
-test('姊姊、爸爸、小寶 1/20：開頭都換成立春前還是丙午年；沒碰太歲的爸爸直接講最要注意什麼', () => {
-  const mei = todayYear(MEI, JAN);
-  assert.match(mei.para.text, /^立春（2\/4）前還是丙午年，犯太歲（沖太歲），最要注意意外與出門安全/);
-  assert.match(mei.line, /^立春（2\/4）前還是丙午年，沖太歲，最要注意/);
-  const tong = todayYear(TONG, JAN);
-  assert.match(tong.para.text, /^立春（2\/4）前還是丙午年，最要注意身體健康，其次是家人與住所：/);
-  assert.match(tong.line, /^立春（2\/4）前還是丙午年，最要注意身體健康/);
-  const bao = todayYear(BAO, JAN);
-  // 孩子的做法照孩子講（上下學、過馬路），開頭一樣換
-  assert.match(bao.para.text, /^立春（2\/4）前還是丙午年，犯太歲（沖太歲），最要注意意外與出門安全，其次是身體健康：上下學、過馬路/);
-  for (const x of [mei, tong, bao]) {
-    assert.equal(x.para.k, '流年提醒');
-    for (const t of [x.line, x.para.text]) assert.doesNotMatch(t, /今年/);
-  }
+test('姊姊、爸爸、小寶 1/20：講丁未年碰到的太歲（害、刑），不是丙午年的沖太歲；孩子的做法照孩子講', () => {
+  const mei = thisYear(MEI, JAN);
+  assert.match(mei.care, /^今年害太歲，最要注意/);
+  const tong = thisYear(TONG, JAN);
+  assert.match(tong.care, /^今年刑太歲、破太歲，最要注意/);
+  const bao = thisYear(BAO, JAN);
+  assert.match(bao.care, /^今年害太歲，最要注意/);
+  for (const [who, x] of [['姊姊', mei], ['爸爸', tong], ['小寶', bao]]) assert.doesNotMatch(x.all, /沖太歲|值太歲/, who);
+  // 12 月看的丙午年：鼠年生的姊姊、小寶是沖太歲
+  assert.match(thisYear(MEI, DEC).care, /^今年沖太歲，最要注意意外與出門安全/);
+  assert.ok(thisYear(BAO, DEC).care.startsWith(`今年沖太歲，最要注意意外與出門安全、身體健康。${focusWords('travel', 'young').advice}`), thisYear(BAO, DEC).care);
+  assert.match(focusWords('travel', 'young').advice, /上下學、過馬路/);
 });
 
 test('王小明 1/20 的人生時間軸老師卡：講月曆上的 2027 年（2 月初立春起），不犯太歲、順風年，和 3/1 看的同一張', () => {
@@ -139,7 +144,7 @@ test('王小明 1/20 的人生時間軸老師卡：講月曆上的 2027 年（2 
   assert.equal(jan.m.verdict, '2027（37 歲）丁未年（2 月初立春起）是你的順風年：主動爭取，努力會有回報。');
   assert.ok(jan.m.points.some((p) => p.claim === '今年不犯太歲'));
   const all = [jan.m.verdict, jan.m.closing, ...jan.m.points.flatMap((p) => [p.claim, p.because, p.so]), ...jan.m.remedies.flatMap((r) => [r.title, ...r.steps])].join('\n');
-  // 還沒過完的丙午年（今年值太歲、刑太歲，正月到廟裡安太歲）不進這張卡；那一年在時間軸、今日卡看。
+  // 還沒過完的丙午年（今年值太歲、刑太歲，正月到廟裡安太歲）不進這張卡；那一年在時間軸看。
   // 「每 12 年一輪」那一點照樣講屬馬逢馬年叫值太歲，那是通則，不是講今年
   assert.doesNotMatch(jan.m.points.map((p) => p.claim).join('｜'), /今年(值|刑)太歲/);
   assert.doesNotMatch(all, /廟裡安太歲|2026/);
@@ -150,14 +155,16 @@ test('王小明 1/20 的人生時間軸老師卡：講月曆上的 2027 年（2 
   assert.equal(mar.title, jan.title);
   assert.equal(mar.m.verdict, jan.m.verdict.replace('（2 月初立春起）', ''));
   assert.equal(mar.m.closing, jan.m.closing);
-  const stable = (m) => m.points.filter((p) => !/^(接下來 12 個月|最順)/.test(p.claim)).map((p) => [p.claim, p.because, p.so]);
-  assert.deepEqual(stable(jan.m), stable(mar.m));
+  const stable = (m) => m.points.filter((p) => !/^(最要守|最順)：/.test(p.claim)).map((p) => [p.claim, p.because, p.so]);
+  // 十年的範圍到立春才往後移一年：2036 年只有 3/1 看得到，其他一字不差
+  assert.ok(stable(mar.m).some(([claim]) => claim === '運勢最旺：2027（37 歲）、2035（45 歲）、2036（46 歲）'));
+  assert.deepEqual(stable(jan.m), stable(mar.m).map((row) => row.map((t) => t.replace('、2036（46 歲）', ''))));
 });
 
 test('12 月、立春當天看：老師卡照舊（斷語不加從哪天起），12 月講的是還沒過完的丙午年', () => {
   const dec = masterAt(XM, DEC);
   assert.equal(dec.title, '老師怎麼看 2026 年（36 歲）');
-  assert.match(dec.m.verdict, /^2026（36 歲）丙午年是你的平穩年/);
+  assert.match(dec.m.verdict, /^2026（36 歲）丙午年值太歲、刑太歲，是你要用心的一年/);
   assert.deepEqual(dec.taisui, ['值太歲', '刑太歲']);
   const li = masterAt(XM, LICHUN);
   assert.equal(li.title, '老師怎麼看 2027 年（37 歲）');
@@ -174,9 +181,10 @@ test('八個人在 1 月、立春前一天看：老師卡都講 2027 年並點�
       // 好年份從月曆上的今年起算：還沒過完的 2026 不列
       assert.doesNotMatch(x.m.points.map((q) => q.claim).join('｜'), /2026/, tag);
       assert.deepEqual(lintMaster(x.m, { birthYear: p.date.y, year: 2027 }), [], tag);
-      const t = todayYear(p, at);
-      if (t.para) assert.match(t.para.text, /^立春（2\/4）前還是丙午年，/, tag);
-      if (t.line) assert.match(t.line, /^立春（2\/4）前還是丙午年，/, tag);
+      // 運勢「今年」和這張老師卡講同一年、同一個等級；那一年的運還沒開始（畫面照 start 加一行說明）
+      const { cell } = thisYear(p, at);
+      assert.deepEqual([cell.year, cell.level], [x.year, x.level], tag);
+      assert.ok(isoDate(cell.start) > isoDate(at), tag);
     }
     for (const at of [DEC, LICHUN, MAR]) {
       const tag = `${p.who} ${at.y}/${at.m}/${at.d}`;
@@ -184,9 +192,9 @@ test('八個人在 1 月、立春前一天看：老師卡都講 2027 年並點�
       assert.equal(x.year, at.y, tag);
       assert.doesNotMatch(x.m.verdict, /立春/, tag);
       assert.deepEqual(lintMaster(x.m, { birthYear: p.date.y, year: at.y }), [], tag);
-      const t = todayYear(p, at);
-      if (t.para) assert.match(t.para.text, /^今年/, tag);
-      if (t.line) assert.match(t.line, /^今年（/, tag);
+      const { cell } = thisYear(p, at);
+      assert.deepEqual([cell.year, cell.level], [x.year, x.level], tag);
+      assert.ok(isoDate(cell.start) <= isoDate(at), tag);
     }
   }
 });

@@ -33,7 +33,7 @@ function person(I, gender, name, age = ageToday(I.date, TODAY)) {
   const lp = lifePath(I.date);
   const old = age >= OLD_AGE;
   const career = buildCareer({ natal, bazi, ziwei, birth: I.date, bloodType: '', today: TODAY, lifePathNumber: lp.number ?? lp, who: name, young: false, old });
-  const L = buildLifeline({ bazi, natal, birth: I.date, today: TODAY, gender, years: old ? 10 : 30 });
+  const L = buildLifeline({ bazi, ziwei, natal, birth: I.date, today: TODAY, gender, years: old ? 10 : 30 });
   const ys = yongShen(bazi);
   const plan = (input = {}, quiz = null) => careerPlan({ ranked: career.ranked, ys, years: L.years.slice(0, 10), name, age, birthYear: I.date.y, quiz, ...input });
   const master = (input, quiz) => careerMaster(plan(input, quiz), career.natures);
@@ -103,7 +103,7 @@ test('姑婆什麼都沒填：不排路線、不從全部工作挑推薦；老�
   assert.equal(m.verdict, '姑婆天賦屬研究分析型，想找點事做就查資料、比價、幫家人拿主意，上課學新東西。');
   // 天賦已經寫在斷語裡，三行結論只剩時機那一行：哪一年適合開始新的事、哪幾年先緩
   assert.deepEqual(pickTop(m.points).map((x) => [x.claim, x.sumSo || x.so]),
-    [['2028（80 歲）適合開始新的事', '2034（86 歲）、2035（87 歲）流年「小心」，那幾年新的事先緩，顧好身體。']]);
+    [['2028（80 歲）適合開始新的事', '2032（84 歲）、2035（87 歲）流年要守，那兩年新的事先緩，顧好身體。']]);
   assert.equal(m.closing, '查到八成就下決定，不追求完美的答案。');
   assert.equal(m.badge, null);
   assert.deepEqual(m.remedies.map((r) => r.title), ['怎麼開始']);
@@ -173,14 +173,14 @@ test('六位長輩（60～78 歲）空的和填滿的都走長輩版：口吻檢
 });
 
 test('流年的兩個分支：「動」的年份剛好是正官、七殺時不標升官年；今年流年差時不講裸辭', () => {
-  // 叔公（1942/2/10 10:00 男，84 歲，虛構）：2031 是「動」又是正官年，大人版會標成升官年
+  // 叔公（1942/2/10 10:00 男，84 歲，虛構）：2030 是「動」又是七殺年，大人版會標成升官年
   const s = person(mk(1942, 2, 10, 10), '男', '叔公');
   const goOfficer = s.timeline.filter((y) => y.mode === 'go' && /^(正官|七殺)$/.test(y.shishen));
-  assert.deepEqual(goOfficer.map((y) => y.year), [2031]);
+  assert.deepEqual(goOfficer.map((y) => y.year), [2030]);
   assert.ok(goOfficer.every((y) => y.promo === null));
-  // 伯公（1940/5/10 10:00 男，86 歲，虛構）：今年流年「注意」、想做的工作跨很大，大人版會講「不建議裸辭」
+  // 伯公（1940/5/10 10:00 男，86 歲，虛構）：今年流年「偏守」、想做的工作跨很大，大人版會講「不建議裸辭」
   const b = person(mk(1940, 5, 10, 10), '男', '伯公');
-  assert.equal(b.L.years[0].level, '注意');
+  assert.equal(b.L.years[0].level, '偏守');
   const plan = b.plan(FULL);
   assert.ok(plan.items.some((x) => x.distance === 'far' || x.distance === 'mid'));
   for (const n of plan.notes) assert.doesNotMatch(n.text, /裸辭/, n.text);

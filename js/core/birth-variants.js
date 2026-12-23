@@ -21,11 +21,10 @@ export const SLOT_RANGE = Object.fromEntries(HOUR_SLOTS.map((s, i) => [s.id, i =
 
 export const hm = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
+/** 某一分鐘（標準時間）當出生時間的出生資料 */
+const inputAt = (input, min) => slotInput(input, { h: Math.floor(min / 60), mi: min % 60 }).input;
 /** 某一分鐘（標準時間）排出來的八字 */
-function baziAt(input, min, opts) {
-  const { input: ci } = slotInput(input, { h: Math.floor(min / 60), mi: min % 60 });
-  return buildBazi(ci, { ...opts, solarTime: 'standard' });
-}
+const baziAt = (input, min, opts) => buildBazi(inputAt(input, min), { ...opts, solarTime: 'standard' });
 const ymKey = (b) => (b && b.ok ? `${b.pillars[0].gan}${b.pillars[0].zhi}${b.pillars[1].gan}${b.pillars[1].zhi}` : '');
 
 /** 當天節氣交接的那一分鐘（從這一分鐘起是新的月柱）；當天沒有交節氣回傳 null。二分搜尋，最多排 13 張盤 */
@@ -46,7 +45,7 @@ export function jieMinute(input, opts = {}) {
  * 出生那天的各種可能的盤。
  * @param input 出生資料（time 是 null；有時間的人不需要這個）
  * @param {{gender?:string|null, sect?:1|2, today?:{y,m,d}|null, window?:string}} o window：大概時段的代碼（hour-windows.js）
- * @returns {{variants:Array<{id:string, slot:string, label:string, from:string, to:string, minutes:number, bazi:object}>, total:number, jie:{minute:number, at:string}|null, window:string}}
+ * @returns {{variants:Array<{input:object, id:string, slot:string, label:string, from:string, to:string, minutes:number, bazi:object}>, total:number, jie:{minute:number, at:string}|null, window:string}}
  */
 export function birthVariants(input, { gender = null, sect = 1, today = null, window = '' } = {}) {
   const opts = { gender, sect, today };
@@ -59,9 +58,10 @@ export function birthVariants(input, { gender = null, sect = 1, today = null, wi
     const name = slot.name.length > 1 ? `${slot.name}時` : slot.label; // 早子時、晚子時；其他就是「丑時」
     const cuts = jie !== null && jie > a && jie < b ? [[a, jie, `${name}（${hm(jie)} 前）`], [jie, b, `${name}（${hm(jie)} 起）`]] : [[a, b, name]];
     for (const [from, to, label] of cuts) {
-      const bazi = baziAt(input, Math.floor((from + to) / 2), opts);
+      const mid = Math.floor((from + to) / 2);
+      const bazi = baziAt(input, mid, opts);
       if (!bazi.ok) continue;
-      variants.push({ id: cuts.length > 1 ? `${slot.id}@${from}` : slot.id, slot: slot.id, label, from: hm(from), to: hm(to), minutes: to - from, bazi });
+      variants.push({ input: inputAt(input, mid), id: cuts.length > 1 ? `${slot.id}@${from}` : slot.id, slot: slot.id, label, from: hm(from), to: hm(to), minutes: to - from, bazi });
     }
   }
   return { variants, total: variants.reduce((s, v) => s + v.minutes, 0), jie: jie === null ? null : { minute: jie, at: hm(jie) }, window: win.id };
@@ -100,11 +100,12 @@ export function shareWord(x) {
  * 工作時間軸在各種盤上的結果：每一年有幾成的出生時間是「衝」、是升官年、是「守」；
  * first：第一個升官年是哪一年各占幾成（0＝這段期間都沒有），回答「要等到哪一年」。
  * ctx 和 buildLifeline 一樣（natal 用同一份：行星回歸只算一次，lifeline.js 有快取；from：看孩子時從 18 歲那年排起）。
+ * ziwei：(variant) => 那個時辰的紫微命盤；只有時辰是推測的才給（上面的時間軸有看紫微），沒填時間的人兩邊都只看八字。
  * late：今年的流年快過完了，第一個升官年從明年看（和工作運卡最上面一句同一條線，第四十一輪）；每一年的比例照舊含今年
  * @returns {{go:Map<number,number>, promo:Map<number,number>, hold:Map<number,number>, first:Map<number,number>, count:number}}
  */
-export function careerShares(vs, { natal = null, birth, today, gender = '', years = 30, mayaCount = 'dreamspell', from = null, late = false }) {
-  const per = new Map(vs.variants.map((v) => [v, careerTimeline(buildLifeline({ bazi: v.bazi, natal, birth, today, gender, years, mayaCount, from }).years)]));
+export function careerShares(vs, { natal = null, birth, today, gender = '', years = 30, mayaCount = 'dreamspell', from = null, late = false, ziwei = null }) {
+  const per = new Map(vs.variants.map((v) => [v, careerTimeline(buildLifeline({ bazi: v.bazi, ziwei: ziwei && ziwei(v), natal, birth, today, gender, years, mayaCount, from }).years)]));
   const years0 = (fn) => (v) => per.get(v).filter(fn).map((y) => y.year);
   return {
     go: shareOf(vs, years0((y) => y.mode === 'go')),

@@ -49,9 +49,9 @@ export function measure(root, files) {
 }
 
 /**
- * 「今日」一打開就接著動態載入的檔案（today.js 的 loadModules，加上它們 import 的），扣掉第一次就會下載的。
- * 不算在預算裡，但手機一樣要等它下載完才看得到今日運勢，所以照樣印出來：2026-12-22 以前這一段有 83KB，
- * 其中一半是今日用不到的八字、紫微文字，只看預算的數字看不出來。
+ * 「運勢」一打開就接著動態載入的檔案（today.js 的 loadModules，加上它們 import 的），扣掉第一次就會下載的。
+ * 不算在預算裡，但手機一樣要等它下載完才看得到今天的運勢，所以照樣印出來：2026-12-22 以前這一段有 83KB，
+ * 其中一半是這一頁用不到的八字、紫微文字，只看預算的數字看不出來。
  */
 export function todayFiles(root, first) {
   const src = readFileSync(join(root, 'js/views/today.js'), 'utf8');
@@ -88,7 +88,7 @@ function main() {
   console.log(`perf-budget：第一次打開要下載 ${res.rows.length} 個檔、gzip 後 ${kb(res.total)}KB（預算 ${budget}KB）。最大的幾個：`);
   for (const r of res.rows.slice(0, 6)) console.log(`  ${kb(r.kb).padStart(6)}KB  ${r.file}`);
   const today = measure(ROOT, todayFiles(ROOT, first));
-  console.log(`  今日一打開再接著下載 ${today.rows.length} 個檔、${kb(today.total)}KB（不算在預算裡）；最大的是 ${today.rows[0].file} ${kb(today.rows[0].kb)}KB。`);
+  console.log(`  運勢一打開再接著下載 ${today.rows.length} 個檔、${kb(today.total)}KB（不算在預算裡）；最大的是 ${today.rows[0].file} ${kb(today.rows[0].kb)}KB。`);
   if (res.total > budget) {
     console.error(`perf-budget：超過預算 ${kb(res.total - budget)}KB。先找出是哪個檔變大或多被預載（用到才載入的模組不要從入口直接 import），`
       + '不要調高預算；真的要調，先問使用者。');

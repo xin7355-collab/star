@@ -4,7 +4,8 @@
 // ・八字：流日／流月天干對你日主是不是「偏財」「正財」，或「食神、傷官」（食傷生財）；比肩劫財則容易破財。
 //   本命盤看天生的偏財緣（偏財星多寡）與「身能不能擔財」（日主力量和財星力量的比較，簡化版）。
 // ・紫微：財帛宮主星、祿存、化祿、化忌、火貪／鈴貪格，以及流年化祿化忌落在哪裡（有命盤才看）。
-// ・星座：當天的財運分數（金星、木星等行運，fortune.js）。
+// ・當天：這一天的答案（verdict.js，和運勢同一份）。要守的日子偏財最多到「平穩」，不會一邊寫守、一邊寫偏財旺。
+//   2026-12-22 以前加的是太陽星座當天的財運分數，同一個星座的人都一樣。
 // ・生命靈數：流日數（8 跟財務與機會最有關）。
 //
 // 樂透號碼：每天固定一組（同一個人、同一天、同一種彩券不會變），依你的喜用五行（河圖數）、生日、靈數加權抽出。
@@ -13,9 +14,9 @@
 import { Solar } from '../../vendor/lunar.js';
 import { tw } from './zh.js';
 import { shiShen, yongShen } from './bazi.js';
-import { dayScores } from './fortune.js';
+import { verdictOfDay } from './verdict.js';
+import { isBad, whyOf } from './levels.js';
 import { isoDate, addDays } from './date.js';
-import { DEFAULT_TZ } from './tz.js';
 
 const WUXING = ['木', '火', '土', '金', '水'];
 const GAN_WX = { 甲: '木', 乙: '木', 丙: '火', 丁: '火', 戊: '土', 己: '土', 庚: '金', 辛: '金', 壬: '水', 癸: '水' };
@@ -129,12 +130,16 @@ export const LEVELS = [
   [0, '保守為宜', '不適合賭運氣：大額投資、借貸、博弈都先緩一緩，錢放在穩的地方。'],
 ];
 
+// 這一天的答案換成加減分；要守的日子最多到「平穩」
+const DAY_WEALTH = { 順: 8, 偏順: 4, 平: 0, 偏守: -4, 守: -8 };
+const GUARD_MAX = 59;
+
 /**
  * 某一天的偏財指數。
  * @param {{y,m,d}} date
- * @param {{bazi?:object, ziwei?:object, signIndex?:number|null, birth?:{y,m,d}|null, tz?:string}} options
+ * @param {{bazi?:object, natal?:object|null, ziwei?:object, birth?:{y,m,d}|null}} options natal：本命盤（當天的答案要看占星行運）
  */
-export function windfallDay(date, { bazi = null, ziwei = null, signIndex = null, birth = null, tz = DEFAULT_TZ } = {}) {
+export function windfallDay(date, { bazi = null, natal = null, ziwei = null, birth = null } = {}) {
   const parts = [];
   let score = 50;
   // 老師的話（lotto-master.js）要講那天為什麼旺：十神（那一天自己加減多少，不含流月）和流日數另外給，不用從 parts 的句子裡拆
@@ -165,18 +170,20 @@ export function windfallDay(date, { bazi = null, ziwei = null, signIndex = null,
     score += d;
     parts.push({ system: '紫微', delta: d, text: zw.lines.join('') });
   }
-  if (signIndex !== null && signIndex !== undefined) {
-    const s = dayScores(signIndex, date, tz).scores.money;
-    const d = Math.round((s - 50) * 0.3);
-    score += d;
-    parts.push({ system: '星座', delta: d, score: s, text: `今天的星座財運 ${s} 分（看金星、木星等行星和你太陽星座的角度）。` });
-  }
   if (birth) {
     const n = personalDayNumber(birth, date);
     dayNumber = n;
     const d = DAY_NUMBER_WEALTH[n] || 0;
     score += d;
     parts.push({ system: '生命靈數', delta: d, text: `今天的流日數是 ${n}：${DAY_NUMBER_TEXT[n]}。` });
+  }
+  const day = verdictOfDay(date, { bazi, natal });
+  if (day.sides.length) {
+    // 上限算進這一項：列出來的每一項加起來就是指數，不另外藏一個「超過就截掉」
+    const full = DAY_WEALTH[day.level];
+    const d = isBad(day.level) ? Math.min(full, GUARD_MAX - score) : full;
+    score += d;
+    parts.push({ system: '當天', level: day.level, delta: d, text: `你的這一天「${day.level}」：${whyOf(day)}。${d < full ? '要守的日子，偏財最多算到「平穩」。' : ''}` });
   }
   score = Math.max(5, Math.min(95, Math.round(score)));
   const [, level, advice] = LEVELS.find(([min]) => score >= min);
@@ -190,6 +197,15 @@ export function windfallDay(date, { bazi = null, ziwei = null, signIndex = null,
     parts,
     caiPosition: tw(lunar.getDayPositionCaiDesc()),
   };
+}
+
+/**
+ * 這一天的偏財各看哪幾項、各是什麼方向（指數是加總，一項順一項守會抵成「平穩」，只看數字看不出來）。
+ * 本命的底每天都一樣，不列；「當天」直接寫那一天的等級，和運勢頁同一份
+ * @returns {string[]} 例如 ['八字 順', '生命靈數 普通', '這一天 偏守']（不用冒號：320 寬的手機一行排不下）
+ */
+export function windfallSides({ parts }) {
+  return parts.filter((p) => p.system !== '八字本命').map((p) => (p.level ? `這一天 ${p.level}` : `${p.system} ${p.delta > 1 ? '順' : p.delta < -1 ? '要守' : '普通'}`));
 }
 
 /** 未來幾天的偏財走勢與最好的一天 */

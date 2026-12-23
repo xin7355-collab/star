@@ -1,6 +1,6 @@
 // 第一次打開要多久（效能量測，不進 CI：雲端機器快慢不一，時間只拿來比前後，門檻用 scripts/perf-budget.mjs 的下載量）。
 // 模擬 iPhone 13、CPU 降速 4 倍、不走 service worker 和快取（＝第一次打開），網路分 4G 與慢速 4G；
-// 量「骨架出現」（分頁列）和「今日運勢完成」（今日指數圓環），每個網址量 RUNS 次取中位數，多個網址交錯量（先量的不吃虧）。
+// 量「骨架出現」（分頁列）和「今天的運勢完成」（老師說的那一句），每個網址量 RUNS 次取中位數，多個網址交錯量（先量的不吃虧）。
 // 名單是虛構的範例人物，不連外。用法（docs/qa/performance.md 有前後對照的做法）：
 //   node scripts/serve.mjs 4182 &   然後   RUNS=5 node scripts/load-time.mjs http://127.0.0.1:4182/ [另一個網址…]
 // 只准量本機伺服器（127.0.0.1、localhost）：這支會開瀏覽器去打網址，不能被拿去打任意網站（Semgrep 的 SSRF 規則），
@@ -46,7 +46,7 @@ async function once(browser, url, cond) {
     await page.goto(url, { waitUntil: 'commit' });
     await page.locator('.tabbar').waitFor({ state: 'visible', timeout: 60000 });
     const shell = Date.now() - t0;
-    await page.locator('#today-hero .score-ring').waitFor({ state: 'visible', timeout: 90000 });
+    await page.locator('#today-hero .story-lead').waitFor({ state: 'visible', timeout: 90000 });
     return { shell, done: Date.now() - t0, kb: Math.round(bytes / 1024) };
   } finally {
     await ctx.close();
@@ -68,8 +68,8 @@ async function main() {
         for (const url of r % 2 ? [...res.keys()].reverse() : [...res.keys()]) res.get(url).push(await once(browser, url, cond));
       }
       for (const [url, xs] of res) {
-        console.log(`${net}｜${url}：骨架 ${median(xs.map((x) => x.shell))} ms、今日運勢 ${median(xs.map((x) => x.done))} ms、`
-          + `傳輸 ${median(xs.map((x) => x.kb))}KB（${RUNS} 次今日運勢：${xs.map((x) => x.done).join('/')}）`);
+        console.log(`${net}｜${url}：骨架 ${median(xs.map((x) => x.shell))} ms、今天的運勢 ${median(xs.map((x) => x.done))} ms、`
+          + `傳輸 ${median(xs.map((x) => x.kb))}KB（${RUNS} 次今天的運勢：${xs.map((x) => x.done).join('/')}）`);
       }
     }
   } finally {

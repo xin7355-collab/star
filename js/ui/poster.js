@@ -29,13 +29,16 @@ function roundRect(ctx, x, y, w, hh, r) {
   ctx.closePath();
 }
 
+// 這些標點不放在一行的開頭：留在上一行尾巴，最多凸出一個字，還在卡片的留白裡
+const NO_START = '、，。；：！？）」…';
+
 /** 中文逐字換行，回傳畫完後的 y */
 function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
   let line = '';
   let lines = 0;
   for (const ch of String(text)) {
     const test = line + ch;
-    if (ctx.measureText(test).width > maxWidth && line) {
+    if (ctx.measureText(test).width > maxWidth && line && !NO_START.includes(ch)) {
       lines += 1;
       if (lines === maxLines) {
         ctx.fillText(`${line.slice(0, -1)}…`, x, y);
@@ -134,8 +137,10 @@ export function renderPoster(spec) {
   ctx.fillStyle = POSTER.body;
   ctx.font = `400 36px ${FONT}`;
   for (const line of spec.lines || []) {
-    if (y > H - 260) break;
-    y = wrapText(ctx, line, 120, y + 8, W - 240, 52, 4);
+    // 剩幾行就畫幾行：以前只看開頭放不放得下，最後一段三四行會壓到頁尾
+    const room = Math.floor((H - 170 - y - 8) / 52);
+    if (room < 1) break;
+    y = wrapText(ctx, line, 120, y + 8, W - 240, 52, Math.min(4, room));
   }
 
   ctx.fillStyle = POSTER.footer;

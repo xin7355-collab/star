@@ -1,5 +1,5 @@
 // 占星行運：天上的行星走到和「你的本命星盤」成角度（相位）的時候。
-// 和「時運」上方的星座運勢不同：星座運勢只看太陽星座，同星座的人都一樣；行運看的是你自己出生時每顆行星的度數，每個人不一樣。
+// 和報紙上的星座運勢不同：星座運勢只看太陽星座，同星座的人都一樣；行運看的是你自己出生時每顆行星的度數，每個人不一樣。
 // 做法照占星的通用看法：行運行星對本命行星、上升點、天頂的合、六分、四分、三分、對分相，容許度 1°～2°。
 // 逐日取樣找出期間內進到容許度的相位，再用二分法找出正好對準（最準）的時刻。
 // 不看月亮行運：月亮兩個多小時就換一個角度，一天十幾個，太雜。「今年」只看木星以外的慢行星：
@@ -9,7 +9,6 @@ import { bodyLongitude, BODY_NAME } from './astro.js';
 import { natalPoints } from './natal.js';
 import { localToUtcLenient, wallFields } from './tz.js';
 import { addDays } from './date.js';
-import { periodDates } from './fortune.js';
 
 const DAY = 86400000;
 export const FAST_BODIES = ['Sun', 'Mercury', 'Venus', 'Mars'];
@@ -98,12 +97,11 @@ const RETURNS_LIFE = { old: { Saturn: '土星回歸（約每 29 年一次）：�
 
 const norm180 = (x) => ((((x + 180) % 360) + 360) % 360) - 180;
 
-/** 「時運」期間列的期間 → 要看的日期範圍和行星（今年看整年，不是星座運勢的抽樣日） */
-export function transitPlan(period, today) {
-  if (period === 'year') return { from: { y: today.y, m: 1, d: 1 }, to: { y: today.y, m: 12, d: 31 }, bodies: SLOW_BODIES };
-  const days = periodDates(period, today);
-  return { from: days[0], to: days[days.length - 1], bodies: [...FAST_BODIES, ...SLOW_BODIES] };
-}
+/**
+ * 運勢那一格的起訖日 → 要看的日期範圍和行星。今年只看走得慢的（木星以外），快的行星一年會碰到上百次
+ * @param {'day'|'month'|'year'} unit
+ */
+export const transitPlan = (unit, { from, to }) => ({ from, to, bodies: unit === 'year' ? SLOW_BODIES : [...FAST_BODIES, ...SLOW_BODIES] });
 
 function pointsOf(natal) {
   const raw = natalPoints(natal, NATAL_KEYS);

@@ -18,7 +18,7 @@ const RANKED = [
   { key: 'expert', label: '專業技術型', count: 3 }, { key: 'research', label: '研究分析型', count: 2 }, { key: 'stable', label: '穩定制度型', count: 2 },
 ];
 const YS = { primary: '火', secondary: '水', avoid: ['金'] };
-const LIFE = [{ year: 2026, level: '注意', tags: [] }, { year: 2027, level: '順', tags: ['傷官年'] }, { year: 2028, level: '平', tags: [] }];
+const LIFE = [{ year: 2026, level: '偏守', tags: [] }, { year: 2027, level: '順', tags: ['傷官年'] }, { year: 2028, level: '平', tags: [] }];
 
 test('技能、證照清單：代碼不重複、名稱不重複、每一項都對得到存在的工作（代碼打錯就永遠對不上）', () => {
   for (const [label, list] of [['技能', SKILLS], ['證照', CERTS]]) {

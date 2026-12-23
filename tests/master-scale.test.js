@@ -6,10 +6,12 @@ import assert from 'node:assert/strict';
 import { natalSpan, pairSpan, decadeSpan, yearSpan, monthSpan, daySpan, hourSpan, eventSpan, withSpan, calendarYear, spanLine, YEAR_RULE } from '../js/core/span.js';
 import { SCALES } from '../js/core/contract.js';
 import { analyzePeriod, toContracts } from '../js/core/cross-analysis.js';
-import { periodMaster, numerologyMaster } from '../js/core/master-texts.js';
+import { numerologyMaster } from '../js/core/master-texts.js';
 import { dailyMaster } from '../js/core/today-master.js';
-import { computeFortune } from '../js/core/fortune.js';
-import { dailyIndex, luckyItems } from '../js/core/daily.js';
+import { verdictOfDay } from '../js/core/verdict.js';
+import { monthCells, yearCells } from '../js/core/span-cells.js';
+import { addDays } from '../js/core/date.js';
+import { dayFactors, luckyItems } from '../js/core/daily.js';
 import { hourGuide } from '../js/core/timing.js';
 import { buildBazi } from '../js/core/bazi.js';
 import { mayaSelfMaster } from '../js/core/maya-master.js';
@@ -90,7 +92,7 @@ test('共用檢查擋得住：結論點名的年份和期間記的不一樣、�
   // 多記了年份：卡片上沒講的不能混進來；結論只列得下幾年、其餘寫在為什麼的不算
   assert.match(problems({ claim, ...yearSpan([2028, 2031]) })[0], /多記了 2031 年/);
   assert.deepEqual(problems({ claim, because: '2028、2031 逢傷官年，主改變。', ...yearSpan([2028, 2031]) }), []);
-  // 用起訖記的（時運的今年）：年份要落在裡面
+  // 用起訖記的（整年）：年份要落在裡面
   assert.deepEqual(problems({ claim: '2026 走得順', ...yearSpan([], { label: '今年', ...calendarYear(2026) }) }), []);
   assert.match(problems({ claim: '2027 走得順', ...yearSpan([], { label: '今年', ...calendarYear(2026) }) })[0], /期間沒有記到/);
 
@@ -105,21 +107,23 @@ test('共用檢查擋得住：結論點名的年份和期間記的不一樣、�
   assert.ok(lintMaster({ verdict: '測試。', points: [point(), point()] }).some((t) => t.startsWith('沒有標講的是哪一段時間')));
 });
 
-test('今日、時運、生命靈數、瑪雅：期間寫死核對（今天那一天、本週七天、整個月、整年、生日那年）', () => {
+test('運勢、生命靈數、瑪雅：期間寫死核對（今天那一天、節氣月、立春起的一年、生日那年）', () => {
   const today = TODAY;
   const bazi = buildBazi(ME, { gender: '男', today });
-  const daily = dailyMaster(dailyIndex({ date: today, bazi }), { today, lucky: luckyItems({ date: today, bazi }), hours: hourGuide(today, bazi) });
-  for (const p of daily.points) assert.deepEqual([p.scale, p.period.start, p.period.end], ['day', today, today], p.claim);
-
-  // 今年那張卡另外點名最順、最要守的兩個月，那一點記的是月份
-  const of = (period, label) => periodMaster(computeFortune(4, period, today), { label }).points.filter((p) => period !== 'year' || p.scale !== 'month');
-  const seen = (pts) => [...new Set(pts.map((p) => JSON.stringify([p.scale, p.period.start, p.period.end])))].map((t) => JSON.parse(t));
-  assert.deepEqual(seen(of('today', '今天')), [['day', today, today]]);
-  assert.deepEqual(seen(of('month', '本月')), [['month', D(2026, 12, 1), D(2026, 12, 31)]]);
-  assert.deepEqual(seen(of('year', '今年')), [['year', D(2026, 1, 1), D(2026, 12, 31)]]);
-  const [[scale, from, to]] = seen(of('week', '本週'));
-  const days = (Date.UTC(to.y, to.m - 1, to.d) - Date.UTC(from.y, from.m - 1, from.d)) / 86400000 + 1;
-  assert.deepEqual([scale, days], ['day', 7], '沒有「週」的代號：記成日，起訖寫那七天');
+  // 運勢「今天」：看哪一天，每一點就記哪一天（看後面幾天不能還記成今天）
+  for (const date of [today, addDays(today, 3)]) {
+    const daily = dailyMaster({ ...verdictOfDay(date, { bazi, natal: null }), factors: dayFactors({ date, bazi }) }, { today: date, lucky: luckyItems({ date, bazi }), hours: hourGuide(date, bazi) });
+    assert.ok(daily.points.length >= 2);
+    for (const p of daily.points) assert.deepEqual([p.scale, p.period.start, p.period.end], ['day', date, date], p.claim);
+  }
+  // 「這個月」從節氣起算：12/18 還在大雪開始的那個月（12/7～1/4），一格接一格、不漏一天
+  const months = monthCells({ bazi, today });
+  assert.deepEqual([months[0].start, months[0].end], [D(2026, 12, 7), D(2027, 1, 4)]);
+  for (let i = 1; i < months.length; i += 1) assert.deepEqual(months[i].start, addDays(months[i - 1].end, 1), `第 ${i} 格`);
+  // 「今年」從立春起算到隔年立春前一天；歲數照那一年
+  const years = yearCells({ bazi, today });
+  assert.deepEqual(years.slice(0, 2).map((c) => [c.year, c.age, c.start, c.end]), [[2026, 36, D(2026, 2, 4), D(2027, 2, 3)], [2027, 37, D(2027, 2, 4), D(2028, 2, 3)]]);
+  for (let i = 1; i < years.length; i += 1) assert.deepEqual(years[i].start, addDays(years[i - 1].end, 1), `第 ${i} 年`);
 
   // 流年數：國曆 1 月 1 日換；其餘是一輩子的事
   const birth = ME.date;

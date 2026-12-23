@@ -1,18 +1,17 @@
 // 預警 → 生活主題的分類（交叉分析和「今年要注意」共用同一份），以及「今年要注意」的歸納。
-// 為什麼獨立一個檔：交叉分析（cross-analysis.js）連紫微、占星、瑪雅都載入，今日頁只需要這張對照表；
-// 兩邊共用同一份，才不會交叉分析說「交通」、今日頁卻沒提。
+// 為什麼獨立一個檔：交叉分析（cross-analysis.js）連紫微、占星、瑪雅都載入，運勢的「今年」、人生時間軸只需要這張對照表；
+// 共用同一份，才不會交叉分析說「交通」、運勢卻沒提。
 // 2026-12-08 使用者要「說詞確定一點，例如今年開車要注意」：把一年的預警歸納成生活領域，直接講要注意什麼、
 // 怎麼做，每一項附依據（哪幾筆預警）。仍然不寫「一定、車禍」這類定論。
 // 同一天使用者再問「注意開車是不是照我說的刻意做的、會不會失去真實性」：依據的災煞、羊刃在古書是突發的意外、
 // 受傷，沒有特指交通；屬鼠碰午年，傳統第一句講的是沖太歲。所以改名「意外與出門安全」、寫出處，碰到太歲先講太歲。
 
 import { PILLAR_THEME } from './warning-texts.js';
-import { lifeAt } from './age.js';
 
 /**
  * 「今年要注意」的生活領域（代號和交叉分析的主題相同；整體狀態、學業沒有預警會對到，不列）。
  * 直接講要注意什麼、怎麼做，不再只寫「傳統說…機會高」；不用定論式的字眼（tests/warning-focus.test.js 掃描）。
- * 放這裡不放 warning-texts.js：那個檔流日也要用、第一次打開就下載，這些字只有人生時間軸和今日卡用到時才需要。
+ * 放這裡不放 warning-texts.js：那個檔流日也要用、第一次打開就下載，這些字只有人生時間軸和運勢的「今年」用到時才需要。
  */
 export const FOCUS = {
   // 依據只會是災煞、羊刃（SHENSHA_TOPICS）。建議裡講開車，是把古書的「突發的意外」套到現代生活：出處要寫明，
@@ -119,12 +118,6 @@ export function focusAreas(warnings, type = 'year', life = 'work') {
 }
 
 /**
- * 今日頁的「今年要注意」：照出生年算今年幾歲再歸納，和人生時間軸今年那一列同一套講法。
- * 放這裡不放 today.js：今日頁是第一次打開就下載的檔，多 import 一個 age.js 會超過首次開啟預算。
- */
-export const yearFocus = (warnings, birthYear, year) => focusAreas(warnings, 'year', lifeAt(birthYear, year));
-
-/**
  * 一段期間裡算進某個生活領域的預警（照原本的順序）。focusAreas 和人生專題的「健康」共用：
  * 以前健康專題自己挑（只看伏吟、天剋地沖、沖日支、太歲），不看災煞、白虎、羊刃，
  * 結果時間軸列「身體健康」、健康專題卻說「沒有特別要小心的年份」（虛構的 144 張盤有 40 張打架）。
@@ -136,23 +129,4 @@ export function warningsFor(warnings, topic, type = 'year') {
 /** 這一年碰到的太歲（值、沖、刑、害、破；一年可能同時兩個，例如沖又刑），照預警的先後；沒有就是空陣列 */
 export function taisuiOf(warnings) {
   return [...new Set((warnings || []).filter((w) => w.category === 'taisui').map((w) => w.title))];
-}
-
-/**
- * 今日頁的一句話：「今年（丙午年）沖太歲，最要注意 A，其次是 B、C（依據：…）。」沒有要注意的回 null，不硬講。
- * 碰到太歲先講太歲，再講生活領域（領域照安全優先排）：傳統上太歲是那一年的第一句話，只講「最要注意意外」
- * 會讓神煞的提醒看起來比太歲重要。開頭講過的太歲不再列進依據。
- * 依據最多列 3 筆、其餘寫「等」：今日卡在手機上一行約 20 字，全列會拉成五六行；完整的在人生時間軸。
- * before（立春的 { m, d }）：1 月到立春前，今天所在的流年是上一年，開頭寫「立春（2/4）前還是丙午年，」不寫「今年」
- * （第五十四輪：月曆上已經是 2027 年，「今年（丙午年）值太歲」讀起來像 2027 年犯太歲）。
- */
-export function focusLine(areas, ganzhi, { max = 3, taisui = [], before = null } = {}) {
-  if (!areas || !areas.length) return null;
-  const top = areas.slice(0, max);
-  const basis = [...new Set(top.flatMap((a) => a.basis))].filter((t) => !taisui.includes(t));
-  const rest = top.slice(1).map((a) => a.label);
-  const head = taisui.length ? `${taisui.join('、')}，` : '';
-  const why = basis.length ? `（依據：${basis.slice(0, 3).join('、')}${basis.length > 3 ? '等' : ''}）` : '';
-  const lead = before ? `立春（${before.m}/${before.d}）前還是${ganzhi}年，` : `今年（${ganzhi}年）`;
-  return `${lead}${head}最要注意${top[0].label}${rest.length ? `，其次是${rest.join('、')}` : ''}${why}。`;
 }

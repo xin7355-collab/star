@@ -8,14 +8,17 @@ import { basisText } from '../js/core/sources.js';
 import { buildBazi, yongShen } from '../js/core/bazi.js';
 import { buildNatal } from '../js/core/natal.js';
 import { natalTransits, transitPlan } from '../js/core/natal-transits.js';
-import { computeFortune } from '../js/core/fortune.js';
-import { dailyIndex } from '../js/core/daily.js';
 import { personalDirections } from '../js/core/fengshui.js';
 import { memberOf, pairOf, familyOverview } from '../js/core/family.js';
 import { familyMaster } from '../js/core/family-master.js';
-import { baziMaster, periodMaster } from '../js/core/master-texts.js';
-import { todayStory, storyText } from '../js/core/today-story.js';
-import { periodStory } from '../js/core/period-story.js';
+import { baziMaster } from '../js/core/master-texts.js';
+import { dayFactors } from '../js/core/daily.js';
+import { dailyMaster } from '../js/core/today-master.js';
+import { todayStory } from '../js/core/today-story.js';
+import { spanStory } from '../js/core/span-story.js';
+import { monthCells, yearCells } from '../js/core/span-cells.js';
+import { verdictOfDay } from '../js/core/verdict.js';
+import { storyText } from '../js/core/speech.js';
 import { jiehuoStory } from '../js/core/jiehuo-story.js';
 import { castByTime, timingOf } from '../js/core/iching.js';
 import { analyzeLiuyao } from '../js/core/liuyao.js';
@@ -28,11 +31,12 @@ const TODAY = { y: 2026, m: 12, d: 22 };
 const TZ = 'Asia/Taipei';
 const born = (h, y = 1990, m = 8, d = 15) => ({ date: { y, m, d }, time: h === null ? null : { h, mi: 20 }, lat: 25.04, lon: 121.5, tz: TZ, fold: null });
 const chart = (h) => buildBazi(born(h), { gender: '男', today: TODAY });
-const sky = (h) => buildNatal({ ...born(h), knowTime: h !== null });
+// 座標要放在 place 才排得出上升和天頂（以前寫在外層，「沒有上升、天頂」那一條兩邊都過、等於沒測到）
+const sky = (h) => buildNatal({ ...born(h), place: { lat: 25.04, lon: 121.5 } });
 
 test('每一句：白話、不猜、不用術語，一句講完、手機上一兩行', () => {
   const all = [
-    G.GAP_BAZI, G.GAP_HOME, G.GAP_NAME, G.gapSky('你'), G.gapSky('王小明'), G.gapChart('你'), G.gapChart('王小明'),
+    G.GAP_BAZI, G.GAP_HOME, G.GAP_NAME, G.GAP_DAY, G.gapSpan({ noHour: true }), G.gapChart('你'), G.gapChart('王小明'),
     G.gapFamily(['你']), G.gapFamily(['你', '媽媽', '小寶']), G.gapFamily(['你', '媽媽', '小寶', '阿嬤']), G.gapPair(['林小美']), G.gapPair(['王小明', '林小美']),
     G.gapCross([{ gaps: [{ fix: '出生時間', what: '紫微' }] }, { gaps: [{ fix: '出生時間', what: '占星的月亮' }] }]),
   ];
@@ -41,6 +45,11 @@ test('每一句：白話、不猜、不用術語，一句講完、手機上一�
     assert.deepEqual(jargonIn(t), [], t);
     assert.match(t, /沒填出生時間：[^。]+。$/, t);
     assert.ok([...t].length <= 36, `${[...t].length} 字：${t}`);
+  }
+  // 少性別、兩樣都少：同一種句子，只是少的東西不同
+  for (const t of [G.gapSpan({ noGender: true }), G.gapSpan({ noHour: true, noGender: true })]) {
+    assert.deepEqual([...voiceProblems(t), ...jargonIn(t)], [], t);
+    assert.match(t, /^沒填(出生時間、)?性別：排不出紫微，只看八字[^。]*。$/, t);
   }
   // 點名是誰沒填：四個人以上只列三個、寫人數；沒有人就不寫
   assert.equal(G.gapFamily(['你', '媽媽', '小寶', '阿嬤']), '你、媽媽、小寶等 4 個人沒填出生時間：八字只看年、月、日，補上更準。');
@@ -76,32 +85,36 @@ test('家人關係：點名是誰沒填；都有填就不寫', () => {
   assert.equal(familyMaster(o).basis.gap, '');
 });
 
-test('今日：放在老師說的最後一行小字；朗讀不唸（不是老師的話）', () => {
-  const bazi = chart(null);
-  const daily = dailyIndex({ date: TODAY, bazi, signIndex: 4, birth: born(null).date });
-  const s = todayStory({ daily, sign: '獅子座', today: TODAY, noHour: true });
-  assert.equal(s.gap, G.GAP_BAZI);
+test('運勢的今天：放在老師說的最後一行小字；朗讀不唸（不是老師的話）；有填的不寫', () => {
+  const run = (h, noHour) => {
+    const bazi = chart(h);
+    const factors = dayFactors({ date: TODAY, bazi });
+    const master = dailyMaster({ ...verdictOfDay(TODAY, { bazi, natal: sky(h) }), factors }, { today: TODAY, birth: born(h).date });
+    return todayStory({ factors, master, noHour });
+  };
+  const s = run(null, true);
+  assert.equal(s.gap, G.GAP_DAY);
   assert.ok(!storyText(s).includes('出生時間'));
-  assert.equal(todayStory({ daily, sign: '獅子座', today: TODAY }).gap, '');
+  assert.equal(run(6, false).gap, '');
+  // 真的少看了：沒填時間的人，占星那一家沒有一條是對出生時的月亮、上升、天頂；有填的人有
+  const points = (h) => new Set(Array.from({ length: 40 }, (_, i) => verdictOfDay({ y: 2027, m: 1 + (i % 12), d: 1 + (i % 28) }, { bazi: chart(h), natal: sky(h) }).sides.find((x) => x.system === '占星').items.map((x) => x.point)).flat());
+  const [without, withHour] = [points(null), points(6)];
+  assert.ok(without.size > 0);
+  for (const p of ['Moon', 'ASC', 'MC']) assert.deepEqual([without.has(p), withHour.has(p)], [false, true], p);
 });
 
-test('時運：有「對你個人」那一段才講少看了月亮和上升；有填時間、看別的星座（沒有那一段）都不講', () => {
-  const run = (h, { own = true, name = '你' } = {}) => {
-    const natal = sky(h);
-    const f = computeFortune(4, 'today', TODAY, TZ);
-    const aspects = own ? natalTransits(natal, transitPlan('today', TODAY), { tz: TZ }).aspects : null;
-    return periodStory({ fortune: f, master: periodMaster(f, { label: '今日', name }), aspects, name, noHour: natal.mode !== 'timed' });
-  };
-  const s = run(null);
-  assert.ok(s.paras.some((p) => p.k === '對你個人'), '這一天有行運可講');
-  assert.equal(s.gap, '沒填出生時間：「對你個人」沒看月亮和上升。');
-  assert.equal(run(null, { name: '爸爸' }).gap, '沒填出生時間：「對爸爸個人」沒看月亮和上升。');
-  assert.equal(run(6).gap, '');
-  assert.equal(run(null, { own: false }).gap, '');
-  // 真的沒有看：沒填時間的人，行運裡沒有一條是對出生時的月亮（這天月亮換座時）、上升、天頂
-  const points = new Set(natalTransits(sky(null), transitPlan('year', TODAY), { tz: TZ }).aspects.map((a) => a.title.replace(/^.*本命/, '')));
-  assert.ok(points.size > 0);
-  for (const p of points) assert.doesNotMatch(p, /月亮|上升|天頂/, p);
+test('運勢的這個月、今年：沒填出生時間或性別就排不出紫微，寫明只看八字、把握最高到「普通」；都有填不寫', () => {
+  const run = (h, ziwei, o) => [monthCells({ bazi: chart(h), ziwei, today: TODAY })[0], yearCells({ bazi: chart(h), ziwei, today: TODAY })[0]]
+    .map((c, i) => ({ c, s: spanStory({ type: i ? 'year' : 'month', verdict: c.verdict, bazi: c, ...o }) }));
+  for (const { c, s } of run(null, null, { gender: '男', noHour: true })) {
+    assert.equal(s.gap, '沒填出生時間：排不出紫微，只看八字的年、月、日，把握最高到「普通」。');
+    // 真的只剩八字一家，把握不會寫「高」
+    assert.deepEqual(c.verdict.sides.filter((x) => x.role === 'main').map((x) => x.system), ['八字']);
+    assert.notEqual(c.verdict.sure, 'high');
+  }
+  for (const { s } of run(6, null, { gender: '' })) assert.equal(s.gap, '沒填性別：排不出紫微，只看八字，把握最高到「普通」。');
+  for (const { s } of run(6, null, { gender: '男' })) assert.equal(s.gap, '');
+  assert.equal(G.gapSpan({}), '');
 });
 
 test('解惑：卦和出生時間無關，只講「你的命盤」那一段少看了什麼；沒填生日的人沒有那一段，不寫', () => {

@@ -13,6 +13,9 @@ import { TAGS } from '../js/core/reading-texts.js';
 import { GEJU_INFO } from '../js/core/geju.js';
 import { lintMaster } from './helpers/copy-lint.js';
 import { pickTop } from '../js/ui/master.js';
+import { yearCells } from '../js/core/span-cells.js';
+import { whyOf } from '../js/core/levels.js';
+import { PEOPLE, chartsOf } from './helpers/people.js';
 
 const INPUT = { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
 const TODAY = { y: 2026, m: 11, d: 28 };
@@ -70,11 +73,11 @@ test('完整的盤：斷語一句話（特質、適合的工作、今年）；�
   const m = synthesize(full(), { year: 2026 });
   // 老師口吻（2026-12-12）：直接下斷語，不用「老師看你的整體命盤：」開場
   // 斷語不接今年（2026-12-13）：今年那一點在三行結論一定列，斷語再接一次是同一句看兩遍。
-  // 今年八字看好壞參半、占星看順：以前點票（1.5 比 0.5）寫成「整體偏順」，V2 第 6 輪起兩家都寫出來（X1）
+  // 今年只有一個答案（2026-12-22）：主要看八字、紫微，和人生時間軸同一個等級；占星看順列在依據裡參考
   assert.equal(m.verdict, '你命中最明顯的是「愛思考、會分析」和「會照顧人、重家庭」，宜做動腦分析、規劃，或照顧、幫助人的工作。');
-  assert.ok(pickTop(m.points).some((p) => p.claim === '2026 年：八字看好壞參半，占星看順'), '今年那一點在三行結論裡');
+  assert.ok(pickTop(m.points).some((p) => p.claim === '2026 年偏守：八字看要守，紫微沒有明顯的好壞'), '今年那一點在三行結論裡');
   // 存到紀錄的摘要沒有三行結論可以對照：照舊接今年
-  assert.equal(m.summary, '你命中最明顯的是「愛思考、會分析」和「會照顧人、重家庭」，宜做動腦分析、規劃，或照顧、幫助人的工作；2026 年：八字看好壞參半，占星看順。');
+  assert.equal(m.summary, '你命中最明顯的是「愛思考、會分析」和「會照顧人、重家庭」，宜做動腦分析、規劃，或照顧、幫助人的工作；2026 年偏守：八字看要守，紫微沒有明顯的好壞。');
   assert.deepEqual(m.core, ['analytic', 'caring']);
   // 原因寫在每一點底下：不用再到依據裡找（使用者回饋：「感覺在唸標題，還要看依據裡面才會講」）
   assert.equal(m.points[0].claim, '最明顯的特質：「愛思考、會分析」');
@@ -84,11 +87,11 @@ test('完整的盤：斷語一句話（特質、適合的工作、今年）；�
   assert.ok(m.points.some((p) => p.claim === '適合的工作方向：研究、分析、技術、規劃類工作' && /偏印格/.test(p.because)));
   assert.ok(m.points.some((p) => p.claim === '財運：正財型' && /八字和紫微都這樣看/.test(p.because)));
   const yp = m.points.find((p) => /^2026 年/.test(p.claim));
-  assert.equal(yp.claim, '2026 年：八字看好壞參半，占星看順');
-  // 標題要寫哪一家怎麼看，放不下最有機會的那件事：移到怎麼做的開頭
+  assert.equal(yp.claim, '2026 年偏守：八字看要守，紫微沒有明顯的好壞');
+  // 標題寫等級和哪一家怎麼看，最有機會的那件事放在怎麼做的開頭
   assert.match(yp.so, /^最有機會的是「錢」。財運順：/);
-  // 為什麼：每一家各自的依據，占星寫出哪幾天是什麼（X3）
-  assert.match(yp.because, /^八字看好壞參半：流年丙午是「偏財」年.+；占星看順：木星 6\/30 起和你的太陽成合相（有機會），土星 2\/13 以前和你的太陽成梅花相位（有考驗）、2\/14 起成三分相（穩定）。/);
+  // 為什麼：主要看的兩家寫依據（加減了哪幾條都看得到：兩喜、天剋地沖、值太歲、刑太歲加起來是要守），參考的接在後面，占星寫出哪幾天是什麼（X3）
+  assert.match(yp.because, /^八字：流年丙午是「偏財」年（天干喜、地支喜）、天剋地沖（日支）、值太歲、刑太歲；紫微：流年化祿在財帛、化忌在僕役。參考：占星看順，木星 6\/30 起和你的太陽成合相（有機會），土星 2\/13 以前和你的太陽成梅花相位（有考驗）、2\/14 起成三分相（穩定）。/);
   assert.match(yp.because, /「錢」：八字（丙午是偏財年）、紫微（流年化祿在財帛）都點名有機會/);
   // 最多 6 點：換大運的提醒併進今年那一點
   assert.ok(m.points.length <= 6);
@@ -99,7 +102,7 @@ test('完整的盤：斷語一句話（特質、適合的工作、今年）；�
   // 盲點的完整說法在標題，底下只列做法（不再把標題當第一步再說一次）
   assert.deepEqual(m.remedies.map((r) => r.title), ['盲點：想太多、做太慢，或用道理壓過別人的感受', '盲點：把別人的事當自己的事，常常委屈自己']);
   assert.ok(m.remedies.every((r) => r.steps.length === 2));
-  assert.deepEqual(m.year, { cls: 'differ', overall: 'mixed', hotBad: [], hotGood: ['錢'], focus: ['家庭'] });
+  assert.deepEqual(m.year, { level: '偏守', sure: 'mid', overall: 'bad', hotBad: [], hotGood: ['錢'], focus: ['家庭'] });
   for (const t of texts(m)) assert.ok(t && !/undefined|null|NaN/.test(t), t);
   assert.ok(m.posterLines.length <= 3);
   assert.equal(m.name, undefined);
@@ -110,7 +113,7 @@ test('完整的盤：斷語一句話（特質、適合的工作、今年）；�
 test('三行結論（#231）：斷語已經講了特質和工作方向，三行講斷語沒講的財運、感情、今年怎麼做（特質、工作方向留在完整解讀）', () => {
   const m = synthesize(full(), { year: 2026 });
   // 2026-12-15：以前第一行是「最明顯的特質：「愛思考、會分析」」、怎麼做是「工作挑「動腦分析、規劃」的」，斷語剛講過
-  assert.deepEqual(pickTop(m.points).map((p) => p.claim), ['財運：正財型', '感情：比較理性，緣分能自然發展', '2026 年：八字看好壞參半，占星看順']);
+  assert.deepEqual(pickTop(m.points).map((p) => p.claim), ['財運：正財型', '感情：比較理性，緣分能自然發展', '2026 年偏守：八字看要守，紫微沒有明顯的好壞']);
   assert.ok(m.points.some((p) => p.claim === '最明顯的特質：「愛思考、會分析」' && p.inVerdict), '完整解讀照樣列特質');
   assert.ok(m.points.some((p) => p.claim.startsWith('適合的工作方向') && p.inVerdict));
   // 愛的方式是斷語點名過的特質：標題不再寫特質名稱，做法是那句話的後半
@@ -128,7 +131,7 @@ test('斷語接不接今年，看有沒有「今年」那一點：有就不接�
   const none = synthesize(fake([]), { year: 2026, birthYear: 1990 });
   assert.ok(!none.points.some((p) => /^2026 年/.test(p.claim)), '沒有今年的訊號就沒有今年那一點');
   assert.equal(none.verdict, none.summary);
-  assert.match(none.verdict, /；2026 年（36 歲）整體平穩，沒有明顯的起伏。$/, '今年只剩斷語會講，不能拿掉');
+  assert.match(none.verdict, /；2026 年（36 歲）平：沒有明顯的好壞。$/, '今年只剩斷語會講，不能拿掉');
 });
 
 test('只有一個系統說的不寫進結論；血型性格算半個系統，和一個系統一起說還不夠', () => {
@@ -203,13 +206,13 @@ test('今年：兩個以上系統點名同一件事才是重點；同一個系�
   }), { year: 2027 });
   assert.equal(m.year.overall, 'bad');
   assert.deepEqual(m.year.hotBad, ['工作']);
-  assert.match(m.summary, /2027 年整體要穩著走。$/);
+  assert.match(m.summary, /2027 年偏守：八字看要守，紫微沒有明顯的好壞。$/);
   assert.doesNotMatch(m.verdict, /2027/, '斷語不接今年（今年那一點已經講）');
   const yp = m.points.find((p) => /^2027 年/.test(p.claim));
   assert.equal(yp.tone, 'bad');
-  assert.equal(yp.claim, '2027 年整體要穩著走，最該花心思的是「工作」');
+  assert.equal(yp.claim, '2027 年偏守：八字看要守，紫微沒有明顯的好壞');
   assert.match(yp.because, /「工作」：八字（八字點名工作）、紫微（紫微點名工作）都點名要小心/);
-  assert.equal(yp.so, THEME_FIX.工作[0]);
+  assert.equal(yp.so, `最該花心思的是「工作」。${THEME_FIX.工作[0]}`);
   assert.deepEqual(m.remedies.map((r) => r.title), ['2027 年要小心：工作']);
   assert.deepEqual(m.remedies[0].steps, THEME_FIX.工作);
   // 只有一個系統點名的（八字的變動）放在細節
@@ -217,8 +220,8 @@ test('今年：兩個以上系統點名同一件事才是重點；同一個系�
   const mixed = synthesize(fake([], { year: [sig('八字', 'good', ['感情'], ['感情']), sig('紫微', 'neutral', [], ['人際'])] }), { year: 2027 });
   assert.deepEqual(mixed.year.hotBad, []);
   assert.deepEqual(mixed.year.focus, []);
-  assert.equal(mixed.year.cls, 'single');
-  assert.ok(mixed.points.some((p) => p.claim === '2027 年只有八字看順，其他平穩'));
+  assert.deepEqual([mixed.year.level, mixed.year.sure], ['偏順', 'mid']);
+  assert.ok(mixed.points.some((p) => p.claim === '2027 年偏順：八字看順，紫微沒有明顯的好壞'));
   assert.ok(mixed.points.some((p) => /八字、紫微點到的事各不相同，沒有一件兩家同時點名/.test(p.because)));
 });
 
@@ -246,23 +249,22 @@ test('財運、感情緣分、這十年：兩個系統一致才下結論，相�
   assert.equal(quiet.conflicts.length, 0);
 });
 
-test('不知道出生時間：今年各系統的訊號都不明顯時寫「整體平穩」，不會出現 undefined（2026-11-29 文案稽核抓到）', () => {
-  // 1958-03-09 不知道時間：沒有紫微、上升。以前生命靈數一家說「好壞參半」不到一票、占星看打開那天，寫成「整體平穩」；
-  // 現在占星看整年（上半年木星幫忙），兩家怎麼看都寫出來（V2 X1、X3）
+test('不知道出生時間：只有八字一家主要看的，照樣講得出今年；訊號都不明顯時寫「沒有明顯的好壞」，不會出現 undefined（2026-11-29 文案稽核抓到）', () => {
+  // 1958-03-09 不知道時間：沒有紫微、上升。八字今年沒有明顯的好壞；占星看整年（上半年木星幫忙）、生命靈數列在依據裡參考，不影響等級
   const D = { date: { y: 1958, m: 3, d: 9 }, time: null, tz: 'Asia/Taipei', place: null, fold: null };
   const r = buildReading({ natal: buildNatal(D), bazi: buildBazi(D, { gender: '男', today: TODAY }), birth: D.date, maya: computeMaya(D.date), today: TODAY, gender: '男', bloodType: 'B' });
   const both = synthesize(r, { year: 2026, name: '爸爸' });
-  assert.ok(both.points.some((p) => p.claim === '2026 年：占星看順，生命靈數看好壞參半'));
+  const yb = both.points.find((p) => p.claim === '2026 年平：八字沒有明顯的好壞');
+  assert.match(yb.because, /參考：占星看順，木星.+；生命靈數好壞參半，流年數 4。/);
   // 看別人的盤：各家的依據和好處的句子都用名字，不是「你」
   assert.ok(both.points.every((p) => !/你/.test(p.because.replace(/「[^」]*」/g, ''))), both.points.map((p) => p.because).join('／'));
-  // 每一家都看不出好壞：占星一年裡總有一段看得出來，真的盤裡找不到，把這張盤的訊號調成都不明顯。以前 YEAR_VERDICT 少了這一種
+  // 每一家都看不出好壞：占星一年裡總有一段看得出來，真的盤裡找不到，把這張盤的訊號調成都不明顯
   const quiet = { ...r, signals: { ...r.signals, year: r.signals.year.map((x) => ({ ...x, tone: 'neutral' })) } };
   const m = synthesize(quiet, { year: 2026, name: '爸爸' });
-  assert.equal(m.year.cls, 'none');
-  assert.equal(m.year.overall, 'calm');
-  assert.match(m.summary, /2026 年整體平穩，沒有明顯的起伏。$/);
-  assert.doesNotMatch(m.verdict, /整體平穩/, '斷語和今年那一點不逐字重複（12/13 截圖：爸爸的盤看了兩遍）');
-  assert.ok(m.points.some((p) => p.claim === '2026 年整體平穩，沒有明顯的起伏'));
+  assert.deepEqual([m.year.level, m.year.sure, m.year.overall], ['平', null, 'calm']);
+  assert.match(m.summary, /2026 年平：八字沒有明顯的好壞。$/);
+  assert.doesNotMatch(m.verdict, /明顯的好壞/, '斷語和今年那一點不逐字重複（12/13 截圖：爸爸的盤看了兩遍）');
+  assert.doesNotMatch(m.points.find((p) => p.scale === 'year').because, /參考：/, '參考的幾家都沒有方向就不列');
   for (const t of [...texts(both), ...texts(m)]) assert.doesNotMatch(t, /undefined|null|NaN/, t);
 });
 
@@ -270,58 +272,78 @@ test('不知道出生時間：今年各系統的訊號都不明顯時寫「整�
 const says = (...list) => ({ year: list.map(([system, tone]) => ({ system, tone, text: `${system}的依據`, good: [], bad: [], focus: [], reasons: {} })) });
 const yearOf = (m) => m.points.find((p) => p.scale === 'year');
 
-test('今年不點票（V2 X1）：一家說好一家說壞兩邊都寫進三行結論；只有一家看得出來就寫是哪一家；兩家以上說法一致才講整體', () => {
+test('今年只有一個答案（2026-12-22）：等級看八字、紫微，和人生時間軸同一個判法；占星、生命靈數、瑪雅列在依據裡，不影響等級', () => {
   const run = (...list) => synthesize(fake([], says(...list)), { year: 2027, birthYear: 1990 });
-  // 一好一壞
-  const split = run(['八字', 'good'], ['占星', 'bad']);
-  assert.equal(yearOf(split).claim, '2027 年（37 歲）：八字看順，占星看辛苦');
-  assert.ok(pickTop(split.points).includes(yearOf(split)), '兩邊都寫的那一行在三行結論裡');
-  assert.equal(split.year.cls, 'differ');
-  assert.equal(yearOf(split).tone, 'info', '說法不同時不上順的顏色');
-  // 三好一壞：以前 3 比 1 寫「整體偏順」，說辛苦的那一家一個字都沒提
-  const three = run(['八字', 'good'], ['占星', 'good'], ['生命靈數', 'good'], ['瑪雅', 'bad']);
-  assert.equal(yearOf(three).claim, '2027 年（37 歲）：八字、占星、生命靈數看順，瑪雅看辛苦');
-  // 八字是主要依據、先講；別家說相反的再多，叮嚀也照八字給，但留一件事去做（不照幾家對幾家）
-  const main = run(['八字', 'bad'], ['紫微', 'neutral'], ['占星', 'good'], ['生命靈數', 'good'], ['瑪雅', 'good']);
-  assert.equal(yearOf(main).claim, '2027 年（37 歲）：八字看辛苦，占星、生命靈數、瑪雅看順');
-  assert.equal(main.closing, '今年穩著走：機會來了挑一件做，其餘守住。');
-  // 只有一家說好：不能寫成「整體偏順」
-  const one = run(['八字', 'neutral'], ['占星', 'good'], ['生命靈數', 'neutral']);
-  assert.equal(yearOf(one).claim, '2027 年（37 歲）只有占星看順，其他平穩');
-  assert.equal(one.year.cls, 'single');
-  assert.equal(one.year.overall, 'calm');
-  // 以前一家說好、一家說好壞參半（1.5 比 0.5）就寫「整體偏順」，畫面上卻說「兩家以上同斷的才寫進結論」
-  assert.equal(yearOf(run(['八字', 'mixed'], ['占星', 'good'])).claim, '2027 年（37 歲）：八字看好壞參半，占星看順');
-  // 說法一致才講整體
-  for (const [tone, word] of [['good', '整體偏順'], ['bad', '整體要穩著走'], ['mixed', '好壞參半']]) {
-    const same = run(['八字', tone], ['占星', tone], ['瑪雅', 'neutral']);
-    assert.equal(yearOf(same).claim, `2027 年（37 歲）${word}`);
-    assert.equal(same.year.cls, 'agree');
-    assert.equal(same.year.overall, tone);
+  const T = [
+    [['八字', 'good'], ['紫微', 'good'], '順：八字、紫微都看順', 'good', 'high'],
+    [['八字', 'good'], ['紫微', 'neutral'], '偏順：八字看順，紫微沒有明顯的好壞', 'good', 'mid'],
+    [['八字', 'good'], ['紫微', 'mixed'], '偏順：八字看順，紫微好壞參半', 'good', 'mid'],
+    [['八字', 'good'], ['紫微', 'bad'], '平：八字看順，紫微看要守', 'mixed', 'low'],
+    [['八字', 'mixed'], ['紫微', 'neutral'], '平：八字好壞參半，紫微沒有明顯的好壞', 'mixed', null],
+    [['八字', 'neutral'], ['紫微', 'neutral'], '平：八字、紫微都沒有明顯的好壞', 'calm', null],
+    [['八字', 'bad'], ['紫微', 'neutral'], '偏守：八字看要守，紫微沒有明顯的好壞', 'bad', 'mid'],
+    [['八字', 'bad'], ['紫微', 'bad'], '守：八字、紫微都看要守', 'bad', 'high'],
+  ];
+  for (const [b, z, word, overall, sure] of T) {
+    const m = run(b, z);
+    assert.equal(yearOf(m).claim, `2027 年（37 歲）${word}`);
+    assert.deepEqual([m.year.overall, m.year.sure], [overall, sure], word);
+    assert.ok(pickTop(m.points).includes(yearOf(m)), '今年那一點一定在三行結論裡');
+    assert.equal(yearOf(m).tone, overall === 'good' || overall === 'bad' ? overall : 'info', word);
   }
-  // 沒有八字的方向時照順、辛苦、好壞參半排，叮嚀兩邊都顧
-  assert.equal(yearOf(run(['瑪雅', 'bad'], ['占星', 'good'])).claim, '2027 年（37 歲）：占星看順，瑪雅看辛苦');
-  // 為什麼：每一家的依據都在，順序和標題一樣
-  assert.match(yearOf(three).because, /^八字看順：八字的依據；占星看順：占星的依據；生命靈數看順：生命靈數的依據；瑪雅看辛苦：瑪雅的依據。/);
+  // 八字看要守、參考的三家都看順：以前標題寫「：八字看辛苦，占星、生命靈數、瑪雅看順」，人生時間軸寫「偏守」。
+  // 現在同一個答案，參考的列在依據裡；只有一家看要守，叮嚀留一件事去做
+  const main = run(['八字', 'bad'], ['紫微', 'neutral'], ['占星', 'good'], ['生命靈數', 'good'], ['瑪雅', 'mixed']);
+  assert.equal(yearOf(main).claim, '2027 年（37 歲）偏守：八字看要守，紫微沒有明顯的好壞');
+  assert.match(yearOf(main).because, /^八字：八字的依據；紫微：紫微的依據。參考：占星看順，占星的依據；生命靈數看順，生命靈數的依據；瑪雅好壞參半，瑪雅的依據。/);
+  assert.equal(main.closing, '今年穩著走：機會來了挑一件做，其餘守住。');
+  assert.equal(run(['八字', 'bad'], ['紫微', 'bad'], ['占星', 'good']).closing, '今年穩著走：不冒進、不硬撐，守住就是贏。');
+  // 沒有出生時間、性別就只有八字：一樣有答案，最多到「偏」
+  assert.equal(yearOf(run(['八字', 'good'], ['占星', 'bad'])).claim, '2027 年（37 歲）偏順：八字看順');
+  // 沒有哪件事被兩家點名：怎麼做跟著今年的好壞講（以前八字、紫微都看要守的年份也寫「照平常的步調就好」）
+  assert.match(yearOf(run(['八字', 'bad'], ['紫微', 'bad'])).so, /^大事多準備、留餘地；/);
+  assert.match(yearOf(run(['八字', 'neutral'], ['紫微', 'neutral'])).so, /^照平常的步調就好；/);
 });
 
-test('今年不點票：四家各種組合，看得出好壞的每一家都在標題上（或四家說法一致），標題不超過 40 字；紫微不判斷整體、不會被寫成平穩的那一家', () => {
+test('今年只有一個答案：五家各種組合，參考的三家怎麼說都不改等級；標題寫得出主要兩家怎麼看、不超過 40 字；參考的有方向就看得到', () => {
   const T = ['good', 'bad', 'mixed', 'neutral'];
-  let differ = 0;
-  for (const b of T) for (const a of T) for (const n of T) for (const y of T) {
-    const list = [['八字', b], ['紫微', 'neutral'], ['占星', a], ['生命靈數', n], ['瑪雅', y]];
-    const v = yearView(says(...list).year);
-    const dirs = list.filter(([, t]) => t !== 'neutral');
-    const label = list.map(([s2, t]) => `${s2}${t}`).join(' ');
-    if (v.cls === 'agree') assert.equal(new Set(dirs.map(([, t]) => t)).size, 1, label);
-    else for (const [s2] of dirs) assert.ok(v.word.includes(s2), `${label}：${v.word}`);
-    // 有人看順也有人看辛苦時，兩個字都要看得到
-    if (dirs.some(([, t]) => t === 'good') && dirs.some(([, t]) => t === 'bad')) { differ += 1; assert.match(v.word, /看順/); assert.match(v.word, /看辛苦/); }
-    assert.ok(`2026 年（101 歲）${v.word}`.length <= 40, `${label}：${v.word}`);
-    assert.ok(!v.word.includes('紫微'), label);
-    assert.equal(v.against, (b === 'good' && [a, n, y].includes('bad')) || (b === 'bad' && [a, n, y].includes('good')), label);
+  let seen = 0;
+  for (const b of T) for (const z of T) {
+    const base = yearView(says(['八字', b], ['紫微', z]).year);
+    for (const a of T) for (const n of T) for (const y of T) {
+      const list = [['占星', a], ['八字', b], ['生命靈數', n], ['紫微', z], ['瑪雅', y]];
+      const label = list.map(([s2, t]) => `${s2}${t}`).join(' ');
+      const m = synthesize(fake([], says(...list)), { year: 2027, birthYear: 1926 });
+      assert.deepEqual([m.year.level, m.year.sure, m.year.overall], [base.level, base.sure, base.overall], label);
+      const yp = yearOf(m);
+      assert.match(yp.claim, /八字/, label);
+      assert.match(yp.claim, /紫微/, label);
+      assert.doesNotMatch(yp.claim, /占星|生命靈數|瑪雅/, label);
+      assert.ok(yp.claim.length <= 40, `${label}：${yp.claim}`);
+      for (const [who, t] of [['占星', a], ['生命靈數', n], ['瑪雅', y]]) {
+        assert.equal(new RegExp(`參考：.*${who}(看順|看要守|好壞參半)`).test(yp.because), t !== 'neutral', `${label}：${yp.because}`);
+      }
+      seen += 1;
+    }
   }
-  assert.ok(differ > 90, `有順也有辛苦的組合要測到：${differ}`);
+  assert.equal(seen, 1024);
+});
+
+test('今年只有一個答案：和運勢「今年」那一格同一個等級、同一個把握、同一句為什麼；沒有出生時間只剩八字，把握最高到「普通」', () => {
+  for (const [who, p] of Object.entries(PEOPLE)) {
+    const c = chartsOf(p, TODAY);
+    const r = buildReading({ ...c, birth: p.date, maya: computeMaya(p.date), today: TODAY, bloodType: '' });
+    const v = yearView(r.signals.year);
+    const cell = yearCells({ ...c, today: TODAY })[0].verdict;
+    assert.deepEqual([v.level, v.dir, v.sure, v.flat], [cell.level, cell.dir, cell.sure, cell.flat], who);
+    assert.equal(whyOf(v), whyOf(cell), who);
+    const m = synthesize(r, { year: TODAY.y, birthYear: p.date.y });
+    assert.match(yearOf(m).claim, new RegExp(`^2026 年（${TODAY.y - p.date.y} 歲）${v.level}`), who);
+    // 三年內換大運、點名的事都不能蓋掉等級：斷語、存紀錄的摘要講的是同一個
+    assert.ok(m.summary.includes(`2026 年（${TODAY.y - p.date.y} 歲）${v.level}：`), `${who}：${m.summary}`);
+    if (!p.time) assert.notEqual(v.sure, 'high', who);
+    assert.equal(v.sides.filter((s) => s.role === 'main').length, p.time ? 2 : 1, who);
+  }
 });
 
 test('文案檢查：三種常見的盤（有時間的男生、有時間的女生、不知道時間的長輩）斷語一句話、每一點都有原因、細節不重複重點', () => {
@@ -347,18 +369,18 @@ test('文案檢查：三種常見的盤（有時間的男生、有時間的女�
 test('年份帶實歲（使用者 2026-12-12：「年份會發生的事情，都括弧幾歲」）：今年、換大運的年份、大運期間都括號歲數，紫微大限標虛歲；沒給出生年就只寫年份', () => {
   const r = full();
   const m = synthesize(r, { year: 2026, birthYear: 1990 });
-  assert.match(m.summary, /；2026 年（36 歲）：八字看好壞參半，占星看順。$/);
+  assert.match(m.summary, /；2026 年（36 歲）偏守：八字看要守，紫微沒有明顯的好壞。$/);
   const yp = m.points.find((p) => /^2026 年/.test(p.claim));
-  assert.equal(yp.claim, '2026 年（36 歲）：八字看好壞參半，占星看順');
+  assert.equal(yp.claim, '2026 年（36 歲）偏守：八字看要守，紫微沒有明顯的好壞');
   // 換大運的年份寫那一年的實歲（和人生時間軸同一個算法）：1990 年生，2028 年 38 歲
   assert.match(yp.because, /2028 年（38 歲）起換戊子大運，轉為辛苦/);
   assert.match(yp.so, /2028 年（38 歲）前先存糧、打底/);
   assert.ok(m.why.length && m.why.every((w) => /^2026 年（36 歲）只有.+提到：/.test(w.text)));
-  assert.match(m.posterLines[2], /^2026 年（36 歲）：八字看好壞參半，占星看順，最有機會的是「錢」/);
+  assert.match(m.posterLines[2], /^2026 年（36 歲）偏守：八字看要守，紫微沒有明顯的好壞，最有機會的是「錢」/);
   assert.deepEqual(lintMaster(m, { birthYear: 1990, year: 2026 }), []);
   // 沒給出生年：只寫年份、不猜歲數；同一份字拿出生年去檢查會被抓到（證明檢查真的有在看年份）
   const plain = synthesize(r, { year: 2026 });
-  assert.match(plain.summary, /；2026 年：八字看好壞參半，占星看順。$/);
+  assert.match(plain.summary, /；2026 年偏守：八字看要守，紫微沒有明顯的好壞。$/);
   assert.doesNotMatch([plain.verdict, ...plain.points.map((p) => `${p.claim}${p.because}${p.so}`)].join(''), /\d 歲）/);
   assert.deepEqual(lintMaster(plain, { year: 2026 }), []);
   assert.ok(lintMaster(plain, { birthYear: 1990 }).some((p) => p.startsWith('年份要括號歲數「2026」')));
@@ -381,9 +403,13 @@ test('老師叮嚀（口吻範本的收尾安撫）：依今年幾家看好壞�
   assert.equal(synthClosing({ overall: 'bad', hotBad: [{ theme: '身體' }], nextYun: yun('good', 2028), birthYear: by }), '身體先顧好：守住就是贏，2028 年（38 歲）起再放手做。');
   assert.equal(synthClosing({ overall: 'good', birthYear: by }), '想做的事趁今年做：拼一下就有成果。');
   assert.equal(synthClosing({ overall: 'good', nextYun: yun('bad', 2029), birthYear: by }), '想做的事趁今年做：2029 年（39 歲）起要開始守。');
-  // 八字看順、別家看辛苦（或反過來）：三行結論兩邊都寫了，叮嚀照八字給，但不能當作沒有另一邊（V2 X1）
-  assert.equal(synthClosing({ overall: 'bad', against: true, birthYear: by }), '今年穩著走：機會來了挑一件做，其餘守住。');
-  assert.equal(synthClosing({ overall: 'good', against: true, birthYear: by }), '想做的事趁今年做：一次做一件，留點餘力。');
+  // 八字、紫微只有一家這樣說（偏順、偏守）：做法講得輕一點
+  assert.equal(synthClosing({ overall: 'bad', sure: 'mid', birthYear: by }), '今年穩著走：機會來了挑一件做，其餘守住。');
+  assert.equal(synthClosing({ overall: 'good', sure: 'mid', birthYear: by }), '想做的事趁今年做：一次做一件，留點餘力。');
+  // 要守的一年後面接著要守的大運：講哪一年起；兩家點名要小心的事照樣先講
+  assert.equal(synthClosing({ overall: 'bad', sure: 'mid', nextYun: yun('bad', 2028), birthYear: by }), '今年穩著走、多存糧：2028 年（38 歲）起要開始守。');
+  assert.equal(synthClosing({ overall: 'bad', nextYun: { next: { tone: 'bad', startYear: 2028, start: { y: 2028, m: 8, d: 10 } } }, birthYear: by, year: 2028 }), '趁現在多存糧：今年 8/10 起要開始守。');
+  assert.equal(synthClosing({ overall: 'bad', hotBad: [{ theme: '錢' }], nextYun: yun('bad', 2028), birthYear: by }), '錢守緊一點：其他照步調走，守住就是贏。');
   assert.equal(synthClosing({ overall: 'mixed', hotBad: [{ theme: '人際' }], birthYear: by }), '說話留三分：順的事趁勢做。');
   assert.equal(synthClosing({ overall: 'mixed', birthYear: by }), '順的事趁勢做，卡住的事先放慢。');
   // 好壞參半又快換運：講到時候怎麼做（以前一律是上面那一句，288 位虛構人物有 69 位一字不差）
@@ -404,7 +430,7 @@ test('老師叮嚀（口吻範本的收尾安撫）：依今年幾家看好壞�
   }
   // 真的盤：叮嚀跟著算出來的結果走，也過文案檢查（長度、術語、猜測語）
   const m = synthesize(full(), { name: '你', year: 2026, birthYear: 1990 });
-  const OPEN = { good: /^想做的事趁今年做：/, bad: /守住就是贏/, mixed: /順的事趁勢做|推得動的事趁|卡住的事先放慢/, calm: /^(先把本事練好|照步調穩穩走|趁現在多存糧|把強項做深就好)：/ };
+  const OPEN = { good: /^想做的事趁今年做：/, bad: /守住就是贏|其餘守住|^今年穩著走、多存糧：/, mixed: /順的事趁勢做|推得動的事趁|卡住的事先放慢/, calm: /^(先把本事練好|照步調穩穩走|趁現在多存糧|把強項做深就好)：/ };
   assert.match(m.closing, OPEN[m.year.overall], `今年${m.year.overall}`);
   // 叮嚀不從今年的好壞講起（12/13 截圖：三行結論「2026 年（36 歲）整體偏順」，叮嚀又說「今年順：」）
   for (const overall of ['bad', 'good', 'mixed', 'calm']) {
@@ -427,20 +453,23 @@ test('換大運那一點進了三行結論，叮嚀就不再報換運那一年�
   const at = (y, mo, d, h, mi) => ({ date: { y, m: mo, d }, time: { h, mi }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null });
   // 今年要穩、2027 年換好運：三行結論第三行就是換運那一年，叮嚀只講今年怎麼守
   const a = run(at(1962, 10, 22, 2, 43), '女');
-  assert.deepEqual(pickTop(a.m.points).map((p) => p.claim).slice(1), ['2026 年（64 歲）：八字看辛苦，占星看好壞參半', '2027 年（65 歲）起換大運，運勢轉順']);
+  assert.deepEqual(pickTop(a.m.points).map((p) => p.claim).slice(1), ['2026 年（64 歲）守：八字、紫微都看要守', '2027 年（65 歲）起換大運，運勢轉順']);
   assert.equal(a.m.closing, '今年穩著走：不冒進、不硬撐，守住就是贏。');
   assert.deepEqual(lintMaster(a.m, { birthYear: a.by, year: 2026 }), []);
   // 今年順、2027 年起要守：同樣不再報那一年
   const b = run(at(1940, 3, 15, 16, 56), '男');
   assert.ok(pickTop(b.m.points).some((p) => p.claim === '2027 年（87 歲）起換大運，要開始守'));
-  // 八字、占星、生命靈數看順、瑪雅看辛苦：叮嚀照八字給，留點餘力（V2 X1）
-  assert.ok(b.m.points.some((p) => p.claim === '2026 年（86 歲）：八字、占星、生命靈數看順，瑪雅看辛苦'));
+  // 只有八字看順、紫微沒有明顯的好壞：叮嚀留點餘力
+  assert.ok(b.m.points.some((p) => p.claim === '2026 年（86 歲）偏順：八字看順，紫微沒有明顯的好壞'));
   assert.equal(b.m.closing, '想做的事趁今年做：一次做一件，留點餘力。');
   assert.deepEqual(lintMaster(b.m, { birthYear: b.by, year: 2026 }), []);
 });
 
-test('老師叮嚀講了換運那一年，三行結論的「怎麼做」就不再講一次（12/13 E2E：綜合解讀卡看得到的地方講兩次、卡片 1.67 屏）；完整解讀照樣列，叮嚀沒講到那一年就照舊全列', () => {
-  const m = synthesize(full(), { year: 2026, birthYear: 1990 });
+test('老師叮嚀講了換運那一年，三行結論的「怎麼做」就不再講一次（12/13 E2E：綜合解讀卡看得到的地方講兩次、卡片 1.67 屏）；叮嚀沒講到那一年就補一小句，怎麼準備照樣列在完整解讀', () => {
+  // 今年好壞都有（兩家說相反）又快換運：叮嚀講了 2028，三行結論不再講一次
+  const both = full();
+  both.signals.year.find((s) => s.system === '紫微').tone = 'good';
+  const m = synthesize(both, { year: 2026, birthYear: 1990 });
   assert.equal(m.closing, '推得動的事趁今年做：2028 年（38 歲）起要開始守。');
   const yp = m.points.find((p) => /^2026 年/.test(p.claim));
   assert.ok(pickTop(m.points).includes(yp), '今年那一點在三行結論裡');
@@ -449,16 +478,27 @@ test('老師叮嚀講了換運那一年，三行結論的「怎麼做」就不�
   // 只有併了換運做法的今年那一點有短版
   assert.deepEqual(m.points.filter((p) => p.sumSo).map((p) => p.claim), [yp.claim]);
   assert.deepEqual(lintMaster(m, { birthYear: 1990, year: 2026 }), []);
-  // 今年八字看辛苦：叮嚀講今年怎麼守、不講換運那一年，三行結論照舊把換運的做法列出來（寧可重複，不漏講）
-  const r = full();
-  r.signals.year.find((s) => s.system === '八字').tone = 'bad';
-  const hard = synthesize(r, { year: 2026, birthYear: 1990 });
-  assert.equal(hard.closing, '今年穩著走：機會來了挑一件做，其餘守住。');
-  assert.doesNotMatch(hard.closing, /2028/);
-  const yp2 = hard.points.find((p) => /^2026 年/.test(p.claim));
-  assert.equal(yp2.sumSo, undefined);
-  assert.match(yp2.so, /^最有機會的是「錢」。財運順：.+2028 年（38 歲）前先存糧、打底/);
+  // 今年要守：叮嚀一樣講了 2028，三行結論不再講
+  const hard = synthesize(full(), { year: 2026, birthYear: 1990 });
+  assert.equal(hard.closing, '今年穩著走、多存糧：2028 年（38 歲）起要開始守。');
+  const yearOf = (x) => x.points.find((p) => /^2026 年/.test(p.claim));
+  assert.equal(yearOf(hard).sumSo, `最有機會的是「錢」。${THEME_USE.錢}`);
+  assert.match(yearOf(hard).so, /^最有機會的是「錢」。財運順：.+2028 年（38 歲）前先存糧、打底：存好緊急預備金、把專業做穩。$/);
   assert.deepEqual(lintMaster(hard, { birthYear: 1990, year: 2026 }), []);
+  // 兩家都點名要小心同一件事：叮嚀先講那件事、沒講 2028，三行結論補一小句；怎麼準備留在完整解讀
+  const guard = full();
+  guard.signals.year.filter((x) => x.system === '八字' || x.system === '紫微').forEach((x) => { x.bad = ['人際']; x.good = x.good.filter((t) => t !== '人際'); });
+  const g = synthesize(guard, { year: 2026, birthYear: 1990 });
+  assert.equal(g.closing, '說話留三分：其他照步調走，守住就是贏。');
+  assert.equal(yearOf(g).sumSo, `最該花心思的是「人際」。${THEME_FIX.人際[0]}2028 年（38 歲）前先存糧、打底。`);
+  assert.match(yearOf(g).so, /2028 年（38 歲）前先存糧、打底：存好緊急預備金、把專業做穩。$/);
+  assert.deepEqual(lintMaster(g, { birthYear: 1990, year: 2026 }), []);
+  // 沒有一件事兩家同時點名：外面只寫做法，去哪裡看細節留在完整解讀
+  const quiet = full();
+  quiet.signals.year.forEach((x) => { x.bad = []; x.good = []; x.focus = []; });
+  const q = yearOf(synthesize(quiet, { year: 2026, birthYear: 1990 }));
+  assert.equal(q.sumSo, '大事多準備、留餘地。');
+  assert.match(q.so, /^大事多準備、留餘地；每個月的起伏看「運勢」，逐年的細節看「人生時間軸」。/);
 });
 
 // ── 看未滿 18 歲的孩子（2026-12-16 用虛構的六歲小孩重現：斷語「宜做跟人打交道的工作」、三行結論「專一是功課；
@@ -521,8 +561,8 @@ test('看孩子：主題換成孩子的叫法（工作是課業），今年那�
   const sig = { year, wealth: [{ system: '八字', kind: 'pian', source: '偏財透出' }, { system: '紫微', kind: 'pian', source: '財帛宮武曲' }], decade: [{ system: '八字', tone: 'good', source: '大運甲子（2023–2032）' }, { system: '紫微', tone: 'good', source: '兄弟大限（6–15 歲）' }] };
   const kid = synthesize(fake(said, sig), { name: '小寶', year: 2026, birthYear: 2020 });
   const yp = kid.points.find((p) => /^2026 年/.test(p.claim));
-  assert.equal(yp.claim, '2026 年（6 歲）整體要穩著走，最該花心思的是「課業」');
-  assert.equal(yp.so, '功課、考卷多檢查一次；和老師約定的事記在聯絡簿。');
+  assert.equal(yp.claim, '2026 年（6 歲）守：八字、紫微都看要守');
+  assert.equal(yp.so, '最該花心思的是「課業」。功課、考卷多檢查一次；和老師約定的事記在聯絡簿。');
   assert.match(yp.because, /「課業」：八字（七殺年）、紫微（流年化忌在官祿）都點名要小心；「財物」：/);
   assert.equal(kid.closing, '功課多檢查一次：其他照步調走，守住就是贏。');
   assert.ok(kid.remedies.some((r) => r.title === '2026 年（6 歲）要小心：課業'));
@@ -538,7 +578,7 @@ test('看孩子：主題換成孩子的叫法（工作是課業），今年那�
   // 2008 年生今年 18 歲：大人版（判斷相同、講法照舊）
   const adult = synthesize(fake(said, sig), { name: '阿明', year: 2026, birthYear: 2008 });
   assert.equal(adult.young, false);
-  assert.match(adult.points.find((p) => /^2026 年/.test(p.claim)).claim, /最該花心思的是「工作」$/);
+  assert.match(adult.points.find((p) => /^2026 年/.test(p.claim)).so, /^最該花心思的是「工作」。/);
   assert.match(adult.verdict, /，宜做能長期累積/);
   assert.ok(adult.points.some((p) => p.so === '大事（創業、換跑道、置產）排在這十年做。'));
   // 2009 年生今年 17 歲：孩子版
@@ -604,8 +644,8 @@ test('看長輩：今年那一點、要注意、叮嚀、財運、這十年一�
   assert.equal(old.old, true);
   assert.match(old.verdict, /，平常宜多做能長期累積，或跟錢、經營有關的事。$/);
   const yp = old.points.find((p) => /^2026 年/.test(p.claim));
-  assert.equal(yp.claim, '2026 年（81 歲）整體要穩著走，最該花心思的是「工作」');
-  assert.equal(yp.so, '手上負責的事（社團、家裡的事，還在上班的連同工作）多確認一次，答應的事寫下來。');
+  assert.equal(yp.claim, '2026 年（81 歲）守：八字、紫微都看要守');
+  assert.equal(yp.so, '最該花心思的是「工作」。手上負責的事（社團、家裡的事，還在上班的連同工作）多確認一次，答應的事寫下來。');
   assert.equal(old.closing, '答應的事多確認一次：其他照步調走，守住就是贏。');
   const wp = old.points.find((p) => /財運：/.test(p.claim));
   assert.equal(wp.claim, '財運：偏財有緣');

@@ -47,13 +47,11 @@ body::after {
 }
 @keyframes twinkle { 25% { opacity: 0.95; } 75% { opacity: 0.35; } }
 
-/* 鍵盤移動焦點時，不要被固定的頂部標題、底部分頁與期間列擋住（WCAG 2.4.11） */
+/* 鍵盤移動焦點時，不要被固定的頂部標題、底部分頁擋住（WCAG 2.4.11） */
 html {
   scroll-padding-top: calc(var(--safe-t) + 72px);
   scroll-padding-bottom: calc(var(--tabbar-h) + var(--safe-b) + 24px);
 }
-html:has(body[data-view="fortune"]) { scroll-padding-bottom: calc(var(--tabbar-h) + var(--period-h) + var(--safe-b) + 24px); }
-body[data-view="fortune"] { padding-bottom: calc(var(--tabbar-h) + var(--period-h) + var(--safe-b) + 80px); }
 
 .topbar {
   position: sticky;
@@ -274,7 +272,8 @@ tbody th { font-weight: 600; }
 }
 .ring-half.r i { left: -100%; transform: rotate(var(--r, -135deg)); }
 .ring-half.l i { left: 0; transform: rotate(var(--l, 45deg)); }
-.score-ring b { position: relative; font-size: 28px; line-height: 1; color: var(--text); font-variant-numeric: tabular-nums; }
+.verdict b, .score-ring b { font-size: 28px; }
+.score-ring b { position: relative; line-height: 1; color: var(--text); font-variant-numeric: tabular-nums; }
 .score-ring small { position: relative; font-size: var(--fs-min); color: var(--muted); margin-top: 3px; }
 .score-ring.big { width: 118px; height: 118px; }
 .score-ring.big b { font-size: 36px; }
@@ -363,22 +362,33 @@ ul.reasons li.tone-good::before { background: var(--c-positive); }
 ul.reasons li.tone-bad::before { background: var(--c-risk); }
 ul.reasons li.tone-info::before { background: var(--accent2); }
 
-.period-bar {
-  position: fixed;
-  left: 0; right: 0;
-  bottom: calc(var(--tabbar-h) + var(--safe-b));
-  z-index: 25;
-  padding: 6px var(--sp-4);
-  background: var(--bar-bg-strong);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  border-top: 1px solid var(--hairline);
-  transition: transform var(--dur-fast) var(--ease-out), opacity 0.2s ease, visibility 0s;
+/* ── 運勢的時間列：7 格，一眼看到接下來哪天（月、年）順、哪天要守，點了看那一段。
+   顏色講方向；底下那條線的長短講兩家說得一不一樣（滿格＝都這樣說、半格＝只有一家、灰＝沒有明顯的方向） */
+.span-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-1); }
+.span-strip button { min-height: 76px; padding: var(--sp-2) 0; border: 0; border-radius: var(--radius-s); background: var(--bg2); font: inherit; font-size: var(--fs-min); line-height: 1.3; display: grid; justify-items: center; align-content: space-between; cursor: pointer; }
+.span-strip button[aria-pressed="true"] { background: var(--selected-bg); box-shadow: inset 0 0 0 1.5px var(--gold); }
+.span-strip button span { color: var(--muted); white-space: nowrap; }
+.span-strip button .mid, .span-strip button[aria-pressed="true"] span { color: var(--text); }
+.span-strip button .mid { font-variant-numeric: tabular-nums; letter-spacing: -0.04em; } /* 320 寬的手機一格 37px，「12/7起」要放得下 */
+.span-strip b { font-size: var(--fs-note); white-space: nowrap; }
+.span-strip button::after { content: ''; width: 34%; height: 3px; border-radius: 2px; background: currentColor; }
+.span-strip button[data-level="順"]::after, .span-strip button[data-level="守"]::after { width: 68%; }
+.span-strip button[data-level="平"]::after { width: 68%; background: var(--track); }
+.span-strip .skeleton { min-height: 76px; margin: 0; }
+/* 主卡的等級：大字＋為什麼 */
+.verdict { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-3) 0; }
+.verdict b { flex: none; line-height: 1.2; }
+.verdict p { margin: 0; }
+/* 矮的手機（320×568，SE 開放大顯示也是這個大小）：上面兩排收緊，結論和第一段重點才不會被底下的分頁列蓋住 */
+@media (max-height: 600px) {
+  main { padding-top: var(--sp-2); }
+  #view-today { gap: var(--sp-2); }
+  .span-strip button, .span-strip .skeleton { min-height: 62px; }
+  .span-strip button { padding: var(--sp-1) 0; }
+  #view-today .seg label { min-height: 38px; padding-block: var(--sp-1); }
+  .verdict { margin: var(--sp-1) 0; }
+  #today-hero .story-body { gap: var(--sp-2); margin-top: 0; }
 }
-.period-bar .seg { max-width: 608px; margin: 0 auto; }
-/* 往下捲時收到分頁列後面（分頁列 z-index 比較高）；visibility 等滑完才切，收起來時也不會被 Tab 到 */
-.period-bar.tucked { transform: translateY(calc(100% + 12px)); opacity: 0; visibility: hidden; pointer-events: none; transition: transform var(--dur-fast) var(--ease-out), opacity 0.2s ease, visibility 0s linear 0.25s; }
-body:not([data-view="fortune"]) .period-slot { display: none; }
 
 /* ── 今日：吉時條（13 格，顏色代表吉凶；點一格看建議） */
 .hours { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 3px; margin: 10px 0 var(--sp-1); }
@@ -571,7 +581,7 @@ ol.tc-row { list-style: none; margin: var(--sp-2) 0 var(--sp-3); padding: 0; dis
 /* ── 底部分頁：金色小膠囊跟著選到的分頁滑動 */
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
-  display: grid; grid-template-columns: repeat(5, 1fr);
+  display: grid; grid-template-columns: repeat(4, 1fr);
   height: calc(var(--tabbar-h) + var(--safe-b));
   padding-bottom: var(--safe-b);
   background: var(--tabbar-bg);
@@ -582,7 +592,7 @@ ol.tc-row { list-style: none; margin: var(--sp-2) 0 var(--sp-3); padding: 0; dis
 .tabbar::before {
   content: '';
   position: absolute; top: 6px; left: 0;
-  width: 20%; height: calc(var(--tabbar-h) - 12px);
+  width: 25%; height: calc(var(--tabbar-h) - 12px);
   pointer-events: none;
   transform: translateX(calc(var(--tab, 0) * 100%));
   transition: transform 0.45s var(--ease-spring);
@@ -621,7 +631,6 @@ ol.tc-row { list-style: none; margin: var(--sp-2) 0 var(--sp-3); padding: 0; dis
   font-size: var(--fs-body-s); box-shadow: 0 10px 28px var(--shadow);
   animation: rise 0.35s var(--ease-out) both;
 }
-body[data-view="fortune"] .toast { bottom: calc(var(--tabbar-h) + var(--period-h) + var(--safe-b) + 16px); }
 .toast[hidden] { display: none; }
 .toast-acts { display: flex; gap: var(--sp-2); margin-top: var(--sp-2); }
 .toast .btn { border-color: currentColor; background: none; color: inherit; }
@@ -772,13 +781,15 @@ input[type="date"]::-webkit-date-and-time-value { text-align: left; }
    各系統的看法縮排一層，色條是那個系統自己的方向 */
 .cross-step .btn { flex: 1 1 auto; }
 .cross-step .btn[hidden] { display: none; }
+.cross-answer { margin: var(--sp-3) 0; }
+.cross-answer p { margin: var(--sp-1) 0 0; }
 .cross-systems { list-style: none; margin: 6px 0; padding: 0; }
 .cross-systems li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--sp-2); padding: 6px 0; border-top: 1px solid var(--divider); }
 .cross-systems li.off { color: var(--muted); }
 .cross-rows { list-style: none; margin: 0; padding: 0; }
 .cross-row { margin: 0 0 var(--sp-3); padding: var(--sp-1) 0 var(--sp-1) var(--sp-3); border-left: 3px solid var(--line); }
-.cross-row.cls-agree.dir-good { border-left-color: var(--c-positive); }
-.cross-row.cls-agree.dir-bad { border-left-color: var(--c-risk); }
+.cross-row:is(.cls-agree, .cls-answer).dir-good { border-left-color: var(--c-positive); }
+.cross-row:is(.cls-agree, .cls-answer).dir-bad { border-left-color: var(--c-risk); }
 .cross-row.cls-differ { border-left-color: var(--accent2); }
 .cross-row.cls-partial { border-left-style: dashed; }
 .cross-row .hour-head b { font-size: var(--fs-body); }
@@ -1514,7 +1525,7 @@ details.process-fold > summary::after { grid-column: 2; grid-row: 1 / span 2; fo
 details.process-fold[open] > summary { margin-bottom: var(--sp-card); border-style: solid; }
 .pf-label { color: var(--c-moon); font-weight: 700; font-size: var(--fs-body); }
 .pf-list { grid-column: 1; color: var(--muted); font-size: var(--fs-label); line-height: 1.5; }
-.pf-body { display: flex; flex-direction: column; gap: var(--sp-card); }
+.pf-body, .span-body { display: flex; flex-direction: column; gap: var(--sp-card); }
 /* 「老師說」：一句總結＋幾段白話。每段開頭是月白粗體小標（什麼時候做、要小心…），段落之間留白、不畫框（框多了又像一張張卡）；
    要小心的那段小標用提醒色，掃過去就知道哪段是提醒 */
 .story-body { display: grid; gap: 10px; margin-top: var(--sp-2); }
@@ -1532,13 +1543,9 @@ nav.jump { display: flex; align-items: center; gap: var(--sp-2); }
 .jump-row::-webkit-scrollbar { display: none; }
 .jump-chip { flex: none; min-height: 44px; padding: 0 var(--sp-card); border: 1px solid var(--line); border-radius: 22px; background: var(--bg2); color: var(--text); font: inherit; font-size: var(--fs-note); white-space: nowrap; cursor: pointer; }
 .jump-chip:active { opacity: 0.7; }
-/* 時運：下面的近期提醒、擇日、農民曆不跟著期間列變，標一行分開 */
-.period-note { display: flex; align-items: center; gap: 10px; margin: 20px 0 var(--sp-3); color: var(--muted); font-size: var(--fs-label); }
-.period-note::before, .period-note::after { content: ''; flex: 1; border-top: 1px solid var(--hairline); }
-/* 回到頂端：在分頁列（時運頁還有期間列）上面，往下滑超過兩屏才出現 */
+/* 回到頂端：在分頁列上面，往下滑超過兩屏才出現 */
 .to-top { position: fixed; right: 16px; bottom: calc(var(--tabbar-h) + var(--safe-b) + 16px); z-index: 40; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--c-moon); display: grid; place-items: center; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); cursor: pointer; }
 .to-top[hidden] { display: none; }
-body[data-view="fortune"] .to-top { bottom: calc(var(--tabbar-h) + var(--period-h) + var(--safe-b) + 16px); }
 /* 命盤的全部工具：四組標籤，目前的工具是金色。第一次進來下面多露出第一組一排，打開後裡面就有，那一排收起來 */
 .tool-grid + nav.jump { margin-bottom: var(--sp-3); }
 .tool-grid[open] + nav.jump { display: none; }

@@ -14,6 +14,7 @@ import { branchRelations, ganRelation } from './bazi.js';
 import { BRIDGE } from './family.js';
 import { liuheAnimal } from './today-master.js';
 import { SIGN_ASPECTS } from './zodiac.js';
+import { isBad } from './levels.js';
 import { relationLabel } from './records.js';
 import { pairSpan, withSpan } from './span.js';
 
@@ -397,7 +398,7 @@ function combosFor(status, hasBazi) {
 }
 
 /**
- * 兩個人都順的日子：兩人各自用 timing.chooseDays 算同一段日期，挑兩人都沒被排除、兩人分數都至少 60 的，
+ * 兩個人都順的日子：兩人各自用 choose-days.js 的 chooseDays 算同一段日期，挑兩人都沒被排除、都不是要守的日子、分數都至少 60 的，
  * 依「比較低的那個分數」排（一方很順、一方很衰的日子不推薦）。
  * @param a chooseDays(...).days（第一個人）
  * @param b chooseDays(...).days（第二個人，同一段日期）
@@ -408,7 +409,7 @@ export function sharedDays(a, b, n = 3, names = null) {
   const out = [];
   for (const x of a) {
     const y = byIso.get(x.iso);
-    if (!y || x.marks.length || y.marks.length) continue;
+    if (!y || x.marks.length || y.marks.length || isBad(x.level) || isBad(y.level)) continue;
     const low = Math.min(x.score, y.score);
     if (low < 60) continue;
     // 農民曆宜忌是那一天的，兩人一樣：同一句只留一次

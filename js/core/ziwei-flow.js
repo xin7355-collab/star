@@ -48,7 +48,8 @@ function palaceOfStar(z, star) {
  * @param flow 流月或流日：{index, stemBranch, mutagen:[祿,權,科,忌的星]}
  * @param {{unit?:string, life?:string}} o unit：句子裡怎麼稱呼這段時間（流日用「這一天」，讀起來才不會像在講一整個月）；
  *   life：被看的人這一年的年紀段（young／work／old），孩子換講法，順不順、走到哪一宮不變
- * @returns {{palace, domain, focus:string, later:boolean, stemBranch, mutagens:{mutagen,star,palace,text}[], tone:'good'|'mid'|'care', reason:string}}
+ * @returns {{palace, domain, focus:string, later:boolean, stemBranch, mutagens:{mutagen,star,palace,text}[], tone:'good'|'mid'|'care', reason:string, into:{lu:boolean, ji:boolean}}}
+ *   into：化祿、化忌有沒有進命宮（這段時間的命宮或本命命宮），一個月、一年的答案照這個算（verdict-span.js）；
  *   focus：「命宮走到這一宮」之後接的那一句；later：孩子的命宮走到夫妻宮（講長大以後的感情）
  */
 export function flowReading(z, flow, { unit = '這段時間', life = 'work' } = {}) {
@@ -87,7 +88,7 @@ export function flowReading(z, flow, { unit = '這段時間', life = 'work' } = 
   const later = young && pal.name === '夫妻';
   // 長輩官祿宮的說法本身就是「手上的事」，再接「的事」會變成「手上的事的事比較有感」（第十七輪單元測試抓到）
   const focus = later ? `${LATER}，現在先不用看。` : `${domain}${domain.endsWith('事') ? '' : '的事'}比較有感。`;
-  return { palace: pal.name, domain, focus, later, stemBranch: flow.stemBranch, mutagens, tone, reason };
+  return { palace: pal.name, domain, focus, later, stemBranch: flow.stemBranch, mutagens, tone, reason, into: { lu: !!luIn, ji: !!jiIn } };
 }
 
 /** 一段期間裡比較卡（忌入命）和比較順（祿入命）的日子，照日期排 */

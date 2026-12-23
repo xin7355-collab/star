@@ -3,7 +3,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { periodMaster, yearMaster, baziMaster, ziweiMaster, numerologyMaster, yunClosing, decadeClosing, roleOf, ROLE_NEED, ROLE_TOO_MUCH, TAISUI_FIX, JI_FIX, FIXED_DATE_FIX } from '../js/core/master-texts.js';
+import { yearMaster, baziMaster, ziweiMaster, numerologyMaster, yunClosing, decadeClosing, roleOf, ROLE_NEED, ROLE_TOO_MUCH, TAISUI_FIX, JI_FIX } from '../js/core/master-texts.js';
+import { FIXED_DATE_FIX } from '../js/core/choose-days.js';
 import { dailyMaster, WX_BOOST, LIUHE, liuheAnimal } from '../js/core/today-master.js';
 import { ganzhiTone } from '../js/core/bazi.js';
 import { geju, GEJU_INFO } from '../js/core/geju.js';
@@ -13,21 +14,25 @@ import { mingPatterns, sanFang } from '../js/core/ziwei-pattern.js';
 import { dominantShishen, PERSONAL_YEAR } from '../js/core/reading.js';
 import { lifePath, grid, MEANINGS, MISSING_TEXT, MANY_TEXT } from '../js/core/numerology.js';
 import { LIFEPATH_DETAIL } from '../js/core/reading-texts.js';
-import { dailyIndex, luckyItems } from '../js/core/daily.js';
+import { dayFactors, luckyItems } from '../js/core/daily.js';
+import { verdictOfDay } from '../js/core/verdict.js';
+import { buildNatal } from '../js/core/natal.js';
 import { buildBazi, yongShen } from '../js/core/bazi.js';
 import { tiaohou } from '../js/core/tiaohou.js';
 import { hourGuide } from '../js/core/timing.js';
 import { PALACE_SEQ, personalYearNumber, personalYearText } from '../js/core/reading.js';
 import { DAYMASTER } from '../js/core/reading-texts.js';
-import { computeFortune } from '../js/core/fortune.js';
 import { buildLifeline, monthsAhead } from '../js/core/lifeline.js';
+import { worstOf, bestOf, inOrder } from '../js/core/levels.js';
 import { liunian } from '../js/core/bazi.js';
 import { lintMaster } from './helpers/copy-lint.js';
 import { pickTop } from '../js/ui/master.js';
 import { voiceProblems } from '../scripts/copy-rules.mjs';
 import { almanac } from '../js/core/calendar.js';
 
-const day = (level, factors) => ({ score: 50, level, advice: '', parts: [], factors });
+const day = (level, factors, flat = null) => ({ level, flat, sides: [], factors });
+/** 某一天真的算出來的答案和原因（和運勢頁同一組：js/views/day-panel.js） */
+const realDay = (date, bazi, natal = null) => ({ ...verdictOfDay(date, { bazi, natal }), factors: dayFactors({ date, bazi }) });
 const HOURS = [
   { start: '05:00', end: '06:59', good: true },
   { start: '09:00', end: '10:59', good: true },
@@ -41,8 +46,8 @@ test('六合：子丑、午未…，屬馬的六合是羊、屬鼠的六合是�
   assert.equal(liuheAnimal('子'), '牛');
 });
 
-test('今日：沖生肖給化解（今天的吉時、六合生肖的民俗做法），忌神日給喜用色與方位，壓力日給做法', () => {
-  const m = dailyMaster(day('宜守', { clash: ['生肖'], harmony: [], avoid: '水', primary: '火', shishen: '七殺', black: true, tianShen: '天刑', animal: '馬', zodiacIndex: 6 }), {
+test('今天：沖生肖給化解（今天的吉時、六合生肖的民俗做法），忌神日給喜用色與方位，壓力日給做法', () => {
+  const m = dailyMaster(day('守', { clash: ['生肖'], harmony: [], avoid: '水', primary: '火', shishen: '七殺', black: true, tianShen: '天刑', animal: '馬', zodiacIndex: 6 }), {
     lucky: { xi: '東南', cai: '正北' }, hours: HOURS,
   });
   assert.match(m.verdict, /^今天宜守不宜攻：/);
@@ -64,10 +69,10 @@ test('今日：沖生肖給化解（今天的吉時、六合生肖的民俗做�
   assert.ok(m.combos.some((c) => c.go[0] === 'oracle'));
 });
 
-test('今日：好日子沒有化解、有「好的地方怎麼用」；看家人時用名字', () => {
-  const m = dailyMaster(day('大吉', { clash: [], harmony: ['日支'], avoid: null, favor: '木', primary: '木', shishen: '正印', black: false, tianShen: '青龍', animal: '虎', zodiacIndex: 2 }), { name: '媽媽' });
+test('今天：好日子沒有化解、有「好的地方怎麼用」；看家人時用名字', () => {
+  const m = dailyMaster(day('順', { clash: [], harmony: ['日支'], avoid: null, favor: '木', primary: '木', shishen: '正印', black: false, tianShen: '青龍', animal: '虎', zodiacIndex: 2 }), { name: '媽媽' });
   assert.equal(m.remedies.length, 0);
-  assert.match(m.verdict, /^媽媽今天諸事大吉：/);
+  assert.equal(m.verdict, '媽媽今天順，是出手的好日子：想做的事放手做。');
   assert.deepEqual(m.points.map((p) => p.tone), ['good', 'good', 'good', 'good']);
   assert.match(m.points[0].because, /日干屬木，正是媽媽的喜用（對媽媽有幫助的五行）/);
   assert.match(m.points[1].because, /媽媽的日主（八字裡代表媽媽自己的字）是正印（生日主的字/);
@@ -76,11 +81,13 @@ test('今日：好日子沒有化解、有「好的地方怎麼用」；看家�
   assert.deepEqual(lintMaster(m), []);
 });
 
-test('今日：用實際的八字算出來的指數帶 factors，餵給 dailyMaster 不會出錯', () => {
-  const bazi = buildBazi({ date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, lat: 25.04, lon: 121.5, tz: 'Asia/Taipei' }, { gender: '男', today: { y: 2026, m: 11, d: 26 } });
+test('今天：用實際的八字、本命盤算出來的答案和原因餵給 dailyMaster 不會出錯', () => {
+  const input = { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, place: { lat: 25.04, lon: 121.5 }, tz: 'Asia/Taipei' };
+  const bazi = buildBazi(input, { gender: '男', today: { y: 2026, m: 11, d: 26 } });
+  const natal = buildNatal(input);
   for (const d of [24, 25, 26, 27, 28, 29, 30]) {
     const date = { y: 2026, m: 11, d };
-    const daily = dailyIndex({ date, bazi, signIndex: 4, birth: { y: 1990, m: 8, d: 15 } });
+    const daily = realDay(date, bazi, natal);
     assert.ok(daily.factors && typeof daily.factors.black === 'boolean' && daily.factors.animal === '馬');
     const m = dailyMaster(daily, { lucky: luckyItems({ date, bazi }), hours: hourGuide(date, bazi) });
     assert.deepEqual(lintMaster(m), [], `11/${d}`);
@@ -88,45 +95,56 @@ test('今日：用實際的八字算出來的指數帶 factors，餵給 dailyMas
   }
 });
 
-test('時運：弱的領域（< 45）、強的領域（≥ 70）各一點，原因是哪顆星；不順的行星給做法；今年講最順和最要保守的月份', () => {
-  const f = {
-    period: 'year',
-    scores: { overall: 42, love: 38, career: 72, money: 44, health: 55 },
-    highlights: [{ key: 'Saturn', tone: 'bad', text: '' }, { key: 'Mars', tone: 'bad', text: '' }, { key: 'Jupiter', tone: 'good', text: '' }],
-    best: { m: 3 }, worst: { m: 9 },
-  };
-  const m = periodMaster(f, { label: '今年' });
-  assert.match(m.verdict, /^今年宜守不宜攻：/);
-  // 兩個面向都偏弱時各自寫「偏弱」：以前兩點都寫「最弱的一環」，自相矛盾
-  assert.deepEqual(m.points.map((p) => p.claim), ['今年感情運偏弱', '今年財運偏弱', '今年事業運旺', '3 月最順，9 月宜守']);
-  // 感情的分數主要看金星、月亮、火星：不順的火星就是原因
-  assert.match(m.points[0].because, /^火星角度不順；火星主衝勁和火氣，這個相位是壓力，感情運只有 38 分。$/);
-  assert.match(m.points[2].because, /^木星角度順；木星主機會和擴張，這個相位是助力，事業運到 72 分/);
-  assert.equal(m.points[0].so, '少用訊息吵架，重要的話見面說。');
-  // 化解是重點裡沒講到的步驟
-  assert.deepEqual(m.remedies.map((r) => r.title), ['化解：感情運低', '化解：財運低', '化解：不順的行星角度']);
-  assert.ok(!m.remedies[0].steps.includes(m.points[0].so));
-  assert.match(m.remedies[2].steps[0], /土星/);
-  assert.deepEqual(lintMaster(m), []);
-  // 四個面向都在中間：講相對最弱和最好的，不會只剩一句斷語
-  const mid = periodMaster({ period: 'week', scores: { overall: 55, love: 50, career: 60, money: 55, health: 65 }, highlights: [] }, { label: '本週' });
-  assert.deepEqual(mid.points.map((p) => p.claim), ['本週感情運相對弱', '本週健康運相對旺']);
-  assert.deepEqual(lintMaster(mid), []);
+test('今天的第一句：五個等級、平的兩種（沒有明顯的好壞／好壞都有）各有講法，再看凶日、沖生肖、做事費不費力換後半句', () => {
+  const f = { clash: [], harmony: [], black: false, tianShen: '青龍', animal: '虎', zodiacIndex: 2 };
+  const say = (level, o = {}, flat = null) => dailyMaster(day(level, { ...f, ...o }, flat)).verdict.replace(/^今天/, '');
+  // 適合辦大事的日子
+  assert.deepEqual(['順', '偏順', '偏守', '守'].map((l) => say(l)), [
+    '順，是出手的好日子：想做的事放手做。', '偏順，照計畫走：大事穩穩推，不貪快。', '要守一點：手上的事先顧好，新的事緩一緩。', '宜守不宜攻：少衝、少吵、多休息。',
+  ]);
+  assert.equal(say('平', {}, 'calm'), '沒有明顯的好壞：照平常過，重要的決定隔一晚再定。');
+  for (const flat of ['split', 'mixed']) assert.equal(say('平', {}, flat), '好壞都有：順的事照做，重要的決定隔一晚再定。', flat);
+  // 做事費力（忌神日）、省力（喜用日）
+  const tired = { avoid: '水', primary: '火' };
+  const easy = { favor: '火', primary: '火' };
+  assert.deepEqual(['順', '偏順', '偏守', '守'].map((l) => say(l, tired)), ['順，只是力氣要省著用：挑最重要的先做。', '偏順，照計畫走：一件一件來，不排滿。', '要守一點：手上的事先顧好，新的事緩一緩。', '宜守不宜攻：少衝、少吵、多休息。']);
+  assert.deepEqual(['偏守', '守'].map((l) => say(l, easy)), ['要守一點：手上的事做完就好，新的事先別開。', '宜守不宜攻：手上的事做得完，新的事先別開。']);
+  // 凶日、沖生肖：再順也不叫人辦大事
+  for (const o of [{ black: true, tianShen: '天刑' }, { clash: ['生肖'] }]) {
+    assert.deepEqual(['順', '偏順'].map((l) => say(l, o)), ['順，但不是辦大事的日子：小事放手做。', '偏順，但不是辦大事的日子：照計畫走就好。']);
+    assert.deepEqual(['順', '偏順'].map((l) => say(l, { ...o, ...tired })), ['順，但不是辦大事的日子：挑幾件小事做就好。', '偏順，但不是辦大事的日子：照計畫走，不排滿。']);
+  }
+  // 順的日子裡有要防的（傷官日防口舌）：不寫成什麼都放手做
+  assert.equal(say('順', { shishen: '傷官' }), '順，是出手的好日子：該防的防好，其他放手做。');
+  // 看家人：同一句前面加稱呼，判斷不變
+  for (const l of ['順', '偏順', '平', '偏守', '守']) assert.equal(dailyMaster(day(l, f), { name: '媽媽' }).verdict, `媽媽今天${say(l)}`, l);
 });
 
-test('流年：整體等級的原因、每一種犯太歲講是哪兩個生肖的關係和做法；有犯太歲就附安太歲（民俗、六合生肖）；「小心」的年份給守成做法', () => {
+test('今天：方位只在順的日子講一次（忌神日寫在化解裡、要守的日子不叫人往外跑）；挑日子、解惑接到現在的頁面', () => {
+  const f = { clash: [], harmony: [], black: false, tianShen: '青龍', animal: '虎', zodiacIndex: 2 };
+  const lucky = { xi: '東北', cai: '正東' };
+  const boosts = (level, o = {}) => dailyMaster(day(level, { ...f, ...o }), { lucky }).boosts;
+  assert.deepEqual(boosts('順'), ['今天喜神在東北、財神在正東：談事情、見客戶往這兩個方位去（民俗說法）。']);
+  assert.deepEqual([boosts('守'), boosts('平'), boosts('順', { avoid: '水', primary: '火' })], [[], [], []]);
+  assert.equal(boosts('偏守', { favor: '火' }).length, 1, '喜用日：手上的事做得快，方位照講');
+  // 擇日搬進運勢的「挑日子」：老師卡的「接著看」不能還指到以前的占卜頁
+  assert.deepEqual(dailyMaster(day('順', f)).combos.map((c) => c.go), [['today', { focus: 'choose-day' }], ['oracle', { panel: 'jiehuo' }]]);
+});
+
+test('流年：整體等級的原因、每一種犯太歲講是哪兩個生肖的關係和做法；有犯太歲就附安太歲（民俗、六合生肖）；要守的年份給守成做法', () => {
   for (const t of ['值太歲', '沖太歲', '刑太歲', '害太歲', '破太歲']) assert.ok(TAISUI_FIX[t] && TAISUI_FIX[t].steps.length >= 2, t);
-  const m = yearMaster({ year: 2026, animal: '鼠', zodiacZhi: '子', taisui: ['沖太歲'], level: '小心', goodYears: [2028, 2030], hardMonths: ['3/5～4/3'], birthYear: 1990 });
-  assert.deepEqual(m.points.map((p) => p.claim), ['今年多重壓力疊加，宜守成', '今年沖太歲，主環境變動（搬家、換工作、人事調動）', '接下來 12 個月有 1 個月要小心', '運勢最旺：2028（38 歲）、2030（40 歲）', '每 12 年一輪：逢馬年、鼠年要多準備']);
+  const m = yearMaster({ year: 2026, animal: '鼠', zodiacZhi: '子', taisui: ['沖太歲'], level: '守', goodYears: [2028, 2030], hardMonths: ['3/5～4/3'], birthYear: 1990, why: '八字、紫微都看要守', ziwei: true });
+  assert.deepEqual(m.points.map((p) => p.claim), ['今年多重壓力疊加，宜守成', '今年沖太歲，主環境變動（搬家、換工作、人事調動）', '最要守：國曆 3/5～4/3', '運勢最旺：2028（38 歲）、2030（40 歲）', '每 12 年一輪：逢馬年、鼠年要多準備']);
   // 好記的規律（口吻範本）：沖太歲、本命年各 12 年一次，附下一次是哪一年和幾歲
   assert.match(m.points.at(-1).because, /下一次沖太歲是 2038 年（48 歲），下一次本命年是 2032 年（42 歲）。$/);
   // 老師叮嚀：壞年照講，叮嚀講哪一年起再放手做；2028 已經列在三行結論（運勢最旺），不再判一次「就轉順」（12/13）
   assert.equal(m.closing, '今年穩住就是贏，2028 年（38 歲）起再放手做。');
-  assert.match(m.points[0].because, /^2026（36 歲）丙午年的干支對照你的八字，論喜忌、沖合、太歲，再加土星、木星回歸：好幾個壓力疊在一起/);
+  assert.equal(m.points[0].because, '2026（36 歲）丙午年看你的八字（干支喜忌、沖合、太歲）和紫微（流年四化）：八字、紫微都看要守。');
   assert.equal(m.points[1].because, '今年丙午，太歲在午（屬馬）；你屬鼠，子午正面相沖（沖：兩個地支站在正對面互相衝撞），叫沖太歲。');
   assert.equal(m.points[1].so, TAISUI_FIX.沖太歲.steps.join(''));
-  assert.match(m.points[2].because, /^3\/5～4\/3：這個流月（以節氣換月的每個月干支）對你的八字壓力最重/);
-  assert.deepEqual(m.remedies.map((r) => r.title), ['民俗做法：安太歲', '化解：小心的年份']);
+  assert.equal(m.points[2].because, '接下來 12 個流月（以節氣換月的每個月干支），八字、紫微看這個月最需要守。');
+  assert.equal(m.points[2].so, '重要的決定、簽約避開這段；避不開就提早準備。');
+  assert.deepEqual(m.remedies.map((r) => r.title), ['民俗做法：安太歲', '化解：要守的年份']);
   assert.match(m.remedies[0].steps[0], /屬牛的小擺件（和屬鼠六合）/);
   assert.match(m.remedies[0].note, /民俗/);
   assert.match(m.verdict, /^2026（36 歲）丙午年沖太歲，是你要用心的一年/);
@@ -145,13 +163,13 @@ test('流年老師叮嚀：依等級和下一個好年組，不是每張同一�
   const flat = yearMaster({ ...base, level: '平', goodYears: [2030, 2028] });
   assert.equal(flat.closing, '2028 年（38 歲）起放手做：今年穩穩走，不用急。', '平穩年講最近的好年（照先後排），講那一年起怎麼做，不再判一次「就是你的好年」');
   assert.equal(yearMaster({ ...base, level: '平' }).closing, '今年穩穩走，把本事練好，機會來了接得住。');
-  assert.equal(yearMaster({ ...base, level: '注意' }).closing, '今年穩住就是贏：大事多準備、多問人，不一個人扛。');
+  assert.equal(yearMaster({ ...base, level: '偏守' }).closing, '今年穩住就是贏：大事多準備、多問人，不一個人扛。');
   assert.equal(yearMaster({ ...base, level: '平', goodYears: [2028], name: '王小美' }).closing, '2028 年（38 歲）起放手做：今年穩穩走，不用急。', '看家人時也不會出現「你」');
   assert.equal(yearMaster({ ...base, level: '平', goodYears: [2026] }).closing, '今年穩穩走，把本事練好，機會來了接得住。', '好年是今年時不講「起放手做」');
   const months = yearMaster({ ...base, level: '順', goodMonths: ['3/5～4/4', '6/6～7/6'] });
   const best = months.points.find((p) => p.claim.startsWith('最順'));
   assert.equal(best.claim, '最順：國曆 3/5～4/4、6/6～7/6');
-  assert.match(best.because, /^3\/5～4\/4、6\/6～7\/6：這 2 個流月/);
+  assert.equal(best.because, '接下來 12 個流月（以節氣換月的每個月干支），八字看這兩個月最順。', '沒有紫微命盤就不提紫微');
   assert.equal(best.so, '面試、簽約、提案、看房，排在這段。');
   for (const m of [flat, months]) assert.deepEqual(lintMaster(m, { birthYear: 1990 }), []);
   assert.ok(!yearMaster({ ...base, level: '順' }).points.some((p) => p.claim.startsWith('最順')), '沒有好月份就不寫');
@@ -445,11 +463,12 @@ test('生命靈數的老師解盤：主命數在九宮格空缺 → 從零練起
 test('三個不同的盤（有時間的男生、有時間的女生、沒有時間的長輩），六種老師解盤都通過文案檢查（斷語一句、每點有原因、細節不重複重點）', () => {
   const T = { y: 2026, m: 11, d: 29 };
   const charts = [
-    [{ date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 } }, '男', 4],
-    [{ date: { y: 1985, m: 1, d: 1 }, time: { h: 10, mi: 0 }, tz: 'Asia/Taipei', place: null }, '女', 9],
-    [{ date: { y: 1958, m: 3, d: 9 }, time: null, tz: 'Asia/Taipei', place: null }, '男', 11],
+    [{ date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 } }, '男'],
+    [{ date: { y: 1985, m: 1, d: 1 }, time: { h: 10, mi: 0 }, tz: 'Asia/Taipei', place: null }, '女'],
+    [{ date: { y: 1958, m: 3, d: 9 }, time: null, tz: 'Asia/Taipei', place: null }, '男'],
   ];
-  for (const [inp, gender, sign] of charts) {
+  for (const [inp, gender] of charts) {
+    const natal = buildNatal(inp);
     const label = `${inp.date.y}-${inp.date.m}-${inp.date.d}`;
     const b = buildBazi(inp, { gender, today: T });
     const ys = yongShen(b);
@@ -463,16 +482,15 @@ test('三個不同的盤（有時間的男生、有時間的女生、沒有時�
     assert.ok(bm.points.length >= 3, `${label} 八字至少三點`);
     for (let d = 24; d <= 30; d += 1) {
       const date = { y: 2026, m: 11, d };
-      const daily = dailyIndex({ date, bazi: b, signIndex: sign, birth: inp.date });
-      assert.deepEqual(lintMaster(dailyMaster(daily, { name: '媽媽', lucky: luckyItems({ date, bazi: b }), hours: hourGuide(date, b) })), [], `${label} 今日 11/${d}`);
+      assert.deepEqual(lintMaster(dailyMaster(realDay(date, b, natal), { name: '媽媽', lucky: luckyItems({ date, bazi: b }), hours: hourGuide(date, b) })), [], `${label} 今天 11/${d}`);
     }
-    for (const period of ['today', 'week', 'month', 'year']) assert.deepEqual(lintMaster(periodMaster(computeFortune(sign, period, T), { label: '這段時間' })), [], `${label} 時運 ${period}`);
-    const L = buildLifeline({ bazi: b, natal: null, birth: inp.date, today: T, gender });
-    const M = monthsAhead({ bazi: b, today: T });
-    const ym = yearMaster({ year: L.years[0].year, animal: b.zodiac.name, zodiacZhi: '子丑寅卯辰巳午未申酉戌亥'[b.zodiac.index], taisui: liunian(b, [T.y])[0].taisui, level: L.years[0].level, goodYears: L.good.map((y) => y.year), hardMonths: M.filter((x) => x.level === '小心').map((x) => `${x.start.m}/${x.start.d}～${x.end.m}/${x.end.d}`), birthYear });
+    const z = inp.time ? buildZiwei(inp, { gender, at: T }) : null;
+    const L = buildLifeline({ bazi: b, ziwei: z, natal: null, birth: inp.date, today: T, gender });
+    const M = monthsAhead({ bazi: b, ziwei: z, today: T });
+    const spans = (pick) => inOrder(pick(M, 2), M).map((x) => `${x.start.m}/${x.start.d}～${x.end.m}/${x.end.d}`);
+    const ym = yearMaster({ year: L.years[0].year, animal: b.zodiac.name, zodiacZhi: '子丑寅卯辰巳午未申酉戌亥'[b.zodiac.index], taisui: liunian(b, [T.y])[0].taisui, level: L.years[0].level, flat: L.years[0].flat, why: L.years[0].why, ziwei: !!z, goodYears: L.good.map((y) => y.year), hardMonths: spans(worstOf), goodMonths: spans(bestOf), birthYear });
     assert.deepEqual(lintMaster(ym, { birthYear, year: T.y }), [], `${label} 流年`);
-    if (inp.time) {
-      const z = buildZiwei(inp, { gender, at: T });
+    if (z) {
       const S = ziweiSummary(z);
       const jiOf = (list) => { const x = (list || []).find((m) => m.mutagen === '化忌'); return x ? { star: x.star, palace: x.palace } : null; };
       const zm = ziweiMaster({ natalJi: jiOf(S.mutagens), yearJi: S.year ? jiOf(S.year.mutagens) : null, year: T.y, summary: S, mingTone: sanFang(z, z.palaces.find((q) => q.name === '命宮')).tone, pattern: mingPatterns(z)[0] || null, birthYear });
@@ -486,12 +504,12 @@ test('三個不同的盤（有時間的男生、有時間的女生、沒有時�
 
 test('年份後面括號實歲：給 birthYear（國曆出生年）才帶，沒給只寫年份、不猜歲數', () => {
   // 流年：斷語和第一點都是「2026（36 歲）丙午年」；好年份照先後排，每一年都帶歲數
-  const base = { year: 2026, animal: '鼠', zodiacZhi: '子', taisui: ['沖太歲'], level: '小心', goodYears: [2030, 2028], hardMonths: [] };
+  const base = { year: 2026, animal: '鼠', zodiacZhi: '子', taisui: ['沖太歲'], level: '守', goodYears: [2030, 2028], hardMonths: [] };
   const withAge = yearMaster({ ...base, birthYear: 1990 });
   const noAge = yearMaster(base);
   assert.match(withAge.verdict, /^2026（36 歲）丙午年沖太歲，/);
   assert.match(noAge.verdict, /^2026 丙午年沖太歲，/);
-  assert.match(noAge.points[0].because, /^2026 丙午年的干支對照你的八字/);
+  assert.match(noAge.points[0].because, /^2026 丙午年看你的八字（干支喜忌、沖合、太歲）/);
   const best = (m) => m.points.find((p) => p.claim.startsWith('運勢最旺')).claim;
   assert.equal(best(withAge), '運勢最旺：2028（38 歲）、2030（40 歲）');
   assert.equal(best(noAge), '運勢最旺：2028、2030 年');
@@ -533,44 +551,44 @@ test('八字格局：「敗中有救」講成有破壞的字、也有化解的�
 });
 
 // 2026-12-13 起斷語不寫干支（看得到的結論不用術語，使用者要術語收起來），干支只寫在原因裡
-test('今日：知道日干支就寫進原因（「今天壬子日沖…」），斷語不寫；畫面沒傳時從當天的沖合刑害取，再沒有就不寫', () => {
+test('今天：知道日干支就寫進原因（「今天壬子日沖…」），斷語不寫；不知道就寫「今天的地支」，不猜', () => {
   const f = { clash: ['生肖'], harmony: [], avoid: '水', primary: '火', shishen: '七殺', black: true, tianShen: '天刑', animal: '馬', zodiacIndex: 6 };
-  const m = dailyMaster(day('宜守', f), { dayGz: '壬子', hours: HOURS });
-  assert.equal(m.verdict, '今天宜守不宜攻：力氣容易用錯地方，少衝、少吵、多休息。');
+  const m = dailyMaster(day('守', { ...f, ganzhi: '壬子' }), { hours: HOURS });
+  assert.equal(m.verdict, '今天宜守不宜攻：少衝、少吵、多休息。');
   assert.match(m.points[0].because, /^今天壬子日沖你的生肖（屬馬）/);
   assert.match(m.points[1].because, /^今天日干壬屬水，是你的忌神/);
   assert.match(m.points[2].because, /^今天日干壬對你的日主（八字裡代表你自己的字）是七殺/);
   assert.deepEqual(lintMaster(m), []);
   // 看家人：斷語開頭是名字
-  const mom = dailyMaster(day('大吉', { clash: [], harmony: ['日支'], favor: '木', primary: '木', shishen: '正印', black: false, tianShen: '青龍', animal: '虎', zodiacIndex: 2 }), { name: '媽媽', dayGz: '甲辰' });
-  assert.match(mom.verdict, /^媽媽今天諸事大吉：/);
+  const mom = dailyMaster(day('順', { ganzhi: '甲辰', clash: [], harmony: ['日支'], favor: '木', primary: '木', shishen: '正印', black: false, tianShen: '青龍', animal: '虎', zodiacIndex: 2 }), { name: '媽媽' });
+  assert.match(mom.verdict, /^媽媽今天順，/);
   assert.match(mom.points[2].because, /^今天甲辰日和媽媽的日支（自己和另一半的位置）相合/);
-  // 沒傳 dayGz：取 factors.warnings 的期間干支（寫在原因）；都沒有就不寫干支（不猜）
-  assert.match(dailyMaster(day('平', { ...f, warnings: [{ period: { kind: 'day', ganzhi: '壬子' } }] })).points[0].because, /^今天壬子日沖你的生肖/);
-  assert.match(dailyMaster(day('平', f)).points[0].because, /^今天的地支沖你的生肖/);
-  assert.match(dailyMaster(day('平', f)).verdict, /^今天平平/);
-  // 真實的盤：warnings 的干支就是農民曆的日干支，傳不傳 dayGz 結果一樣
-  const bazi = buildBazi({ date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, lat: 25.04, lon: 121.5, tz: 'Asia/Taipei' }, { gender: '男', today: { y: 2026, m: 11, d: 26 } });
+  assert.match(dailyMaster(day('偏守', f)).points[0].because, /^今天的地支沖你的生肖/);
+  // 真實的盤：寫進去的就是農民曆的日干支
+  const bazi = buildBazi({ date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei' }, { gender: '男', today: { y: 2026, m: 11, d: 26 } });
   for (const d of [24, 28]) {
     const date = { y: 2026, m: 11, d };
     const gz = almanac(date).ganzhi.day;
-    const daily = dailyIndex({ date, bazi, signIndex: 4, birth: { y: 1990, m: 8, d: 15 } });
+    const daily = realDay(date, bazi);
+    assert.equal(daily.factors.ganzhi, gz);
     assert.ok(dailyMaster(daily).points.some((p) => p.because.startsWith(`今天${gz}日`)), `11/${d}`);
-    assert.deepEqual(dailyMaster(daily, { dayGz: gz }).points, dailyMaster(daily).points);
   }
 });
 
-test('時運：看別的星座、看家人時用那個稱呼，行星過運的原因不寫成「你的本命星座」', () => {
-  const f = { period: 'year', scores: { overall: 40, love: 30, career: 50, money: 50, health: 60 }, highlights: [{ key: 'Mars', tone: 'bad', text: '火星在獅子座，與你的獅子座同座（合相）' }], best: { m: 3 }, worst: { m: 9 } };
-  const leo = periodMaster(f, { label: '今年', name: '獅子座' });
-  assert.match(leo.verdict, /^獅子座今年宜守不宜攻：/);
-  assert.equal(leo.points[0].because, '火星在獅子座，與你的獅子座同座（合相）；火星主衝勁和火氣，這個相位是壓力，感情運只有 30 分。');
-  assert.match(leo.points.at(-1).because, /運行中的行星和獅子座形成的角度）以 3 月最和諧、9 月最緊繃/);
-  const mom = periodMaster(f, { label: '今年', name: '媽媽' });
-  assert.match(mom.verdict, /^媽媽今年宜守不宜攻：/);
-  assert.match(mom.points.at(-1).because, /運行中的行星和媽媽的本命星座形成的角度/);
-  assert.match(periodMaster(f, { label: '今年' }).points.at(-1).because, /運行中的行星和你的本命星座形成的角度/);
-  for (const m of [leo, mom]) assert.deepEqual(lintMaster(m), []);
+test('今天：占星那一點接在八字後面、標明是第二家（同一個面向合成一段時用）；原因寫哪顆星碰到哪個點，看家人時用那個稱呼', () => {
+  const items = [{ body: 'Moon', point: 'MC', angle: 60, v: 1.5 }, { body: 'Mars', point: 'Sun', angle: 90, v: -2 }];
+  const sky = { system: '占星', role: 'main', dir: 'flat', mixed: true, score: -0.5, items };
+  const f = { clash: [], harmony: [], black: false, tianShen: '', shishen: '正印', animal: '虎', zodiacIndex: 2 };
+  const m = dailyMaster({ ...day('平', f, 'mixed'), sides: [sky] }, { name: '媽媽' });
+  assert.deepEqual(m.points.map((p) => [p.claim, p.tone, !!p.second]), [['貴人到，宜請教、進修', 'good', false], ['工作看得見成果', 'good', true], ['防硬撐、防逞強', 'bad', true]]);
+  assert.match(m.points[1].because, /^今天月亮和媽媽的本命天頂成六分相[^。]*，是順的角度；這個點[^。]+。$/);
+  assert.match(m.points[2].because, /^今天火星和媽媽的本命太陽成四分相[^。]*，是有壓力的角度；這個點[^。]+。$/);
+  // 不適合推新的事（平）：叫人把早就排定的做完，不叫人今天去送件
+  assert.equal(m.points[1].so, '早就排定的報告、送件照走。');
+  assert.equal(dailyMaster({ ...day('偏順', f), sides: [{ ...sky, dir: 'good', mixed: false }] }).points.find((p) => p.second).so, '報告、送件排今天。');
+  // 沒有明顯的方向就不挑一條小的出來講
+  assert.ok(!dailyMaster({ ...day('平', f, 'calm'), sides: [{ ...sky, mixed: false }] }).points.some((p) => p.second));
+  assert.deepEqual(lintMaster(m), []);
 });
 
 test('每一種分支單獨跑都通過文案檢查（十神、刑害破、等級、犯太歲、身強弱、格局、大運、化忌宮位、紫微先天條件、生命靈數）；文字表每一句都是老師口吻', () => {
@@ -581,18 +599,20 @@ test('每一種分支單獨跑都通過文案檢查（十神、刑害破、等�
     assert.deepEqual(lintMaster(m, { birthYear }), [], label);
     for (const t of texts(m)) assert.doesNotMatch(t, SCARY, `${label}：${t}`);
   };
-  // 今日：十種十神 × 四種刑害破 × 四個等級
+  // 今天：十種十神 × 四種刑害破 × 五個等級（平有兩種）
   for (const shishen of ['正印', '偏印', '正官', '七殺', '正財', '偏財', '食神', '傷官', '比肩', '劫財']) {
     for (const [type, pillar] of [['相刑', '日柱'], ['自刑', '生肖'], ['相害', '日柱'], ['相破', '生肖']]) {
-      for (const level of ['大吉', '小吉', '平', '宜守']) {
-        check(dailyMaster(day(level, { clash: [], harmony: [], avoid: null, favor: null, shishen, minor: [{ type, pillar }], black: false, tianShen: '金匱', animal: '雞', zodiacIndex: 9 }), { dayGz: '乙卯', hours: HOURS }), `今日 ${shishen} ${type} ${level}`);
+      for (const [level, flat] of [['順'], ['偏順'], ['平', 'calm'], ['平', 'mixed'], ['偏守'], ['守']]) {
+        const m = dailyMaster(day(level, { ganzhi: '乙卯', clash: [], harmony: [], avoid: null, favor: null, shishen, minor: { type, pillar }, black: false, tianShen: '金匱', animal: '雞', zodiacIndex: 9 }, flat), { hours: HOURS });
+        assert.ok(m.points.some((p) => p.because.startsWith('今天乙卯日和你的') && p.because.includes(type)), `${shishen} ${type}：刑害破那一點沒有講到`);
+        check(m, `今天 ${shishen} ${type} ${level}`);
       }
     }
   }
   // 流年：每一種犯太歲 × 每一個等級（2026 丙午年：屬馬值太歲又自刑、屬鼠沖、屬牛害、屬兔破、屬虎不犯）
   const TS = [['馬', '午', ['值太歲', '刑太歲'], 1990], ['鼠', '子', ['沖太歲'], 1996], ['牛', '丑', ['害太歲'], 1997], ['兔', '卯', ['破太歲'], 1999], ['虎', '寅', [], 1998]];
   for (const [animal, zodiacZhi, taisui, birthYear] of TS) {
-    for (const level of ['順', '小順', '平', '注意', '小心']) {
+    for (const level of ['順', '偏順', '平', '偏守', '守']) {
       check(yearMaster({ year: 2026, animal, zodiacZhi, taisui, level, goodYears: [2031], hardMonths: ['3/5～4/3', '6/5～7/6'], birthYear }), `流年 屬${animal} ${level}`, birthYear);
     }
   }

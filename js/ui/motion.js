@@ -227,7 +227,7 @@ export function enterView(el) {
 
 /**
  * 分頁、子面板的進場動畫（.entering）。播完就把 class 拿掉：transform 動畫停在最後一格（fill-mode both）時，
- * iPhone 的 Safari 會把這個元素當成 position: fixed 子元素的定位框，「時運」底部的期間列就浮到內容中間擋住畫面。
+ * iPhone 的 Safari 會把這個元素當成 position: fixed 子元素的定位框，貼在螢幕底部的東西就浮到內容中間擋住畫面。
  * 只聽 animationend（不聽 cancel）：重播時先移除 class 會觸發 cancel，聽它會把剛加回去的 class 又拿掉。
  */
 export function playEntering(el) {

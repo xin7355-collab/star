@@ -7,7 +7,7 @@
 細節、化解、加分、搭配看的說明。產生這些字的模組：`topics.js`、`master-texts.js`、`today-master.js`、`synthesis.js`／`synthesis-texts.js`、`maya-master.js`、
 `couple.js`、`jobs.js`（careerMaster、careerPlan）、`work-fit.js`、`palm-texts.js`（palmMaster，2026-12-13 加），和它們引用的文字表。
 姓名分析分數旁的白話（`name.js` 的 `plain`，第一句是直講及不及格的斷語）也照這份寫。
-2026-12-13 起也包括「老師說」的白話敘述：`today-story.js`（今日）、`period-story.js`（時運）、`jiehuo-story.js`（解惑的老師解卦）。
+2026-12-13 起也包括「老師說」的白話敘述：`today-story.js`（運勢的今天）、`span-story.js`（這個月、今年）、`jiehuo-story.js`（解惑的老師解卦）。
 
 自動檢查：`scripts/copy-rules.mjs` 的 `VOICE_RULES`、`yearsWithoutAge`、`JARGON`。單元測試的 `lintMaster`（`tests/helpers/copy-lint.js`）
 和文案稽核 `npm run qa:copy` 的 E 類（口吻）、F 類（看得到的字有術語）、J 類（對不上命盤、同一句混兩派）共用。
@@ -150,7 +150,7 @@
   完整解讀的 `so` 照樣寫全。
   逐字 6 字以上算重講（空白、標點不算，「」裡的名稱不算，數字照算）：`copy-rules.mjs` 的 `restated()`，`lintMaster` 和文案稽核 G 類都擋。
   換句話說的重講規則抓不到，寫的時候自己對照上面幾行。
-- 不再判一次看得到的年份：斷語、三行結論已經說了某一年好壞（「2026（36 歲）財運最旺」「2026 年整體偏順」），
+- 不再判一次看得到的年份：斷語、三行結論已經說了某一年好壞（「2026（36 歲）財運最旺」「2026 年（36 歲）偏順」），
   叮嚀不再換句話說「今年財運就旺」「今年順」「2028 年就轉順」「就是你的好年」。年份可以當做法的時間點：
   「今年健康檢查先排好」「想考的證照今年就報」「2028 年（38 歲）起再放手做」。
   規則：叮嚀裡同一個子句有看得到的年份（「今年」算今年）又有吉凶字（旺、順、平穩、參半、適合、好年、緣分就到、緣分才到），

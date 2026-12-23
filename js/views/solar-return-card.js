@@ -1,4 +1,4 @@
-// 時運 → 今年：太陽回歸盤卡（七大系統工作包 8）。
+// 運勢 → 今年：太陽回歸盤卡（七大系統工作包 8）。
 // 判斷全在 core/solar-return.js（純函式、有單元測試）；這裡只做三件事：選這一次或下一次、選回歸盤的地點
 // （存在這支手機，交叉分析的「一年」也用同一個）、畫出來。只在選「今年」時才載入，不算進首次開啟的下載量。
 
@@ -27,7 +27,7 @@ function planetLine(b) {
 }
 
 /**
- * 把回歸盤畫進 body（卡片的標題由時運頁先畫好，載入這個模組時使用者已經看到是哪張卡）。
+ * 把回歸盤畫進 body（卡片的標題由 span-panel.js 先畫好，載入這個模組時使用者已經看到是哪張卡）。
  * @param {HTMLElement} body
  * @param {{person:object, input:object, natal:object}} o input 是 ctx.inputOf(person)，natal 是 ctx.getNatal()
  */

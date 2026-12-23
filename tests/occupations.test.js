@@ -22,7 +22,7 @@ const RANKED = [
 ];
 const YS = { primary: '火', secondary: '木', avoid: ['金', '水'] };
 const YEARS = [
-  { year: 2026, level: '平', tags: ['偏財年'] }, { year: 2027, level: '順', tags: ['傷官年'] }, { year: 2028, level: '小順', tags: ['正財年'] },
+  { year: 2026, level: '平', tags: ['偏財年'] }, { year: 2027, level: '順', tags: ['傷官年'] }, { year: 2028, level: '偏順', tags: ['正財年'] },
 ];
 
 test('官方清單完整：10 大類、39 中類、125 小類、380 細類；每個細類的上層都在，類別樹的細類加起來也是 380', () => {

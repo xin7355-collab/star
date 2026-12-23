@@ -10,8 +10,9 @@ import { zoneToday } from '../js/core/tz.js';
 import { buildBazi, liChunYear, yearGanZhi } from '../js/core/bazi.js';
 import { buildNatal } from '../js/core/natal.js';
 import { buildZiwei, flowMonthRange, flowYearRange } from '../js/core/ziwei.js';
-import { analyzePeriod } from '../js/core/cross-analysis.js';
-import { periodDates } from '../js/core/fortune.js';
+import { analyzePeriod, ziweiDay } from '../js/core/cross-analysis.js';
+import { monthsAhead } from '../js/core/lifeline.js';
+import { yearCells } from '../js/core/span-cells.js';
 import { folkZodiac, solarToLunar } from '../js/core/calendar.js';
 import { taisuiAhead } from '../js/core/person-card.js';
 import { signParts } from '../js/core/year-parts.js';
@@ -66,7 +67,8 @@ function daysSaid(text, edges) {
 /** 交叉分析：某一天、某種期間，某個系統的那一段從哪天開始 */
 function crossStart(id, type, date, sect = 1) {
   const bazi = buildBazi(ME.input, { gender: ME.gender, sect });
-  const ziwei = id === 'ziwei' ? { chart: buildZiwei(ME.input, { gender: ME.gender, sect, flows: { from: date, to: date } }), yearRange: flowYearRange(date) } : null;
+  const on = ziweiDay(type, date);
+  const ziwei = id === 'ziwei' ? { chart: buildZiwei(ME.input, { gender: ME.gender, sect, flows: { from: on, to: on } }), yearRange: flowYearRange(on) } : null;
   const r = analyzePeriod({ type, date, birth: BIRTH, gender: ME.gender, hasTime: true, timeGuess: false, bazi, ziwei, natal: buildNatal(ME.input), tz: TPE.tz });
   return isoDate(r.systems.find((s) => s.id === id).period.start);
 }
@@ -76,12 +78,11 @@ function crossTurns(id, type, day) {
   assert.equal(crossStart(id, type, day), isoDate(day), `${id} ${type} ${isoDate(day)} 當天`);
 }
 
-test('X6：從哪天換年——八字、稱骨、命卦、飛星、奇門年命照立春，紫微照正月初一，生命靈數、占星、星座照國曆，瑪雅照生日，都和程式排出來的同一天', () => {
+test('X6：從哪天換年——八字、稱骨、命卦、飛星、奇門年命照立春，紫微照正月初一，生命靈數、占星照國曆，瑪雅照生日，都和程式排出來的同一天', () => {
   const READ = {
     'bazi.year': (d) => pillar(0, d),
     'ziwei.year': (d) => isoDate(flowYearRange(d).from),
     'western.year': (d) => isoDate(signParts('Jupiter', d.y)[0].from),
-    'zodiac.year': (d) => isoDate(periodDates('year', d)[0]),
     'maya.year': (d) => yearKin(BIRTH, d).kin,
     // 年命落宮用的是八字的年柱（tool-qimen.js 傳 bazi.pillars[0]）
     'qimen.year': (d) => pillar(0, d),
@@ -91,10 +92,13 @@ test('X6：從哪天換年——八字、稱骨、命卦、飛星、奇門年命
   };
   for (const [code, read] of Object.entries(READ)) assert.deepEqual(changes(read), daysSaid(say(code), YEAR_EDGE), `${code}：${say(code)}`);
   // 生命靈數的流年數由畫面傳國曆年進去；交叉分析寫的那一段就是 1/1 到 12/31
-  for (const [id, day] of [['bazi', D(2, 4)], ['ziwei', D(2, 17)], ['numerology', D(1, 1)], ['maya', D(8, 15)], ['sky', D(1, 1)]]) {
+  for (const [id, day] of [['bazi', D(2, 4)], ['numerology', D(1, 1)], ['maya', D(8, 15)], ['sky', D(1, 1)]]) {
     assert.deepEqual([isoDate(day)], daysSaid(say(`${id}.year`), YEAR_EDGE), id);
     crossTurns(id, 'year', day);
   }
+  // 紫微那一段的第一天就是正月初一；交叉分析看哪一段跟著八字（同一個干支年）：立春到正月初一之間，看的是接下來那個農曆年
+  assert.deepEqual([D(2, 3), D(2, 4), D(2, 16), D(2, 17)].map((d) => crossStart('ziwei', 'year', d)), ['2025-01-29', '2026-02-17', '2026-02-17', '2026-02-17']);
+  assert.deepEqual(['2026-02-17'], daysSaid(say('ziwei.year'), YEAR_EDGE));
   // 犯太歲兩邊各照一種：今年是哪個地支照立春、屬什麼生肖照正月初一
   const [now, animal] = say('taisui.year').split('、');
   assert.match(now, /^今年/);
@@ -125,33 +129,48 @@ test('X6：占星在交叉分析看太陽回歸年——換年那天太陽正好
   assert.ok(sun(from) <= mine && mine < sun(addDays(from, 1)), `${sun(from)} ${mine} ${sun(addDays(from, 1))}`);
 });
 
-test('X6：從哪天換月、換週——八字、六爻、月飛星照節氣，紫微照農曆初一，占星和天象照國曆，星座的一週從星期一起', () => {
+test('X6：從哪天換月——八字、六爻、月飛星照節氣，紫微照農曆初一，占星和天象照國曆', () => {
   const READ = {
     // 節氣比到分鐘：看當天最後一刻的月柱，交節那天就換
     'bazi.month': (d) => pillar(1, d, 23, 59),
     'ziwei.month': (d) => isoDate(flowMonthRange(d).from),
-    'zodiac.month': (d) => isoDate(periodDates('month', d)[0]),
     'feixing.month': (d) => monthlyStars(d).center,
     'liuyao.month': (d) => { const when = { ...d, h: 23, mi: 59 }; return analyzeLiuyao(castByTime(when), { when, topic: 'money' }).monthZhi; },
   };
   for (const [code, read] of Object.entries(READ)) assert.deepEqual(changes(read), daysSaid(say(code), MONTH_EDGE), `${code}：${say(code)}`);
-  for (const [id, day] of [['bazi', D(3, 5)], ['ziwei', D(3, 19)], ['transit', D(3, 1)], ['sky', D(3, 1)]]) {
+  for (const [id, day] of [['bazi', D(3, 5)], ['transit', D(3, 1)], ['sky', D(3, 1)]]) {
     assert.ok(daysSaid(say(`${id}.month`), MONTH_EDGE).includes(isoDate(day)), id);
     crossTurns(id, 'month', day);
   }
+  // 紫微那一段的第一天就是初一；看哪個月跟著八字（同一個月建）：驚蟄 3/5 起看二月（3/19 起），前一天還是正月（2/17 起）
+  assert.deepEqual([D(3, 4), D(3, 5), D(3, 18), D(3, 19)].map((d) => crossStart('ziwei', 'month', d)), ['2026-02-17', '2026-03-19', '2026-03-19', '2026-03-19']);
+  assert.ok(daysSaid(say('ziwei.month'), MONTH_EDGE).includes('2026-03-19'));
   // 奇門的節氣比到分鐘：2026 冬至 12/22 04:50，前一刻還是大雪
   const term = (h, mi) => qimenChart({ ...D(12, 22), h, mi }).term;
   assert.match(say('qimen.month'), /節氣照交接那一刻換/);
   assert.deepEqual([term(4, 0), term(5, 0)], ['大雪', '冬至']);
-  assert.equal(say('zodiac.week'), '星期一換週');
-  // 換的那天是星期一，列出來的七天也從那天開始：只看哪天換的話，列成「上週日到這週六」照樣是星期一換
-  const weekFrom = (d) => isoDate(periodDates('week', d)[0]);
-  const mondays = changes(weekFrom);
-  assert.equal(mondays.length, 52);
-  for (const t of mondays) {
-    const [y, m, d] = t.split('-').map(Number);
-    assert.equal(new Date(`${t}T00:00:00Z`).getUTCDay(), 1, t);
-    assert.equal(weekFrom({ y, m, d }), t);
+});
+
+test('X6：運勢、人生時間軸的紫微跟八字比同一個干支年、干支月——立春、交節那天兩家一起換，不從正月初一、農曆初一換', () => {
+  assert.equal(say('ziwei.span'), '流年、流月跟八字用同一個干支年、干支月');
+  const bazi = buildBazi(ME.input, { gender: ME.gender });
+  const ziwei = buildZiwei(ME.input, { gender: ME.gender });
+  const palace = (c) => c.verdict.sides.find((x) => x.system === '紫微').reading.palace;
+  // 「今年」每一格從立春那天算到隔年立春前一天；紫微的命宮就在那個干支年的太歲宮。立春另外從年柱哪天換讀出來，不拿同一支函式對答案
+  const spring = (y) => D(2, [3, 4, 5].find((d) => pillar(0, D(2, d, y), 23, 59) === yearGanZhi(y)), y);
+  for (const c of yearCells({ bazi, ziwei, today: D(1, 10) })) {
+    assert.deepEqual([isoDate(c.start), isoDate(c.end)], [isoDate(spring(c.year)), isoDate(addDays(spring(c.year + 1), -1))], `${c.year}`);
+    assert.deepEqual([c.ganzhi, palace(c)], [yearGanZhi(c.year), ziwei.palaces.find((q) => q.branch === c.ganzhi[1]).name], `${c.year}`);
+  }
+  // 「這個月」：每一格從交節那天開始，紫微的命宮跟著每個月往前一宮
+  const months = monthsAhead({ bazi, ziwei, today: D(12, 31, 2025), months: 13 }).slice(1);
+  assert.deepEqual(months.map((m) => isoDate(m.start)), daysSaid(say('bazi.month'), MONTH_EDGE));
+  for (const [i, m] of months.entries()) if (i) assert.notEqual(palace(m), palace(months[i - 1]), m.ganzhi);
+  // 同一個干支月，就是紫微自己排的那個農曆月：命宮在同一宮
+  for (const m of months) {
+    const day = addDays(m.start, 20);
+    const flow = buildZiwei(ME.input, { gender: ME.gender, flows: { from: day, to: day } }).flows.months.find((x) => x.stemBranch === m.ganzhi);
+    if (flow) assert.equal(palace(m), ziwei.palaces.find((q) => q.index === flow.index).name, m.ganzhi);
   }
 });
 
@@ -209,7 +228,7 @@ test('X6、C8：起卦固定 23 點換日——梅花和六爻同一天、不吃
 
 test('X6：每天的運勢從半夜 0 點換——今天是哪一天照台灣的日期，和 23 點換日的設定無關', () => {
   assert.deepEqual([zoneToday(TPE.tz, Date.UTC(2026, 11, 18, 15, 59)), zoneToday(TPE.tz, Date.UTC(2026, 11, 18, 16, 0))], [D(12, 18), D(12, 19)]);
-  for (const id of ['bazi', 'ziwei', 'transit', 'zodiac', 'numerology', 'maya', 'sky', 'almanac']) assert.equal(say(`${id}.day`), '每天 0 點換日', id);
+  for (const id of ['bazi', 'ziwei', 'transit', 'numerology', 'maya', 'sky', 'almanac']) assert.equal(say(`${id}.day`), '每天 0 點換日', id);
   assert.equal(say('daily.day'), '每一家都從半夜 0 點換日');
   // 交叉分析選「一天」：每一家都只有那一天，換日設定兩種都一樣
   for (const id of ['bazi', 'ziwei', 'transit', 'numerology', 'maya', 'sky', 'almanac']) {

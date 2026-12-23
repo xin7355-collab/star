@@ -1,8 +1,8 @@
-// 其餘工具的「依據與限制」（V2 第 5 輪 5E）：今日、時運、人生時間軸、紫微、生命靈數、瑪雅、人生專題、工作、
+// 其餘工具的「依據與限制」（V2 第 5 輪 5E）：運勢、人生時間軸、紫微、生命靈數、瑪雅、人生專題、工作、
 // 我需要的人、掌紋、配對、開運佈置、解惑。回傳流派、出處、換年換日的代號和限制句，畫面用 sources.js 的 basisText 換成字。
 //
 // 為什麼集中放這裡，不像八字、奇門那樣寫在各自的老師卡旁邊：
-// ・今日的老師卡文字（today-master.js）一打開 App 就會下載；依據收在「看完整解讀」最後面，
+// ・運勢的老師卡文字（today-master.js）一打開 App 就會下載；依據收在「看推算過程」裡，
 //   加進去等於每次打開都多下載平常看不到的字。這一檔只有畫老師卡的畫面才跟著下載。
 // ・限制句寫的是「程式沒有看什麼」，分散在十幾個檔案時，改了算法很容易忘記改這一句；放一起才看得出漏了誰。
 //
@@ -13,6 +13,7 @@ import { GAP_BAZI, GAP_HOME, gapPair } from './data-gap.js';
 
 const NO_HOUR = '沒有出生時間：八字只看年、月、日三柱。';
 const NO_ZIWEI = '沒有出生時間：紫微排不出來；八字只看年、月、日三柱。';
+const ONE_SIDE = '沒有紫微命盤（要有出生時間和性別）：等級只看八字一家，最多寫到「偏順」「偏守」。';
 const GENG = '天干是庚的人，貴人生肖有兩種說法：這裡用牛、羊，也有書寫馬、虎。';
 const mayaSchool = (count) => (count === 'traditional' ? 'maya-traditional' : 'maya-dreamspell');
 const ziweiSchool = (school) => (school === 'zhongzhou' ? 'ziwei-zhongzhou' : 'ziwei-default');
@@ -39,46 +40,48 @@ const basis = (schools, cites, dates, limits, gap = '') => ({
 const mentions = (m, re) => [m.verdict, m.closing, ...(m.points || []).flatMap((p) => [p.claim, p.because, p.so]), ...(m.why || []).map((w) => w.text)]
   .some((t) => t && re.test(t));
 
-/** 今日「老師怎麼看今天」：systems 是今天的好壞用到哪幾家（daily.js 的 parts） */
+/** 運勢的「今天」：等級看八字流日和占星行運（verdict.js）。systems：這個人這兩家看得到哪幾家 */
 export function dayBasis({ systems = [], noHour = false } = {}) {
   const has = (s) => systems.includes(s);
   return basis(
-    [has('星座') && 'western', has('八字') && 'fuyi', has('生命靈數') && 'numerology'],
-    ['daily:合看'],
+    [has('八字') && 'fuyi', has('占星') && 'western'],
+    [systems.length > 1 && 'verdict:合看'],
     ['daily.day', has('八字') && !noHour && 'bazi.birth'],
     [
-      '農民曆的黃道、黑道和宜忌大家都一樣，只當背景，不影響今天的好壞。',
-      has('星座') && '星座只看太陽那一顆：同一個星座的人，這一部分都一樣。',
+      has('八字') && '八字看這一天的天干、地支是不是喜用，再加減沖生肖、沖日支、逢合；大運、流年沒有算進這一天。',
+      has('占星') && '占星看月亮、太陽、金星、火星這一天走到本命盤的哪些角度；水星不分順逆，走得慢的星每天差不多，都沒有算。',
+      '農民曆的黃道、黑道和宜忌大家都一樣，流日數各家換算不同，只當參考，不影響等級。',
+      noHour && NO_HOUR,
+      noHour && has('占星') && '沒有出生時間：占星少了上升和天頂，月亮的位置看不準也不算。',
+    ],
+  );
+}
+
+/** 運勢的「這個月」「今年」：等級看八字和紫微（verdict-span.js）。ziwei：紫微派別，沒有命盤（沒填出生時間或性別）就不給 */
+export function spanBasis({ type = 'month', ziwei = null, noHour = false } = {}) {
+  const year = type === 'year';
+  return basis(
+    ['fuyi', ziwei && ziweiSchool(ziwei), year && 'folk-taisui'],
+    ['year:歲運', ziwei && 'verdict:合看'],
+    ['bazi.year', !year && 'bazi.month', !noHour && 'bazi.birth', ziwei && 'ziwei.span', ziwei && 'ziwei.birth', year && 'taisui.year'],
+    [
+      `等級看八字的干支喜忌、沖合${year ? '和太歲' : ''}${ziwei ? '，加上紫微的化祿、化忌進不進命宮' : ''}；占星的行運只列在旁邊，不影響等級。`,
+      !ziwei && ONE_SIDE,
+      year && '犯太歲是民俗，安不安都可以。',
       noHour && NO_HOUR,
     ],
   );
 }
 
-const PERIOD_EDGE = { week: 'zodiac.week', month: 'zodiac.month', year: 'zodiac.year' };
-
-/** 時運：只看太陽星座；period 是 today、tomorrow、week、month、year（fortune.js 的 PERIODS） */
-export function periodBasis(period) {
+/** 人生時間軸：每一年、每個月的等級看八字和紫微（verdict-span.js）。ziwei：紫微派別，沒有命盤（沒填出生時間或性別）就不給；natal：有沒有本命星盤 */
+export function yearBasis({ ziwei = null, natal = true, noHour = false } = {}) {
   return basis(
-    ['western'],
-    ['period:比重'],
-    [Object.hasOwn(PERIOD_EDGE, period) ? PERIOD_EDGE[period] : 'zodiac.day'],
+    ['fuyi', ziwei && ziweiSchool(ziwei), 'folk-taisui', natal && 'western'],
+    ['year:歲運', ziwei && 'verdict:合看'],
+    ['bazi.year', 'bazi.month', !noHour && 'bazi.birth', ziwei && 'ziwei.span', ziwei && 'ziwei.birth', 'taisui.year', natal && 'western.year', 'numerology.year', 'maya.year'],
     [
-      '只看太陽星座，同一個星座的人說法都一樣；出生時的月亮、上升沒有看。',
-      period === 'year'
-        ? '一整年看每個月的 1、8、15、22 日，中間那幾天的起伏看不到。'
-        : '每一天只看中午那一刻的行星位置，早上和晚上沒有分開看。',
-    ],
-  );
-}
-
-/** 人生時間軸：natal 有沒有星盤（土星、木星回歸），noHour 沒有出生時間 */
-export function yearBasis({ natal = true, noHour = false } = {}) {
-  return basis(
-    ['fuyi', 'folk-taisui', natal && 'western'],
-    ['year:歲運'],
-    ['bazi.year', 'bazi.month', !noHour && 'bazi.birth', 'taisui.year', natal && 'western.year', 'numerology.year', 'maya.year'],
-    [
-      `哪一年順、哪一年要守，看流年干支的喜忌、沖合和太歲${natal ? '，再加土星、木星、天王星走到哪裡' : ''}；生命靈數和瑪雅的流年只列在旁邊，不影響好壞。`,
+      `等級看八字的干支喜忌、沖合和太歲${ziwei ? '，加上紫微的化祿、化忌進不進命宮' : ''}；占星、生命靈數、瑪雅只列在旁邊，不影響等級。`,
+      !ziwei && ONE_SIDE,
       natal && '占星這裡只看三顆行星回到出生時的位置、或走到正對面的年份；老師解盤的占星看它們走到哪個星座，兩邊看的不是同一件事。',
       '犯太歲是民俗，安不安都可以。',
       noHour && NO_HOUR,

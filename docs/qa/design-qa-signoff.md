@@ -1,17 +1,17 @@
 # UI 完工簽核（design-qa）
 
 依 `.claude/skills/design-qa/assets/finish_signoff.md` 填寫；貼的是腳本的判定行，不是摘要。
-2026-12-22 整份重簽（V2 第 7 輪收尾）；11 月的舊簽核在 git 歷史裡。
+2026-12-22 整份重簽（今日、時運合成「運勢」）；以前的簽核在 git 歷史裡。
 
-**畫面／流程：** 五個分頁（今日、時運、命盤的 18 個工具、占卜的解惑／塔羅／配對／樂透、我的）＋分享圖卡、一個人的卡片、AR 星空與羅盤
-**版本：** 2026.12.18-80
+**畫面／流程：** 四個分頁（運勢的今天／這個月／今年、命盤的 18 個工具、占卜的解惑／塔羅／配對／樂透、我的）＋分享圖卡、一個人的卡片、AR 星空與羅盤
+**版本：** 2026.12.18-83
 **擷取的寬度：** 320 × 760、390 × 760、1440 × 760（`npm run qa:design`，Chromium，掃到底的整頁快照）
 **設計稿：** 無（「星夜鎏金」主題；色彩、字級、間距、動畫時長集中在 `css/tokens.css`，圖形顏色在 `js/ui/palette.js`）
 **審查人（要真人）：** 尚未指定（目前只有自動檢查，要真人看的列在第 4 節）
 
 ## 1. 原始碼檢查（`finish_lint.py css js index.html`）
 
-- 判定：`design-qa finish lint: CLEAN (237 files; 0 blocker, 0 high, 0 warn; template traits 0 -> generic risk LOW)`
+- 判定：`design-qa finish lint: CLEAN (247 files; 0 blocker, 0 high, 0 warn; template traits 0 -> generic risk LOW)`
 - 抑制：`index.html` 的分頁按鈕、「關閉」按鈕標 `design-qa: allow BUTTON_NO_ACTION`（點擊事件在 `js/app.js` 統一綁定，工具只看同一行）
 - 樣板感：generic risk LOW
 
@@ -20,7 +20,7 @@
 - 判定：`design-qa state matrix: COMPLETE (53 surfaces, 100% of required states covered; 0 blocker, 0 high, 0 warn)`
 - 每一格的證據要指到現在的 E2E 測試、稽核快照或程式裡真的有的字；`tests/states.test.js` 核對，指不到就紅
 - 標 NA 的都在表裡寫原因，主要三種：手機 App 沒有懸停、寫進手機是同步的沒有「處理中」、資料在手機裡打開就有所以沒有「載入中」
-- 這次補上的出錯狀態：第一次打開有檔案沒下載到、整頁載不出來、算到一半出錯（今日、時運四張、樂透、配對、塔羅、交叉分析、奇門、行事曆）、
+- 這次補上的出錯狀態：第一次打開有檔案沒下載到、整頁載不出來、算到一半出錯（運勢、樂透、配對、塔羅、交叉分析、奇門、行事曆）、
   解惑擲銅錢／看到聽到／紀錄下載不到。以前這些是空白、永遠轉圈，或把 App 的錯說成網路問題
 
 ## 3. 實際畫面稽核（`rendered_audit.py`，每張快照一次）
@@ -39,7 +39,7 @@
 - 焦點資料來自真的鍵盤 Tab 走一遍：是
 - CONTRAST_UNVERIFIED：0
 
-其他自動檢查（同一份程式）：單元測試 1,519 個全過、E2E 432 條（iPhone 尺寸的 Chromium 和 WebKit）431 過、1 略過（Linux 的 WebKit 沒有 WebGL，跑不了真的手部模型）；`npm run qa:copy` 726 張卡 0 問題；`npm run scan:code` ERROR 0、WARNING 34（上限 34）、掃不了 0
+其他自動檢查（同一份程式）：單元測試 1,570 個全過、E2E 438 條（iPhone 尺寸的 Chromium 和 WebKit）437 過、1 略過（Linux 的 WebKit 沒有 WebGL，跑不了真的手部模型）；`npm run qa:copy` 735 張卡 0 問題；`npm run scan:code` ERROR 0、WARNING 34（上限 34）、掃不了 0
 
 ## 4. 腳本量不到的（要人工）
 

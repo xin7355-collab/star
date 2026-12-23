@@ -22,7 +22,7 @@ const RANKED = [
 const YS = { primary: '火', secondary: '木', avoid: ['金', '水'] };
 const TALENT = [{ key: 'expert', label: '專業技術型', desc: '把一門技術做深。', edge: '專精、可靠', trap: '只顧技術', sources: ['八字：正印格', '生命靈數 7'], count: 2 }];
 // 流年好壞跟著年份走（不跟著位置）：1 月和立春後的時間軸裡，同一年才會是同一個流年
-const LEVELS = ['平', '順', '小順', '大順', '平', '順'];
+const LEVELS = ['平', '順', '偏順', '順', '平', '順'];
 const yearsFrom = (y0) => Array.from({ length: 12 }, (_, i) => ({ year: y0 + i, level: LEVELS[(y0 + i) % 6], tags: [] }));
 const CAPS = '士官長、校官 58 歲，下士到上士、尉官 50 歲，將官另有規定';
 const PEOPLE = {

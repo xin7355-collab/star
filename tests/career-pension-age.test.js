@@ -71,7 +71,7 @@ const RANKED = [
   { key: 'public', label: '公眾溝通型', count: 2 }, { key: 'manage', label: '管理決策型', count: 1 },
 ];
 const YS = { primary: '火', secondary: '木', avoid: ['金', '水'] };
-const YEARS = Array.from({ length: 12 }, (_, i) => ({ year: 2026 + i, level: ['平', '順', '小順', '平', '順', '小順'][i % 6], tags: [] }));
+const YEARS = Array.from({ length: 12 }, (_, i) => ({ year: 2026 + i, level: ['平', '順', '偏順', '平', '順', '偏順'][i % 6], tags: [] }));
 const TALENT = [{ key: 'expert', label: '專業技術型', desc: '把一門技術做深。', edge: '專精、可靠', trap: '只顧技術', sources: ['八字：正印格', '生命靈數 7'], count: 2 }];
 const FORM = { current: 'mil_comm', service: 'mil', targets: ['2512'], ranked: RANKED, ys: YS, years: YEARS, today: new Date(2026, 5, 1) };
 const text = (m) => JSON.stringify(m);

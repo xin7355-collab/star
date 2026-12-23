@@ -34,7 +34,7 @@ export function bodyLongitude(key, date) {
   return norm360(Astronomy.Ecliptic(vec).elon);
 }
 
-// 找逆行要逐日取樣前後 100 天的速度：今日、時運、流年、交叉分析取的是同一批日子（當地中午），記起來就不用每頁重算。
+// 找逆行要逐日取樣前後 100 天的速度：運勢、流年、交叉分析取的是同一批日子（當地中午），記起來就不用每頁重算。
 // 一筆約 100 位元組，6000 筆約 0.6MB；三顆行星各一年多的日子都放得下。
 const SPEED = memo(6000);
 

@@ -67,7 +67,7 @@ export function scrollToSection(id, { wait = 6000, settle = 400, max = 3000, onM
       if (done) return;
       const el = document.getElementById(id);
       if (el) openAround(el);
-      // 打開才做卡的摺疊（ui/fold.js 的 lazyFold，例如今日的吉時表）：卡還沒做出來，先打開它，下一格就等得到
+      // 打開才做卡的摺疊（ui/fold.js 的 lazyFold，例如運勢的吉時表）：卡還沒做出來，先打開它，下一格就等得到
       else holderOf(id);
       if (el && el.getClientRects().length) {
         if (!found) found = now;

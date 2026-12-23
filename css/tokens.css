@@ -77,7 +77,6 @@
   --radius: 20px;
   --radius-s: 12px;
   --tabbar-h: 64px;
-  --period-h: 56px;
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-t: env(safe-area-inset-top, 0px);
   --divider: rgba(255, 255, 255, 0.06);
@@ -99,7 +98,6 @@
   --star: rgba(255, 255, 255, 0.75);
   --star-dim: rgba(255, 255, 255, 0.35);
   --bar-bg: rgba(7, 11, 26, 0.88);
-  --bar-bg-strong: rgba(7, 11, 26, 0.94);
   --tabbar-bg: rgba(10, 15, 36, 0.94);
   --scrim: rgba(0, 0, 0, 0.62);
   --shadow: rgba(0, 0, 0, 0.45);

@@ -14,7 +14,9 @@ import { addDays } from './date.js';
 import { signParts, since, overlap, wholeYear, partLabel, partsLabel } from './year-parts.js';
 import { backedByMain } from './system-roles.js';
 import { MEANINGS, lifePath } from './numerology.js';
-import { SHISHEN_TEXT, liunian, WUXING, yongShen, ganzhiTone, liChunYear, wuxingExtremes, yunPending } from './bazi.js';
+import { SHISHEN_TEXT, liunian, WUXING, yongShen, ganzhiTone, liChunYear, yearGanZhi, wuxingExtremes, yunPending } from './bazi.js';
+import { baziYear, ziweiSpan, flowAt } from './verdict-span.js';
+import { toneOf } from './levels.js';
 import { natalWealth, ziweiWealth } from './windfall.js';
 import { geju } from './geju.js';
 import { bloodFor } from './blood.js';
@@ -187,8 +189,8 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
     said.push({ system, source, tags, ...(hour ? { hour: true } : {}) });
     for (const t of tags) (votes[t] ||= []).push(source);
   };
-  // 沒有出生時間、又生在太陽換星座那天：取那天佔比較久的一座，和今日、時運同一個取法（zodiac.js 的 mainSunSign）。
-  // 直接拿 natal.sun.sign 是凌晨零點那一座：上午就換座的人，今日寫射手座、這裡寫天蠍座（V2 第 6 輪 6H 逐句核對抓到）
+  // 沒有出生時間、又生在太陽換星座那天：取那天佔比較久的一座，和運勢、配對同一個取法（zodiac.js 的 mainSunSign）。
+  // 直接拿 natal.sun.sign 是凌晨零點那一座：上午就換座的人，配對寫射手座、這裡寫天蠍座（V2 第 6 輪 6H 逐句核對抓到）
   const sun = mainSunSign(natal);
   if (sun !== null) vote('占星', SIGN_DETAIL[sun].tags, `占星：太陽${signName(sun)}`);
   if (natal && natal.rising !== undefined && natal.rising !== null) vote('占星', SIGN_DETAIL[natal.rising].tags, `占星：上升${signName(natal.rising)}`, true);
@@ -275,7 +277,7 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   add('wealth', '財運（正財與偏財）', AGE ? AGE.area.wealth[pianLean ? 'pian' : 'zheng'] : pianLean
     ? '偏財有緣：除了本業，投資、副業、獎金這類機會比一般人多；記得設停損、別把全部押在運氣上。'
     : '正財型：穩定收入、專業加值與長期理財最適合你，投機的報酬率不如踏實累積。', [
-    // 長輩不講正職、副業、求財（和今日偏財的依據同一張換字表）；孩子照講，第一行已經標明是長大後的財運
+    // 長輩不講正職、副業、求財（和運勢偏財的依據同一張換字表）；孩子照講，第一行已經標明是長大後的財運
     nw && { system: '八字', text: life === 'old' ? swapWords(nw.lines.join(''), NATAL_WEALTH_OLD) : nw.lines.join('') },
     zwW && { system: '紫微', text: zwW.lines.join('') },
     second !== null && { system: '占星', text: `第二宮（金錢）在${signName(second)}：賺錢方式偏向「${SIGN_DETAIL[second].field}」這一類。` },
@@ -343,7 +345,7 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   if (bazi && bazi.ok) {
     // 這一區的標題是「2027 年重點」，老師解盤也寫「2027 年（37 歲）…」：排月曆上的這一年的流年（第五十三輪）。
     // 原本照立春換年，1 月到立春前排的是上一年：2027-01-20 寫「2026 流年丙午是偏財年」，老師解盤把丙午的偏財、
-    // 值太歲講成 2027 年的（2027 丁未對屬馬的人不犯太歲）。還沒過完的上一年流年在今日、人生時間軸看；
+    // 值太歲講成 2027 年的（2027 丁未對屬馬的人不犯太歲）。還沒過完的上一年流年在運勢、人生時間軸看；
     // 這一年的流年還沒開始時點明從立春起。講法照那一年的年紀（和人生時間軸的流年細節同一句）：
     // 六歲的孩子不寫「重大變動先規劃」，八十一歲的人不寫「工作與兄弟同儕」「投資理財記得設停損」；十神、沖哪一柱照算
     const lnYear = today.y;
@@ -355,8 +357,10 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
     if (ln.taisui.length) yearPoints.push({ system: '八字', text: `今年${ln.taisui.join('、')}：民俗上會安太歲；重點是凡事多一分謹慎，${words ? words.careful : '重大變動先規劃'}。` });
     for (const t of ln.triggers) yearPoints.push({ system: '八字', text: t.text });
     for (const r of ln.relations.slice(0, 2)) yearPoints.push({ system: '八字', text: r.text });
-    // 好壞：流年干支對你的喜忌；主題：流年十神（喜忌不明顯時看十神本身）、沖到哪一柱、犯太歲
-    const sig = signal('八字', baziYearTone(ln), `流年${ln.ganzhi}是「${ln.shishen}」年${ln.tone ? `（天干${ln.tone.gan}、地支${ln.tone.zhi}）` : ''}${ln.taisui.length ? `、${ln.taisui.join('、')}` : ''}`);
+    // 好壞：和人生時間軸、運勢同一個算法（verdict-span.js：干支喜忌加上犯太歲、沖合）；主題：流年十神（喜忌不明顯時看十神本身）、沖到哪一柱、犯太歲
+    const side = baziYear(bazi, ln);
+    const moved = side.items.filter((x) => !x.wx).map((x) => x.k);
+    const sig = signal('八字', toneOf(side), `流年${ln.ganzhi}是「${ln.shishen}」年${ln.tone ? `（天干${ln.tone.gan}、地支${ln.tone.zhi}）` : ''}${moved.map((k) => `、${k}`).join('')}`);
     const sy = SHISHEN_YEAR[ln.shishen];
     if (sy) {
       const gz = gzTone(ln.tone);
@@ -378,9 +382,12 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
     // 流年排的是月曆上的這一年（ziwei.js chartOf）：春節前點明從哪天起，和八字那一行一樣
     const ys = zw.horoscope.yearlyStart;
     if (lu) yearPoints.push({ system: '紫微', text: `${ys ? `農曆新年（${ys.m}/${ys.d}）起，` : ''}流年化祿（${lu}）在${where(lu) || '盤外'}、化權（${quan}）在${where(quan) || '盤外'}、化科（${ke}）在${where(ke) || '盤外'}：這些宮位代表的事今年比較順；化忌（${ji}）在${where(ji) || '盤外'}，這方面要多花心力。` });
-    // 紫微每年都同時有祿和忌，不算整體好壞，只提供主題
+    // 紫微每年都同時有祿和忌：進到命宮（流年的命宮或本命命宮）才算順或要守（verdict-span.js），落在別宮只點出是哪件事
     if (lu && ji) {
-      const sig = signal('紫微', 'neutral', `流年化祿在${where(lu) || '盤外'}、化忌在${where(ji) || '盤外'}`);
+      const zy = ziweiSpan(zw, flowAt(zw, yearGanZhi(today.y)), { unit: '這一年', life: lifeAt(birth.y, today.y) });
+      // 落在本命命宮時宮名就是「命宮」，不用再註一次；落在別宮、那一宮剛好是這一年的命宮才註明
+      const at = (star, inMing) => `${where(star) || '盤外'}${inMing && where(star) !== '命宮' ? '（這一年的命宮）' : ''}`;
+      const sig = signal('紫微', toneOf(zy), `流年化祿在${at(lu, zy.reading.into.lu)}、化忌在${at(ji, zy.reading.into.ji)}`);
       [['化祿', lu], ['化權', quan], ['化科', ke]].forEach(([m, st]) => put(sig, 'good', PALACE_THEME[where(st)], `流年${m}在${where(st)}`));
       put(sig, 'bad', PALACE_THEME[where(ji)], `流年化忌在${where(ji)}`);
     }
@@ -494,16 +501,6 @@ export function gzTone(t) {
 
 /** 這一年的變動：犯太歲、伏吟、天剋地沖、沖大運（歲運並臨只提醒，不算） */
 const yearMoves = (ln) => [...ln.taisui, ...ln.triggers.filter((t) => t.type !== '歲運並臨').map((t) => t.type)];
-
-/**
- * 八字這一年的好壞：干支喜忌，再看有沒有變動（有變動的好年是好壞參半）。
- * 老師解盤和人生時間軸講同一年用同一條規則：時間軸的分數是加總，同一年曾經一頁寫「看要守」、另一頁寫「好壞參半」（V2 X4 做的時候抓到）
- */
-export function baziYearTone(ln) {
-  const t = gzTone(ln.tone);
-  if (!yearMoves(ln).length) return t;
-  return t === 'good' ? 'mixed' : t === 'neutral' ? 'bad' : t;
-}
 
 /** 流年印記落在你五大神諭的哪個位置（老師解盤的依據文字） */
 export const YEAR_KIN_REL = {

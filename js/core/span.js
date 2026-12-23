@@ -12,7 +12,7 @@ import { spanAge, yearsAge } from './age.js';
 export const YEAR_RULE = { bazi: '立春換年', numerology: '國曆 1 月 1 日換年', maya: '生日換年', sky: '國曆 1 月 1 日換年', mixed: '各家起點不同' };
 
 const range = (start, end) => (start && end ? { start, end } : {});
-/** 國曆的一整年（流年數、時運的今年真的是 1 月 1 日到 12 月 31 日）；接在 yearSpan 的選項裡 */
+/** 國曆的一整年（流年數真的是 1 月 1 日到 12 月 31 日）；接在 yearSpan 的選項裡 */
 export const calendarYear = (y) => (Number.isInteger(y) ? { start: { y, m: 1, d: 1 }, end: { y, m: 12, d: 31 } } : {});
 const span = (scale, label, rest) => ({ scale, period: { type: scale, label, ...rest } });
 

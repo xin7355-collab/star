@@ -25,13 +25,12 @@ const table = yearMutagenTable();
 /** 排一個人的盤組成人生專題的資料；patch 可以改紫微財帛宮的主星（測「八字、紫微一致或相反」用） */
 function ctxOf(input, { gender = '男', ziwei = true, quiz = null, caiMajor = null } = {}) {
   const bazi = buildBazi(input, { gender, today: TODAY });
-  let zw = ziwei && gender ? buildZiwei(input, { gender, at: TODAY }) : null;
-  if (zw && caiMajor) {
-    zw = structuredClone(zw);
-    zw.palaces.find((p) => p.name === '財帛').major = caiMajor.map((name) => ({ name, mutagen: null }));
-  }
+  const real = ziwei && gender ? buildZiwei(input, { gender, at: TODAY }) : null;
+  // 換過主星的盤少了幾顆星，流年四化會找不到星：綜合解讀（今年的好壞）用真的盤，只有財帛宮的看法用換過的
+  const zw = real && caiMajor ? structuredClone(real) : real;
+  if (zw && caiMajor) zw.palaces.find((p) => p.name === '財帛').major = caiMajor.map((name) => ({ name, mutagen: null }));
   const natal = buildNatal(input);
-  const reading = buildReading({ natal, bazi, ziwei: zw, birth: input.date, maya: computeMaya(input.date), today: TODAY, gender, bloodType: '' });
+  const reading = buildReading({ natal, bazi, ziwei: real, birth: input.date, maya: computeMaya(input.date), today: TODAY, gender, bloodType: '' });
   return topicContext({ bazi, ziwei: zw, natal, reading, quiz, gender, today: TODAY, table: zw ? table : null, lifePath: reading.lifePathNumber });
 }
 const textsOf = (m) => [m.badge, m.verdict, ...m.points.flatMap((p) => [p.claim, p.because, p.so]).filter(Boolean), ...m.why.map((w) => w.text), ...m.remedies.flatMap((r) => [r.title, ...r.steps]), ...m.boosts, ...m.notes,

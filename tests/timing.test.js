@@ -1,13 +1,18 @@
 // 時機：吉時表、擇日、逆行、日月食、月相、換流月、近期提醒。日期以台灣時間對照公開的天文年曆。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hourGuide, hourSummary, chooseDays, personalDay, retrogradePeriods, eclipsesBetween, moonPhasesBetween, monthChangesBetween, upcoming, attentionSummary, ACTIVITIES, badDayMarks } from '../js/core/timing.js';
+import { hourGuide, hourSummary, personalDay, retrogradePeriods, eclipsesBetween, moonPhasesBetween, monthChangesBetween, upcoming } from '../js/core/timing.js';
+import { chooseDays, ACTIVITIES, badDayMarks } from '../js/core/choose-days.js';
+import { verdictOfDay } from '../js/core/verdict.js';
+import { isBad } from '../js/core/levels.js';
+import { buildNatal } from '../js/core/natal.js';
 import { buildBazi } from '../js/core/bazi.js';
-import { isoDate } from '../js/core/date.js';
+import { addDays, isoDate } from '../js/core/date.js';
 import * as Astronomy from '../vendor/astronomy.min.js';
 
 const INPUT = { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
 const BAZI = buildBazi(INPUT, { gender: '男', today: { y: 2026, m: 11, d: 24 } });
+const NATAL = buildNatal(INPUT);
 const DAY = { y: 2026, m: 11, d: 24 };
 const iso = (d) => isoDate(d);
 
@@ -59,14 +64,30 @@ test('流日：子日沖屬馬', () => {
   assert.ok(p.notes[0].includes('屬馬'));
 });
 
-test('擇日：每種活動都能排出 30 天、分數 0–100、最佳日由高到低', () => {
+test('擇日：每種活動都能排出 30 天、分數 0–100、最佳日由高到低；推薦的日子不是這個人要守的日子，每天都寫這一天的答案', () => {
+  let guarded = 0;
   for (const act of ACTIVITIES) {
-    const r = chooseDays(act.id, { from: DAY, days: 30, bazi: BAZI, signIndex: 4, gender: '男' });
+    const r = chooseDays(act.id, { from: DAY, days: 30, bazi: BAZI, natal: NATAL, gender: '男' });
     assert.equal(r.days.length, 30);
     assert.ok(r.days.every((d) => d.score >= 0 && d.score <= 100 && d.reasons.length >= 1));
     for (let i = 1; i < r.best.length; i += 1) assert.ok(r.best[i - 1].score >= r.best[i].score);
+    // 今日寫守、這裡說最適合：2026-12-22 以前（加太陽星座的分數）240 筆第一名有 31 筆在今日是平或宜守
+    for (const d of r.best) assert.ok(!isBad(d.level), `${act.id} ${d.iso} ${d.level}`);
+    for (const d of r.days) {
+      const v = verdictOfDay(d.date, { bazi: BAZI, natal: NATAL });
+      assert.equal(d.level, v.level);
+      assert.ok(d.reasons.some((x) => x.text.startsWith(`你的這一天「${v.level}」：`)), d.iso);
+    }
+    // 少掉的天數都要講得出來：歲破這類排除的＋要守的＋剩下能挑的＝30（excluded 大於 0 的才是「大事」，那幾天整天不用）
+    const open = r.days.filter((d) => !isBad(d.level) && !(d.marks.length && r.excluded));
+    assert.equal(r.excluded + r.guarded + open.length, 30, act.id);
+    assert.equal(r.best.length, Math.min(5, open.length), act.id);
+    guarded += r.guarded;
   }
-  const move = chooseDays('move', { from: DAY, days: 30, bazi: BAZI, signIndex: 4, gender: '男' });
+  assert.ok(guarded > 0);
+  // 沒有生日：只看農民曆，不寫「你的這一天」
+  assert.ok(chooseDays('move', { from: DAY, days: 30 }).days.every((d) => d.level === '平' && !d.reasons.some((x) => x.text.startsWith('你的這一天'))));
+  const move = chooseDays('move', { from: DAY, days: 30, bazi: BAZI, natal: NATAL, gender: '男' });
   const clashDay = move.days.find((d) => d.iso === '2026-12-04');
   assert.ok(clashDay.reasons.some((r) => r.text === '這天沖你的生肖'));
   assert.throws(() => chooseDays('nope', { from: DAY }), /不認得/);
@@ -134,14 +155,14 @@ test('換流月：大雪 12/7 進庚子月、小寒 1/5 進辛丑月', () => {
   assert.deepEqual(mc.map((x) => [x.name, iso(x.date), x.monthGanZhi]), [['大雪', '2026-12-07', '庚子'], ['小寒', '2027-01-05', '辛丑']]);
 });
 
-test('近期提醒：依日期排序、有白話與依據，摘要最多 5 句', () => {
+test('近期提醒：依日期排序、有白話與依據，只列還沒過、45 天以內的', () => {
   const items = upcoming({ from: DAY, days: 45, bazi: BAZI, birth: INPUT.date });
   assert.ok(items.length >= 5);
   for (let i = 1; i < items.length; i += 1) assert.ok(iso(items[i - 1].date) <= iso(items[i].date));
   assert.ok(items.every((x) => x.title && x.text && x.basis && ['warn', 'good', 'info'].includes(x.level)));
   assert.ok(items.some((x) => x.kind === 'month' && x.text.includes('偏印')));
-  const summary = attentionSummary(items, DAY);
-  assert.ok(summary.length >= 1 && summary.length <= 5);
+  // 已經開始、還沒結束的（例如水星逆行中）從今天列起；結束的不列
+  for (const x of items) assert.ok(iso(x.date) >= iso(DAY) && iso(x.date) <= iso(addDays(DAY, 45)), x.title);
   // 水逆期間要出現提醒
   const during = upcoming({ from: { y: 2026, m: 11, d: 1 }, days: 10 });
   assert.ok(during.some((x) => x.kind === 'retro' && x.title.startsWith('水星逆行中')));

@@ -1,132 +1,173 @@
-// 時運看孩子、長輩照年紀講（看孩子第十一輪，2026-12-18）：「老師說這段期間」（period-story.js）、老師卡（master-texts.js 的 periodMaster）、
-// 對他個人的行運（natal-transits.js）、分數明細的四運名稱（fortune.js 的 areasFor、summaryFor）。
-// 重現（生日都是虛構的）：從 12/18 起每天跑五種期間、跑 120 天，看 6 歲的小寶，老師說寫「告白、約會、求婚，趁這段時間」
-// 「重要的提案、面試、談判，挑運勢比較順的日子再談」「大額消費、投資、借貸、作保都先緩一緩」「期間內水星逆行：簽約、溝通、交通安排
-// 多確認一次」「事業、名聲和人生方向方面」，老師卡寫「少掉和主管、同事的誤會」「單身的人…」「訂閱、月費」「辦公桌」
-// （大人字眼的句型小寶 91 種、15 歲的小安 81 種）；看 81 歲的阿嬤也寫「告白、約會、求婚」「簽約付錢前多確認」。
-// 分數、好壞、哪一運弱、行星相位都不變，只換名稱和做法；上班年紀的人一字不差。離線可跑。
+// 運勢「這個月」「今年」看孩子、長輩照年紀講（js/core/span-story.js），還有對他個人的行運（natal-transits.js）。離線可跑。
+// 檔名沿用：以前測時運的「老師說這段期間」。看孩子第十一輪（2026-12-18，生日都是虛構的）量到：看 6 歲的小寶，老師說寫「告白、約會、求婚，
+// 趁這段時間」「重要的提案、面試、談判，挑運勢比較順的日子再談」；看 81 歲的阿嬤也寫「告白、約會、求婚」「簽約付錢前多確認」。
+// 2026-12-22 時運併進運勢、改照八字和紫微講，這條規則照舊守著：好壞、挑哪幾天都不變，只換名稱和做法。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { periodMaster } from '../js/core/master-texts.js';
-import { periodStory } from '../js/core/period-story.js';
-import { computeFortune, PERIODS, AREAS } from '../js/core/fortune.js';
-import { areasFor, summaryFor } from '../js/core/fortune-life.js';
+import { spanStory } from '../js/core/span-story.js';
+import { monthCells, yearCells, daysLeft, monthsLeft } from '../js/core/span-cells.js';
+import { LEVELS } from '../js/core/levels.js';
 import { buildNatal } from '../js/core/natal.js';
 import { natalTransits, transitPlan, aspectText, FAST_BODIES, SLOW_BODIES } from '../js/core/natal-transits.js';
 import { lifeAt } from '../js/core/age.js';
 import { addDays } from '../js/core/date.js';
 import { jargonIn, voiceProblems } from '../scripts/copy-rules.mjs';
-import { lintMaster } from './helpers/copy-lint.js';
+import { PEOPLE as FOLKS, chartsOf } from './helpers/people.js';
 
 const TZ = 'Asia/Taipei';
+const TODAY = { y: 2026, m: 12, d: 22 };
 // 虛構的人（和其他測試同一組）：王小明 36 歲照上班年紀；小寶 6 歲、小安 15 歲；媽媽 64 歲、阿嬤 81 歲
-const PEOPLE = {
-  王小明: { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, sign: 4, self: true },
-  小寶: { date: { y: 2020, m: 5, d: 5 }, time: { h: 10, mi: 0 }, sign: 1 },
-  小安: { date: { y: 2011, m: 9, d: 9 }, time: { h: 8, mi: 0 }, sign: 5 },
-  媽媽: { date: { y: 1962, m: 11, d: 20 }, time: { h: 9, mi: 0 }, sign: 7 },
-  阿嬤: { date: { y: 1945, m: 2, d: 2 }, time: { h: 7, mi: 0 }, sign: 10 },
-};
+const PEOPLE = Object.fromEntries(['王小明', '小寶', '小安', '媽媽', '阿嬤'].map((k) => [k, FOLKS[k]]));
+const CHARTS = Object.fromEntries(Object.entries(PEOPLE).map(([k, p]) => [k, { ...chartsOf(p, TODAY), gender: p.gender }]));
 const natalOf = (who) => buildNatal({ date: PEOPLE[who].date, time: PEOPLE[who].time, tz: TZ, place: { lat: 25.04, lon: 121.5 } });
-
-// 看得到的字（老師說、斷語、結論、怎麼做、化解、搭配看）孩子不該看到的大人處境
-const KID_NO = /升遷|面試|主管|同事|提案|談判|合作|加薪|理財|投資|借貸|作保|簽約|合約|求婚|告白|約會|單身|有伴|伴侶|另一半|桃花|換工作|進修|辦公|開車|訂閱|月費|大額消費|事業|工作|職場|上班|客戶|感情|花錢|文書/;
-// 長輩：還有另一半、還會開車，也要防推銷投資和作保（這些是刻意寫的提醒）；不講上班、升遷、談判、約會、簽約
-const OLD_NO = /升遷|面試|主管|同事|提案|談判|合作|加薪|理財|求婚|告白|約會|單身|有伴|桃花|換工作|進修|辦公|訂閱|月費|大額消費|事業|工作|職場|上班|客戶|簽約|合約/;
-const NO = { young: KID_NO, old: OLD_NO };
-
-/** 老師卡看得到的字：斷語、結論、怎麼做、化解、搭配看的說明（「為什麼」另外查） */
-const cardText = (m) => [
-  m.verdict,
-  ...m.points.flatMap((p) => [p.claim, p.so]),
-  ...m.remedies.flatMap((r) => [r.title, ...r.steps]),
-  ...m.combos.map((c) => c.why),
-  ...m.notes,
-];
-const storyText = (s) => [s.lead, ...s.paras.map((p) => p.text)];
-
-// 構造的星座運勢：感情 38、財運 44 偏弱，事業 72 旺；不順的是金星、水星，順的是木星；期間內水星逆行
-const F = {
-  period: 'year',
-  scores: { overall: 42, love: 38, career: 72, money: 44, health: 55 },
-  highlights: [{ key: 'Venus', tone: 'bad', text: '' }, { key: 'Mercury', tone: 'bad', text: '' }, { key: 'Jupiter', tone: 'good', text: '' }],
-  best: { m: 3 }, worst: { m: 9 },
-  notes: ['期間內水星逆行：簽約、溝通、交通安排多確認一次。'],
+// 行運的期間：國曆的那個月、那一年（App 裡的起訖由運勢選的那一格決定）
+const SPANS = {
+  month: ({ y, m }) => ({ from: { y, m, d: 1 }, to: addDays(m === 12 ? { y: y + 1, m: 1, d: 1 } : { y, m: m + 1, d: 1 }, -1) }),
+  year: ({ y }) => ({ from: { y, m: 1, d: 1 }, to: { y, m: 12, d: 31 } }),
 };
 
-test('孩子：四運講人緣、學業，做法換孩子的；好壞、分數、行星都不變', () => {
-  const work = periodMaster(F, { label: '今年', name: '小寶' });
-  const kid = periodMaster(F, { label: '今年', name: '小寶', life: 'young' });
-  assert.deepEqual(kid.points.map((p) => p.claim), ['今年人緣運偏弱', '今年財運偏弱', '今年學業運旺', '3 月最順，9 月宜守']);
-  assert.deepEqual(work.points.map((p) => p.claim), ['今年感情運偏弱', '今年財運偏弱', '今年事業運旺', '3 月最順，9 月宜守']);
-  // 判斷照算好的：斷語、標籤、每一點的好壞都和大人版一樣
-  assert.equal(kid.verdict, work.verdict);
-  assert.equal(kid.badge, work.badge);
-  assert.deepEqual(kid.points.map((p) => p.tone), work.points.map((p) => p.tone));
-  // 「為什麼」：金星對孩子講人緣和零用錢（和今日孩子的「為什麼」一樣不講感情、花錢）
-  assert.equal(kid.points[0].because, '金星角度不順；金星主人緣和零用錢，這個相位是壓力，人緣運只有 38 分。');
-  assert.equal(work.points[0].because, '金星角度不順；金星主感情和花錢，這個相位是壓力，感情運只有 38 分。');
-  assert.equal(kid.points[2].because, '木星角度順；木星主機會和擴張，這個相位是助力，學業運到 72 分。');
-  assert.equal(kid.points[0].so, '和同學、朋友鬧彆扭先冷靜，和好的話當面說。');
-  assert.equal(kid.points[1].so, '零用錢有計畫地花，想買的東西先等一天。');
-  assert.equal(kid.points[2].so, '上台、比賽、學新東西，就趁現在。');
-  assert.equal(kid.points[3].so, '報名比賽、檢定，學新才藝，排在 3 月；9 月搬家、轉學這類大變動先緩一緩。');
-  assert.deepEqual(kid.remedies.map((r) => r.title), ['化解：人緣運低', '化解：財運低', '化解：不順的行星角度']);
-  assert.deepEqual(kid.remedies[2].steps, ['金星不順：和朋友相處、花零用錢易不如意，別為了和人比而亂買。', '水星卡關：訊息、作業、聯絡簿多確認一次，重要的事寫下來。']);
-  assert.equal(kid.combos[1].why, '用對你有幫助的五行布置家裡和書桌');
-  // 水星逆行的提醒：孩子沒有約要簽
-  assert.deepEqual(kid.notes, ['期間內水星逆行：作業、溝通、交通安排多確認一次。']);
-  assert.deepEqual(work.notes, F.notes);
-  for (const t of cardText(kid)) assert.doesNotMatch(t, KID_NO, t);
-  for (const p of kid.points) assert.doesNotMatch(p.because, /感情|花錢|文書|工作|事業/, p.because);
-  assert.deepEqual(lintMaster(kid), []);
+// 看得到的字（老師說、結論、怎麼做）孩子不該看到的大人處境
+const KID_NO = /升遷|面試|主管|同事|提案|談判|合作|加薪|理財|投資|借貸|作保|簽約|合約|求婚|告白|約會|單身|有伴|伴侶|另一半|桃花|換工作|進修|辦公|開車|訂閱|月費|大額消費|事業|工作|職場|上班|客戶|感情|花錢|文書/;
+// 長輩：還有另一半、還會開車、會請人整修房子，也要防推銷投資和作保（這些是刻意寫的提醒）；不講上班、升遷、談判、約會
+const OLD_NO = /升遷|面試|主管|同事|提案|談判|合作|加薪|理財|求婚|告白|約會|單身|桃花|換工作|進修|辦公|訂閱|月費|大額消費|事業|工作|職場|上班|客戶|簽約/;
+const NO = { young: KID_NO, old: OLD_NO };
+const storyText = (s) => [s.lead, ...s.paras.map((p) => p.text)];
+const by = (s) => Object.fromEntries(s.paras.map((p) => [p.k, p.text]));
+
+/** 和運勢頁一樣組資料（js/views/span-panel.js）：第 i 格 */
+function storyOf(who, type, i = 0, { life, today = TODAY } = {}) {
+  const p = CHARTS[who];
+  const c = (type === 'month' ? monthCells : yearCells)({ ...p, today })[i];
+  const list = type === 'month' ? daysLeft(c, { ...p, today }) : monthsLeft(c, { ...p, today });
+  const when = i ? (type === 'month' ? `${c.start.m} 月` : '這一年') : undefined;
+  const age = lifeAt(p.bazi.birthYear, c.start.y);
+  return { c, age, story: spanStory({ type, verdict: c.verdict, bazi: c, name: who === '王小明' ? '你' : who, life: life || age, gender: p.gender, when, list }) };
+}
+
+test('孩子：講學業、人緣，不講財運、感情；做法換孩子的；等級、好壞、挑哪幾天都不變', () => {
+  const { age, c, story: kid } = storyOf('小寶', 'year');
+  const work = storyOf('小寶', 'year', 0, { life: 'work' }).story;
+  assert.deepEqual([age, c.level], ['young', '平']);
+  assert.equal(kid.lead, '小寶今年好壞都有：順的事照做，沒把握的先跟家人商量。');
+  assert.equal(work.lead, '小寶今年好壞都有：順的事照做，沒把握的先緩。');
+  assert.deepEqual(kid.paras.map((p) => p.k), ['學業', '人緣', '要小心']);
+  assert.equal(by(kid).學業, '想太多、提不起勁。多運動、多曬太陽，心事跟家人說。');
+  assert.equal(by(work).工作, '想得多、做得慢。一次只學一樣，先動手做一小步。');
+  assert.equal(by(kid).人緣, '同學、朋友處得好。多參加社團、營隊。');
+  assert.match(by(kid).要小心, /^今年沖太歲，最要注意意外與出門安全、身體健康。上下學、過馬路、騎腳踏車多留意，大人多陪同/);
+  assert.match(by(work).要小心, /^今年沖太歲，最要注意意外與出門安全、身體健康。開車、騎車放慢/);
+  // 判斷照算好的：同一個面向的好壞和大人版一樣
+  assert.equal(kid.paras.find((p) => p.k === '學業').tone, work.paras.find((p) => p.k === '工作').tone);
+  assert.equal(kid.paras.find((p) => p.k === '人緣').tone, work.paras.find((p) => p.k === '感情與人際').tone);
+  for (const t of storyText(kid)) assert.doesNotMatch(t, KID_NO, t);
+  // 十五歲的小安：劫財對大人講破財，對孩子講愛比較
+  const teen = storyOf('小安', 'year').story;
+  assert.equal(by(teen).人緣, '愛比較，防和同學搶東西。東西收好，想買的先等一週。');
+  assert.match(by(storyOf('小安', 'year', 0, { life: 'work' }).story).財運, /^防破財、防被借錢/);
+  assert.ok(!('財運' in by(teen)) && !('感情與人際' in by(teen)));
 });
 
-test('長輩：事業運講辦事，錢的事防推銷和詐騙；好壞、分數、行星都不變', () => {
-  const work = periodMaster(F, { label: '今年', name: '阿嬤' });
-  const old = periodMaster(F, { label: '今年', name: '阿嬤', life: 'old' });
-  assert.deepEqual(old.points.map((p) => p.claim), ['今年感情運偏弱', '今年財運偏弱', '今年辦事運旺', '3 月最順，9 月宜守']);
-  assert.equal(old.verdict, work.verdict);
-  assert.deepEqual(old.points.map((p) => p.tone), work.points.map((p) => p.tone));
-  assert.equal(old.points[1].so, '大筆花費先緩一緩，錢不借人、不作保，留意詐騙。');
-  assert.equal(old.points[2].so, '要辦的手續、申請、拜訪，就趁現在。');
-  assert.equal(old.points[2].because, '木星角度順；木星主機會和擴張，這個相位是助力，辦事運到 72 分。');
-  assert.equal(old.points[3].so, '出遊、搬家、整理家裡這類大事排在 3 月；9 月不做重大決定。');
-  assert.deepEqual(old.remedies[0].steps, ['多和朋友、家人聚聚，作息和運動顧好，心情才穩。', '和另一半、家人安排一次出遊或吃飯，聊聊最近的心情。']);
-  assert.deepEqual(old.remedies[2].steps, ['金星不順：和家人相處、花錢易不如意，想買的東西先放一晚。', '水星卡關：訊息、文件多確認一次，重要的事寫下來。']);
-  assert.equal(old.combos[1].why, '用對你有幫助的五行布置家裡');
-  assert.deepEqual(old.notes, ['期間內水星逆行：文件、溝通、交通安排多確認一次。']);
-  for (const t of cardText(old)) assert.doesNotMatch(t, OLD_NO, t);
-  assert.deepEqual(lintMaster(old), []);
+test('長輩：工作講辦事、錢的事防推銷和詐騙、大事先和家人商量；等級、好壞都不變', () => {
+  const { age, c, story: old } = storyOf('阿嬤', 'year');
+  const work = storyOf('阿嬤', 'year', 0, { life: 'work' }).story;
+  assert.deepEqual([age, c.level], ['old', '偏守']);
+  assert.equal(old.lead, '阿嬤今年要守一點：大決定先和家人商量，身體顧好。');
+  assert.equal(work.lead, '阿嬤今年要守一點：手上的事先顧好，大決定多想一步。');
+  assert.equal(by(old).辦事, '手上的事順。社團、社區、家族的事可以出面張羅。');
+  assert.equal(by(work).工作, '工作順手。主動爭取升遷、新專案，把作品拿出來。');
+  assert.equal(by(old).財運, '手頭寬裕，但錢來得快、去得也快。不熟的投資、借貸不碰。');
+  assert.match(by(old).要小心, /^今年最要注意意外與出門安全、身體健康。出門、上下樓梯、洗澡防滑多留意；開車、騎車放慢，夜間少出門。文件的事要留心。簽名、蓋章前請家人陪著看。$/);
+  assert.deepEqual(old.paras.map((p) => p.tone), work.paras.map((p) => p.tone));
+  for (const t of storyText(old)) assert.doesNotMatch(t, OLD_NO, t);
+  const mom = storyOf('媽媽', 'year').story;
+  assert.equal(mom.lead, '媽媽今年偏順：照自己的步調走，好事慢慢來。');
+  assert.equal(by(mom).感情與人際, '親友幫得上忙，但防親友之間的是非。錢的往來先講清楚，不替別人作保。');
 });
 
-test('四運都在中間：相對弱、相對旺用孩子、長輩的四運名稱比', () => {
-  const kid = periodMaster({ period: 'week', scores: { overall: 55, love: 50, career: 60, money: 55, health: 65 }, highlights: [] }, { label: '本週', life: 'young' });
-  assert.deepEqual(kid.points.map((p) => p.claim), ['本週人緣運相對弱', '本週健康運相對旺']);
-  assert.equal(kid.points[0].because, '人緣、學業、財運、健康四運裡，人緣運最低（50 分）。');
-  const old = periodMaster({ period: 'week', scores: { overall: 55, love: 60, career: 50, money: 55, health: 65 }, highlights: [] }, { label: '本週', life: 'old' });
-  assert.deepEqual(old.points.map((p) => p.claim), ['本週辦事運相對弱', '本週健康運相對旺']);
-  assert.equal(old.points[0].because, '感情、辦事、財運、健康四運裡，辦事運最低（50 分）。');
-  assert.equal(old.points[0].so, '要辦的手續、申請，挑運勢比較順的日子再辦。');
-  for (const m of [kid, old]) assert.deepEqual(lintMaster(m), []);
+test('時機：挑的日子、月份和大人版一樣，做什麼照年紀講（孩子沒有「重大決定」，長輩的大事是錢和出遠門）', () => {
+  const at = { y: 2026, m: 3, d: 1 };
+  assert.equal(by(storyOf('小寶', 'month').story).時機, '12/23（三）、12/24（四）最順，比賽、出遊排這幾天；12/26（六）、1/2（六）要守，行程排鬆一點。');
+  assert.equal(by(storyOf('阿嬤', 'month').story).時機, '12/22（二）、1/4（一）最順，要辦的事排這幾天；12/26（六）、1/1（五）要守，大筆的錢先不動。');
+  assert.equal(by(storyOf('小安', 'year', 0, { today: at }).story).時機, '國曆 4/5–5/4、10/8–11/6 最順，比賽、學新東西排這段時間；8/7–9/6、1/5–2/3 要守，轉學、搬家這類大變動避開。');
+  assert.equal(by(storyOf('媽媽', 'year', 0, { today: at }).story).時機, '國曆 6/5–7/6、10/8–11/6 最順，出遊、要辦的大事排這段時間；2/4–3/4、12/7–1/4 要守，大決定避開。');
+  const dates = (t = '') => t.match(/\d+\/\d+/g);
+  for (const who of ['小寶', '小安', '媽媽', '阿嬤']) for (const type of ['month', 'year']) assert.deepEqual(dates(by(storyOf(who, type, 0, { today: at }).story).時機), dates(by(storyOf(who, type, 0, { today: at, life: 'work' }).story).時機), `${who} ${type}`);
 });
 
-test('老師說：兩個孩子、長輩的面向合成一句；水星逆行的提醒用換過字的那份', () => {
-  const kidStory = periodStory({ fortune: F, master: periodMaster(F, { label: '今年', name: '小寶', life: 'young' }), name: '小寶' });
-  const by = Object.fromEntries(kidStory.paras.map((p) => [p.k, p.text]));
-  assert.equal(by.要小心, '今年人緣運、財運都偏弱。和同學、朋友鬧彆扭先冷靜，和好的話當面說。');
-  assert.equal(by.順的地方, '今年學業運旺。上台、比賽、學新東西，就趁現在。');
-  assert.equal(by.時機, '3 月最順，9 月宜守。報名比賽、檢定，學新才藝，排在 3 月；9 月搬家、轉學這類大變動先緩一緩。');
-  assert.equal(by.提醒, '期間內水星逆行：作業、溝通、交通安排多確認一次。');
-  // 人緣運、學業運、辦事運也要合成一句（漏列會退回「本週學業運偏弱；本週人緣運偏弱」）
-  const weakKid = { period: 'week', scores: { overall: 40, love: 40, career: 35, money: 55, health: 60 }, highlights: [] };
-  const s1 = periodStory({ fortune: weakKid, master: periodMaster(weakKid, { label: '本週', life: 'young' }) });
-  assert.equal(s1.paras.find((p) => p.k === '要小心').text, '本週學業運、人緣運都偏弱。考試、比賽、上台報告的前一天把東西準備好、早點睡。');
-  const strongOld = { period: 'week', scores: { overall: 70, love: 72, career: 80, money: 55, health: 60 }, highlights: [] };
-  const s2 = periodStory({ fortune: strongOld, master: periodMaster(strongOld, { label: '本週', life: 'old' }) });
-  assert.equal(s2.paras.find((p) => p.k === '順的地方').text, '本週辦事運、感情運都旺。要辦的手續、申請、拜訪，就趁現在。');
-  // 沒有老師卡（或舊的老師卡沒有 notes）照星座運勢的提醒
-  assert.equal(periodStory({ fortune: F, master: null }).paras.find((p) => p.k === '提醒').text, '期間內水星逆行：簽約、溝通、交通安排多確認一次。');
+test('第一句：五個等級、平的兩種，孩子、長輩各有自己的做法；等級的字和大人版一樣', () => {
+  const run = (life, level, flat = null) => spanStory({ type: 'year', verdict: { level, flat, sides: [] }, bazi: { shishen: '食神', tone: { gan: '喜', zhi: '喜' }, warnings: [] }, life, gender: '男' }).lead;
+  assert.deepEqual(LEVELS.map((l) => run('young', l, 'calm')), [
+    '今年順：比賽、才藝、交朋友都放手去試。', '今年偏順，照計畫走：一步一步學，不貪快。', '今年沒有明顯的好壞：照平常的步調，把基本功練好。',
+    '今年要守一點：作息正常，新的安排慢慢來。', '今年宜守不宜攻：家人多陪、多照應，安全擺第一。',
+  ]);
+  assert.deepEqual(LEVELS.map((l) => run('old', l, 'calm')), [
+    '今年順：想做的事、想去的地方都排進來。', '今年偏順：照自己的步調走，好事慢慢來。', '今年沒有明顯的好壞：照平常的步調過，日子安穩。',
+    '今年要守一點：大決定先和家人商量，身體顧好。', '今年宜守不宜攻：大筆的錢先不動，身體擺第一。',
+  ]);
+  for (const life of ['young', 'old']) {
+    for (const flat of ['split', 'mixed']) assert.match(run(life, '平', flat), /^今年好壞都有：順的事照做，/);
+    for (const l of LEVELS) assert.equal(run(life, l, 'calm').match(/^今年(順|偏順|沒有明顯的好壞|要守一點|宜守不宜攻)/)[1], run('work', l, 'calm').match(/^今年(順|偏順|沒有明顯的好壞|要守一點|宜守不宜攻)/)[1], `${life} ${l}`);
+  }
+});
+
+test('每一種組合（十神 × 助力／壓力 × 四化落在哪一宮 × 沖合）孩子、長輩都沒有大人字眼、猜測語、術語；孩子沒有財運、感情', () => {
+  const SS = ['正印', '偏印', '正官', '七殺', '比肩', '劫財', '正財', '偏財', '食神', '傷官'];
+  const TONES = [{ gan: '喜', zhi: '喜' }, { gan: '忌', zhi: '忌' }, { gan: '喜', zhi: '忌' }];
+  const PALACES = ['命宮', '兄弟', '夫妻', '子女', '財帛', '疾厄', '遷移', '僕役', '官祿', '田宅', '福德', '父母'];
+  const w = (pillar, type) => ({ pillar, trigger: { type }, score: -1 });
+  const seen = { young: new Set(), old: new Set() };
+  let n = 0;
+  for (const life of ['young', 'old']) {
+    for (const [a, shishen] of SS.entries()) {
+      for (const tone of TONES) {
+        for (const [b, palace] of PALACES.entries()) {
+          const mutagens = [{ mutagen: '化祿', palace }, { mutagen: '化忌', palace: PALACES[(a + b * 5) % 12] }];
+          const warnings = [[], [w('日柱', '六沖')], [w('日柱', '六合')], [w('生肖', '六沖')]][(a + b) % 4];
+          const s = spanStory({ type: 'month', verdict: { level: LEVELS[(a + b) % 5], flat: 'mixed', sides: [{ system: '紫微', reading: { mutagens } }] }, bazi: { shishen, tone, warnings }, name: '小寶', life, gender: b % 2 ? '男' : '女' });
+          const at = `${life} ${shishen} ${JSON.stringify(tone)} ${palace}`;
+          for (const t of storyText(s)) {
+            assert.doesNotMatch(t, NO[life], `${at}：${t}`);
+            assert.deepEqual([...voiceProblems(t), ...jargonIn(t)], [], `${at}：${t}`);
+            seen[life].add(t);
+          }
+          if (life === 'young') assert.ok(!s.paras.some((p) => p.k === '財運' || p.k === '感情與人際' || p.k === '工作'), at);
+          n += 1;
+        }
+      }
+    }
+  }
+  assert.equal(n, 2 * 10 * 3 * 12);
+  assert.ok(seen.young.size > 100 && seen.old.size > 100, `孩子 ${seen.young.size} 句、長輩 ${seen.old.size} 句`);
+});
+
+test('沖合、配偶星、紫微四化：孩子、長輩各自的說法固定核對；化權、化科進命宮不講（順不順只看化祿、化忌）', () => {
+  const w = (pillar, type) => [{ pillar, trigger: { type }, score: -1 }];
+  const say = (life, { shishen = '比肩', tone = null, warnings = [], mutagens = [], gender = '男', type = 'month' }) =>
+    by(spanStory({ type, verdict: { level: '平', flat: 'mixed', sides: [{ system: '紫微', reading: { mutagens } }] }, bazi: { shishen, tone, warnings }, life, gender }));
+  // 沖合到日柱、這個月沖生肖
+  assert.equal(say('young', { warnings: w('日柱', '六沖') }).人緣, '心情起伏大。累了先休息，有心事跟家人說。');
+  assert.equal(say('young', { warnings: w('日柱', '六合') }).人緣, '和同學處得順。約同學一起讀書、一起玩。');
+  assert.equal(say('young', { warnings: w('生肖', '六沖') }).要小心, '家裡有變動。先說清楚，給時間適應，家人多陪伴。');
+  assert.equal(say('old', { warnings: w('日柱', '六沖') }).感情與人際, '防和另一半、家人起摩擦。有事先冷靜再談，重要的話當面講清楚。');
+  assert.equal(say('old', { warnings: w('日柱', '六合') }).感情與人際, '人緣好，和家人朋友處得順。約朋友、家人聚聚。');
+  assert.equal(say('old', { warnings: w('生肖', '六沖') }).要小心, '家裡的事有變動。家人多聯絡，搬家、整修先評估好再動。');
+  // 配偶星：長輩不講交往、結婚；孩子不講
+  const [up, down] = [{ gan: '喜', zhi: '喜' }, { gan: '忌', zhi: '忌' }];
+  assert.equal(say('old', { shishen: '正財', tone: up }).感情與人際, '和身邊的人處得順。有伴的一起出門走走，一個人的多和老朋友聚聚。');
+  assert.equal(say('old', { shishen: '正官', tone: down, gender: '女' }).感情與人際, '和身邊的人要多體諒。有話好好說，大決定多談幾次。');
+  assert.deepEqual([say('young', { shishen: '正財', tone: up }).人緣, say('young', { shishen: '正官', tone: down, gender: '女' }).人緣], [undefined, undefined]);
+  // 四化：朋友、命宮、手上的事
+  const at = (life, mutagen, palace) => say(life, { mutagens: [{ mutagen, palace }] });
+  assert.equal(at('young', '化忌', '僕役').人緣, '防和同學鬧彆扭。分組、借東西先講清楚，吵架當天講開。');
+  assert.equal(at('old', '化祿', '兄弟').感情與人際, '親友幫得上忙。多和老朋友聚聚。');
+  assert.match(at('young', '化忌', '官祿').學業, /功課多波折。功課、考卷多檢查一次，和老師約定的事記下來。$/);
+  assert.match(at('old', '化祿', '官祿').辦事, /手上的事順。社團、社區、家族的事可以出面張羅。$/);
+  assert.equal(at('young', '化忌', '命宮').要小心, '事情多波折，要多花力氣。別排太滿，有事先跟家人說。');
+  assert.equal(at('old', '化忌', '命宮').要小心, '事情多波折，要多花心力。不急著做決定，多和家人商量。');
+  for (const life of ['young', 'old']) for (const m of ['化權', '化科']) assert.deepEqual(at(life, m, '命宮'), say(life, {}), `${life} ${m}`);
+  // 夫妻宮講的是長大以後的感情：孩子不講；疾厄長輩照大人版
+  assert.deepEqual(at('young', '化忌', '夫妻'), say('young', {}));
+  assert.equal(at('old', '化忌', '疾厄').要小心, '身體要顧。作息固定下來，小毛病早點看醫生。');
 });
 
 test('對他個人的行運：孩子、長輩換本命點管的事和行星帶來什麼，相位、好壞、時間都不變（實際星曆）', () => {
@@ -154,7 +195,7 @@ test('對他個人的行運：孩子、長輩換本命點管的事和行星帶�
   ];
   for (const [who, today, period, life, expect] of cases) {
     const natal = natalOf(who);
-    const plan = transitPlan(period, today);
+    const plan = transitPlan(period, SPANS[period](today));
     const work = natalTransits(natal, plan, { tz: TZ });
     const mine = natalTransits(natal, plan, { tz: TZ, life });
     assert.equal(lifeAt(PEOPLE[who].date.y, today.y), life, who);
@@ -191,45 +232,28 @@ test('行運的每一種組合（行運行星 × 本命點 × 順／合／不順
   assert.equal(aspectText('Venus', 'MC', 'soft', 'work'), aspectText('Venus', 'MC', 'soft'));
 });
 
-test('分數明細的四運名稱照年紀：孩子人緣、學業，長輩感情、辦事；上班年紀照原本', () => {
-  assert.deepEqual(areasFor('young').map((a) => a.label), ['人緣', '學業', '財運', '健康']);
-  assert.deepEqual(areasFor('old').map((a) => a.label), ['感情', '辦事', '財運', '健康']);
-  assert.deepEqual(areasFor('work'), AREAS);
-  assert.deepEqual(areasFor(), AREAS);
-  assert.deepEqual(areasFor('young').map((a) => a.id), AREAS.map((a) => a.id));
-  // 2027-01-09 金牛座今日：事業（學業）73 最高、財運 34 最低
-  const f = computeFortune(1, 'today', { y: 2027, m: 1, d: 9 }, TZ);
-  assert.equal(summaryFor(f, 'work'), f.summary);
-  assert.match(f.summary, /最順的是事業（73）/);
-  assert.equal(summaryFor(f, 'young'), f.summary.replace('最順的是事業', '最順的是學業'));
-  assert.equal(summaryFor(f, 'old'), f.summary.replace('最順的是事業', '最順的是辦事'));
-});
-
-test('120 天、五種期間：孩子、長輩看得到的字沒有大人處境，口吻與術語檢查都過；上班年紀和不給年紀一字不差', () => {
-  const plan = { today: 1, tomorrow: 1, week: 1, month: 7, year: 30 };
-  for (const [who, p] of Object.entries(PEOPLE)) {
-    const name = p.self ? '你' : who;
-    for (let i = 0; i < 120; i += 1) {
-      const today = addDays({ y: 2026, m: 12, d: 18 }, i);
-      const life = lifeAt(p.date.y, today.y);
-      for (const { id, label } of PERIODS) {
-        if (i % plan[id]) continue;
-        const f = computeFortune(p.sign, id, today, TZ);
-        const m = periodMaster(f, { label, name, life });
-        const where = `${who} ${today.y}/${today.m}/${today.d} ${id}`;
-        if (life === 'work') {
-          assert.deepEqual(m, periodMaster(f, { label, name }), where);
-          continue;
-        }
-        const story = periodStory({ fortune: f, master: m, name });
-        for (const t of [...cardText(m), ...storyText(story)]) assert.doesNotMatch(t, NO[life], `${where}：${t}`);
-        if (life === 'young') for (const q of m.points) assert.doesNotMatch(q.because, /感情|花錢|文書|工作|事業/, `${where}：${q.because}`);
-        assert.deepEqual(lintMaster(m), [], where);
-        for (const t of storyText(story)) {
-          assert.deepEqual(voiceProblems(t), [], `${where}：${t}`);
-          assert.deepEqual(jargonIn(t), [], `${where}：${t}`);
+test('孩子、長輩真的盤：這個月起 7 格、今年起 7 格，從三個不同的日子看，都沒有大人處境、術語和猜測語；歲數到了就換講法', () => {
+  let n = 0;
+  for (const who of ['小寶', '小安', '媽媽', '阿嬤']) {
+    for (const today of [{ y: 2026, m: 3, d: 1 }, TODAY, { y: 2027, m: 1, d: 10 }]) {
+      for (const type of ['month', 'year']) {
+        for (let i = 0; i < 7; i += 1) {
+          const { age, c, story } = storyOf(who, type, i, { today });
+          const at = `${who} ${type} 第 ${i} 格（${c.start.y}）`;
+          if (age === 'work') continue; // 小安 2029 年滿 18 歲，那年起照上班年紀講
+          for (const t of storyText(story)) {
+            assert.doesNotMatch(t, NO[age], `${at}：${t}`);
+            assert.deepEqual([...voiceProblems(t), ...jargonIn(t)], [], `${at}：${t}`);
+          }
+          n += 1;
         }
       }
     }
   }
+  assert.ok(n > 140, `檢查了 ${n} 段`);
+  const ages = yearCells({ ...CHARTS.小安, today: TODAY }).map((c) => [c.year, c.age, c.life]);
+  assert.deepEqual(ages.slice(0, 5), [[2026, 15, 'young'], [2027, 16, 'young'], [2028, 17, 'young'], [2029, 18, 'work'], [2030, 19, 'work']]);
+  // 2029 年起那一格的小標換回工作、財運、感情
+  const grown = storyOf('小安', 'year', 3).story.paras.map((p) => p.k);
+  assert.ok(!grown.includes('學業') && !grown.includes('人緣'), grown.join());
 });

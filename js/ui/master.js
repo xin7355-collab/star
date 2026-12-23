@@ -49,7 +49,7 @@ export function basisDetails(basis) {
  * 三行結論（#231）：一張以前 2–5 屏、滑不到化解。斷語下面先列 3 點，其餘（含 extra）收進「看完整解讀」；
  *   lead、notice（缺資料這類影響結論的提醒）、搭配看留在外面。fullOpen：重畫時保持打開（配對換關係）
  * basis：依據與限制（V2 第 2 輪）{ schools, cites, dates, limits }，字已經換好（sources.js 的 basisText）；放在「看完整解讀」最後、收起來。
- * span：最後一行「看的是」哪段時間，由每一點的 scale、period 組出來；標題或副標已經寫了期間的卡（今日、時運、流年、奇門、樂透、綜合解讀、工作的深入說明、精準配對）
+ * span：最後一行「看的是」哪段時間，由每一點的 scale、period 組出來；標題或副標已經寫了期間的卡（運勢、流年、奇門、樂透、綜合解讀、工作的深入說明、精準配對）
  *   傳 false，不寫兩次
  */
 /* inline：放在別的卡片裡面（例如瑪雅密碼的摺疊區塊），不再包一層卡片；id 給 design-qa 和捲動定位用 */

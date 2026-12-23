@@ -36,10 +36,6 @@
 :root[data-motion="lite"] .yao-from { animation-duration: 0.2s; animation-delay: calc(0.5s + var(--m, 0) * 0.15s); }
 :root[data-motion="lite"] .yao-to { animation-duration: 0.2s; animation-delay: calc(0.7s + var(--m, 0) * 0.15s); }
 
-.verdict { display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none; width: 92px; height: 92px; border: 3px solid currentColor; border-radius: 50%; animation: rise 0.5s var(--ease-spring) both; }
-.verdict b { font-size: 26px; line-height: 1; color: var(--text); }
-.verdict small { margin-top: var(--sp-1); font-size: var(--fs-min); color: var(--muted); }
-
 /* 梅花：怎麼算出這一卦（上卦、下卦、動爻三格）。完整動畫時圓圈裡的數字會飛進本卦的位置（jiehuo.js 的 flyCalc） */
 .mh-calc { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
 .mh-calc li { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px; border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg2); color: var(--muted); font-size: var(--fs-min); text-align: center; animation: rise 0.4s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 120ms); }

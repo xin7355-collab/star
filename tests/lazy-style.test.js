@@ -2,6 +2,7 @@
 // 失敗的不記住（網路恢復後再按一次會重新抓）。用假的 document 測，不用開瀏覽器。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { loadStyle } from '../js/ui/lazy-style.js';
 import { staleKind } from '../js/ui/stale-module.js';
 
@@ -68,4 +69,24 @@ test('太久沒有回應（例如網路卡住）也當成下載不到，不會�
   assert.equal(staleKind(err), 'fetch');
   assert.match(err.message, /太久沒有回應/);
   assert.equal(head.length, 0);
+});
+
+// 用到才載入的樣式一載進來就管到全 App：裡面的類別和 app.css 同名，主畫面會跟著變樣——運勢的等級「偏守」叫 .verdict，
+// 解惑也有一個（畫成 92px 的圓圈），起過一次卦再回運勢，等級就變成圓圈
+test('用到才載入的樣式表，類別名稱不能和 app.css 重複', () => {
+  const heads = (file) => {
+    const css = readFileSync(new URL(`../css/${file}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const out = new Set();
+    for (const rule of css.matchAll(/(?:^|[{}])\s*([^{}@]+)\{/g)) {
+      for (const sel of rule[1].split(',')) {
+        const first = sel.trim().match(/^\.([\w-]+)/);
+        if (first) out.add(first[1]);
+      }
+    }
+    return out;
+  };
+  const main = heads('app.css');
+  const lazy = readdirSync(new URL('../css/', import.meta.url)).filter((f) => f.endsWith('.css') && !['app.css', 'tokens.css'].includes(f));
+  assert.ok(main.has('verdict') && lazy.includes('jiehuo.css'), '量得到主樣式和用到才載入的樣式');
+  for (const file of lazy) assert.deepEqual([...heads(file)].filter((c) => main.has(c)), [], `${file} 和 app.css 同名的類別`);
 });

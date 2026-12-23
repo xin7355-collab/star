@@ -91,6 +91,9 @@ export function segmented({ name, options, value, onChange, label }) {
   return wrap;
 }
 
+/** 五個等級的顏色（core/levels.js 的 LEVELS）：時間軸、交叉分析、運勢共用 */
+export const LEVEL_LV = { 順: 'lv-high', 偏順: 'lv-high', 平: 'lv-flat', 偏守: 'lv-low', 守: 'lv-poor' };
+
 export function scoreClass(score) {
   if (score >= 75) return 'lv-high';
   if (score >= 55) return 'lv-mid';

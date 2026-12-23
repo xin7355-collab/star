@@ -33,15 +33,12 @@
   <link rel="modulepreload" href="js/core/glossary.js">
   <link rel="modulepreload" href="js/core/places.js">
   <link rel="modulepreload" href="js/core/records.js">
-  <link rel="modulepreload" href="js/core/speech.js">
   <link rel="modulepreload" href="js/core/you-name.js">
   <link rel="modulepreload" href="js/core/zodiac.js">
   <link rel="modulepreload" href="js/ui/illustration.js">
   <link rel="modulepreload" href="js/ui/in-place.js">
   <link rel="modulepreload" href="js/ui/orientation.js">
-  <link rel="modulepreload" href="js/ui/parts.js">
   <link rel="modulepreload" href="js/ui/speak.js">
-  <link rel="modulepreload" href="js/ui/story.js">
   <link rel="modulepreload" href="js/core/hour-windows.js">
   <link rel="modulepreload" href="js/core/natal.js">
   <link rel="modulepreload" href="js/core/privacy.js">
@@ -67,12 +64,12 @@
   <link rel="modulepreload" href="js/core/zh.js">
   <link rel="modulepreload" href="vendor/lunar.js">
   <link rel="modulepreload" href="js/core/bazi.js">
-  <link rel="modulepreload" href="js/core/fortune-weights.js">
-  <link rel="modulepreload" href="js/core/fortune.js">
   <link rel="modulepreload" href="js/core/timing.js">
-  <link rel="modulepreload" href="js/core/windfall.js">
   <link rel="modulepreload" href="js/core/warning-texts.js">
   <link rel="modulepreload" href="js/core/warnings-base.js">
+  <link rel="modulepreload" href="js/core/levels.js">
+  <link rel="modulepreload" href="js/core/verdict.js">
+  <link rel="modulepreload" href="js/core/windfall.js">
   <link rel="modulepreload" href="js/core/daily.js">
   <link rel="modulepreload" href="js/core/numerology.js">
   <!-- modulepreload:end -->
@@ -85,8 +82,7 @@
 
   <main id="main">
     <!-- 程式載好就換掉；8 秒還沒載好（網路中斷、啟動時出錯）才出現，以前只剩標題列、什麼都沒說 -->
-    <section id="view-today" class="view" aria-label="今日運勢"><p class="card boot-wait">還沒打開：網路慢的話再等一下。一直停在這裡，先確認網路，再把 App 從多工畫面往上滑掉重開（在 Safari 就關掉這一頁再打開）。名單和紀錄都還在這支手機裡。</p></section>
-    <section id="view-fortune" class="view" aria-label="時運" hidden></section>
+    <section id="view-today" class="view" aria-label="運勢"><p class="card boot-wait">還沒打開：網路慢的話再等一下。一直停在這裡，先確認網路，再把 App 從多工畫面往上滑掉重開（在 Safari 就關掉這一頁再打開）。名單和紀錄都還在這支手機裡。</p></section>
     <section id="view-destiny" class="view" aria-label="命盤" hidden></section>
     <section id="view-oracle" class="view" aria-label="占卜" hidden></section>
     <section id="view-me" class="view" aria-label="我的" hidden></section>
@@ -94,8 +90,7 @@
   </main>
 
   <nav class="tabbar" aria-label="主選單">
-    <button type="button" data-view="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/><path d="M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg><span>今日</span></button> <!-- design-qa: allow BUTTON_NO_ACTION — 點擊由 js/app.js 綁定 -->
-    <button type="button" data-view="fortune"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/><path d="M16 3l.6 1.6L18 5l-1.4.4L16 7l-.6-1.6L14 5l1.4-.4z"/></svg><span>時運</span></button> <!-- design-qa: allow BUTTON_NO_ACTION — 點擊由 js/app.js 綁定 -->
+    <button type="button" data-view="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v2M12 19v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M3 12h2M19 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/><path d="M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg><span>運勢</span></button> <!-- design-qa: allow BUTTON_NO_ACTION — 點擊由 js/app.js 綁定 -->
     <button type="button" data-view="destiny"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z"/><path d="M12 3v18M3 12h18"/><path d="M12 7.5a4.5 4.5 0 1 1 0 9"/></svg><span>命盤</span></button> <!-- design-qa: allow BUTTON_NO_ACTION — 點擊由 js/app.js 綁定 -->
     <button type="button" data-view="oracle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14z"/><path d="M7 21h10M9 17.5l-1 3.5M15 17.5l1 3.5"/><path d="M10 7.5a3 3 0 0 1 3-1.5"/></svg><span>占卜</span></button> <!-- design-qa: allow BUTTON_NO_ACTION — 點擊由 js/app.js 綁定 -->
     <button type="button" data-view="me"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg><span>我的</span></button> <!-- design-qa: allow BUTTON_NO_ACTION — 點擊由 js/app.js 綁定 -->

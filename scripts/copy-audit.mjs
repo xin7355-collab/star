@@ -90,7 +90,7 @@ function grab(viewId) {
     // 老師解盤的重點（結論＋為什麼＋怎麼做）和每張卡自動列的名詞白話
     const points = [...card.querySelectorAll('ol.points > li')].filter((li) => li.closest('section.card, .master-inline') === card)
       .map((li) => ({ claim: clean((li.querySelector('.pt-claim') || {}).textContent), lines: [...li.querySelectorAll('.pt-line')].map((x) => clean(x.textContent)) }));
-    // 「老師說」的白話段落（今日的分數卡、時運、解惑）：總結一句＋每一段
+    // 「老師說」的白話段落（運勢、解惑）：總結一句＋每一段
     // 老師叮嚀（老師卡最後一句）也是看得到的老師字，和「老師說」段落一起檢查口吻和術語
     // 孩子的專題斷語上面那一行（年份為什麼從 18 歲起，#topic-lead）、工作總評的升官年那一行（#job-promo-line）也是看得到的老師字
     const story = [...card.querySelectorAll('.story-lead, .story-p, .master-close, #topic-lead, #job-promo-line')].filter((p) => p.closest('section.card, .master-inline') === card).map((p) => clean(p.textContent));
@@ -112,7 +112,7 @@ function grab(viewId) {
 }
 
 const settle = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-// 一直打開到沒有收著的摺疊為止：打開才做卡的摺疊（今日推算過程）做好以後，卡裡又有新的、收著的摺疊（「看完整解讀」「偏財指數的依據」）。
+// 一直打開到沒有收著的摺疊為止：打開才做卡的摺疊（運勢的推算過程）做好以後，卡裡又有新的、收著的摺疊（「看完整解讀」「偏財指數的依據」）。
 // 以前只打開一次，第一個人的這幾段永遠抓不到（卡片的 innerText 不含收著的字，「壞掉的字」就沒檢查到），
 // 後面的人看卡做得快不快，時有時無（第四十三輪）。打開 OPEN_ROUNDS 輪以後還有收著的，就直接失敗並列出是哪幾個，不默默少稽核。
 // 本來就沒有收著的，也照樣整輪走完（等兩個畫面更新）才抓：名詞白話是下一個畫面更新才重算的（js/ui/glossary-ui.js），
@@ -136,6 +136,9 @@ async function openAll(page) {
   }
 }
 
+/** 運勢「挑日子」裡的卡：不管上面看今天、這個月還是今年都一樣 */
+const PICK_CARDS = ['想做的事挑哪天', '近期提醒', '農民曆與時辰吉凶'];
+
 async function crawl() {
   const { url, stop } = await server();
   const browser = await chromium.launch();
@@ -158,23 +161,16 @@ async function crawl() {
     await tab('today');
     await page.locator('#who').selectOption(p.id).catch(() => {});
     await page.waitForSelector('#view-today section.card');
-    await take(`${p.name}｜今日`, 'today');
-    await tab('fortune');
-    // 農民曆收在「擇日、農民曆與近期提醒」摺疊裡（2026-12-13）：等它畫進畫面就好，take 會打開所有摺疊再抓字
-    await page.waitForSelector('#view-fortune .chip-row', { state: 'attached' });
-    // 「我的行運」另外載入：等結果出來再抓字（不然抓到的是空的骨架）
-    await page.waitForFunction(() => !document.querySelector('#my-transits .skeleton'));
-    await take(`${p.name}｜時運`, 'fortune');
-    // 時運「今年」多一張太陽回歸盤（選今年才載入）：只抓這張卡的字，再切回「今日」，下一個人才從一樣的畫面開始
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForSelector('.period-bar:not(.tucked)');
-    await page.locator('.period-bar label', { hasText: '今年' }).click();
-    await page.waitForSelector('#solar-return .sr-moment, #solar-return .warn', { state: 'attached' });
-    await openAll(page);
-    for (const c of await page.evaluate(grab, 'fortune')) if (c.title.endsWith('的太陽回歸盤')) shots.push({ where: `${p.name}｜時運｜今年`, ...c });
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForSelector('.period-bar:not(.tucked)');
-    await page.locator('.period-bar label', { hasText: '今日' }).click();
+    await take(`${p.name}｜今天`, 'today');
+    // 這個月、今年：挑日子那三張卡不分期間，上面抓過了；抓完切回「今天」，下一個人才從一樣的畫面開始
+    for (const label of ['這個月', '今年', '今天']) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.locator('#view-today .seg label', { hasText: label }).click();
+      await page.waitForSelector(`#fold-${{ 這個月: 'month', 今年: 'year', 今天: 'today' }[label]}`);
+      if (label === '今天') break;
+      await openAll(page);
+      for (const c of await page.evaluate(grab, 'today')) if (!PICK_CARDS.includes(c.title)) shots.push({ where: `${p.name}｜${label}`, ...c });
+    }
     await tab('destiny');
     const sel = page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' });
     const tools = await sel.locator('option').evaluateAll((os) => os.map((o) => [o.value, o.textContent]));

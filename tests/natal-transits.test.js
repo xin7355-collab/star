@@ -5,12 +5,23 @@ import { natalTransits, transitPlan, FAST_BODIES, SLOW_BODIES } from '../js/core
 import { bodyLongitude } from '../js/core/astro.js';
 import { localToUtcLenient } from '../js/core/tz.js';
 import { addDays } from '../js/core/date.js';
+import { buildBazi } from '../js/core/bazi.js';
+import { monthCells, yearCells } from '../js/core/span-cells.js';
 
 const TZ = 'Asia/Taipei';
 const TAIPEI = { lat: 25.03, lon: 121.56 };
 const natalOf = (date, h, mi, place = TAIPEI, tz = TZ) => buildNatal({ date, time: h === null ? null : { h, mi }, tz, place });
 const A = () => natalOf({ y: 1990, m: 8, d: 15 }, 6, 20); // 太陽獅子 21.9°、上升處女 22.6°、天頂雙子 1.7°
-const run = (natal, period, today, tz = TZ) => natalTransits(natal, transitPlan(period, today), { tz });
+// 測試用的期間：那一天、那一週（週一到週日）、國曆的那個月、那一年。App 裡的起訖由運勢選的那一格決定（節氣月、立春起的一年）
+const weekday = ({ y, m, d }) => (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
+const SPANS = {
+  today: (t) => ({ from: t, to: t }),
+  week: (t) => ({ from: addDays(t, -weekday(t)), to: addDays(t, 6 - weekday(t)) }),
+  month: ({ y, m }) => ({ from: { y, m, d: 1 }, to: addDays(m === 12 ? { y: y + 1, m: 1, d: 1 } : { y, m: m + 1, d: 1 }, -1) }),
+  year: ({ y }) => ({ from: { y, m: 1, d: 1 }, to: { y, m: 12, d: 31 } }),
+};
+const planOf = (period, today) => transitPlan(period, SPANS[period](today));
+const run = (natal, period, today, tz = TZ) => natalTransits(natal, planOf(period, today), { tz });
 const find = (r, title) => r.aspects.find((a) => a.title === title);
 const ANGLES = { 合相: 0, 六分相: 60, 四分相: 90, 三分相: 120, 對分相: 180 };
 // 容許度照規格寫在測試裡（不從模組拿，模組改了容許度這裡才抓得到）
@@ -48,7 +59,7 @@ test('行運相位和暴力逐時取樣一致：該列的都有、沒有多列�
     [natalOf({ y: 1985, m: 4, d: 2 }, 21, 45, { lat: 40.71, lon: -74.01 }, 'America/New_York'), 'week', { y: 2026, m: 10, d: 28 }, 'America/New_York'],
   ];
   for (const [natal, period, today, tz] of cases) {
-    const plan = transitPlan(period, today);
+    const plan = planOf(period, today);
     const r = natalTransits(natal, plan, { tz });
     const { start, end, min } = brute(natal, plan, tz);
     const got = new Set(r.aspects.map((a) => `${a.transit}|${a.point}|${a.aspect}`));
@@ -68,16 +79,21 @@ test('行運相位和暴力逐時取樣一致：該列的都有、沒有多列�
   }
 });
 
-test('期間：今天、明天、本週（週一到週日）、本月、今年；今年只看木星以外的慢行星', () => {
-  const today = { y: 2026, m: 12, d: 6 }; // 週日
+test('期間：運勢選哪一格就看哪一段（那一天、節氣月、立春起的一年）；今年只看木星以外的慢行星', () => {
+  const today = { y: 2026, m: 12, d: 6 };
   const all = [...FAST_BODIES, ...SLOW_BODIES];
-  assert.deepEqual(transitPlan('today', today), { from: today, to: today, bodies: all });
-  assert.deepEqual(transitPlan('tomorrow', today), { from: { y: 2026, m: 12, d: 7 }, to: { y: 2026, m: 12, d: 7 }, bodies: all });
-  assert.deepEqual(transitPlan('week', today), { from: { y: 2026, m: 11, d: 30 }, to: today, bodies: all });
-  assert.deepEqual(transitPlan('month', today), { from: { y: 2026, m: 12, d: 1 }, to: { y: 2026, m: 12, d: 31 }, bodies: all });
-  assert.deepEqual(transitPlan('year', today), { from: { y: 2026, m: 1, d: 1 }, to: { y: 2026, m: 12, d: 31 }, bodies: SLOW_BODIES });
+  const day = { from: today, to: today };
+  assert.deepEqual(transitPlan('day', day), { ...day, bodies: all });
+  // 12/6 還在立冬開始的那個月（11/7～12/6），今年從立春起算
+  const bazi = buildBazi({ date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: TZ }, { gender: '男', today });
+  const [month] = monthCells({ bazi, today });
+  assert.deepEqual(transitPlan('month', { from: month.start, to: month.end }), { from: { y: 2026, m: 11, d: 7 }, to: today, bodies: all });
+  const [year, next] = yearCells({ bazi, today });
+  assert.deepEqual(next.start, addDays(year.end, 1), '下一年接著立春那天開始');
+  assert.deepEqual(transitPlan('year', { from: year.start, to: year.end }), { from: { y: 2026, m: 2, d: 4 }, to: { y: 2027, m: 2, d: 3 }, bodies: SLOW_BODIES });
   assert.ok(!all.includes('Moon'), '不看月亮行運');
   assert.throws(() => natalTransits(A(), { from: today, to: { y: 2026, m: 12, d: 5 } }, { tz: TZ }), RangeError);
+  assert.ok(natalTransits(A(), transitPlan('month', { from: month.start, to: month.end }), { tz: TZ }).aspects.length > 0);
 });
 
 test('最準的日子：期間內就列出（外行星來回兩次都列）；不在期間內看越來越近或越來越遠；跨年的日期寫年份', () => {
@@ -154,7 +170,7 @@ test('句子都完整：沒有空值、斷句；說明一句話講完', () => {
 test('第十七輪：長輩的土星回歸不寫「29 到 30 歲、59 歲前後」（八十八歲前後還有一次）；相位、好壞、時間不變，大人照舊', () => {
   // 虛構的阿嬤（1945/2/2 07:00 台北）：2032 年 87 歲碰到第三次土星回歸，改之前寫「約 29 到 30 歲、59 歲前後」
   const gran = natalOf({ y: 1945, m: 2, d: 2 }, 7, 0);
-  const plan = transitPlan('year', { y: 2032, m: 1, d: 1 });
+  const plan = planOf('year', { y: 2032, m: 1, d: 1 });
   const old = natalTransits(gran, plan, { tz: TZ, life: 'old' });
   const adult = natalTransits(gran, plan, { tz: TZ });
   const s = find(old, '行運土星 合相 本命土星');

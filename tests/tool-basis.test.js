@@ -5,26 +5,32 @@ import assert from 'node:assert/strict';
 import * as B from '../js/core/master-basis.js';
 import { CITES, citeText, SCHOOLS, basisText } from '../js/core/sources.js';
 import { voiceProblems } from '../scripts/copy-rules.mjs';
-import { PERIODS, periodDates } from '../js/core/fortune.js';
 import { HAND_SCHOOLS } from '../js/core/palm-fields.js';
 import { TOPIC_LIST } from '../js/core/topics.js';
 import { OVERALL_PARTS } from '../js/core/jobs.js';
 import { lifePath } from '../js/core/numerology.js';
 import { personalYearNumber } from '../js/core/reading.js';
-import { dailyIndex } from '../js/core/daily.js';
-import { buildBazi } from '../js/core/bazi.js';
-import { buildLifeline } from '../js/core/lifeline.js';
+import { verdictOfDay } from '../js/core/verdict.js';
+import { buildLifeline, monthsAhead } from '../js/core/lifeline.js';
+import { yearCells } from '../js/core/span-cells.js';
+import { addDays } from '../js/core/date.js';
 import { mayaKin, pairSummary, yearKin } from '../js/core/maya-kin.js';
+import { PEOPLE, chartsOf } from './helpers/people.js';
 
 const EMPTY = { verdict: '', points: [] };
 const topic = (id, o, text = '') => B.topicBasis({ id, verdict: text, points: [] }, o);
 
 /** 每一種卡、每一種情形：[說明, 結果] */
 const ALL = [
-  ['今日', B.dayBasis({ systems: ['星座', '八字', '生命靈數', '農民曆'] })],
-  ['今日 沒時間', B.dayBasis({ systems: ['八字', '生命靈數', '農民曆'], noHour: true })],
-  ...PERIODS.map((p) => [`時運 ${p.id}`, B.periodBasis(p.id)]),
+  ['今天', B.dayBasis({ systems: ['八字', '占星'] })],
+  ['今天 沒時間', B.dayBasis({ systems: ['八字', '占星'], noHour: true })],
+  ...['month', 'year'].flatMap((type) => [
+    ...['default', 'zhongzhou'].map((ziwei) => [`運勢 ${type} ${ziwei}`, B.spanBasis({ type, ziwei })]),
+    [`運勢 ${type} 沒填性別`, B.spanBasis({ type })],
+    [`運勢 ${type} 沒時間`, B.spanBasis({ type, noHour: true })],
+  ]),
   ['人生時間軸', B.yearBasis({ natal: true })],
+  ...['default', 'zhongzhou'].map((ziwei) => [`人生時間軸 紫微 ${ziwei}`, B.yearBasis({ ziwei })]),
   ['人生時間軸 沒星盤、沒時間', B.yearBasis({ natal: false, noHour: true })],
   ...['default', 'zhongzhou'].flatMap((school) => ['normal', 'exact'].map((yearDivide) => [`紫微 ${school} ${yearDivide}`, B.ziweiBasis({ school, yearDivide })])),
   ...[true, false].map((talent) => [`生命靈數 天賦數 ${talent}`, B.numerologyBasis({ talent })]),
@@ -71,7 +77,7 @@ const RULE_OF = {
   ziping: 'bazi', fuyi: 'bazi', geju: 'bazi', tiaohou: 'bazi', waige: 'bazi', 'wenchang-folk': 'bazi', hongluan: 'bazi',
   'baihu-classic': 'bazi', 'baihu-almanac': 'bazi', 'folk-taisui': 'taisui',
   'ziwei-default': 'ziwei', 'ziwei-zhongzhou': 'ziwei', 'ziwei-leap-quanshu': 'ziwei',
-  western: 'western zodiac transit', 'solar-return': 'transit', numerology: 'numerology', 'maya-dreamspell': 'maya', 'maya-traditional': 'maya',
+  western: 'western transit', 'solar-return': 'transit', numerology: 'numerology', 'maya-dreamspell': 'maya', 'maya-traditional': 'maya',
   astronomy: 'sky', almanac: 'almanac', qimen: 'qimen', meihua: 'meihua cast', liuyao: 'liuyao cast', chenggu: 'chenggu',
   bazhai: 'bazhai', feixing: 'feixing', xuankong: 'house',
   blood: '', tarot: '', wuge: '', 'maya-code': '', holland: '', 'mini-ipip': '', palm: '', kaobian: '',
@@ -87,12 +93,14 @@ test('X6：換年換日照這張卡用到的流派列——用到八字、紫微
     assert.equal(lines.length === 0, none.test(name), `${name}：${lines.join('；')}`);
     const systems = [...new Set(b.dates.map((c) => c.split('.')[0]))];
     const allowed = new Set(b.schools.flatMap(ruleOf));
-    // 今日合成一句；人生時間軸旁邊另外列流年數和流年印記（不計分，所以不在流派裡）
+    // 今天合成一句；人生時間軸旁邊另外列流年數和流年印記（不計分，所以不在流派裡）
     for (const s of systems) assert.ok(allowed.has(s) || s === 'daily' || (name.startsWith('人生時間軸') && ['numerology', 'maya'].includes(s)), `${name} 沒用到 ${s} 卻列了`);
-    // 用到八字、紫微：從哪天換年（今日只看今天，不講換年）；有出生時間才講 23 點後出生算哪一天
+    // 用到八字、紫微：從哪天換年（今天只看今天，不講換年）；有出生時間才講 23 點後出生算哪一天。
+    // 運勢、人生時間軸的紫微跟著八字的干支年、干支月（ziwei.span），不從正月初一換，兩種只會寫一種
     for (const s of ['bazi', 'ziwei']) {
       if (!allowed.has(s)) continue;
-      if (!name.startsWith('今日')) assert.ok(b.dates.includes(`${s}.year`), `${name} 沒寫 ${s} 從哪天換年`);
+      const spans = [`${s}.year`, `${s}.span`].filter((c) => b.dates.includes(c));
+      if (!name.startsWith('今天')) assert.deepEqual(spans, [/^(運勢|人生時間軸)/.test(name) && s === 'ziwei' ? 'ziwei.span' : `${s}.year`], `${name} 寫 ${s} 從哪天換年`);
       assert.equal(b.dates.includes(`${s}.birth`), !/沒時間/.test(name) && !b.limits.some((t) => t.startsWith('沒有出生時間：八字')), `${name} ${s} 出生算哪一天`);
     }
     // 解惑：起卦固定 23 點換日，每一種起法都要講（V2 C8）
@@ -119,7 +127,7 @@ test('5E：限制句照老師口吻——不猜、不講 App 自己、不嚇人�
 
 test('5E：照這個人實際用到的列——沒排紫微、沒填血型、沒做測驗、沒有出生時間、沒填性別的，不列沒用到的，並說少了什麼', () => {
   const noHour = '沒有出生時間：八字只看年、月、日三柱。';
-  for (const make of [(o) => B.dayBasis({ systems: ['八字'], ...o }), B.yearBasis, B.peopleBasis, (o) => topic('home', o)]) {
+  for (const make of [(o) => B.dayBasis({ systems: ['八字'], ...o }), B.spanBasis, B.yearBasis, B.peopleBasis, (o) => topic('home', o)]) {
     assert.ok(make({ noHour: true }).limits.includes(noHour));
     assert.ok(!make({ noHour: false }).limits.includes(noHour));
   }
@@ -132,10 +140,22 @@ test('5E：照這個人實際用到的列——沒排紫微、沒填血型、沒
     assert.ok(make({ noHour: false }).dates.includes('bazi.birth'));
   }
   assert.ok(!B.divineBasis({ noHour: true }).limits.includes(noZiwei), '沒有加命盤那一段就不講');
-  // 換星座那天出生、沒填時間：今天的好壞沒有用到星座，就不列西洋占星
-  assert.deepEqual(B.dayBasis({ systems: ['八字', '生命靈數', '農民曆'] }).schools, ['fuyi', 'numerology']);
+  // 今天看兩家：都有才寫怎麼合看；沒有出生時間時講清楚占星少看了什麼
+  assert.deepEqual([B.dayBasis({ systems: ['八字', '占星'] }).schools, B.dayBasis({ systems: ['八字', '占星'] }).cites], [['fuyi', 'western'], ['verdict:合看']]);
+  assert.deepEqual([B.dayBasis({ systems: ['八字'] }).schools, B.dayBasis({ systems: ['八字'] }).cites], [['fuyi'], []]);
+  assert.match(limits(B.dayBasis({ systems: ['八字', '占星'], noHour: true })), /占星少了上升和天頂，月亮的位置看不準也不算/);
+  // 這個月、今年：沒有紫微命盤就寫清楚只看八字一家；犯太歲只有一年才講
+  assert.ok(B.spanBasis({ ziwei: 'default' }).cites.includes('verdict:合看') && !B.spanBasis({}).cites.includes('verdict:合看'));
+  assert.match(limits(B.spanBasis({})), /等級只看八字一家/);
+  assert.ok(!B.spanBasis({}).schools.some((k) => k.startsWith('ziwei')));
+  assert.deepEqual(['month', 'year'].map((type) => B.spanBasis({ type }).schools.includes('folk-taisui')), [false, true]);
   assert.ok(!B.yearBasis({ natal: false }).schools.includes('western'));
   assert.doesNotMatch(limits(B.yearBasis({ natal: false })), /土星/);
+  // 人生時間軸：有紫微命盤才列紫微；沒有就寫清楚等級只看八字一家
+  assert.ok(B.yearBasis({ ziwei: 'default' }).schools.includes('ziwei-default') && B.yearBasis({ ziwei: 'default' }).cites.includes('verdict:合看'));
+  assert.match(limits(B.yearBasis({ ziwei: 'default' })), /紫微的化祿、化忌進不進命宮/);
+  assert.ok(!B.yearBasis({}).schools.some((k) => k.startsWith('ziwei')));
+  assert.match(limits(B.yearBasis({})), /等級只看八字一家/);
   // 專題：沒有紫微時不列紫微，寫清楚為什麼；占星、生命靈數有講到才列；測驗只有財運用得到
   assert.ok(!topic('home', {}).schools.some((k) => k.startsWith('ziwei')));
   assert.match(limits(topic('home', {})), /紫微要有出生時間和性別才排得出來/);
@@ -178,16 +198,26 @@ test('5E：照這個人實際用到的列——沒排紫微、沒填血型、沒
   assert.equal(new Set(TOPIC_LIST.map(({ id }) => topic(id, { ziwei: 'default', gan: ['庚'] }).limits[0])).size, TOPIC_LIST.length);
 });
 
-test('5E：限制句和程式對得上——時運的取樣、大師數、流年換年、2/29、合盤的比例、農民曆不計分、綜合推薦比哪幾項', () => {
+test('5E：限制句和程式對得上——今天看哪些、這個月和今年看哪兩家、大師數、流年換年、2/29、合盤的比例、農民曆不計分、綜合推薦比哪幾項', () => {
   const today = { y: 2026, m: 12, d: 18 };
-  // 「一整年看每個月的 1、8、15、22 日」
-  const days = [...new Set(periodDates('year', today).map((x) => x.d))];
-  assert.ok(limits(B.periodBasis('year')).includes(`每個月的 ${days.join('、')} 日`), `程式取 ${days.join('、')}`);
-  // 其他期間每一天都看，不寫取樣
-  for (const { id } of PERIODS.filter((x) => x.id !== 'year')) {
-    assert.ok(periodDates(id, today).every((x, i, a) => i === 0 || (Date.UTC(x.y, x.m - 1, x.d) - Date.UTC(a[i - 1].y, a[i - 1].m - 1, a[i - 1].d)) === 864e5), id);
-    assert.doesNotMatch(limits(B.periodBasis(id)), /每個月的/);
+  const me = { ...PEOPLE.王小明, ...chartsOf(PEOPLE.王小明, today) };
+  // 「八字看天干、地支是不是喜用，再加減沖生肖、沖日支、逢合」「占星看月亮、太陽、金星、火星」：把 90 天的加減全部攤開來對
+  const day = limits(B.dayBasis({ systems: ['八字', '占星'] }));
+  const bodies = new Set();
+  for (let i = 0; i < 90; i += 1) {
+    const [bazi, sky, ...more] = verdictOfDay(addDays(today, i), me).sides;
+    assert.deepEqual([bazi.system, sky.system, more.length], ['八字', '占星', 0], '農民曆、流日數不在裡面');
+    for (const x of bazi.items.slice(2)) assert.match(x.k, /^沖(生肖|日支)$|合/, x.k);
+    for (const x of sky.items) bodies.add(x.body);
   }
+  assert.deepEqual([...bodies].sort(), ['Mars', 'Moon', 'Sun', 'Venus']);
+  for (const t of ['沖生肖、沖日支、逢合', '月亮、太陽、金星、火星', '水星不分順逆', '農民曆', '不影響等級']) assert.ok(day.includes(t), t);
+  // 「等級看八字……加上紫微的化祿、化忌進不進命宮；占星的行運只列在旁邊」
+  for (const c of [...monthsAhead({ ...me, today, months: 7 }), ...yearCells({ ...me, today })]) {
+    assert.deepEqual(c.verdict.sides.map((x) => x.system), ['八字', '紫微']);
+    for (const x of c.verdict.sides[1].items) assert.ok(['化祿', '化忌'].includes(x.k), x.k);
+  }
+  assert.match(limits(B.spanBasis({ type: 'year', ziwei: 'default' })), /加上紫微的化祿、化忌進不進命宮；占星的行運只列在旁邊，不影響等級/);
   // 「11、22、33 不另外當大師數看」：1990/8/15 加起來 33，主命數是 6
   assert.deepEqual([lifePath({ y: 1990, m: 8, d: 15 }).total, lifePath({ y: 1990, m: 8, d: 15 }).number], [33, 6]);
   assert.match(limits(B.numerologyBasis()), /11、22、33 不另外當大師數看/);
@@ -204,13 +234,8 @@ test('5E：限制句和程式對得上——時運的取樣、大師數、流年
   for (let a = 1; a <= 260; a += 13) for (let b = 1; b <= 260; b += 1) { n += 1; if (pairSummary(a, b).main.endsWith('Color')) color += 1; }
   assert.ok(Math.abs(color / n - 0.6) < 0.03, `實際 ${(color / n).toFixed(3)}`);
   assert.match(limits(B.mayaPairBasis({ main: 'analogColor' })), /大約六成/);
-  // 「農民曆…不影響今天的好壞」
-  const bazi = buildBazi({ date: birth, time: { h: 6, mi: 20 }, lat: 25.04, lon: 121.5, tz: 'Asia/Taipei' }, { gender: '男', today });
-  const daily = dailyIndex({ date: today, bazi, signIndex: 4, birth });
-  assert.deepEqual(daily.parts.filter((x) => x.delta === null && x.score === undefined).map((x) => x.system), ['農民曆']);
-  assert.deepEqual(B.dayBasis({ systems: daily.parts.map((x) => x.system) }).schools, ['western', 'fuyi', 'numerology']);
   // 「生命靈數和瑪雅的流年只列在旁邊，不影響好壞」：換一個生日日期（只差在生命靈數、瑪雅），每一年的分數一樣
-  const line = (d) => buildLifeline({ bazi, natal: null, birth: { ...birth, d }, today, gender: '男' }).years.map((y) => y.score);
+  const line = (d) => buildLifeline({ bazi: me.bazi, ziwei: me.ziwei, natal: null, birth: { ...birth, d }, today, gender: '男' }).years.map((y) => [y.level, y.score]);
   assert.deepEqual(line(15), line(16));
   // 綜合推薦比六項：多一項或少一項，「把天賦、興趣…一起比」那句要一起改
   assert.deepEqual(Object.keys(OVERALL_PARTS), ['talent', 'interest', 'personality', 'ready', 'priority', 'future']);

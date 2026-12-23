@@ -5,6 +5,7 @@ import { buildIcs, escapeText, foldLine } from '../js/core/ics.js';
 import { reminderEvents, lichunOf, REMINDER_KINDS } from '../js/core/reminders.js';
 import { buildBazi } from '../js/core/bazi.js';
 import { buildNatal } from '../js/core/natal.js';
+import { buildZiwei } from '../js/core/ziwei.js';
 
 const enc = new TextEncoder();
 
@@ -55,9 +56,14 @@ test('提醒清單：1990/8/15 卯時男命、2026/11/25 起——月份、水�
   assert.ok(has('mercury', '2027-02-10', /水星逆行/));
   assert.ok(ev.find((e) => e.kind === 'mercury').end.d === 3);
   assert.ok(has('eclipse', '2027-08-02', /全日食/));
-  assert.ok(has('months', '2026-12-07', /本月小心：庚子月/));
+  assert.ok(has('months', '2026-12-07', /本月偏守：庚子月/));
   assert.ok(has('years', '2028-08-10', /交大運：戊子（七殺）/)); // 1998/8/10 起運，每 10 年一步
-  assert.ok(has('years', '2032-02-04', /2032 年小心：伏吟、沖太歲/));
+  assert.ok(has('years', '2032-02-04', /2032 年偏守：伏吟、沖太歲/), '沒有紫微命盤：只有八字一家說，寫「偏守」');
+  // 有紫微命盤：兩家都說要守的寫「要守」；八字看要守、紫微看順的 2032 年是「平」，不提醒
+  const both = reminderEvents({ bazi, ziwei: buildZiwei(input, { gender: '男', at: today }), natal: buildNatal(input), birth: input.date, today, gender: '男' });
+  assert.ok(both.some((e) => e.kind === 'years' && /^2028 年要守/.test(e.title)), both.filter((e) => e.kind === 'years').map((e) => e.title).join('｜'));
+  assert.ok(!both.some((e) => /^2032 年/.test(e.title)));
+  assert.ok(both.some((e) => e.kind === 'months' && /^本月要守：戊申月/.test(e.title)));
   // 只有今天以後、依日期排序、id 不重複
   for (let i = 1; i < ev.length; i += 1) assert.ok(`${ev[i - 1].date.y}${ev[i - 1].date.m}`.length && Date.UTC(ev[i].date.y, ev[i].date.m - 1, ev[i].date.d) >= Date.UTC(ev[i - 1].date.y, ev[i - 1].date.m - 1, ev[i - 1].date.d));
   assert.equal(new Set(ev.map((e) => e.id)).size, ev.length);

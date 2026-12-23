@@ -2,7 +2,7 @@
 // (1) 12 月看，總評把今年排成時機：「2026（36 歲）是轉換的好時機」「2026（59 歲）是衝的年份」，那一年的流年到立春只剩七週；
 //     1967 年生（明年滿 60）的每一種填法都排 2026。
 // (2) 時機那一點寫「好時機」「衝的年份」，同一頁工作時間軸的那一年卻標「穩」（流年平，或順而沒有變動、升遷的訊號）：
-//     840 組有 251 組對不上；流年「注意」的年份標「守」，總評寫「是轉換的時機」。
+//     840 組有 251 組對不上；流年要守的年份標「守」，總評寫「是轉換的時機」。
 // 改成：離下一個立春 90 天內（lateInYear），轉換、衝刺、別裸辭、長輩開始新的事都從明年排；
 // 時機那一點照時間軸那一年的衝、穩、守講（衝：好時機、衝的年份；穩：照計畫…；守：宜守，…先求穩），只有衝的年份標好。離線可跑。
 import { test } from 'node:test';
@@ -46,7 +46,7 @@ function rng(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-const LEVELS = ['順', '小順', '平', '注意', '小心'];
+const LEVELS = ['順', '偏順', '平', '偏守', '守'];
 const TAGS = [...GO_TAGS, '比肩年', '劫財年', '正印年', '值太歲', '天干是喜用'];
 const decade = (r) => Array.from({ length: 10 }, (_, i) => ({
   year: 2026 + i,
@@ -143,8 +143,8 @@ test('時機那一點和工作時間軸同一個判斷：衝的年份才講好�
           const v = /；(\d{4})（\d+ 歲）[^；]*?(好時機|衝的年份)。$/.exec(m.verdict);
           if (v) assert.equal(modeOf.get(Number(v[1])), 'go', `${at}｜${m.verdict}`);
           // 留下來的人不遞辭呈；還沒有工作的人擇日挑面試、報到
-          if (id === 'stay') assert.equal(pt.so, '談升遷、加薪的日子，用「時運 → 擇日」挑順的。', at);
-          if (act === '起步') assert.equal(pt.so, '面試、報到的日子，用「時運 → 擇日」挑順的。', at);
+          if (id === 'stay') assert.equal(pt.so, '談升遷、加薪的日子，用「運勢 → 挑日子」挑順的。', at);
+          if (act === '起步') assert.equal(pt.so, '面試、報到的日子，用「運勢 → 挑日子」挑順的。', at);
           assert.deepEqual(lintMaster(m, { birthYear: by, year: 2026 }), [], at);
         }
       }
@@ -156,7 +156,7 @@ test('時機那一點和工作時間軸同一個判斷：衝的年份才講好�
 
 test('重現：59 歲的阿明（1967 年生）準備好再換——年中寫「2026（59 歲）照計畫轉換」（以前「是轉換的好時機」，流年平、時間軸標穩）；12 月改講 60 歲以後', () => {
   const years = [
-    { year: 2026, level: '平', tags: ['傷官年'] }, { year: 2027, level: '小順', tags: ['七殺年'] },
+    { year: 2026, level: '平', tags: ['傷官年'] }, { year: 2027, level: '偏順', tags: ['七殺年'] },
     ...Array.from({ length: 8 }, (_, i) => ({ year: 2028 + i, level: '平', tags: [] })),
   ];
   assert.equal(careerTimeline(years)[0].mode, 'steady');
@@ -169,7 +169,7 @@ test('重現：59 歲的阿明（1967 年生）準備好再換——年中寫「
     inVerdict: false,
     claim: '2026（59 歲）照計畫轉換',
     because: '2026（59 歲）流年「平」，逢傷官年（主改變、表現）：可以動，但照計畫走，不必搶快。',
-    so: '面試、簽約、遞辭呈的日子，用「時運 → 擇日」挑順的。',
+    so: '面試、簽約、遞辭呈的日子，用「運勢 → 挑日子」挑順的。',
   });
   // 12 月：今年剩不到三個月、60 歲前沒有別的年份，照長輩講 60 歲以後哪一年適合開始新的事（和時間軸 60 歲起的「動」同一個判斷）
   const late = careerMaster(careerPlan({ ...base, today: LATE }), TALENT);
@@ -178,9 +178,9 @@ test('重現：59 歲的阿明（1967 年生）準備好再換——年中寫「
   for (const m of [mid, late]) assert.deepEqual(lintMaster(m, { birthYear: 1967, year: 2026 }), []);
 });
 
-test('想半年內換：12 月看就是明年——明年不是「小心」就排明年；留下往上走的衝刺年也從明年找', () => {
+test('想半年內換：12 月看就是明年——明年不是最要守的那兩年就排明年；留下往上走的衝刺年也從明年找', () => {
   const years = [
-    { year: 2026, level: '順', tags: ['正官年'] }, { year: 2027, level: '平', tags: [] }, { year: 2028, level: '小順', tags: ['傷官年'] },
+    { year: 2026, level: '順', tags: ['正官年'] }, { year: 2027, level: '平', tags: [] }, { year: 2028, level: '偏順', tags: ['傷官年'] },
     ...Array.from({ length: 7 }, (_, i) => ({ year: 2029 + i, level: '平', tags: [] })),
   ];
   const base = { ranked: RANKED, ys: YS, years, name: '阿明', age: 36, birthYear: 1990, life: 'work' };
@@ -189,6 +189,9 @@ test('想半年內換：12 月看就是明年——明年不是「小心」就�
   assert.equal(soonMid.path.year, 2026);
   assert.equal(soonLate.path.year, 2027);
   assert.equal(careerMaster(soonLate, TALENT).verdict, '阿明天賦屬專業技術型，宜準備好再換到「AI 工程師」；2027（37 歲）照計畫轉換。');
+  // 明年是最要守的那兩年之一：不排明年，改排近三年裡可以轉的那一年
+  const guard = years.map((y) => (y.year === 2027 ? { ...y, level: '守', score: -3 } : y));
+  assert.equal(careerPlan({ ...base, years: guard, ...FORMS.soon, today: LATE }).path.year, 2028);
   const stayMid = careerPlan({ ...base, ...FORMS.stay, today: MID });
   const stayLate = careerPlan({ ...base, ...FORMS.stay, today: LATE });
   assert.equal(stayMid.path.year, 2026);
@@ -211,10 +214,10 @@ test('長輩：12 月看不說「今年適合開始新的事」；只有今年�
     tone: 'info',
     claim: '接下來這幾年照自己的步調過',
     because: '2027（79 歲）起的 9 年沒有流年順又逢變動的年份：日子以安穩為主，想做的事不用趕。',
-    so: '想做的事挑順的日子開始：用「時運 → 擇日」。',
+    so: '想做的事挑順的日子開始：用「運勢 → 挑日子」。',
   });
   // 今年和三年後都是動：12 月看講三年後
-  const two = only.map((y) => (y.year === 2029 ? { ...y, level: '小順', tags: ['正財年'] } : y));
+  const two = only.map((y) => (y.year === 2029 ? { ...y, level: '偏順', tags: ['正財年'] } : y));
   assert.equal(timingOf(careerMaster(careerPlan({ ...base, years: two, today: LATE }), TALENT)).claim, '2029（81 歲）適合開始新的事');
   // 年中、沒有動的年份：照舊講這十年
   const none = only.map((y) => ({ ...y, level: '平', tags: [] }));

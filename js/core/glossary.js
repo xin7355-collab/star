@@ -172,6 +172,9 @@ const NO_AUTO = new Set(['沖', '八字', '五行', '人格', '紫微', '財帛'
 /** 會自動比對的術語寫法（長的在前） */
 export const TERMS = [...Object.keys(GLOSSARY), ...Object.keys(ALIAS)].filter((t) => !NO_AUTO.has(t)).sort((a, b) => b.length - a.length);
 
+/** 「今天喜神在西北」裡的「天喜」不是桃花星的天喜：「天」和前面那個字是同一個詞（今天、這天、每天） */
+const midWord = (s, i) => s[i] === '天' && /[今明昨這那每當幾整]/.test(s[i - 1] || '');
+
 /**
  * 一段文字裡用到的術語（長的先比，「偏財星」不會同時算成「偏財」和「財星」以外的重複；同義的只算一次）
  * @returns {{term:string, text:string}[]} 依第一次出現的順序
@@ -183,7 +186,7 @@ export function termsIn(text) {
   for (const t of TERMS) {
     let i = s.indexOf(t);
     while (i !== -1) {
-      if (!taken.slice(i, i + t.length).some(Boolean)) {
+      if (!midWord(s, i) && !taken.slice(i, i + t.length).some(Boolean)) {
         for (let k = i; k < i + t.length; k += 1) taken[k] = true;
         const key = ALIAS[t] || t;
         if (!found.has(key) || found.get(key) > i) found.set(key, i);

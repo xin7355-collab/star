@@ -9,7 +9,8 @@ import { memberOf, pairOf, familyOverview, BRIDGE } from '../js/core/family.js';
 import { coupleReading, sharedDays, STATUSES, RED_FLAGS, LEVELS, notCouple, notCoupleNote, defaultPartner } from '../js/core/couple.js';
 import { RELATIONS } from '../js/core/records.js';
 import { jargonIn, voiceProblems } from '../scripts/copy-rules.mjs';
-import { chooseDays } from '../js/core/timing.js';
+import { chooseDays } from '../js/core/choose-days.js';
+import { isBad } from '../js/core/levels.js';
 import { scorePair, relationStory } from '../js/core/synastry.js';
 import { buildNatal } from '../js/core/natal.js';
 import { lintMaster } from './helpers/copy-lint.js';
@@ -152,7 +153,7 @@ test('今年要多體諒誰：交往中、已婚才列（familyOverview 的 watc
   assert.equal(dating.thisYear.length, 0);
 });
 
-test('兩個人都順的日子：兩人都沒被排除、分數都至少 60，依比較低的那個分數排', () => {
+test('兩個人都順的日子：兩人都沒被排除、都不是要守的日子、分數都至少 60，依比較低的那個分數排', () => {
   const a = chooseDays('love', { from: TODAY, days: 45, bazi: ME.bazi, gender: '男' }).days;
   const b = chooseDays('love', { from: TODAY, days: 45, bazi: MOM.bazi, gender: '女' }).days;
   const r = sharedDays(a, b, 3);
@@ -161,14 +162,17 @@ test('兩個人都順的日子：兩人都沒被排除、分數都至少 60，�
     const x = a.find((q) => q.iso === d.iso);
     const y = b.find((q) => q.iso === d.iso);
     assert.ok(!x.marks.length && !y.marks.length);
+    assert.ok(!isBad(x.level) && !isBad(y.level), d.iso);
     assert.equal(d.score, Math.min(x.score, y.score));
     assert.ok(d.score >= 60);
   }
   for (let i = 1; i < r.length; i += 1) assert.ok(r[i - 1].score >= r[i].score);
   // 合成資料：一方很順、一方很低的日子不推薦
-  const fake = (iso, score, marks = []) => ({ iso, label: iso, score, marks, reasons: [{ tone: 'good', text: '宜' }], ganzhi: '' });
+  const fake = (iso, score, marks = [], level = '平') => ({ iso, label: iso, score, level, marks, reasons: [{ tone: 'good', text: '宜' }], ganzhi: '' });
   const s = sharedDays([fake('d1', 90), fake('d2', 80), fake('d3', 95, ['歲破'])], [fake('d1', 50), fake('d2', 70), fake('d3', 90)]);
   assert.deepEqual(s.map((d) => d.iso), ['d2']);
+  // 其中一個人今日寫「要守」的那天，分數再高也不推薦
+  assert.deepEqual(sharedDays([fake('d1', 90, [], '偏守'), fake('d2', 70)], [fake('d1', 90), fake('d2', 70)]).map((d) => d.iso), ['d2']);
 });
 
 test('文案檢查：真的星盤合盤（度數相位）＋八字合婚、只有太陽星座的快速配對，斷語一句話、每一點都有原因和做法', () => {

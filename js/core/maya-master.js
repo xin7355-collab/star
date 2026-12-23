@@ -249,7 +249,7 @@ export function mayaPairMaster({ a, b, sum, code = null, days = null }) {
     combos: [
       { label: '配對', why: '星盤＋八字合婚：感情相處的細節、兩人都順的日子', go: ['oracle', { panel: 'match' }] },
       { label: '家人關係', why: '家人之間誰幫誰、哪裡會摩擦、怎麼相處', go: ['destiny', { tool: 'family' }] },
-      { label: '今日', why: '每天的瑪雅印記和你的關係', go: ['today', {}] },
+      { label: '今天的運勢', why: '每天的瑪雅印記和你的關係', go: ['today', {}] },
     ],
   };
 }
@@ -406,10 +406,10 @@ export function mayaSelfMaster(mine, { name = '你', yearKin = null } = {}) {
     points: withSpan(points, natalSpan()),
     why,
     remedies,
-    boosts: ['重要的事挑支持日、引導日做；每天的印記落在哪個位置，看「今日」。'],
+    boosts: ['重要的事挑支持日、引導日做；每天的印記落在哪個位置，看「運勢」的推算過程。'],
     yearRel,
     combos: [
-      { label: '今日', why: '每天的瑪雅印記和你的關係', go: ['today', {}] },
+      { label: '今天的運勢', why: '每天的瑪雅印記和你的關係', go: ['today', {}] },
       { label: '綜合解讀', why: '瑪雅和八字、星盤這些一起看，哪些說法一致', go: ['destiny', { tool: 'reading' }] },
     ],
   };

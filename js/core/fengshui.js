@@ -270,7 +270,7 @@ export function ziweiWealthStore(ziwei) {
 }
 
 /**
- * 那一年開運擺設不放的方位（算法和出處在 year-sha.js，解惑、今日用同一份）。
+ * 那一年開運擺設不放的方位（算法和出處在 year-sha.js，解惑、運勢用同一份）。
  * 宅盤建議（xuankong.js houseAdvice）也用這一份：以前宅盤只疊五黃，同一頁飛星卡寫南方有五黃、太歲，宅盤只寫五黃（V2 F4）。
  */
 export const badDirs = (fs) => yearSha(fs.year);

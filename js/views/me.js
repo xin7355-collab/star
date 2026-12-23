@@ -132,7 +132,7 @@ export function mountMe(root, ctx) {
       const latest = person ? ctx.getPeople().find((x) => x.id === person.id) || person : null;
       const saved = ctx.savePerson(
         { ...(latest || {}), id: person ? person.id : newId('p'), name: form.getName() || '未命名', gender: form.getGender(), self: isSelf, relation: relationSel ? relationSel.value : '', fullName, altNames, bloodType: bloodSel.value, birthOrder: Number(orderSel.value), raw: form.toRaw(), createdAt: person?.createdAt },
-        // 只有第一次輸入、或編輯正在查看的人時才切換；新增家人不搶走「我」的位置（今日、時運預設看自己）
+        // 只有第一次輸入、或編輯正在查看的人時才切換；新增家人不搶走「我」的位置（運勢預設看自己）
         { activate: first || (person && person.id === ctx.getActive()?.id) },
       );
       if (!saved.ok) return ctx.toast(saved.error);
@@ -228,7 +228,7 @@ export function mountMe(root, ctx) {
       h(
         'div',
         { class: 'actions' },
-        h('button', { type: 'button', class: 'btn primary', text: '今日運勢', onclick: () => ctx.go('today') }),
+        h('button', { type: 'button', class: 'btn primary', text: '看今天的運勢', onclick: () => ctx.go('today') }),
         h('button', { type: 'button', class: 'btn', text: '命盤解讀', onclick: () => ctx.go('destiny') }),
         h('button', {
           type: 'button',
@@ -389,7 +389,7 @@ export function mountMe(root, ctx) {
     (cardMod ? Promise.resolve().then(() => draw(cardMod)) : import('./person-card.js').then((m) => { cardMod = m; return draw(m); })).catch(fail);
   }
 
-  // 準度紀錄（昨天過得順不順）：打開才載入。每次打開都重畫，剛匯入的備份、剛在今日按的都看得到
+  // 準度紀錄（昨天過得順不順）：打開才載入。每次打開都重畫，剛匯入的備份、剛在運勢按的都看得到
   function renderLog() {
     const me = ctx.getPeople().find((p) => p.self);
     if (!me) return null;

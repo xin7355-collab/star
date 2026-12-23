@@ -127,13 +127,21 @@ test('交運那一年的文字：綜合解讀補交運日、叮嚀改講月日�
   const yunLine = r.areas.find((a) => a.id === 'career').points.find((p) => /^目前大運/.test(p.text)).text;
   assert.match(yunLine, /^目前大運 丁亥（2018–2027，今年 8\/10 才換戊子）是「正財」運：/);
   // 八字看順、下一步轉守：以前會寫「想做的事趁今年做：2028 年（38 歲）起要開始守」，今年和 2028 年是同一年。
-  // 這張盤 2028 年八字看辛苦（叮嚀照八字給，V2 X1），把那一家改成順來測
-  const good = { ...r, signals: { ...r.signals, year: r.signals.year.map((s) => (s.system === '八字' ? { ...s, tone: 'good' } : s)) } };
+  // 這張盤 2028 年要守（叮嚀照八字、紫微給），把主要看的兩家都改成順來測
+  const good = { ...r, signals: { ...r.signals, year: r.signals.year.map((s) => (['八字', '紫微'].includes(s.system) ? { ...s, tone: 'good' } : s)) } };
+  assert.equal(good.signals.year.filter((s) => s.tone === 'good' && ['八字', '紫微'].includes(s.system)).length, 2, '兩家都在，才會是「順」');
   assert.equal(synthesize(good, { year: 2028, birthYear: 1990 }).closing, '想做的事趁今年 8/10 前做：之後要開始守。');
-  // 叮嚀沒講到交運那天時，今年那一點的做法要講
+  // 今年要守、又在今年換到要守的大運：叮嚀講交運那天，今年那一點的做法就不再講一次；完整解讀照樣列
+  const sums = (m) => m.points.map((p) => p.sumSo || p.so).join('');
   const real = synthesize(r, { year: 2028, birthYear: 1990 });
-  assert.doesNotMatch(real.closing, /8\/10/);
-  assert.match(real.points.map((p) => p.sumSo || p.so).join(''), /今年 8\/10 前先存糧、打底/);
+  assert.equal(real.closing, '趁現在多存糧：今年 8/10 起要開始守。');
+  assert.doesNotMatch(sums(real), /8\/10/);
+  assert.match(real.points.map((p) => p.so).join(''), /今年 8\/10 前先存糧、打底：存好緊急預備金/);
+  // 叮嚀先講兩家都點名的事、沒講到交運那天時，今年那一點的做法要講
+  const both = { ...r, signals: { ...r.signals, year: r.signals.year.map((s) => (['八字', '紫微'].includes(s.system) ? { ...s, bad: ['人際'], good: [] } : s)) } };
+  const guard = synthesize(both, { year: 2028, birthYear: 1990 });
+  assert.equal(guard.closing, '說話留三分：其他照步調走，守住就是贏。');
+  assert.match(sums(guard), /今年 8\/10 前先存糧、打底。/);
   const soon = (tone) => ({ next: { tone, startYear: 2028, start: at(2028, 8, 10) } });
   assert.equal(synthClosing({ overall: 'good', nextYun: soon('bad'), birthYear: 1990, year: 2027 }), '想做的事趁今年做：2028 年（38 歲）起要開始守。', '交運前一年照舊寫年份');
   assert.equal(synthClosing({ overall: 'calm', nextYun: soon('bad'), birthYear: 1990, year: 2028 }), '趁現在多存糧：今年 8/10 起要開始守。');

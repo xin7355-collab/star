@@ -122,9 +122,9 @@ function withOther(patch, fn) {
 export function buildZiwei(input, { gender, solarTime = 'standard', at = null, sect = 1, school = 'default', yearDivide = 'normal', flows = null } = {}) {
   if (!input.time) return { ok: false, error: '紫微命盤需要出生時間（命宮看時辰）。請在名單裡補上時間。' };
   if (gender !== '男' && gender !== '女') return { ok: false, error: '紫微命盤需要性別（大限順逆行看性別）。請在名單裡選擇性別。' };
-  // 流日的四化表要在 withConfig 外面先取好：沒有先寫好的派別要向 iztro 取，它自己也會設定、還原 iztro，
-  // 包在裡面會把這次的派別設定提早改回預設
-  const table = flows ? yearMutagenTable({ school }) : null;
+  // 四化表要在 withConfig 外面先取好：沒有先寫好的派別要向 iztro 取，它自己也會設定、還原 iztro，
+  // 包在裡面會把這次的派別設定提早改回預設。流日用它；命盤也帶著（mutagenTable），之後看哪一年、哪一個月都不用再叫 iztro
+  const table = yearMutagenTable({ school });
   return withConfig({ school, yearDivide, sect }, () => chartOf(input, { gender, solarTime, at, school, flows, table }));
 }
 
@@ -336,7 +336,7 @@ function settingEdges(chart, { y, m, d, h, gender, ming }) {
   return out;
 }
 
-function chartOf(input, { gender, solarTime, at, school, flows = null, table = null }) {
+function chartOf(input, { gender, solarTime, at, school, flows = null, table }) {
   const clk = baziClock(input, { solarTime });
   if (!clk.ok) return clk;
   const { y, m, d, h } = clk.clock;
@@ -419,6 +419,7 @@ function chartOf(input, { gender, solarTime, at, school, flows = null, table = n
     bodyBranch: chart.earthlyBranchOfBodyPalace,
     palaces,
     horoscope,
+    mutagenTable: table,
     flows: flows ? flowsOf(chart, flows, table) : null,
   };
 }

@@ -8,6 +8,7 @@ import { retrogradePeriods, eclipsesBetween, monthChangesBetween } from './timin
 import { mayaKin, nextKinDate } from './maya-kin.js';
 import { addDays, isoDate } from './date.js';
 import { youTo } from './you-name.js';
+import { isBad } from './levels.js';
 
 export const REMINDER_KINDS = [
   { id: 'months', label: '要注意的月份（每月一開始提醒）' },
@@ -27,12 +28,12 @@ export function lichunOf(year) {
 }
 
 /**
- * @param {{bazi?:object, natal?:object, birth:{y,m,d}, today:{y,m,d}, gender?:string, personId?:string, name?:string,
+ * @param {{bazi?:object, ziwei?:object|null, natal?:object, birth:{y,m,d}, today:{y,m,d}, gender?:string, personId?:string, name?:string,
  *          self?:boolean, kinds?:string[], lifeline?:object, months?:object[]}} input kinds 不給就全部；
  *   lifeline、months 是畫面已經算好的 buildLifeline、monthsAhead 結果，給了就不重算（手機上省約 40 毫秒）
  * @returns {Array<{id,kind,date,end?,title,desc,alarm}>} 依日期排序；只有今天以後的
  */
-export function reminderEvents({ bazi = null, natal = null, birth, today, gender = '', personId = 'me', name = '', self = true, kinds = REMINDER_KINDS.map((k) => k.id), lifeline = null, months = null, mayaCount = 'dreamspell' }) {
+export function reminderEvents({ bazi = null, ziwei = null, natal = null, birth, today, gender = '', personId = 'me', name = '', self = true, kinds = REMINDER_KINDS.map((k) => k.id), lifeline = null, months = null, mayaCount = 'dreamspell' }) {
   const want = new Set(kinds);
   const who = self || !name ? '' : `（${name}）`;
   const todayIso = isoDate(today);
@@ -49,11 +50,11 @@ export function reminderEvents({ bazi = null, natal = null, birth, today, gender
   const lifeOn = (d) => lifeOf(isoDate(d) < isoDate(lichunOf(d.y)) ? d.y - 1 : d.y);
 
   if (want.has('months') && bazi) {
-    for (const m of months || monthsAhead({ bazi, today })) {
-      if (m.level !== '注意' && m.level !== '小心') continue;
+    for (const m of months || monthsAhead({ bazi, ziwei, today })) {
+      if (!isBad(m.level)) continue;
       // 這個月已經開始了：提醒放今天
       const start = isoDate(m.start) < todayIso ? today : m.start;
-      add('months', start, { title: `本月${m.level}${who}：${m.ganzhi}月`, desc: `${md(m.start)}～${md(m.end)}。${m.notes.map((n) => n.text).join(' ')}`, alarm: 'morning' });
+      add('months', start, { title: `本月${m.level === '守' ? '要守' : m.level}${who}：${m.ganzhi}月`, desc: `${md(m.start)}～${md(m.end)}。${m.notes.map((n) => n.text).join(' ')}`, alarm: 'morning' });
     }
   }
   if (want.has('mercury')) {
@@ -79,11 +80,11 @@ export function reminderEvents({ bazi = null, natal = null, birth, today, gender
     }
   }
   if (want.has('years') && bazi) {
-    const L = lifeline || buildLifeline({ bazi, natal, birth, today, gender, years: 10, mayaCount });
+    const L = lifeline || buildLifeline({ bazi, ziwei, natal, birth, today, gender, years: 10, mayaCount });
     for (const y of L.years) {
-      if (y.level !== '注意' && y.level !== '小心') continue;
+      if (!isBad(y.level)) continue;
       const why = WARN_TAGS.filter((t) => y.tags.includes(t)).slice(0, 3).join('、') || y.tags[0] || '';
-      add('years', lichunOf(y.year), { title: `${y.year} 年${y.level}${who}${why ? `：${why}` : ''}`, desc: `${levelText(y.level, lifeOf(y.year))}細節在「人生時間軸」的 ${y.year} 年。`, alarm: 'morning' });
+      add('years', lichunOf(y.year), { title: `${y.year} 年${y.level === '守' ? '要守' : y.level}${who}${why ? `：${why}` : ''}`, desc: `${levelText(y.level, lifeOf(y.year), y.flat)}細節在「人生時間軸」的 ${y.year} 年。`, alarm: 'morning' });
     }
     // 交大運：用 buildBazi 的交運日（和大運卡、流年、近期提醒同一個日期，V2 A4）
     if (bazi.yun) {

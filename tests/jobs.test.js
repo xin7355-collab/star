@@ -12,6 +12,7 @@ import { NATURES as CAREER_NATURES, buildCareer, careerTimeline, TIMELINE_MODE }
 import { EMERGING } from '../js/core/emerging.js';
 import { sanitizePerson } from '../js/core/records.js';
 import { buildBazi, yongShen } from '../js/core/bazi.js';
+import { buildZiwei } from '../js/core/ziwei.js';
 import { buildLifeline } from '../js/core/lifeline.js';
 import { personalYearText, PERSONAL_YEAR } from '../js/core/reading.js';
 
@@ -23,11 +24,11 @@ const RANKED = [
 ];
 const YS = { primary: '火', secondary: '木', avoid: ['金', '水'] };
 const YEARS = [
-  { year: 2026, level: '注意', tags: ['正官年', '值太歲'] },
+  { year: 2026, level: '偏守', tags: ['正官年', '值太歲'] },
   { year: 2027, level: '順', tags: ['傷官年', '天干是喜用'] },
   { year: 2028, level: '平', tags: ['偏財年'] },
-  { year: 2029, level: '小心', tags: ['七殺年', '沖太歲'] },
-  { year: 2030, level: '小順', tags: ['正財年'] },
+  { year: 2029, level: '守', tags: ['七殺年', '沖太歲'] },
+  { year: 2030, level: '偏順', tags: ['正財年'] },
 ];
 
 test('工作選單：代碼不重複；每個工作都有 1～2 種工作性質、行業五行、要補的能力、怎麼入行、AI 影響；狀態類（學生、待業…）另外標', () => {
@@ -106,21 +107,21 @@ test('適合程度：工作性質對上命盤最強的類型、行業五行是�
   assert.equal(jobFit(jobOf('student'), { ranked: RANKED, ys: YS }), null);
 });
 
-test('換跑道的時機：變動的訊號落在平以上的年份才推薦；近三年另外挑一年（最好的常在七八年後）；只有「小心」列為先別裸辭', () => {
+test('換跑道的時機：變動的訊號落在平以上的年份才推薦；近三年另外挑一年（最好的常在七八年後）；要守的年份裡最重的兩年列為先別裸辭', () => {
   const t = changeTiming(YEARS);
   assert.deepEqual(t.best.map((y) => y.year), [2027, 2028]);
   assert.deepEqual(t.best[0].signals, ['傷官年']);
   assert.equal(t.soon.year, 2027);
-  assert.deepEqual(t.avoid, [2029]);
+  assert.deepEqual(t.avoid, [2026, 2029]);
   assert.deepEqual(changeTiming([]), { best: [], soon: null, avoid: [] });
   // 最好的年份在很後面：近三年還是給一個可以轉的年份
   const late = changeTiming([
-    { year: 2026, level: '注意', tags: [] }, { year: 2027, level: '平', tags: [] }, { year: 2028, level: '小順', tags: [] },
-    { year: 2029, level: '注意', tags: [] }, { year: 2030, level: '注意', tags: [] }, { year: 2034, level: '順', tags: ['食神年', '沖月支'] },
+    { year: 2026, level: '偏守', score: -1, tags: [] }, { year: 2027, level: '平', tags: [] }, { year: 2028, level: '偏順', tags: [] },
+    { year: 2029, level: '偏守', score: -2, tags: [] }, { year: 2030, level: '偏守', score: -1.5, tags: [] }, { year: 2034, level: '順', tags: ['食神年', '沖月支'] },
   ]);
   assert.equal(late.best[0].year, 2034);
   assert.equal(late.soon.year, 2028);
-  assert.deepEqual(late.avoid, []);
+  assert.deepEqual(late.avoid, [2029, 2030], '偏守的有三年：只列最重的兩年，照年份排');
 });
 
 test('會計想轉 AI 工程師（跨很大）：先經過跳板工作（資料、IT、產品，不會是作業員）、先別裸辭；方向對；今年注意就建議明年再轉', () => {
@@ -155,7 +156,7 @@ test('會計想轉 AI 工程師（跨很大）：先經過跳板工作（資料�
   assert.equal(route.so, r.path.steps[0]);
   const when = m.points.find((p) => p.claim === '2027 年是轉換的好時機');
   assert.match(when.because, /^2027 年流年「順」，逢傷官年（主改變、表現）：宜轉換、開新局。$/);
-  assert.match(when.so, /^正式離職排在 2027 年；2029 年流年「小心」，那一年先別裸辭/);
+  assert.match(when.so, /^正式離職排在 2027 年；2026 年、2029 年流年要守，那兩年先別裸辭/);
   // 「先別裸辭」已經寫在時機那一點的做法，化解只留完整的路線步驟
   assert.deepEqual(m.remedies.map((x) => x.title), ['建議路線：準備好再換到「AI 工程師」']);
   assert.deepEqual(lintMaster(m), []);
@@ -226,7 +227,7 @@ test('建議路線看你最在意的事和能撐多久：收入不能變少→�
 test('沒有想做的工作：留下往上走（衝的年份爭取升遷加薪）；還沒選任何東西：總評請他先填', () => {
   const stay = careerPlan({ current: 'swe', ranked: RANKED, ys: YS, years: YEARS, age: 30 });
   assert.equal(stay.path.id, 'stay');
-  assert.equal(stay.path.year, 2027); // 2027 小順以上又有傷官（轉換）的訊號
+  assert.equal(stay.path.year, 2027); // 2027 偏順以上又有傷官（轉換）的訊號
   assert.ok(stay.path.steps.some((t) => /2027 年：衝的年份，爭取升遷、加薪/.test(t)));
   const sm = careerMaster(stay, []);
   assert.match(sm.verdict, /；2027 年主改變，是衝的年份。$/);
@@ -357,14 +358,14 @@ test('用實際的命盤跑一次：每一行都是真的文字', () => {
   const input = { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, lat: 25.04, lon: 121.5, tz: 'Asia/Taipei' };
   const bazi = buildBazi(input, { gender: '男', today });
   const r = buildCareer({ bazi, birth: input.date, today, lifePathNumber: 5 });
-  const L = buildLifeline({ bazi, birth: input.date, today, gender: '男' });
+  const L = buildLifeline({ bazi, ziwei: buildZiwei(input, { gender: '男', at: today }), birth: input.date, today, gender: '男' });
   const plan = careerPlan({ current: 'sales', tenure: '3-5', priority: 'balance', runway: 'half', targets: ['product', 'creator', 'civil'], ranked: r.ranked, ys: yongShen(bazi), years: L.years, age: 36 });
   // 工作運時間軸：10 年、每年衝穩守其中一個；前三年接上未來三年的做什麼、小心什麼
   const tl = careerTimeline(L.years, r.future);
   assert.equal(tl.length, 10);
   assert.ok(tl.every((y) => TIMELINE_MODE[y.mode] && y.focus));
   assert.ok(tl.slice(0, 3).every((y) => y.detail && y.detail.doList.length));
-  assert.ok(tl.every((y) => (y.mode === 'hold') === (y.level === '注意' || y.level === '小心')));
+  assert.ok(tl.every((y) => (y.mode === 'hold') === (y.level === '偏守' || y.level === '守')));
   const m = careerMaster(plan, r.natures);
   assert.deepEqual(lintMaster(m), []);
   const lines = [m.verdict, ...m.points.flatMap((p) => [p.claim, p.because, p.so]), ...m.why.map((w) => w.text), ...m.remedies.flatMap((x) => [x.title, ...x.steps]), ...m.boosts,
@@ -463,9 +464,9 @@ test('年份帶實歲（使用者：「年份會發生的事情，都括弧幾�
   assert.equal(m.verdict, '你天賦屬專業技術型，宜準備好再換到「AI 工程師」；2027（37 歲）主改變，是轉換的好時機。');
   const when = m.points.find((p) => p.claim === '2027（37 歲）是轉換的好時機');
   assert.ok(when, m.points.map((p) => p.claim).join('｜'));
-  assert.match(when.so, /^正式離職排在 2027（37 歲）；2029（39 歲）流年「小心」，那一年先別裸辭/);
+  assert.match(when.so, /^正式離職排在 2027（37 歲）；2026（36 歲）、2029（39 歲）流年要守，那兩年先別裸辭/);
   assert.deepEqual(aged.path.steps.filter((t) => /^\d{4}/.test(t)).map((t) => t.slice(0, 11)), ['2026（36 歲）：', '2027（37 歲）：']);
-  assert.ok(aged.notes.some((n) => /^今年 2026（36 歲）流年「注意」，不建議裸辭.*2027（37 歲）再轉。$/.test(n.text)));
+  assert.ok(aged.notes.some((n) => /^今年 2026（36 歲）流年「偏守」，不建議裸辭.*2027（37 歲）再轉。$/.test(n.text)));
   assert.deepEqual(lintMaster(m, { birthYear: 1990 }), []);
   // 明確傳的出生年蓋過計畫裡的（沒有就用計畫的）
   assert.match(careerMaster(aged, talent, 1991).verdict, /2027（36 歲）/);
@@ -501,7 +502,7 @@ test('年份帶實歲（使用者：「年份會發生的事情，都括弧幾�
 
 test('工作方向（未滿 18 歲）：只講天賦和將來的方向——不比現在的工作、不排轉換路線、不講面試和遞辭呈；工作運從 18 歲那年排起', () => {
   // 2026-12-15 用虛構的六歲小孩重現大人版：斷語「先填「小寶的狀況」（現在的工作…）」、三行結論「2031（11 歲）是轉換的好時機」
-  // 「面試、簽約、遞辭呈的日子，用「時運 → 擇日」挑順的」，天賦的做法是「面試、寫履歷、談升遷時…」
+  // 「面試、簽約、遞辭呈的日子，用「運勢 → 挑日子」挑順的」，天賦的做法是「面試、寫履歷、談升遷時…」
   const today = { y: 2026, m: 12, d: 15 };
   const KID_ADULT = /轉行|面試|遞辭呈|辭職|履歷|升遷|加薪|兼職|下班|裸辭|生活費|現在的工作|擇日|起卦|要不要換|轉換的好時機|建議路線/;
   const QUIZ0 = { riasec: { R: 30, I: 40, A: 75, S: 60, E: 80, C: 20 }, big5: { E: 72, A: 55, C: 35, S: 50, O: 70 } };

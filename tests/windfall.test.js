@@ -4,16 +4,21 @@ import assert from 'node:assert/strict';
 import { windfallDay, windfallOutlook, natalWealth, ziweiWealth, personalDayNumber, luckyNumbers, luckyProfile, GAMES, LEVELS } from '../js/core/windfall.js';
 import { buildBazi, yongShen } from '../js/core/bazi.js';
 import { buildZiwei } from '../js/core/ziwei.js';
+import { buildNatal } from '../js/core/natal.js';
+import { verdictOfDay } from '../js/core/verdict.js';
+import { isBad } from '../js/core/levels.js';
+import { addDays, isoDate } from '../js/core/date.js';
 
 const INPUT = { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
 const BAZI = buildBazi(INPUT, { gender: '男', today: { y: 2026, m: 11, d: 24 } });
 const ZIWEI = buildZiwei(INPUT, { gender: '男', at: { y: 2026, m: 11, d: 24 } });
 const DAY = { y: 2026, m: 11, d: 24 };
+const NATAL = buildNatal(INPUT);
 
-test('偏財指數：四個系統都有依據，分數在 5–95', () => {
-  const r = windfallDay(DAY, { bazi: BAZI, ziwei: ZIWEI, signIndex: 4, birth: INPUT.date });
+test('偏財指數：每一項都有依據，分數在 5–95', () => {
+  const r = windfallDay(DAY, { bazi: BAZI, natal: NATAL, ziwei: ZIWEI, birth: INPUT.date });
   assert.ok(r.score >= 5 && r.score <= 95);
-  assert.deepEqual(r.parts.map((p) => p.system), ['八字', '八字本命', '紫微', '星座', '生命靈數']);
+  assert.deepEqual(r.parts.map((p) => p.system), ['八字', '八字本命', '紫微', '生命靈數', '當天']);
   assert.ok(r.parts.every((p) => p.text.length > 8));
   assert.ok(['偏財旺', '小有偏財', '平穩', '保守為宜'].includes(r.level));
   assert.ok(r.caiPosition.length >= 2); // 財神方位
@@ -39,9 +44,27 @@ test('流日數：8/15 生在 2026-11-24 是 5', () => {
 });
 
 test('未來 7 天走勢與最好的一天', () => {
-  const o = windfallOutlook(DAY, 7, { bazi: BAZI, signIndex: 4, birth: INPUT.date });
+  const o = windfallOutlook(DAY, 7, { bazi: BAZI, natal: NATAL, birth: INPUT.date });
   assert.equal(o.list.length, 7);
   assert.ok(o.list.every((d) => d.score <= o.best.score));
+});
+
+test('偏財和這一天的答案不打架：要守的日子最多到「平穩」，不會一邊寫守、一邊寫偏財旺；列出來的每一項加起來就是指數', () => {
+  const seen = { 順: 0, 偏順: 0, 平: 0, 偏守: 0, 守: 0 };
+  let capped = 0;
+  for (let i = 0; i < 400; i += 1) {
+    const date = addDays(DAY, i);
+    const r = windfallDay(date, { bazi: BAZI, natal: NATAL, birth: INPUT.date });
+    const v = verdictOfDay(date, { bazi: BAZI, natal: NATAL });
+    seen[v.level] += 1;
+    const day = r.parts.find((p) => p.system === '當天');
+    assert.ok(day.text.startsWith(`你的這一天「${v.level}」：`), isoDate(date));
+    if (isBad(v.level)) assert.ok(['平穩', '保守為宜'].includes(r.level), `${isoDate(date)} ${v.level} ${r.score}`);
+    if (day.text.includes('最多算到「平穩」')) { capped += 1; assert.equal(r.score, 59); }
+    const sum = r.parts.reduce((a, p) => a + p.delta, 50);
+    assert.equal(r.score, Math.max(5, Math.min(95, sum)), isoDate(date));
+  }
+  assert.ok(Object.values(seen).every((n) => n > 5) && capped >= 3, `${JSON.stringify(seen)} ${capped}`);
 });
 
 test('頭獎機率與組合數一致', () => {
@@ -102,7 +125,7 @@ test('身強身弱和喜用神一致：己丑 丁丑 壬子 辛丑（身弱 35%�
 });
 
 test('扶抑：身弱的人偏財日不加分、劫財日反而加分（己未 丁丑 壬午 乙巳，身弱喜金水、忌土火）', async () => {
-  const { dailyIndex } = await import('../js/core/daily.js');
+  const { dayFactors } = await import('../js/core/daily.js');
   const b = buildBazi({ date: { y: 1980, m: 1, d: 10 }, time: { h: 10, mi: 0 }, lat: 25.04, lon: 121.5, tz: 'Asia/Taipei' }, { gender: '男', today: { y: 2026, m: 11, d: 24 } });
   assert.equal(yongShen(b).strength, '身弱');
   const part = (r) => r.parts.find((x) => x.system === '八字');
@@ -111,7 +134,9 @@ test('扶抑：身弱的人偏財日不加分、劫財日反而加分（己未 �
   assert.ok(part(bing).delta < 0, `偏財日 ${part(bing).delta}`);
   assert.ok(part(gui).delta > 0, `劫財日 ${part(gui).delta}`);
   assert.match(part(bing).text, /身弱/);
-  assert.match(part(dailyIndex({ date: { y: 2026, m: 11, d: 28 }, bazi: b })).text, /忌神/);
+  // 同一天的原因講的也是忌神、不是喜用，兩邊不打架
+  const f = dayFactors({ date: { y: 2026, m: 11, d: 28 }, bazi: b });
+  assert.deepEqual([f.shishen, f.avoid, f.favor], ['偏財', '火', null]);
 });
 
 test('偏財文案不暗示選日子能提高中獎：等級建議不寫「小額嘗試」，說明寫「哪一天買，中獎機率都一樣」（G6）', () => {

@@ -50,7 +50,7 @@ test('測驗卡的五大性格句子不寫「你」：工作頁看別人時「�
 
 const RANKED = [{ key: 'expert', label: '專業技術型', count: 3 }, { key: 'care', label: '照顧服務型', count: 2 }, { key: 'create', label: '創意表達型', count: 2 }];
 const YS = { primary: '火', secondary: '木', avoid: ['金', '水'] };
-const YEARS = Array.from({ length: 10 }, (_, i) => ({ year: 2026 + i, level: ['順', '平', '小心', '小順', '注意'][i % 5], tags: i % 3 ? ['食神年'] : [] }));
+const YEARS = Array.from({ length: 10 }, (_, i) => ({ year: 2026 + i, level: ['順', '平', '守', '偏順', '偏守'][i % 5], tags: i % 3 ? ['食神年'] : [] }));
 const plan = (form, life, age, by) => careerPlan({ ...form, ranked: RANKED, ys: YS, years: YEARS, name: '姑婆', age, birthYear: by, life });
 const noteText = (p) => p.notes.map((n) => n.text).join('\n');
 

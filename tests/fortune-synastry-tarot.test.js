@@ -1,56 +1,62 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeFortune, periodDates } from '../js/core/fortune.js';
+import { monthCells, yearCells, daysLeft, monthsLeft } from '../js/core/span-cells.js';
+import { verdictOfDay } from '../js/core/verdict.js';
+import { LEVELS } from '../js/core/levels.js';
+import { addDays, isoDate } from '../js/core/date.js';
+import { PEOPLE, chartsOf } from './helpers/people.js';
 import { scorePair, scoreGroup, groupVerdict, sunSignMatrix, lookupMatrix, relationStory } from '../js/core/synastry.js';
 import { buildNatal } from '../js/core/natal.js';
 import { DECK, drawSpread, seededRandom, secureRandomInt } from '../js/core/tarot.js';
 import { SIGN_INDEX } from '../js/core/zodiac.js';
 
+// 檔名沿用：前四條以前測「時運」（只看太陽星座的 0～100 分）。2026-12-22 使用者覺得今日、時運雷同、要的是準確，合成「運勢」一頁，
+// 那個分數拿掉了；換成守「這個月、今年」的 7 格和挑日子、挑月份（js/core/span-cells.js）。
 const TODAY = { y: 2026, m: 11, d: 23 };
+const ME = chartsOf(PEOPLE.王小明, TODAY);
 
-test('運勢：同樣輸入得到同樣結果（不用亂數）', () => {
-  const a = computeFortune(SIGN_INDEX.libra, 'today', TODAY);
-  const b = computeFortune(SIGN_INDEX.libra, 'today', TODAY);
-  assert.deepEqual(a.scores, b.scores);
-  assert.equal(a.summary, b.summary);
-});
-
-test('運勢：分數在 5~95，且每項都有來源說明', () => {
-  for (let s = 0; s < 12; s += 1) {
-    const f = computeFortune(s, 'today', TODAY);
-    for (const v of Object.values(f.scores)) assert.ok(v >= 5 && v <= 95, `${s} ${v}`);
-    assert.ok(f.highlights.length >= 6);
+test('運勢的格子：同樣輸入得到同樣結果（不用亂數），每一格都有五個等級其中一個', () => {
+  const run = () => [...monthCells({ ...ME, today: TODAY }), ...yearCells({ ...ME, today: TODAY })].map((c) => [c.level, c.verdict.sure, c.verdict.score]);
+  const cells = run();
+  assert.equal(cells.length, 14);
+  assert.ok(new Set(cells.map(([level]) => level)).size > 1, '不會每一格都一樣');
+  assert.deepEqual(run(), cells);
+  for (const [level, sure] of cells) {
+    assert.ok(LEVELS.includes(level), level);
+    assert.ok([null, 'low', 'mid', 'high'].includes(sure), sure);
   }
 });
 
-test('運勢：本週從星期一開始 7 天，本月涵蓋整月', () => {
-  const week = periodDates('week', TODAY);
-  assert.equal(week.length, 7);
-  assert.deepEqual(week[0], { y: 2026, m: 11, d: 23 });
-  assert.equal(periodDates('month', TODAY).length, 30);
-  const f = computeFortune(SIGN_INDEX.aries, 'week', TODAY);
-  assert.ok(f.best && f.worst);
+test('運勢的格子：這個月照節氣起訖（11/23 還在立冬開始的那個月），今年從立春起；一格接一格、不漏一天', () => {
+  const months = monthCells({ ...ME, today: TODAY });
+  const years = yearCells({ ...ME, today: TODAY });
+  assert.deepEqual([months[0].start, months[0].end], [{ y: 2026, m: 11, d: 7 }, { y: 2026, m: 12, d: 6 }]);
+  assert.deepEqual([years[0].year, years[0].start, years[0].end], [2026, { y: 2026, m: 2, d: 4 }, { y: 2027, m: 2, d: 3 }]);
+  for (const list of [months, years]) for (let i = 1; i < list.length; i += 1) assert.deepEqual(list[i].start, addDays(list[i - 1].end, 1), `第 ${i} 格`);
 });
 
 // 以前 12/13（週日）看本週說「最佳日 12/8」、12 月看今年說「大事排在 8 月」：叫人排在已經過去的日子
-test('運勢：最順、宜守的日子只從今天起挑；剩不到兩天（月）可比就不講', () => {
-  const iso = (d) => `${d.y}-${String(d.m).padStart(2, '0')}-${String(d.d).padStart(2, '0')}`;
-  for (const s of [0, 4, 9]) {
-    const wed = { y: 2026, m: 12, d: 9 };
-    const w = computeFortune(s, 'week', wed);
-    assert.ok(w.best && w.worst);
-    assert.ok(iso(w.best.date) >= iso(wed) && iso(w.worst.date) >= iso(wed), `${s} ${iso(w.best.date)} ${iso(w.worst.date)}`);
-    const m = computeFortune(s, 'month', { y: 2026, m: 12, d: 20 });
-    assert.ok(m.best.date.d >= 20 && m.worst.date.d >= 20);
-    const sun = computeFortune(s, 'week', { y: 2026, m: 12, d: 13 });
-    assert.equal(sun.best, null);
-    assert.ok(!/最佳日/.test(sun.summary), sun.summary);
-    const mar = computeFortune(s, 'year', { y: 2026, m: 3, d: 1 });
-    assert.ok(mar.best.m >= 3 && mar.worst.m >= 3);
-    const dec = computeFortune(s, 'year', { y: 2026, m: 12, d: 13 });
-    assert.equal(dec.best, null);
-    assert.equal(dec.months.length, 12, '每月走勢照樣列 12 個月');
+test('這個月挑日子、今年挑月份：只從今天起；每一天、每一個月的答案和單獨看那一天、那個月是同一份', () => {
+  for (const today of [{ y: 2026, m: 12, d: 9 }, { y: 2026, m: 12, d: 20 }, { y: 2027, m: 1, d: 4 }]) {
+    const [month, next] = monthCells({ ...ME, today });
+    const days = daysLeft(month, { ...ME, today });
+    // 12/7～1/4：從今天到最後一天，一天不少；最後一天只剩今天
+    assert.deepEqual([days[0].date, days.at(-1).date], [today, { y: 2027, m: 1, d: 4 }], isoDate(today));
+    for (const d of days) assert.deepEqual([d.level, d.score], [verdictOfDay(d.date, ME).level, verdictOfDay(d.date, ME).score], isoDate(d.date));
+    // 看下個月：從那個月的第一天起，不是從今天
+    assert.deepEqual(daysLeft(next, { ...ME, today })[0].date, next.start);
+    assert.ok(days.length === 1 || days.every((d, i) => !i || isoDate(d.date) > isoDate(days[i - 1].date)));
   }
+  const today = { y: 2026, m: 12, d: 22 };
+  const [year, next] = yearCells({ ...ME, today });
+  // 今年（到 2027/2/3）只剩大雪、小寒兩個月；明年從立春起 12 個月
+  assert.deepEqual(monthsLeft(year, { ...ME, today }).map((m) => [m.start, m.end]), [[{ y: 2026, m: 12, d: 7 }, { y: 2027, m: 1, d: 4 }], [{ y: 2027, m: 1, d: 5 }, { y: 2027, m: 2, d: 3 }]]);
+  const later = monthsLeft(next, { ...ME, today });
+  assert.equal(later.length, 12);
+  assert.deepEqual([later[0].start, later.at(-1).end], [next.start, next.end]);
+  // 同一個月：從「這個月」看、從「今年」看，等級一樣
+  const byStart = new Map(monthCells({ ...ME, today }).map((m) => [isoDate(m.start), m.level]));
+  for (const m of [...monthsLeft(year, { ...ME, today }), ...later]) if (byStart.has(isoDate(m.start))) assert.equal(m.level, byStart.get(isoDate(m.start)), isoDate(m.start));
 });
 
 test('配對：對稱、同星座與三分相滿分', () => {

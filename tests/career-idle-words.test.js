@@ -19,7 +19,7 @@ const RANKED = [
 ];
 const YS = { primary: '火', secondary: '木', avoid: ['金', '水'] };
 const TALENT = [{ key: 'expert', label: '專業技術型', desc: '把一門技術做深。', edge: '專精、可靠', trap: '只顧技術', sources: ['八字：正印格', '生命靈數 7'], count: 2 }];
-const YEARS = Array.from({ length: 12 }, (_, i) => ({ year: 2026 + i, level: ['平', '順', '小順', '大順', '平', '順'][i % 6], tags: [] }));
+const YEARS = Array.from({ length: 12 }, (_, i) => ({ year: 2026 + i, level: ['平', '順', '偏順', '順', '平', '順'][i % 6], tags: [] }));
 const BY = 1990;
 const IDLE = ['student', 'jobless', 'homemaker', 'retired'];
 const TARGETS = [[], ['2512'], ['ai_eng', '5120']];
@@ -32,7 +32,7 @@ const textsOf = (m) => [m.verdict, m.closing, ...m.points.flatMap((x) => [x.clai
   ...m.remedies.flatMap((r) => [r.title, ...r.steps]), ...m.combos.map((c) => c.why)].filter(Boolean);
 const talentSo = (m) => m.points.find((x) => x.claim.startsWith('天賦：')).so;
 const recClaim = (m) => m.points.find((x) => /可以考慮/.test(x.claim)).claim;
-const dayWhy = (m) => m.combos.find((c) => c.label === '擇日').why;
+const dayWhy = (m) => m.combos.find((c) => c.label === '挑日子').why;
 const timeSo = (m) => (m.points.find((x) => /^\d{4}（/.test(x.claim)) || {}).so;
 
 test('老師總評：學生、待業、全職照顧家庭、退休不寫談升遷、轉行、遞辭呈；天賦講面試和履歷，擇日挑面試、報到的日子', () => {
@@ -48,7 +48,7 @@ test('老師總評：學生、待業、全職照顧家庭、退休不寫談升�
       assert.match(recClaim(m), targets.length ? /^也可以考慮：「/ : /^可以考慮：「/, tag);
       assert.equal(dayWhy(m), '面試、報到挑順的日子', tag);
       // 先找方向（沒選想做的）沒有排年份時沒有時機那一點；選了想做的一定有
-      if (targets.length || timeSo(m)) assert.equal(timeSo(m), '面試、報到的日子，用「時運 → 擇日」挑順的。', tag);
+      if (targets.length || timeSo(m)) assert.equal(timeSo(m), '面試、報到的日子，用「運勢 → 挑日子」挑順的。', tag);
       assert.deepEqual(lintMaster(m, { birthYear: BY }), [], tag);
       for (const t of textsOf(m)) assert.deepEqual(voiceProblems(t), [], t);
       // 只換講法：同一份結果當成有在上班時，斷語、每一點的結論、原因都一樣，差在天賦的做法和推薦那一行的開頭
@@ -84,7 +84,7 @@ test('老師總評的對照：有在上班、沒填現在的工作照上班族�
     assert.equal(talentSo(m), '面試、寫履歷、談升遷時，把「專精、可靠」講具體。', tag);
     assert.match(recClaim(m), rec, tag);
     assert.equal(dayWhy(m), `${day}挑順的日子`, tag);
-    if (timeSo(m)) assert.equal(timeSo(m), `${day}的日子，用「時運 → 擇日」挑順的。`, tag);
+    if (timeSo(m)) assert.equal(timeSo(m), `${day}的日子，用「運勢 → 挑日子」挑順的。`, tag);
     assert.deepEqual(lintMaster(m, { birthYear: BY }), [], tag);
   }
 });

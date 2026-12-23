@@ -9,16 +9,16 @@ import { buildZiwei, yearMutagenTable } from '../js/core/ziwei.js';
 import { computeMaya } from '../js/core/maya.js';
 import { buildReading } from '../js/core/reading.js';
 import { buildLifeline, monthsAhead } from '../js/core/lifeline.js';
-import { oppositeText } from '../js/core/lifeline-texts.js';
 import { yearMaster } from '../js/core/master-texts.js';
 import { topicContext, buildTopic, TOPIC_LIST } from '../js/core/topics.js';
 import { careerTimeline } from '../js/core/career.js';
-import { windfallOutlook } from '../js/core/windfall.js';
-import { sidesOf, levelOf } from '../js/core/daily.js';
+import { windfallOutlook, windfallSides } from '../js/core/windfall.js';
+import { verdictOfDay } from '../js/core/verdict.js';
+import { verdictOfYear, verdictOfMonth } from '../js/core/verdict-span.js';
 import { lintMaster } from './helpers/copy-lint.js';
 
 const TODAY = { y: 2026, m: 12, d: 22 };
-const RETURNS = { 土星回歸: -1, 木星回歸: 1, 天王星對分: -0.5 };
+const RETURNS = { 土星回歸: -1, 木星回歸: 1, 天王星對分: -1 };
 // 虛構生日：1950～2005 年每五年、每個月 3 日，時辰輪著排
 const PEOPLE = [];
 for (let y = 1950; y <= 2005; y += 5) for (let m = 1; m <= 12; m += 1) {
@@ -37,30 +37,42 @@ test('各家的方向：沒有方向的那一家不列；說法不同才組成�
   assert.equal(sidesText(sidesFrom({ 八字: 'good', 占星: 'neutral' })), '');
 });
 
-test('人生時間軸：八字和占星說法不同的年份、月份兩邊都列；只有一家看得出方向時不列', () => {
-  // 改以前只看得到加總後的等級：八字「注意」＋木星回歸＝「平」
-  const seen = { 要守順: 0, 順要守: 0, 好壞參半順: 0, 好壞參半要守: 0, one: 0, month: 0 };
+test('人生時間軸：八字、紫微、占星說法不同的年份、月份每一家都列；等級只看八字和紫微，占星照列不影響；紫微憑哪一條寫得出來', () => {
+  const SIDE = { good: '順', bad: '要守' };
+  const seen = { 八字紫微相反: 0, 占星相反: 0, 一致: 0, 紫微有理由: 0, 月相反: 0, 月紫微有理由: 0 };
   for (const p of PEOPLE.filter((_, i) => i % 2 === 0)) {
-    const L = buildLifeline({ bazi: p.bazi, natal: p.natal, birth: p.input.date, today: TODAY, gender: p.gender });
-    for (const y of L.years) {
+    const ziwei = buildZiwei(p.input, { gender: p.gender, at: TODAY });
+    const L = buildLifeline({ bazi: p.bazi, ziwei, natal: p.natal, birth: p.input.date, today: TODAY, gender: p.gender });
+    const plain = buildLifeline({ bazi: p.bazi, ziwei, birth: p.input.date, today: TODAY, gender: p.gender });
+    for (const [i, y] of L.years.entries()) {
       const sky = Object.entries(RETURNS).reduce((s, [t, v]) => s + (y.tags.includes(t) ? v : 0), 0);
       const by = Object.fromEntries(y.sides.map((x) => [x.system, x.side]));
-      assert.equal(by.占星, sky > 0 ? '順' : sky < 0 ? '要守' : undefined, `${p.id} ${y.year}`);
+      if (Math.abs(sky) >= 1) assert.equal(by.占星, sky > 0 ? '順' : '要守', `${p.id} ${y.year}`);
+      assert.equal(y.level, plain.years[i].level, `${p.id} ${y.year}：占星不影響等級`);
+      const v = verdictOfYear(y.year, { bazi: p.bazi, ziwei });
+      assert.equal(y.level, v.level);
+      const zw = v.sides.find((x) => x.system === '紫微');
+      assert.equal(by.紫微, zw.mixed ? '好壞參半' : SIDE[zw.dir], `${p.id} ${y.year}`);
+      const note = y.events.filter((e) => e.system === '紫微');
+      assert.equal(note.length, zw.items.length ? 1 : 0, `${p.id} ${y.year}`);
+      if (note.length) { seen.紫微有理由 += 1; for (const x of zw.items) assert.ok(note[0].text.includes(`${x.k}（${x.star}）`), note[0].text); }
       const text = sidesText(y.sides);
-      if (by.占星 && by.八字 && by.占星 !== by.八字) {
-        assert.equal(text, `八字看${by.八字}、占星看${by.占星}`);
-        seen[by.八字 + by.占星] += 1;
-      } else {
-        assert.equal(text, '', `${p.id} ${y.year}`);
-        if (by.占星) seen.one += 1;
-      }
+      if (new Set(Object.values(by)).size > 1) {
+        assert.equal(text, ['八字', '紫微', '占星'].filter((k) => by[k]).map((k) => `${k}看${by[k]}`).join('、'));
+        if (v.flat === 'split') seen.八字紫微相反 += 1;
+        if (by.占星) seen.占星相反 += 1;
+      } else { assert.equal(text, '', `${p.id} ${y.year}`); seen.一致 += 1; }
     }
-    // 工作時間軸的衝、穩、守用同一個等級，兩家的方向跟著帶過去（畫面兩邊都列）
+    // 工作時間軸的衝、穩、守用同一個等級，各家的方向跟著帶過去（畫面每一家都列）
     assert.deepEqual(careerTimeline(L.years).map((t) => t.sides), L.years.map((y) => y.sides), p.id);
-    for (const m of monthsAhead({ bazi: p.bazi, today: TODAY })) {
-      const by = Object.fromEntries(m.sides.map((x) => [x.system, x.side]));
-      assert.equal(by.占星, m.notes.some((n) => n.text.startsWith('水星逆行')) ? '要守' : undefined);
-      if (by.占星 && by.八字 && by.八字 !== '要守') { assert.ok(differ(m.sides)); seen.month += 1; }
+    for (const m of monthsAhead({ bazi: p.bazi, ziwei, today: TODAY })) {
+      const v = verdictOfMonth({ start: m.start, ganzhi: m.ganzhi }, { bazi: p.bazi, ziwei });
+      assert.equal(m.level, v.level);
+      const items = v.sides.find((x) => x.system === '紫微').items;
+      const note = m.notes.filter((n) => n.text.startsWith('紫微：'));
+      assert.equal(note.length, items.length ? 1 : 0);
+      seen.月紫微有理由 += note.length;
+      if (v.flat === 'split') { assert.ok(differ(m.sides)); seen.月相反 += 1; }
     }
   }
   for (const [k, n] of Object.entries(seen)) assert.ok(n > 0, `${k} 沒有測到`);
@@ -106,44 +118,48 @@ test('人生專題：八字和紫微方向相反的年份，逐年看標得出�
   assert.ok(split > 30 && named > 3, `${split}／${named}`);
 });
 
-test('偏財七天：每一天列各系統自己的方向，天生的偏財緣每天都一樣、不列；星座照財運分數的等級', () => {
+test('偏財七天：每一天列各項自己的方向，天生的偏財緣每天都一樣、不列；「這一天」直接寫運勢的等級', () => {
   const words = new Set();
   let split = 0;
   for (const p of PEOPLE.filter((_, i) => i % 6 === 0)) {
-    const { list } = windfallOutlook(TODAY, 7, { bazi: p.bazi, signIndex: p.natal.sun.sign, birth: p.input.date });
+    const { list } = windfallOutlook(TODAY, 7, { bazi: p.bazi, natal: p.natal, birth: p.input.date });
     for (const d of list) {
-      const s = sidesOf(d, '獅子座');
-      assert.deepEqual(s.map((t) => t.split(' ')[0]), ['八字', '獅子座', '生命靈數']);
-      // 分數從依據那一句讀：兩邊拿同一個欄位比，欄位寫錯也會過
-      const star = levelOf(Number(/財運 (\d+) 分/.exec(d.parts.find((x) => x.system === '星座').text)[1])).level;
-      assert.equal(s[1].split(' ')[1], { 大吉: '順', 小吉: '順', 平: '普通', 宜守: '要守' }[star]);
+      const s = windfallSides(d);
+      assert.deepEqual(s.map((t) => t.split(' ')[0]), ['八字', '生命靈數', '這一天']);
+      // 等級從依據那一句讀：兩邊拿同一個欄位比，欄位寫錯也會過
+      const level = /你的這一天「(.+?)」/.exec(d.parts.find((x) => x.system === '當天').text)[1];
+      assert.equal(level, verdictOfDay(d.date, { bazi: p.bazi, natal: p.natal }).level);
+      assert.equal(s[2].split(' ')[1], level);
       const day = d.parts.find((x) => x.system === '八字').delta;
       assert.equal(s[0].split(' ')[1], day > 1 ? '順' : day < -1 ? '要守' : '普通');
-      for (const t of s) words.add(t.split(' ')[1]);
-      if (s.some((t) => t.endsWith('順')) && s.some((t) => t.endsWith('要守'))) split += 1;
+      for (const t of s.slice(0, 2)) words.add(t.split(' ')[1]);
+      if (s.some((t) => / (偏?順)$/.test(t)) && s.some((t) => / (要守|偏?守)$/.test(t))) split += 1;
     }
   }
   assert.deepEqual([...words].sort(), ['要守', '順', '普通'].sort());
   assert.ok(split > 20, '相反的日子要測得到');
 });
 
-test('流年老師卡：今年八字和占星說法不同，斷語補另一邊、「為什麼」列兩家；一致時一字不變；最長的斷語不超過 90 字', () => {
-  const y = (bazi, sky, tags) => ({ sides: sidesFrom({ 八字: bazi, 占星: sky }), tags });
-  assert.equal(oppositeText(y('bad', 'good', ['木星回歸'])), '八字看要守、12 年一次的機會年看順：機會接，步子放小。');
-  assert.equal(oppositeText(y('good', 'bad', ['土星回歸'])), '八字看順、29 年一次的大整理看要守：責任先扛好。');
-  assert.equal(oppositeText(y('mixed', 'bad', ['天王星對分'])), '八字看好壞參半、中年轉變看要守：想換先試一點。');
-  assert.equal(oppositeText(y('good', 'good', ['木星回歸'])), '');
-  assert.equal(oppositeText(y('good', 'neutral', [])), '');
-  const base = { name: '王小明', year: 2026, animal: '馬', zodiacZhi: '午', taisui: ['值太歲', '刑太歲'], goodYears: [2028, 2031], hardMonths: ['3/5～4/3'], birthYear: 1990, ahead: true };
-  for (const level of ['順', '小順', '平', '注意', '小心']) for (const life of ['young', 'work', 'old']) {
-    const plain = yearMaster({ ...base, level, life });
-    for (const own of ['good', 'mixed', 'bad']) for (const [sky, tag] of [['good', '木星回歸'], ['bad', '土星回歸'], ['bad', '天王星對分']]) {
-      const one = y(own, sky, [tag]);
-      const m = yearMaster({ ...base, level, life, opposite: oppositeText(one), sides: sidesText(one.sides) });
-      if (own === sky) { assert.deepEqual(m, plain); continue; }
-      assert.equal(m.verdict, plain.verdict + oppositeText(one));
-      assert.ok(m.points[0].because.endsWith(`（${sidesText(one.sides)}）。`), m.points[0].because);
-      assert.deepEqual(lintMaster(m, { birthYear: 1990, year: 2026 }), [], `${level} ${life} ${own} ${tag}`);
+test('流年老師卡：平的三種（兩家說相反、好壞都有、沒有明顯的好壞）斷語不同；為什麼寫八字和紫微各怎麼看；沒有紫微就不提；都過口吻檢查', () => {
+  const base = { name: '王小明', year: 2026, animal: '馬', zodiacZhi: '午', taisui: ['值太歲', '刑太歲'], goodYears: [2028, 2031], hardMonths: ['3/5～4/3'], goodMonths: ['5/5～6/4', '9/7～10/7'], birthYear: 1990, ahead: true };
+  const WHY = { split: '八字看順，紫微看要守', mixed: '八字好壞參半，紫微沒有明顯的好壞', calm: '八字、紫微都沒有明顯的好壞' };
+  for (const life of ['young', 'work', 'old']) {
+    const flat = Object.keys(WHY).map((k) => yearMaster({ ...base, level: '平', life, flat: k, why: WHY[k], ziwei: true }));
+    // 兩家說相反、好壞都有：不能寫成「平穩年」
+    assert.match(flat[0].verdict, /好壞都有/);
+    assert.equal(flat[0].verdict, flat[1].verdict);
+    assert.match(flat[2].verdict, /平穩年/);
+    for (const [i, m] of flat.entries()) {
+      assert.ok(m.points[0].because.endsWith(`和紫微（流年四化）：${WHY[Object.keys(WHY)[i]]}。`), m.points[0].because);
+      assert.deepEqual(lintMaster(m, { birthYear: 1990, year: 2026 }), [], `平 ${life} ${i}`);
+    }
+    for (const [level, why] of [['順', '八字、紫微都看順'], ['偏順', '八字看順，紫微沒有明顯的好壞'], ['偏守', '八字看要守，紫微沒有明顯的好壞'], ['守', '八字、紫微都看要守']]) {
+      const m = yearMaster({ ...base, level, life, flat: null, why, ziwei: true });
+      assert.ok(m.points[0].because.includes(why));
+      assert.ok(m.points.some((p) => p.claim === '最要守：國曆 3/5～4/3') && m.points.some((p) => p.claim === '最順：國曆 5/5～6/4、9/7～10/7'));
+      assert.deepEqual(lintMaster(m, { birthYear: 1990, year: 2026 }), [], `${level} ${life}`);
+      const alone = yearMaster({ ...base, level, life, flat: null, why: why.split('，')[0], ziwei: false });
+      assert.doesNotMatch(alone.points.map((p) => p.because).join(''), /和紫微|八字、紫微看/);
     }
   }
 });

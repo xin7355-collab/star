@@ -1,5 +1,5 @@
 // 主程式：分頁切換、名單／紀錄狀態、提示訊息與分享面板。
-// 五個分頁：今日（預設）、時運、命盤、占卜、我的。時運、命盤、占卜第一次打開才載入，讓開 App 更快。
+// 四個分頁：運勢（預設）、命盤、占卜、我的。命盤、占卜第一次打開才載入，讓開 App 更快。
 
 import { $, clear, h, fill } from './ui/dom.js';
 import { load, save } from './ui/storage.js';
@@ -20,11 +20,10 @@ import { watchGlossary } from './ui/glossary-ui.js';
 import { watchYou } from './ui/you-watch.js';
 import { mountToTop } from './ui/jump-nav.js';
 
-const VIEWS = ['today', 'fortune', 'destiny', 'oracle', 'me'];
-const TITLES = { today: '今日', fortune: '時運', destiny: '命盤', oracle: '占卜', me: '我的' };
+const VIEWS = ['today', 'destiny', 'oracle', 'me'];
+const TITLES = { today: '運勢', destiny: '命盤', oracle: '占卜', me: '我的' };
 // 第一次打開才載入的分頁
 const LAZY = {
-  fortune: () => import('./views/fortune.js').then((m) => m.mountFortune),
   destiny: () => import('./views/destiny.js').then((m) => m.mountDestiny),
   oracle: () => import('./views/oracle.js').then((m) => m.mountOracle),
 };
@@ -119,8 +118,8 @@ function activePerson() {
   return state.people.find((p) => p.id === state.settings.activeId) || null;
 }
 
-// 頁首的「目前查看的人」：每一頁同一個位置，改的是全域的 activeId，今日、時運、命盤、占卜一起換。
-// 之前命盤有自己的「看誰」，只換命盤一頁，回到今日還是原本的人。2 人以上才出現；「我的」頁有自己的切換，不重複放。
+// 頁首的「目前查看的人」：每一頁同一個位置，改的是全域的 activeId，運勢、命盤、占卜一起換。
+// 之前命盤有自己的「看誰」，只換命盤一頁，回到運勢還是原本的人。2 人以上才出現；「我的」頁有自己的切換，不重複放。
 function paintWho() {
   const sel = $('#who');
   const show = state.people.length >= 2 && current !== 'me';
@@ -216,7 +215,7 @@ async function go(view, opts) {
 document.querySelectorAll('.tabbar [data-view]').forEach((btn) => btn.addEventListener('click', () => go(btn.dataset.view)));
 $('#who').addEventListener('change', (e) => ctx.setActive(e.target.value));
 
-// 頁首日期和「今日」內容用同一個時區（台灣）：用手機本地時間的話，人在國外時頁首和內容會差一天
+// 頁首日期和「運勢」內容用同一個時區（台灣）：用手機本地時間的話，人在國外時頁首和內容會差一天
 function todayLabel() {
   const t = zoneToday(DEFAULT_TZ);
   return `${t.m}/${t.d}（${'日一二三四五六'[new Date(Date.UTC(t.y, t.m - 1, t.d)).getUTCDay()]}）`;
@@ -245,7 +244,7 @@ const ctx = {
   },
   /**
    * 喜好筆記（每個人的卡片 #284）：只寫進手機、不叫各頁重畫。筆記不影響任何計算，
-   * 走 savePerson 會讓今日、命盤這些頁全部重算，打開中的卡片也會被重畫、捲動位置跳掉
+   * 走 savePerson 會讓運勢、命盤這些頁全部重算，打開中的卡片也會被重畫、捲動位置跳掉
    */
   saveNote(id, note) {
     const p = state.people.find((x) => x.id === id);
@@ -331,15 +330,14 @@ const ctx = {
 $('#app-ver').textContent = `星命玄境　版本 ${APP_VER}`;
 // 每張卡用到的術語自動列出白話（要在畫第一張卡之前就開始盯）
 watchGlossary($('#main'));
-// 看別人的盤時，今日、時運、命盤畫面上的「你」換成對方的名字（ui/you-watch.js）；占卜（樂透除外）、我的講的是看的人，不換。
-// 被看的是誰和各分頁一樣：今日、時運看頁首選的人，命盤沒選人時看名單第一個
+// 看別人的盤時，運勢、命盤畫面上的「你」換成對方的名字（ui/you-watch.js）；占卜（樂透除外）、我的講的是看的人，不換。
+// 被看的是誰和各分頁一樣：運勢看頁首選的人，命盤沒選人時看名單第一個
 const whoOf = (p) => (p && !p.self && p.name ? p.name : '你');
 watchYou($('#view-today'), () => whoOf(activePerson()));
-watchYou($('#view-fortune'), () => whoOf(activePerson()));
 watchYou($('#view-destiny'), () => whoOf(activePerson() || state.people[0]));
 // 往下滑超過兩屏才出現的「回到頂端」（長頁面，第二次介面健檢 P5-1）
 mountToTop();
-// 一頁一頁接錯誤：以前「我的」算錯，接在後面的今日和整個 App 都跟著空白
+// 一頁一頁接錯誤：以前「我的」算錯，接在後面的運勢和整個 App 都跟著空白
 for (const [v, mount] of [['me', mountMe], ['today', mountToday]]) {
   mounted.add(v);
   try {
@@ -350,7 +348,7 @@ for (const [v, mount] of [['me', mountMe], ['today', mountToday]]) {
   }
 }
 
-// 有資料就打開上次看的分頁（預設「今日」）；沒有就先填生日
+// 有資料就打開上次看的分頁（預設「運勢」）；沒有就先填生日
 const lastView = load('view');
 go(state.people.length ? (VIEWS.includes(lastView) && lastView !== 'me' ? lastView : 'today') : 'me');
 

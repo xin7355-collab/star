@@ -84,7 +84,7 @@ export const liunianWords = (life) => (life === 'young' ? YOUNG_LIUNIAN : life =
 
 /**
  * 命盤財運那幾句（windfall.js natalWealth 的 lines）的長輩講法：六十歲以上不講正職、副業、求財，偏財星幾個、身強身弱照算。
- * 今日偏財的依據（timing-life.js，只用第一句）和綜合解讀的財運區（reading.js，整段）共用，同一個人兩處講法一樣。
+ * 運勢偏財的依據（timing-life.js，只用第一句）和綜合解讀的財運區（reading.js，整段）共用，同一個人兩處講法一樣。
  * 放這裡不放 windfall.js：windfall.js 第一次打開就要下載（首次開啟有預算）。
  * 孩子不換：綜合解讀財運區的第一行已經寫「長大後的財運」，這幾句講的就是長大以後（工作與未來方向的各系統說法也是這樣）。
  */

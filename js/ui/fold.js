@@ -50,7 +50,7 @@ function takeReopen(key) {
 const report = (err) => `一直這樣請截圖回報（${(err && err.message) || '原因不明'}）。`;
 
 /**
- * 整塊內容（整個分頁、今日、命盤的一個工具、選號）載不出來時的卡，附「重新整理」：iPhone 主畫面的 App 沒有重新整理鍵。
+ * 整塊內容（整個分頁、命盤的一個工具、選號）載不出來時的卡，附「重新整理」：iPhone 主畫面的 App 沒有重新整理鍵。
  * 按過還是不行就改叫人滑掉重開：預先下載失敗的檔案，iPhone 重新整理也不會再要（DECISIONS「V2 第 7 輪」有實測）。
  * 剛換版、新舊檔案混在一起會先自動重新載入一次：回 null，不用畫。
  * what 放在句子開頭（「這一頁」）
@@ -99,8 +99,9 @@ export function processFold(cards, { key, label = '看推算過程', name = '' }
  * 2026-12-18 今日的首次開啟只剩 5 bytes，今日推算過程的 7 張卡（老師卡、吉時表、偏財、瑪雅圖騰…）改用這個。
  * 卡還沒做，摺疊上的清單由呼叫的人先給（titles，和卡上的標題同一份）。
  * 這次打開 App 期間開過的，整頁重畫（換人、換日子）時直接做好，和 processFold 一樣記得開關。
- * @param {{key:string, label?:string, titles:string[], holds?:string[], build:()=>Promise<(Element|null|undefined)[]>}} o
+ * @param {{key:string, label?:string, titles:string[], holds?:string[], build:()=>Promise<(Element|Function|null|undefined)[]>}} o
  *   holds：裡面的卡會有的 id。找功能要捲到其中一張時，先打開這個摺疊才做得出那張卡（ui/scroll-to.js）
+ *   build：給函式的卡一張一張做，做不出來的那張寫原因、其他張照常；順序和 titles 一樣，才寫得出是哪一張
  */
 export function lazyFold({ key, label = '看推算過程', titles, holds = [], build }) {
   if (!titles.length) return null;
@@ -112,20 +113,25 @@ export function lazyFold({ key, label = '看推算過程', titles, holds = [], b
   // 不然「沒有這張卡」會在卡還沒做出來時就誤判通過；做卡期間的 aria-busy 給讀螢幕軟體
   const setState = (v) => { fold.dataset.lazy = v; };
   setState('idle');
+  const what = label.replace(/^看/, ''); // 失敗時寫「推算過程」「挑日子」哪一條
+  const makeCards = async () => {
+    const made = [];
+    for (const [k, card] of (await build()).filter(Boolean).entries()) made.push(typeof card === 'function' ? await oneCard(card, titles[k]) : card);
+    return made.filter((c) => c && c.nodeType === 1);
+  };
   const load = () => {
     if (fold.dataset.lazy === 'loading' || fold.dataset.lazy === 'done') return;
     setState('loading');
     body.setAttribute('aria-busy', 'true');
     fill(body, h('p', { class: 'muted center small', text: '載入中…' }));
-    Promise.resolve().then(build).then((cards) => {
-      const list = cards.flat(Infinity).filter((c) => c && c.nodeType === 1);
+    makeCards().then((list) => {
       fill(body, jumpNav(list), ...list);
       body.removeAttribute('aria-busy');
       setState('done');
     }, (err) => {
       // 下載不到：確認網路後重新整理（原地再試在 iPhone 上沒用，見 REOPEN）；畫卡出錯：原地再試一次
       const net = staleKind(err) === 'fetch';
-      const text = failureText(err, `推算過程畫到一半出錯，按「再試一次」；還是不行就把 App 滑掉重開。${report(err)}`, { net: '推算過程要用的檔案下載不到。請確認網路後按「重新整理」，會自動回到這裡打開。' });
+      const text = failureText(err, `${what}畫到一半出錯，按「再試一次」；還是不行就把 App 滑掉重開。${report(err)}`, { net: `${what}要用的檔案下載不到。請確認網路後按「重新整理」，會自動回到這裡打開。` });
       if (text) {
         fill(body, h('p', { class: 'warn', text }), h('div', { class: 'actions' }, net
           ? h('button', { type: 'button', class: 'btn small', text: '重新整理', onclick: () => reloadInto(key) })
@@ -145,6 +151,19 @@ export function lazyFold({ key, label = '看推算過程', titles, holds = [], b
     load();
   }
   return fold;
+}
+
+/** 一張卡做不出來時寫的字（剛換版、馬上會自動重新載入時是 null，不用畫） */
+export const cardFailure = (err, title) => failureText(err, `${title}這次算不出來。重新開啟 App 試試；${report(err)}`, { net: `${title}的檔案下載不到，請確認網路後重新開啟 App。` });
+
+/** 做一張卡；做不出來就換成寫原因的卡 */
+async function oneCard(make, title) {
+  try {
+    return await make();
+  } catch (err) {
+    const text = cardFailure(err, title);
+    return text && h('section', { class: 'card' }, h('h2', { text: title }), h('p', { class: 'warn', text }));
+  }
 }
 
 /**

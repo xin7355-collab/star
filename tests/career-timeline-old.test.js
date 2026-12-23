@@ -21,7 +21,7 @@ const TODAY = { y: 2026, m: 12, d: 18 };
 const GO = GO_TAGS.find((t) => !t.endsWith('年')) || GO_TAGS[0];
 const mk = (y, m, d, h) => ({ date: { y, m, d }, time: { h, mi: 0 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null });
 // 和工作頁一樣：大人排 30 年
-const lifeOf = (I, gender) => buildLifeline({ bazi: buildBazi(I, { gender, today: TODAY }), natal: buildNatal(I), birth: I.date, today: TODAY, gender, years: 30 });
+const lifeOf = (I, gender) => buildLifeline({ bazi: buildBazi(I, { gender, today: TODAY }), ziwei: buildZiwei(I, { gender, at: TODAY }), natal: buildNatal(I), birth: I.date, today: TODAY, gender, years: 30 });
 // 改之前的判斷：拿掉每一年的年紀（life），整條都當上班年紀
 const legacy = (years) => careerTimeline(years.map(({ life, ...y }) => y));
 const at = (tl, year) => tl.find((y) => y.year === year);
@@ -39,8 +39,8 @@ test('60 歲以後的年份：衝穩守照算，不標升官年，重點和做�
   const tl = careerTimeline([
     Y(2029, '順', 'work', '正官年', GO),
     Y(2030, '順', 'old', '正官年', GO),
-    Y(2031, '小順', 'old', '七殺年', GO),
-    Y(2032, '小心', 'old', '傷官年'),
+    Y(2031, '偏順', 'old', '七殺年', GO),
+    Y(2032, '守', 'old', '傷官年'),
   ]);
   assert.deepEqual(tl.map((y) => [y.year, y.age, y.old, y.mode, y.promo]), [
     [2029, 59, false, 'go', 'rank'],
@@ -91,8 +91,8 @@ test('升官年只算 60 歲前：近 5 年、要等到哪一年、退而求其�
 
 test('堂叔（55 歲）、姑丈（59 歲）：以前 60 歲以後標的升官年都不算了，60 歲前沒有升官年也沒有衝的年份', () => {
   for (const [I, gender, name, before, work] of [
-    [TANGSHU(), '男', '堂叔', ['2034（63）', '2035（64）', '2044（73）', '2054（83）', '2055（84）'], 5],
-    [GUZHANG(), '男', '姑丈', ['2042（75）', '2043（76）', '2052（85）', '2053（86）'], 1],
+    [TANGSHU(), '男', '堂叔', ['2034（63）', '2035（64）', '2044（73）'], 5],
+    [GUZHANG(), '男', '姑丈', ['2042（75）', '2043（76）', '2052（85）'], 1],
   ]) {
     const L = lifeOf(I, gender);
     const tl = careerTimeline(L.years);
@@ -108,9 +108,9 @@ test('堂叔（55 歲）、姑丈（59 歲）：以前 60 歲以後標的升官�
   }
 });
 
-test('阿成（47 歲）照舊挑 2026 當退而求其次；王小明（36 歲）59 歲那年的升官年照算，60 歲起的年份照長輩講', () => {
+test('阿成（47 歲）60 歲前沒有升官年，退而求其次挑 2034；王小明（36 歲）59 歲那年的升官年照算，60 歲起的年份照長輩講', () => {
   const cheng = promotionOutlook(careerTimeline(lifeOf(CHENG(), '男').years));
-  assert.deepEqual([cheng.first, cheng.fallback.year, cheng.fallback.age, cheng.workYears], [null, 2026, 47, 13]);
+  assert.deepEqual([cheng.first, cheng.fallback.year, cheng.fallback.age, cheng.workYears], [null, 2034, 55, 13]);
   const L = lifeOf(XIAOMING(), '男');
   const tl = careerTimeline(L.years);
   const o = promotionOutlook(tl);
@@ -154,9 +154,9 @@ test('120 位虛構的大人（18～59 歲）：60 歲前每一年和改之前�
     const o = promotionOutlook(tl);
     for (const y of [...o.all, o.first, o.waitUntil, o.fallback].filter(Boolean)) assert.ok(y.age < OLD_AGE, `${tag} ${y.year}（${y.age}）`);
   }
-  // 掃描真的有掃到問題：改之前 26 位在 60 歲以後標了 56 個升官年，11 位「要等到」的升官年在 60 歲以後
-  // （V2 A3 前是 28 位、59 個、12 位：中和盤的次要喜用改了，有幾位的流年好壞跟著變）
-  assert.deepEqual([people.length, cross, oldPromoPeople, oldPromoYears, waitOld], [120, 87, 26, 56, 11]);
+  // 掃描真的有掃到問題：改之前 25 位在 60 歲以後標了 45 個升官年，14 位「要等到」的升官年在 60 歲以後
+  // （人數跟著流年好壞的判法變：V2 A3 前是 28、59、12，同一段時間只給一個答案前是 26、56、11）
+  assert.deepEqual([people.length, cross, oldPromoPeople, oldPromoYears, waitOld], [120, 87, 25, 45, 14]);
 });
 
 test('沒填出生時間：各時辰「是升官年」「第一個升官年」也只算 60 歲前（大舅不填時辰）', () => {

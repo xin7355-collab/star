@@ -4,6 +4,8 @@
 /** 畫面文字 → 唸得順的文字 */
 export function speakable(text) {
   return String(text)
+    // 有寫年份的先換：不然「2026/2/4」會被拆成「2026月2日」
+    .replace(/(\d{4})\/(\d{1,2})\/(\d{1,2})/g, '$1年$2月$3日')
     .replace(/(\d{1,2})\/(\d{1,2})（([日一二三四五六])）/g, '$1月$2日星期$3')
     .replace(/(\d{1,2})\/(\d{1,2})/g, '$1月$2日')
     // 07:00 唸成「零七點」不自然：時間的十位數 0 先拿掉
@@ -35,13 +37,14 @@ export function chunks(text, maxLen = 100) {
   return out;
 }
 
+/** 老師說那一段的朗讀字：「工作：…。要小心：…。」（小標也唸出來，聽的人才知道現在講到哪一段） */
+export const storyText = (story) => [story.lead, ...story.paras.map((p) => `${p.k}：${p.text}`)].filter(Boolean).join('');
+
 /**
- * 今天的重點朗讀稿：唸今日指數和「老師說今天」那一段（2026-12-13 起今日畫面只攤開這兩樣，
- * 吉時表、幸運小物、瑪雅印記收進推算過程；看到什麼就唸什麼，不另外拼一份不一樣的稿）。
- * @param {{title:string, dateLine:string, score:number, level:string, story:string}} d story：today-story.js 的 storyText
+ * 主卡的朗讀稿：畫面上看到什麼就唸什麼（標題、日期、等級和為什麼、老師說），不另外拼一份不一樣的稿。
+ * @param {{title:string, dateLine:string, level:string, why:string, sure?:string, story:{lead:string, paras:{k:string,text:string}[]}}} d
  * @returns {string[]} 一句一句
  */
-export function todayScript(d) {
-  const parts = [`${d.title}。今天是${d.dateLine}。`, `今日指數 ${d.score} 分，${d.level}。`, d.story || '', '祝你有美好的一天。'];
-  return chunks(speakable(parts.join('')));
+export function verdictScript({ title, dateLine, level, why, sure = '', story }) {
+  return chunks(speakable(`${title}。${dateLine}。${level}：${why}${sure ? `，${sure}` : ''}。${storyText(story)}`));
 }

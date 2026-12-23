@@ -91,10 +91,12 @@ async function run() {
 
   await page.goto(url);
   await page.waitForSelector('#view-today section.card');
-  await shot('今日', 'today');
-  await tab('fortune');
-  await page.waitForSelector('#view-fortune .chip-row');
-  await shot('時運', 'fortune');
+  await shot('運勢-今天', 'today');
+  for (const label of ['這個月', '今年']) {
+    await page.locator('#view-today .seg label', { hasText: label }).click();
+    await page.waitForFunction((t) => (document.querySelector('#today-hero h2') || {}).textContent === `${t}的運勢`, label);
+    await shot(`運勢-${label}`, 'today');
+  }
   await tab('destiny');
   const sel = page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' });
   for (const [id, label] of await sel.locator('option').evaluateAll((os) => os.map((o) => [o.value, o.textContent]))) {
@@ -115,7 +117,7 @@ async function run() {
   // 橫拿手機：每一頁會不會超出
   await page.setViewportSize({ width: 844, height: 390 });
   const landscape = [];
-  for (const v of ['today', 'fortune', 'destiny', 'oracle', 'me']) {
+  for (const v of ['today', 'destiny', 'oracle', 'me']) {
     await tab(v);
     landscape.push({ view: v, overflowX: await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1) });
   }

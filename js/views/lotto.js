@@ -14,9 +14,8 @@ import { partsList } from '../ui/parts.js';
 import { masterCard } from '../ui/master.js';
 import { processFold, reloadCard } from '../ui/fold.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
-import { mainSunSign, SIGNS } from '../core/zodiac.js';
 import { lifeAt } from '../core/age.js';
-import { sidesOf } from '../core/daily.js';
+import { forOtherDay } from '../core/today-story.js';
 import { basisText } from '../core/sources.js';
 
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
@@ -46,26 +45,25 @@ export function mountLotto(root, ctx) {
     const settings = ctx.getSettings();
     const today = zoneToday(DEFAULT_TZ);
     const life = lifeAt(input ? input.date.y : null, today.y);
-    // 頁首選的是孩子：不算偏財走勢、不給號碼（今日頁第十二輪起也不放孩子的偏財卡），只說為什麼、給一顆換回自己的按鈕
+    // 頁首選的是孩子：不算偏財走勢、不給號碼（運勢也不放孩子的偏財卡），只說為什麼、給一顆換回自己的按鈕
     if (life === 'young') return [youngCard(person, today), oddsCard(W)];
     let bazi = null;
     if (input) {
       const b = buildBazi(input, { gender: person.gender || null, sect: settings.sect, solarTime: settings.solarTime, today });
       bazi = b.ok ? b : null;
     }
-    const signIndex = mainSunSign(natal);
     const birth = input ? input.date : null;
     const profile = W.luckyProfile({ bazi, birth, lifePathNumber: birth ? NUM.lifePath(birth).number : null });
     const pick = pickCard(W, person, today, profile);
     // 沒有生日：七天都是 50，講哪天旺就是亂講，只說填了會多什麼
     if (!bazi) return [pick.card, birthCard(), folded([pick.how, oddsCard(W)])];
-    const outlook = W.windfallOutlook(today, 7, { bazi, signIndex, birth });
+    const outlook = W.windfallOutlook(today, 7, { bazi, natal, birth });
     const natal7 = W.natalWealth(bazi);
     const m = lottoMaster({ list: outlook.list, natal: natal7, life, natalText: TL.natalWealthText(natal7, life), noHour: !input.time });
     const teacher = masterCard({ id: 'lotto-master', sub: '這七天的偏財', verdict: m.verdict, points: m.points, closing: m.closing, basis: basisText(m.basis, ctx.getSettings()), span: false });
-    // 長輩的建議不講「副業、投資機會」「本業與正財」（和今日頁同一份 WINDFALL_OLD）；等級、分數不變
+    // 長輩的建議不講「副業、投資機會」「本業與正財」（和運勢同一份 WINDFALL_OLD）；等級、分數不變
     const best = TL.windfallFor(outlook.best, life);
-    return [pick.card, teacher, folded([pick.how, outlookCard({ list: outlook.list, best }, signIndex !== null ? SIGNS[signIndex].name : null), oddsCard(W)])];
+    return [pick.card, teacher, folded([pick.how, outlookCard({ list: outlook.list, best }, W), oddsCard(W)])];
   }
 
   const folded = (cards) => processFold(cards, { key: 'lotto' });
@@ -79,7 +77,7 @@ export function mountLotto(root, ctx) {
 
   // 為什麼孩子不給號碼（第十三輪）：以前選到 6 歲的小寶（虛構），這裡照大人的講法寫「可以留意獎金、副業、投資機會」，
   // 還給一組「小寶的今日號碼」。零用錢不是偏財，彩券未滿 18 歲不能買；財運專題看孩子時也不列彩券。
-  // 頁首選著孩子來這裡，多半是剛看完孩子的今日、想看自己的號碼：自己滿 18 歲就給一顆按鈕換回自己（和頁首選單一樣，全 App 一起換）
+  // 頁首選著孩子來這裡，多半是剛看完孩子的運勢、想看自己的號碼：自己滿 18 歲就給一顆按鈕換回自己（和頁首選單一樣，全 App 一起換）
   function youngCard(person, today) {
     const me = ctx.getPeople().find((p) => p.self && p !== person);
     const meInput = me ? ctx.inputOf(me) : null;
@@ -93,8 +91,7 @@ export function mountLotto(root, ctx) {
     );
   }
 
-  /** sign：太陽星座名。每一天底下列各系統自己的方向：指數是加總，八字看順、星座看要守會抵成「平穩」（V2 X4） */
-  function outlookCard({ list, best }, sign) {
+  function outlookCard({ list, best }, W) {
     const rows = list.map((d) => {
       const wd = WEEKDAYS[new Date(Date.UTC(d.date.y, d.date.m - 1, d.date.d)).getUTCDay()];
       return h(
@@ -103,7 +100,8 @@ export function mountLotto(root, ctx) {
         h('span', { class: 'day-label', text: `${d.date.m}/${d.date.d}（${wd}）` }),
         h('span', { class: 'day-track' }, h('span', { class: 'day-fill', style: { width: `${d.score}%` } })),
         h('b', { text: String(d.score) }),
-        sidesRow(sidesOf(d, sign)),
+        // 每一天底下列各項自己的方向：指數是加總，八字看順、當天要守會抵成「平穩」（V2 X4）
+        sidesRow(W.windfallSides(d)),
       );
     });
     order(rows);
@@ -113,7 +111,7 @@ export function mountLotto(root, ctx) {
       cardHead(h, 'coin', '偏財走勢・未來 7 天', `偏財指數最高：${best.date.m}/${best.date.d}（${best.level}）`),
       h('ol', { class: 'days' }, rows),
       h('p', { class: 'summary', text: best.advice }),
-      h('details', { class: 'more' }, h('summary', { text: `${best.date.m}/${best.date.d} 的依據` }), partsList(best.parts)),
+      h('details', { class: 'more' }, h('summary', { text: `${best.date.m}/${best.date.d} 的依據` }), partsList(best.date.d === list[0].date.d ? best.parts : forOtherDay(best.parts))),
       h('p', { class: 'hint', text: '偏財＝薪水以外的錢（獎金、中獎、投資、副業）。指數是命理推算，不是投資建議；哪一天買彩券，中獎機率都一樣。' }),
     );
   }

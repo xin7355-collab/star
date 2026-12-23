@@ -14,16 +14,16 @@ const MIDNIGHT = '每天 0 點換日';
 
 /**
  * 系統 → 哪一種界線 → 那句話；照排盤設定變的是函式。
- * year 換年、month 換月、week 換週、birth 出生那一天算到幾點、day 每天的運勢從幾點換、hour 起卦或起局的那一刻。
+ * year 換年、month 換月、span 流年流月跟誰換、birth 出生那一天算到幾點、day 每天的運勢從幾點換、hour 起卦或起局的那一刻。
  */
 const RULES = {
   bazi: { name: '八字', year: YEAR_RULE.bazi, month: '節氣換月', birth: born, day: MIDNIGHT },
   // 流年一定照正月初一；選「立春」只換本命盤（ziwei.js 的 yearDivide）
-  ziwei: { name: '紫微', year: '農曆正月初一換年', month: '農曆初一換月', birth: (o) => `${o.ziweiYear === 'exact' ? '本命盤改用立春換年、' : ''}${born(o)}`, day: MIDNIGHT },
+  // span：運勢、人生時間軸和八字比同一段時間（verdict-span.js），不從農曆初一換
+  ziwei: { name: '紫微', year: '農曆正月初一換年', month: '農曆初一換月', span: '流年、流月跟八字用同一個干支年、干支月', birth: (o) => `${o.ziweiYear === 'exact' ? '本命盤改用立春換年、' : ''}${born(o)}`, day: MIDNIGHT },
   // 占星有兩種「一年」：綜合解讀、人生時間軸看國曆年；交叉分析看太陽回歸年
   western: { name: '占星', year: YEAR_RULE.sky },
   transit: { name: '占星', year: '太陽回到出生度數那天換年（生日前後）', month: '國曆 1 日換月', day: MIDNIGHT },
-  zodiac: { name: '星座', year: YEAR_RULE.sky, month: '國曆 1 日換月', week: '星期一換週', day: MIDNIGHT },
   numerology: { name: '生命靈數', year: YEAR_RULE.numerology, day: MIDNIGHT },
   maya: { name: '瑪雅', year: YEAR_RULE.maya, day: MIDNIGHT },
   sky: { name: '天象', year: YEAR_RULE.sky, month: '國曆 1 日換月', day: MIDNIGHT },

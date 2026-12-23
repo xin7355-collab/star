@@ -667,13 +667,12 @@ export function mountJiehuo(root, ctx) {
     const today = zoneToday(DEFAULT_TZ);
     const opts = { gender: p.gender || null, sect: settings.sect, solarTime: settings.solarTime, today, mayaCount: settings.mayaCount, ziweiSchool: settings.ziweiSchool, ziweiYear: settings.ziweiYear };
     const [prof, { buildCareer }, T, { BLOOD }, F] = await Promise.all([
-      loadProfile(ctx, p, input, opts, { withName: false }), import('../core/career.js'), import('../core/timing.js'), import('../core/blood.js'), import('../core/fengshui.js'),
+      loadProfile(ctx, p, input, opts, { withName: false }), import('../core/career.js'), import('../core/choose-days.js'), import('../core/blood.js'), import('../core/fengshui.js'),
     ]);
     const who = p.self ? '你' : p.name;
     const career = buildCareer({ natal: prof.natal, bazi: prof.bazi, ziwei: prof.ziwei, birth: input.date, bloodType: p.bloodType || '', today, lifePathNumber: prof.lifePathNumber, who, byAge: true });
     const area = prof.reading.areas.find((a) => a.id === topic.area);
-    const signIndex = prof.natal && prof.natal.sun && prof.natal.sun.certain !== false ? prof.natal.sun.sign : null;
-    const days = T.chooseDays(topic.activity, { from: today, days: 30, bazi: prof.bazi, signIndex, gender: p.gender || null }).best.slice(0, 3);
+    const days = T.chooseDays(topic.activity, { from: today, days: 30, bazi: prof.bazi, natal: prof.natal, gender: p.gender || null }).best.slice(0, 3);
     const thisYear = career.future.years[0];
     const ys = prof.bazi ? (await import('../core/bazi.js')).yongShen(prof.bazi) : null;
     // walk：老師解卦「往哪個方位走走」避開這一年的煞位（和開運佈置同一張表，V2 第 1 輪 F2）

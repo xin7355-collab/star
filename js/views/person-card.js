@@ -116,10 +116,10 @@ export async function drawPersonCard(el, given, ctx, { onClose = null, inRole = 
     paintLater = async () => {
       // 兩人都順的日子：兩人各自照擇日的「見面、找人商量」排（不用約會那一套：家人朋友不是情侶）
       try {
-        const [T, CP] = await Promise.all([import('../core/timing.js'), import('../core/couple.js')]);
+        const [T, CP] = await Promise.all([import('../core/choose-days.js'), import('../core/couple.js')]);
         if (!el.isConnected) return;
-        const pick = (bz) => T.chooseDays('meet', { from: today, days: DAYS, bazi: bz, tz: DEFAULT_TZ }).days;
-        const days = CP.sharedDays(pick(mine), pick(his), 3, ['你', name]);
+        const pick = (bz, who) => T.chooseDays('meet', { from: today, days: DAYS, bazi: bz, natal: ctx.natalOf(who) }).days;
+        const days = CP.sharedDays(pick(mine, self), pick(his, p), 3, ['你', name]);
         fill(daysOut, C.daysText(days, DAYS));
         daysOut.className = 'small';
         const reasons = days.map((d) => `${d.label}：${d.reasons.map((r) => r.text).join('、') || '兩人都沒碰到要避開的事'}。`);

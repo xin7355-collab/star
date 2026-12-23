@@ -5,7 +5,8 @@ import { computeMaya, compareMaya, explainCompare } from '../js/core/maya.js';
 import { MAYA_KEYWORD_TEXT } from '../js/core/reading-texts.js';
 import { lifePath, birthdayNumber, grid, gridWithTalent, LINES, MEANINGS, MISSING_TEXT, MANY_TEXT } from '../js/core/numerology.js';
 import { chengGu, chengGuByLunarYear, shichenIndex, formatWeight } from '../js/core/chenggu.js';
-import { computeFortune } from '../js/core/fortune.js';
+import { yearCells, monthsLeft } from '../js/core/span-cells.js';
+import { chartsOf, PEOPLE } from './helpers/people.js';
 import { GLOSSARY } from '../js/core/glossary.js';
 import { buildReading } from '../js/core/reading.js';
 import { ziweiMethod } from '../js/core/schools.js';
@@ -233,12 +234,15 @@ test('稱骨：與 tianji 300 組比對一致；23 點與 0 點都是子時', ()
   assert.equal(formatWeight(30), '3 兩');
 });
 
-test('運勢：今年每月取 4 天，產出 12 個月與最佳／最需保守月份', () => {
-  const f = computeFortune(0, 'year', { y: 2026, m: 11, d: 24 });
-  assert.equal(f.dates.length, 48);
-  assert.equal(f.months.length, 12);
-  assert.ok(f.best.m >= 1 && f.best.m <= 12);
-  assert.match(f.summary, /月份/);
+test('運勢的一年：看八字和紫微兩家；沒有出生時間排不出紫微，只剩八字、把握不會是「高」；整年 12 個節氣月都有答案', () => {
+  const today = { y: 2026, m: 2, d: 4 };
+  const main = (c) => c.verdict.sides.filter((s) => s.role === 'main').map((s) => s.system);
+  const full = yearCells({ ...chartsOf(PEOPLE.王小明, today), today });
+  assert.ok(full.every((c) => main(c).join() === '八字,紫微'));
+  const less = yearCells({ ...chartsOf(PEOPLE.阿傑, today), today });
+  assert.ok(less.every((c) => main(c).join() === '八字' && c.verdict.sure !== 'high'));
+  assert.equal(monthsLeft(full[0], { ...chartsOf(PEOPLE.王小明, today), today }).length, 12);
+  assert.deepEqual(less.map((c) => c.year), [2026, 2027, 2028, 2029, 2030, 2031, 2032]);
 });
 
 test('瑪雅密碼合盤的白話：幾個位置一樣、每個位置一句話；例外年份的格子寫不適用', () => {

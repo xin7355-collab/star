@@ -206,7 +206,7 @@ async function snapAtTop(page, label, settleMs) {
 }
 
 /**
- * 打開才做卡的摺疊（js/ui/fold.js 的 lazyFold，今日推算過程）：打開後卡要等程式下載完才做出來，
+ * 打開才做卡的摺疊（js/ui/fold.js 的 lazyFold，運勢的推算過程和挑日子）：打開後卡要等程式下載完才做出來，
  * 不等就量，裡面 7 張卡一張都量不到、還照樣 CLEAN。做不出來（data-lazy="failed"）直接紅燈，不默默跳過
  */
 async function lazyDone(page, label) {
@@ -235,7 +235,7 @@ async function busyDone(page, label, ms) {
 }
 
 /**
- * 展開所有收合區塊，一直到沒有收著的為止。打開才做卡的摺疊（今日推算過程）做好以後，卡裡又有新的、收著的摺疊
+ * 展開所有收合區塊，一直到沒有收著的為止。打開才做卡的摺疊（運勢的推算過程）做好以後，卡裡又有新的、收著的摺疊
  * （老師卡的「看完整解讀」「好的地方怎麼用」、偏財的「偏財指數的依據」）。以前只打開一次，量得到是因為 openApp 等網路靜下來
  * （networkidle）才回來，那時推算過程的卡剛好已經做好；開 App 改成不等網路（load）、推算過程的程式晚 0.3 秒下載完，
  * 這三段裡的版面、對比、焦點就都沒量到，還照樣 CLEAN（2026-12-19 第四十四輪重現）。換分頁後才做卡的摺疊也一樣，所以不靠時機。
@@ -626,7 +626,7 @@ async function openApp(browser, width, { people = null, history = [], activeIdx 
   // 例外是 motion：全畫面儀式（樂透星落）在減少動態時根本不會打開，只能讓動畫照常播，measure 會等有限長度的動畫播完再量
   const ctx = await browser.newContext({ viewport: { width, height: 760 }, locale: 'zh-TW', timezoneId: 'Asia/Taipei', serviceWorkers: mockAi ? 'block' : 'allow', reducedMotion: motion ? 'no-preference' : 'reduce' });
   // 「看推算過程」摺疊（js/ui/fold.js）一出現就打開：平常收著的命盤、分數依據、擇日表，使用者打開時也要沒有版面問題，
-  // 收著量的話這些卡一張都量不到（12/13 改版後今日、時運、命盤的大部分卡都收在摺疊裡）
+  // 收著量的話這些卡一張都量不到（12/13 改版後運勢、命盤的大部分卡都收在摺疊裡）
   await ctx.addInitScript(() => {
     new MutationObserver((records) => {
       for (const r of records) {
@@ -787,26 +787,23 @@ async function practiceTrace(page) {
   await page.waitForSelector('#view-destiny .palm-tools');
 }
 
-/** 有資料的各分頁：今日 → 時運（今日、今年）→ 我的（名單、一個人的卡片）→ 命盤 18 個工具（一個都不能少）→ 占卜（解惑、配對、塔羅、樂透） */
+/** 有資料的各分頁：運勢（今天、這個月、今年）→ 我的（名單、一個人的卡片）→ 命盤 18 個工具（一個都不能少）→ 占卜（解惑、配對、塔羅、樂透） */
 async function tour(browser, width, prefix, opts) {
   const files = [];
   let { ctx, page } = await openApp(browser, width, { ...opts, activeIdx: 0 });
   await page.waitForSelector('#today-hero');
-  files.push(await snap(page, `${prefix}today`, width));
-  await tab(page, 'fortune');
-  await page.waitForSelector('#view-fortune .chip-row.yi .chip');
+  // 推算過程、挑日子一出現就打開（openApp），卡要等程式下載完才做：等擇日、農民曆都畫好再量
+  await page.waitForSelector('#almanac .chip-row.yi .chip');
   await page.waitForSelector('#choose-day .heat');
-  // 「我的行運」另外載入：等骨架換成結果再量，不然量到的是灰色骨架
-  await page.waitForFunction(() => !document.querySelector('#my-transits .skeleton'));
-  if (opts.mockAi) await page.waitForFunction(() => /averyvery/.test(document.querySelector('#view-fortune').textContent));
-  files.push(await snap(page, `${prefix}fortune`, width));
-  // 切到「今年」多一張太陽回歸盤（另外載入）：量測時按 Tab 會捲動、期間列會收起，先回到頂端等它出來再點
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await page.waitForSelector('.period-bar:not(.tucked)');
-  await page.locator('.period-bar label', { hasText: '今年' }).click();
-  await page.waitForSelector('#solar-return .sr-moment');
-  await page.waitForFunction(() => !document.querySelector('#my-transits .skeleton'));
-  files.push(await snap(page, `${prefix}fortune-year`, width));
+  if (opts.mockAi) await page.waitForFunction(() => /averyvery/.test(document.querySelector('#view-today').textContent));
+  files.push(await snap(page, `${prefix}today`, width));
+  // 今年多一張太陽回歸盤。量測時按 Tab 會捲動，先回到頂端再點切換鈕
+  for (const [label, name, ready] of [['這個月', `${prefix}today-month`, '#pf-month #my-transits'], ['今年', `${prefix}today-year`, '#solar-return .sr-moment']]) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.locator('#view-today .seg label', { hasText: label }).click();
+    await page.waitForSelector(ready);
+    files.push(await snap(page, name, width));
+  }
   await tab(page, 'me');
   files.push(await snap(page, `${prefix}me`, width));
   // 每個人的卡片（#284）：打開名單第 4 個（20 字中文名、沒填出生時間）——標題、晚上 11 點的註明、反過來的十二時辰註明都會帶到長名字，

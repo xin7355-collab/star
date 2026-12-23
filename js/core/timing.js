@@ -1,9 +1,8 @@
-// 時機：今天幾點適合做什麼（吉時表）、想做一件事要挑哪天（擇日）、最近要注意什麼（近期提醒）。
+// 時機：今天幾點適合做什麼（吉時表）、最近要注意什麼（近期提醒）。想做一件事要挑哪天在 choose-days.js。
 //
 // 依據（每一條建議都會列出來源，使用者看得到為什麼）：
 // ・農民曆：當天與每個時辰的宜忌、黃道／黑道、沖煞（lunar-typescript）。
 // ・個人八字：那一天的干支對你日主是什麼十神、地支和你的生肖（年支）與日支有沒有沖合。
-// ・星座：當天行星與你太陽星座的相位分數（fortune.js 的 dayScores）。
 // ・天象：水星／金星／火星逆行、日月食、新月滿月（astronomy-engine，手機上計算）。
 // 這些都是傳統與占星的推算規則，給生活安排參考，不是科學預測。
 
@@ -16,12 +15,11 @@ import { localToUtcLenient, wallFields, DEFAULT_TZ } from './tz.js';
 import { bodySpeed, positionsAt } from './astro.js';
 import { memo } from './memo.js';
 import { SIGNS } from './zodiac.js';
-import { dayScores } from './fortune.js';
-import { folkDays, shenSha } from './calendar.js';
+import { folkDays } from './calendar.js';
 
 const DAY_MS = 86400000;
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
-const dateText = (d) => `${d.m}/${d.d}（${WEEKDAYS[new Date(Date.UTC(d.y, d.m - 1, d.d)).getUTCDay()]}）`;
+export const dateText = (d) => `${d.m}/${d.d}（${WEEKDAYS[new Date(Date.UTC(d.y, d.m - 1, d.d)).getUTCDay()]}）`;
 
 // 農民曆時辰用語 → 白話
 const TIME_LABEL = {
@@ -35,32 +33,6 @@ const FRIENDLY_ORDER = ['求財', '開市', '交易', '見貴', '赴任', '出�
 const friendlyOf = (yi) => FRIENDLY_ORDER.filter((x) => yi.includes(x) && !SKIP_IN_FRIENDLY.has(x)).map((x) => TIME_LABEL[x]);
 // 推薦時段只挑醒著的時間（07:00–22:59）；半夜的吉時照樣列在表上，但不放進摘要
 const AWAKE = (h) => h.start >= '07:00' && h.start <= '21:00';
-
-// 想做的事 → 農民曆對應的「宜」、時辰用語、星座領域、有利的十神
-export const ACTIVITIES = [
-  { id: 'money', label: '求財、投資理財', dayYi: ['納財', '開市', '交易'], timeYi: ['求財', '開市', '交易'], area: 'money', shishen: ['正財', '偏財', '食神'] },
-  { id: 'deal', label: '簽約、開業', dayYi: ['開市', '立券', '交易', '掛匾'], timeYi: ['開市', '交易'], area: 'career', shishen: ['正財', '正官', '食神'] },
-  { id: 'interview', label: '面試、見主管或客戶', dayYi: ['赴任', '會親友'], timeYi: ['見貴', '赴任'], area: 'career', shishen: ['正官', '正印', '食神'] },
-  // 見面、找人商量（每個人的卡片 #284 的「兩人都順的日子」）：找家人朋友不是面試、也不是約會，
-  // 用 interview 會把「赴任」、正官日算成好日子，用 love 會照嫁娶、配偶星挑日子，把家人朋友當情侶
-  { id: 'meet', label: '見面、找人商量', dayYi: ['會親友'], timeYi: ['見貴'], area: 'overall', shishen: ['正印', '比肩', '食神'] },
-  { id: 'love', label: '約會、告白', dayYi: ['會親友', '嫁娶', '訂盟', '納采'], timeYi: ['嫁娶', '訂婚'], area: 'love', shishen: 'spouse' },
-  { id: 'wedding', label: '訂婚、結婚', dayYi: ['嫁娶', '訂盟', '納采'], timeYi: ['嫁娶', '訂婚'], area: 'love', shishen: 'spouse' },
-  { id: 'move', label: '搬家、入厝', dayYi: ['入宅', '移徙'], timeYi: ['移徙', '入宅'], area: 'overall', shishen: ['正印', '正財'] },
-  { id: 'travel', label: '出遊、出差', dayYi: ['出行'], timeYi: ['出行'], area: 'overall', shishen: ['食神', '偏財'] },
-  { id: 'study', label: '考試、進修', dayYi: ['入學', '習藝'], timeYi: ['見貴'], area: 'career', shishen: ['正印', '偏印', '正官'] },
-  { id: 'health', label: '看醫生、手術', dayYi: ['求醫', '治病'], timeYi: [], area: 'health', shishen: ['正印', '食神'] },
-  // 「破土」在農民曆專指埋葬（陰宅），陽宅裝修看「動土」；以前把破土也算進來，只宜破土的日子會被推薦去裝修
-  { id: 'renovate', label: '裝修、動工', dayYi: ['修造', '動土', '上樑', '豎柱'], timeYi: ['修造', '蓋屋'], area: 'overall', shishen: ['正財', '正官'] },
-  { id: 'beauty', label: '剪髮、美容', dayYi: ['理髮', '沐浴', '整手足甲'], timeYi: [], area: 'love', shishen: ['食神', '傷官'] },
-  { id: 'pray', label: '拜拜、祈福', dayYi: ['祈福', '祭祀'], timeYi: ['祈福', '祭祀'], area: 'overall', shishen: ['正印', '偏印'] },
-];
-
-function spouseStars(gender) {
-  if (gender === '男') return ['正財', '偏財'];
-  if (gender === '女') return ['正官', '七殺'];
-  return ['正財', '正官'];
-}
 
 function lunarOf({ y, m, d }) {
   return Solar.fromYmd(y, m, d).getLunar();
@@ -89,7 +61,7 @@ export function personalDay(date, bazi) {
     if (rel.includes('六合') || rel.includes('半合') || rel.includes('拱合')) out.harmony.push(label);
     if (rel.some((r) => r === '相刑' || r === '自刑' || r === '相害' || r === '相破')) out.minor.push(label);
   }
-  // 看得到的字不寫「子日」這種干支（今日的老師說、近期重點都直接拿來用）；哪個地支沖，寫在近期重點的 basis
+  // 看得到的字不寫「子日」這種干支（老師說、近期提醒都直接拿來用）；哪個地支沖，寫在近期提醒的 basis
   if (out.clash.includes('生肖')) out.notes.push(`這天沖你的生肖（屬${keys.animal}），重要決定與簽約能緩就緩。`);
   if (out.clash.includes('日支')) out.notes.push(`這天的${zhi}日沖你的日支（自己與伴侶的位置），情緒與感情容易起波動。`);
   if (out.harmony.length) out.notes.push(`這天的${zhi}日和你的${out.harmony.join('、')}相合，談事情、找人幫忙比較順。`);
@@ -150,91 +122,6 @@ export function hourSummary(hours) {
   return lines;
 }
 
-// 傳統擇日「大事不用」的日子。為什麼要自己判斷：函式庫的每日宜忌不會標出歲破、月破、四離、四絕，
-// 照宜忌打分時，2026-12-04（丙午年歲破）搬家拿 70 分、2026-02-03（四絕）簽約也拿 70 分，都進了前五名。
-const ZHI_CHONG = { 子: '午', 午: '子', 丑: '未', 未: '丑', 寅: '申', 申: '寅', 卯: '酉', 酉: '卯', 辰: '戌', 戌: '辰', 巳: '亥', 亥: '巳' };
-const SI_LI = ['春分', '夏至', '秋分', '冬至'];
-const SI_JUE = ['立春', '立夏', '立秋', '立冬'];
-// 三娘煞：農曆初三、初七、十三、十八、廿二、廿七（只忌嫁娶）
-const SAN_NIANG = new Set([3, 7, 13, 18, 22, 27]);
-const GOOD_GODS = ['天赦', '天德', '月德', '天德合', '月德合'];
-// 歲破、月破、四離四絕對這些事算「不用」（排除在推薦之外）；看醫生、考試這類日子常常不能自己選，只扣分提醒
-const MAJOR = new Set(['money', 'deal', 'wedding', 'move', 'travel', 'renovate']);
-
-/** 這一天是不是歲破、月破、四離、四絕（年以立春、月以節為界，取中午） */
-export function badDayMarks({ y, m, d }) {
-  const noon = Solar.fromYmdHms(y, m, d, 12, 0, 0).getLunar();
-  const dayZhi = noon.getDayZhi();
-  const marks = [];
-  if (ZHI_CHONG[noon.getYearZhiByLiChun()] === dayZhi) marks.push('歲破日（這天沖太歲）');
-  if (ZHI_CHONG[noon.getMonthZhiExact()] === dayZhi) marks.push('月破日（這天沖月建）');
-  const nextJq = Solar.fromYmdHms(y, m, d, 12, 0, 0).next(1).getLunar().getJieQi();
-  if (SI_LI.includes(nextJq)) marks.push(`四離日（${nextJq}前一天）`);
-  if (SI_JUE.includes(nextJq)) marks.push(`四絕日（${nextJq}前一天）`);
-  return marks;
-}
-
-/**
- * 擇日：未來 days 天裡，做某件事比較適合的日子（分數高到低）。
- * @param {string} activityId ACTIVITIES 的 id
- * @param {{from:{y,m,d}, days?:number, bazi?:object, signIndex?:number|null, gender?:string, tz?:string}} options
- */
-export function chooseDays(activityId, { from, days = 30, bazi = null, signIndex = null, gender = null, tz = DEFAULT_TZ }) {
-  const act = ACTIVITIES.find((a) => a.id === activityId);
-  if (!act) throw new Error(`不認得的活動：${activityId}`);
-  const helpful = act.shishen === 'spouse' ? spouseStars(gender) : act.shishen;
-  const list = [];
-  for (let i = 0; i < days; i += 1) {
-    const date = addDays(from, i);
-    const lunar = lunarOf(date);
-    const yi = twList(lunar.getDayYi());
-    const ji = twList(lunar.getDayJi());
-    const reasons = [];
-    let score = 50;
-    const yiHit = act.dayYi.filter((x) => yi.includes(x));
-    const jiHit = act.dayYi.filter((x) => ji.includes(x));
-    if (yiHit.length) { score += 20; reasons.push({ tone: 'good', text: `農民曆宜「${yiHit.join('、')}」` }); }
-    if (jiHit.length) { score -= 25; reasons.push({ tone: 'bad', text: `農民曆忌「${jiHit.join('、')}」` }); }
-    if (yi.includes('諸事不宜') || ji.includes('諸事不宜')) { score -= 25; reasons.push({ tone: 'bad', text: '農民曆「諸事不宜」' }); }
-    const p = personalDay(date, bazi);
-    if (p.clash.includes('生肖')) { score -= 20; reasons.push({ tone: 'bad', text: '這天沖你的生肖' }); }
-    if (p.clash.includes('日支')) { score -= 12; reasons.push({ tone: 'bad', text: '這天沖你的日支' }); }
-    if (p.harmony.length) { score += 8; reasons.push({ tone: 'good', text: `這天和你的${p.harmony.join('、')}相合` }); }
-    if (p.shishen && helpful.includes(p.shishen)) { score += 10; reasons.push({ tone: 'good', text: `流日是你的「${p.shishen}」，對這件事有利` }); }
-    if (signIndex !== null && signIndex !== undefined) {
-      const s = dayScores(signIndex, date, tz).scores[act.area];
-      score += Math.round((s - 50) * 0.3);
-      reasons.push({ tone: s >= 60 ? 'good' : s < 45 ? 'bad' : 'info', text: `星座運勢 ${s} 分` });
-    }
-    if (act.id === 'pray') {
-      const folk = folkDays(lunar);
-      if (folk.length) { score += 8; reasons.push({ tone: 'good', text: `這天是${folk.join('、')}` }); }
-    }
-    // 民俗忌日只扣分並說明（不像歲破、月破那樣直接排除）：楊公忌諸事不宜，三娘煞只忌嫁娶、訂婚
-    if (MAJOR.has(act.id) && lunar.getFoto().isDayYangGong()) { score -= 10; reasons.push({ tone: 'bad', text: '楊公忌日：民俗說諸事不宜，大事能改期就改期' }); }
-    if (act.id === 'wedding' && SAN_NIANG.has(Math.abs(lunar.getDay()))) { score -= 12; reasons.push({ tone: 'bad', text: `三娘煞（農曆${lunar.getDay()}日）：民俗說不宜嫁娶、訂婚` }); }
-    // 天赦、天德、月德：傳統的大吉神，遇到加分
-    const goodGods = shenSha(lunar.getDayJiShen()).filter((x) => GOOD_GODS.includes(x));
-    if (goodGods.length) { score += goodGods.includes('天赦') ? 6 : 4; reasons.push({ tone: 'good', text: `${goodGods.join('、')}日：傳統的吉神，辦事較順` }); }
-    const marks = badDayMarks(date);
-    const blocked = marks.length && MAJOR.has(act.id);
-    if (marks.length) {
-      if (blocked) score = Math.min(score, 20);
-      else score -= 10;
-      reasons.unshift({ tone: 'bad', text: `${marks.join('、')}：傳統擇日${blocked ? '不用來辦這件事' : '建議避開，能改期就改期'}` });
-    }
-    list.push({ date, iso: isoDate(date), label: dateText(date), ganzhi: p.ganzhi, score: Math.max(0, Math.min(100, score)), reasons, yi, ji, marks });
-  }
-  const usable = list.filter((x) => !(x.marks.length && MAJOR.has(act.id)));
-  return {
-    activity: act,
-    days: list,
-    best: usable.sort((a, b) => b.score - a.score || a.iso.localeCompare(b.iso)).slice(0, 5),
-    // 被排除的天數，畫面要說清楚（不要默默少掉）
-    excluded: list.length - usable.length,
-  };
-}
-
 // ── 近期提醒
 
 const RETRO_TEXT = {
@@ -248,7 +135,7 @@ function localDateOf(utcMs, tz) {
   return { y: w.y, m: w.m, d: w.d };
 }
 
-// 找逆行要把前後 100 天的每一天換成當地中午的 UTC 時刻，三顆行星各換一次；今日、時運、流年、交叉分析又是同一批日子。
+// 找逆行要把前後 100 天的每一天換成當地中午的 UTC 時刻，三顆行星各換一次；運勢、流年、交叉分析又是同一批日子。
 // 時區換算每次要問好幾次 Intl（CPU 慢 4 倍時一頁約 80 毫秒），記起來：一筆不到 100 位元組，1500 筆約四年的日子。
 const NOONS = memo(1500);
 function noonUtc(date, tz) {
@@ -299,7 +186,7 @@ export function retrogradePeriods(key, from, days, tz = DEFAULT_TZ) {
 
 const ECLIPSE_KIND = { penumbral: '半影', partial: '偏', annular: '環', total: '全' };
 
-// 日月食是從某一刻起一個接一個往後找（Search… 再 Next…），每找一個都要算很久。今日（30 天）、時運（45 天）、
+// 日月食是從某一刻起一個接一個往後找（Search… 再 Next…），每找一個都要算很久。近期提醒（45 天）、
 // 流年（一年多）都從同一天開始找，只是長短不同：記住每個起點已經找到的那一串，要更長就接著往後找，不從頭算。
 const ECLIPSE_FIND = {
   lunar: [Astronomy.SearchLunarEclipse, Astronomy.NextLunarEclipse],
@@ -366,6 +253,17 @@ export function monthChangesBetween(from, days) {
     cursor = addDays(date, 1);
   }
   return out;
+}
+
+/** 某一年的立春是國曆哪一天（2/3～2/5）：八字、紫微比同一個干支年，一年都從這天算 */
+export const liChunDate = (y) => monthChangesBetween({ y, m: 1, d: 25 }, 20).find((c) => c.name === '立春').date;
+
+/** 某一天所在的節氣月：從這個「節」當天到下一個「節」的前一天（八字的一個月，和人生時間軸的流月一樣） */
+export function jieMonthOf(date) {
+  const ch = monthChangesBetween(addDays(date, -40), 80);
+  let i = 0;
+  while (i + 1 < ch.length && isoDate(ch[i + 1].date) <= isoDate(date)) i += 1;
+  return { start: ch[i].date, end: addDays(ch[i + 1].date, -1), name: ch[i].name, next: ch[i + 1].name, ganzhi: ch[i].monthGanZhi };
 }
 
 /**
@@ -485,7 +383,7 @@ export function upcoming({ from, days = 45, bazi = null, birth = null, signIndex
   for (let i = 0; i < Math.min(days, 31); i += 1) {
     const date = addDays(from, i);
     for (const name of folkDays(lunarOf(date))) {
-      items.push({ date, kind: 'folk', level: 'info', title: `${name}・${dateText(date)}`, text: '傳統節日或神明生日：想拜拜祈福，可以到「擇日 → 拜拜、祈福」看當天的好時辰。', basis: '農民曆：農曆節日與神明聖誕（台灣常見的幾項）。' });
+      items.push({ date, kind: 'folk', level: 'info', title: `${name}・${dateText(date)}`, text: '傳統節日或神明生日：想拜拜祈福，在「想做的事挑哪天」選「拜拜、祈福」，看哪天適合。', basis: '農民曆：農曆節日與神明聖誕（台灣常見的幾項）。' });
     }
   }
   if (birth) {
@@ -506,13 +404,5 @@ export function upcoming({ from, days = 45, bazi = null, birth = null, signIndex
     }
   }
   return items.sort((a, b) => isoDate(a.date).localeCompare(isoDate(b.date)));
-}
-
-/** 「最近要注意」三到五句白話摘要 */
-export function attentionSummary(items, from) {
-  const soon = isoDate(addDays(from, 14));
-  const warn = items.filter((x) => x.level === 'warn' && isoDate(x.date) <= soon).slice(0, 3);
-  const good = items.filter((x) => x.level === 'good').slice(0, 2);
-  return [...warn, ...good].map((x) => `${x.title}：${x.text}`);
 }
 

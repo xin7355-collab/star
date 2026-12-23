@@ -15,7 +15,8 @@ paths:
   - js/core/palm-texts.js
   - js/core/name.js
   - js/core/today-story.js
-  - js/core/period-story.js
+  - js/core/span-story.js
+  - js/core/sky-day.js
   - js/core/jiehuo-story.js
   - js/ui/master.js
   - js/ui/story.js

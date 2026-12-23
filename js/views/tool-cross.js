@@ -1,8 +1,9 @@
-// 命盤 → 交叉分析（七大系統工作包 7）：選一天、一個月或一年，八字、紫微、占星、生命靈數、瑪雅曆各自怎麼看，依主題並列。
-// 判斷全部在 core/cross-analysis.js（純函式、有單元測試）；這裡只做三件事：排紫微這一天的流月流日（iztro 要先載入）、
-// 快取算過的期間（來回切換不重算）、把結果畫出來。看法相反時兩邊都列，畫面不另外合成一個吉凶。
+// 命盤 → 交叉分析（七大系統工作包 7）：選一天、一個月或一年，先寫這段期間的答案（和運勢、人生時間軸同一個），
+// 再依主題並列八字、紫微、占星、生命靈數、瑪雅曆各自怎麼看。
+// 判斷全部在 core/cross-analysis.js（純函式、有單元測試）；這裡只做三件事：排紫微那一段的流月流日（iztro 要先載入）、
+// 快取算過的期間（來回切換不重算）、把結果畫出來。各主題看法相反時兩邊都列，畫面不另外合成一個吉凶。
 
-import { h, fill, segmented } from '../ui/dom.js';
+import { h, fill, segmented, LEVEL_LV } from '../ui/dom.js';
 import { cardHead } from '../ui/icons.js';
 import { asProcess } from '../ui/fold.js';
 import { load, save } from '../ui/storage.js';
@@ -19,8 +20,8 @@ const LV = { good: 'lv-high', bad: 'lv-poor', mixed: 'lv-mid', info: 'lv-flat' }
 const LEVEL_BADGE = { agree: 'danger', differ: 'alt', single: '' };
 // 這段期間沒有看法的系統（一個月的生命靈數、瑪雅曆）不在表裡，不標
 const ROLE_LABEL = { main: '主要', aid: '參考' };
-// 分類的顏色：一致說順＝綠、一致說要小心＝紅、部分一致和觀點不同＝中性底色，資料不足和沒有訊號＝灰
-const badgeClass = (row) => (row.cls === 'agree' ? (row.direction === 'good' ? 'good' : 'danger') : row.cls === 'partial' || row.cls === 'differ' ? 'alt' : '');
+// 分類的顏色：整體狀態的答案、一致說順＝綠，答案、一致說要小心＝紅，部分一致和觀點不同＝中性底色，資料不足和沒有訊號＝灰
+const badgeClass = (row) => (row.direction && (row.cls === 'agree' || row.cls === 'answer') ? (row.direction === 'good' ? 'good' : 'danger') : row.cls === 'partial' || row.cls === 'differ' ? 'alt' : '');
 const LAST = { y: MAX_YEAR - 1, m: 12, d: 31 };
 const CACHE_MAX = 24;
 
@@ -42,26 +43,26 @@ export async function drawCross(p, input, opts, { ctx }) {
   let type = load('crossPeriod', 'day');
   if (!X.PERIOD_TYPES.some((t) => t.value === type)) type = 'day';
   let date = clamp(today, birth);
-  const tz = (prof.natal && prof.natal.tz) || DEFAULT_TZ;
   const shiftTwins = prof.reading.twins && prof.reading.twins.shift;
   const cache = new Map();
 
-  // 紫微要這一天的流月流日：命盤設定（派別、子時換日、多胞胎借宮）和紫微命盤那一頁一樣
-  function ziweiFor(d) {
+  // 紫微要排好這一段的流月流日：命盤設定（派別、子時換日、多胞胎借宮）和紫微命盤那一頁一樣
+  function ziweiFor() {
     if (!prof.ziwei) return { ziwei: null, error: prof.ziweiError };
+    const d = X.ziweiDay(type, date);
     const z = Z.buildZiwei(input, { gender: p.gender, solarTime: opts.solarTime, at: d, ...ziweiOpts(opts), flows: { from: d, to: d } });
     if (!z.ok) return { ziwei: null, error: z.error };
     return { ziwei: { chart: shiftTwins ? R.rotateZiwei(z, shiftTwins) : z, yearRange: Z.flowYearRange(d) }, error: null };
   }
   function compute() {
-    // 太陽回歸盤的地點在「時運 → 今年」選（存在這支手機）；每次都重讀，在那邊改過再回來，這裡的一年才會跟著換
+    // 太陽回歸盤的地點在「運勢 → 今年」選（存在這支手機）；每次都重讀，在那邊改過再回來，這裡的一年才會跟著換
     const srPlace = X.srPlaceFor(input, (load('srPlaces', {}) || {})[p.id]);
     const key = `${type}|${isoDate(date)}|${type === 'year' && srPlace ? srPlace.id : ''}`;
     if (!cache.has(key)) {
-      const zw = ziweiFor(date);
+      const zw = ziweiFor();
       cache.set(key, X.analyzePeriod({
         type, date, birth, gender: p.gender || '', hasTime: !!input.time, timeGuess: !!input.timeGuess,
-        bazi: prof.bazi, ziwei: zw.ziwei, ziweiError: zw.error, natal: prof.natal, tz, mayaCount: opts.mayaCount, srPlace,
+        bazi: prof.bazi, ziwei: zw.ziwei, ziweiError: zw.error, natal: prof.natal, tz: DEFAULT_TZ, mayaCount: opts.mayaCount, srPlace,
       }));
       // 只留最近幾段：來回切換不用重算，一直往後翻也不會越吃越多記憶體
       if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
@@ -81,6 +82,7 @@ export async function drawCross(p, input, opts, { ctx }) {
   const prevBtn = h('button', { type: 'button', class: 'btn small ghost', onclick: () => go(clamp(shift(date, type, -1), birth)) });
   const nextBtn = h('button', { type: 'button', class: 'btn small ghost', onclick: () => go(clamp(shift(date, type, 1), birth)) });
   const todayBtn = h('button', { type: 'button', class: 'btn small', text: '回到今天', onclick: () => go(clamp(today, birth)) });
+  const answer = h('div', { class: 'cross-answer', id: 'cross-answer' }); // 這段期間的答案，看得到的第一件事
   const note = h('p', { class: 'muted small', id: 'cross-period-note' });
   const gapBox = h('div'); // 沒填出生時間、性別少看了哪幾家（換期間時跟著換）
   const periods = h('div', { class: 'cross-periods' });
@@ -169,6 +171,7 @@ export async function drawCross(p, input, opts, { ctx }) {
     nextBtn.disabled = isoDate(date) >= isoDate(LAST);
     todayBtn.hidden = isoDate(date) === isoDate(clamp(today, birth));
     note.textContent = `${rolesLine(type)}${X.PERIOD_NOTE[type]}`;
+    fill(answer);
     fill(gapBox);
     let r;
     try {
@@ -181,9 +184,12 @@ export async function drawCross(p, input, opts, { ctx }) {
       return;
     }
     topicsBox.hidden = false;
+    const [overall] = r.rows;
+    fill(answer, h('div', { class: 'hour-head' }, h('b', { text: r.label }), h('span', { class: `ly-level ${LEVEL_LV[r.verdict.level]}`, text: overall.badge })),
+      h('p', { text: overall.conclusion }));
     const gap = gapCross(r.systems);
     fill(gapBox, gap ? h('p', { class: 'muted fine data-gap', text: gap }) : null);
-    fill(periods, h('h3', { text: r.label }), h('ul', { class: 'cross-systems' }, r.systems.map(sysLine)));
+    fill(periods, h('ul', { class: 'cross-systems' }, r.systems.map(sysLine)));
     fill(warnBody, r.warnings.length
       ? h('ul', { class: 'reasons cross-warn-list' }, r.warnings.map((w) => h('li', { class: 'tone-bad' },
         h('div', { class: 'hour-head' }, h('b', { text: w.label }), h('span', { class: `badge ${LEVEL_BADGE[w.level]}`, text: LEVEL_LABEL[w.level] })),
@@ -204,10 +210,11 @@ export async function drawCross(p, input, opts, { ctx }) {
   }
 
   const head = h('section', { class: 'card feature', id: 'cross-intro' },
-    cardHead(h, 'compass', `${p.name}的交叉分析`, '同一段時間，各系統分開看、看法不同時兩邊都列'),
+    cardHead(h, 'compass', `${p.name}的交叉分析`, '先看這段時間的答案，再看各系統在每個主題怎麼說'),
     segmented({ name: 'cross-period', label: '看多長的一段', value: type, options: X.PERIOD_TYPES, onChange: (v) => { type = v; save('crossPeriod', v); paint(); } }),
     h('div', { class: 'cross-date' }, h('label', { class: 'field' }, h('span', { class: 'field-label', text: '以哪一天為準' }), dateInput)),
     h('div', { class: 'actions cross-step' }, prevBtn, nextBtn, todayBtn),
+    answer,
     note,
     gapBox,
     prof.edgeNote ? h('p', { class: 'warn', text: prof.edgeNote }) : null,

@@ -6,7 +6,6 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { FEATURES, findFeatures } from '../js/core/find-index.js';
 import { TOPIC_LIST } from '../js/core/topics-texts.js';
-import { PERIODS } from '../js/core/fortune.js';
 
 const names = (q, max) => findFeatures(q, max).map((f) => f.name);
 const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
@@ -18,15 +17,16 @@ const listIn = (text, start, re) => {
 };
 const TOOLS = listIn(src('js/views/destiny.js'), 'const TOOLS = [', /id: '([\w-]+)'/g);
 const VIEWS = listIn(src('js/app.js'), 'const VIEWS = [', /'([\w-]+)'/g);
+const UNITS = listIn(src('js/views/today.js'), 'const UNITS = [', /value: '([\w-]+)'/g);
 const PANELS = listIn(src('js/views/oracle.js'), 'const PANELS = [', /value: '([\w-]+)'/g);
 
-test('使用者舉的例子：「大運」到八字的大運，「農民曆」到時運的農民曆', () => {
+test('使用者舉的例子：「大運」到八字的大運，「農民曆」到運勢的農民曆', () => {
   const [dayun] = findFeatures('大運');
   assert.equal(dayun.name, '大運');
   assert.deepEqual(dayun.go, { tool: 'bazi', focus: 'bazi-dayun' });
   const [almanac] = findFeatures('農民曆');
   assert.equal(almanac.name, '農民曆');
-  assert.deepEqual(almanac.go, { view: 'fortune', focus: 'almanac' });
+  assert.deepEqual(almanac.go, { view: 'today', focus: 'almanac' });
   // 別的叫法也找得到
   assert.equal(names('黃曆')[0], '農民曆');
   assert.equal(names('水逆')[0], '近期提醒');
@@ -88,12 +88,15 @@ test('清單本身：名字不重複；要去的工具、分頁、專題、面�
     } else assert.ok(VIEWS.includes(g.view), `${f.name}：沒有分頁 ${g.view}`);
     if (g.topic) assert.ok(g.tool === 'topics' && TOPIC_LIST.some((t) => t.id === g.topic), `${f.name}：專題 ${g.topic}`);
     if (g.panel) assert.ok(g.view === 'oracle' && PANELS.includes(g.panel), `${f.name}：面板 ${g.panel}`);
-    if (g.period) assert.ok(g.view === 'fortune' && PERIODS.some((p) => p.id === g.period), `${f.name}：期間 ${g.period}`);
-    if (g.focus) assert.ok(views.includes(`id: '${g.focus}'`), `${f.name}：畫面上沒有 id「${g.focus}」`);
+    if (g.unit) assert.ok(g.view === 'today' && UNITS.includes(g.unit), `${f.name}：期間 ${g.unit}`);
+    // 挑日子那三張卡用同一個 card(id, …) 做（pick-day.js），其他寫 id: '…'
+    if (g.focus) assert.ok(views.includes(`id: '${g.focus}'`) || views.includes(`card('${g.focus}', `), `${f.name}：畫面上沒有 id「${g.focus}」`);
   }
   // 18 個工具都找得到（工具格裡有的，找功能不能漏）
   for (const t of TOOLS) assert.ok(FEATURES.some((f) => f.go.tool === t), `工具 ${t} 沒有收進找功能`);
   for (const p of PANELS) assert.ok(FEATURES.some((f) => f.go.panel === p), `占卜 ${p} 沒有收進找功能`);
+  assert.deepEqual(UNITS, ['day', 'month', 'year']);
+  for (const u of UNITS) assert.ok(FEATURES.some((f) => f.go.unit === u), `運勢的 ${u} 沒有收進找功能`);
 });
 
 test('命盤的工具：每個工具剛好在一組裡、都有按鈕上的短名（工具格和下拉選單都照 TOOL_GROUPS 畫，漏掉的工具會兩邊都找不到）', () => {

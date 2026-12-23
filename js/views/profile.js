@@ -2,13 +2,6 @@
 // 為什麼要共用：每個畫面各自組一次很容易漏掉多胞胎借宮、瑪雅加時分這類細節，同一個人在不同畫面看到不同說法。
 import { SIGNS, mainSunSign } from '../core/zodiac.js';
 
-/**
- * @param ctx app 的共用介面（natalOf、getSettings）
- * @param p 名單上的人
- * @param input ctx.inputOf(p) 的出生資料
- * @param opts { gender, sect, solarTime, today }
- * @param {{mayaTime?:{h,mi}|null, withName?:boolean}} extra
- */
 /** 紫微的派別設定（排盤設定裡選的）：子時換日和八字一致 */
 export const ziweiOpts = (opts) => ({ sect: opts.sect || 1, school: opts.ziweiSchool || 'default', yearDivide: opts.ziweiYear || 'normal' });
 
@@ -19,6 +12,26 @@ function sunNote(natal) {
   return `出生那天 ${natal.sun.switchLocal} 太陽從${a}換到${b}：沒有出生時間，先照佔那天比較久的${SIGNS[mainSunSign(natal)].name}看。`;
 }
 
+/**
+ * 這個人的紫微命盤（多胞胎借宮後的）：一個月、一年的答案要八字、紫微兩家一起看（core/verdict-span.js）。
+ * 沒有出生時間、性別，或排不出來就是 null，等級只看八字
+ */
+export async function ziweiOf(ctx, p, input, opts) {
+  if (!input.time || !(p.gender === '男' || p.gender === '女')) return null;
+  const [Z, R] = await Promise.all([import('../core/ziwei.js'), import('../core/reading.js')]);
+  const z = Z.buildZiwei(input, { gender: p.gender, solarTime: opts.solarTime, at: opts.today, ...ziweiOpts(opts) });
+  if (!z.ok) return null;
+  const twins = R.twinsInfo({ birthOrder: p.birthOrder || 0, hasTime: true, method: ctx.getSettings().twinMethod });
+  return twins && twins.shift ? R.rotateZiwei(z, twins.shift) : z;
+}
+
+/**
+ * @param ctx app 的共用介面（natalOf、getSettings）
+ * @param p 名單上的人
+ * @param input ctx.inputOf(p) 的出生資料
+ * @param opts { gender, sect, solarTime, today }
+ * @param {{mayaTime?:{h,mi}|null, withName?:boolean}} extra
+ */
 export async function loadProfile(ctx, p, input, opts, { mayaTime = null, withName = true } = {}) {
   const [B, Z, M, C, CAL, R, NM] = await Promise.all([
     import('../core/bazi.js'), import('../core/ziwei.js'), import('../core/maya.js'), import('../core/chenggu.js'),

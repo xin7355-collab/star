@@ -1,4 +1,4 @@
-// 準度紀錄的畫面：今日問一句「昨天過得怎麼樣」（askCard）、「我的 → 準度紀錄」（logBody）。規則在 core/day-log.js。
+// 準度紀錄的畫面：運勢問一句「昨天過得怎麼樣」（askCard）、「我的 → 準度紀錄」（logBody）。規則在 core/day-log.js。
 // 只問「我」：順不順是自己過的感覺，替家人回答等於用猜的，對照出來的結果不能信。
 
 import { h, fill } from '../ui/dom.js';
@@ -12,7 +12,7 @@ const NOT_SAVED = '沒有存成功：手機儲存空間不足，或瀏覽器不�
 
 const progressText = (n) => (n < NEED_DAYS ? `已經記 ${n} 天，滿 ${NEED_DAYS} 天開始對照。` : `已經記 ${n} 天。`);
 
-// 今日那張卡現在的畫法：在「我的」改了昨天那筆、整份刪掉，今日的卡要跟著變，不然兩頁寫的不一樣
+// 運勢那張卡現在的畫法：在「我的」改了昨天那筆、整份刪掉，運勢的卡要跟著變，不然兩頁寫的不一樣
 let syncAsk = () => {};
 
 /** 三顆按鈕，按了就存；存不進去要講，不能只變顏色 */
@@ -33,7 +33,7 @@ function rater({ date, person, value, onSaved }) {
 }
 
 /**
- * 今日的問題卡：昨天過得怎麼樣。看的不是「我」、昨天記過了就不問（回傳 null）。
+ * 運勢的問題卡：昨天過得怎麼樣。看的不是「我」、昨天記過了就不問（回傳 null）。
  * 不寫昨天 App 說了什麼：看到答案才打分數，分數會往答案靠。
  */
 export function askCard({ person, today }) {
@@ -73,7 +73,7 @@ export function logBody(box, { person, today }) {
       else stuck.hidden = false;
     };
     fill(box,
-      h('p', { text: '每天在「今日」記一次昨天過得順不順，再拿來對照 App 說的順、平、守。只存日期和你按的那一個，只存在這支手機；匯出備份檔會一起帶走。' }),
+      h('p', { text: '每天在「運勢」記一次昨天過得順不順，再拿來對照 App 說的順、平、守。只存日期和你按的那一個，只存在這支手機；匯出備份檔會一起帶走。' }),
       h('p', {}, h('b', { text: progressText(list.length) }), list.length ? ` ${RATINGS.map((r) => `${r.label} ${list.filter((e) => e.v === r.v).length} 天`).join('、')}。` : ''),
       h('p', { class: 'hint', text: `${NEED_DAYS} 天只看得出很明顯的差別，一般要三個月上下；看不出來也會照實寫。` }),
       h('h3', { text: `昨天 ${dayText(date)}` }),

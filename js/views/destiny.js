@@ -2,13 +2,13 @@
 // 紫微命盤、姓名分析、血型、瑪雅密碼、生命靈數、袁天罡稱骨。各工具的函式庫用到才載入（紫微約 51KB、康熙筆畫約 85KB gzip）。
 // 結果可「存到紀錄」（只存在手機）或存成圖卡。多胞胎依「我的」裡填的出生順序套用紫微借宮。
 
-import { h, s as svg, clear, segmented, fill } from '../ui/dom.js';
+import { h, s as svg, clear, segmented, fill, LEVEL_LV } from '../ui/dom.js';
 import { load, save } from '../ui/storage.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 import { isoWeekday, addDays } from '../core/date.js';
 import { cardHead } from '../ui/icons.js';
 import { reveal, order, ringTo, playWhenVisible, scrollToEl, motionPolicy } from '../ui/motion.js';
-import { loadProfile } from './profile.js';
+import { loadProfile, ziweiOf } from './profile.js';
 import { wuxingWheel, loader } from '../ui/charts.js';
 import { shareFile } from '../ui/poster.js';
 import { masterCard } from '../ui/master.js';
@@ -24,6 +24,7 @@ import { MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS, ziweiMethod } from '../core/sc
 import { basisText } from '../core/sources.js';
 import * as MB from '../core/master-basis.js';
 import { spanLine } from '../core/span.js';
+import { isGood, worstOf, bestOf, inOrder } from '../core/levels.js';
 import { failureText, STALE_TEXT } from '../ui/stale-module.js';
 
 // 18 個工具分四組（V2 D3），工具格和下拉選單同一份分法、同一個順序。第一組是整體的答案，第一次進來先看這一組
@@ -127,7 +128,7 @@ function extraWarnings(ws, src) {
 function focusBlock(areas, level, taisui = []) {
   if (!areas || !areas.length) return null;
   const ts = taisui.join('、');
-  const calm = level === '順' || level === '小順';
+  const calm = isGood(level);
   const head = calm ? `整體順，${ts ? `但${ts}，` : ''}這幾方面還是留意：` : `這一年${ts ? `${ts}，` : ''}要注意：`;
   return h('div', { class: 'ly-focus' },
     h('p', {}, h('b', { text: head }), h('span', { text: areas.map((a) => a.label).join('、') })),
@@ -268,7 +269,7 @@ export function mountDestiny(root, ctx) {
       const miss = () => ctx.toast(`這個人的資料還看不到「${f.name}」，先停在最上面。多半是缺出生時間，可以到「我的」補上。`);
       if (f.go.tool) return openTool(f.go, miss);
       const { view, focus, ...o } = f.go;
-      // 別的分頁：換過去（占卜換面板、時運換期間由那一頁自己處理）再捲；那一頁可能是第一次打開，要等它畫好
+      // 別的分頁：換過去（占卜換面板、運勢換今天／這個月／今年由那一頁自己處理）再捲；那一頁可能是第一次打開，要等它畫好
       return ctx.go(view, Object.keys(o).length ? o : undefined).then(() => (focus ? scrollToSection(focus, { onMissing: miss }) : null));
     };
     const run = () => {
@@ -367,7 +368,7 @@ export function mountDestiny(root, ctx) {
           h('p', { class: 'hint', text: '中州派（iztro 的排法）主星、四化和通行版一樣，只差劫殺、截路、截空、空亡、龍德、大耗、天傷、天使 8 顆雜曜（命盤格子裡的小字）；本 App 的解讀不看這 8 顆，切換後解讀不變。年分界只影響立春到農曆新年之間出生的人，但整張盤都會變：年干支不同，四化、大限順逆、五行局一定換，主星位置多半跟著換。紫微的子時跟著上面的「子時換日」：23 點後出生的人兩種設定差一天，主星位置多半不同。紫微命盤卡會標出用的是哪一種排法。' }),
           h('p', { class: 'field-label', text: '瑪雅曆算法' }),
           segmented({ name: 'maya-count', label: '瑪雅曆算法', value: settings.mayaCount, options: MAYA_COUNTS, onChange: (v) => ctx.saveSettings({ mayaCount: v }) }),
-          h('p', { class: 'hint', text: '13 月亮曆是台灣多數老師用的；傳統馬雅曆是瓜地馬拉 K\'iche\' 族的日曆，同一天的圖騰常不同。五大神諭、波符、流年印記、合盤是 13 月亮曆的規則，用傳統曆時是套用（混合做法）。今日、人生時間軸、綜合解讀的瑪雅一起換。' }),
+          h('p', { class: 'hint', text: '13 月亮曆是台灣多數老師用的；傳統馬雅曆是瓜地馬拉 K\'iche\' 族的日曆，同一天的圖騰常不同。五大神諭、波符、流年印記、合盤是 13 月亮曆的規則，用傳統曆時是套用（混合做法）。運勢、人生時間軸、綜合解讀的瑪雅一起換。' }),
           h('p', { class: 'muted small', text: '沒有哪一派被證明比較準：切換是為了看懂不同老師為什麼說法不同，不是挑一個說中自己想聽的。' }),
         ),
       ),
@@ -746,27 +747,29 @@ export function mountDestiny(root, ctx) {
 
   // ── 流年・大運・太歲
   async function drawLiunian(p, input, opts) {
-    const [{ buildBazi, liunian, taiSuiList, ZHI, liChunYear, yearGanZhi }, { buildLifeline, monthsAhead, WARN_TAGS, GOOD_TAGS }, { levelText, shishenTextOf, warnTextOf, toneText, oppositeText, ASPECTS, LIFELINE_NOTE }, { baiHu }, { SHENGXIAO }, { SCHOOLS, citeText }, { warnRule }, { sidesText }] = await Promise.all([
+    const [{ buildBazi, liunian, taiSuiList, ZHI, liChunYear, yearGanZhi }, { buildLifeline, monthsAhead, WARN_TAGS, GOOD_TAGS }, { levelText, shishenTextOf, warnTextOf, toneText, ASPECTS, LIFELINE_NOTE }, { baiHu }, { SHENGXIAO }, { SCHOOLS, citeText }, { warnRule }, { sidesText }] = await Promise.all([
       import('../core/bazi.js'), import('../core/lifeline.js'), import('../core/lifeline-texts.js'), import('../core/shensha-rules.js'), import('../core/calendar.js'), import('../core/sources.js'), import('../core/warnings.js'), import('../core/sides.js')]);
     const src = { SCHOOLS, citeText, warnRule };
     const b = buildBazi(input, opts);
     if (!b.ok) return warnCard(b.error, true);
     const y0 = liChunYear(opts.today); // 八字的「今年」以立春換年
-    // ── 人生時間軸：未來 10 年每年的重點（八字、大運、太歲、占星回歸、生命靈數、瑪雅），先講哪幾年要注意、哪幾年順
-    const L = buildLifeline({ bazi: b, natal: ctx.natalOf(p), birth: input.date, today: opts.today, gender: p.gender, mayaCount: opts.mayaCount });
-    const LV = { 順: 'lv-high', 小順: 'lv-mid', 平: 'lv-flat', 注意: 'lv-low', 小心: 'lv-poor' };
+    // 每一年、每個月的等級看八字和紫微兩家；沒有出生時間、性別就只看八字
+    const ziwei = await ziweiOf(ctx, p, input, opts);
+    // ── 人生時間軸：未來 10 年每年的重點（八字、紫微、大運、太歲、占星回歸、生命靈數、瑪雅），先講哪幾年要注意、哪幾年順
+    const L = buildLifeline({ bazi: b, natal: ctx.natalOf(p), birth: input.date, today: opts.today, gender: p.gender, mayaCount: opts.mayaCount, ziwei });
     const barPct = (score) => Math.round(Math.max(6, Math.min(100, ((score + 4) / 7) * 100))); // -4～+3 對到長條長度
     // 注意的年份只講壓力的原因、順的年份只講助力的原因（依重要程度排）；都沒有就講那一年的十神
     // 八字和占星方向相反的年份、月份：等級是兩家加總，另一邊也要列（V2 X4）
     const two = (y) => { const t = sidesText(y.sides); return t ? `（${t}）` : ''; };
     const why = (y, keys) => (keys.filter((t) => y.tags.includes(t)).slice(0, 2).join('、') || y.tags[0] || y.level) + two(y);
-    const M = monthsAhead({ bazi: b, today: opts.today });
+    const M = monthsAhead({ bazi: b, ziwei, today: opts.today });
+    const spanOf = (m) => `${m.start.m}/${m.start.d}～${m.end.m}/${m.end.d}`;
     // 年份都帶實歲（使用者：「年份會發生的事情，都括弧幾歲」）；歲數用國曆出生年（1 月出生的人八字年柱是前一年）
     const ya = (y) => yearAge(y, input.date.y);
     // 點開一年看到的面向照年紀（孩子學習、相處，長輩生活、財務、家人）；十年裡跨過 18 歲或 60 歲的人不列，免得講錯
     const lifes = [...new Set(L.years.map((y) => y.life))];
     const aspects = lifes.length === 1 ? `（${ASPECTS[lifes[0]].map(([label]) => label).join('、')}）` : '';
-    const timeline = h('section', { class: 'card feature' },
+    const timeline = h('section', { class: 'card feature', id: 'life-line' },
       cardHead(h, 'calendar', `${p.name}的人生時間軸`, `未來 10 年（${spanAge(L.years[0].year, L.years[L.years.length - 1].year, input.date.y)}）每年的重點`),
       // 要注意的年份順便講最要注意哪一方面（最多兩項），不用點開就知道要防什麼
       h('p', {}, h('b', { text: '最需要注意：' }), h('span', { text: L.watch.length ? `${L.watch.map((y) => `${ya(y.year)}${why(y, WARN_TAGS)}${y.focus.length ? `，留意${y.focus.slice(0, 2).map((a) => a.label).join('、')}` : ''}`).join('；')}。` : '未來 10 年沒有特別需要小心的年份。' })),
@@ -775,11 +778,11 @@ export function mountDestiny(root, ctx) {
       h('div', { class: 'lifeline' }, L.years.map((y) => h('details', { class: 'ly' },
         h('summary', {},
           h('span', { class: 'ly-year' }, h('b', { text: String(y.year) }), h('small', { class: 'muted', text: `（${y.age} 歲）` })),
-          h('span', { class: `ly-bar ${LV[y.level]}`, style: { '--w': `${barPct(y.score)}%` }, 'aria-hidden': 'true' }),
-          h('span', { class: `ly-level ${LV[y.level]}`, text: y.level }),
+          h('span', { class: `ly-bar ${LEVEL_LV[y.level]}`, style: { '--w': `${barPct(y.score)}%` }, 'aria-hidden': 'true' }),
+          h('span', { class: `ly-level ${LEVEL_LV[y.level]}`, text: y.level }),
           two(y) ? h('span', { class: 'ly-tags two-sides small', text: sidesText(y.sides) }) : null,
           h('span', { class: 'ly-tags muted small', text: y.tags.slice(0, 4).join('・') })),
-        h('p', { class: 'ly-advice', text: levelText(y.level, y.life) }),
+        h('p', { class: 'ly-advice', text: levelText(y.level, y.life, y.flat) }),
         focusBlock(y.focus, y.level, y.taisui),
         h('ul', { class: 'reasons' }, y.events.map((e) => h('li', { class: `tone-${e.tone}` }, h('span', { class: `sys sys-${e.system}`, text: e.system }), h('span', { text: e.text })))),
         extraWarnings(y.warnings.map((w) => warnTextOf(w, y.life)), src)))),
@@ -792,13 +795,13 @@ export function mountDestiny(root, ctx) {
       h('ol', { class: 'months', id: 'life-month-list' }, M.map((m, i) => h('li', { class: 'mo' },
         h('details', { open: i === 0 },
           h('summary', { class: 'mo-head' },
-            h('b', { text: `${m.start.m}/${m.start.d}～${m.end.m}/${m.end.d}` }),
+            h('b', { text: spanOf(m) }),
             h('span', { class: 'muted small', text: `${m.ganzhi}月${m.shishen ? `・${m.shishen}` : ''}` }),
-            h('span', { class: `ly-level ${LV[m.level]}`, text: m.level }),
+            h('span', { class: `ly-level ${LEVEL_LV[m.level]}`, text: m.level }),
             two(m) ? h('span', { class: 'two-sides small', text: sidesText(m.sides) }) : null),
           m.notes.length ? h('ul', { class: 'reasons small' }, m.notes.map((n) => h('li', { class: `tone-${n.tone}`, text: n.text }))) : null,
           extraWarnings(m.warnings.map((w) => warnTextOf(w, m.life)), src))))),
-      h('p', { class: 'hint', text: `點月份看那個月要注意什麼。流月以節氣換月（例如 12/7 大雪起是子月），和國曆、農曆的月份不一樣。「注意」「小心」的月份，${M.every((m) => m.life === 'young') ? '出遠門、搬家這類安排' : '重要的決定和簽約'}可以避開或多準備。` }));
+      h('p', { class: 'hint', text: `點月份看那個月要注意什麼。流月以節氣換月（例如 12/7 大雪起是子月），和國曆、農曆的月份不一樣。「偏守」「守」的月份，${M.every((m) => m.life === 'young') ? '出遠門、搬家這類安排' : '重要的決定和簽約'}可以避開或多準備。` }));
     // 近 5 年的流年細節照每一年的年紀講（和人生時間軸同一套）：沖哪一柱照算，各柱管的事、十神那一句換成孩子或長輩的
     const lifeOfYear = (y) => lifeAt(input.date.y, y);
     const years = [y0, y0 + 1, y0 + 2, y0 + 3, y0 + 4].map((y) => liunian(b, [y], liunianWords(lifeOfYear(y)))[0]);
@@ -858,7 +861,6 @@ export function mountDestiny(root, ctx) {
         );
       }),
       h('p', { class: 'hint', text: `${p.name}的生肖：${mine}（以農曆正月初一為界）。犯太歲、犯白虎都是民俗說法，可依習俗安太歲祈福，不必過度擔心。白虎的兩種算法：《協紀辨方書》寫白虎「常居歲後四辰」，坊間多數農民曆把十二歲神反方向排，所以生肖會不同，廟裡的公告多半照坊間的排法。` }),
-      h('p', { class: 'hint', text: '星座的今年運勢在「運勢」分頁選「今年」。' }),
     );
     const ym = yearMaster({
       name: p.self ? '你' : p.name,
@@ -869,16 +871,17 @@ export function mountDestiny(root, ctx) {
       level: LM.level,
       // 1 月時時間軸的第一年（還沒過完的上一年）不列進「運勢最旺」：老師卡講的是月曆上的今年以後
       goodYears: L.good.map((y) => y.year).filter((y) => y >= LM.year),
-      hardMonths: M.filter((m) => m.level === '小心').map((m) => `${m.start.m}/${m.start.d}～${m.end.m}/${m.end.d}`),
-      // 最順的月份：有「順」的月就講「順」的，沒有才退一級講「小順」；最多兩段，結論才放得下
-      goodMonths: (M.some((m) => m.level === '順') ? M.filter((m) => m.level === '順') : M.filter((m) => m.level === '小順')).slice(0, 2).map((m) => `${m.start.m}/${m.start.d}～${m.end.m}/${m.end.d}`),
+      // 最要守、最順的月份各最多兩段，結論才放得下
+      hardMonths: inOrder(worstOf(M, 2), M).map(spanOf),
+      goodMonths: inOrder(bestOf(M, 2), M).map(spanOf),
       birthYear: b.birthYear,
       // 做法照今年的年紀講（孩子不寫「換跑道、談加薪」，長輩不寫「面試、提案」）
       life: LM.life,
       // 1 月到立春前：這一年的流年還沒開始，斷語寫「（2 月初立春起）」
       ahead: LM.year > y0,
-      opposite: oppositeText(LM),
-      sides: sidesText(LM.sides),
+      flat: LM.flat,
+      why: LM.why,
+      ziwei: !!ziwei,
     });
     // 老師怎麼看放最上面、講哪幾年衝哪幾年守；逐年的時間軸、接下來 12 個月、今年細節、太歲收進「看每一年、每個月的細節」
     // 加到行事曆、存到紀錄是對老師結論的動作：放老師卡底下，不用打開細節就按得到
@@ -886,7 +889,7 @@ export function mountDestiny(root, ctx) {
       title: `老師怎麼看 ${yearAge(LM.year, input.date.y, ' 年')}`,
       span: false,
       sub: '今年哪裡要小心、怎麼化解、哪幾年可以衝',
-      basis: basisText(MB.yearBasis({ natal: !!ctx.natalOf(p), noHour: !input.time }), opts),
+      basis: basisText(MB.yearBasis({ ziwei: ziwei && opts.ziweiSchool, natal: !!ctx.natalOf(p), noHour: !input.time }), opts),
       tail: [
         calendarBlock({ p, input, b, L, M, today: opts.today, mayaCount: opts.mayaCount }),
         actions(p, 'liunian', `${LM.year} 流年`, `${lnM.ganzhi}年：${lnM.shishen}${lnM.taisui.length ? `、${lnM.taisui.join('、')}` : ''}`),
@@ -1400,7 +1403,7 @@ export function mountDestiny(root, ctx) {
             h('h3', { text: '兩個人都順的日子（一起做事、談重要的話）' }),
             m.days.length
               ? h('ul', { class: 'reasons' }, m.days.map((d) => h('li', { class: 'tone-good' }, h('b', { text: d.label }), h('span', { text: `　KIN ${d.kin} ${d.title}：對${me}是「${d.a}」、對${other.name}是「${d.b}」` }))))
-              : h('p', { class: 'muted small', text: '接下來 60 天沒有兩個人都順的日子：重要的事挑其中一人順的日子（「今日」看得到），另一人多包容。' }),
+              : h('p', { class: 'muted small', text: '接下來 60 天沒有兩個人都順的日子：重要的事挑其中一人順的日子（「運勢」的推算過程看得到），另一人多包容。' }),
             h('p', { class: 'muted small', text: '看當天的圖騰落在兩個人五大神諭的哪個位置（銀河生日、支持、引導最順，隱藏推動、同圖騰、同色次之）；落在挑戰位的日子不列。' }),
           ],
           basis: basisText(MB.mayaPairBasis({ count, main: sum.main, code: !!code }), ctx.getSettings()),
@@ -1698,7 +1701,7 @@ export function mountDestiny(root, ctx) {
             h('li', { text: `參與的系統：${syn.systems.join('、')}。每個系統依${who}的盤面說${p.self ? '你' : ''}有哪些特質、今年哪些事順、哪些要小心。` }),
             h('li', { text: '個性、工作、財運、感情：兩家以上同斷的才寫進結論；只有一家說的放在「只有一家提到的」。個性先列八字、紫微、占星有說的，生命靈數、瑪雅當參考。血型性格是流行文化，算半家。' }),
             // V2 X1：以前這裡寫「兩家以上同斷」，今年卻是點票，一家半就下結論，說相反的那一家一個字都沒提
-            h('li', { text: '今年的好壞不投票：說法一致才講整體；有人說相反就兩邊都寫，只有一家看得出來就寫是哪一家。八字流年是主要依據（先講，叮嚀也照它給），紫微流年點出是哪件事，占星、生命靈數、瑪雅當參考。' }),
+            h('li', { text: '今年的好壞只有一個答案，和「人生時間軸」一樣：主要看八字流年和紫微流年，兩家都這樣說是「順」或「守」，只有一家說是「偏順」「偏守」，說相反是「平」。占星、生命靈數、瑪雅當參考，列在旁邊，不影響等級。' }),
             h('li', { text: `做了測驗的話，測驗當裁判：命盤說${who}有、測驗說不像的特質不寫成${who}的特質，列在「說法不一致」。` }),
             h('li', { text: '方向相反的說法（求穩和求變、理性和感性）照實講，不硬湊成一句。各系統的對照方式是本 App 整理的，命理僅供參考。' }))),
       ],
@@ -1731,7 +1734,7 @@ export function mountDestiny(root, ctx) {
   ctx.onProfile(render);
   render();
   return {
-    // 其他分頁可以直接跳到某個工具的某一段（例如今日的「財位與開運擺設」、老師解盤的「搭配看」）
+    // 其他分頁可以直接跳到某個工具的某一段（例如運勢的「財位與開運擺設」、老師解盤的「搭配看」）
     open(o) {
       if (o && o.tool && TOOLS.some((t) => t.id === o.tool)) openTool(o);
     },

@@ -9,7 +9,8 @@ import { SHENSHA_SOURCE, SCHOOLS, citeText } from '../js/core/sources.js';
 import { yearWarnings, monthWarnings, dayWarnings, strongestRelations, warnRule } from '../js/core/warnings.js';
 import { buildLifeline, monthsAhead } from '../js/core/lifeline.js';
 import { buildReading } from '../js/core/reading.js';
-import { dailyIndex } from '../js/core/daily.js';
+import { dayFactors } from '../js/core/daily.js';
+import { baziDay } from '../js/core/verdict.js';
 import { personalDay } from '../js/core/timing.js';
 import { zoneToday, DEFAULT_TZ } from '../js/core/tz.js';
 import * as TEXT from '../js/core/warning-texts.js';
@@ -176,7 +177,7 @@ test('去重：天剋地沖已含地支沖；年柱地支和生肖相同時，�
   assert.deepEqual(x32.filter((w) => w.pillar === '年柱' && w.score < 0).map((w) => [w.trigger.type, w.score]), [['天剋地沖', -1.5]]);
 });
 
-test('流日的平衡：刑害破一天只扣一次 2 分；被沖的位置不再扣；年柱、月柱、時柱只提醒', () => {
+test('流日的平衡：沖生肖、沖日支才扣分，刑害破只提醒（一天講一條）；年柱、月柱、時柱只提醒；合一天只加一次', () => {
   const b = baziOf(1990, 8, 15, '06:20'); // 生肖午、日支子
   let both = null;
   let mixed = null;
@@ -191,19 +192,25 @@ test('流日的平衡：刑害破一天只扣一次 2 分；被沖的位置不�
     if (!info && ws.some((w) => w.score === 0 && !['生肖', '日柱'].includes(w.pillar))) info = { date, ws };
   }
   assert.ok(both && mixed && info);
-  assert.equal(both.ws.filter((w) => w.score === -2).length, 1, '兩個位置都有刑害破也只扣一次');
-  assert.deepEqual(mixed.ws.filter((w) => w.score < 0).map((w) => w.score).sort(), [-2, mixed.ws.find((w) => w.trigger.type === '六沖' && ['生肖', '日柱'].includes(w.pillar)).score].sort());
-  for (const w of both.ws) if (!['生肖', '日柱'].includes(w.pillar)) assert.equal(w.score, 0, w.title);
-  // 今日指數用的就是這份：八字那一項的說明寫出刑害破，factors 給老師解盤用
-  const di = dailyIndex({ date: both.date, bazi: b });
-  assert.match(di.parts.find((x) => x.system === '八字').text, /相刑|自刑|相害|相破/);
-  assert.equal(di.factors.minor.length, 1);
-  // 年柱、月柱、時柱的說法併在八字那一筆的 note：分數依據只有一行八字，分數也只算在主文
-  const dn = dailyIndex({ date: info.date, bazi: b });
-  const bz = dn.parts.filter((x) => x.system === '八字');
-  assert.equal(bz.length, 1, '不影響分數的說法不另起一行八字');
-  assert.match(bz[0].note, /^其他傳統說法（不影響分數）：/);
-  assert.doesNotMatch(bz[0].text, /不影響分數/);
+  assert.deepEqual(both.ws.filter((w) => ['相刑', '自刑', '相害', '相破'].includes(w.trigger.type)).map((w) => w.score), both.ws.filter((w) => ['相刑', '自刑', '相害', '相破'].includes(w.trigger.type)).map(() => 0), '刑害破不扣分');
+  assert.deepEqual(mixed.ws.filter((w) => w.score < 0).map((w) => [w.trigger.type, w.score]), [['六沖', -1]], '同一天有沖也有刑害破：只扣沖那一條');
+  for (const w of [...both.ws, ...info.ws]) if (!['生肖', '日柱'].includes(w.pillar)) assert.equal(w.score, 0, w.title);
+  // 這一天的答案用的就是這份：八字那一家只列有計分的，刑害破不在裡面；講原因的那份（factors）只給一條，生肖的先講
+  const side = baziDay(both.date, b);
+  for (const x of side.items) assert.doesNotMatch(x.k, /刑|害|破/);
+  assert.equal(side.items.length, 2 + both.ws.filter((w) => w.score).length);
+  const f = dayFactors({ date: both.date, bazi: b });
+  assert.deepEqual([f.minor.pillar, ['相刑', '自刑', '相害', '相破'].includes(f.minor.type)], ['生肖', true]);
+  assert.deepEqual(f.warnings, both.ws, '同一份預警，不另外算一次');
+  // 合一天只加一次 0.5：一年裡每一天都數過
+  let twice = 0;
+  for (let i = 0; i < 366; i += 1) {
+    const dt = new Date(Date.UTC(2027, 0, 1 + i));
+    const pos = dayWarnings({ y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1, d: dt.getUTCDate() }, b).filter((w) => w.score > 0);
+    assert.ok(pos.length <= 1 && pos.every((w) => w.score === 0.5));
+    twice += pos.length;
+  }
+  assert.ok(twice > 30, '合的日子要測得到');
 });
 
 // ── 9、10：缺出生時間、八字不完整

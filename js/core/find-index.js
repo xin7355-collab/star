@@ -1,13 +1,13 @@
 // 找功能（12/8 介面盤點 #232）：命盤的「找功能・看全部工具」裡打字找，例如「大運」「農民曆」，點了直接帶到那一段。
-// 以前要先知道「大運在八字命盤裡、八字命盤在命理核心那一排、農民曆在時運最下面」：
-// 18 個工具、5 個分頁、幾十張卡，只能一個一個點開找。
+// 以前要先知道「大運在八字命盤裡、八字命盤在命理核心那一排、農民曆在最下面」：
+// 18 個工具、4 個分頁、幾十張卡，只能一個一個點開找。
 // 第一次打字才載入（不算進第一次打開的下載量）；全部在手機上比對，不連外。
 //
 // 每一筆：name 結果上顯示的名字（和畫面上的標題一致，點過去認得出來）、where 在哪裡、
 // keys 使用者會打的說法（台灣常見叫法、同義詞）、go 要去哪：
-//   命盤的工具 { tool, focus?, topic? }；其他分頁 { view, focus?, panel?, period? }。
+//   命盤的工具 { tool, focus?, topic? }；其他分頁 { view, focus?, panel?, unit? }。
 // focus 是那一段的 id：tests/e2e 逐筆點過，確認每一筆都真的到得了、看得到（改了卡片 id 會紅）；
-// tests/find-index.test.js 確認 tool、topic、panel、period 都是現有的。
+// tests/find-index.test.js 確認 tool、topic、panel、unit 都是現有的。
 
 import { tw } from './zh.js';
 
@@ -52,7 +52,7 @@ export const FEATURES = [
   { name: '神煞', where: '命盤・八字命盤', keys: ['桃花星', '驛馬', '華蓋', '天乙貴人', '羊刃', '魁罡', '紅鸞', '天喜'], go: { tool: 'bazi', focus: 'bazi-shensha' } },
   { name: '大運', where: '命盤・八字命盤', keys: ['十年運', '大運流年', '交運', '換大運'], go: { tool: 'bazi', focus: 'bazi-dayun' } },
   // ── 命盤：人生時間軸
-  { name: '人生時間軸', where: '命盤', keys: ['流年', '今年運勢', '明年運勢', '明年', '未來十年', '未來 10 年', '時間軸'], go: { tool: 'liunian', focus: 'life-liunian' } },
+  { name: '人生時間軸', where: '命盤', keys: ['流年', '今年運勢', '明年運勢', '明年', '未來十年', '未來 10 年', '時間軸'], go: { tool: 'liunian', focus: 'life-line' } },
   { name: '犯太歲', where: '命盤・人生時間軸', keys: ['太歲', '沖太歲', '安太歲', '值太歲', '害太歲', '白虎'], go: { tool: 'liunian', focus: 'liunian-taisui' } },
   { name: '接下來 12 個月', where: '命盤・人生時間軸', keys: ['流月', '每個月', '這個月', '下個月', '月運'], go: { tool: 'liunian', focus: 'life-months' } },
   { name: '加到手機行事曆', where: '命盤・人生時間軸', keys: ['行事曆', '日曆', '提醒我', 'ics'], go: { tool: 'liunian', focus: 'liunian-ics' } },
@@ -70,18 +70,18 @@ export const FEATURES = [
   { name: '銀河印記合盤', where: '命盤・瑪雅曆', keys: ['瑪雅合盤'], go: { tool: 'maya', focus: 'maya-pair' } },
   { name: '生命靈數', where: '命盤', keys: ['靈數', '數字命理', '主命數', '空缺數', '生日數字'], go: { tool: 'numerology' } },
   { name: '袁天罡稱骨', where: '命盤', keys: ['稱骨', '骨重', '幾兩', '袁天罡'], go: { tool: 'chenggu' } },
-  // ── 今日
-  { name: '今日運勢', where: '今日', keys: ['今日', '今天', '運勢', '每日運勢', '今天運勢', '今天要注意'], go: { view: 'today' } },
-  { name: '吉時表', where: '今日', keys: ['吉時', '幾點', '好時辰', '時辰吉凶'], go: { view: 'today', focus: 'today-hours' } },
-  { name: '偏財運與幸運號碼', where: '今日', keys: ['偏財運', '幸運號碼', '財神方位', '今日號碼'], go: { view: 'today', focus: 'today-luck' } },
-  { name: '今日幸運小物', where: '今日', keys: ['幸運小物', '幸運色', '開運色', '幸運物', '穿什麼顏色'], go: { view: 'today', focus: 'today-lucky' } },
-  // ── 時運
-  { name: '星座運勢', where: '時運', keys: ['星座', '本週運勢', '這週', '本月運勢', '這個月運勢', '今年運勢'], go: { view: 'fortune' } },
-  { name: '擇日', where: '時運', keys: ['挑日子', '好日子', '吉日', '結婚日', '搬家', '入厝', '開工', '開幕', '簽約', '動土'], go: { view: 'fortune', focus: 'choose-day' } },
-  { name: '近期提醒', where: '時運', keys: ['提醒', '水逆', '水星逆行', '逆行', '天象', '日蝕', '月蝕', '滿月', '新月'], go: { view: 'fortune', focus: 'reminders' } },
-  { name: '農民曆', where: '時運', keys: ['黃曆', '通書', '宜忌', '沖煞', '胎神', '今日宜忌', '彭祖百忌'], go: { view: 'fortune', focus: 'almanac' } },
-  { name: '我的行運', where: '時運', keys: ['行運', '行星', '星象', '土星回歸', '木星', '冥王星'], go: { view: 'fortune', focus: 'my-transits' } },
-  { name: '太陽回歸盤', where: '時運・今年', keys: ['太陽回歸', '回歸盤', '生日盤', '生日運勢'], go: { view: 'fortune', period: 'year', focus: 'solar-return' } },
+  // ── 運勢（unit：今天、這個月、今年；挑日子那一條不分長度，不寫）
+  { name: '今天的運勢', where: '運勢', keys: ['今日', '今天', '運勢', '每日運勢', '今天運勢', '今日運勢', '今天要注意', '明天', '這週', '本週運勢', '未來 7 天', '時運', '星座運勢'], go: { view: 'today', unit: 'day' } },
+  { name: '這個月的運勢', where: '運勢・這個月', keys: ['本月', '本月運勢', '這個月運勢', '下個月運勢'], go: { view: 'today', unit: 'month' } },
+  { name: '今年的運勢', where: '運勢・今年', keys: ['今年', '今年順不順', '未來 7 年'], go: { view: 'today', unit: 'year' } },
+  { name: '吉時表', where: '運勢・今天', keys: ['吉時', '幾點', '好時辰', '時辰吉凶'], go: { view: 'today', unit: 'day', focus: 'today-hours' } },
+  { name: '偏財運與幸運號碼', where: '運勢・今天', keys: ['偏財運', '幸運號碼', '財神方位', '今日號碼'], go: { view: 'today', unit: 'day', focus: 'today-luck' } },
+  { name: '今日幸運小物', where: '運勢・今天', keys: ['幸運小物', '幸運色', '開運色', '幸運物', '穿什麼顏色'], go: { view: 'today', unit: 'day', focus: 'today-lucky' } },
+  { name: '我的行運', where: '運勢・今天', keys: ['行運', '行星', '星象', '土星回歸', '木星', '冥王星'], go: { view: 'today', unit: 'day', focus: 'my-transits' } },
+  { name: '太陽回歸盤', where: '運勢・今年', keys: ['太陽回歸', '回歸盤', '生日盤', '生日運勢'], go: { view: 'today', unit: 'year', focus: 'solar-return' } },
+  { name: '挑日子（擇日）', where: '運勢', keys: ['擇日', '好日子', '吉日', '結婚日', '搬家', '入厝', '開工', '開幕', '簽約', '動土'], go: { view: 'today', focus: 'choose-day' } },
+  { name: '近期提醒', where: '運勢・挑日子', keys: ['提醒', '水逆', '水星逆行', '逆行', '天象', '日蝕', '月蝕', '滿月', '新月'], go: { view: 'today', focus: 'reminders' } },
+  { name: '農民曆', where: '運勢・挑日子', keys: ['黃曆', '通書', '宜忌', '沖煞', '胎神', '今日宜忌', '彭祖百忌'], go: { view: 'today', focus: 'almanac' } },
   // ── 占卜
   { name: '解惑（問一卦）', where: '占卜', keys: ['解惑', '問事', '問卦', '卜卦', '起卦', '易經占卜', '梅花易數', '梅花', '六爻', '易經', '周易', '擲銅錢', '金錢卦'], go: { view: 'oracle', panel: 'jiehuo' } },
   { name: '塔羅', where: '占卜', keys: ['塔羅牌', '抽牌', '牌陣', '今日一張', '自訂牌組', '二選一', '選哪一個', '凱爾特十字'], go: { view: 'oracle', panel: 'tarot' } },
