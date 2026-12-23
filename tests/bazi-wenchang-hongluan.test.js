@@ -7,7 +7,7 @@ import { buildBazi, shensha, wenchangLookups, yearGanZhi } from '../js/core/bazi
 import { hongLuan } from '../js/core/shensha-rules.js';
 import { SHENSHA_SOURCE } from '../js/core/sources.js';
 import { buildZiwei } from '../js/core/ziwei.js';
-import { topicContext, buildTopic } from '../js/core/topics.js';
+import { topicContext, buildTopic, loveYears } from '../js/core/topics.js';
 import { analyzePeriod } from '../js/core/cross-analysis.js';
 
 const TODAY = { y: 2026, m: 12, d: 7 };
@@ -64,9 +64,12 @@ test('感情年份加紅鸞天喜：虛歲 50 以前才算（「五十年後不�
   assert.match(whyOf('love', me, 2029), /紅鸞星動/);
   assert.match(whyOf('love', me, 2035), /天喜星動/);
   assert.doesNotMatch(whyOf('love', me, 2030), /紅鸞|天喜/);
-  // 紅鸞年單獨就到「感情運旺」的門檻（和配偶星年同分）；天喜只加半分
+  // 神煞只往上加（2026-12-22）：2029 年只有紅鸞，列出來、寫明不加分，不算感情運旺的年份；以前單獨就到門檻
   const yp = buildTopic('love', me).years;
-  assert.ok(yp.all.find((x) => x.year === 2029).score >= yp.goodAt);
+  const at = (y) => yp.all.find((x) => x.year === y);
+  assert.match(at(2029).why.join('、'), /紅鸞星動（主姻緣、喜事，單獨碰到不加分）/);
+  assert.equal(at(2029).score, 0);
+  assert.ok(!yp.good.some((x) => x.year === 2029));
   // 紅鸞、天喜只會落在虛歲雙數的年份，所以門檻 50 的兩邊是 50 和 52：
   // 1979 己未年生，紅鸞在申 → 2028 戊申年剛好虛歲 50，算
   assert.match(whyOf('love', ctxOf(1979, 8, 15), 2028), /紅鸞星動/);
@@ -83,15 +86,39 @@ test('感情年份加紅鸞天喜：虛歲 50 以前才算（「五十年後不�
 test('考試年份的文昌年：日干、年干兩種查法都看，寫明是哪一種；查到同一支只算一次', () => {
   // 1990 庚午年、壬子日：日干壬的文昌在寅 → 2034 甲寅年；年干庚的文昌在亥 → 2031 辛亥年
   const C = ctxOf(1990, 8, 15);
+  // 2031 辛亥是正印年（本來就好），文昌往上加；2034 甲寅是食神年，只有文昌，列出來、不加分
   assert.match(whyOf('study', C, 2031), /文昌年（以年干查）/);
-  assert.match(whyOf('study', C, 2034), /文昌年（以日干查）/);
+  assert.match(whyOf('study', C, 2034), /文昌年（以日干查，單獨碰到不加分）/);
+  const yp = buildTopic('study', C).years;
+  const scoreOf = (y) => yp.all.find((x) => x.year === y).score;
+  assert.deepEqual([scoreOf(2031), scoreOf(2034)], [2, 0]);
+  assert.ok(!yp.good.some((x) => x.year === 2034));
   // 癸卯年、癸亥日：兩種都在卯 → 2035 乙卯年只寫一次
   const why = whyOf('study', ctxOf(1963, 5, 20), 2035);
-  assert.match(why, /文昌年（以日干、年干查）/);
+  assert.match(why, /文昌年（以日干、年干查/);
   assert.equal(why.split('文昌年').length, 2);
 });
 
-test('交叉分析的一年：文昌寫明以哪一種查；紅鸞算感情的方向、天喜只列依據；虛歲 50 以後不列', () => {
+test('神煞只往上加（72 位虛構的人）：每一個感情運旺、考運旺的年份，拿掉紅鸞、天喜、文昌都還成立；要守的年份也不拿它們抵', () => {
+  let love = 0;
+  let study = 0;
+  let onlyStar = 0;
+  for (let k = 0; k < 72; k += 1) {
+    const C = ctxOf(1940 + ((k * 7) % 72), 1 + (k % 12), 1 + ((k * 5) % 28));
+    for (const [id, star] of [['love', /紅鸞星動|天喜星動/], ['study', /文昌年/]]) {
+      for (const y of (id === 'love' ? loveYears(C) : buildTopic(id, C).years).all) {
+        const rest = y.why.filter((w) => !star.test(w));
+        const has = y.why.some((w) => star.test(w));
+        if (y.score >= 1) { assert.ok(rest.length, `${id} ${y.year}：${y.why.join('、')}`); if (id === 'love') love += 1; else study += 1; }
+        if (has && !rest.length) { onlyStar += 1; assert.equal(y.score, 0, `${id} ${y.year}`); }
+        if (has && y.why.some((w) => /流年沖日支/.test(w)) && !rest.some((w) => /配偶星|合日支/.test(w))) assert.ok(y.score < 0, `${id} ${y.year}：${y.why.join('、')}`);
+      }
+    }
+  }
+  assert.ok(love > 60 && study > 60 && onlyStar > 20, JSON.stringify({ love, study, onlyStar }));
+});
+
+test('交叉分析的一年：文昌寫明以哪一種查；文昌、紅鸞、天喜都只列依據、不算方向（和人生專題同一條規則）；虛歲 50 以後不列', () => {
   const run = (birth, date) => {
     const r = analyzePeriod({ type: 'year', date, birth, gender: '男', hasTime: true, timeGuess: false, bazi: buildBazi(inputOf(birth.y, birth.m, birth.d), { gender: '男', today: TODAY }), ziwei: null, natal: null, tz: TZ });
     const bazi = r.systems.find((s) => s.id === 'bazi');
@@ -99,10 +126,10 @@ test('交叉分析的一年：文昌寫明以哪一種查；紅鸞算感情的�
   };
   const BIRTH = { y: 1990, m: 8, d: 15 };
   const wc = run(BIRTH, { y: 2031, m: 6, d: 1 })('study').find((e) => e.rule === '文昌');
-  assert.deepEqual([wc.source, wc.dir], ['神煞（以年干查）', 'good']);
+  assert.deepEqual([wc.source, wc.dir], ['神煞（以年干查）', 'info']);
   assert.equal(run(BIRTH, { y: 2034, m: 6, d: 1 })('study').find((e) => e.rule === '文昌').source, '神煞（以日干查）');
   const hl = run(BIRTH, { y: 2029, m: 6, d: 1 })('love').find((e) => e.rule === '紅鸞');
-  assert.equal(hl.dir, 'good');
+  assert.equal(hl.dir, 'info');
   assert.match(hl.detail, /己酉年走到你的紅鸞/);
   assert.equal(run(BIRTH, { y: 2035, m: 6, d: 1 })('love').find((e) => e.rule === '天喜').dir, 'info');
   // 1978 戊午年生：2029 己酉年虛歲 52，紅鸞不列

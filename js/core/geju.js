@@ -267,7 +267,7 @@ function factsOf(bazi) {
   const [, month, day] = bazi.pillars;
   const stems = bazi.pillars.filter((p) => p && p.label !== '日柱').map((p) => ({ at: `${p.label[0]}干${p.gan}`, gan: p.gan, wx: p.ganWx, ss: p.shishen, label: p.label }));
   const roots = bazi.pillars.filter((p) => p && p.label !== '月柱').map((p) => ({ at: `${p.label[0]}支${p.zhi}`, zhi: p.zhi, ss: p.hidden[0].shishen }));
-  const ys = yongShen(bazi);
+  const ys = yongShen(bazi, { own: true }); // 只用強弱、份量、是不是外格，和使用者改選哪一種取法無關
   const dm = day.gan;
   const dmWx = bazi.dayMaster.wx;
   const total = Object.values(ys.weight).reduce((a, b) => a + b, 0);

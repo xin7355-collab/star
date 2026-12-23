@@ -60,7 +60,9 @@ test('王小明：官祿宮借對宮的太陽、巨門和占星的天頂、太�
   const p = person(mk(1990, 8, 15, 6, 20), '男', 'O');
   assert.ok(empty(p.z, '官祿'), '王小明的官祿宮沒有主星');
   assert.deepEqual(brief(nature(p, 'public')), { count: 2, bases: 4, sources: ['紫微：官祿宮借對宮太陽、巨門', '占星：天頂雙子座、太陽獅子座'] });
-  assert.deepEqual(brief(nature(p, 'research')), { count: 2, bases: 2, sources: ['八字：偏印格', '紫微：官祿宮借對宮巨門'] });
+  assert.deepEqual(brief(nature(p, 'research')), { count: 2, bases: 4, sources: ['八字：偏印格', '紫微：官祿宮借對宮巨門、命宮天機、天梁'] });
+  // 紫微另外三宮的星合起來只算一處（官祿宮為主）：研究分析型列了四顆星、算三處，排在四處都明講的公眾溝通型後面
+  assert.deepEqual(['public', 'research', 'care'].map((k) => nature(p, k).spots), [4, 3, 3]);
   // 前三名都是兩個系統：四處依據的公眾溝通型排第一。業務開拓型是占星天頂＋血型 O：第二十八輪起血型只算半個，
   // 是「1 個系統＋血型」（以前算 2 個系統、和前三名並列天賦），排第四
   assert.deepEqual(p.career.ranked.slice(0, 4).map((n) => [n.key, n.count, n.blood]), [['public', 2, null], ['research', 2, null], ['care', 2, null], ['sales', 1, '血型 O 型（流行文化）']]);
@@ -72,7 +74,7 @@ test('王小明：官祿宮借對宮的太陽、巨門和占星的天頂、太�
 test('小寶、阿傑：官祿宮借對宮的星標「借對宮」；同一個系統兩處算一個系統，老師卡照樣說「都」', () => {
   const kid = person(mk(2020, 5, 5, 10), '男');
   assert.ok(empty(kid.z, '官祿'));
-  assert.deepEqual(brief(nature(kid, 'research')), { count: 1, bases: 2, sources: ['紫微：官祿宮借對宮天機、天梁'] });
+  assert.deepEqual(brief(nature(kid, 'research')), { count: 1, bases: 3, sources: ['紫微：官祿宮借對宮天機、天梁、財帛宮巨門'] });
   const jay = person(mk(1988, 3, 3, 8), '男', 'B');
   assert.ok(empty(jay.z, '官祿'));
   // 第二十八輪：血型只算半個，不算進系統數和依據，另外記在 blood（以前是 3 個系統、依據裡有血型）
@@ -83,7 +85,7 @@ test('小寶、阿傑：官祿宮借對宮的星標「借對宮」；同一個�
   // 只有一個系統的那一型不算天賦（第二十九輪）：那一點改講「指向研究分析型，只有一家說到」，依據的寫法照舊
   const plan = careerPlan({ current: 'accountant', tenure: '5-10', targets: ['ai_eng'], ranked: jay.career.ranked, ys: null, years: [], age: 38 });
   const say = (n) => careerMaster(plan, [n]).points[0].because.split('。')[0];
-  assert.equal(say(nature(kid, 'research')), '紫微：官祿宮借對宮天機、天梁都指向研究分析型，只有一家說到，先不下結論');
+  assert.equal(say(nature(kid, 'research')), '紫微：官祿宮借對宮天機、天梁、財帛宮巨門都指向研究分析型，只有一家說到，先不下結論');
   assert.equal(say({ ...NATURES.expert, key: 'expert', sources: ['八字：正印格', '生命靈數 7'], count: 2, bases: 2 }), '八字：正印格、生命靈數 7 都指向這一型');
   assert.equal(say({ ...NATURES.expert, key: 'expert', sources: ['生命靈數 7'], count: 1, bases: 1 }), '生命靈數 7 指向專業技術型，只有一家說到，先不下結論', '只有一個依據不說「都」');
 });
@@ -133,7 +135,7 @@ test('隨機 60 位虛構的人（長輩、大人、孩子）：幾個系統就�
         assert.equal(n.weight, n.count + (n.blood ? 0.5 : 0), `${who} ${n.label}`);
       }
       for (let k = 1; k < R.length; k++) {
-        assert.ok(R[k - 1].weight > R[k].weight || (R[k - 1].weight === R[k].weight && R[k - 1].bases >= R[k].bases), `${who}：排序 ${R[k - 1].label}、${R[k].label}`);
+        assert.ok(R[k - 1].weight > R[k].weight || (R[k - 1].weight === R[k].weight && R[k - 1].spots >= R[k].spots), `${who}：排序 ${R[k - 1].label}、${R[k].label}`);
       }
       const guan = R.flatMap((n) => n.sources).filter((s) => s.startsWith('紫微：官祿宮'));
       for (const s of guan) assert.equal(s.startsWith('紫微：官祿宮借對宮'), empty(p.z, '官祿'), `${who}：${s}`);
@@ -154,24 +156,49 @@ test('隨機 60 位虛構的人（長輩、大人、孩子）：幾個系統就�
   for (const [name, n] of Object.entries(seen)) assert.ok(n >= 3, `${name}借對宮只有 ${n} 位`);
 });
 
-// V2 B6：工作頁的紫微只拿官祿宮主星投票，依據也只寫那一宮；判斷工作要連三方四正和生年、大限、流年三層四化一起看。
-// 先只在依據加一行，投票照舊（改投票會動到上面幾條的天賦判斷，要不要改等使用者決定）
-test('工作依據：紫微多一行官祿宮三方四正，列出生年、大限、流年四化落在哪裡；投票照舊只看官祿宮主星（V2 B6）', () => {
+// V2 B6：工作頁的紫微以前只拿官祿宮主星投票，依據也只寫那一宮；看宮位要連三方四正一起看。
+// 2026-12-22 使用者同意改投票：官祿宮的星（沒有主星就借對宮的）2 分，另外三宮的星 1 分；帶生年祿權科的多 1 分、化忌少 1 分；
+// 最高的兩型得票，同分時官祿宮自己指向的優先，還是同分就都算
+const zwOf = (p) => p.career.ranked.filter((n) => n.sources.some((s) => s.startsWith('紫微'))).map((n) => [n.key, n.sources.find((s) => s.startsWith('紫微'))]);
+test('紫微這一票看官祿宮三方四正（V2 B6）：六位虛構的人手算對過', () => {
+  // 三叔：官祿宮廉貞化忌（2－1）、貪狼（2），財帛宮武曲、七殺，命宮紫微、破軍。管理 1＋1＋1＝3 最高（只看官祿宮的話只有 1 分）；
+  // 業務 2、創意 2、公眾 1＋1＝2 同分，變動移動也是 2 分，但官祿宮沒有星指向它（只有七殺、破軍），落選
+  assert.deepEqual(zwOf(person(mk(1966, 12, 25, 10), '男')).sort(), [
+    ['create', '紫微：官祿宮貪狼'], ['manage', '紫微：官祿宮廉貞、財帛宮七殺、命宮紫微'], ['public', '紫微：官祿宮廉貞、命宮紫微'], ['sales', '紫微：官祿宮貪狼']]);
+  // 姑婆：官祿宮紫微、天府，對宮七殺，財帛宮廉貞、天相，命宮武曲。管理 2＋1＋1＝4；公眾 2＋1、理財 2＋1、穩定 2＋1 同分（官祿宮各一顆）都算
+  assert.deepEqual(zwOf(person(mk(1948, 3, 12, 10), '女')).sort(), [
+    ['finance', '紫微：官祿宮天府、命宮武曲'], ['manage', '紫微：官祿宮紫微、夫妻宮七殺、財帛宮廉貞'], ['public', '紫微：官祿宮紫微、財帛宮廉貞'], ['stable', '紫微：官祿宮天府、財帛宮天相']]);
+  // 阿傑：官祿宮借對宮的天機化忌（2－1）、太陰化權（2＋1），財帛宮太陽、命宮巨門。理財、創意各 3 分，公眾 2 分落選
+  assert.deepEqual(zwOf(person(mk(1988, 3, 3, 8), '男')).sort(), [['create', '紫微：官祿宮借對宮太陰'], ['finance', '紫微：官祿宮借對宮太陰']]);
+  // 阿嬤：官祿宮天同、巨門，財帛宮天機。研究 2＋1＝3；助人、穩定、公眾各 2 分、都是官祿宮自己指向的，同分都算
+  assert.deepEqual(zwOf(person(mk(1945, 2, 2, 7), '女')).sort(), [
+    ['care', '紫微：官祿宮天同'], ['public', '紫微：官祿宮巨門'], ['research', '紫微：官祿宮巨門、財帛宮天機'], ['stable', '紫微：官祿宮天同']]);
+  // 小安：官祿宮天府，對宮武曲、七殺，財帛宮天相。理財 2＋1、穩定 2＋1；天府和武曲都指向理財，票數照舊算一個系統
+  assert.deepEqual(zwOf(person(mk(2011, 9, 9, 8), '女')).sort(), [['finance', '紫微：官祿宮天府、夫妻宮武曲'], ['stable', '紫微：官祿宮天府、財帛宮天相']]);
+  // 王小明：官祿宮借對宮的太陽化祿（2＋1）、巨門，財帛宮天同化忌（1－1）、太陰化科，命宮天機、天梁。
+  // 公眾 3＋2＝5；助人 3＋0＋1＝4、研究 2＋1＋1＝4 同分都算；穩定 0 分不投
+  assert.deepEqual(zwOf(person(mk(1990, 8, 15, 6, 20), '男')).sort(), [
+    ['care', '紫微：官祿宮借對宮太陽、財帛宮天同、命宮天梁'], ['public', '紫微：官祿宮借對宮太陽、巨門'], ['research', '紫微：官祿宮借對宮巨門、命宮天機、天梁']]);
+});
+
+test('官祿宮三方四正的依據一行：合起來最明顯的是哪幾型，生年、大限、流年四化落在哪裡；這十年的工作看大限四化（V2 B6）', () => {
   const me = person(mk(1990, 8, 15, 6, 20), '男', 'O');
   const zw = me.career.points.filter((p) => p.system === '紫微').map((p) => p.text);
   assert.equal(zw.length, 3, zw.join('\n'));
-  assert.equal(zw[2], '官祿宮三方四正（官祿、夫妻、財帛、命宮）吉凶參半。落在這四宮的四化，生年：太陽化祿在夫妻、太陰化科在財帛、天同化忌在財帛；大限（田宅，癸干）：巨門化權在夫妻、太陰化科在財帛；流年（丙午）：天同化祿在財帛、天機化權在命宮。');
+  assert.equal(zw[2], '官祿宮三方四正（官祿、夫妻、財帛、命宮）合起來最明顯的是公眾溝通型、助人服務型、研究分析型，吉凶參半。落在這四宮的四化，生年：太陽化祿在夫妻、太陰化科在財帛、天同化忌在財帛；大限（田宅，癸干）：巨門化權在夫妻、太陰化科在財帛；流年（丙午）：天同化祿在財帛、天機化權在命宮。');
   // 「各系統怎麼說（依據）」看得到這一行
   const m = workFitReport({ career: me.career, pool: [], name: '王小明' });
   assert.ok(m.why.some((w) => w.text.startsWith('紫微：官祿宮三方四正（官祿、夫妻、財帛、命宮）')), JSON.stringify(m.why));
-  // 不投票：每一型的票都不是從三方四正來的，紫微的票照舊只有官祿宮借對宮的太陽、巨門
-  for (const n of me.career.ranked) assert.ok(n.sources.every((s) => !s.includes('三方四正')), n.label);
-  const zwVotes = me.career.ranked.flatMap((n) => n.sources).filter((s) => s.startsWith('紫微'));
-  assert.ok(zwVotes.length && zwVotes.every((s) => /^紫微：官祿宮借對宮(太陽|巨門|太陽、巨門)$/.test(s)), zwVotes.join('、'));
-  // 童限（2023-01-17 16:00 女孩）沒有大限那一段；1945-02-02 07:00 的阿嬤生年四化沒有落在這四宮，照實寫「沒有」
-  const girl = person(mk(2023, 1, 17, 16), '女').career.points.find((p) => p.text.startsWith('官祿宮三方四正')).text;
-  assert.doesNotMatch(girl, /大限/);
-  assert.match(girl, /；流年（丙午）：/);
-  const gran = person(mk(1945, 2, 2, 7), '女').career.points.find((p) => p.text.startsWith('官祿宮三方四正')).text;
-  assert.match(gran, /。落在這四宮的四化，生年：沒有；大限（僕役，丙干）：天同化祿在官祿、天機化權在財帛；/);
+  // 大限、流年四化講的是時間：不進投票，另外寫在這十年那一行
+  for (const n of me.career.ranked) assert.ok(n.sources.every((s) => !/三方四正|大限|流年/.test(s)), n.label);
+  assert.equal(me.career.future.decade.current.work, '這十年的化權（巨門）、化科（太陰）落在官祿宮的三方四正，工作上比較能作主；名聲好、容易遇到貴人。');
+  // 童限（2023-01-17 16:00 女孩）沒有大限那一段；1945-02-02 07:00 的阿嬤生年四化沒有落在這四宮，照實寫「沒有」；孩子、長輩不講這十年的工作
+  const girl = person(mk(2023, 1, 17, 16), '女').career;
+  const line = (c) => c.points.find((p) => p.text.startsWith('官祿宮三方四正')).text;
+  assert.doesNotMatch(line(girl), /大限/);
+  assert.match(line(girl), /；流年（丙午）：/);
+  assert.equal(girl.future.decade.current, null);
+  const gran = person(mk(1945, 2, 2, 7), '女').career;
+  assert.match(line(gran), /。落在這四宮的四化，生年：沒有；大限（僕役，丙干）：天同化祿在官祿、天機化權在財帛；/);
+  assert.equal(gran.future.decade.current.work, '');
 });

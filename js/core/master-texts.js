@@ -8,7 +8,8 @@
 // - 不講程式怎麼算（分數、算出來、加總…）：以前寫「把干支和八字對照、看有沒有沖到」，讀起來像說明書，不像老師。
 // - 年份後面括號實歲：2030（42 歲），用 age.js，出生年用 bazi.birthYear；紫微大限講虛歲時標「虛歲」，兩種歲數不混用。
 //   沒給出生年（舊的呼叫端、只有星座的人）就只寫年份，不猜歲數。
-// - 只改講法、不改判斷：哪個等級、哪一年、挑哪幾點，照原本的規則；明確是斷得清楚、做法具體，不是把機率說成必然。
+// - 改字時照算出來的寫：哪個等級、哪一年、挑哪幾點不順手換掉；判斷不對就去改計算（規範最後一節），不要只把話講圓。
+//   明確是斷得清楚、做法具體，不是把機率說成必然。
 //
 // 結構（2026-11-29 使用者回饋「感覺在唸標題，反而還要看依據裡面才會講」定下來的）：
 // - 重點（points）逐點講：結論 → 為什麼（這個人盤面上的具體證據）→ 怎麼做（命令句，最多兩件事）；
@@ -23,6 +24,7 @@ import { pickTop } from './master-pick.js';
 import { natalSpan, decadeSpan, yearSpan, monthSpan, withSpan, calendarYear, YEAR_RULE } from './span.js';
 import { GAP_BAZI } from './data-gap.js';
 import { isGood, isBad } from './levels.js';
+import { YS_METHOD } from './bazi.js';
 
 const beforeColon = (t) => { const i = t.indexOf('：'); return i >= 0 ? t.slice(0, i) : t; };
 const afterColon = (t) => { const i = t.indexOf('：'); return i >= 0 ? t.slice(i + 1) : t; };
@@ -409,6 +411,9 @@ const NEED_LEAD = {
   身強: (p) => `日主旺，取「${p}」來平衡`,
   身弱: (p) => `日主弱，取「${p}」來補`,
   中和: (p, W) => `日主中和，「${p}」最能讓${W}發揮`,
+  // 使用者替這個人改選的取法（ys-methods.js）：理由不是強弱
+  tiaohou: (p) => `出生的季節最先要「${p}」`,
+  geju: (p) => `出生月份定下的主軸最先要「${p}」`,
 };
 const YUN_WORD = { good: '順風運', bad: '逆風運', mixed: '好壞參半的運', neutral: '平穩的運' };
 const YUN_PLAIN = { good: '干支都是喜用。', bad: '干支都是忌神。', mixed: '干支一個是喜用、一個是忌神。', neutral: '干支不喜也不忌。' };
@@ -475,8 +480,11 @@ function luckClosing(spans, label, startOf, young, told = {}) {
       : `${label(cur)}壓力多一點：顧好身體和存款，守住就是贏。`;
   }
   const good = spans.find((sp) => sp.w === 'good');
-  if (good) return `${goodHead(good, label, endOf, said)}：現在${young ? '先打底' : '穩穩走'}，不用急。`;
   const bad = spans.find((sp) => sp.w === 'bad');
+  // 好運之前還隔著一段壓力時兩段都講：以前只講後面的好運、叫人「不用急」，中間辛苦那十年沒提
+  // （2026-12-23 王小明的紫微：44–53 歲辛苦、54 歲起順，只寫「54–63 歲走順運：現在先打底，不用急」）
+  if (good && bad && bad.from < good.from) return `${badHead(bad, label, endOf, said)}，${turnAfter(good, startOf, endOf, said)}：現在${young ? '先打底' : '穩穩走'}。`;
+  if (good) return `${goodHead(good, label, endOf, said)}：現在${young ? '先打底' : '穩穩走'}，不用急。`;
   if (bad) return `${badHead(bad, label, endOf, said)}：${prep}，到時守住就是贏。`;
   return flat;
 }
@@ -649,9 +657,10 @@ const GAP_STEPS = {
 // 八字老師卡「依據與限制」的限制句（V2 第 2 批）：只寫事實、不用猜測語，和斷語過同一套文案檢查
 // （限制欄位放寬檢查是 L3，等於縮小品質底線的範圍，要先問使用者，還沒做）
 const BAZI_LIMITS = {
-  fuyi: '喜用神照扶抑法取：看日主強弱，取讓五行平衡的那一個。調候法看出生季節的冷暖，兩種取法有時不同；開運佈置、幸運色照扶抑法。',
+  fuyi: '喜用神照扶抑法取：看日主強弱，取讓五行平衡的那一個。調候法看季節、格局法看出生月份，三種有時不同；開運佈置、幸運色照扶抑法，在「五行與喜用神」可以核對、改選。',
+  picked: (name) => `喜用神改照${name}取，運勢、開運佈置、幸運色都照它；在「五行與喜用神」可以換回扶抑法。`,
   geju: '格局只看月令（出生月份那個字）定一生的主軸，和喜用神是兩套看法；兩者說法不同時，開運佈置、幸運色照喜用神。',
-  special: '外格一派順勢取五行，和扶抑法的取法不同；兩派並列，不合成一個答案。',
+  special: '外格一派順勢取五行，和喜用神的取法是兩派；並列參考，不合成一個答案。',
   yun: '大運的好壞照喜用神看天干、地支各自的喜忌；交運日照出生時間和節氣推算。',
   noHour: '沒有出生時間：時柱不排，喜用和格局只看年、月、日三柱，交運日前後差幾個月。',
 };
@@ -665,13 +674,15 @@ const BAZI_LIMITS = {
  *   birthYear：國曆出生年（bazi.birthYear），有給才在換運的年份後面括號實歲；
  *   life：被看的人今年的年紀段（age.js 的 lifeAt）。young、old 的「怎麼補」、化解、這十年怎麼走、叮嚀
  *   換成孩子、長輩做得到的事（ROLE_NEED_LIFE、REMEDY_LIFE、YUN_DO_LIFE、kidClosing），判斷（喜用、強弱、格局、運的好壞）不變；
+ *   agree：三種取法一不一致（ys-methods.js 的 agreementOf）。斷語的「最需要」後面寫把握：用神有好幾種取法，不能講成唯一答案（V2 A5）；
  *   noHour：沒有出生時間（時柱沒排），「依據與限制」寫明只看三柱；
  *   dayun.start、dayun.end：這步大運的交運日和下一步交運日的前一天（有給才記進「這十年」那一點的期間）；
  *   dirNote：給方位，回傳碰到這一年的煞時要補的一句（year-sha.js 的 lifeDirNote，畫面傳進來：這一檔打開運勢就下載，不多帶一檔）
  */
-export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, dm = null, image = '', dom = null, geju = null, nextYun = null, year = null, birthYear = null, yunList = null, life = 'work', tiao = null, noHour = false, dirNote = () => '' }) {
+export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, dm = null, image = '', dom = null, geju = null, nextYun = null, year = null, birthYear = null, yunList = null, life = 'work', agree = null, noHour = false, dirNote = () => '' }) {
   const W = who(name);
   const p = ys.primary;
+  const method = ys.method || 'fuyi'; // 只給喜忌的資料（沒有寫是哪一種取法）就是扶抑法
   const b = WX_BOOST[p];
   const b2 = WX_BOOST[ys.secondary];
   const sec = ys.secondary !== p ? `，其次是「${ys.secondary}」` : '';
@@ -702,7 +713,7 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
     points.push({
       ...natalSpan(),
       tone: 'good', claim: `怎麼補「${p}」：${N.how}`,
-      because: `${(NEED_LEAD[ys.strength] || NEED_LEAD.中和)(p, W)}；${p}對日主${dm.wx}來說是「${need}」（${ROLE_GLOSS[need]}）${sec}。`,
+      because: `${(NEED_LEAD[method] || NEED_LEAD[ys.strength] || NEED_LEAD.中和)(p, W)}；${p}對日主${dm.wx}來說是「${need}」（${ROLE_GLOSS[need]}）${sec}。`,
       so: N.act.join(''),
     });
   } else {
@@ -773,23 +784,25 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
     if (dayun.tone.gan === '忌' && dayun.tone.zhi === '忌') remedies.push({ title: '化解：逆風的大運', steps: [R.headwind, '多接觸喜用五行（顏色、方位、環境），把能量補回來。'] });
   }
   // 細節：取用的理由（重點已經講了強弱和喜用，這裡放「為什麼取這個五行」的原句和派別差異）
-  const why = (ys.reasons || []).slice(2).map((text) => ({ tone: 'info', text }));
-  // 調候（tiaohou.js）先用的五行是扶抑法要少碰的：兩派並列寫進細節，不合併成一個答案。以前只寫在收起來的調候區塊，
-  // 老師卡說「最需要「金」」、調候卻先用火，看的人以為只有一種答案（V2 A5；約兩成的盤兩者相反）
-  const t0 = tiao && tiao.agree === 'differ' ? tiao.found[0] : null;
-  if (t0) why.push({ tone: 'info', text: `從出生季節的冷暖看（調候，《窮通寶鑑》）：${tiao.born}先用${t0.gan}${t0.wx}，而${t0.wx}在扶抑法裡是要少碰的五行。兩派取法不同，並列參考；開運佈置、幸運色照扶抑法。` });
+  // 改選了別種取法的人，「怎麼補」那一點已經講是照哪一種取的，不再講一次
+  const why = method === 'fuyi' ? (ys.reasons || []).slice(2).map((text) => ({ tone: 'info', text })) : [];
+  // 三種取法一不一致寫進細節：以前只寫調候相反的那兩成，格局、從格、強弱在分界附近的都沒講（V2 A5、2026-12-22）
+  if (agree) why.push({ tone: 'info', text: `${agree.text}${agree.detail}${agree.sure === 'low' ? '想知道哪一種比較合，到「五行與喜用神」用過去的年份核對。' : ''}` });
   // 斷語：先總評（格局成不成）→ 比喻 → 最需要什麼（口吻範本：先給整體評價，再講重點）。
-  // 「最需要」標明是扶抑法：用神有扶抑、調候等取法，不能講成唯一答案（V2 A5）。徽章「喜火」和斷語在同一行，只標一次
+  // 「最需要」後面標把握：用神有好幾種取法，不能講成唯一答案（V2 A5）。徽章「喜火」和斷語在同一行，只標一次。
+  // 改選了別種取法的寫明是改選的（是哪一種寫在依據，斷語不放術語）；沒有比過（agree 是 null）就標扶抑法
+  const by = method !== 'fuyi' ? '照改選的取法' : agree ? agree.short : YS_METHOD.fuyi;
   const open = OPENING[status];
   const dmText = dm ? `${dm.gan}${dm.wx}${image || ''}${STRENGTH_WORD[ys.strength] || ''}` : '';
   // 外格那一派取的主要五行和扶抑法相同時（約百分之一的外格盤）不說「看法不同」「反而」
   const sameWx = special && special.alt.primary === p;
+  const via = method === 'fuyi' ? '照扶抑法' : '照改選的取法';
   const other = special ? `照外格看，${sameWx ? '一樣' : '反而'}要「${special.alt.primary}」` : '';
   const verdict = special
-    ? `${W}的命格局特殊${sameWx ? '' : '，兩派看法不同'}：${dm ? `${dmText}，照扶抑法最需要「${p}」——${N.what}` : `照扶抑法最需要「${p}」${sec}`}；${other}。`
+    ? `${W}的命格局特殊${sameWx ? '' : '，兩派看法不同'}：${dm ? `${dmText}，${via}最需要「${p}」——${N.what}` : `${via}最需要「${p}」${sec}`}；${other}。`
     : dm
-      ? `${open ? `${W}的命${open}：` : `${W}是`}${dmText}，最需要「${p}」（扶抑法）——${N.what}。`
-      : `${W}的八字最需要「${p}」（扶抑法）${sec}：缺的補得到，往順的方向走，事半功倍。`;
+      ? `${open ? `${W}的命${open}：` : `${W}是`}${dmText}，最需要「${p}」（${by}）——${N.what}。`
+      : `${W}的八字最需要「${p}」（${by}）${sec}：缺的補得到，往順的方向走，事半功倍。`;
   // 老師叮嚀：大運接成一段一段（沒給整串大運時不講，不硬湊）。
   // 大運那一點（「2028 年（38 歲）轉為逆風運」）、格局缺口那一點（「先把一兩個強項做深」）進了三行結論時，
   // 叮嚀和它們一起看得到：不再報那一年（said）、不再叫人把強項做深（deep）。只在完整解讀裡時照舊講——
@@ -807,11 +820,11 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
   }
   // 依據與限制（V2 第 2 批，放在「看完整解讀」最後）：這張卡的話照哪一派算、出處在哪、有什麼限制。
   // 流派、出處、換年換日給代號（sources.js 的 SCHOOLS、CITES，date-rules.js），畫面用 basisText 換成字；只列這張卡真的用到的
-  //（總評照格局成敗，所以有格局就列子平真詮；調候只在兩派相反、細節裡寫了的時候列）
-  const basis = { schools: ['fuyi'], cites: [], dates: ['bazi.year', 'bazi.month', ...(noHour ? [] : ['bazi.birth'])], limits: [BAZI_LIMITS.fuyi] };
-  if (status) { basis.schools.push('geju'); basis.cites.push('bazi:格局'); basis.limits.push(BAZI_LIMITS.geju); }
+  //（總評照格局成敗，所以有格局就列子平真詮；三種取法比過才列調候）
+  const basis = { schools: [method], cites: [], dates: ['bazi.year', 'bazi.month', ...(noHour ? [] : ['bazi.birth'])], limits: [method === 'fuyi' ? BAZI_LIMITS.fuyi : BAZI_LIMITS.picked(YS_METHOD[method])] };
+  if (status) { if (method !== 'geju') basis.schools.push('geju'); basis.cites.push('bazi:格局'); basis.limits.push(BAZI_LIMITS.geju); }
   if (special) { basis.schools.push('waige'); basis.limits.push(BAZI_LIMITS.special); }
-  if (t0) { basis.schools.push('tiaohou'); basis.cites.push('bazi:調候'); }
+  if (agree) { if (method !== 'tiaohou') basis.schools.push('tiaohou'); basis.cites.push('bazi:調候'); }
   if (yunPoint) basis.limits.push(BAZI_LIMITS.yun);
   if (noHour) { basis.limits.push(BAZI_LIMITS.noHour); basis.gap = GAP_BAZI; }
   return {
@@ -1057,7 +1070,7 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
         ...decadeSpan(`虛歲 ${now.from}–${now.to} 歲`),
         tone: now.tone === 'good' ? 'good' : now.tone === 'bad' ? 'bad' : 'info',
         claim: `現在這十年（虛歲 ${now.from}–${now.to} 歲）${{ good: '是順的十年', bad: '是辛苦的十年', mid: '是平穩的十年' }[now.tone] || '是平穩的十年'}`,
-        because: `大限（紫微每 10 年走一宮）現在走到${pal(now.palace)}，這一宮的三方四正${TONE_PLAIN[now.tone] || '吉星、煞星差不多'}。`,
+        because: `大限（紫微每 10 年走一宮）現在走到${pal(now.palace)}，這一宮的三方四正加上這十年的四化，${TONE_PLAIN[now.tone] || '吉星、煞星差不多'}。`,
         so: `重心放在${now.focus.replace(/。$/, '')}。`,
       });
     }

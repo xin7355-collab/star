@@ -96,10 +96,12 @@ document.addEventListener('keydown', (e) => {
 function inputOf(person, { guess = true } = {}) {
   const r = person ? readRaw(person.raw) : { ok: false };
   if (!r.ok) return null;
-  if (!guess || !person.hourGuess || person.raw.knowTime) return r.value;
+  // 改選的取用神（ys-methods.js）跟著出生資料走：每一頁排出來的八字才是同一種（buildBazi 對四柱，生日改過就不套）
+  const own = person.ys ? { ys: person.ys } : {};
+  if (!guess || !person.hourGuess || person.raw.knowTime) return { ...r.value, ...own };
   // 沒填時間時 readRaw 不給出生地和時區：借一個時間讀出來，日期還是用原本的（晚子時、日光節約的換日由 applyHourGuess 處理）
   const placed = readRaw({ ...person.raw, knowTime: true, time: '12:00' });
-  const base = placed.ok ? { ...placed.value, date: r.value.date, time: null } : r.value;
+  const base = { ...(placed.ok ? { ...placed.value, date: r.value.date, time: null } : r.value), ...own };
   return applyHourGuess(base, person.hourGuess);
 }
 

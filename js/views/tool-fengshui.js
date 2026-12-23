@@ -226,8 +226,9 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
   };
 
   const ys = r.ys;
-  // 調候只附一句對照：佈置仍照扶抑法，免得老師講的用神和這裡不同時讓人以為算錯
-  const th = ys ? T.tiaohou(prof.bazi, ys) : null;
+  // 調候只附一句對照：佈置預設照扶抑法，免得老師講的用神和這裡不同時讓人以為算錯。
+  // 在八字頁改選了別種取法的人，理由那句已經寫是照哪一種（bazi.js 的 yongShen），不再拿扶抑法來對
+  const th = ys && ys.method === 'fuyi' ? T.tiaohou(prof.bazi, ys) : null;
   const store = r.store;
   const items = r.items;
   const fs = r.flying;

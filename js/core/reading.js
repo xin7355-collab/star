@@ -21,7 +21,7 @@ import { natalWealth, ziweiWealth } from './windfall.js';
 import { geju } from './geju.js';
 import { bloodFor } from './blood.js';
 import { mayaKin, yearKin, kinInfo, dayRelation } from './maya-kin.js';
-import { sanFang, decadalNow } from './ziwei-pattern.js';
+import { sanFang, decadalNow, decadeSanFang } from './ziwei-pattern.js';
 import { GEJU_TAGS, PALACE_THEME, PILLAR_THEME, SHISHEN_YEAR, PERSONAL_YEAR_SIGNAL, YOUNG_SYN, OLD_SYN } from './synthesis-texts.js';
 import { SEAL_TEXT, TONE_TEXT } from './maya-texts.js';
 import { roleOf } from './master-texts.js';
@@ -482,7 +482,7 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   // 童限（還沒走第一步大限）沒有「這十年」的大限，紫微這一家不出聲
   const zwDecade = zw ? decadalNow(zw) : null;
   if (zwDecade) {
-    const sf = sanFang(zw, zwDecade);
+    const sf = decadeSanFang(zw, zwDecade);
     decade.push({ system: '紫微', tone: sf.tone === 'good' ? 'good' : sf.tone === 'bad' ? 'bad' : 'neutral', source: `${zwDecade.name}大限（${zwDecade.decadal[0]}–${zwDecade.decadal[1]} 歲）` });
   }
   const signals = { year: yearSignals, career, loveStyle, loveFate, wealth: wealthSig, decade };
@@ -511,7 +511,7 @@ export const YEAR_KIN_REL = {
 function wuxingBalance(bazi) {
   const c = bazi.wuxing.withHidden;
   const ys = yongShen(bazi);
-  const extra = ys.special
+  const extra = ys.special && ys.special.alt.primary !== ys.primary
     ? ` 另外，這個盤合「${ys.special.name}」的條件，從格一派的喜用正好相反（${ys.special.alt.primary}、${ys.special.alt.secondary}），兩派說法並列。`
     : ys.borderline ? ` 你的身強弱在分界附近，也有人看成「${ys.alt.strength}」（喜用${ys.alt.primary}）。` : '';
   return `五行（含藏干）：${WUXING.map((w) => `${w}${c[w]}`).join('、')}。日主${ys.strength}，喜用五行是「${ys.primary}」（${ys.roles.primary}），其次「${ys.secondary}」；生活上多接觸「${ys.primary}」相關的顏色、環境與興趣來平衡（「開運佈置」有完整做法）。${extra}`;

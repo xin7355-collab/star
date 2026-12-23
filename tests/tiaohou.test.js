@@ -112,7 +112,7 @@ test('和扶抑法比較：一致、接近、相反、不衝突四種，開運�
   assert.match(near.brief, /第二個喜用，方向接近/);
   const differ = as('金', '水', ['火', '土']);
   assert.equal(differ.agree, 'differ');
-  assert.match(differ.compareText, /可能就是用了調候法/);
+  assert.match(differ.compareText, /老師說的用神和扶抑法不一樣，常常就是用了調候法。/);
   assert.match(differ.brief, /和這裡的喜用不同；開運佈置照上面的喜用/);
   const neutral = as('金', '水', ['木']);
   assert.equal(neutral.agree, 'neutral');

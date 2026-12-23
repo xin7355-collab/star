@@ -152,13 +152,13 @@ function tiaohouBlock(t) {
       t.found.map((f) => h('li', { class: f.how === '透' ? 'tone-good' : 'tone-info', text: f.text })),
       t.alt ? h('li', { class: t.alt.how === '透' ? 'tone-good' : 'tone-info', text: t.alt.text }) : null),
     t.compareText ? h('p', { class: 'hint', text: t.compareText }) : null,
-    h('details', { class: 'more' }, h('summary', { text: '調候和上面的喜用神差在哪' }),
+    h('details', { class: 'more' }, h('summary', { text: '調候和扶抑差在哪' }),
       h('ul', { class: 'plain small' },
-        h('li', { text: '上面的喜用神看日主強弱（扶抑法）：太弱就補、太強就洩。調候看出生季節的寒暖燥濕：冬天生的要暖、夏天生的要潤。同一張盤兩種取法不一樣是常有的事，是方法不同，不是算錯。' }),
+        h('li', { text: '扶抑法看日主強弱：太弱就補、太強就洩。調候看出生季節的寒暖燥濕：冬天生的要暖、夏天生的要潤。同一張盤兩種取法不一樣是常有的事，是方法不同，不是算錯。' }),
         h('li', { text: '月份照節氣算（立春起正月、驚蟄起二月…），和八字的月柱同一套，不是農曆的月份。' }),
         h('li', { text: '用神照原文的先後列（最多三個）；原文寫成「某某太多時再用某某」的條件，放在補充裡，不算進用神。' }),
         h('li', { text: '原文出自清代《窮通寶鑑》（余春台編），逐字對過兩份錄文；標點是我們加的，「…」表示同一段裡跳過的字。' }),
-        h('li', { text: '開運佈置、幸運色、姓名搭配照扶抑法的喜用；調候用來和老師的說法對照。' }))),
+        h('li', { text: '全 App 預設照扶抑法；想照調候，在上面「用過去的年份核對」裡換。' }))),
   ];
 }
 
@@ -403,7 +403,7 @@ export function mountDestiny(root, ctx) {
       palm: () => import('./tool-palm.js').then((m) => m.drawPalm(p, kit)),
       hours: () => import('./tool-hours.js').then((m) => m.drawHours(p, input, opts, kit)),
       name: () => import('./tool-name.js').then((m) => m.drawName(p, input, opts, kit)),
-      bazi: () => drawBazi(p, input, opts),
+      bazi: () => drawBazi(p, input, opts, kit),
       liunian: () => drawLiunian(p, input, opts),
       cross: () => import('./tool-cross.js').then((m) => m.drawCross(p, input, opts, kit)),
       ziwei: () => drawZiwei(p, input, opts),
@@ -507,19 +507,20 @@ export function mountDestiny(root, ctx) {
         h('li', {}, h('b', { text: '要小心：' }), info.caution),
         h('li', {}, h('b', { text: '大運流年：' }), `${g.luckBasis}：喜歡遇到${g.likes.join('、')}${g.fears.length ? `，怕遇到${g.fears.join('、')}` : ''}。`),
         g.dayun ? h('li', {}, h('b', { text: `目前大運 ${g.dayun.ganzhi}：` }), `天干${g.dayun.gan.ss}（${toneWord[g.dayun.gan.tone]}），地支本氣${g.dayun.zhi.ss}（${toneWord[g.dayun.zhi.tone]}）。`,
-          g.dayun.conflict ? h('div', { class: 'muted small', text: '這步運格局和下面大運列表的喜忌（喜用神）說法相反：格局派看月令的用神、扶抑派看五行平衡，是兩派本來的差異，兩種都列出來參考。' }) : null) : null),
+          g.dayun.conflict ? h('div', { class: 'muted small', text: '這步運格局和下面大運列表的喜忌（喜用神）說法相反：格局看月令的主軸，喜用神看另一種平衡，是兩派本來的差異，兩種都列出來參考。' }) : null) : null),
       g.notes.map((t) => h('p', { class: 'hint', text: t })),
       h('p', { class: 'hint', text: '格局看月令（出生月的主氣）在盤中扮演的角色，回答「一生的主軸、靠什麼成事」，依清代《子平真詮》的取格與成敗救應整理成白話；喜用神看五行平衡。兩者角度不同，開運佈置、幸運色仍照喜用神。' }),
     ];
   }
 
-  async function drawBazi(p, input, opts) {
-    const [{ buildBazi, WUXING, yongShen, ganzhiTone, shensha }, { dominantShishen }, { DAYMASTER, SHISHEN_GROUPS }, { geju, gejuInfoOf }, { shishenChart }, { tiaohou }, { lifeDirNote }] = await Promise.all([import('../core/bazi.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/geju.js'), import('../ui/shishen-chart.js'), import('../core/tiaohou.js'), import('../core/year-sha.js')]);
+  async function drawBazi(p, input, opts, kit) {
+    const [{ methodsBlock }, { agreementOf }, { buildBazi, WUXING, YS_METHOD, yongShen, ganzhiTone, shensha }, { dominantShishen }, { DAYMASTER, SHISHEN_GROUPS }, { geju, gejuInfoOf }, { shishenChart }, { tiaohou }, { lifeDirNote }] = await Promise.all([import('./ys-card.js'), import('../core/ys-methods.js'), import('../core/bazi.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/geju.js'), import('../ui/shishen-chart.js'), import('../core/tiaohou.js'), import('../core/year-sha.js')]);
     const b = buildBazi(input, opts);
     if (!b.ok) return warnCard(b.error, true);
     const dom = dominantShishen(b);
     const ys = yongShen(b);
-    const tiao = tiaohou(b, ys);
+    // 調候區塊比的是扶抑法自己的結果：改選別種取法時也一樣（三種並列在 ys-card.js）
+    const tiao = tiaohou(b, yongShen(b, { own: true }));
     const g = geju(b);
     const who = p.self ? '你' : p.name;
     // 孩子、六十歲以上的「怎麼補」、化解、叮嚀、格局講他們做得到的事（判斷照算）
@@ -535,7 +536,7 @@ export function mountDestiny(root, ctx) {
       dom, geju: g, nextYun: nextYun ? { ganzhi: nextYun.ganzhi, startYear: nextYun.startYear, tone: ganzhiTone(b, nextYun.ganzhi) } : null, year: opts.today.y,
       birthYear: b.birthYear,
       life,
-      tiao,
+      agree: agreementOf(b),
       noHour: !b.pillars[3],
       dirNote: (dirs) => lifeDirNote(dirs, opts.today),
       // 整串大運給老師叮嚀用：連續順的幾步接成「幾歲到幾歲這幾年走順運」
@@ -588,7 +589,8 @@ export function mountDestiny(root, ctx) {
       ys ? playWhenVisible(wuxingWheel(ys, b.dayMaster.wx)) : null,
       ys ? h('p', { class: 'muted small center', text: '外圈箭頭是相生、內圈的線是相剋。圈的大小是份量：出生月的地支算 3、藏在地支裡的次要天干算 0.3、日主自己不算，所以和上面的字數不一定一樣；身強身弱和喜用看份量。綠底是喜用，紅底是忌神。' }) : null,
       ys ? h('ul', { class: 'reasons' }, ys.reasons.map((t) => h('li', { class: 'tone-info', text: t }))) : null,
-      h('p', { class: 'hint', text: '字面上缺的五行不一定要補；喜用神看的是日主強弱（扶抑法），開運佈置、幸運色、姓名搭配都用這個結果。' }),
+      h('p', { class: 'hint', text: `字面上缺的五行不一定要補。開運佈置、幸運色、姓名搭配都照這裡的喜用神${ys ? `（${YS_METHOD[ys.method]}）` : ''}。` }),
+      methodsBlock({ ctx, p, b, today: opts.today, focus: kit.focus }),
       tiaohouBlock(tiao));
     const gejuCard = g ? h('section', { class: 'card', id: 'bazi-geju' }, cardHead(h, 'gem', '格局', '一生的主軸、靠什麼成事'), gejuBlock(g, gejuInfoOf(g.kind, life))) : null;
     const ss = shensha(b);
@@ -837,7 +839,7 @@ export function mountDestiny(root, ctx) {
             ln.dayun ? h('p', { class: 'muted small', text: !ln.dayunSwitch ? `所在大運：${ln.dayun.ganzhi}` : ln.dayunSwitch.from ? `所在大運：${ln.dayunSwitch.from}，${ln.dayunSwitch.date.m}/${ln.dayunSwitch.date.d} 起換${ln.dayun.ganzhi}` : `${ln.dayunSwitch.date.m}/${ln.dayunSwitch.date.d} 起運，第一步大運是${ln.dayun.ganzhi}` }) : null),
         )),
       ),
-      h('p', { class: 'hint', text: '流年以立春為界（每年約 2/4 起算）。「干喜・支忌」是流年的天干、地支各自對照你的喜用神（扶抑法）：喜是助力、忌是壓力、平是不偏不倚，這比只看十神名稱更準。十神看日主與流年天干的關係，地支看與四柱的沖合刑害破；伏吟是流年和某一柱完全相同，天剋地沖（反吟）是天干相沖（甲庚、乙辛、丙壬、丁癸）、地支又相沖，歲運並臨是流年和大運相同。皆為傳統說法，僅供參考。' }),
+      h('p', { class: 'hint', text: '流年以立春為界（每年約 2/4 起算）。「干喜・支忌」是流年的天干、地支各自對照你的喜用神：喜是助力、忌是壓力、平是不偏不倚，這比只看十神名稱更準。十神看日主與流年天干的關係，地支看與四柱的沖合刑害破；伏吟是流年和某一柱完全相同，天剋地沖（反吟）是天干相沖（甲庚、乙辛、丙壬、丁癸）、地支又相沖，歲運並臨是流年和大運相同。皆為傳統說法，僅供參考。' }),
     );
     const mine = b.zodiac.name;
     const taiSuiCard = h(
@@ -1077,12 +1079,12 @@ export function mountDestiny(root, ctx) {
       h('ol', { class: 'decades' }, S.decades.map((d) => h('li', { class: d.current ? 'now' : '' },
         h('div', { class: 'dc-head' }, h('b', { text: `${d.from}–${d.to} 歲` }), h('span', { text: `${d.palace}大限` }), d.current ? h('span', { class: 'badge', text: '現在' }) : null, h('span', { class: `ly-level ${TONE_CLS[d.tone]}`, text: TONE_WORD[d.tone] })),
         h('div', { class: 'muted small', text: d.focus })))),
-      h('p', { class: 'muted small', text: '歲數是虛歲；順或辛苦看那一宮的三方四正。更細的逐年重點在「人生時間軸」。' }),
-      // 大限四化只列出來（V2 B5）：本命、大限、流年三層補齊；要不要算進順或辛苦，等使用者決定
+      h('p', { class: 'muted small', text: '歲數是虛歲；順或辛苦看那一宮的三方四正，加上那一步大限自己的四化。更細的逐年重點在「人生時間軸」。' }),
+      // 大限四化（V2 B5）：本命、大限、流年三層補齊，落在三方四正的算進順或辛苦（ziwei-pattern.js 的 decadeSanFang）
       S.decade ? [
         h('h3', { text: '這十年的大限四化' }),
         h('p', { class: 'decade-mutagens', text: `現在走${S.decade.palace}大限（${S.decade.stem}干）：${S.decade.mutagens.map((m) => `${m.star}${m.mutagen}在${!m.palace ? '盤外' : m.palace === '命宮' ? '命宮' : `${m.palace}宮`}`).join('、')}。` }),
-        h('p', { class: 'muted small', text: `大限四化是這一步大限那一宮的天干帶出來的四化，先列出來參考，上面的順或辛苦還沒把它算進去${S.decade.mutagens.some((m) => later(m.palace)) ? '；夫妻宮講長大以後的感情，現在先不用看' : ''}。` }),
+        h('p', { class: 'muted small', text: `大限四化是這一步大限那一宮的天干帶出來的四化，落在這一宮三方四正的已經算進上面的順或辛苦${(() => { const now = S.decades.find((d) => d.current); return now && now.tone !== S.decade.natal ? `（只看本命是「${TONE_WORD[S.decade.natal]}」，加上這十年的四化是「${TONE_WORD[now.tone]}」）` : ''; })()}${S.decade.mutagens.some((m) => later(m.palace)) ? '；夫妻宮講長大以後的感情，現在先不用看' : ''}。` }),
       ] : null,
       S.year ? [
         h('h3', { text: `${opts.today.y} 年的紫微流年` }),

@@ -97,7 +97,7 @@ export function ziweiBasis({ school = 'default', yearDivide = 'normal' } = {}) {
     ['ziwei:星曜'],
     ZIWEI_DATES,
     [
-      '宮位強不強，看三方四正裡吉星、煞星和四化各有多少；大限的四化只列出來，沒有算進這十年順不順。',
+      '宮位強不強，看三方四正裡吉星、煞星和四化各有多少；這十年順不順，再加上大限自己的四化。',
       '出生時間差一個時辰，整張盤就不一樣。大限的歲數是虛歲。',
       yearDivide === 'exact'
         ? '本命盤的換年，排盤設定選了立春，預設是農曆正月初一：立春和春節之間出生的人，兩種排出來的盤不同。'
@@ -165,10 +165,10 @@ export function mayaPairBasis({ count = 'dreamspell', main = '', code = false } 
 // 人生專題：每個專題另外用到哪些表、有什麼要先講明；八字喜用和紫微宮位是共用的，寫在 topicBasis
 const TOPIC_BASIS = {
   money: { limits: ['各種賺錢方式適不適合，是這個 App 自己排的，不是哪一派的說法。'] },
-  love: { schools: ['hongluan'], cites: ['shensha:紅鸞'], limits: ['八字裡代表伴侶的字，男生看財、女生看官，是傳統的分法。'] },
+  love: { schools: ['hongluan'], cites: ['shensha:紅鸞'], limits: ['八字裡代表伴侶的字，男生看財、女生看官，是傳統的分法。', '紅鸞、天喜只往上加分：別的條件好的那一年才算進去，單獨碰到不算。'] },
   helpers: { cites: ['guiren:天乙'], limits: [] },
   home: { limits: ['講的是哪幾年適合安頓，不是房價的高低。'] },
-  study: { schools: ['wenchang-folk'], cites: ['wenchang:坊間'], limits: ['文昌以出生日和出生年的天干各查一次，兩種分開列；年干的查法是推定的，待考證。'] },
+  study: { schools: ['wenchang-folk'], cites: ['wenchang:坊間'], limits: ['文昌以出生日和出生年的天干各查一次，兩種分開列；年干的查法是推定的，待考證。', '文昌年只往上加分：別的條件好的那一年才算進去，單獨碰到不算。'] },
   health: { limits: ['五行對到身體哪裡是傳統說法；身體不舒服，直接看醫生。'] },
 };
 

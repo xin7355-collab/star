@@ -39,7 +39,7 @@ const WEALTH = {
 };
 const TONE_WORD = { good: '順', bad: '辛苦', mixed: '好壞參半', neutral: '平穩' };
 // 依據與限制（V2 第 2 批）：參與的每一家照哪一派算（代號見 sources.js 的 SCHOOLS）；紫微、瑪雅照設定的派別，由呼叫端傳 schools
-// 八字這一家：特質用月令格局（GEJU_TAGS）、這十年和今年的好壞照扶抑法的喜忌，和八字老師卡同兩個流派
+// 八字這一家：特質用月令格局（GEJU_TAGS）、這十年和今年的好壞照喜用神的喜忌（預設扶抑法，可以改選），和八字老師卡同兩個流派
 const SYS_SCHOOLS = { 占星: ['western'], 八字: ['fuyi', 'geju'], 生命靈數: ['numerology'], 血型: ['blood'] };
 // 每一家從哪天換年、幾點換日（date-rules.js 的代號，V2 X6）：八字、紫微的命盤本身就要看，一定列；
 // 其餘三家出生那一刻沒有換日的問題，有講今年才列（reading.js 的 yearSignals：占星、流年數照國曆年，流年印記從生日起）

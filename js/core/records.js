@@ -115,6 +115,28 @@ export function sanitizeAltNames(list) {
   return out;
 }
 
+/** 過去的年份（核對取用神用，ys-methods.js）：哪一年過得順 1、普通 0、不順 -1；一年一筆、照年份排，最多 12 年 */
+export const PAST_MAX = 12;
+function sanitizePastYears(list) {
+  const out = [];
+  for (const x of Array.isArray(list) ? list : []) {
+    const y = int(x && x.y, 1900, 2200);
+    if (y === null || ![1, 0, -1].includes(x.v) || out.some((o) => o.y === y)) continue;
+    out.push({ y, v: x.v });
+    if (out.length >= PAST_MAX) break;
+  }
+  return out.sort((a, b) => a.y - b.y);
+}
+
+/** 改選的取用神（ys-methods.js 的 storedPick）：扶抑法是預設、不存；五行、四柱的格式不對就整筆不要，照預設 */
+function sanitizeYs(v) {
+  if (!v || typeof v !== 'object' || !['tiaohou', 'geju'].includes(v.method)) return null;
+  const list = [v.primary, v.secondary, ...(Array.isArray(v.avoid) ? v.avoid.slice(0, 3) : [])];
+  if (list.length < 3 || list.some((x) => typeof x !== 'string' || !/^[木火土金水]$/.test(x))) return null;
+  if (typeof v.key !== 'string' || !/^\p{Script=Han}{6}(?:\p{Script=Han}{2}|－)$/u.test(v.key)) return null;
+  return { method: v.method, primary: v.primary, secondary: v.secondary, avoid: list.slice(2), key: v.key };
+}
+
 export function sanitizePerson(p) {
   if (!p || typeof p !== 'object') return null;
   const raw = sanitizeRaw(p.raw);
@@ -165,6 +187,15 @@ export function sanitizePerson(p) {
     ...(() => {
       const lifeEvents = sanitizeLifeEvents(p.lifeEvents);
       return lifeEvents.length ? { lifeEvents } : {};
+    })(),
+    // 過去過得順不順的年份、改選的取用神（八字頁）；沒有就不多存這兩欄
+    ...(() => {
+      const pastYears = sanitizePastYears(p.pastYears);
+      return pastYears.length ? { pastYears } : {};
+    })(),
+    ...(() => {
+      const ys = sanitizeYs(p.ys);
+      return ys ? { ys } : {};
     })(),
     // 喜好筆記：只存手機、備份檔會帶（分享圖卡不帶）；沒寫就不多存這一欄
     ...(() => {

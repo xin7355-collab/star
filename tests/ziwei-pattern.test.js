@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildZiwei } from '../js/core/ziwei.js';
-import { PAIR_TEXT, PAIR_TEXT_LIFE, pairText, sanFang, mingPatterns, minorText } from '../js/core/ziwei-pattern.js';
+import { PAIR_TEXT, PAIR_TEXT_LIFE, pairText, sanFang, decadeSanFang, mingPatterns, minorText } from '../js/core/ziwei-pattern.js';
 import { lifeAt } from '../js/core/age.js';
 import { voiceProblems } from '../scripts/copy-rules.mjs';
 
@@ -216,8 +216,8 @@ test('紫微重點：命宮、身宮、命主身主、生年四化、強弱宮�
 });
 
 // V2 B5：以前紫微只有生年和流年兩層四化，現在這步大限的四化（大限那一宮的天干帶出來的）沒列。
-// 先只列出來放推算過程；大限「順或辛苦」照舊只看本命三方四正，要不要把大限四化算進去等使用者決定
-test('大限四化：王小明現在走田宅大限（癸干），貪狼化忌在子女宮；童限、沒有流運時不列；大限順或辛苦不變（V2 B5）', async () => {
+// 2026-12-22 使用者同意算進「順或辛苦」：落在大限那一宮三方四正的，和生年四化同一張分數表
+test('大限四化算進「這十年」：王小明走田宅大限（癸干），貪狼化忌在對宮子女，從順變平；童限、沒有流運時不列（V2 B5）', async () => {
   const { ziweiSummary } = await import('../js/core/ziwei-summary.js');
   const me = { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
   const z = buildZiwei(me, { gender: '男', at: { y: 2026, m: 12, d: 18 } });
@@ -227,8 +227,15 @@ test('大限四化：王小明現在走田宅大限（癸干），貪狼化忌�
   assert.equal(palace(z, '田宅').stem, '癸', '宮干就是大限那一宮的天干');
   // 癸干：破軍化祿、巨門化權、太陰化科、貪狼化忌
   assert.deepEqual(s.decade.mutagens.map((m) => `${m.star}${m.mutagen}在${m.palace}`), ['破軍化祿在僕役', '巨門化權在夫妻', '太陰化科在財帛', '貪狼化忌在子女']);
-  // 只列出來：大限的順或辛苦還是只看本命三方四正
-  for (const d of s.decades) assert.equal(d.tone, sanFang(z, palace(z, d.palace)).tone, d.palace);
+  // 手算對過：田宅宮三方四正本命 4 分（順），貪狼化忌在對宮子女 -2 → 2 分（平）；破軍、巨門、太陰不在這四宮，不算
+  const now = decadeSanFang(z, palace(z, '田宅'));
+  assert.deepEqual([now.natal, now.score, now.tone, now.own], ['good', 2, 'mid', [{ mutagen: '化忌', star: '貪狼', palace: '子女' }]]);
+  assert.equal(sanFang(z, palace(z, '田宅')).score, 4, '看本命田宅宮（強弱宮、點開的說明）照舊只看本命');
+  assert.deepEqual([s.decade.natal, s.decades.find((d) => d.current).tone], ['good', 'mid']);
+  // 官祿大限（甲干）：太陽化忌在對宮夫妻，-1 → -3，平變辛苦；命宮大限（庚干）：太陰化科 +1、天同化忌 -2，-2 → -3
+  const at = (name) => { const d = decadeSanFang(z, palace(z, name)); return [d.score, d.tone, d.own.map((m) => m.star + m.mutagen)]; };
+  assert.deepEqual([at('官祿'), at('命宮')], [[-3, 'bad', ['太陽化忌']], [-3, 'bad', ['太陰化科', '天同化忌']]]);
+  for (const d of s.decades) assert.equal(d.tone, decadeSanFang(z, palace(z, d.palace)).tone, d.palace);
   assert.equal(ziweiSummary(buildZiwei(me, { gender: '男' })).decade, null, '沒有 at 就沒有流運');
   // 童限（2023-01-17 16:00 女孩，火六局 6 歲才起運）不列；同一天 10:00 已經在命宮大限（戊干）
   const girl = (h) => buildZiwei({ date: { y: 2023, m: 1, d: 17 }, time: { h, mi: 0 }, tz: 'Asia/Taipei', place: null, fold: null }, { gender: '女', at: { y: 2026, m: 12, d: 20 } });
@@ -244,6 +251,10 @@ test('大限四化：王小明現在走田宅大限（癸干），貪狼化忌�
     if (!decade) continue;
     n += 1;
     assert.equal(palace(c, decade.palace).stem, decade.stem, `${y}-${m} ${h}`);
+    // 算分用的是「宮干查四化表」，要和 iztro 給的大限四化同一組；落在三方四正的一顆都不能漏
+    const sf = decadeSanFang(c, palace(c, decade.palace));
+    const four = sf.list.map((x) => x.palace.name);
+    assert.deepEqual(sf.own.map((x) => x.star + x.mutagen + x.palace), decade.mutagens.filter((x) => four.includes(x.palace)).map((x) => x.star + x.mutagen + x.palace), `${y}-${m} ${h}`);
     assert.equal(decade.mutagens.filter((x) => x.palace).length, 4, `${y}-${m} ${h}`);
   }
   assert.ok(n >= 30, `掃到 ${n} 張有大限的盤`);

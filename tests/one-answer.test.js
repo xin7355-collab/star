@@ -18,10 +18,20 @@ import { buildZiwei, flowYearRange } from '../js/core/ziwei.js';
 import { chooseDays } from '../js/core/choose-days.js';
 import { windfallDay } from '../js/core/windfall.js';
 import { addDays } from '../js/core/date.js';
+import { ziweiSummary } from '../js/core/ziwei-summary.js';
+import { buildBazi } from '../js/core/bazi.js';
+import { storedPick } from '../js/core/ys-methods.js';
 
 const TODAY = { y: 2026, m: 12, d: 22 };
 const N = 72;
-const ALL = Array.from({ length: N }, (_, k) => { const p = crowd(k); return { ...p, ...chartsOf(p, TODAY) }; });
+// 改選過喜用神取法的人（ys-methods.js）也要一樣：每四位有一位改照調候法、一位改照格局法
+const PICKS = ['fuyi', 'tiaohou', 'fuyi', 'geju'];
+const ALL = Array.from({ length: N }, (_, k) => {
+  const p = crowd(k);
+  const c = chartsOf(p, TODAY);
+  const ys = storedPick(c.bazi, PICKS[k % 4]);
+  return { ...p, ...c, bazi: ys ? buildBazi({ ...c.input, ys }, { gender: p.gender, today: TODAY }) : c.bazi };
+});
 /** 交叉分析的「整體狀態」那一列（和 js/views/tool-cross.js 同一個組法）：紫微要另外排那一天的流月流日 */
 function cross(p, type) {
   const on = ziweiDay(type, TODAY);
@@ -88,4 +98,20 @@ test('交叉分析的「整體狀態」：一天、一個月、一年都和運�
     const want = [verdictOfDay(TODAY, p), monthCells({ ...p, today: TODAY })[0].verdict, verdictOfYear(2026, p)].map((v) => (v.sure ? `${v.level}・${SURE_TEXT[v.sure]}` : v.level));
     assert.deepEqual(['day', 'month', 'year'].map((t) => cross(p, t)), want, p.who);
   }
+});
+
+test('這十年：綜合解讀和紫微老師卡的大限走勢同一個好壞（大限四化都算進去）；還在童限的兩邊都不出聲（72 人）', () => {
+  const seen = new Set();
+  let differ = 0;
+  for (const p of ALL) {
+    const said = buildReading({ ...p, birth: p.date, maya: computeMaya(p.date), today: TODAY, bloodType: '' }).signals.decade.find((d) => d.system === '紫微');
+    const S = p.ziwei ? ziweiSummary(p.ziwei) : null;
+    const now = S && S.decades.find((d) => d.current);
+    if (!now) { assert.equal(said, undefined, p.who); continue; }
+    assert.equal(said.tone, now.tone === 'mid' ? 'neutral' : now.tone, p.who);
+    seen.add(now.tone);
+    if (S.decade.natal !== now.tone) differ += 1;
+  }
+  assert.deepEqual([...seen].sort(), ['bad', 'good', 'mid']);
+  assert.ok(differ >= 5, `大限四化會改變好壞的人要有幾位，才測得到有沒有算進去：${differ}`);
 });

@@ -57,9 +57,10 @@ test('舅公（O 型）：管理決策型是八字七殺格加血型，1 個系�
   const manage = nature(p, 'manage');
   assert.deepEqual({ count: manage.count, weight: manage.weight, bases: manage.bases, sources: manage.sources, blood: manage.blood },
     { count: 1, weight: 1.5, bases: 1, sources: ['八字：七殺格'], blood: '血型 O 型（流行文化）' });
-  assert.deepEqual(p.career.natures.map((n) => n.key), ['finance', 'stable', 'create']);
+  // 穩定制度型排前面：官祿宮天府、財帛宮天相和占星太陽都指向它（V2 B6 起紫微看三方四正；理財經營型是天府和占星太陽）
+  assert.deepEqual(p.career.natures.map((n) => n.key), ['stable', 'finance', 'create']);
   const m = workFitReport({ career: p.career, pool: [], name: '舅公' });
-  assert.equal(m.verdict, '舅公天賦屬理財經營型＋穩定制度型：對數字敏感、懂得配置資源，也穩定、細心、值得信任。');
+  assert.equal(m.verdict, '舅公天賦屬穩定制度型＋理財經營型：穩定、細心、值得信任，也對數字敏感、懂得配置資源。');
   assert.deepEqual(lintMaster(m), []);
 });
 

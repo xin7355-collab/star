@@ -12,7 +12,7 @@ import { buildZiwei } from '../js/core/ziwei.js';
 import { buildNatal } from '../js/core/natal.js';
 import { computeMaya } from '../js/core/maya.js';
 import { geju } from '../js/core/geju.js';
-import { tiaohou } from '../js/core/tiaohou.js';
+import { agreementOf, storedPick } from '../js/core/ys-methods.js';
 import { DAYMASTER } from '../js/core/reading-texts.js';
 import { lifeAt } from '../js/core/age.js';
 import { addDays } from '../js/core/date.js';
@@ -32,12 +32,13 @@ const CHARTS = {
 };
 
 /** 和命盤分頁（views/destiny.js 的 drawBazi）同一組參數組八字老師卡 */
-function baziCard(name) {
+/** method：這個人改選了哪一種取用神（ys-methods.js） */
+function baziCard(name, method = 'fuyi') {
   const [inp, gender] = CHARTS[name];
-  const b = buildBazi(inp, { gender, today: TODAY });
+  const own = buildBazi(inp, { gender, today: TODAY });
+  const b = method === 'fuyi' ? own : buildBazi({ ...inp, ys: storedPick(own, method) }, { gender, today: TODAY });
   const ys = yongShen(b);
   const g = geju(b);
-  const tiao = tiaohou(b, ys);
   const cur = b.yun.list.find((d) => d.current);
   const next = b.yun.list[b.yun.list.indexOf(cur) + 1];
   const m = baziMaster({
@@ -45,9 +46,9 @@ function baziCard(name) {
     dayun: { ganzhi: cur.ganzhi, tone: ganzhiTone(b, cur.ganzhi), start: cur.start, end: addDays(cur.next, -1) },
     dm: b.dayMaster, image: DAYMASTER[b.dayMaster.gan].text.split('：')[0].replace(`${b.dayMaster.gan}${b.dayMaster.wx}`, ''),
     dom: dominantShishen(b), geju: g, nextYun: next ? { ganzhi: next.ganzhi, startYear: next.startYear, tone: ganzhiTone(b, next.ganzhi) } : null,
-    year: TODAY.y, birthYear: b.birthYear, life: lifeAt(b.birthYear, TODAY.y), tiao, noHour: !b.pillars[3],
+    year: TODAY.y, birthYear: b.birthYear, life: lifeAt(b.birthYear, TODAY.y), agree: agreementOf(b), noHour: !b.pillars[3],
   });
-  return { b, ys, g, tiao, cur, m };
+  return { b, ys, g, cur, m };
 }
 
 /** 和命盤分頁的綜合解讀（drawReading）同一組資料：沒有出生時間就沒有星盤和紫微 */
@@ -98,22 +99,34 @@ test('八字老師卡：每一點都標時間尺度——十年那一點是這�
   checkScales(bare.points, '沒給交運日');
 });
 
-test('八字老師卡的依據與限制：只列這張卡用到的流派和出處（格局、調候相反、外格、沒有出生時間各自才列），代號都查得到，限制句過口吻檢查', () => {
-  const FUYI = '喜用神照扶抑法取：看日主強弱，取讓五行平衡的那一個。調候法看出生季節的冷暖，兩種取法有時不同；開運佈置、幸運色照扶抑法。';
+test('八字老師卡的依據與限制：只列這張卡用到的流派和出處（扶抑、調候、格局三種都比過，外格、沒有出生時間各自才列），代號都查得到，限制句過口吻檢查', () => {
+  const FUYI = '喜用神照扶抑法取：看日主強弱，取讓五行平衡的那一個。調候法看季節、格局法看出生月份，三種有時不同；開運佈置、幸運色照扶抑法，在「五行與喜用神」可以核對、改選。';
   for (const name of Object.keys(CHARTS)) {
-    const { b, ys, g, tiao, m } = baziCard(name);
+    const { b, ys, g, m } = baziCard(name);
     checkCodes(m.basis, name);
     assert.deepEqual(lintMaster(m, { birthYear: b.birthYear, year: TODAY.y }), [], `${name} 文案（含限制句）`);
-    // 喜用一律照扶抑法，第一句就講明；其餘照這張盤有沒有用到
+    // 沒有改選就照扶抑法，第一句就講明；調候、格局兩種都比過所以都列；其餘照這張盤有沒有用到
     assert.equal(m.basis.schools[0], 'fuyi', name);
     assert.equal(m.basis.limits[0], FUYI, name);
     assert.equal(m.basis.schools.includes('geju') && m.basis.cites.includes('bazi:格局'), !!g.status, `${name} 格局`);
-    assert.equal(m.basis.schools.includes('tiaohou') && m.basis.cites.includes('bazi:調候'), tiao.agree === 'differ', `${name} 調候（${tiao.agree}）`);
+    assert.equal(m.basis.schools.includes('tiaohou') && m.basis.cites.includes('bazi:調候'), true, `${name} 調候`);
     assert.equal(m.basis.schools.includes('waige'), !!ys.special, `${name} 外格`);
     assert.equal(m.basis.limits.some((t) => t.startsWith('沒有出生時間')), !b.pillars[3], `${name} 沒有出生時間`);
     assert.ok(m.basis.limits.some((t) => t.startsWith('大運的好壞照喜用神')), `${name} 有大運那一點就講交運日怎麼來的`);
   }
-  // 寫死畫面上的字：阿嬤調候和扶抑相反（細節兩派並列），出處兩本；三姨是外格；王小明兩派不衝突，不列調候
+  // 改選了別種取法：流派第一個就是那一種（不重複列）、限制句寫明改照哪一種，口吻檢查照過
+  for (const name of Object.keys(CHARTS)) {
+    for (const [method, label] of [['tiaohou', '調候法'], ['geju', '格局法']]) {
+      const { b, m } = baziCard(name, method);
+      checkCodes(m.basis, `${name} ${method}`);
+      assert.equal(m.basis.schools[0], method, name);
+      assert.equal(new Set(m.basis.schools).size, m.basis.schools.length, `${name} ${method} 流派重複`);
+      assert.equal(m.basis.limits[0], `喜用神改照${label}取，運勢、開運佈置、幸運色都照它；在「五行與喜用神」可以換回扶抑法。`, name);
+      assert.match(m.verdict, /照改選的取法/, name);
+      assert.deepEqual(lintMaster(m, { birthYear: b.birthYear, year: TODAY.y }), [], `${name} 改照${label}`);
+    }
+  }
+  // 寫死畫面上的字：三種取法都比過，出處兩本；三姨是外格，多列外格一派
   assert.deepEqual(basisText(baziCard('阿嬤').m.basis, { sect: 1 }), {
     schools: ['子平・扶抑法取喜用', '子平・月令定格', '子平・調候法（看出生季節的冷暖）'],
     cites: ['《子平真詮》的取格與成敗救應（待考證）', '《窮通寶鑑》依日干和出生月查的調候用神'],
@@ -125,9 +138,9 @@ test('八字老師卡的依據與限制：只列這張卡用到的流派和出�
     ],
     gap: '',
   });
-  assert.deepEqual(baziCard('三姨').m.basis.schools, ['fuyi', 'geju', 'waige']);
-  assert.ok(baziCard('三姨').m.basis.limits.includes('外格一派順勢取五行，和扶抑法的取法不同；兩派並列，不合成一個答案。'));
-  assert.deepEqual(baziCard('王小明').m.basis.cites, ['bazi:格局']);
+  assert.deepEqual(baziCard('三姨').m.basis.schools, ['fuyi', 'geju', 'waige', 'tiaohou']);
+  assert.ok(baziCard('三姨').m.basis.limits.includes('外格一派順勢取五行，和喜用神的取法是兩派；並列參考，不合成一個答案。'));
+  assert.deepEqual(baziCard('王小明').m.basis.cites, ['bazi:格局', 'bazi:調候']);
   assert.equal(baziCard('堂叔').m.basis.limits.at(-1), '沒有出生時間：時柱不排，喜用和格局只看年、月、日三柱，交運日前後差幾個月。');
   assert.deepEqual(baziCard('堂叔').m.basis.dates, ['bazi.year', 'bazi.month'], '沒有出生時間：不講 23 點後出生算哪一天');
   // 只給喜用（沒有格局、大運）時只剩扶抑法那一句

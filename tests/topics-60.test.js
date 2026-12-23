@@ -83,7 +83,7 @@ test('虛構的二伯（1967/1/1 12:00 男，今年 59 歲）12/18：10 年從 2
   assert.equal(home.closing, '資金先備好：時機到了再出手，不用急。');
   // 考試：標題換成「宜進修」，正官年的括號不寫證照、升等
   const study = of('study');
-  assert.ok(topOf(study).includes('宜進修：2028（61 歲）、2030（63 歲）、2031（64 歲）'));
+  assert.ok(topOf(study).includes('宜進修：2030（63 歲）、2031（64 歲）、2032（65 歲）'));
   assert.equal(pointOf(study, GOOD).so, OLD_TOPIC.study.good.so);
   assert.equal(study.closing, OLD_TOPIC.study.closing.later);
   assert.ok(rowOf(study, 2030).includes('正官年（文書、受肯定）'));

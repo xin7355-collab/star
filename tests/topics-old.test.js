@@ -143,7 +143,7 @@ test('虛構的姑婆：置產、考試與進修、健康逐句照長輩講；�
     ['命帶文昌：學新東西快', St.wcSo],
     ['邊做邊學最有效', '學一段就實際做一次、或教別人一次，當作複習。'],
     ['安靜、固定的環境最重要', `姑婆${St.style.sensitive}`],
-    ['宜進修：2028（80 歲）、2034（86 歲）、2035（87 歲）最好', St.good.so],
+    ['宜進修：2033（85 歲）、2034（86 歲）、2035（87 歲）最好', St.good.so],
   ]);
   assert.equal(s.closing, St.closing.later);
   assert.deepEqual(s.remedies, [{ title: St.remedyTitle, steps: [St.style.sensitive, St.second, '學到的東西教給別人或寫成筆記：說得出來才是真的會。'] }]);
@@ -187,7 +187,10 @@ test('其他分支：正財、錢多事也多、有財庫、沒有文昌、老�
   assert.ok(s.points[0].because.endsWith(St.noneWhy), s.points[0].because);
   assert.equal(s.points.find((p) => p.claim === '有老師帶，學得最快').so, St.yinSo);
   assert.equal(s.points.find((p) => p.claim === '弄懂「為什麼」記得最牢').so, `阿嬤${St.style.analytic}`);
-  assert.equal(s.closing, St.closing.now);
+  // 今年（丙午）只碰到文昌、沒有別的好條件：神煞只往上加，不叫人今年就報名（2026-12-22 以前會）；
+  // 今年本來就好的（1951/5/1 辛日，丙午是正官年）照舊叮嚀今年就報名
+  assert.equal(s.closing, St.closing.later);
+  assert.equal(of('study', ctxOf(inputOf(1951, 5, 1, 8), '女', MID), '阿嬤').closing, St.closing.now);
   const he = of('health', C, '阿嬤');
   assert.equal(he.points.find((p) => p.claim === '壓力容易反映在身體上').so, He.busySo);
   for (const x of [m, h, s, he]) {

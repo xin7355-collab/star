@@ -243,9 +243,12 @@ export function palacesOf(yearGan, monthGan, monthZhi, timeZhi) {
   return { taiYuan, mingGong: ganOf(off) + MZ[off], shenGong: ganOf(off2) + MZ[off2] };
 }
 
+/** 四柱連起來當鑰匙（沒有時柱寫「－」）：改選的取用神只套在同一張盤 */
+export const chartKey = (pillars) => pillars.map((p) => (p ? p.gan + p.zhi : '－')).join('');
+
 /**
  * 八字命盤。
- * @param {{date, time, tz, place, fold}} input  與 natal.js 相同的出生資料
+ * @param {{date, time, tz, place, fold, ys?}} input  與 natal.js 相同的出生資料
  * @param {{gender?:'男'|'女'|null, sect?:1|2, solarTime?:'standard'|'true', today?:{y,m,d}}} options
  */
 export function buildBazi(input, { gender = null, sect = 1, solarTime = 'standard', today = null } = {}) {
@@ -359,6 +362,8 @@ export function buildBazi(input, { gender = null, sect = 1, solarTime = 'standar
     // 國曆出生年：文案裡「2030（42 歲）」的實歲用它（1 月出生的人 pillarYear 是前一年，會多算一歲）
     birthYear: input.date.y,
     yun: null,
+    // 使用者替這個人改選的取用神方法（ys-methods.js 算好、存在名單）。四柱對得上才用：生日、時間改過就不套舊的
+    ysPick: input.ys && input.ys.key === chartKey(pillars) ? input.ys : null,
   };
   // 十二長生、日柱空亡（旬空）、胎元、命宮、身宮
   const kong = LunarUtil.getXunKong(dayGz);
@@ -460,6 +465,8 @@ function pickByStrength(strength, dm, weight) {
  */
 export function avoidReason(ys) {
   if (!ys) return '';
+  if (ys.method === 'tiaohou') return '和季節最需要的五行相剋';
+  if (ys.method === 'geju') return '會干擾出生月份定下的主軸';
   if (ys.strength === '身強') return '本身已經夠旺，再加會過頭';
   if (ys.strength === '身弱') return '本身偏弱，再被壓、被耗會更吃力';
   return '它已經最多，再加會失衡';
@@ -516,8 +523,11 @@ function specialPattern(bazi, dm, weight, ratio) {
  *    調候（看出生季節的寒暖）是另一種取法，在 tiaohou.js 照《窮通寶鑑》查，不改這裡的結果。
  * 4. 落在門檻 ±2% 內的盤（樣本中 14.8%）標成「分界附近」，並列另一種看法；可能是化氣、從格、專旺的盤（合計約 1.5%），
  *    也並列另一派的喜用。主要的喜用仍取扶抑法，其他模組（開運、幸運色、姓名）不會因為「可能」而整套翻轉。
+ * 5. 使用者替這個人改選調候法、格局法時（bazi.ysPick，2026-12-22），喜、忌換成那一種，全 App 一起換；
+ *    強弱、份量還是照這裡算（接不接得住財看強弱，和取哪個當喜用無關）。
+ * @param {{own?:boolean}} [opt] own：不管有沒有改選，都給扶抑法自己的結果（比三種取法時用）
  */
-export function yongShen(bazi) {
+export function yongShen(bazi, { own = false } = {}) {
   if (!bazi || !bazi.ok || !Array.isArray(bazi.pillars)) return null;
   const dm = bazi.dayMaster.wx;
   const w10 = Object.fromEntries(WUXING.map((w) => [w, 0]));
@@ -549,9 +559,10 @@ export function yongShen(bazi) {
   }
   const special = specialPattern(bazi, dm, w10, ratio);
   if (special) {
-    reasons.push(`這個盤合「${special.name}」的條件：${special.desc}。從格一派主張順勢，喜用改取「${special.alt.primary}、${special.alt.secondary}」，和扶抑法相反；兩派說法並列。`);
+    reasons.push(`這個盤合「${special.name}」的條件：${special.desc}。從格一派主張順勢，喜用取「${special.alt.primary}、${special.alt.secondary}」，${special.alt.primary === pick.primary ? '和扶抑法一樣先要這個五行' : '和扶抑法相反；兩派說法並列'}。`);
   }
-  return {
+  const fuyi = {
+    method: 'fuyi',
     strength,
     ratio: Math.round(ratio * 100) / 100,
     weight: Object.fromEntries(WUXING.map((w) => [w, w10[w] / 10])),
@@ -564,7 +575,23 @@ export function yongShen(bazi) {
     alt,
     special,
   };
+  const my = own ? null : bazi.ysPick;
+  if (!my) return fuyi;
+  return {
+    ...fuyi,
+    method: my.method,
+    primary: my.primary,
+    secondary: my.secondary,
+    avoid: my.avoid,
+    roles: { primary: ROLE_NAME(dm, my.primary), secondary: ROLE_NAME(dm, my.secondary) },
+    // 只留強弱的兩句；為什麼取這個五行換成改選的那一種（扶抑、分界、從格的理由都不是這次用的）
+    reasons: [...reasons.slice(0, 2), `這張盤改照${YS_METHOD[my.method]}取：${my.method === 'geju' ? '出生月份定下的主軸' : '出生的季節'}最先要「${my.primary}」，其次「${my.secondary}」。`],
+    borderline: false,
+    alt: null,
+  };
 }
+/** 取用神的方法（代號 → 名字）。預設扶抑法；三種怎麼並列、怎麼改選在 ys-methods.js */
+export const YS_METHOD = { fuyi: '扶抑法', tiaohou: '調候法', geju: '格局法' };
 
 /**
  * 含藏干五行最多、最少的是哪一行（健康保養、綜合解讀用）。同數時再比份量（和 yongShen 同一套：天干、
@@ -778,9 +805,8 @@ const GZ_TONE_TEXT = {
   忌平: '天干是忌神：前段阻力較多，先穩住。',
   忌忌: '天干、地支都是忌神：壓力大的一段，守成為主，重大決定多想一步。',
 };
-/** 干支各自對照喜用：回傳 {gan, zhi, text} */
-export function ganzhiTone(bazi, gz) {
-  const ys = yongShen(bazi);
+/** 干支各自對照喜用：回傳 {gan, zhi, text}。ys：要照哪一種取法看（預設是這個人現在用的那一種） */
+export function ganzhiTone(bazi, gz, ys = yongShen(bazi)) {
   if (!ys) return null;
   const gan = toneOfWx(ys, GAN_WX[gz[0]]);
   const zhi = toneOfWx(ys, ZHI_WX[gz[1]]);

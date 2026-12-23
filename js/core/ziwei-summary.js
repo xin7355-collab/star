@@ -2,7 +2,7 @@
 // 十二宮的強項與要多花心力的宮、大限（十年一步）走勢、今年流年命宮與流年四化。
 // 原本的命盤是「點一宮看細節」，沒有總結，看完不知道重點在哪。文字由本 App 撰寫。純函式，可在 Node 測試。
 
-import { sanFang, decadalNow } from './ziwei-pattern.js';
+import { sanFang, decadalNow, decadeSanFang } from './ziwei-pattern.js';
 import { mutagenIn, zwStar, palaceDomain, decadeFocus } from './reading-texts.js';
 
 /** 身宮只會落在命、夫妻、財帛、遷移、官祿、福德六宮：代表後天（中年以後）的重心 */
@@ -92,14 +92,14 @@ export function ziweiSummary(z, { maxAge = 95, life = 'work' } = {}) {
   const decades = z.palaces
     .filter((p) => p.decadal && p.decadal[0] <= maxAge)
     // 現在這一步照被看的人今年的年紀講（長輩那一步可能五十幾歲就開始），其他步照開始的歲數
-    .map((p) => ({ palace: p.name, from: p.decadal[0], to: p.decadal[1], focus: decadeFocus(p.name, p.decadal[0], isNow(p) ? life : 'work'), tone: tones.find((t) => t.palace === p.name).tone, current: isNow(p) }))
+    .map((p) => ({ palace: p.name, from: p.decadal[0], to: p.decadal[1], focus: decadeFocus(p.name, p.decadal[0], isNow(p) ? life : 'work'), tone: decadeSanFang(z, p).tone, current: isNow(p) }))
     .sort((a, b) => a.from - b.from);
   let year = null;
   const where = (star) => z.palaces.find((p) => [...p.major, ...p.minor].some((s) => s.name === star))?.name || null;
   const fourOf = (list) => ['化祿', '化權', '化科', '化忌'].map((m, i) => ({ mutagen: m, star: (list || [])[i], palace: where((list || [])[i]) })).filter((x) => x.star);
-  // 這步大限的四化落在本命哪一宮：只列出來（V2 B5），還沒算進大限「順、辛苦」的判斷（要不要算進去等使用者決定）。
-  // 童限（還沒走第一步大限）沒有大限，不列
-  const decade = nowPal && hs.decadalMutagen ? { palace: nowPal.name, stem: hs.decadalStem, mutagens: fourOf(hs.decadalMutagen) } : null;
+  // 這步大限的四化落在本命哪一宮（落在大限三方四正的已經算進上面的順或辛苦）。natal：只看本命時是順、平穩還是辛苦，
+  // 和算進四化以後不同時畫面要寫出來，才看得懂為什麼。童限（還沒走第一步大限）沒有大限，不列
+  const decade = nowPal && hs.decadalMutagen ? { palace: nowPal.name, stem: hs.decadalStem, mutagens: fourOf(hs.decadalMutagen), natal: decadeSanFang(z, nowPal).natal } : null;
   if (hs) {
     const yp = z.palaces.find((p) => p.index === hs.yearlyIndex);
     year = {
@@ -119,7 +119,7 @@ export function ziweiSummary(z, { maxAge = 95, life = 'work' } = {}) {
     decades,
     // 還沒走第一步大限（童限）：{ age：今年虛歲, first：第一步大限從虛歲幾歲起 }
     preDecade: age !== null && decades.length && age < decades[0].from ? { age, first: decades[0].from } : null,
-    // 現在這步大限的四化：{ palace：大限在哪一宮, stem：宮干, mutagens：[{ mutagen, star, palace }] }；童限是 null
+    // 現在這步大限的四化：{ palace：大限在哪一宮, stem：宮干, mutagens：[{ mutagen, star, palace }], natal }；童限是 null
     decade,
     year,
   };

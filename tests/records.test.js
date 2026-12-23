@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sanitizePerson, sanitizeRaw, sanitizeSettings, addHistory, LIMITS, newId, relationLabel, RELATIONS, sanitizeAltNames, ALT_NAME_KINDS, HISTORY_TYPES, HISTORY_LABEL } from '../js/core/records.js';
+import { sanitizePerson, sanitizeRaw, sanitizeSettings, addHistory, LIMITS, newId, relationLabel, RELATIONS, sanitizeAltNames, ALT_NAME_KINDS, HISTORY_TYPES, HISTORY_LABEL, PAST_MAX } from '../js/core/records.js';
 import { validateBackup, planImport, exportData } from '../js/core/backup.js';
 
 const raw = { calendar: 'solar', era: 'roc', year: '79', month: '8', day: '15', knowTime: true, time: '06:20', placeId: 'taipei', tz: 'Asia/Taipei' };
@@ -155,4 +155,22 @@ test('喜好筆記（#284）：照字數截在 200 字、留換行、去掉控�
   assert.equal(Array.from(p('字'.repeat(300)).note).length, 200);
   // 沒寫、全是空白、不是字串：不多存這一欄（舊備份沒有這欄也一樣讀得到）
   for (const v of [undefined, '', '   \n\t ', 123, { text: 'x' }, ['x']]) assert.ok(!('note' in p(v)), String(v));
+});
+
+test('過去的年份、改選的取用神：格式不對的丟掉、同一年只留一筆、照年份排、最多 12 年；沒有就不多存；備份帶得走', () => {
+  const p = sanitizePerson({ name: '小明', raw, pastYears: [{ y: 2010, v: -1 }, { y: '2005', v: 1, note: 'x' }, { y: 2010, v: 1 }, { y: 1700, v: 1 }, { y: 2011, v: 2 }, { y: 2012, v: '1' }, null, 'x'] });
+  assert.deepEqual(p.pastYears, [{ y: 2005, v: 1 }, { y: 2010, v: -1 }]);
+  const many = sanitizePerson({ name: '小明', raw, pastYears: Array.from({ length: 30 }, (_, i) => ({ y: 1990 + i, v: 0 })) });
+  assert.equal(many.pastYears.length, PAST_MAX);
+  const ys = { method: 'tiaohou', primary: '火', secondary: '木', avoid: ['水', '金'], key: '甲申丁丑壬寅甲辰' };
+  assert.deepEqual(sanitizePerson({ name: '小明', raw, ys: { ...ys, evil: 1 } }).ys, ys);
+  assert.equal(sanitizePerson({ name: '小明', raw, ys: { ...ys, key: '丁卯癸卯壬戌－' } }).ys.key, '丁卯癸卯壬戌－', '沒有出生時間的盤');
+  // 扶抑法是預設，不存；五行、忌、四柱的格式不對就整筆不要，照預設
+  for (const bad of [{ ...ys, method: 'fuyi' }, { ...ys, method: 'x' }, { ...ys, primary: '<b>' }, { ...ys, avoid: [] }, { ...ys, avoid: '水' }, { ...ys, avoid: ['水', 3] }, { ...ys, key: '' }, { ...ys, key: 'abc' }, 'x', null]) {
+    assert.equal('ys' in sanitizePerson({ name: '小明', raw, ys: bad }), false, JSON.stringify(bad));
+  }
+  assert.deepEqual(['pastYears' in sanitizePerson({ name: '小明', raw }), 'pastYears' in sanitizePerson({ name: '小明', raw, pastYears: [{ y: 1, v: 1 }] })], [false, false]);
+  const back = validateBackup(exportData({ people: [{ id: 'p-0123456789abcdef', name: '小明', raw, pastYears: p.pastYears, ys }], history: [], settings: {} }));
+  assert.equal(back.ok, true);
+  assert.deepEqual([back.value.people[0].pastYears, back.value.people[0].ys], [p.pastYears, ys]);
 });

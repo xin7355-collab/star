@@ -125,6 +125,8 @@ export function decadalNow(z) {
   return !Number.isInteger(hs.age) || (hs.age >= p.decadal[0] && hs.age <= p.decadal[1]) ? p : null;
 }
 
+const toneOfScore = (score) => (score >= 3 ? 'good' : score <= -2 ? 'bad' : 'mid');
+
 /**
  * 三方四正：本宮、對宮、兩個三合宮。
  * @returns {{list, mutagens, lucky, sha, score, tone, text}}
@@ -141,7 +143,7 @@ export function sanFang(z, pal) {
   const lucky = pick(LUCKY);
   const sha = pick(SHA);
   const score = lucky.length - sha.length + mutagens.reduce((a, m) => a + (MUTAGEN_SCORE[m.mutagen] || 0), 0);
-  const tone = score >= 3 ? 'good' : score <= -2 ? 'bad' : 'mid';
+  const tone = toneOfScore(score);
   const text = {
     good: '三方四正吉多於凶：這一宮管的事容易得到助力，可以積極經營。',
     mid: '三方四正吉凶參半：有助力也有阻力，看自己怎麼取捨。',
@@ -304,4 +306,21 @@ export function mingPatterns(z, { life = 'work' } = {}) {
   const luKong = sf.list.find((x) => (has(x.palace, '祿存') || [...x.palace.major, ...x.palace.minor].some((s) => s.mutagen === '化祿')) && (has(x.palace, '地空') || has(x.palace, '地劫')));
   if (luKong) add('祿逢空劫', 'bad', luKong.palace.name);
   return out;
+}
+
+/**
+ * 一步大限的好壞：大限那一宮的三方四正（本命的吉煞、生年四化），再加上這步大限自己的四化（那一宮的宮干帶出來的）落在這四宮的。
+ * 2026-12-22 使用者同意算進來（V2 B5）：以前只看本命，大限四化只列不算，200 張樣本盤裡 21% 的「這十年」因此不同（沒有順和辛苦對調的）。
+ * 四化的分數和生年四化用同一張表；綜合解讀、紫微老師卡、大限走勢都用這一個，才不會同一個十年兩種說法。
+ * @returns sanFang 的結果，另外有 own：大限四化落在這四宮的 [{mutagen, star, palace}]；natal：只看本命時的好壞
+ */
+export function decadeSanFang(z, pal) {
+  const sf = sanFang(z, pal);
+  const stars = (z.mutagenTable && z.mutagenTable[pal.stem]) || [];
+  const own = Object.keys(MUTAGEN_SCORE).flatMap((mutagen, i) => {
+    const hit = sf.list.find((x) => [...x.palace.major, ...x.palace.minor].some((s) => s.name === stars[i]));
+    return hit ? [{ mutagen, star: stars[i], palace: hit.palace.name }] : [];
+  });
+  const score = own.reduce((a, m) => a + MUTAGEN_SCORE[m.mutagen], sf.score);
+  return { ...sf, own, score, tone: toneOfScore(score), natal: sf.tone };
 }

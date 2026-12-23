@@ -19,6 +19,7 @@ import { verdictOfDay } from '../js/core/verdict.js';
 import { buildNatal } from '../js/core/natal.js';
 import { buildBazi, yongShen } from '../js/core/bazi.js';
 import { tiaohou } from '../js/core/tiaohou.js';
+import { agreementOf, storedPick } from '../js/core/ys-methods.js';
 import { hourGuide } from '../js/core/timing.js';
 import { PALACE_SEQ, personalYearNumber, personalYearText } from '../js/core/reading.js';
 import { DAYMASTER } from '../js/core/reading-texts.js';
@@ -279,26 +280,34 @@ test('八字讀盤版：喜用五行換成十神講白話（需要貴人、夥�
   assert.equal(baziMaster({ ys, dm: b.dayMaster, year: 2026 }).points[0].claim, '壬水：大江要流動，適合變化多、格局大的舞台');
 });
 
-test('八字老師卡標明「最需要」是扶抑法；調候先用的五行是扶抑法要少碰的時，細節兩派並列，不合併成一個答案（V2 A5）', () => {
+test('八字老師卡的「最需要」後面寫把握：三種取法一致、有相反的看法各怎麼寫，細節並列不合併成一個答案；改選的寫照哪一種（V2 A5、2026-12-22）', () => {
   const today = { y: 2026, m: 12, d: 18 };
   // 虛構的阿嬤（1945/2/2 07:00 女，壬水）：扶抑法身弱喜金、水，忌土、火；調候（十二月生的壬水）卻先用丙火
   const b = buildBazi({ date: { y: 1945, m: 2, d: 2 }, time: { h: 7, mi: 0 }, tz: 'Asia/Taipei', place: null, fold: null }, { gender: '女', today });
   const ys = yongShen(b);
   const tiao = tiaohou(b, ys);
   assert.deepEqual([ys.primary, ys.avoid, tiao.use[0], tiao.agree], ['金', ['土', '火'], '丙', 'differ']);
-  const m = baziMaster({ name: '阿嬤', ys, dm: b.dayMaster, image: '像大江大海', year: 2026, birthYear: b.birthYear, life: 'old', tiao });
-  assert.match(m.verdict, /，最需要「金」（扶抑法）——/);
-  assert.equal(m.why.at(-1).text, '從出生季節的冷暖看（調候，《窮通寶鑑》）：十二月（丑月）生的壬水先用丙火，而火在扶抑法裡是要少碰的五行。兩派取法不同，並列參考；開運佈置、幸運色照扶抑法。');
+  const m = baziMaster({ name: '阿嬤', ys, dm: b.dayMaster, image: '像大江大海', year: 2026, birthYear: b.birthYear, life: 'old', agree: agreementOf(b) });
+  assert.match(m.verdict, /，最需要「金」（取法不同，把握低）——/);
+  assert.equal(m.why.at(-1).text, '三種取法不同，把握低：先照扶抑法。扶抑法（看日主強弱）要「金、水」。調候法（看出生季節）要「火、木」。格局法（看出生月份）要「金、水」。想知道哪一種比較合，到「五行與喜用神」用過去的年份核對。');
   assert.deepEqual(lintMaster(m, { birthYear: b.birthYear }), []);
-  // 兩派一致、相近或不衝突時不多寫（王小明：調候先用戊土，扶抑法不喜不忌；沒傳調候也一樣）
+  // 改照調候法：最需要的五行、理由、化解、依據都換，斷語寫「照改選的取法」（是哪一種寫在依據）、不再寫把握
+  const b2 = buildBazi({ date: { y: 1945, m: 2, d: 2 }, time: { h: 7, mi: 0 }, tz: 'Asia/Taipei', place: null, fold: null, ys: storedPick(b, 'tiaohou') }, { gender: '女', today });
+  const m2 = baziMaster({ name: '阿嬤', ys: yongShen(b2), dm: b2.dayMaster, image: '像大江大海', year: 2026, birthYear: b2.birthYear, life: 'old', agree: agreementOf(b2) });
+  assert.match(m2.verdict, /，最需要「火」（照改選的取法）——/);
+  assert.match(m2.remedies[0].title, /多接觸「火」/);
+  assert.ok(m2.points.some((x) => x.because.startsWith('出生的季節最先要「火」')), JSON.stringify(m2.points.map((x) => x.because)));
+  assert.deepEqual([m2.basis.schools[0], m2.basis.limits[0]], ['tiaohou', '喜用神改照調候法取，運勢、開運佈置、幸運色都照它；在「五行與喜用神」可以換回扶抑法。']);
+  assert.deepEqual(lintMaster(m2, { birthYear: b2.birthYear }), []);
+  // 三種都要同一個（王小明都要火）寫一致；沒有比過就只標扶抑法
   const me = buildBazi({ date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: null, fold: null }, { gender: '男', today });
   const ys2 = yongShen(me);
-  const t2 = tiaohou(me, ys2);
-  assert.equal(t2.agree, 'neutral');
-  for (const x of [baziMaster({ ys: ys2, dm: me.dayMaster, year: 2026, tiao: t2 }), baziMaster({ ys: ys2, dm: me.dayMaster, year: 2026 })]) {
-    assert.deepEqual(x.why.map((w) => w.text), ys2.reasons.slice(2));
-    assert.match(x.verdict, /，最需要「火」（扶抑法）——/);
-  }
+  const all = baziMaster({ ys: ys2, dm: me.dayMaster, year: 2026, agree: agreementOf(me) });
+  assert.match(all.verdict, /，最需要「火」（三種取法一致）——/);
+  assert.equal(all.why.at(-1).text, '三種取法都要「火」，把握高。扶抑法（看日主強弱）要「火、木」。調候法（看出生季節）要「土、火」。格局法（看出生月份）要「木、火」。');
+  const plain = baziMaster({ ys: ys2, dm: me.dayMaster, year: 2026 });
+  assert.deepEqual(plain.why.map((w) => w.text), ys2.reasons.slice(2));
+  assert.match(plain.verdict, /，最需要「火」（扶抑法）——/);
   // 沒有日主資料的短版斷語也標
   assert.match(baziMaster({ ys: ys2 }).verdict, /^你的八字最需要「火」（扶抑法），其次是「木」：/);
 });
@@ -309,7 +318,7 @@ test('可能是外格的盤（化氣、從格、專旺）：老師卡不下成�
   const card = (b, name, life) => {
     const ys = yongShen(b);
     const image = DAYMASTER[b.dayMaster.gan].text.split('：')[0].replace(`${b.dayMaster.gan}${b.dayMaster.wx}`, '');
-    return { ys, m: baziMaster({ name, ys, dm: b.dayMaster, image, geju: geju(b), year: 2026, birthYear: b.birthYear, life, tiao: tiaohou(b, ys) }) };
+    return { ys, m: baziMaster({ name, ys, dm: b.dayMaster, image, geju: geju(b), year: 2026, birthYear: b.birthYear, life, agree: agreementOf(b) }) };
   };
   // 虛構的三姨（1954/6/7 13:00 女，72 歲）：傷官格、成格，但合「從兒格」——扶抑法取水，順勢那一派取火。
   // 以前斷語「三姨的命底子不錯」、格局那一點「先天條件好」，格局卡卻寫外格不照一般的成敗看、僅供參考
@@ -328,12 +337,19 @@ test('可能是外格的盤（化氣、從格、專旺）：老師卡不下成�
   assert.equal(geju(b4).status, '破格');
   assert.match(m4.verdict, /^四姨的命格局特殊，兩派看法不同：丙火像太陽、能量足，照扶抑法最需要「水」——.+；照外格看，反而要「火」。$/);
   assert.ok(!m4.remedies.some((r) => r.title === '化解：格局有缺口'));
+  // 改照調候法（虛構的 1964/12/28 07:00 女，化水格：扶抑取土、外格取水、調候也先用水）：照改選的講，和外格就不算看法不同
+  const wet = mk(1964, 12, 28, 7);
+  assert.match(card(wet, '五姨', 'old').m.verdict, /^五姨的命格局特殊，兩派看法不同：.+照扶抑法最需要「土」——.+；照外格看，反而要「水」。$/);
+  const wet2 = buildBazi({ date: { y: 1964, m: 12, d: 28 }, time: { h: 7, mi: 0 }, tz: 'Asia/Taipei', place: null, fold: null, ys: storedPick(wet, 'tiaohou') }, { gender: '女', today });
+  const { m: m5 } = card(wet2, '五姨', 'old');
+  assert.match(m5.verdict, /^五姨的命格局特殊：.+照改選的取法最需要「水」——.+；照外格看，一樣要「水」。$/);
+  assert.deepEqual(lintMaster(m5, { birthYear: 1964 }), []);
   // 外格那一派也取同一個五行（虛構的 1995/8/12 07:00 女，化金格）：不說「看法不同」「反而」
   const { m: same } = card(mk(1995, 8, 12, 7), '你', 'work');
   assert.match(same.verdict, /^你的命格局特殊：乙木.+照扶抑法最需要「金」——.+；照外格看，一樣要「金」。$/);
 });
 
-test('大運叮嚀：現在順就叫人趁現在、現在有壓力講哪一年起鬆、後面才順講不用急；太老的段不講；沒出生年不寫歲數', () => {
+test('大運叮嚀：現在順就叫人趁現在、現在有壓力講哪一年起鬆、後面才順講不用急、中間隔著壓力兩段都講；太老的段不講；沒出生年不寫歲數', () => {
   const L = (...a) => a.map(([startYear, endYear, w]) => ({ startYear, endYear, w }));
   assert.equal(yunClosing(L([2020, 2029, 'good'], [2030, 2039, 'good'], [2040, 2049, 'bad']), 2026, 1990), '2026–2039（36–49 歲）這 14 年走順運：想做的大事趁現在做，拼一下就有成果。', '連續順的接成一段，從今年算起');
   assert.equal(yunClosing(L([2020, 2029, 'bad'], [2030, 2039, 'good']), 2026, 1990), '2026–2029（36–39 歲）這 4 年壓力多一點：守住就是贏，2030 年（40 歲）起轉順。');
@@ -342,7 +358,8 @@ test('大運叮嚀：現在順就叫人趁現在、現在有壓力講哪一年�
   // 這步大運今年就結束：講「今年」，不寫「2026–2026（36–36 歲）這 1 年」
   assert.equal(yunClosing(L([2017, 2026, 'bad'], [2027, 2036, 'good']), 2026, 1990), '今年壓力多一點：守住就是贏，2027 年（37 歲）起轉順。');
   assert.equal(yunClosing(L([2017, 2026, 'good'], [2027, 2036, 'bad']), 2026, 1990), '今年走順運：想做的大事趁現在做，拼一下就有成果。');
-  assert.equal(yunClosing(L([2020, 2029, 'mixed'], [2030, 2039, 'bad'], [2040, 2049, 'good']), 2026, 1990), '2040–2049（50–59 歲）這 10 年走順運：現在先打底，不用急。', '現在不差時講後面最近的順段');
+  assert.equal(yunClosing(L([2020, 2029, 'mixed'], [2030, 2039, 'bad'], [2040, 2049, 'good']), 2026, 1990), '2030–2039（40–49 歲）這 10 年壓力多一點，2040 年（50 歲）起轉順：現在先打底。', '好運之前隔著一段壓力：兩段都講，不能只叫人不用急');
+  assert.equal(yunClosing(L([2020, 2029, 'mixed'], [2030, 2039, 'good'], [2040, 2049, 'bad']), 2026, 1990), '2030–2039（40–49 歲）這 10 年走順運：現在先打底，不用急。', '先順後壓力：講最近的順段');
   assert.equal(yunClosing(L([2020, 2029, 'mixed'], [2030, 2039, 'good']), 2026, 1960), '2030–2039（70–79 歲）這 10 年走順運：現在穩穩走，不用急。', '六十幾歲不講「先打底」');
   assert.equal(yunClosing(L([2020, 2029, 'mixed'], [2030, 2039, 'neutral'], [2040, 2049, 'good']), 2026, 1960), '大運起伏不大：不靠衝刺靠累積，把一兩個強項做深，到老都穩。', '80 歲才開始的順運不講');
   assert.equal(yunClosing(L([2020, 2029, 'neutral'], [2030, 2039, 'bad']), 2026, 1990), '2030–2039（40–49 歲）這 10 年壓力多一點：趁現在多存糧，到時守住就是贏。');
@@ -400,7 +417,9 @@ test('紫微讀盤版：命宮主星、格局和三方四正一起講、生年�
   // 先總評：三方四正煞星偏多、格局是吉格 → 「底子好、過程多磨」
   // 斷語講總評和個性，福氣和功課連做法留給三行結論（2026-12-15：以前斷語把三行標題接起來講一遍）
   assert.equal(m.verdict, '你的命底子好、過程多磨：命宮坐天機、天梁，聰明反應快、善於規劃與出點子。');
-  assert.equal(m.closing, '大事趁虛歲 43 歲前做完：44 歲起運勢轉平。');
+  // 大限四化算進來以後（V2 B5）：現在 34–43 歲平、44–53 歲辛苦、54–63 歲順。中間辛苦那十年也要講，不能只講後面的好運
+  assert.deepEqual(S.decades.slice(3, 6).map((d) => [d.from, d.tone]), [[34, 'mid'], [44, 'bad'], [54, 'good']]);
+  assert.equal(m.closing, '虛歲 44–53 歲這 10 年壓力多一點，虛歲 54 歲起轉順：現在先打底。');
   assert.equal(m.badge, '命宮天機天梁');
   // 逐點：命宮個性（原因是坐什麼星）→ 三方四正和格局一起講 → 生年祿忌 → 強弱宮 → 現在的大限
   assert.deepEqual(m.points.map((p) => p.claim).slice(0, 3), ['聰明反應快、善於規劃與出點子', '底子好，過程多磨練', '感情是福氣，錢是功課']);
@@ -412,7 +431,7 @@ test('紫微讀盤版：命宮主星、格局和三方四正一起講、生年�
   assert.match(m.points[2].because, /化祿（好運、順利的記號）落在夫妻宮，化忌（卡關、放不下的記號）落在財帛宮/);
   assert.match(m.points[2].so, /^多投入在感情；錢方面，自動扣款存錢/);
   // 大限的歲數照紫微排法是虛歲：標明「虛歲」，不和年份後面的實歲混在一起
-  assert.ok(m.points.some((p) => p.claim === '現在這十年（虛歲 34–43 歲）是順的十年' && /現在走到田宅宮/.test(p.because)));
+  assert.ok(m.points.some((p) => p.claim === '現在這十年（虛歲 34–43 歲）是平穩的十年' && /現在走到田宅宮，這一宮的三方四正加上這十年的四化，吉星、煞星差不多。/.test(p.because)));
   assert.ok(m.why.some((w) => /^身宮在遷移宮/.test(w.text)));
   assert.deepEqual(lintMaster(m, { birthYear: 1990 }), []);
 });

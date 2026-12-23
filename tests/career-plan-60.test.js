@@ -221,7 +221,8 @@ test('三叔（1966/12/25，今天 59 歲、今年滿 60）：整頁照長輩講
   const p = person(mk(1966, 12, 25, 10), '男', '三叔');
   assert.deepEqual([p.age, p.life], [59, 'old']);
   const m = p.master({});
-  assert.equal(m.verdict, '三叔天賦屬穩定制度型，想找點事做就管家裡的帳、整理文件，或排固定班表的志工。');
+  // 官祿宮廉貞、財帛宮七殺、命宮紫微和占星太陽摩羯座都指向管理決策（V2 B6 起紫微看三方四正）
+  assert.equal(m.verdict, '三叔天賦屬管理決策型，想找點事做就出面張羅社區、社團、宗親會的事，拿主意、分派工作。');
   assert.deepEqual(timing(m), {
     scale: 'year',
     period: { type: 'year', label: '2031 年（65 歲）', years: [2031], yearRule: '立春換年', birthYear: 1966 },

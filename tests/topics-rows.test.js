@@ -122,9 +122,13 @@ test('190 位虛構的人（1946～2020 每 2 年 × 5 個生日，含沒填時�
           if (jie[0] === `劫財年（${HELPER_LIFE.jieBoth[L]}）`) hit(`both-${L}`);
           else assert.equal(jie[0], `劫財年（${HELPER_LIFE.jie[L]}）`, `${tag} ${r.year}`);
         }
-        // 考試：分數 −0.5 就是只有化忌進父母、沒有加分的年份（加分都是一分）
+        // 考試：分數 −0.5 就是只有化忌進父母、沒有加分的年份（加分都是一分）；剛好碰到文昌的列出來、不拿它抵（神煞只往上加，2026-12-22）
         const only = study.years.all.filter((r) => r.score < 0);
-        for (const r of only) assert.deepEqual([r.why, r.score], [[JI], -0.5], `${tag} ${r.year}`);
+        for (const r of only) {
+          const rest = r.why.filter((w) => !/^文昌年（.+，單獨碰到不加分）$/.test(w));
+          assert.deepEqual([rest, r.score], [[JI], -0.5], `${tag} ${r.year}`);
+          if (rest.length < r.why.length) hit('care-wenchang');
+        }
         assert.deepEqual(study.years.care.map((r) => r.year), only.slice(0, 2).map((r) => r.year), tag);
         const p = pointOf(study, /^文書要多檢查：/);
         assert.equal(!!p, only.length > 0, tag);
@@ -139,7 +143,7 @@ test('190 位虛構的人（1946～2020 每 2 年 × 5 個生日，含沒填時�
   }
   // 合併的一句（大人、長輩）、文書要多檢查三種講法（孩子、大人、長輩）都真的碰到；孩子的合併句、跨過 18 歲分兩段
   // 這 190 人碰不到，由上面兩條測試的人物補
-  for (const k of ['both-work', 'both-old', 'care-young', 'care-work', 'care-old']) assert.ok((seen[k] || 0) >= 1, `${k} ${seen[k] || 0}`);
+  for (const k of ['both-work', 'both-old', 'care-young', 'care-work', 'care-old', 'care-wenchang']) assert.ok((seen[k] || 0) >= 1, `${k} ${seen[k] || 0}`);
   // 改以前一張也沒有；改以後年中、12/18 共 80 張考試卡有這一點，都排進三行結論
   assert.ok((seen['care-top'] || 0) >= 40, JSON.stringify(seen));
 });

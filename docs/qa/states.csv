@@ -279,3 +279,15 @@ AR 星空,action,failure,DONE,e2e:AR 星空：跟著手機轉、對準月亮看�
 線條插圖,media,loading,NA,,SVG 和程式一起下載，不另外載入
 線條插圖,media,error,NA,,純裝飾：載不到就留白，旁邊的字照樣看得懂
 線條插圖,media,populated,DONE,e2e:第一次使用：輸入生日,
+核對喜用神（過去的年份）,form,default,DONE,e2e:喜用神三種取法並列、寫出把握高低,
+核對喜用神（過去的年份）,form,focus_visible,DONE,qa:standard:bazi,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+核對喜用神（過去的年份）,form,validation_error,DONE,code:js/views/ys-card.js「先刪掉不確定的」,滿 12 年再記會講；不到 5 年、只有順或只有不順時寫還差什麼
+核對喜用神（過去的年份）,form,submitting,NA,,存在手機，按了就存，沒有等待
+核對喜用神（過去的年份）,form,success,DONE,e2e:喜用神三種取法並列、寫出把握高低,
+核對喜用神（過去的年份）,form,server_error,DONE,code:js/views/ys-card.js「ctx.toast(res.ok ? msg : res.error)」,存不進手機時照 records.js 的原因講
+昨天過得怎麼樣（準度紀錄）,form,default,DONE,e2e:準度紀錄：今日只問一次昨天過得怎麼樣,
+昨天過得怎麼樣（準度紀錄）,form,focus_visible,DONE,qa:standard:today,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+昨天過得怎麼樣（準度紀錄）,form,validation_error,NA,,三顆按鈕，沒有要填的欄位
+昨天過得怎麼樣（準度紀錄）,form,submitting,NA,,存在手機，按了就存，沒有等待
+昨天過得怎麼樣（準度紀錄）,form,success,DONE,e2e:準度紀錄：今日只問一次昨天過得怎麼樣,
+昨天過得怎麼樣（準度紀錄）,form,server_error,DONE,e2e:準度紀錄：今日只問一次昨天過得怎麼樣,存不進去會講原因

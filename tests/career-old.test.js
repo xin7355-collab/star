@@ -100,11 +100,12 @@ test('姑婆什麼都沒填：不排路線、不從全部工作挑推薦；老�
   assert.deepEqual(plan.recommend, []);
   assert.deepEqual(plan.pool, []);
   const m = careerMaster(plan, p.career.natures);
-  assert.equal(m.verdict, '姑婆天賦屬研究分析型，想找點事做就查資料、比價、幫家人拿主意，上課學新東西。');
+  // 官祿宮紫微、對宮七殺、財帛宮廉貞和生命靈數 1 都指向管理決策（V2 B6 起紫微看三方四正；以前紫微只看官祿宮，三型同分、照先後取研究分析）
+  assert.equal(m.verdict, '姑婆天賦屬管理決策型，想找點事做就出面張羅社區、社團、宗親會的事，拿主意、分派工作。');
   // 天賦已經寫在斷語裡，三行結論只剩時機那一行：哪一年適合開始新的事、哪幾年先緩
   assert.deepEqual(pickTop(m.points).map((x) => [x.claim, x.sumSo || x.so]),
     [['2028（80 歲）適合開始新的事', '2032（84 歲）、2035（87 歲）流年要守，那兩年新的事先緩，顧好身體。']]);
-  assert.equal(m.closing, '查到八成就下決定，不追求完美的答案。');
+  assert.equal(m.closing, '大方向自己定，跑腿的事放手給年輕人。');
   assert.equal(m.badge, null);
   assert.deepEqual(m.remedies.map((r) => r.title), ['怎麼開始']);
   for (const t of visible(m)) assert.doesNotMatch(t, JOB_HUNT, t);
@@ -126,7 +127,7 @@ test('姑婆填滿（還在當會計、想做 AI 工程師等）：照樣比想�
   const notes = plan.notes.map((n) => n.text);
   for (const t of notes) assert.doesNotMatch(t, /裸辭|每週能學新東西|想半年內換|輪班、加班或外勤/, t);
   const m = careerMaster(plan, p.career.natures);
-  assert.equal(m.verdict, '姑婆天賦屬研究分析型；現在的工作做得來就繼續，想多找點事就查資料、比價、幫家人拿主意，上課學新東西。');
+  assert.equal(m.verdict, '姑婆天賦屬管理決策型；現在的工作做得來就繼續，想多找點事就出面張羅社區、社團、宗親會的事，拿主意、分派工作。');
   const names = plan.items.map((it) => it.job.name).concat(plan.from.name);
   assert.match(m.closing, /^「[^」]+」先試一陣子：累了就停，開心才做得久。$/);
   // 想做的工作的 AI 影響說明照舊列在為什麼（範圍外）：這裡只掃斷語、三行、叮嚀和各點

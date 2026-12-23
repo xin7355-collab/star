@@ -524,8 +524,8 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
         // 說明照第二十七輪的算法：每一處依據投兩型，同一個系統投到同一型只算一票（以前寫「各投兩型」，紫微兩顆星、占星兩處其實投到四型）；
         // 血型只算半個（第二十八輪）
         h('details', { class: 'more', id: 'job-votes' }, h('summary', { text: `全部工作性質的票數（${r.ranked.length} 型）` }), voteList,
-          // 紫微的官祿宮三方四正和三層四化只列在依據、不投票（V2 B6），這裡講清楚，免得以為已經算進天賦
-          h('p', { class: 'hint', text: '八字（格局）、紫微（官祿宮的星）、占星（天頂、太陽）、生命靈數，每一處各投兩型；紫微兩顆星、占星天頂和太陽投到同一型時，只算一票。兩個以上系統都投的才算天賦。紫微的依據另外列出官祿宮三方四正，和生年、大限、流年四化落在哪裡，只當參考，不投票。血型是流行文化，也投兩型，但只算半個：靠血型湊成兩個的不算天賦。測驗不在這裡投票，另外和每個工作比。' })),
+          // 紫微怎麼投票要講清楚（V2 B6：看官祿宮的三方四正）；大限、流年四化講的是時間，沒有算進天賦
+          h('p', { class: 'hint', text: '八字（格局）、占星（天頂、太陽）、生命靈數，每一處各投兩型。紫微看官祿宮的三方四正（官祿、夫妻、財帛、命宮）：官祿宮的星 2 分，另外三宮的星 1 分，帶生年化祿、化權、化科的多 1 分，化忌少 1 分，最高的兩型得票，同分的都算；比重是本 App 訂的。同一個系統投到同一型，只算一票；兩個以上系統都投的才算天賦。大限、流年的四化講的是時間，只列在依據，不投票。血型是流行文化，也投兩型，但只算半個：靠血型湊成兩個的不算天賦。測驗不在這裡投票，另外和每個工作比。' })),
         r.aiAdvice ? h('p', { class: 'ai-box' }, h('b', { text: `AI 時代，${who}可以這樣做：` }), h('span', { text: r.aiAdvice.text })) : null,
         r.emerging.length ? h('details', { class: 'more' }, h('summary', { text: `新興產業適不適合${who}（${r.emerging.length} 個）` }), emList, h('p', { class: 'hint', text: young ? EMERGING_NOTE_YOUNG : EMERGING_NOTE })) : null,
       ],
@@ -559,7 +559,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     const next = n.old ? `${n.focus}，${n.life}` : `${n.focus}，可以提早準備：${n.do}。`;
     decadeLines.push(h('li', { class: n.good ? 'tone-good' : 'tone-info' }, h('span', { class: 'sys sys-八字', text: '八字' }), h('span', { text: `${n.startYear} 年${ag ? `（${ag.replace(/–\d+ 歲$/, ' 歲')}）` : ''}起換「${n.shishen}」大運 ${n.ganzhi}：重點轉為${next}` })));
   }
-  if (!young && f.decade && f.decade.current) decadeLines.push(h('li', { class: 'tone-info' }, h('span', { class: 'sys sys-紫微', text: '紫微' }), h('span', { text: `現在大限（${f.decade.current.ages}）走到「${f.decade.current.palace}」：${f.decade.current.focus}` })));
+  if (!young && f.decade && f.decade.current) decadeLines.push(h('li', { class: 'tone-info' }, h('span', { class: 'sys sys-紫微', text: '紫微' }), h('span', { text: `現在大限（${f.decade.current.ages}）走到「${f.decade.current.palace}」：${f.decade.current.focus}${f.decade.current.work}` })));
 
   // 升官年：近 5 年有就列出來；沒有就講要等到哪一年（使用者的原話：「沒有就要等到哪一年」）
   const promo = C.promotionOutlook(timeline, { late });

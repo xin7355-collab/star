@@ -11,7 +11,7 @@
 // ・分類寫死、可測（compareSystems）。不加總、不換算機率。大家都一樣的（水星逆行、日月食、農民曆）放大環境，不算票。
 // ・全部是同步純函式：紫微要用的 iztro 由畫面先載入、排好盤傳進來（views/tool-cross.js），這裡不碰。
 
-import { liunian, ganzhiTone, shiShen, liChunYear, yearGanZhi, wenchangLookups, ZHI } from './bazi.js';
+import { liunian, ganzhiTone, yongShen, YS_METHOD, shiShen, liChunYear, yearGanZhi, wenchangLookups, ZHI } from './bazi.js';
 import { hongLuan } from './shensha-rules.js';
 import { yearWarnings, monthWarnings, dayWarnings, toneSumOf, warnRule } from './warnings.js';
 import { personalDay, liChunDate, jieMonthOf, retrogradePeriods, eclipsesBetween } from './timing.js';
@@ -155,9 +155,10 @@ function baziSystem({ type, date, bazi, gender, data, life = 'work' }) {
     base.period = { type, start: date, end: date, edge: '當天', label: `${gz}日` };
   }
   // 1. 整體：方向是上面的 side（天干、地支的喜忌加上有計分的沖合太歲），這裡列出加減了什麼。干支對你的喜忌一喜一忌就是好壞參半（gzTone）
-  const tone = ganzhiTone(bazi, gz);
+  const ys = yongShen(bazi);
+  const tone = ganzhiTone(bazi, gz, ys);
   const t = gzTone(tone);
-  if (tone) signals.push({ topic: 'overall', dir: toneDir(t), rule: '干支喜忌', ruleId: 'bazi.ganzhi-tone', school: 'fuyi', source: '扶抑法喜用神', text: `${gz}${unit}的${tone.text}` });
+  if (tone) signals.push({ topic: 'overall', dir: toneDir(t), rule: '干支喜忌', ruleId: 'bazi.ganzhi-tone', school: ys.method, source: `${YS_METHOD[ys.method]}喜用神`, text: `${gz}${unit}的${tone.text}` });
   // 2. 十神點名的主題：喜忌明確時照喜忌，一喜一忌或不明顯時看十神本身的性質（綜合解讀同一條規則）
   const ss = shiShen(bazi.dayMaster.gan, gz[0]);
   const st = SHISHEN_THEME[ss];
@@ -182,16 +183,17 @@ function baziSystem({ type, date, bazi, gender, data, life = 'work' }) {
   // 配偶星：孩子不列（人生時間軸也不講，spouseNoteOf 是 null），長輩講「和伴侶之間的事」，不講交往、結婚
   const sn = spouseNoteOf(gender, ss, life);
   if (sn) signals.push({ topic: 'love', dir, rule: '配偶星（傳統說法）', ruleId: 'bazi.spouse-star', source: '十神主題（綜合解讀）', text: type === 'year' ? sn : `${ss}是${gender === '女' ? '女命的夫星' : '男命的妻星'}（傳統說法）：${life === 'old' ? '這段時間和伴侶之間的事比較多' : '這段時間感情的事比較多'}。` });
-  // 文昌（人生專題的考試年份）：神煞不套用到流日，跟預警一樣。日干、年干兩種查法都看，寫明是哪一種查到的
+  // 文昌（人生專題的考試年份）：神煞不套用到流日，跟預警一樣。日干、年干兩種查法都看，寫明是哪一種查到的。
+  // 神煞只往上加、不能單獨讓一段時間變好（2026-12-22，topics.js 的 liftBy）：這裡只列依據、不算方向
   const wy = type === 'day' ? null : wenchangLookups(bazi).find((x) => x.zhi === gz[1]);
-  if (wy) signals.push({ topic: 'study', dir: 'good', rule: '文昌', ruleId: 'bazi.wenchang', school: 'wenchang-folk', cite: 'wenchang:坊間', source: `神煞（以${wy.by.join('、')}查）`, text: `${gz[1]}是你的文昌（以${wy.by.join('、')}查）：讀書、考試比較順。` });
+  if (wy) signals.push({ topic: 'study', dir: 'info', rule: '文昌', ruleId: 'bazi.wenchang', school: 'wenchang-folk', cite: 'wenchang:坊間', source: `神煞（以${wy.by.join('、')}查）`, text: `${gz[1]}是你的文昌（以${wy.by.join('、')}查）：主讀書、考試，別的條件好的時候更順。` });
   // 紅鸞、天喜（人生專題的感情年份）：只看流年、虛歲 50 以前（〈安紅鸞天喜訣〉「五十年後不相宜」）。
-  // 天喜在感情年份只加半分、單獨不算感情年，這裡跟著只列依據、不算方向
+  // 和文昌一樣只列依據、不算方向
   if (type === 'year' && L - bazi.pillarYear + 1 <= 50) {
     const hx = hongLuan(bazi.pillars[0].zhi);
     // 孩子講喜事、不講姻緣（方向照算）
     const hl = life === 'young' ? '（喜事的星）：家裡、身邊容易有喜事。' : '（姻緣、喜事的星）：感情、喜事的機會比較多。';
-    if (gz[1] === hx.紅鸞) signals.push({ topic: 'love', dir: 'good', rule: '紅鸞', ruleId: 'bazi.hongluan', school: 'hongluan', cite: 'shensha:紅鸞', source: '神煞（以出生年的地支查）', text: `${gz}年走到你的紅鸞${hl}` });
+    if (gz[1] === hx.紅鸞) signals.push({ topic: 'love', dir: 'info', rule: '紅鸞', ruleId: 'bazi.hongluan', school: 'hongluan', cite: 'shensha:紅鸞', source: '神煞（以出生年的地支查）', text: `${gz}年走到你的紅鸞${hl}` });
     else if (gz[1] === hx.天喜) signals.push({ topic: 'love', dir: 'info', rule: '天喜', ruleId: 'bazi.tianxi', school: 'hongluan', cite: 'shensha:天喜', source: '神煞（以出生年的地支查）', text: `${gz}年走到你的天喜（喜事的星）：容易有值得慶祝的事。` });
   }
   // 3. 地支沖合、太歲、神煞：有計分的才算方向；同一件事已經算過的（sameAs）不重複。

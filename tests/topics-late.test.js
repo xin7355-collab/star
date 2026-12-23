@@ -95,7 +95,8 @@ test('孩子（小寶 2020/5/5 10:00 男，6 歲）12/18：財運、感情、置
   }
   const s = of('study', dec);
   assert.deepEqual(s.years.all.map((y) => y.year), range(2027));
-  assert.ok(topOf(s).includes('考運旺：2027（7 歲）、2028（8 歲）、2031（11 歲）'));
+  // 2028、2031 只碰到文昌、沒有別的好條件，不算考運旺（神煞只往上加，2026-12-22）
+  assert.ok(topOf(s).includes('考運旺：2027（7 歲）、2035（15 歲）、2036（16 歲）'));
   assert.equal(of('study', mid).closing, '想參加的檢定、比賽今年就報名：拼一下就有。');
   assert.equal(s.closing, '現在開始準備：考運一到，拼一下就有。');
   assert.deepEqual(of('health', dec).years.all.map((y) => y.year), range(2026));

@@ -1,6 +1,6 @@
 // 調候用神：日主天干 × 出生的節氣月，查《窮通寶鑑》（清・余春台編，原名《欄江網》）取哪幾個天干。
 // 為什麼另外做：扶抑法（bazi.js 的 yongShen）看日主強弱，調候看出生季節的寒暖燥濕（冬天要暖、夏天要潤），
-// 是另一種取用神的方法。全 App 的開運佈置、幸運色仍照扶抑法；調候列在命盤上，給使用者和老師的說法對照。
+// 是另一種取用神的方法。全 App 預設照扶抑法；調候列在命盤上和老師的說法對照，也可以改選（ys-methods.js）。
 //
 // ・月份是節氣月（寅月＝正月，立春起算），和八字的月柱同一套，不是農曆月。
 // ・用神照原文的先後（最多三個）；原文寫成條件的（「如壬多，取戊制」「木旺宜庚」）不算進用神，寫在補充裡。
@@ -195,7 +195,7 @@ function compare(first, ys) {
   const head = `調候先用的${name(first)}`;
   if (wx === ys.primary) return { agree: 'same', text: `${head}，也是扶抑法取的喜用神：兩種方法看法一致，${wx}對你特別重要。` };
   if (wx === ys.secondary) return { agree: 'near', text: `${head}，是扶抑法的第二個喜用：兩種方法方向接近。` };
-  if (ys.avoid.includes(wx)) return { agree: 'differ', text: `${head}，在扶抑法裡是要少碰的五行：兩種方法看法不同。開運佈置、幸運色照扶抑法；老師說的用神和這裡不一樣時，可能就是用了調候法。` };
+  if (ys.avoid.includes(wx)) return { agree: 'differ', text: `${head}，在扶抑法裡是要少碰的五行：兩種方法看法不同。老師說的用神和扶抑法不一樣，常常就是用了調候法。` };
   return { agree: 'neutral', text: `${head}，扶抑法不算喜也不算忌：兩種方法不衝突。` };
 }
 

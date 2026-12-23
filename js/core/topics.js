@@ -122,6 +122,17 @@ function pickYears(list, { goodAt = 1.5, careAt = -1 } = {}) {
   const care = list.filter((y) => y.score <= careAt).sort((a, b) => a.score - b.score || a.year - b.year).slice(0, 2).sort((a, b) => a.year - b.year);
   return { good, care, all: list, goodAt, careAt };
 }
+/**
+ * 神煞只往上加：別的條件（十神、沖合、紫微四化）本來就好的那一年才算進去，單獨碰到只列出來、不加分，那一年別的條件要守也不拿它抵。
+ * 2026-12-22 使用者要的是準確、同意改：以前紅鸞年、文昌年單獨就到門檻，861 個感情年有 33 個、899 個考試年有 173 個只靠它。
+ * @param {number} base 別的條件加起來的分數
+ * @param {{v:number, name:string, say:string}|null} star 碰到的神煞
+ */
+function liftBy(base, star, why) {
+  if (!star) return base;
+  why.push(base > 0 ? `${star.name}（${star.say}）` : `${star.name}（${star.say}，單獨碰到不加分）`);
+  return base > 0 ? base + star.v : base;
+}
 const TONE_V = { 喜: 0.5, 忌: -0.5 };
 /**
  * 干支對你的喜忌加減分（天干、地支各半分）和原因。分數有動就一定要寫為什麼：以前只加分不寫原因，
@@ -537,7 +548,7 @@ const AMOUNT_SO = {
 
 /**
  * 感情年份：配偶星年、流年合沖日支、紅鸞天喜、紫微四化進夫妻宮。
- * 紅鸞、天喜（shensha-rules.js 寫了出處）：紅鸞是姻緣喜事，和配偶星年同分；天喜是一般喜事，要再碰到別的才算感情年。
+ * 紅鸞、天喜（shensha-rules.js 寫了出處）只往上加（liftBy）：紅鸞是姻緣喜事加 1 分、天喜是一般喜事加半分。
  * 抽出來給沒填出生時間的「幾成出生時間」用（birth-variants.js）：同一套規則，兩邊才不會說不同的年份。
  * @param C topicContext 的結果；只用到 bazi、gender、years、lns、zyear
  */
@@ -547,6 +558,7 @@ export function loveYears(C) {
     const ln = C.lns[i];
     const w = [];
     let s = 0;
+    let star = null;
     if (ln) {
       const spouse = C.gender === '女' ? ['正官', '七殺'] : C.gender === '男' ? ['正財', '偏財'] : [];
       if (spouse.includes(ln.shishen)) { s += 1; w.push(`${ln.shishen}年（配偶星到位，感情事多）`); }
@@ -554,8 +566,8 @@ export function loveYears(C) {
       if (ln.relations.some((r) => r.pillar === '日柱' && r.type === '六沖')) { s -= 1; w.push('流年沖日支（感情變動）'); }
       // 〈安紅鸞天喜訣〉「五十年後不相宜」：虛歲過 50 的年份不加分（也不改說成壞事）
       if (hx && y - C.bazi.pillarYear + 1 <= 50) {
-        if (ln.ganzhi[1] === hx.紅鸞) { s += 1; w.push('紅鸞星動（主姻緣、喜事）'); }
-        else if (ln.ganzhi[1] === hx.天喜) { s += 0.5; w.push('天喜星動（主喜事）'); }
+        if (ln.ganzhi[1] === hx.紅鸞) star = { v: 1, name: '紅鸞星動', say: '主姻緣、喜事' };
+        else if (ln.ganzhi[1] === hx.天喜) star = { v: 0.5, name: '天喜星動', say: '主喜事' };
       }
     }
     const own = s; // 到這裡都是八字，下面是紫微
@@ -566,7 +578,7 @@ export function loveYears(C) {
       if (z.ji === '夫妻') { s -= 1; w.push('流年化忌進夫妻宮'); }
       if (z.palace === '夫妻') { s += 0.5; w.push('流年命宮走到夫妻宮'); }
     }
-    return { year: y, gz: ln ? ln.ganzhi : null, score: round(s), sides: sidesFrom({ 八字: scoreTone(own), 紫微: scoreTone(s - own) }), why: w };
+    return { year: y, gz: ln ? ln.ganzhi : null, score: round(liftBy(s, star, w)), sides: sidesFrom({ 八字: scoreTone(own), 紫微: scoreTone(s - own) }), why: w };
   });
   return pickYears(yrs, { goodAt: 1, careAt: -1 });
 }
@@ -684,7 +696,7 @@ function loveTopic(C) {
   points.push(...yearPoints(C, yp, {
     good: { label: '感情運旺', so: gs === 'old' ? OL.good : gs === 'mixed' ? MIXED_60.love : '想認識人、告白、談婚嫁排在這幾年。' },
     care: { label: '感情要多溝通', so: '這幾年吵架不過夜，大決定多談幾次。' },
-    none: { claim: Y ? Y.none : '未來 10 年感情平穩，沒有大起大落', because: `這十年的流年沒有逢${C.gender ? '配偶星、' : ''}紅鸞天喜，也沒有沖合日支（婚姻的位置），紫微四化沒有集中進夫妻宮。`, so: '照自己的步調，重要的事多溝通。' },
+    none: { claim: Y ? Y.none : '未來 10 年感情平穩，沒有大起大落', because: `這十年沒有一年，感情的好條件（${C.gender ? '配偶星年、' : ''}流年合到婚姻的位置${C.ziwei ? '、紫微四化進夫妻宮' : ''}）明顯多過要小心的；紅鸞、天喜單獨碰到不算。`, so: '照自己的步調，重要的事多溝通。' },
   }));
   // 使用者問「哪一年會結婚，沒有就要等到哪一年」：10 年內沒有感情運旺的年份，往後找到 30 年
   const next = yp.good.length ? null : nextLoveYear(C);
@@ -1031,6 +1043,7 @@ function studyTopic(C) {
     const ln = C.lns[i];
     const w = [];
     let s = 0;
+    let star = null; // 文昌年只往上加（liftBy）
     // 括號照那一年的年紀：大人 60 歲以後的正官年不寫「證照、升等」，孩子 18 歲以後不寫「升學」「適合學習」
     const L = lifeOfYear(C, y);
     if (ln) {
@@ -1038,7 +1051,7 @@ function studyTopic(C) {
       if (ln.shishen === '正官') { s += 1; w.push(L === 'young' ? YOUNG_TOPIC.study.guanYear : L === 'old' ? OLD_TOPIC.study.guanYear : '正官年（考試、證照、升等）'); }
       // 年干、日干的文昌不同支時，十年裡可能各碰到一次；同一年最多碰到一種（不同支），不會重複加分
       const wy = wcl.find((x) => x.zhi === ln.ganzhi[1]);
-      if (wy) { s += 1; w.push(`文昌年（以${wy.by.join('、')}查）`); }
+      if (wy) star = { v: 1, name: '文昌年', say: `以${wy.by.join('、')}查` };
     }
     const own = s; // 到這裡都是八字，下面是紫微
     const z = C.zyear(y);
@@ -1046,7 +1059,7 @@ function studyTopic(C) {
       if (['命宮', '官祿', '父母'].includes(z.ke)) { s += 1; w.push(`流年化科進${pal(z.ke)}`); }
       if (z.ji === '父母') { s -= 0.5; w.push('流年化忌進父母宮（文書多檢查）'); }
     }
-    return { year: y, gz: ln ? ln.ganzhi : null, score: round(s), sides: sidesFrom({ 八字: scoreTone(own), 紫微: scoreTone(s - own) }), why: w };
+    return { year: y, gz: ln ? ln.ganzhi : null, score: round(liftBy(s, star, w)), sides: sidesFrom({ 八字: scoreTone(own), 紫微: scoreTone(s - own) }), why: w };
   });
   // 要守的門檻 −0.5：考試唯一扣分的記號是流年化忌進父母宮（−0.5），以前門檻 −1 永遠到不了，「文書要多檢查」那一點寫了卻從來不出現
   // （第四十輪：190 位虛構的人有 41 位碰到那種年份，逐年看標「平」）。那一年只有這個記號、沒有任何加分才算；有加分的照舊抵掉
@@ -1061,7 +1074,7 @@ function studyTopic(C) {
     good: { label: gs === 'old' ? OS.good.label : '考運旺', mark: gs === 'old' ? OS.good.mark : undefined, so: gs === 'young' ? YOUNG_TOPIC.study.good : gs === 'old' ? OS.good.so : gs === 'mixed' ? mixedOf(C).study : '報考證照、進修、申請學校排在這幾年。' },
     // 18 歲前講報名資料、答案卡；18 歲起和長輩照大人講（文件、合約長輩一樣用得上，OLD_TOPIC 不另寫）；跨過 18 歲分兩段
     care: { label: '文書要多檢查', so: cs === 'young' ? YOUNG_TOPIC.study.care : cs === 'mixed' && C.life === 'young' ? MIXED_18.studyCare : '這幾年文件、合約、報名資料多檢查一次。' },
-    none: { claim: ns === 'old' ? OS.none.claim : '未來 10 年考運平穩', because: '這十年沒有集中的印星年、正官年、文昌年，紫微化科也沒有集中進命宮、官祿宮、父母宮。', so: ns === 'old' ? OS.none.so : '以自己的準備為主，想考的時候就排。' },
+    none: { claim: ns === 'old' ? OS.none.claim : '未來 10 年考運平穩', because: '這十年沒有一年，考試的好條件（印星年、正官年、紫微化科）明顯多過要小心的；文昌年單獨碰到不算。', so: ns === 'old' ? OS.none.so : '以自己的準備為主，想考的時候就排。' },
   }));
   return {
     id: 'study', badge: wc ? '命帶文昌' : '靠方法',

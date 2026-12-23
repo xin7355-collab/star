@@ -121,7 +121,7 @@
   只列年份、沒有個人事件的地方（風水的年、奇門）不加；家人只在「要留意的家人」那一行加。
 - 老師卡（`masterCard`）的字照 `docs/specs/teacher-voice.md`：專業（寫依據）、明確（直接斷）、簡單（一句一件事）。
   禁用語在 `scripts/copy-rules.mjs` 的 `VOICE_RULES`（猜測語、App 腔、解說算法、「老師看你的…：」開場），
-  `tests/helpers/copy-lint.js` 的 `lintMaster()` 與 `npm run qa:copy`（E 類）都會擋。只改講法，不改計算出來的判斷。
+  `tests/helpers/copy-lint.js` 的 `lintMaster()` 與 `npm run qa:copy`（E 類）都會擋。改字時照算出來的寫；判斷不對就改計算（規範最後一節），不要只把話講圓。
 - 老師卡的每一點（`points`）要標講的是哪段時間：`scale`（一輩子、十年、年、月、日、時辰、這件事）和 `period`（名稱、起訖日、哪天換年），
   一律用 `js/core/span.js` 的 `natalSpan()`、`yearSpan()`、`daySpan()`… 產生，不要自己組。算不出起訖日就不寫，不能猜一個。
   `lintMaster()` 會核對：結論點名的年份要在期間裡、期間不能多記卡片沒講的年份。第一層最後一行「看的是」由 `spanLine()` 從這些欄位組出來（大運、大限一律寫「這十年」，不露干支和虛歲），
@@ -265,7 +265,8 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   calendar.js                 農曆換算、農民曆
   bazi.js ziwei.js            八字（大運流年、犯太歲）、紫微（含流月、流日：斗君起月、閏月十五日為界）
   geju.js                     八字月令格局（子平真詮的取格與成敗救應）
-  ziwei-pattern.js            紫微雙主星組合、三方四正、命宮格局
+  ys-methods.js               喜用神三種取法（扶抑、調候、格局）並列與把握高低、改選哪一種、用過去的年份核對（附打亂順序的對照）
+  ziwei-pattern.js            紫微雙主星組合、三方四正、命宮格局；大限順不順（decadeSanFang：本命的三方四正加上大限自己的四化）
   ziwei-flow.js               紫微流月、流日的白話：命宮走到哪一宮、四化落在哪、祿忌入命的順與要小心、逐日記號（流月流日本身在 ziwei.js 的 flows）
   maya.js numerology.js chenggu.js  瑪雅曆、生命靈數、稱骨
   chenggu-master.js            稱骨的老師怎麼看：這副骨頭怎麼走、現在在哪一段（三段苦順照 chenggu.js 的歌訣）
@@ -274,7 +275,7 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   hours.js hour-windows.js hour-guess.js  沒有出生時間：13 個時辰各排一次、比出哪些不變；用個性和人生大事推測時辰（附「比亂猜好多少」）
   hours-master.js              時辰不確定的老師怎麼看：哪些照樣看得準、哪些先別看、去哪裡查；有時間的人講離換時辰幾分鐘
   timing.js                   吉時表、擇日、近期提醒（逆行、日月食、月相、換流月）
-  career.js                   工作性質（多系統投票）、喜用行業、未來三年與十年方向
+  career.js                   工作性質（多系統投票；紫微那一票看官祿宮三方四正，ziweiNatures）、喜用行業、未來三年與十年方向
   fengshui.js                 開運佈置：財庫、八宅命卦、九宮飛星、明財位、水晶／魚／植物
   system-roles.js             哪一種問題主要看哪幾家、哪幾家當參考（個性、十年、今年、這個月、今天）
   data-gap.js                 沒填出生時間時，老師的話下面那一行「少看了什麼」（每一頁的句子集中一份）
@@ -319,7 +320,7 @@ js/ui/                共用元件（生日表單、圖卡、儲存、AI 佇列�
                       背後頁面鎖住與關閉共用 ritual-layer.js、樣式表用到才下載 lazy-style.js；自訂牌圖倉庫 deck-store.js（IndexedDB））
 js/views/             today（運勢的外框：今天／這個月／今年、7 格；day-panel 今天、span-panel 這個月和今年、today-process 和 process-cards 推算過程、
                       pick-day 挑日子，都是切過去或打開才載入；day-log-card 準度紀錄）、destiny（命盤：tool-career、tool-fengshui、tool-family、tool-blood、tool-palm、tool-cross（交叉分析）、tool-qimen（奇門遁甲）、tool-name（姓名）、
-                      tool-chenggu（稱骨）、tool-hours（時辰不確定）、tool-people（我需要的人）、tool-topics（人生專題））、
+                      tool-chenggu（稱骨）、tool-hours（時辰不確定）、tool-people（我需要的人）、tool-topics（人生專題）；ys-card 是八字「五行與喜用神」裡的三種取法和核對年份）、
                       oracle（占卜：jiehuo（起卦紀錄清單 jiehuo-log.js 打開才載入）、tarot、lotto、match）、me（我的）；profile.js 把一個人的各系統命盤一次算好
 vendor/               打包好的第三方函式庫（來源與授權見 NOTICE.md）
 worker/               Cloudflare Worker（AI 代理，選用）

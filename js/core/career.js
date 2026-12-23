@@ -1,6 +1,6 @@
 // 工作與未來方向：把各系統對「適合什麼工作」的看法放在一起投票，再排出未來三年與十年的方向。
 //
-// 1. 工作性質：八字（月令格局；十神最多的一組只當補充說明、不投票）、紫微（官祿宮主星；官祿宮三方四正和三層四化只列依據、不投票）、占星（天頂與太陽星座）、生命靈數、血型
+// 1. 工作性質：八字（月令格局；十神最多的一組只當補充說明、不投票）、紫微（官祿宮三方四正，本宮為主、另外三宮為輔）、占星（天頂與太陽星座）、生命靈數、血型
 //    各投兩種「工作性質」，兩個以上系統都投的才列為最適合；每一票都標出依據。
 //    興趣與性格測驗不在這裡投票：它是另外的「興趣相符」「性格相符」指標，和每個工作直接比（jobs.js 的綜合分數），
 //    混在命理的票裡，使用者看不出測驗有沒有算進去。
@@ -75,16 +75,42 @@ const HOUSE_AREA = ['自我與形象', '收入與價值觀', '學習與溝通', 
 
 const GAN_WX = { 甲: '木', 乙: '木', 丙: '火', 丁: '火', 戊: '土', 己: '土', 庚: '金', 辛: '金', 壬: '水', 癸: '水' };
 
-// V2 B6：紫微只拿官祿宮主星投票，依據也只寫那一宮；判斷工作要連官祿宮的三方四正（本宮、對宮、兩個三合宮）
-// 和生年、大限、流年三層四化一起看。先只把這些列進依據，投票照舊（改投票會動到第二十七～二十九輪的天賦判斷，等使用者決定）
+// 紫微這一票看官祿宮的三方四正（本宮、對宮、兩個三合宮；V2 B6，2026-12-22 使用者同意改投票）：以前只看官祿宮主星。
+// 官祿宮的星（沒有主星就借對宮的）2 分，另外三宮的星 1 分；帶生年化祿、化權、化科的多 1 分，化忌少 1 分。最高的兩型得票，
+// 同分時官祿宮自己指向的優先，還是同分就都算。比重各家說法不一，這是本 App 訂的：本宮為主、三方為輔。
+// 大限、流年的四化講的是時間、不是天賦：不進投票，列在依據，現在這十年另外講（decadeWork）
+const MUTAGEN_POINT = { 化祿: 1, 化權: 1, 化科: 1, 化忌: -1 };
+function ziweiNatures(sf) {
+  const borrowed = !sf.list[0].palace.major.length;
+  const found = {};
+  for (const { role, palace } of sf.list) {
+    // 官祿宮沒有主星時，對宮的星就當官祿宮的看，不再當對宮算一次
+    const own = role === (borrowed ? '對宮' : '本宮');
+    const at = own ? `官祿宮${borrowed ? '借對宮' : ''}` : palace.name === '命宮' ? '命宮' : `${palace.name}宮`;
+    for (const s of palace.major) {
+      for (const key of BY_STAR[s.name] || []) {
+        const x = (found[key] ||= { key, score: 0, own: 0, sources: [] });
+        x.score += (own ? 2 : 1) + (MUTAGEN_POINT[s.mutagen] || 0);
+        x.own += own ? 1 : 0;
+        x.sources.push({ source: `紫微：${at}${s.name}`, side: !own });
+      }
+    }
+  }
+  const byRank = (a, b) => b.score - a.score || b.own - a.own;
+  const list = Object.values(found).filter((x) => x.score > 0).sort(byRank);
+  return list.filter((x) => byRank(x, list[Math.min(1, list.length - 1)]) <= 0);
+}
+
+const guanluFang = (z) => sanFang(z, z.palaces.find((p) => p.name === '官祿'));
 const FOUR = ['化祿', '化權', '化科', '化忌'];
 const SF_TONE = { good: '吉多於凶', mid: '吉凶參半', bad: '凶多於吉' };
-function guanluBasis(z) {
-  const pal = z.palaces.find((p) => p.name === '官祿');
-  if (!pal) return null;
-  const sf = sanFang(z, pal);
-  const at = (star) => (sf.list.find((x) => [...x.palace.major, ...x.palace.minor].some((s) => s.name === star)) || {}).palace;
-  const layer = (stars) => FOUR.map((m, i) => ({ star: (stars || [])[i], m })).filter((x) => x.star && at(x.star)).map((x) => `${x.star}${x.m}在${at(x.star).name}`);
+/** 一組四化（祿權科忌的星名）有哪些落在這個三方四正：[{ m, star, palace }] */
+const landed = (sf, stars) => FOUR.flatMap((m, i) => {
+  const hit = sf.list.find((x) => [...x.palace.major, ...x.palace.minor].some((s) => s.name === (stars || [])[i]));
+  return hit ? [{ m, star: stars[i], palace: hit.palace.name }] : [];
+});
+function guanluBasis(z, sf, picked) {
+  const layer = (stars) => landed(sf, stars).map((x) => `${x.star}${x.m}在${x.palace}`);
   const natal = [...sf.mutagens].sort((a, b) => FOUR.indexOf(a.mutagen) - FOUR.indexOf(b.mutagen)).map((x) => `${x.star}${x.mutagen}在${x.palace}`);
   const hs = z.horoscope;
   // 童限（還沒走第一步大限）沒有大限四化；沒有流運資料（沒給今天）就只列生年
@@ -92,7 +118,14 @@ function guanluBasis(z) {
   const parts = [`生年：${natal.length ? natal.join('、') : '沒有'}`];
   if (now) parts.push(`大限（${now.name}，${hs.decadalStem}干）：${layer(hs.decadalMutagen).join('、') || '沒有'}`);
   if (hs) parts.push(`流年（${hs.yearlyStemBranch}）：${layer(hs.yearlyMutagen).join('、') || '沒有'}`);
-  return `官祿宮三方四正（${sf.list.map((x) => x.palace.name).join('、')}）${SF_TONE[sf.tone]}。落在這四宮的四化，${parts.join('；')}。`;
+  return `官祿宮三方四正（${sf.list.map((x) => x.palace.name).join('、')}）合起來最明顯的是${picked.map((x) => NATURES[x.key].label).join('、')}，${SF_TONE[sf.tone]}。落在這四宮的四化，${parts.join('；')}。`;
+}
+
+// 大限四化落在官祿宮三方四正的：現在這十年的工作（天賦看生年四化，時間看大限四化）。只有化權、化科時不寫成一定升官
+const WORK_MUTAGEN = { 化祿: '機會和收入比較多', 化權: '比較能作主', 化科: '名聲好、容易遇到貴人', 化忌: '容易卡住，重要的事留紀錄' };
+function decadeWork(z) {
+  const hits = landed(guanluFang(z), z.horoscope.decadalMutagen);
+  return hits.length ? `這十年的${hits.map((x) => `${x.m}（${x.star}）`).join('、')}落在官祿宮的三方四正，工作上${hits.map((x) => WORK_MUTAGEN[x.m]).join('；')}。` : '';
 }
 
 function mainStars(ziwei, name) {
@@ -128,8 +161,9 @@ export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bl
   const points = [];
   // 每一票記是哪個系統投的：「幾個系統」算系統不算票。以前紫微官祿宮兩顆星、占星天頂和太陽投到同一種，
   // 會寫成「2 個系統（紫微：官祿宮太陽、紫微：官祿宮巨門）」，還被當成兩家同斷排到前面（第二十七輪，240 位虛構的人 109 位）
-  const vote = (keys, source, system) => {
-    for (const k of keys) (votes[k] ||= []).push({ system, source });
+  // side：紫微另外三宮的星（官祿宮為主），排名時合起來只算一處
+  const vote = (keys, source, system, side = false) => {
+    for (const k of keys) (votes[k] ||= []).push({ system, source, side });
   };
 
   if (bazi && bazi.ok) {
@@ -143,13 +177,13 @@ export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bl
     const { stars, borrowed } = mainStars(ziwei, '官祿');
     for (const s of stars) {
       if (!BY_STAR[s.name]) continue;
-      // 官祿宮沒有主星借對宮的星：依據寫「官祿宮借對宮…」，不寫成官祿宮自己有（第二十七輪）
-      vote(BY_STAR[s.name], `紫微：官祿宮${borrowed ? '借對宮' : ''}${s.name}`, '紫微');
       points.push({ system: '紫微', text: `官祿宮${borrowed ? '（無主星，借對宮）' : ''}${s.name}${s.mutagen ? `${s.mutagen}` : ''}：${ZIWEI_STARS[s.name].career}` });
     }
-    // 只列依據、不投票（V2 B6）
-    const sf = guanluBasis(ziwei);
-    if (sf) points.push({ system: '紫微', text: sf });
+    // 官祿宮沒有主星借對宮的星：依據寫「官祿宮借對宮…」，不寫成官祿宮自己有（第二十七輪）
+    const sf = guanluFang(ziwei);
+    const picked = ziweiNatures(sf);
+    for (const x of picked) for (const { source, side } of x.sources) vote([x.key], source, '紫微', side);
+    points.push({ system: '紫微', text: guanluBasis(ziwei, sf, picked) });
   }
   const mc = natal && natal.angles ? Math.floor(natal.angles.MC / 30) : null;
   if (mc !== null) {
@@ -172,7 +206,9 @@ export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bl
   }
 
   // 同一個系統的依據合成一條（「紫微：官祿宮太陽、巨門」「占星：天頂金牛座、太陽金牛座」）；
-  // 系統一樣多時，依據多的排前面（同一個系統兩處都指向它，比只有一處明顯）
+  // 系統一樣多時，依據多的排前面（同一個系統兩處都指向它，比只有一處明顯）；紫微另外三宮的星合起來算一處，
+  // 不然三宮各湊一顆就排到官祿宮和占星都明講的前面
+  const spots = (list) => list.filter((x) => !x.side).length + (list.some((x) => x.side) ? 1 : 0);
   const sourcesOf = (list) => [...new Set(list.map((x) => x.system))].map((sys) => {
     const items = list.filter((x) => x.system === sys).map((x) => x.source);
     const head = `${sys}：`;
@@ -185,8 +221,8 @@ export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bl
     const main = list.filter((x) => x.system !== '血型');
     const blood = (list.find((x) => x.system === '血型') || {}).source || null;
     const count = new Set(main.map((x) => x.system)).size;
-    return { key, ...NATURES[key], count, weight: count + (blood ? 0.5 : 0), bases: main.length, sources: sourcesOf(main), blood };
-  }).sort((a, b) => b.weight - a.weight || b.bases - a.bases);
+    return { key, ...NATURES[key], count, weight: count + (blood ? 0.5 : 0), bases: main.length, spots: spots(main), sources: sourcesOf(main), blood };
+  }).sort((a, b) => b.weight - a.weight || b.spots - a.spots);
   const consensus = ranked.filter((n) => n.count >= 2).slice(0, 3);
   const natures = consensus.length ? consensus : ranked.slice(0, 2);
 
@@ -297,8 +333,10 @@ function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null, who = 
     const first = ziwei.palaces.filter((p) => p.decadal).sort((x, y) => x.decadal[0] - y.decadal[0])[0];
     const next = cur ? ziwei.palaces.find((p) => p.decadal && p.decadal[0] === cur.decadal[1] + 1) : first && age !== null && age < first.decadal[0] ? first : null;
     // 現在這一步照今年的年紀講（和紫微工具 ziweiSummary 同一句：長輩那一步可能五十幾歲就開始）
-    const describe = (p, life) => p && { palace: p.name, ages: `虛歲 ${p.decadal[0]}–${p.decadal[1]} 歲`, focus: decadeFocus(p.name, p.decadal[0], life) };
-    decade = { current: describe(cur, lifeAt(birth.y, today.y)), next: describe(next) };
+    const describe = (p, at) => p && { palace: p.name, ages: `虛歲 ${p.decadal[0]}–${p.decadal[1]} 歲`, focus: decadeFocus(p.name, p.decadal[0], at) };
+    const life = lifeAt(birth.y, today.y);
+    // work：這十年的四化對工作的影響，只給上班年紀的人看（孩子、長輩不講工作上的事）
+    decade = { current: cur && { ...describe(cur, life), work: life === 'work' ? decadeWork(ziwei) : '' }, next: describe(next) };
   }
   return { years: out, dayun, decade };
 }

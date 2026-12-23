@@ -47,6 +47,7 @@ export const FEATURES = [
   // ── 命盤：八字
   { name: '八字命盤', where: '命盤', keys: ['八字', '四柱', '排盤', '命盤', '日主', '天干地支'], go: { tool: 'bazi', focus: 'bazi-chart' } },
   { name: '喜用神', where: '命盤・八字命盤', keys: ['喜用', '用神', '忌神', '五行', '缺什麼', '五行缺', '調候', '幸運五行'], go: { tool: 'bazi', focus: 'bazi-yongshen' } },
+  { name: '用過去的年份核對喜用神', where: '命盤・八字命盤', keys: ['三種取法', '扶抑', '調候法', '格局法', '改選喜用神', '換喜用神', '喜用神準不準', '過去的年份', '校準'], go: { tool: 'bazi', focus: 'ys-past' } },
   { name: '十神', where: '命盤・八字命盤', keys: ['十神關係', '比肩', '劫財', '食神', '傷官', '七殺', '偏印', '正印', '正官'], go: { tool: 'bazi', focus: 'bazi-shishen' } },
   { name: '格局', where: '命盤・八字命盤', keys: ['八字格局', '月令', '成格', '破格'], go: { tool: 'bazi', focus: 'bazi-geju' } },
   { name: '神煞', where: '命盤・八字命盤', keys: ['桃花星', '驛馬', '華蓋', '天乙貴人', '羊刃', '魁罡', '紅鸞', '天喜'], go: { tool: 'bazi', focus: 'bazi-shensha' } },

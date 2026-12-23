@@ -464,8 +464,8 @@ export function peopleMaster(bazi, ys, { name = '你', pron = name === '你' ? '
     { tone: 'info', text: `對${P}多重要照喜用、不照數量：喜用「${ys.primary}」那一類最需要、「${ys.secondary}」也需要，忌神「${ys.avoid.join('、')}」那幾類適量就好，其他平常。` },
     { tone: 'info', text: `特別幫得上的生肖照天乙貴人查：日干${me.dayGan}、年干${me.yearGan}查到${ty.zhis.join('、')}，也就是屬${ty.animals.join('、')}的人（和貴人專題、名單上的「貴人生肖」同一張表）。` },
   ];
-  // 從格：兩派說法並列（八字卡也是這樣寫），不只講扶抑法這一邊
-  if (ys.special) {
+  // 從格：兩派說法並列（八字卡也是這樣寫），不只講一邊；兩派取的主要五行一樣就不用講
+  if (ys.special && ys.special.alt.primary !== ys.primary) {
     const sp = roleOf(dm, ys.special.alt.primary);
     why.push({ tone: 'info', text: `這個盤合「${ys.special.name}」的條件：從格一派主張順勢，喜用改取「${ys.special.alt.primary}」，最需要的就換成${brief(sp)}。` });
   }

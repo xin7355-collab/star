@@ -114,14 +114,14 @@ test('小凱（孩子，沒有一型兩家同斷）：深入說明與總評都�
   const p = person(mk(2018, 6, 24, 8), '男', 'AB', '小凱');
   assert.equal(p.young, true);
   const m = p.fit();
-  assert.equal(m.verdict, '小凱的工作天賦沒有兩家同斷：專業技術型、穩定制度型各只有一家說到，先不下結論。');
+  assert.equal(m.verdict, '小凱的工作天賦沒有兩家同斷：專業技術型、管理決策型各只有一家說到，先不下結論。');
   assert.equal(m.points[0].so, `只當參考：社團、比賽、專題先挑用得到「${NATURES.expert.edge}」的試試看，做得來再往這一型走；要防的是${NATURES.expert.trap}。`);
   assert.deepEqual(lintMaster(m), []);
   const k = p.master();
   assert.equal(k.verdict, '小凱將來最合「汽機車維修」這一類的工作。');
   const t = k.points.find((x) => x.claim.startsWith('天賦'));
   assert.equal(t.claim, '天賦：沒有兩家同斷');
-  assert.equal(t.because, '八字：建祿格指向專業技術型，占星：天頂金牛座、太陽巨蟹座都指向穩定制度型，各只有一家說到，先不下結論。');
+  assert.equal(t.because, '八字：建祿格指向專業技術型，紫微：官祿宮紫微、財帛宮廉貞都指向管理決策型，各只有一家說到，先不下結論。');
   assert.equal(t.so, '多接觸不同的活動，記下小凱做得最起勁的是哪一類，再定方向。');
   // 「從小試試看」也不叫人挑「用得到天賦的」：沒有天賦可挑
   assert.equal(k.remedies[0].steps[0], '社團、營隊、比賽：不同類的各試一種，玩一學期看看。');

@@ -127,9 +127,15 @@ test('紫微老師卡看長輩：阿嬤、媽媽重現的句子換掉；判斷�
   assert.equal(M.points.find((p) => p.claim.startsWith('現在這十年')).so, '重心放在出外與環境變動：旅遊、搬家、到外地住的機會多。');
   assert.ok(M.points.map((p) => p.claim).includes('2026 年（64 歲）兄弟姊妹和朋友要多花心力'), M.points.map((p) => p.claim).join('／'));
   assert.equal(M.points.find((p) => p.claim.startsWith('先天較辛苦')).so, '先把身體顧好，凡事慢慢來、穩穩過。');
-  assert.equal(M.closing, '現在守住就是贏：虛歲 72 歲起轉順，日子輕鬆一點。');
+  // 大限四化算進來以後（V2 B5）：現在這十年和 72 歲那一步都是平，不再寫「轉順」
+  assert.equal(M.closing, '大運起伏不大：身體顧好，日子就過得安穩。');
   oldOk(M, '媽媽');
   assert.deepEqual(lintMaster(M, { birthYear: 1962, year: TODAY.y }), []);
+  // 現在辛苦、下一步轉順的長輩（虛構的三嬸 1961/6/8 14:00）：講哪一歲起輕鬆
+  const zb = chart({ y: 1961, m: 6, d: 8 }, 14, '女');
+  const B = masterOf(zb, ziweiSummary(zb, { life: 'old' }), 1961, 'old', '三嬸');
+  assert.equal(B.closing, '現在守住就是贏：虛歲 73 歲起轉順，日子輕鬆一點。');
+  assert.deepEqual(lintMaster(B, { birthYear: 1961, year: TODAY.y }), []);
 });
 
 test('紫微老師卡看長輩：1940～1966 年出生各種盤，看得到的字不寫上班族的事；福氣、功課、今年的化忌走到各宮；判斷和大人版一樣', () => {
