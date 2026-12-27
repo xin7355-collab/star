@@ -14,6 +14,38 @@ export const POSTER = {
   track: 'rgba(255,255,255,0.12)',
 };
 
+// 「一張圖看完」（ui/overview-poster.js）：頁首是夜空、內文是米白紙底，手機上和印出來都好讀。
+// tone 的鍵是 core/overview.js 的狀態數字（2 順、1 偏順／旺、0 平、-1 偏守／守、-2 守）：兩色加中性灰，每一格同時寫字，不靠顏色分辨。
+// 五行照傳統配色（金用金色、土用咖啡色），過 dataviz 的色弱檢查；每一塊都寫著是哪一行。文字對比由 tests/overview-poster.test.js 量。
+export const PAPER = {
+  bg: '#f4ecdb',
+  card: '#fffaf0',
+  line: '#e0d2b0',
+  ink: '#2a2140',
+  sub: '#5d5470',
+  gold: '#c9a24a',
+  goldInk: '#8a6414',
+  dot: '#cbbf9f',
+  night: ['#1b1440', '#3a2a78'],
+  nightText: '#fff6dc',
+  nightGold: '#e9c46a',
+  nightSub: '#d9cff0',
+  seal: '#b3372b',
+  sealText: '#fff3e6',
+  tone: {
+    2: { ink: '#ffffff', fill: '#17694f', word: '#17694f' },
+    1: { ink: '#14553f', fill: '#cde8db', word: '#1d6b50' },
+    0: { ink: '#5d5470', fill: '#ebe4d6', word: '#5d5470' },
+    '-1': { ink: '#8a3a12', fill: '#fbdcc4', word: '#a5430f' },
+    '-2': { ink: '#ffffff', fill: '#a92f22', word: '#a92f22' },
+  },
+  wx: { 木: '#23804c', 火: '#d8402f', 土: '#7d4600', 金: '#c99a00', 水: '#2158a8' },
+  // 金色的底放白字看不清楚（對比 2.5），改放深色字
+  wxInk: { 木: '#ffffff', 火: '#ffffff', 土: '#ffffff', 金: '#2a2140', 水: '#ffffff' },
+  // 幸運色（core/daily.js 的顏色名稱）：照字面的顏色畫一個小圓，旁邊寫著名稱
+  swatch: { 綠色: '#2f8a4e', 紅色: '#cf3a2c', 紫色: '#6a3fa0', 黃色: '#e6b422', 咖啡色: '#7d4a1e', 白色: '#ffffff', 金色: '#c99a00', 藍色: '#2158a8', 黑色: '#22202b' },
+};
+
 export const LEVEL = { high: '#4fc4a0', mid: '#f2a541', low: '#f0854b', poor: '#f0644f' };
 
 // 塔羅牌面（SVG 漸層的色票；SVG 的 stop-color 不能用 CSS 變數，所以放這裡）：

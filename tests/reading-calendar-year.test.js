@@ -38,7 +38,7 @@ const sysPoints = (r, sys) => yearArea(r).points.filter((x) => x.system === sys)
 // 1 月多出來的只有「從哪天起」：拿掉以後要和立春、春節以後看一字不差
 const BAZI_NOTE = '（2 月初立春起）';
 const zwNote = (d) => `農曆新年（${d.m}/${d.d}）起，`;
-const texts = (m) => [m.verdict, ...m.points.flatMap((p) => [p.claim, p.because, p.so]), ...m.why.map((w) => w.text), ...m.remedies.flatMap((r) => [r.title, ...r.steps]), ...m.boosts, ...m.conflicts, ...m.singles.map((x) => x.text), ...m.posterLines];
+const texts = (m) => [m.verdict, ...m.points.flatMap((p) => [p.claim, p.because, p.so]), ...m.why.map((w) => w.text), ...m.remedies.flatMap((r) => [r.title, ...r.steps]), ...m.boosts, ...m.conflicts, ...m.singles.map((x) => x.text), ...Object.values(m.brief).flat().filter(Boolean)];
 const MAR = { y: 2027, m: 3, d: 1 };
 const DING = yearMutagenTable()['丁'];
 

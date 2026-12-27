@@ -221,6 +221,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--gold); outl
 
 /* ── 我的 */
 .summary-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); color: var(--muted); font-size: var(--fs-body-s); }
+/* 字太長時字自己折行，按鈕不要被擠成兩行 */
+.summary-row > .btn { flex: none; }
 .hero { display: flex; align-items: center; gap: var(--sp-card); margin-bottom: var(--sp-2); }
 .glyph {
   width: 64px; height: 64px; flex: none;
@@ -621,6 +623,7 @@ ol.tc-row { list-style: none; margin: var(--sp-2) 0 var(--sp-3); padding: 0; dis
 @keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 .sheet-top { display: flex; justify-content: space-between; align-items: center; }
+.sheet-pics { display: grid; gap: var(--sp-3); }
 .sheet-img { width: 100%; height: auto; border-radius: 12px; display: block; -webkit-touch-callout: default; }
 .toast {
   position: fixed; left: 16px; right: 16px; z-index: 60;

@@ -313,13 +313,13 @@ const ctx = {
   go,
   toast,
   sheet,
-  share(spec, filename) {
+  share(spec, filename, more) {
     // 匿名版要藏的名字：名單上每個人的暱稱、本名、藝名（配對、家人的圖卡會出現別人的名字）
     const anonymize = (s) => anonymizeSpec(s, namesOf(state.people));
     // 圖卡程式按了分享才載入：第一次打開的下載量預算（360KB）只剩 1KB 多，不放進一開始就下載的檔案（2026-12-15）。
     // 換版途中新舊檔案混用時照全 App 的做法自動重載一次（failureText），沒網路就說要確認網路
-    import('./ui/poster.js')
-      .then(({ sharePoster }) => sharePoster(spec, { filename, sheet, anonymize, notify: toast }))
+    return import('./ui/poster.js')
+      .then(({ sharePoster }) => sharePoster(spec, { filename, sheet, anonymize, notify: toast, ...more }))
       .catch((err) => {
         const text = failureText(err, err.message || '圖卡產生失敗，請再試一次', { net: '圖卡的程式下載不到：確認網路後再按一次分享。' });
         if (text) toast(text);

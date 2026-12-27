@@ -206,12 +206,12 @@ test('老師卡：長輩的魅力特質平常宜多做「上台、帶動氣氛�
   const syn = (name, birthYear, r = charm) => synthesize(r, { name, year: TODAY.y, birthYear });
   const po = syn('阿嬤', 1950);
   assert.match(po.verdict, /^阿嬤命中最明顯的是「有魅力、受歡迎」，平常宜多做上台、帶動氣氛的事；/);
-  assert.equal(po.posterLines[1], '阿嬤平常宜多做上台、帶動氣氛的事；最大的功課是朋友多、分寸難拿捏。');
+  assert.deepEqual([po.brief.fit, po.brief.lesson], ['平常宜多做上台、帶動氣氛的事', '朋友多、分寸難拿捏']);
   const kid = syn('小晴', 2016);
-  assert.equal(kid.posterLines[1], '小晴將來宜做靠個人魅力的工作；最大的功課是朋友多、分寸難拿捏。');
+  assert.deepEqual([kid.brief.fit, kid.brief.lesson], ['將來宜做靠個人魅力的工作', '朋友多、分寸難拿捏']);
   const me = syn('王小明', 1990);
   assert.match(me.verdict, /^王小明命中最明顯的是「有魅力、桃花多」，宜做靠個人魅力的工作；/);
-  assert.equal(me.posterLines[1], '王小明宜做靠個人魅力的工作；最大的功課是選擇多、難定下來。');
+  assert.deepEqual([me.brief.fit, me.brief.lesson], ['宜做靠個人魅力的工作', '選擇多、難定下來']);
   // 人緣好（斷語點名過，金星、夫妻宮也這樣說）：感情那一點的標題
   const sociable = fake([
     { system: '占星', source: '占星：太陽雙子座', tags: ['social'] },
@@ -223,10 +223,10 @@ test('老師卡：長輩的魅力特質平常宜多做「上台、帶動氣氛�
   // 真的盤也碰得到（虛構的長輩）：1936/12/8 07:00 女的斷語、1941/10/15 07:00 女的圖卡、1936/5/23 07:00 女的感情標題
   const real = (d, g) => { const { R } = chartOf(inputOf(...d), g); return synthesize(R, { name: '阿嬤', year: TODAY.y, birthYear: d[0] }); };
   assert.match(real([1936, 12, 8, 7], '女').verdict, /或上台、帶動氣氛的事/);
-  assert.ok(real([1941, 10, 15, 7], '女').posterLines.some((l) => l.endsWith('最大的功課是朋友多、分寸難拿捏。')));
+  assert.equal(real([1941, 10, 15, 7], '女').brief.lesson, '朋友多、分寸難拿捏');
   assert.ok(real([1936, 5, 23, 7], '女').points.some((p) => p.claim === '感情：人緣好、朋友多'));
   for (const M of [po, real([1936, 12, 8, 7], '女'), real([1941, 10, 15, 7], '女'), real([1936, 5, 23, 7], '女')]) {
-    for (const t of [M.verdict, ...M.posterLines, ...M.points.flatMap((p) => [p.claim, p.because, p.so])]) assert.doesNotMatch(clean(t), OLD_BAD, t);
+    for (const t of [M.verdict, ...Object.values(M.brief).flat(), ...M.points.flatMap((p) => [p.claim, p.because, p.so])]) assert.doesNotMatch(clean(t), OLD_BAD, t);
   }
 });
 
@@ -246,7 +246,7 @@ test('掃 120 個虛構長輩（1936–1966 年生）：人生專題感情、綜
     assert.equal(C.life, 'old', String(y));
     const love = loveOf(C);
     const M = synthesize(R, { name: '阿嬤', year: TODAY.y, birthYear: y });
-    const texts = [...textsOf(love), ...R.areas.find((a) => a.id === 'love').points.map((p) => p.text), M.verdict, ...M.posterLines,
+    const texts = [...textsOf(love), ...R.areas.find((a) => a.id === 'love').points.map((p) => p.text), M.verdict, ...Object.values(M.brief).flat(),
       ...M.points.flatMap((p) => [p.claim, p.because, p.so])].filter(Boolean);
     for (const t of texts) assert.doesNotMatch(clean(t), OLD_BAD, `${y}：${t}`);
     for (const [k, re] of Object.entries({ good: /和另一半出遊/, amount: /異性緣也好|緣分要靠自己經營/, star: /兩個人要常聊天|常是家裡的靠山|和異性來往要有分寸|兩個人要多互相包容|女生的另一半常是個性強的人|講公平、求和氣/, closing: /有伴的多一起出門走走|先把身體顧好/ })) {

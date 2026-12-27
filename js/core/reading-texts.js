@@ -252,6 +252,17 @@ const PALACE_DOMAIN_LIFE = {
 /** 這一宮管的事（life：young／work／old，沒給照上班年紀） */
 export const palaceDomain = (palace, life = 'work') => (PALACE_DOMAIN_LIFE[palace] && PALACE_DOMAIN_LIFE[palace][life]) || PALACE_DOMAIN[palace];
 
+// 12 宮各管什麼的短說法：紫微工具的地圖、「一張圖看完」的命盤格子（格子裡放得下、手機上 13px 以上讀得到）
+const PALACE_SHORT = { 命宮: '你自己', 兄弟: '手足、同事', 夫妻: '感情婚姻', 子女: '子女晚輩', 財帛: '賺錢花錢', 疾厄: '身體', 遷移: '出外', 僕役: '朋友人脈', 官祿: '工作', 田宅: '家和房子', 福德: '心情享受', 父母: '長輩上司' };
+// 看孩子（未滿 18 歲）的地圖：宮一樣，講孩子會碰到的事（12/17：六歲的小寶地圖寫「賺錢花錢」「工作」「長輩上司」）。
+// 子女和宮管的事同一組人（學弟妹、才藝，第十八輪）；看長輩（六十歲以上）不寫「同事」「工作」「上司」「賺錢」（第十九輪）
+const PALACE_SHORT_LIFE = {
+  young: { 兄弟: '手足、同學', 夫妻: '將來感情', 子女: '學弟妹才藝', 財帛: '零用錢', 僕役: '朋友同學', 官祿: '讀書', 田宅: '家庭', 父母: '父母師長' },
+  old: { 兄弟: '手足、老友', 子女: '子孫晚輩', 財帛: '積蓄花用', 官祿: '手上的事', 父母: '長輩文書' },
+};
+/** 這一宮管什麼的短說法（life：young／work／old，沒給照上班年紀） */
+export const palaceShort = (palace, life = 'work') => (PALACE_SHORT_LIFE[life] && PALACE_SHORT_LIFE[life][palace]) || PALACE_SHORT[palace];
+
 // 十四主星的特質關鍵字（家人關係「你眼中的他」與各宮的組句共用）
 export const STAR_KEYWORDS = {
   紫微: '有主見、愛面子、能扛事', 天機: '聰明、想很多、點子多', 太陽: '熱心、大方、付出多', 武曲: '務實、直接、重承諾',

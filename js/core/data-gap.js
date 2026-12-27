@@ -21,6 +21,15 @@ export function gapSpan({ noHour = false, noGender = false }) {
   const lack = [noHour && '出生時間', noGender && '性別'].filter(Boolean).join('、');
   return lack ? `沒填${lack}：排不出紫微，只看八字${noHour ? '的年、月、日' : ''}，把握最高到「普通」。` : '';
 }
+/**
+ * 一張圖看完（overview.js）：圖會傳出去，看圖的人看不到 App 裡的提醒，所以少看了什麼要寫在圖上。
+ * guess：時辰是推測的（盤照推測的時辰排得出來，但不能當成和有出生時間的人一樣準）
+ */
+export function gapOverview({ noHour = false, noGender = false, guess = false }) {
+  if (guess) return '出生時間是推測的：和時辰有關的部分只能參考。';
+  if (noHour) return `${LACK}少看紫微和上升星座，八字${THREE}。`;
+  return noGender ? '沒填性別：少看紫微。' : '';
+}
 /** 解惑的「你的命盤」那一段（卦和出生時間無關） */
 export const gapChart = (name) => `${LACK}「${name}的命盤」少看紫微，八字${THREE}。`;
 

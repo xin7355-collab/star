@@ -84,3 +84,19 @@ export async function loadProfile(ctx, p, input, opts, { mayaTime = null, withNa
   if (!p.bloodType) missing.push('血型（選填）');
   return { natal, bazi, ziwei, ziweiError: zw && !zw.ok ? zw.error : null, maya, name, chenggu, reading, lifePathNumber: reading.lifePathNumber, missing, edgeNote };
 }
+
+/**
+ * 人生專題（財運、感情、貴人…）共用的資料：人生專題頁和「一張圖看完」用同一份，同一個人同一題才不會兩種說法。
+ * @param prof loadProfile 的結果
+ */
+export async function topicsOf(p, prof, input, opts) {
+  const [T, Z, MK, MT] = await Promise.all([import('../core/topics.js'), import('../core/ziwei.js'), import('../core/maya-kin.js'), import('../core/maya-texts.js')]);
+  // 瑪雅支持位：貴人專題用一句話（瑪雅的規則在 maya-master，這裡只拿結果）
+  const kin = MK.mayaKin(input.date, opts.mayaCount);
+  const analog = kin ? MK.kinInfo(kin.oracle.analog.kin) : null;
+  return T.topicContext({
+    bazi: prof.bazi, ziwei: prof.ziwei, natal: prof.natal, reading: prof.reading, quiz: p.quiz || null, gender: p.gender || '', today: opts.today,
+    table: prof.ziwei ? Z.yearMutagenTable({ school: opts.ziweiSchool, yearDivide: opts.ziweiYear, sect: opts.sect }) : null,
+    lifePath: prof.lifePathNumber, mayaAnalog: analog ? `「${analog.title}」（擅長${MT.SEAL_SELF[analog.seal.n].skill}）` : null,
+  });
+}

@@ -14,6 +14,7 @@ import { tw } from './zh.js';
 export const FEATURES = [
   // ── 命盤：整體分析
   { name: '綜合解讀', where: '命盤', keys: ['綜合', '總覽', '整體', '多系統', '老師解盤', '解盤'], go: { tool: 'reading' } },
+  { name: '一張圖看完（存成圖）', where: '命盤・綜合解讀', keys: ['圖卡', '全解析', '解析圖', '存圖', '存成圖', '海報', '傳給家人'], go: { tool: 'reading', focus: 'reading-overview' } },
   { name: '各系統怎麼說', where: '命盤・綜合解讀', keys: ['各系統', '每個系統', '原始資料'], go: { tool: 'reading', focus: 'reading-systems' } },
   { name: '財運（正財、偏財）', where: '命盤・人生專題', keys: ['財運', '正財', '偏財', '賺錢', '錢', '財庫', '投資', '副業', '守財'], go: { tool: 'topics', topic: 'money', focus: 'topic-master' } },
   { name: '感情與婚姻', where: '命盤・人生專題', keys: ['感情', '桃花', '姻緣', '婚姻', '戀愛', '正緣', '結婚'], go: { tool: 'topics', topic: 'love', focus: 'topic-master' } },

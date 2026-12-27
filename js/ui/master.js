@@ -43,8 +43,9 @@ export function basisDetails(basis) {
  * @param {{title?:string, sub?:string, badge?:{text:string, cls?:string}|null, verdict:string, lead?:Node[], why?:{tone:string,text:string}[],
  *   points?:{tone?:string, claim:string, because?:string, so?:string, sumSo?:string, inVerdict?:boolean}[],
  *   remedies?:{title:string, steps:string[], note?:string}[], boosts?:string[], extra?:Node[], combos?:{label:string, why:string, go:any[]}[],
- *   tail?:Node|Node[], onGo?:(view:string, opts:object)=>void, notice?:Node[], fullOpen?:boolean, span?:boolean}} o
+ *   tail?:Node|Node[], onGo?:(view:string, opts:object)=>void, notice?:Node[], act?:Node|Node[], fullOpen?:boolean, span?:boolean}} o
  * tail：卡底的動作（存到紀錄、存成圖卡、加到行事曆），永遠看得到
+ * act：看完結論就會想按的動作（綜合解讀的「一張圖看完」），放在三行結論下面，不用滑過「搭配看」才找得到
  * closing：老師叮嚀（最後一句，口吻範本的「收尾安撫」：什麼時候轉、現在做什麼），放在三行結論下面、不收起來
  * 三行結論（#231）：一張以前 2–5 屏、滑不到化解。斷語下面先列 3 點，其餘（含 extra）收進「看完整解讀」；
  *   lead、notice（缺資料這類影響結論的提醒）、搭配看留在外面。fullOpen：重畫時保持打開（配對換關係）
@@ -53,7 +54,7 @@ export function basisDetails(basis) {
  *   傳 false，不寫兩次
  */
 /* inline：放在別的卡片裡面（例如瑪雅密碼的摺疊區塊），不再包一層卡片；id 給 design-qa 和捲動定位用 */
-export function masterCard({ title = '老師怎麼看', sub = '斷語、原因、化解，一次講清楚', badge = null, verdict, lead = [], points = [], pointsTitle = '重點：為什麼、怎麼做', why = [], remedies = [], boosts = [], extra = [], combos = [], tail = [], closing = '', onGo = null, whyTitle = WHY_DEFAULT, remedyTitle = '怎麼化解', boostTitle = '好的地方怎麼用', inline = false, id = null, notice = [], fullOpen = false, basis = null, span = true }) {
+export function masterCard({ title = '老師怎麼看', sub = '斷語、原因、化解，一次講清楚', badge = null, verdict, lead = [], points = [], pointsTitle = '重點：為什麼、怎麼做', why = [], remedies = [], boosts = [], extra = [], combos = [], tail = [], closing = '', onGo = null, whyTitle = WHY_DEFAULT, remedyTitle = '怎麼化解', boostTitle = '好的地方怎麼用', inline = false, id = null, notice = [], act = [], fullOpen = false, basis = null, span = true }) {
   const pts = (points || []).filter((p) => p && p.claim);
   const top = pickTop(pts);
   const hasExtra = [extra].flat(Infinity).some(Boolean);
@@ -101,12 +102,13 @@ export function masterCard({ title = '老師怎麼看', sub = '斷語、原因�
       about,
       gapLine(basis),
       notice,
+      act,
       h('details', { class: 'more master-full', open: fullOpen },
         h('summary', { text: `看完整解讀（${pts.length} 個重點${remedies.length ? `、${remedyTitle}` : ''}）` }),
         full,
         extra,
         basisBox),
-    ] : [full, close, about, gapLine(basis), notice, extra, basisBox],
+    ] : [full, close, about, gapLine(basis), notice, act, extra, basisBox],
     combos.length && onGo ? [
       h('h3', { text: '搭配看，看得更準' }),
       h('ul', { class: 'combos' }, combos.map((c) => h('li', {},

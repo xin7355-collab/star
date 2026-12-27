@@ -18,7 +18,7 @@ import { inPlace } from '../ui/in-place.js';
 import { revealResult } from '../ui/reveal.js';
 import { scrollToSection } from '../ui/scroll-to.js';
 import { GUESS_BY } from '../core/hour-windows.js';
-import { yearAge, spanAge, ageToday, QUIZ_AGE, lifeAt, liunianWords, OLD_WORK } from '../core/age.js';
+import { yearAge, spanAge, ageToday, QUIZ_AGE, lifeAt, lateInYear, liunianWords, OLD_WORK } from '../core/age.js';
 import { baziMaster, ziweiMaster, yearMaster, numerologyMaster } from '../core/master-texts.js';
 import { MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS, ziweiMethod } from '../core/schools.js';
 import { basisText } from '../core/sources.js';
@@ -69,14 +69,6 @@ const PALACE_FIELD = { 命宮: 'ming', 官祿: 'career', 夫妻: 'love', 財帛:
 // 改講「星的特質表現在這一宮管的事上」（讀書與學業、零用錢、手上的工作與活動、積蓄與花錢的方式）。2026-12-18 第十九輪：
 // 長輩的財帛宮說明講積蓄，星的白話卻寫「靠腦袋賺錢」「越努力越有錢」，同一格前後兩種年紀
 const FIELD_SKIP = { young: ['官祿', '財帛'], old: ['官祿', '財帛'] };
-// 12 宮各管什麼的地圖用的短說法（格子裡放得下、手機上 13px 以上讀得到）
-const PALACE_SHORT = { 命宮: '你自己', 兄弟: '手足、同事', 夫妻: '感情婚姻', 子女: '子女晚輩', 財帛: '賺錢花錢', 疾厄: '身體', 遷移: '出外', 僕役: '朋友人脈', 官祿: '工作', 田宅: '家和房子', 福德: '心情享受', 父母: '長輩上司' };
-// 看孩子（未滿 18 歲）的地圖：宮一樣，講孩子會碰到的事（12/17：六歲的小寶地圖寫「賺錢花錢」「工作」「長輩上司」）。
-// 子女和宮管的事同一組人（學弟妹、才藝，第十八輪）；看長輩（六十歲以上）不寫「同事」「工作」「上司」「賺錢」（第十九輪）
-const PALACE_SHORT_LIFE = {
-  young: { 兄弟: '手足、同學', 夫妻: '將來感情', 子女: '學弟妹才藝', 財帛: '零用錢', 僕役: '朋友同學', 官祿: '讀書', 田宅: '家庭', 父母: '父母師長' },
-  old: { 兄弟: '手足、老友', 子女: '子孫晚輩', 財帛: '積蓄花用', 官祿: '手上的事', 父母: '長輩文書' },
-};
 const WX_CLASS = { 木: 'wx-wood', 火: 'wx-fire', 土: 'wx-earth', 金: 'wx-metal', 水: 'wx-water' };
 const MUTAGEN_CLASS = { 化祿: 'mg-lu', 化權: 'mg-quan', 化科: 'mg-ke', 化忌: 'mg-ji' };
 const FLOW_VIEWS = [{ value: 'day', label: '今天' }, { value: 'month', label: '這個流月' }, { value: 'year', label: '今年' }];
@@ -469,10 +461,12 @@ export function mountDestiny(root, ctx) {
       h('div', { class: 'actions' }, hoursBtn(), h('button', { type: 'button', class: 'btn small ghost', text: '到「我的」補時間', onclick: () => ctx.go('me') })));
   }
 
-  function actions(p, type, title, summary, poster) {
+  /** first：排在「存到紀錄」前面的按鈕（綜合解讀的圖卡和報告）；同一排放得下，不另外多一排 */
+  function actions(p, type, title, summary, poster, first = []) {
     return h(
       'div',
-      { class: 'actions' },
+      { class: first.length ? 'actions fit' : 'actions' },
+      first,
       h('button', {
         type: 'button',
         class: 'btn',
@@ -903,7 +897,7 @@ export function mountDestiny(root, ctx) {
 
   // ── 紫微命盤
   async function drawZiwei(p, input, opts) {
-    const [{ buildZiwei, starTextOf, flowMonthRange, flowYearRange }, { rotateZiwei, twinsInfo }, { palaceText, zwStar, palaceDomain, onDomain, BRIGHTNESS_TEXT, mutagenIn }, { pairText, sanFang, mingPatterns, decadalNow, minorText }, { ziweiSummary }, F] = await Promise.all([import('../core/ziwei.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/ziwei-pattern.js'), import('../core/ziwei-summary.js'), import('../core/ziwei-flow.js')]);
+    const [{ buildZiwei, starTextOf, flowMonthRange, flowYearRange }, { rotateZiwei, twinsInfo }, { palaceText, zwStar, palaceDomain, palaceShort, onDomain, BRIGHTNESS_TEXT, mutagenIn }, { pairText, sanFang, mingPatterns, decadalNow, minorText }, { ziweiSummary }, F] = await Promise.all([import('../core/ziwei.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/ziwei-pattern.js'), import('../core/ziwei-summary.js'), import('../core/ziwei-flow.js')]);
     // 看孩子（未滿 18 歲）：宮管的事、生年四化、大限、流年、流月流日、老師卡講孩子會碰到的事；判斷不變（12/17）
     const life = lifeAt(input.date.y, opts.today.y);
     // 孩子的夫妻宮講的是長大以後的感情：今年、這個月走到這一宮時不叫孩子去看
@@ -1133,9 +1127,9 @@ export function mountDestiny(root, ctx) {
             return h('button', {
               type: 'button', class: `pal-map-cell${pal.name === '命宮' ? ' soul' : ''}`,
               style: { gridRow: String(pal.grid[0] + 1), gridColumn: String(pal.grid[1] + 1) },
-              'aria-label': `${pal.name}：管${palaceDomain(pal.name, life) || PALACE_SHORT[pal.name] || ''}${muts.length ? `，有${muts.join('、')}` : ''}，點了看放大說明`,
+              'aria-label': `${pal.name}：管${palaceDomain(pal.name, life)}${muts.length ? `，有${muts.join('、')}` : ''}，點了看放大說明`,
               onclick: () => showPalace(pal),
-            }, h('b', { text: pal.name }), h('span', { text: (PALACE_SHORT_LIFE[life] && PALACE_SHORT_LIFE[life][pal.name]) || PALACE_SHORT[pal.name] || '' }),
+            }, h('b', { text: pal.name }), h('span', { text: palaceShort(pal.name, life) }),
             muts.length ? h('span', { class: 'pal-map-mg' }, muts.map((m) => h('span', { class: `mg ${MUTAGEN_CLASS[m]}`, text: m.slice(1) }))) : null);
           }),
           h('div', { class: 'pal-map-center', 'aria-hidden': 'true' }, h('b', { text: '12 宮' }), h('span', { text: '每一宮管人生的一件事；點一宮看放大說明' })))),
@@ -1641,6 +1635,14 @@ export function mountDestiny(root, ctx) {
       h('p', { class: 'muted small', text: `測驗日期：${p.quiz.at || '（沒有紀錄）'}。` }));
   }
 
+  /** 綜合解讀的缺資料提醒。只有一顆按鈕時和字排同一列：各佔一列的話缺血型的人這張卡超過 1.6 屏 */
+  function missingNotice(missing, noTime) {
+    const text = `補上${missing.join('、')}，參與的系統會更多。`;
+    const fillIn = h('button', { type: 'button', class: 'btn small', text: '到「我的」補資料', onclick: () => ctx.go('me') });
+    return noTime ? [h('p', { class: 'warn', text }), h('div', { class: 'actions' }, fillIn, hoursBtn())]
+      : h('div', { class: 'summary-row' }, h('span', { class: 'warn', text }), fillIn);
+  }
+
   async function drawReading(p, input, opts) {
     const [prof, TC, SY, QA, QE] = await Promise.all([loadProfile(ctx, p, input, opts, { mayaTime: mayaTwinTime(p, input) }), import('../core/trait-check.js'), import('../core/synthesis.js'),
       import('../core/quiz-audit.js'), import('./quiz-edit.js')]);
@@ -1654,7 +1656,24 @@ export function mountDestiny(root, ctx) {
     // 老師解盤：只採用兩個以上系統一致的說法；有測驗就用測驗當裁判（使用者回饋「綜合解讀只是各別加起來」）
     // schools：紫微、瑪雅照設定排的派別（loadProfile 用同一組設定），「依據與限制」的流派照它寫
     const schools = { ziwei: opts.ziweiSchool === 'zhongzhou' ? 'ziwei-zhongzhou' : 'ziwei-default', maya: opts.mayaCount === 'traditional' ? 'maya-traditional' : 'maya-dreamspell' };
-    const syn = SY.synthesize(r, { quiz: p.quiz || null, name: who, year: opts.today.y, circular, birthYear: input.date.y, schools, noHour: !input.time });
+    const synOf = (name) => SY.synthesize(r, { quiz: p.quiz || null, name, year: opts.today.y, circular, birthYear: input.date.y, schools, noHour: !input.time, late: lateInYear(opts.today, { year: opts.today.y }) });
+    const syn = synOf(who);
+    let drawing = false;
+    const overviewBtn = h('button', { type: 'button', class: 'btn primary', id: 'reading-overview', text: '一張圖看完', onclick: async () => {
+      // 不用 disabled：按鈕會失去焦點，關掉分享面板後焦點回不來
+      if (drawing) return;
+      drawing = true;
+      overviewBtn.textContent = '正在畫圖…';
+      try {
+        const { shareOverview } = await import('./overview.js');
+        await shareOverview(ctx, { p, input, opts, prof, synOf });
+      } catch (err) {
+        const text = failureText(err, '圖沒有畫出來：再按一次；一直不行，把 App 從多工畫面往上滑掉再打開。', { net: STALE_TEXT.fetch });
+        if (text) ctx.toast(text);
+      }
+      drawing = false;
+      overviewBtn.textContent = '一張圖看完';
+    } });
     const areas = r.areas.map((a) => h(
       'details',
       { class: 'area' },
@@ -1683,14 +1702,11 @@ export function mountDestiny(root, ctx) {
       remedyTitle: '要注意的地方',
       boosts: syn.boosts,
       basis: basisText(syn.basis, opts),
+      // 存檔和圖卡是同一種動作（把這份結論帶走），排成一排：分兩排時缺血型的人這張卡 1.69 屏，超過 1.6 屏。
+      // 存紀錄用 summary：斷語不接今年（三行結論已經列了），紀錄裡沒有三行結論，要把今年留著
+      act: actions(p, 'reading', '綜合解讀', syn.summary, null, [overviewBtn]),
       // 缺資料會讓結論少幾個系統：放在三行結論下面、「看完整解讀」外面，不能跟著收起來
-      notice: missing.length ? [
-        // 只缺一項時一行講得完（以前「補上這些資料，…：血型（選填）。」折成兩行，卡片多半屏）
-        h('p', { class: 'warn', text: `補上${missing.join('、')}，參與的系統會更多。` }),
-        h('div', { class: 'actions' },
-          h('button', { type: 'button', class: 'btn small', text: '到「我的」補資料', onclick: () => ctx.go('me') }),
-          !input.time ? hoursBtn() : null),
-      ] : [],
+      notice: missing.length ? missingNotice(missing, !input.time) : [],
       extra: [
         syn.notes.map((t) => h('p', { class: 'hint', text: t })),
         syn.conflicts.length ? [h('h3', { text: '說法不一致的地方' }), h('ul', { class: 'reasons syn-conflicts' }, syn.conflicts.map((t) => h('li', { class: 'tone-info', text: t }))),
@@ -1717,9 +1733,6 @@ export function mountDestiny(root, ctx) {
         { label: '工作與未來方向', why: syn.young ? '將來可以做的工作、現在先練什麼' : syn.old ? '擅長的領域、想找點事做時參考' : '具體的職業、薪水和準備度', go: ['destiny', { tool: 'career' }] },
         { label: '人生時間軸', why: '未來 10 年哪幾年順、哪幾年要守', go: ['destiny', { tool: 'liunian' }] },
       ],
-      // 圖卡就是這份老師解盤：存檔、圖卡放這張卡底下（以前在收起來的「各系統怎麼說」裡）
-      // 存紀錄用 summary：斷語不接今年（三行結論已經列了），紀錄裡沒有三行結論，要把今年留著
-      tail: actions(p, 'reading', '綜合解讀', syn.summary, { title: `${p.name}的老師解盤`, subtitle: `${syn.systems.length} 個系統合起來看`, lines: syn.posterLines }),
       onGo: (view, o) => (view === 'destiny' && o && o.tool ? switchTool(o.tool) : ctx.go(view, o)),
     });
     // 外面只留老師解盤；說中與不像、各系統原文、多胞胎怎麼看是依據，收起來

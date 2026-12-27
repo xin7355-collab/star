@@ -81,15 +81,15 @@ test('老師卡：十歲的小晴斷語、徽章、圖卡寫「對錢敏感、�
   const mq = synthesize(qing, { name: '小晴', year: TODAY.y, birthYear: 2016 });
   assert.match(mq.verdict, /^小晴命中最明顯的是「對錢敏感、懂得珍惜」/);
   assert.equal(mq.badge.text, '核心：對錢敏感');
-  assert.match(mq.posterLines[0], /「對錢敏感、懂得珍惜」/);
-  const kidTexts = [mq.verdict, mq.badge.text, ...mq.posterLines, ...mq.conflicts, ...mq.singles.map((s) => s.label),
+  assert.ok(mq.brief.traits.includes('對錢敏感、懂得珍惜'));
+  const kidTexts = [mq.verdict, mq.badge.text, ...Object.values(mq.brief).flat(), ...mq.conflicts, ...mq.singles.map((s) => s.label),
     ...mq.points.filter((p) => !p.claim.startsWith('長大後的感情')).flatMap((p) => [p.claim, p.because, p.so])];
   for (const t of kidTexts) assert.doesNotMatch(t, BAD.young, t);
 
   const po = readingOf(inputOf(1953, 10, 15, 9, 0), '女').R;
   const mp = synthesize(po, { name: '外婆', year: TODAY.y, birthYear: 1953 });
   assert.match(mp.verdict, /^外婆命中最明顯的是「愛思考、會分析」和「有魅力、受歡迎」/);
-  for (const t of [mp.verdict, ...mp.posterLines, ...mp.conflicts, ...mp.singles.map((s) => s.label), ...mp.points.flatMap((p) => [p.claim, p.because, p.so])]) {
+  for (const t of [mp.verdict, ...Object.values(mp.brief).flat(), ...mp.conflicts, ...mp.singles.map((s) => s.label), ...mp.points.flatMap((p) => [p.claim, p.because, p.so])]) {
     assert.doesNotMatch(t, BAD.old, t);
   }
   // 判斷不變：過門檻的特質、說法不一致的都一樣，只是名稱照年紀
@@ -177,7 +177,7 @@ test('掃 60 個虛構生日（孩子、長輩各半）：個性第一行、健�
     const st = strengthsOf({ gan: bazi.dayMaster.gan, natal, date: I.date }, { other: '小明', life });
     const tc = traitCheck(R.said, quiz, { life });
     const texts = [
-      personality(R), healthZw(R), M.verdict, M.badge.text, ...M.posterLines, ...M.conflicts, ...M.singles.map((s) => `${s.label}：${s.text}`),
+      personality(R), healthZw(R), M.verdict, M.badge.text, ...Object.values(M.brief).flat(), ...M.conflicts, ...M.singles.map((s) => `${s.label}：${s.text}`),
       ...M.points.filter((p) => !p.claim.startsWith('長大後的感情')).flatMap((p) => [p.claim, p.because, p.so]),
       ...st.lines, st.why, ...tc.systems.flatMap((s) => s.items.flatMap((it) => it.tags.map((t) => t.label))),
     ].filter(Boolean);

@@ -8,7 +8,7 @@ import { POSTER, LEVEL } from './palette.js';
 
 const W = 1080;
 const H = 1350;
-const FONT = '"PingFang TC", "Heiti TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif';
+export const FONT = '"PingFang TC", "Heiti TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif';
 
 const LEVEL_COLORS = LEVEL;
 
@@ -19,7 +19,7 @@ function levelColor(score) {
   return LEVEL_COLORS.poor;
 }
 
-function roundRect(ctx, x, y, w, hh, r) {
+export function roundRect(ctx, x, y, w, hh, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
   ctx.arcTo(x + w, y, x + w, y + hh, r);
@@ -29,33 +29,72 @@ function roundRect(ctx, x, y, w, hh, r) {
   ctx.closePath();
 }
 
-// 這些標點不放在一行的開頭：留在上一行尾巴，最多凸出一個字，還在卡片的留白裡
-const NO_START = '、，。；：！？）」…';
+// 換行的最小單位：前面的開括號、後面的標點跟著字走，一行才不會開頭是「，」、結尾是「（」；
+// 英數字整串不拆，後面接的年月日歲、括號裡的歲數也不分開（以前逐字換行，「2028 年（38 歲）」會斷成「20」「28 年…」兩行）
+const UNIT = /[「『（《]*(?:\d{4}(?: ?年)?（\d+ ?歲）|[A-Za-z0-9][\w./:%–+-]*(?: ?[年月日歲分])?|.)[、，。；：！？）」』》…]*/gsu;
+const TAIL_PUNCT = /[、，。；：！？）」』》]$/;
+// 中文的詞不拆到兩行（「身／體健康」）。舊的瀏覽器沒有斷詞功能時照單位換行，只是比較不好看
+const words = typeof Intl === 'object' && Intl.Segmenter ? new Intl.Segmenter('zh-Hant', { granularity: 'word' }) : null;
 
-/** 中文逐字換行，回傳畫完後的 y */
-function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
-  let line = '';
-  let lines = 0;
-  for (const ch of String(text)) {
-    const test = line + ch;
-    if (ctx.measureText(test).width > maxWidth && line && !NO_START.includes(ch)) {
-      lines += 1;
-      if (lines === maxLines) {
-        ctx.fillText(`${line.slice(0, -1)}…`, x, y);
-        return y + lineHeight;
+function unitsOf(text) {
+  const units = String(text).match(UNIT) || [];
+  if (!words) return units;
+  const starts = new Set([...words.segment(String(text))].map((s) => s.index));
+  const out = [];
+  let at = 0;
+  for (const u of units) {
+    // 這個位置在詞的中間：接到前一個單位後面，不能在這裡換行
+    if (out.length && !starts.has(at)) out[out.length - 1] += u;
+    else out.push(u);
+    at += u.length;
+  }
+  return out;
+}
+
+/**
+ * 把一段字切成一行一行（圖卡共用）。
+ * @param {number} first 第一行讓出多少寬度：前面已經先寫了粗體的標籤
+ */
+export function wrapLines(ctx, text, maxWidth, first = 0) {
+  // 比一整行還寬的單位（很長的英文名字）只能逐字拆
+  const units = unitsOf(text).flatMap((u) => (ctx.measureText(u).width > maxWidth ? [...u] : [u]));
+  const half = ctx.measureText('，').width / 2;
+  const fit = (max) => {
+    const lines = [];
+    let line = '';
+    for (const u of units) {
+      const next = line + u;
+      // 行尾的標點只佔左半格，凸出去半個字看不出來；不這樣算的話，常常為了一個逗號把前一個字擠到下一行
+      const hang = TAIL_PUNCT.test(next) ? half : 0;
+      if (line.trim() && ctx.measureText(next).width - hang > max - (lines.length ? 0 : first)) {
+        lines.push(line.trim());
+        line = u;
+      } else {
+        line = next;
       }
-      ctx.fillText(line, x, y);
-      y += lineHeight;
-      line = ch;
-    } else {
-      line = test;
     }
+    if (line.trim()) lines.push(line.trim());
+    return lines;
+  };
+  const lines = fit(maxWidth);
+  // 最後一行只剩兩三個字很難看：縮窄一點重排，讓上一行的字下來陪它（行數不能變多）
+  const last = (list) => ctx.measureText(list[list.length - 1]).width;
+  const enough = Math.max(half * 5, maxWidth * 0.2);
+  for (let k = 1; k <= 6 && lines.length > 1 && last(lines) < enough; k += 1) {
+    const again = fit(maxWidth - half * 2 * k);
+    if (again.length > lines.length) break;
+    if (last(again) >= enough) return again;
   }
-  if (line) {
-    ctx.fillText(line, x, y);
-    y += lineHeight;
-  }
-  return y;
+  return lines;
+}
+
+/** 換行後照行畫，超過 maxLines 的截掉加刪節號；回傳畫完後的 y */
+function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
+  const lines = wrapLines(ctx, text, maxWidth);
+  const shown = lines.slice(0, maxLines);
+  if (lines.length > maxLines) shown[maxLines - 1] = `${[...shown[maxLines - 1]].slice(0, -1).join('')}…`;
+  shown.forEach((line, i) => ctx.fillText(line, x, y + i * lineHeight));
+  return y + shown.length * lineHeight;
 }
 
 /**
@@ -160,37 +199,53 @@ function canvasToBlob(canvas) {
  * 為什麼不直接叫出系統分享面板：要讓使用者有機會選匿名，也先看到圖長什麼樣子；勾選會記住，下次預設一樣。
  * iOS 的 navigator.share 一定要在點擊當下呼叫，所以「分享」是面板裡的按鈕，不是打開面板時自動叫出。
  * @param {object} spec 圖卡內容
- * @param {{filename?:string, sheet:object, anonymize?:(spec:object)=>object, notify?:(msg:string)=>void}} opts
+ * @param {{filename?:string, sheet:object, anonymize?:(spec:object)=>object, notify?:(msg:string)=>void,
+ *   render?:(spec:object)=>{canvas:HTMLCanvasElement, title:string}[], anonLabel?:string}} opts
+ *   render：預設畫一張 1080×1350；「一張圖看完」傳自己的，是一到兩張長圖
  */
-export async function sharePoster(spec, { filename = 'star.png', sheet, anonymize = null, notify = null } = {}) {
+export async function sharePoster(spec, { filename = 'star.png', sheet, anonymize = null, notify = null, render = (s) => [{ canvas: renderPoster(s), title: s.title }], anonLabel = '匿名：不顯示名字、出生時間和提問' } = {}) {
   let anon = !!anonymize && load('shareAnon', false) === true;
-  let blob = null;
-  let url = null;
-  const img = h('img', { class: 'sheet-img', alt: spec.title || '圖卡' });
-  const link = h('a', { class: 'btn', download: filename, text: `下載 ${filename}` });
-  async function paint() {
-    const s = anon && anonymize ? anonymize(spec) : spec;
-    blob = await canvasToBlob(renderPoster(s));
-    if (url) URL.revokeObjectURL(url);
-    url = URL.createObjectURL(blob);
-    img.src = url;
-    img.alt = s.title || '圖卡';
-    link.href = url;
-  }
+  let shots = [];
+  let turn = 0;
+  const pics = h('div', { class: 'sheet-pics' });
+  const acts = h('div', { class: 'actions' });
+  const drop = (list) => list.forEach((x) => URL.revokeObjectURL(x.url));
   const probe = typeof File === 'function' ? new File([new Uint8Array(1)], filename, { type: 'image/png' }) : null;
   const canShare = !!(probe && navigator.canShare && navigator.canShare({ files: [probe] }));
-  const shareBtn = canShare ? h('button', {
-    type: 'button',
-    class: 'btn primary',
-    text: '分享／存到相簿',
-    onclick: async () => {
-      try {
-        await navigator.share({ files: [new File([blob], filename, { type: 'image/png' })] });
-      } catch (err) {
-        if (!err || err.name !== 'AbortError') notify?.('分享沒有成功：可以長按圖片存到相簿，或按「下載」');
-      }
-    },
-  }) : null;
+  const share = async () => {
+    try {
+      await navigator.share({ files: shots.map((x) => new File([x.blob], x.name, { type: 'image/png' })) });
+    } catch (err) {
+      if (!err || err.name !== 'AbortError') notify?.('分享沒有成功：可以長按圖片存到相簿，或按「下載」');
+    }
+  };
+  async function paint() {
+    const my = (turn += 1);
+    // 長圖要畫零點幾秒：這段時間按鈕先停用，不然勾了匿名馬上按分享，送出去的還是寫著名字的那一張
+    for (const el of acts.children) {
+      el.disabled = true;
+      el.removeAttribute('href');
+    }
+    const pages = render(anon ? anonymize(spec) : spec);
+    const next = [];
+    for (const [i, { canvas, title }] of pages.entries()) {
+      const { width, height } = canvas;
+      const blob = await canvasToBlob(canvas);
+      const url = URL.createObjectURL(blob);
+      next.push({ blob, url, tall: height > width * 1.5, name: i ? filename.replace('.png', `-${i + 1}.png`) : filename, img: h('img', { class: 'sheet-img', src: url, alt: title || '圖卡', width, height }) });
+      // iPhone 不會馬上收回畫布的記憶體，兩張長圖加起來二十幾 MB
+      canvas.width = 0;
+    }
+    // 先解碼再換上去，畫面才不會閃一下空白；allSettled：解不出來也照樣放，讓瀏覽器自己再試，不要整個面板都打不開
+    await Promise.allSettled(next.map((x) => x.img.decode()));
+    // 畫到一半又改了勾選、或關掉面板：這一批不要
+    if (my !== turn) return drop(next);
+    drop(shots);
+    shots = next;
+    fill(pics, shots.map((x) => x.img));
+    return fill(acts, canShare ? h('button', { type: 'button', class: 'btn primary', text: '分享／存到相簿', onclick: share }) : null,
+      shots.map((x, i) => h('a', { class: 'btn', href: x.url, download: x.name, text: shots.length > 1 ? `下載第 ${i + 1} 張` : `下載 ${x.name}` })));
+  }
   const anonBox = anonymize ? h('label', { class: 'check' },
     h('input', {
       type: 'checkbox',
@@ -198,14 +253,22 @@ export async function sharePoster(spec, { filename = 'star.png', sheet, anonymiz
       onchange: async (e) => {
         anon = e.target.checked;
         save('shareAnon', anon);
-        await paint();
+        try {
+          await paint();
+        } catch {
+          fill(pics, h('p', { class: 'warn', text: '這次沒有畫出來：關掉這個視窗，再按一次。' }));
+          fill(acts);
+        }
       },
     }),
-    h('span', { text: '匿名：不顯示名字、出生時間和提問' })) : null;
+    h('span', { text: anonLabel })) : null;
   await paint();
-  fill(sheet.body, img, anonBox, h('p', { class: 'hint center', text: '長按圖片也可以存到相簿或分享' }), h('div', { class: 'actions' }, shareBtn, link));
+  const hint = h('p', { class: 'hint center', text: '長按圖片也可以存到相簿或分享' });
+  // 長圖捲到底要好幾屏：按鈕放上面
+  fill(sheet.body, shots[0].tall ? [anonBox, acts, hint, pics] : [pics, anonBox, hint, acts]);
   sheet.open(() => {
-    if (url) URL.revokeObjectURL(url);
+    turn += 1;
+    drop(shots);
   });
 }
 

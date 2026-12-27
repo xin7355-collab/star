@@ -8,7 +8,7 @@ import { h, fill } from '../ui/dom.js';
 import { cardHead } from '../ui/icons.js';
 import { masterCard } from '../ui/master.js';
 import { load, save } from '../ui/storage.js';
-import { loadProfile } from './profile.js';
+import { loadProfile, topicsOf } from './profile.js';
 import { illustration } from '../ui/illustration.js';
 import { yearAge } from '../core/age.js';
 import { sidesText } from '../core/sides.js';
@@ -19,19 +19,12 @@ const FIT = (n) => (n >= 2 ? ['很適合', 'tone-good'] : n >= 1 ? ['適合', 't
 
 export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
   const noTime = !input.time || !!input.timeGuess;
-  const [prof, T, Z, MK, MT, SC, BV] = await Promise.all([
-    loadProfile(ctx, p, input, opts, { withName: false }), import('../core/topics.js'), import('../core/ziwei.js'), import('../core/maya-kin.js'), import('../core/maya-texts.js'), import('../ui/shishen-chart.js'),
+  const [prof, T, SC, BV] = await Promise.all([
+    loadProfile(ctx, p, input, opts, { withName: false }), import('../core/topics.js'), import('../ui/shishen-chart.js'),
     noTime ? import('../core/birth-variants.js') : null]);
   const who = p.self ? '你' : p.name;
   const ya = (y) => yearAge(y, input.date.y);
-  // 瑪雅支持位：貴人專題用一句話（瑪雅的規則在 maya-master，這裡只拿結果）
-  const kin = MK.mayaKin(input.date, opts.mayaCount);
-  const analog = kin ? MK.kinInfo(kin.oracle.analog.kin) : null;
-  const C = T.topicContext({
-    bazi: prof.bazi, ziwei: prof.ziwei, natal: prof.natal, reading: prof.reading, quiz: p.quiz || null, gender: p.gender || '', today: opts.today,
-    table: prof.ziwei ? Z.yearMutagenTable({ school: opts.ziweiSchool, yearDivide: opts.ziweiYear, sect: opts.sect }) : null,
-    lifePath: prof.lifePathNumber, mayaAnalog: analog ? `「${analog.title}」（擅長${MT.SEAL_SELF[analog.seal.n].skill}）` : null,
-  });
+  const C = await topicsOf(p, prof, input, opts);
   // 感情年份在各時辰的比例：只排八字（沒有時辰就沒有紫微），和專題同一套規則（topics.js 的 loveYears）。
   // 比例要算專題同一組年份，不然對不起來：孩子從 18 歲起（topics.js 的 grownYears）；大人是 C.years，
   // 今年的流年快過完時從明年起（第三十七輪；以前大人不傳、自己從今年起算，12 月看最後一年的比例對不到）
