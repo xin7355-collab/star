@@ -9,7 +9,7 @@
 // 限制句只寫程式真的這樣做的事實，不寫猜測語，和老師的話過同一套口吻檢查（tests/tool-basis.test.js）。
 // 照這一張卡實際用到的東西列：沒排紫微就不列紫微，沒填血型就不列血型。句子裡不寫「你」（有的頁面看別人時不換成名字）。
 
-import { GAP_BAZI, GAP_HOME, gapPair } from './data-gap.js';
+import { GAP_BAZI, GAP_HD, GAP_HOME, gapPair } from './data-gap.js';
 
 const NO_HOUR = '沒有出生時間：八字只看年、月、日三柱。';
 const NO_ZIWEI = '沒有出生時間：紫微排不出來；八字只看年、月、日三柱。';
@@ -285,6 +285,24 @@ export function fengshuiBasis({ kua = true, ys = true, noHour = false } = {}) {
       noHour && NO_ZIWEI,
     ],
     noHour ? GAP_HOME : '',
+  );
+}
+
+/** 人類圖：guess 時辰是推測的；noHour 沒有出生時間（只講一整天都一樣的） */
+export function humanDesignBasis({ guess = false, noHour = false } = {}) {
+  return basis(
+    ['human-design'],
+    ['hd:系統'],
+    [],
+    [
+      '準的是行星位置和排盤；人類圖說的個性沒有科學證據，當作看自己的一個角度。',
+      '出生時刻照當地的時區換算，日光節約時間會自動扣回來；不用真太陽時，也不看排盤設定。',
+      '和占星用的是同一組行星位置，所以沒有算進綜合解讀的票數。',
+      '四個箭頭和輪迴交叉只列在推算過程，沒有拿來下結論。',
+      guess && '時辰是推測的：前後一小時會變的都列在推算過程。',
+      noHour && '沒有出生時間：把這一天每 15 分鐘排一張，只講一整天都一樣的。',
+    ],
+    noHour ? GAP_HD : '',
   );
 }
 

@@ -51,6 +51,9 @@ const ALL = [
   ['開運佈置 沒時間', B.fengshuiBasis({ noHour: true })],
   ...[true, false].flatMap((coins) => [true, false].map((chart) => [`解惑 銅錢 ${coins} 命盤 ${chart}`, B.divineBasis({ coins, chart })])),
   ['解惑 命盤沒時間', B.divineBasis({ chart: true, noHour: true })],
+  ['人類圖', B.humanDesignBasis()],
+  ['人類圖 推測的時辰', B.humanDesignBasis({ guess: true })],
+  ['人類圖 沒時間', B.humanDesignBasis({ noHour: true })],
 ];
 const limits = (b) => b.limits.join('\n');
 
@@ -80,14 +83,14 @@ const RULE_OF = {
   western: 'western transit', 'solar-return': 'transit', numerology: 'numerology', 'maya-dreamspell': 'maya', 'maya-traditional': 'maya',
   astronomy: 'sky', almanac: 'almanac', qimen: 'qimen', meihua: 'meihua cast', liuyao: 'liuyao cast', chenggu: 'chenggu',
   bazhai: 'bazhai', feixing: 'feixing', xuankong: 'house',
-  blood: '', tarot: '', wuge: '', 'maya-code': '', holland: '', 'mini-ipip': '', palm: '', kaobian: '',
+  blood: '', tarot: '', wuge: '', 'maya-code': '', holland: '', 'mini-ipip': '', palm: '', kaobian: '', 'human-design': '',
 };
 const ruleOf = (k) => RULE_OF[k].split(' ').filter(Boolean);
 
 test('X6：換年換日照這張卡用到的流派列——用到八字、紫微的一定寫從哪天換年、出生算哪一天；沒用到的系統不列；和年份、時刻無關的卡沒有這一行', () => {
   assert.deepEqual(Object.keys(RULE_OF).sort(), Object.keys(SCHOOLS).sort(), '新增或拿掉流派時，換年換日要一起想');
-  // 掌紋、瑪雅密碼、瑪雅合盤、只比星座的配對：和年份、時刻無關
-  const none = /^(掌紋|瑪雅密碼|瑪雅合盤|配對 快速)/;
+  // 掌紋、瑪雅密碼、瑪雅合盤、只比星座的配對：和年份、時刻無關。人類圖看出生那一刻的星，不換年也不換日
+  const none = /^(掌紋|瑪雅密碼|瑪雅合盤|配對 快速|人類圖)/;
   for (const [name, b] of ALL) {
     const lines = basisText(b, {}).dates;
     assert.equal(lines.length === 0, none.test(name), `${name}：${lines.join('；')}`);

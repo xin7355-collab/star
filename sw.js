@@ -9,7 +9,7 @@
 // 發佈新版時 VERSION 要跟 js/version.js 的 APP_VER、version.json 一致（tests/pwa.test.js 會檢查），
 // 舊快取會在新版啟用時清除。
 
-const VERSION = '2026.12.18-88';
+const VERSION = '2026.12.18-89';
 
 const ASSETS = [
   './',
@@ -33,6 +33,11 @@ const ASSETS = [
   './js/core/calendar.js',
   './js/core/chenggu.js',
   './js/core/chenggu-master.js',
+  './js/core/human-design.js',
+  './js/core/ephem-fix.js',
+  './js/core/hd-texts.js',
+  './js/core/hd-master.js',
+  './js/core/bodygraph.js',
   './js/core/maya.js',
   './js/core/memo.js',
   './js/core/maya-kin.js',
@@ -217,6 +222,9 @@ const ASSETS = [
   './js/ui/coin-shell.js',
   './css/coin-shell.css',
   './css/jiehuo.css',
+  './js/ui/bodygraph.js',
+  './js/ui/bodygraph-poster.js',
+  './css/bodygraph.css',
   './js/ui/lazy-style.js',
   './js/core/toss-path.js',
   './js/ui/ritual-layer.js',
@@ -261,6 +269,7 @@ const ASSETS = [
   './js/views/profile.js',
   './js/views/tool-blood.js',
   './js/views/tool-chenggu.js',
+  './js/views/tool-human-design.js',
   './js/views/tool-name.js',
   './js/views/tool-palm.js',
   './js/views/tool-career.js',

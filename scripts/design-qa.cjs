@@ -43,8 +43,8 @@ const LONG_PEOPLE = [ME, ...Array.from({ length: 49 }, (_, k) => {
   const palm = i === 2 ? { palm: { dominant: 'right', right: { simian: 'half', life: 'double', head: 'fork', start: 'apart', heart: 'long-curve', fate: 'broken', shape: 'long-long', thick: 'thin' }, left: { simian: 'full', life: 'short', fate: 'none', shape: 'square-short', thick: 'thick' } } } : {};
   return { id: `p-${hex(i + 1)}`, name, fullName: '司馬諸葛美玲', bloodType: ['A', 'B', 'O', 'AB'][i % 4], birthOrder: i % 5, gender: i % 2 ? '女' : '男', self: false, createdAt: '2026-11-24T00:00:00.000Z', raw: rawOf(i), ...palm };
 })];
-// 解惑放第一個：它的紀錄都分到偶數筆，標題、摘要是沒有空格的長英文，量「起卦紀錄」清單會不會撐出水平捲動
-const TYPES = ['jiehuo', 'fortune', 'match', 'tarot', 'bazi', 'liunian', 'ziwei', 'maya', 'numerology', 'chenggu'];
+// 解惑放第一個、種類湊成偶數：它的紀錄都分到偶數筆，標題、摘要是沒有空格的長英文，量「起卦紀錄」清單會不會撐出水平捲動
+const TYPES = ['jiehuo', 'fortune', 'match', 'tarot', 'bazi', 'liunian', 'ziwei', 'maya', 'numerology', 'chenggu', 'humandesign', 'name'];
 const LONG_HISTORY = Array.from({ length: 300 }, (_, i) => ({
   id: `h-${hex(i + 1)}`, type: TYPES[i % TYPES.length], at: new Date(Date.UTC(2026, 10, 24, 12) - i * 3600000).toISOString(), personId: LONG_PEOPLE[i % 50].id,
   title: (i % 2 ? '長標題測試'.repeat(12) : 'LongTitleWithoutSpaces'.repeat(3)).slice(0, 60),
@@ -787,7 +787,7 @@ async function practiceTrace(page) {
   await page.waitForSelector('#view-destiny .palm-tools');
 }
 
-/** 有資料的各分頁：運勢（今天、這個月、今年）→ 我的（名單、一個人的卡片）→ 命盤 18 個工具（一個都不能少）→ 占卜（解惑、配對、塔羅、樂透） */
+/** 有資料的各分頁：運勢（今天、這個月、今年）→ 我的（名單、一個人的卡片）→ 命盤 19 個工具（一個都不能少）→ 占卜（解惑、配對、塔羅、樂透） */
 async function tour(browser, width, prefix, opts) {
   const files = [];
   let { ctx, page } = await openApp(browser, width, { ...opts, activeIdx: 0 });
@@ -833,7 +833,7 @@ async function tour(browser, width, prefix, opts) {
   await page.locator('#ziwei-flow').getByRole('radiogroup', { name: '看哪一段' }).locator('label', { hasText: '今年' }).click();
   await page.waitForSelector('#ziwei-flow ol.zflow-year');
   files.push(await snap(page, `${prefix}ziwei-year`, width));
-  // 人生時間軸：每一年的四項、12 個月的條、流年細節（snap 會打開摺疊）。18 個工具裡元素最多的一頁，V2 驗收時才發現一直沒走到
+  // 人生時間軸：每一年的四項、12 個月的條、流年細節（snap 會打開摺疊）。19 個工具裡元素最多的一頁，V2 驗收時才發現一直沒走到
   await tool(page, 'liunian');
   await page.waitForSelector('#life-months');
   files.push(await snap(page, `${prefix}liunian`, width));
@@ -907,6 +907,10 @@ async function tour(browser, width, prefix, opts) {
   await tool(page, 'chenggu');
   await page.waitForSelector('#chenggu-master .master-verdict');
   files.push(await snap(page, `${prefix}chenggu`, width));
+  // 人類圖：人體圖上疊的九顆按鈕、26 格位置、命盤摘要、怎麼排的
+  await tool(page, 'humandesign');
+  await page.waitForSelector('#hd-master .master-verdict');
+  files.push(await snap(page, `${prefix}humandesign`, width));
   await tool(page, 'numerology');
   await page.waitForSelector('#view-destiny .nine-wrap');
   files.push(await snap(page, `${prefix}numerology`, width));

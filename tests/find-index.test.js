@@ -92,7 +92,7 @@ test('清單本身：名字不重複；要去的工具、分頁、專題、面�
     // 挑日子那三張卡用同一個 card(id, …) 做（pick-day.js），其他寫 id: '…'
     if (g.focus) assert.ok(views.includes(`id: '${g.focus}'`) || views.includes(`card('${g.focus}', `), `${f.name}：畫面上沒有 id「${g.focus}」`);
   }
-  // 18 個工具都找得到（工具格裡有的，找功能不能漏）
+  // 19 個工具都找得到（工具格裡有的，找功能不能漏）
   for (const t of TOOLS) assert.ok(FEATURES.some((f) => f.go.tool === t), `工具 ${t} 沒有收進找功能`);
   for (const p of PANELS) assert.ok(FEATURES.some((f) => f.go.panel === p), `占卜 ${p} 沒有收進找功能`);
   assert.deepEqual(UNITS, ['day', 'month', 'year']);
@@ -102,7 +102,7 @@ test('清單本身：名字不重複；要去的工具、分頁、專題、面�
 test('命盤的工具：每個工具剛好在一組裡、都有按鈕上的短名（工具格和下拉選單都照 TOOL_GROUPS 畫，漏掉的工具會兩邊都找不到）', () => {
   const text = src('js/views/destiny.js');
   const grouped = listIn(text, 'const TOOL_GROUPS = [', /'([a-z]+)'/g);
-  assert.equal(TOOLS.length, 18);
+  assert.equal(TOOLS.length, 19);
   assert.deepEqual([...grouped].sort(), [...TOOLS].sort());
   const from = text.indexOf('const TOOL_SHORT = {');
   const short = [...text.slice(from, text.indexOf('};', from)).matchAll(/(\w+): '/g)].map((m) => m[1]);

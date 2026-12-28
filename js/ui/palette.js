@@ -50,6 +50,21 @@ export const PAPER = {
 
 export const LEVEL = { high: '#4fc4a0', mid: '#f2a541', low: '#f0854b', poor: '#f0644f' };
 
+// 人類圖的圖卡（ui/bodygraph-poster.js）：和畫面上那張人體圖（css/bodygraph.css）同色
+export const BODYGRAPH = {
+  person: '#f5f1e8', // 人格：淺色（一般的圖用黑色，深色底看不到）
+  design: '#f23d55', // 設計：紅色
+  day: '#6f7aa8', // 沒填出生時間：分不出是哪一邊
+  track: '#3d4878',
+  open: '#16204a',
+  edge: '#6f7aa8',
+  gold: '#e9c46a',
+  goldEdge: '#f6dc9b',
+  ink: '#17120a',
+  gate: '#111936',
+  both: '#9e2f24',
+};
+
 // 塔羅牌面（SVG 漸層的色票；SVG 的 stop-color 不能用 CSS 變數，所以放這裡）：
 // 金箔、牌背，以及四元素各自的底色（上、中、下）與光暈色
 export const TAROT = {

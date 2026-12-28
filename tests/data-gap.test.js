@@ -36,7 +36,7 @@ const sky = (h) => buildNatal({ ...born(h), place: { lat: 25.04, lon: 121.5 } })
 
 test('每一句：白話、不猜、不用術語，一句講完、手機上一兩行', () => {
   const all = [
-    G.GAP_BAZI, G.GAP_HOME, G.GAP_NAME, G.GAP_DAY, G.gapSpan({ noHour: true }), G.gapChart('你'), G.gapChart('王小明'),
+    G.GAP_BAZI, G.GAP_HOME, G.GAP_NAME, G.GAP_DAY, G.GAP_HD, G.gapSpan({ noHour: true }), G.gapChart('你'), G.gapChart('王小明'),
     G.gapFamily(['你']), G.gapFamily(['你', '媽媽', '小寶']), G.gapFamily(['你', '媽媽', '小寶', '阿嬤']), G.gapPair(['林小美']), G.gapPair(['王小明', '林小美']),
     G.gapCross([{ gaps: [{ fix: '出生時間', what: '紫微' }] }, { gaps: [{ fix: '出生時間', what: '占星的月亮' }] }]),
   ];
@@ -58,7 +58,7 @@ test('每一句：白話、不猜、不用術語，一句講完、手機上一�
 
 test('老師卡：沒填時間才帶這一句，經過 basisText 原樣送到畫面；有填、或這張卡和出生時間無關就是空的', () => {
   const gapOf = (b) => basisText(b, { sect: 1, ziweiYear: 'normal' }).gap;
-  for (const [make, want] of [[B.yearBasis, G.GAP_BAZI], [B.fengshuiBasis, G.GAP_HOME]]) {
+  for (const [make, want] of [[B.yearBasis, G.GAP_BAZI], [B.fengshuiBasis, G.GAP_HOME], [B.humanDesignBasis, G.GAP_HD]]) {
     assert.equal(gapOf(make({ noHour: true })), want);
     assert.equal(gapOf(make({ noHour: false })), '');
   }

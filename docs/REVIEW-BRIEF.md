@@ -20,8 +20,8 @@
 ## 這是什麼
 
 - 手機優先（iPhone）的星座、命理 PWA，台灣繁體中文介面。
-- 功能：運勢（今天、這個月、今年順不順和怎麼做）、吉時擇日、近期提醒、偏財與樂透選號、星盤、八字、流年、紫微斗數、姓名學、血型、瑪雅曆、農曆、
-  多系統綜合解讀、人生專題、工作與未來方向、開運佈置、家人關係、困境解惑（梅花易數、六爻）、配對、塔羅、掌紋。
+- 功能：運勢（今天、這個月、今年順不順和怎麼做）、吉時擇日、近期提醒、偏財與樂透選號、星盤、八字、流年、紫微斗數、姓名學、血型、瑪雅曆、人類圖、農曆、
+  多系統綜合解讀（可存成一張圖或 PDF 報告）、人生專題、工作與未來方向、開運佈置、家人關係、困境解惑（梅花易數、六爻）、配對、塔羅、掌紋。
 - **全部在手機上計算。** 使用者的生日、名單、紀錄只存在手機（localStorage、IndexedDB），不會送到任何伺服器。
 - 部署：GitHub Pages，全部測試綠燈才上線（`.github/workflows/test.yml` 的 `site`、`deploy`；要使用者把 Pages 的 Source 切到 GitHub Actions，沒切換前是推 main 就上線），沒有後端。選用的 AI 短評是另外一個 Cloudflare Worker（`worker/`），只拿「期間」產生
   12 星座的通用文字，不收個資。
@@ -47,16 +47,16 @@
 - **計算核心** `js/core/`：純函式，可以在 Node 直接測（單元測試覆蓋率約 99%）。畫面在 `js/views/`、共用元件在 `js/ui/`。
 - 簡體字一律經 `js/core/zh.js` 轉成台灣繁中。
 
-### 規模
+### 規模（2026-12-28 量的）
 
 | 位置 | 檔案 | 行數 | 說明 |
 |---|---|---|---|
-| `js/core/` | 144 | 約 34,700 | 計算核心（最大的：`jobs.js` 145KB、`kangxi-data.js` 129KB 是產生的資料、`master-texts.js` 117KB、`topics.js` 93KB、`occupations.js` 81KB、`bazi.js` 51KB） |
-| `js/views/` | 30 | 約 10,500 | 分頁與命盤工具（`destiny.js` 有 18 個工具） |
-| `js/ui/` | 43（含子資料夾 52） | 約 7,000 | DOM 小工具、圖卡、名詞白話、動畫、牌組倉庫、手部辨識 |
-| `css/` | 7 | 約 2,100 | `tokens.css`（顏色、字級、間距、時長的變數）、`app.css`（127KB，gzip 33KB）、5 個用到才載入的動畫與分頁樣式 |
-| `tests/` | 171 個單元測試檔＋1 個 E2E | 約 45,300 | 單元測試＋E2E（`tests/e2e/app.spec.js` 13,178 行） |
-| `scripts/` | 24 | 約 5,500 | 產生檔、稽核、量測、CI 關卡 |
+| `js/core/` | 159 | 約 36,900 | 計算核心（最大的：`jobs.js` 145KB、`kangxi-data.js` 129KB 是產生的資料、`master-texts.js` 104KB、`topics.js` 94KB、`occupations.js` 80KB、`bazi.js` 52KB） |
+| `js/views/` | 40 | 約 11,000 | 分頁與命盤工具（`destiny.js` 有 19 個工具） |
+| `js/ui/` | 48（含子資料夾 57） | 約 8,700 | DOM 小工具、圖卡、報告排版、人體圖、名詞白話、動畫、牌組倉庫、手部辨識 |
+| `css/` | 8 | 約 2,200 | `tokens.css`（顏色、字級、間距、時長的變數）、`app.css`（127KB，gzip 33KB）、6 個用到才載入的動畫與分頁樣式 |
+| `tests/` | 190 個單元測試檔＋1 個 E2E | 約 50,200 | 單元測試＋E2E（`tests/e2e/app.spec.js` 約 14,300 行） |
+| `scripts/` | 29 | 約 6,400 | 產生檔、稽核、量測、CI 關卡 |
 
 ### 產生的檔案（改來源再重新產生，不要直接改）
 
@@ -68,6 +68,8 @@
 | `js/core/zh-data.js` | `python3 scripts/gen-zh-map.py` |
 | `js/core/kangxi-data.js` | `python3 scripts/gen-kangxi.py` |
 | `js/core/career-ids.js` | `node scripts/gen-career-ids.mjs` |
+| `js/core/ephem-fix.js` | `python3 scripts/gen-ephem-fix.py` |
+| `tests/fixtures/human-design-de440.csv` | `python3 scripts/gen-hd-reference.py` |
 | `js/ui/illos/*.js`、`vendor/hairline/kernel.js` | `node scripts/build-illos.mjs` |
 | `docs/img/*.svg` | `node scripts/diagrams.mjs` |
 

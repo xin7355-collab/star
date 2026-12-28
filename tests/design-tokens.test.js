@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scaleOf, hardcoded, tokenNames, tokenRefs, deadTokens, limitsOf, judge, scan, LABELS } from '../scripts/design-tokens.mjs';
-import { POSTER, LEVEL } from '../js/ui/palette.js';
+import { BODYGRAPH, LEVEL, POSTER } from '../js/ui/palette.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const TOKENS = ':root { --fs-note: 14px; --fs-min: 12px; --sp-2: 8px; --sp-card: 14px; --dur-fast: 250ms; --dur-reveal: 1.2s; --radius: 20px; }';
@@ -106,6 +106,14 @@ test('分享圖卡的顏色（js/ui/palette.js，Canvas 讀不到 css 變數）�
   assert.deepEqual(LEVEL, { high: token('--c-positive'), mid: token('--c-caution'), low: token('--c-low'), poor: token('--c-risk') });
   const { bgTop, text, muted, accent } = POSTER;
   assert.deepEqual({ bgTop, text, muted, accent }, { bgTop: token('--bg'), text: token('--text'), muted: token('--muted'), accent: token('--gold') });
+  // 人體圖：圖卡和畫面上那張同色（css/bodygraph.css 用的就是這幾個變數）
+  const USED = {
+    person: '--text', design: '--fate-red', day: '--illo-mid', track: '--illo-lo', open: '--card-2', edge: '--illo-mid',
+    gold: '--gold', goldEdge: '--gold-2', ink: '--on-accent', gate: '--card', both: '--c-risk-bg',
+  };
+  assert.deepEqual(BODYGRAPH, Object.fromEntries(Object.entries(USED).map(([k, name]) => [k, token(name)])));
+  const map = readFileSync(join(ROOT, 'css/bodygraph.css'), 'utf8');
+  for (const name of Object.values(USED)) assert.ok(map.includes(`var(${name})`), `css/bodygraph.css 沒有用到 ${name}：畫面換色了，圖卡要一起換`);
 });
 
 test('實際的 App：css 沒有剛好在表上卻寫死的值，三類都沒超過 CONSTRAINTS.md 的上限；用到的變數都有定義、定義的都有人用', () => {

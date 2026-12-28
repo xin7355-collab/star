@@ -1,6 +1,6 @@
 surface,kind,state,status,evidence,note
 整個 App,page,narrow_320,DONE,e2e:版面：320px 寬的手機,
-整個 App,page,wide_1440,DONE,qa:wide,每個分頁、18 個工具、占卜各一張
+整個 App,page,wide_1440,DONE,qa:wide,每個分頁、19 個工具、占卜各一張
 整個 App,page,long_content,DONE,qa:long,49 個人、20 字名字，320 和 390 寬
 打開 App（程式還沒載好）,data_view,loading,NA,,先出現標題列和頁尾，載好就換成運勢；正常不到一秒
 打開 App（程式還沒載好）,data_view,empty,DONE,e2e:第一次使用：輸入生日,
@@ -27,16 +27,21 @@ surface,kind,state,status,evidence,note
 挑日子（擇日、近期提醒、農民曆）,data_view,error,DONE,e2e:挑日子的擇日、提醒、農民曆算到一半出錯,
 挑日子（擇日、近期提醒、農民曆）,data_view,populated,DONE,e2e:挑日子：近期提醒與擇日,
 挑日子（擇日、近期提醒、農民曆）,data_view,long_content,DONE,code:js/views/pick-day.js「SOON_SHOWN」,先列 6 則，其他按了才展開
-命盤的 18 個工具,data_view,loading,DONE,code:js/views/destiny.js「loader('排盤中…')」,
-命盤的 18 個工具,data_view,empty,DONE,e2e:沒填出生時間（V2 第 6 輪 6H）,缺出生時間、性別的工具寫少看了什麼、帶去補
-命盤的 18 個工具,data_view,error,DONE,e2e:命盤下載不到計算程式,
-命盤的 18 個工具,data_view,populated,DONE,e2e:命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生命靈數、稱骨都算得出來,
-命盤的 18 個工具,data_view,long_content,DONE,qa:long,18 個工具都用 49 人、20 字名字的名單量過
+命盤的 19 個工具,data_view,loading,DONE,code:js/views/destiny.js「loader('排盤中…')」,
+命盤的 19 個工具,data_view,empty,DONE,e2e:沒填出生時間（V2 第 6 輪 6H）,缺出生時間、性別的工具寫少看了什麼、帶去補
+命盤的 19 個工具,data_view,error,DONE,e2e:命盤下載不到計算程式,
+命盤的 19 個工具,data_view,populated,DONE,e2e:命盤：綜合解讀、八字、流年、紫微、姓名、瑪雅、生命靈數、稱骨都算得出來,
+命盤的 19 個工具,data_view,long_content,DONE,qa:long,19 個工具都用 49 人、20 字名字的名單量過
 老師卡（結論、為什麼、依據與限制）,data_view,loading,NA,,和工具一起出現，不另外載入
 老師卡（結論、為什麼、依據與限制）,data_view,empty,DONE,e2e:名單只有自己、沒有紀錄,沒有內容的重點不列，不會出現空白的卡
-老師卡（結論、為什麼、依據與限制）,data_view,error,NA,,和工具同一次計算：算不出來時整個工具換成說明，見「命盤的 18 個工具」
+老師卡（結論、為什麼、依據與限制）,data_view,error,NA,,和工具同一次計算：算不出來時整個工具換成說明，見「命盤的 19 個工具」
 老師卡（結論、為什麼、依據與限制）,data_view,populated,DONE,e2e:老師解盤先給三行結論,
 老師卡（結論、為什麼、依據與限制）,data_view,long_content,DONE,e2e:頁長（V2 驗收第 6 條）,
+人類圖,data_view,loading,DONE,code:js/views/destiny.js「loader('排盤中…')」,樣式表也等載好才畫，不會先閃出散掉的圖
+人類圖,data_view,empty,DONE,e2e:人類圖沒填出生時間,只講一整天都一樣的，26 格換成「幾點出生是哪一種」
+人類圖,data_view,error,DONE,e2e:人類圖：樣式表下載不到,不畫散掉的圖，寫怎麼辦
+人類圖,data_view,populated,DONE,e2e:人類圖（2026/12/28）,
+人類圖,data_view,long_content,DONE,qa:long:humandesign,
 交叉分析,data_view,loading,DONE,code:js/views/destiny.js「loader('排盤中…')」,
 交叉分析,data_view,empty,DONE,code:js/views/tool-cross.js「這段期間沒有系統說要小心的主題。」,
 交叉分析,data_view,error,DONE,e2e:命盤的工具算到一半出錯,奇門、行事曆也在這一條

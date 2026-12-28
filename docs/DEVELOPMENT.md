@@ -29,6 +29,8 @@
 | `python3 scripts/gen-zh-map.py` | 重新產生簡轉繁對照表 `js/core/zh-data.js` | `pip install -r requirements-dev.txt` |
 | `python3 scripts/gen-kangxi.py` | 重新產生康熙筆畫與讀音 `js/core/kangxi-data.js`（自動下載 cjk-unihan 0.0.3、核對 sha512） | npm |
 | `python3 scripts/gen-zhouyi.py` | 重新產生《周易》原文 `js/core/iching-zhouyi-data.js` 與比對報告 `docs/zhouyi-text.md`（維基文庫三份錄文逐字比對，頁面版本固定在 `scripts/zhouyi-sources.json`，下載的頁面快取在 `.cache/zhouyi/`、不進 git）；`selftest` 離線跑 | Python 3 |
+| `python3 scripts/gen-ephem-fix.py` | 重新產生人類圖的星曆修正表 `js/core/ephem-fix.js`（手機上的 astronomy-engine 和 NASA DE440 差多少）；astronomy-engine 換版本要重做；`selftest` 只重算比對 | 套件和版本寫在檔案開頭，裝在自己的虛擬環境 |
+| `python3 scripts/gen-hd-reference.py <bodygraph-api 的資料夾>` | 重算人類圖的標準答案 `tests/fixtures/human-design-de440.csv`（另一套程式＋DE440 算的 220 張盤）；`selftest` 只比對 | 同上；先 clone bodygraph-api（做法在檔案開頭） |
 | `node scripts/build-illos.mjs` | 從 `scripts/illos/*.js`（hairline 技能格式的線條插圖原始碼）產生 App 載入的 `js/ui/illos/*.js` 和 `vendor/hairline/kernel.js`；`--check` 只比對（`tests/illos.test.js` 也會擋過期的產生檔） | hairline-create 技能要在 `.claude/skills/` |
 | `RUNS=5 node scripts/load-time.mjs <網址> [網址…]` | 量第一次打開的時間（模擬 iPhone 13、CPU 降速 4 倍、4G／慢速 4G，取中位數）。只拿來比改之前、改之後，不當門檻（雲端量時間不穩）；先用 `node scripts/serve.mjs <port>` 開伺服器 | npm（Playwright） |
 | `node scripts/gen-career-ids.mjs` | 重新產生 `js/core/career-ids.js`（名單驗證用的工作代號、技能、證照、選項值；改了職業目錄或工作頁的選項要跑，`tests/career-ids.test.js` 會擋過期的產生檔）。`--check` 只比對 | |
@@ -114,7 +116,7 @@
   E2E 用 `stayPut(page, 上面那塊)`：比對每個動作前後的位置（差 2px 以內），也要確認上面那塊的高度真的變過，不然等於沒測。
 - 頁面的長度：390 寬每個畫面預設不超過 5 屏（E2E「頁長」那條，2026-12-23 起沒有例外）。結論放最上面，
   算法、逐年、逐項的細節用 `asProcess()` 標起來，會收進「看推算過程」（`js/ui/fold.js`）。
-- 命盤的 18 個工具怎麼分組、怎麼排，只寫在 `js/views/destiny.js` 的 `TOOL_GROUPS`（工具格、下拉選單、第一次進來露出的那一排共用）。
+- 命盤的 19 個工具怎麼分組、怎麼排，只寫在 `js/views/destiny.js` 的 `TOOL_GROUPS`（工具格、下拉選單、第一次進來露出的那一排共用）。
   加工具要一起加 `TOOLS`（選單上的全名）、`TOOL_SHORT`（按鈕上的短名）、`TOOL_GROUPS` 和 `js/core/find-index.js` 的找功能索引。
 - 命理預警（流年、流月、流日、神煞）：判斷在 `js/core/warnings.js`／`warnings-base.js`，文字在 `warning-texts.js`，
   神煞查表在 `shensha-rules.js`。加新的預警類型：在 warnings 產生一筆（給 id、type、pillar、score），文字加在 warning-texts，
@@ -274,6 +276,11 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   ziwei-pattern.js            紫微雙主星組合、三方四正、命宮格局；大限順不順（decadeSanFang：本命的三方四正加上大限自己的四化）
   ziwei-flow.js               紫微流月、流日的白話：命宮走到哪一宮、四化落在哪、祿忌入命的順與要小心、逐日記號（流月流日本身在 ziwei.js 的 flows）
   maya.js numerology.js chenggu.js  瑪雅曆、生命靈數、稱骨
+  human-design.js             人類圖排盤：輪盤、九個中心、36 條通道、設計時刻（太陽往回剛好 88 度，迭代求根）、類型和做決定的方式（把通道連成圖，找馬達到喉嚨）、
+                              差幾分鐘會換什麼（hdNearby）、沒填時間時一整天都一樣的是什麼（hdAcrossDay）
+  ephem-fix.js                星曆修正表（gen-ephem-fix.py 產生，請勿手改）：1900～2050 年把手機上的星曆補到和 NASA 差幾角秒，範圍外不修正
+  hd-master.js hd-texts.js    人類圖的老師怎麼看、點中心和通道的說明、出生時間差幾分鐘的提醒；每一句都自己寫，不能照抄原書和別的網站（NOTICE.md）
+  bodygraph.js                人體圖的座標與要畫的線、點：畫面（ui/bodygraph.js）和圖卡（ui/bodygraph-poster.js）共用一份，兩邊才不會畫得不一樣
   chenggu-master.js            稱骨的老師怎麼看：這副骨頭怎麼走、現在在哪一段（三段苦順照 chenggu.js 的歌訣）
   name.js name-texts.js zhuyin.js kangxi-data.js  姓名學（康熙筆畫、五格三才、81 數理、注音）
   name-master.js               姓名的老師怎麼看：81 個數各一句、及不及格、前後半段、跟長輩和家人怎麼相處（分數和吉凶照 name.js）
@@ -321,13 +328,13 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   warning-focus.js            「今年要注意」：預警歸納成生活領域（意外與出門安全、身體健康…）、碰到的太歲（taisuiOf）＋預警的主題對照（交叉分析共用）
   records.js                  名單與紀錄的驗證、備份格式
   zh.js zh-data.js            簡轉台灣繁中
-js/ui/                共用元件（生日表單、圖卡 poster.js（一張張畫、只畫重點，「一張圖看完」overview-poster.js、「整本報告」report-pdf.js 用同一套分享面板）、儲存、AI 佇列、自動更新、動畫 motion.js（含動畫強度）、圖示 icons.js、命理圖 charts.js（羅盤、飛星路線、五行生剋圖、八卦載入）、
+js/ui/                共用元件（生日表單、圖卡 poster.js（一張張畫、只畫重點，「一張圖看完」overview-poster.js、「整本報告」report-pdf.js 用同一套分享面板）、儲存、AI 佇列、自動更新、動畫 motion.js（含動畫強度）、圖示 icons.js、命理圖 charts.js（羅盤、飛星路線、五行生剋圖、八卦載入）、人體圖 bodygraph.js（圖用 SVG 畫，九個中心是疊在上面的真按鈕）、
                       吉時條／彩球／時間軸／擇日格／兩端刻度 widgets.js、掌紋圖 palm-chart.js、塔羅牌面與放大 tarot-art.js、
                       全畫面儀式（都用到才載入）：抽牌 tarot-ritual.js、龜殼擲銅錢 coin-shell.js、樂透星落 lotto-ritual.js，
                       背後頁面鎖住與關閉共用 ritual-layer.js、樣式表用到才下載 lazy-style.js；自訂牌圖倉庫 deck-store.js（IndexedDB））
 js/views/             today（運勢的外框：今天／這個月／今年、7 格；day-panel 今天、span-panel 這個月和今年、today-process 和 process-cards 推算過程、
                       pick-day 挑日子，都是切過去或打開才載入；day-log-card 準度紀錄、day-check-card 滿 30 天的對照結果）、destiny（命盤：tool-career、tool-fengshui、tool-family、tool-blood、tool-palm、tool-cross（交叉分析）、tool-qimen（奇門遁甲）、tool-name（姓名）、
-                      tool-chenggu（稱骨）、tool-hours（時辰不確定）、tool-people（我需要的人）、tool-topics（人生專題）；ys-card 是八字「五行與喜用神」裡的三種取法和核對年份；overview、report 是綜合解讀的「一張圖看完」和「整本報告」，
+                      tool-chenggu（稱骨）、tool-human-design（人類圖）、tool-hours（時辰不確定）、tool-people（我需要的人）、tool-topics（人生專題）；ys-card 是八字「五行與喜用神」裡的三種取法和核對年份；overview、report 是綜合解讀的「一張圖看完」和「整本報告」，
                       career-of 是工作頁和整本報告共用的工作計算）、
                       oracle（占卜：jiehuo（起卦紀錄清單 jiehuo-log.js 打開才載入）、tarot、lotto、match）、me（我的）；profile.js 把一個人的各系統命盤一次算好
 vendor/               打包好的第三方函式庫（來源與授權見 NOTICE.md）

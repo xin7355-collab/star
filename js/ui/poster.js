@@ -10,6 +10,8 @@ const W = 1080;
 const H = 1350;
 export const FONT = '"PingFang TC", "Heiti TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif';
 
+export const FOOTER = '星命玄境・僅供娛樂參考';
+
 const LEVEL_COLORS = LEVEL;
 
 function levelColor(score) {
@@ -97,6 +99,30 @@ function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
   return y + shown.length * lineHeight;
 }
 
+/** 圖卡的底：夜空漸層、星點、圓角面板。畫布的大小要先設好（改大小會整張清掉） */
+export function backdrop(ctx, w, hh) {
+  const bg = ctx.createLinearGradient(0, 0, w, hh);
+  bg.addColorStop(0, POSTER.bgTop);
+  bg.addColorStop(1, POSTER.bgBottom);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, hh);
+
+  // 星點（固定位置，避免每次不同）
+  ctx.fillStyle = POSTER.star;
+  for (let i = 0; i < 70; i += 1) {
+    const x = (i * 337) % w;
+    const y = (i * 521) % hh;
+    const r = (i % 3) + 1;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = POSTER.panel;
+  roundRect(ctx, 60, 60, w - 120, hh - 120, 40);
+  ctx.fill();
+}
+
 /**
  * @param {{title:string, subtitle?:string, big?:string, bigLabel?:string, bigScore?:number,
  *          bars?:{label:string, value:number}[], lines?:string[], footer?:string}} spec
@@ -106,27 +132,7 @@ export function renderPoster(spec) {
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
-
-  const bg = ctx.createLinearGradient(0, 0, W, H);
-  bg.addColorStop(0, POSTER.bgTop);
-  bg.addColorStop(1, POSTER.bgBottom);
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-
-  // 星點（固定位置，避免每次不同）
-  ctx.fillStyle = POSTER.star;
-  for (let i = 0; i < 70; i += 1) {
-    const x = (i * 337) % W;
-    const y = (i * 521) % H;
-    const r = (i % 3) + 1;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.fillStyle = POSTER.panel;
-  roundRect(ctx, 60, 60, W - 120, H - 120, 40);
-  ctx.fill();
+  backdrop(ctx, W, H);
 
   ctx.textBaseline = 'top';
   ctx.fillStyle = POSTER.text;
@@ -184,7 +190,7 @@ export function renderPoster(spec) {
 
   ctx.fillStyle = POSTER.footer;
   ctx.font = `400 30px ${FONT}`;
-  ctx.fillText(spec.footer || '星命玄境・僅供娛樂參考', 120, H - 150);
+  ctx.fillText(spec.footer || FOOTER, 120, H - 150);
   return canvas;
 }
 

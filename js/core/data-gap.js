@@ -13,6 +13,8 @@ export const GAP_BAZI = `${LACK}八字${THREE}，補上更準。`;
 export const GAP_HOME = `${LACK}五行${THREE}，財庫少看紫微。`;
 /** 姓名學：筆畫和出生時間無關，只有「八字需要的五行」那一點會不一樣 */
 export const GAP_NAME = `${LACK}八字需要的五行${THREE}。`;
+/** 人類圖：太陽一天走過的角度比一爻還寬，人生角色每天至少換兩次；類型、內在權威約一半的日子整天不變（human-design.js 的 hdAcrossDay） */
+export const GAP_HD = `${LACK}人生角色和做決定的方式看幾點出生，補上才準。`;
 
 /** 運勢的一天：八字少一柱，占星的月亮一天走十幾度、上升要有時間才看得準 */
 export const GAP_DAY = `${LACK}八字${THREE}，占星少看月亮和上升，補上更準。`;

@@ -27,14 +27,14 @@ import { spanLine } from '../core/span.js';
 import { isGood, worstOf, bestOf, inOrder } from '../core/levels.js';
 import { failureText, STALE_TEXT } from '../ui/stale-module.js';
 
-// 18 個工具分四組（V2 D3），工具格和下拉選單同一份分法、同一個順序。第一組是整體的答案，第一次進來先看這一組
+// 19 個工具分四組（V2 D3），工具格和下拉選單同一份分法、同一個順序。第一組是整體的答案，第一次進來先看這一組
 const TOOL_GROUPS = [
   { label: '整體分析', ids: ['reading', 'cross', 'liunian', 'topics', 'career'] },
-  { label: '命理核心', ids: ['bazi', 'ziwei', 'maya', 'numerology', 'name', 'blood', 'chenggu'] },
+  { label: '命理核心', ids: ['bazi', 'ziwei', 'humandesign', 'maya', 'numerology', 'name', 'blood', 'chenggu'] },
   { label: '時空風水', ids: ['fengshui', 'qimen'] },
   { label: '人與生活', ids: ['family', 'people', 'hours', 'palm'] },
 ];
-const TOOL_SHORT = { reading: '綜合解讀', topics: '人生專題', liunian: '人生時間軸', cross: '交叉分析', career: '工作方向', fengshui: '開運佈置', qimen: '奇門遁甲', family: '家人關係', people: '我需要的人', hours: '時辰對照', palm: '掌紋', bazi: '八字', ziwei: '紫微', maya: '瑪雅曆', numerology: '生命靈數', name: '姓名分析', blood: '血型', chenggu: '稱骨' };
+const TOOL_SHORT = { reading: '綜合解讀', topics: '人生專題', liunian: '人生時間軸', cross: '交叉分析', career: '工作方向', fengshui: '開運佈置', qimen: '奇門遁甲', family: '家人關係', people: '我需要的人', hours: '時辰對照', palm: '掌紋', bazi: '八字', ziwei: '紫微', humandesign: '人類圖', maya: '瑪雅曆', numerology: '生命靈數', name: '姓名分析', blood: '血型', chenggu: '稱骨' };
 // 看別人時已經自己帶名字、還有對看的人說話的工具（我需要的人、工作、人生專題）：畫面層不再把「你」換成名字
 const VIEWER_TOOLS = new Set(['people', 'career', 'topics']);
 // 每個工具在下拉選單上的全名（哪一組、排第幾看 TOOL_GROUPS）
@@ -50,6 +50,7 @@ const TOOLS = [
   { id: 'liunian', label: '人生時間軸・流年・太歲' },
   { id: 'cross', label: '交叉分析（各系統同一段時間並列）' },
   { id: 'ziwei', label: '紫微命盤' },
+  { id: 'humandesign', label: '人類圖（人體圖、怎麼做決定）' },
   { id: 'name', label: '姓名分析' },
   { id: 'blood', label: '血型' },
   { id: 'maya', label: '瑪雅曆（銀河印記、瑪雅密碼）' },
@@ -60,7 +61,7 @@ const TOOLS = [
 ];
 // 摺疊上的字：預設「看推算過程」；收起來的是逐年、各系統原文這類「細節」而不是算法的，照內容講
 // 宅盤要自己填坐向、入住年：摺疊上直接寫出來，不然不會想到要打開「推算過程」找
-const FOLD_LABEL = { liunian: '看每一年、每個月的細節', reading: '看各系統的原文和說中與不像', cross: '看各主題每個系統怎麼說', maya: '看印記、神諭和瑪雅密碼', fengshui: '看羅盤方位、今年飛星和宅盤', people: '看五種人怎麼分、幫得上什麼', career: '看推薦的工作、收入和每一年的時機', qimen: '看九宮盤和年命落在哪一格', chenggu: '看歌訣原文和骨重怎麼算', family: '看關係圖、其他人之間和房間方位', hours: '看 13 個時辰逐一比對' };
+const FOLD_LABEL = { liunian: '看每一年、每個月的細節', reading: '看各系統的原文和說中與不像', cross: '看各主題每個系統怎麼說', maya: '看印記、神諭和瑪雅密碼', fengshui: '看羅盤方位、今年飛星和宅盤', people: '看五種人怎麼分、幫得上什麼', career: '看推薦的工作、收入和每一年的時機', qimen: '看九宮盤和年命落在哪一格', chenggu: '看歌訣原文和骨重怎麼算', family: '看關係圖、其他人之間和房間方位', hours: '看 13 個時辰逐一比對', humandesign: '看命盤細節和怎麼排的' };
 // 長輩的工作頁沒有綜合推薦（第三十一輪）
 const FOLD_LABEL_OLD = { career: '看每一年的時機' };
 // 紫微某一宮要看星曜的哪一段白話
@@ -401,6 +402,7 @@ export function mountDestiny(root, ctx) {
       liunian: () => drawLiunian(p, input, opts),
       cross: () => import('./tool-cross.js').then((m) => m.drawCross(p, input, opts, kit)),
       ziwei: () => drawZiwei(p, input, opts),
+      humandesign: () => import('./tool-human-design.js').then((m) => m.drawHumanDesign(p, input, opts, kit)),
       maya: () => drawMaya(p, input, opts),
       numerology: () => drawNumerology(p, input, opts),
       chenggu: async () => (input.time
@@ -461,8 +463,8 @@ export function mountDestiny(root, ctx) {
       h('div', { class: 'actions' }, hoursBtn(), h('button', { type: 'button', class: 'btn small ghost', text: '到「我的」補時間', onclick: () => ctx.go('me') })));
   }
 
-  /** first：排在「存到紀錄」前面的按鈕（綜合解讀的圖卡和報告）；同一排放得下，不另外多一排 */
-  function actions(p, type, title, summary, poster, first = []) {
+  /** first：排在「存到紀錄」前面的按鈕（綜合解讀的圖卡和報告）；同一排放得下，不另外多一排。more：圖卡有自己的畫法（人類圖） */
+  function actions(p, type, title, summary, poster, first = [], more = undefined) {
     return h(
       'div',
       { class: first.length ? 'actions fit' : 'actions' },
@@ -476,7 +478,7 @@ export function mountDestiny(root, ctx) {
           ctx.toast('已存到「我的」的查詢紀錄（只在這支手機）');
         },
       }),
-      poster ? h('button', { type: 'button', class: 'btn', text: '存成圖卡', onclick: () => ctx.share(poster, `${type}.png`) }) : null,
+      poster ? h('button', { type: 'button', class: 'btn', text: '存成圖卡', onclick: () => ctx.share(poster, `${type}.png`, more) }) : null,
     );
   }
 

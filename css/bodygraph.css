@@ -1,0 +1,60 @@
+/* 人類圖的人體圖（js/ui/bodygraph.js）和它下面的說明、26 格位置表。
+   打開命盤的人類圖才載入，第一次開 App 不用下載。用到的 fade 動畫定義在 app.css（一直都在）。
+   顏色：人格是淺色、設計是紅色（原本的圖用黑和紅，深色底看不到黑色）；有定義的中心填金色，沒有定義的只有框。 */
+.hd-figure { position: relative; max-width: 380px; margin: var(--sp-2) auto 0; }
+.hd-map { display: block; width: 100%; height: auto; overflow: visible; }
+.hd-track { fill: none; stroke: var(--illo-lo); stroke-width: 6; stroke-linejoin: round; opacity: 0.55; }
+.hd-wire path { fill: none; stroke-width: 6; stroke-linejoin: round; }
+.hd-wire { animation: fade var(--dur-enter) ease-out both; animation-delay: calc(var(--i, 0) * 25ms); }
+.hd-wire.p path, .hd-wire.both path.over { stroke: var(--text); }
+.hd-wire.d path, .hd-wire.both path { stroke: var(--fate-red); }
+/* 沒填出生時間：分不出是哪一邊，用月白 */
+.hd-wire.day path { stroke: var(--illo-mid); }
+.hd-wire.both path.over { stroke-dasharray: 7 7; }
+.hd-wire.on path { stroke-width: 10; }
+
+.hd-center { fill: var(--card-2); stroke: var(--illo-mid); stroke-width: 1.5; stroke-linejoin: round; }
+.hd-center.defined { fill: var(--gold); stroke: var(--gold-2); }
+.hd-center.depends { stroke: var(--gold); stroke-dasharray: 5 4; }
+.hd-center.on { stroke: var(--text); stroke-width: 3; }
+.hd-name { fill: var(--muted); font-size: max(var(--fs-label), calc(var(--fs-min) / var(--k, 1))); font-weight: 700; text-anchor: middle; }
+.hd-name.defined { fill: var(--on-accent); }
+
+.hd-gate circle { fill: var(--card); stroke-width: 1.6; }
+.hd-gate.p circle { stroke: var(--text); }
+.hd-gate.d circle { stroke: var(--fate-red); }
+.hd-gate.both circle { stroke: var(--text); fill: var(--c-risk-bg); }
+.hd-gate.day circle { stroke: var(--illo-mid); }
+.hd-gate text { fill: var(--text); font-size: calc(var(--fs-min) / var(--k, 1)); font-weight: 700; text-anchor: middle; }
+
+/* 疊在圖上的按鈕：看不見，焦點框看得見 */
+.hd-hit { position: absolute; padding: 0; border: 0; border-radius: var(--radius-s); background: none; cursor: pointer; }
+
+.hd-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-1) var(--sp-3); margin: var(--sp-2) 0; font-size: var(--fs-label); color: var(--muted); }
+.hd-legend span::before { content: ''; display: inline-block; width: 18px; height: 5px; margin-right: var(--sp-1); vertical-align: middle; border-radius: 2px; background: currentColor; }
+.hd-legend .p::before { background: var(--text); }
+.hd-legend .d::before { background: var(--fate-red); }
+.hd-legend .both::before { background: repeating-linear-gradient(90deg, var(--text) 0 5px, var(--fate-red) 5px 9px); }
+.hd-legend .day::before { background: var(--illo-mid); }
+.hd-legend .defined::before { width: 12px; height: 12px; background: var(--gold); }
+.hd-legend .undefined::before { width: 12px; height: 12px; border: 1.5px solid var(--illo-mid); background: none; }
+.hd-legend .depends::before { width: 12px; height: 12px; border: 1.5px dashed var(--gold); background: none; }
+
+/* 點了中心或通道，說明在圖下面換；留三行高度，換字時下面的按鈕不會跳 */
+.hd-say { min-height: 8.5em; padding: var(--sp-3) var(--sp-card); border: 1px solid var(--line); border-radius: var(--radius-s); background: var(--bg2); }
+.hd-say h3 { margin: 0 0 var(--sp-1); }
+.hd-say p { margin: 0 0 var(--sp-1); }
+.hd-say p:last-child { margin-bottom: 0; }
+.hd-say .pt-k { display: inline-block; margin-right: var(--sp-2); padding: 0 var(--sp-1); border: 1px solid var(--muted); border-radius: 4px; font-size: var(--fs-min); font-weight: 700; line-height: 1.6; color: var(--c-moon); vertical-align: 1px; }
+.hd-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin: var(--sp-2) 0 0; }
+.hd-chips .btn[aria-pressed="true"] { border-color: var(--gold); background: var(--accent-soft); }
+
+/* 26 格位置：左邊設計、右邊人格，和一般人類圖的排法一樣 */
+table.hd-cells th, table.hd-cells td { padding: var(--sp-1) var(--sp-2); }
+table.hd-cells td { font-variant-numeric: tabular-nums; }
+table.hd-cells td b { display: inline-block; min-width: 3em; }
+table.hd-cells td small { color: var(--muted); font-size: var(--fs-label); }
+table.hd-sum th { width: 6.5em; vertical-align: top; text-align: left; white-space: normal; color: var(--muted); font-weight: 500; }
+table.hd-sum td { white-space: normal; }
+/* 「00:24～19:51」排在同一行 */
+table.hd-turn th { width: 8em; font-variant-numeric: tabular-nums; }

@@ -14,6 +14,8 @@ import { buildNatal } from '../../js/core/natal.js';
 import { verdictOfDay } from '../../js/core/verdict.js';
 import { addDays, isoDate } from '../../js/core/date.js';
 import { speakable } from '../../js/core/speech.js';
+import { HD_BODIES, hdAcrossDay, humanDesign } from '../../js/core/human-design.js';
+import { figureOf } from '../../js/core/bodygraph.js';
 import { synthPalm, RIGHT } from '../helpers/synth-palm.js';
 
 const SERVE = fileURLToPath(new URL('../../scripts/serve.mjs', import.meta.url));
@@ -1421,6 +1423,178 @@ test('生命靈數：生日加總 30（天賦數有 0）照常算得出來；天
   const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
   expect(foreign, '不可連到其他網站').toEqual([]);
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
+// ── 人類圖（2026-12-28）
+/** 打開命盤的人類圖。who：先切到誰 */
+async function openHumanDesign(page, who = '') {
+  await page.goto('/');
+  await tab(page, 'destiny');
+  if (who) await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(who);
+  const dv = page.locator('#view-destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('humandesign');
+  await expect(dv.locator('#hd-master .master-verdict')).toBeVisible();
+  return dv;
+}
+
+test('人類圖（2026/12/28）：老師先講本事、怎麼做決定、怎麼走；點中心和通道，說明跟著換、圖上跟著亮；人體圖和 26 格照出生那一刻的盤；寫得出怎麼排的、準不準；存到紀錄；不連外', async ({ page, baseURL }) => {
+  const requests = [];
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  await seed(page);
+  const dv = await openHumanDesign(page);
+  // 王小明 1990/8/15 06:20 台北＝世界時前一天 22:20
+  const chart = humanDesign(Date.UTC(1990, 7, 14, 22, 20));
+  const card = dv.locator('#hd-master');
+  await expect(card.locator('.master-verdict')).toHaveText('投射者 4/6 你看事情的角度和別人不一樣，說對了時機，大家才聽得懂；也很在意自己人有沒有被照顧到。');
+  await expect(card.locator('.sum-claim')).toHaveText(['有人請你才出手，答應前先等心情平', '現在退一步看人看事，看準了再投入', '明知道不適合，還是捨不得放手']);
+  await expect(card.locator('.master-close')).toContainText('別急著給意見：真正看得懂你的人，會主動來找你。');
+  await expect(card.locator('#hd-near'), '這個時間差 15 分鐘結論不會變：不嚇人').toHaveCount(0);
+
+  // 人體圖：啟動的閘門、哪一邊、九個中心，和算出來的盤一樣
+  const fig = dv.locator('#hd-figure');
+  const { gates, centers } = figureOf({ chart });
+  expect(await fig.locator('.hd-wire').evaluateAll((els) => els.map((e) => [Number(e.dataset.gate), e.classList[1]]))).toEqual(gates.map((g) => [g.gate, g.side]));
+  expect(await fig.locator('path.hd-center').evaluateAll((els) => Object.fromEntries(els.map((e) => [e.dataset.center, e.classList[1]])))).toEqual(centers);
+  await expect(fig.getByRole('img', { name: /^人體圖。有定義的中心：.+。接通的通道：19-49、23-43、24-61。啟動的閘門：.+。$/ })).toBeVisible();
+  // 一打開先說做決定看哪裡（情緒），不留一塊空白
+  const say = fig.locator('#hd-say');
+  await expect(say.locator('h3')).toHaveText('情緒中心：有定義');
+  // 每一個中心都點得到（按鈕疊在圖上，被擋住的話 click 會等到逾時）
+  const hits = fig.locator('.hd-hit');
+  await expect(hits).toHaveCount(9);
+  const titles = [];
+  for (let i = 0; i < 9; i += 1) {
+    await hits.nth(i).click();
+    await expect(hits.nth(i)).toHaveAttribute('aria-pressed', 'true');
+    await expect(fig.locator('path.hd-center.on')).toHaveCount(1);
+    titles.push(await say.locator('h3').textContent());
+  }
+  expect(titles).toEqual(await hits.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label'))));
+  // 點通道：圖上那兩段線變粗，說明寫得出兩頭是哪兩顆星；中心的框同時收掉
+  const chip = fig.getByRole('button', { name: '通道 19-49' });
+  await chip.click();
+  await expect(chip).toHaveAttribute('aria-pressed', 'true');
+  await expect(say.locator('h3')).toHaveText('通道 19-49：根部接情緒');
+  await expect(say).toContainText('19 號在設計北交點，49 號在人格地球。');
+  expect(await fig.locator('.hd-wire.on').evaluateAll((els) => els.map((e) => e.dataset.gate))).toEqual(['19', '49']);
+  await expect(fig.locator('path.hd-center.on')).toHaveCount(0);
+
+  // 26 格、摘要、怎麼排的收在摺疊裡
+  await expect(dv.locator('#hd-cells')).toBeHidden();
+  await openFold(page, 'humandesign');
+  const text = ({ gate, line, edge }) => `${gate}.${line}${edge ? '※' : ''}`;
+  expect(await dv.locator('#hd-cells tbody tr').evaluateAll((trs) => trs.map((tr) => [tr.querySelector('th').textContent, ...[...tr.querySelectorAll('td b')].map((b) => b.textContent)])))
+    .toEqual(HD_BODIES.map(({ key, name }) => [name, text(chart.design[key]), text(chart.personality[key])]));
+  const sum = (k) => dv.locator('#hd-sum tr').filter({ has: page.getByRole('rowheader', { name: k, exact: true }) }).locator('td');
+  await expect(sum('類型')).toHaveText('投射者');
+  await expect(sum('內在權威')).toHaveText('情緒權威');
+  await expect(sum('通道')).toHaveText('19-49、23-43、24-61');
+  const trust = dv.locator('#hd-trust');
+  await expect(trust).toContainText('1990/8/15 06:20（UTC+8），換成世界時是 1990/8/14 22:20');
+  await expect(trust).toContainText('太陽往回走剛好 88 度的那一刻，不是往回數 88 天');
+  await expect(trust).toContainText('說的是位置排得對，不是算命準不準');
+  await expect(trust).toContainText('上午、下午有沒有填反');
+  await expect(dv).not.toContainText(/undefined|null|NaN|計算失敗|畫到一半出錯/);
+
+  await card.getByRole('button', { name: '存到紀錄' }).click();
+  await tab(page, 'me');
+  const log = page.locator('#view-me details').filter({ has: page.locator('summary', { hasText: '查詢紀錄（1）' }) });
+  await log.locator('summary').first().click();
+  await expect(log).toContainText('人類圖');
+  await expect(log).toContainText('投射者 4/6：你看事情的角度和別人不一樣');
+  expect(requests.filter((r) => r.method !== 'GET' || !(r.url.startsWith(baseURL) || /^(blob|data):/.test(r.url)))).toEqual([]);
+});
+
+test('人類圖沒填出生時間：只講一整天都一樣的；會變的寫幾點以前是哪一種；分不出人格設計、沒有 26 格；圖卡一樣照實寫', async ({ page }) => {
+  const JIE = { ...ME, fullName: '', raw: { ...ME.raw, era: 'ad', year: 1988, month: 3, day: 3, knowTime: false, time: '' } };
+  await seed(page, [JIE]);
+  await watchShare(page);
+  const dv = await openHumanDesign(page);
+  const start = Date.UTC(1988, 2, 2, 16);
+  const day = hdAcrossDay(start, start + 86_400_000);
+  const card = dv.locator('#hd-master');
+  await expect(card.locator('.master-verdict'), '類型這一天會換：前面不掛牌子').toHaveText('你什麼都想親身走一遭，見過的場面比別人多；也敢第一個跳下去試。');
+  await expect(card.locator('.sum-claim')).toHaveText(['大事隔一晚再決定，當下的心情不算數', '人生角色是 1/4、2/4、2/5、3/5 其中一種', '怕被說沒主見，硬裝成很有把握']);
+  const fig = dv.locator('#hd-figure');
+  expect(await fig.locator('.hd-wire').evaluateAll((els) => els.map((e) => [Number(e.dataset.gate), e.classList[1]]))).toEqual([...day.gates].sort((a, b) => a - b).map((g) => [g, 'day']));
+  await expect(fig.locator('.hd-legend')).toHaveText('一整天都啟動有定義沒有定義看幾點出生');
+  // 看幾點出生才知道的中心：點了照實說
+  await fig.getByRole('button', { name: '薦骨中心：要看幾點出生' }).click();
+  await expect(fig.locator('#hd-say')).toContainText('這一天有的時刻接得通，有的接不通。');
+  await expect(dv.locator('#hd-cells, #hd-sum, #hd-moves')).toHaveCount(0);
+  await openFold(page, 'humandesign');
+  const rows = await dv.locator('#hd-turns table[aria-label="人生角色"] tr').evaluateAll((trs) => trs.map((tr) => [tr.querySelector('th').textContent, tr.querySelector('td').textContent.slice(0, 3)]));
+  expect(rows).toEqual([['00:00～00:24', '1/4'], ['00:24～19:51', '2/4'], ['19:51～22:50', '2/5'], ['22:50 以後', '3/5']]);
+  await expect(dv.locator('#hd-turns table[aria-label="類型和內在權威"] td')).toHaveText(['顯示生產者、情緒權威', '顯示者、情緒權威']);
+  await expect(dv.locator('#hd-trust')).not.toContainText(/※|上午、下午/);
+  await expect(dv).not.toContainText(/undefined|null|NaN|計算失敗|畫到一半出錯/);
+  await card.getByRole('button', { name: '存成圖卡' }).click();
+  await expect(page.locator('.sheet img.sheet-img')).toHaveCount(1);
+  const drawn = await page.evaluate(() => window.__drawn);
+  expect(drawn).toEqual(expect.arrayContaining(['我的人類圖', '類型未定', '沒填出生時間']));
+  expect(drawn.filter((t) => /^\d+\.\d$/.test(t))).toEqual([]);
+  expect(drawn.filter((t) => /^\d+$/.test(t)).map(Number)).toEqual([...day.gates].sort((a, b) => a - b));
+});
+
+test('人類圖看別人：畫面、紀錄、圖卡都寫名字不寫「你」；圖卡畫出 26 格和人體圖，勾匿名就不附（那些位置反推得出生日和時辰）', async ({ page }) => {
+  await seed(page, [ME, MOM]);
+  await watchShare(page);
+  const dv = await openHumanDesign(page, MOM.id);
+  await openFold(page, 'humandesign');
+  await dv.locator('#hd-master details.master-full > summary').click();
+  const fig = dv.locator('#hd-figure');
+  // 「」裡是要對別人說的話（說「過兩天回你」），那個「你」是聽話的人，不換
+  const bare = (t) => t.replace(/「[^」]*」/g, '');
+  const yours = async () => (await dv.locator('.destiny-out').evaluate((el) => [...el.innerText.split('\n'), ...[...el.querySelectorAll('[aria-label]')].map((x) => x.getAttribute('aria-label'))])).filter((t) => bare(t).includes('你'));
+  for (const loc of [...await fig.locator('.hd-hit').all(), ...await fig.locator('[data-channel]').all()]) {
+    await loc.click();
+    expect(await yours(), await fig.locator('#hd-say h3').textContent()).toEqual([]);
+  }
+  const card = dv.locator('#hd-master');
+  await expect(card.locator('.master-verdict')).toContainText('媽媽做什麼都有自己的樣子');
+  await card.getByRole('button', { name: '存成圖卡' }).click();
+  const sheet = page.locator('.sheet');
+  const img = sheet.locator('img.sheet-img');
+  await expect(img).toHaveCount(1);
+  expect(await img.evaluate((e) => [e.alt, e.naturalWidth, e.naturalHeight > 2500])).toEqual(['媽媽的人類圖', 1080, true]);
+  const chart = humanDesign(Date.UTC(1962, 10, 20, 1));
+  const cells = (side) => HD_BODIES.map(({ key }) => `${chart[side][key].gate}.${chart[side][key].line}`);
+  const drawn = () => page.evaluate(() => window.__drawn);
+  const full = await drawn();
+  expect(full.filter((t) => /^\d+\.\d$/.test(t))).toEqual([...cells('design'), ...cells('personality')]);
+  expect(full).toEqual(expect.arrayContaining(['媽媽的人類圖', '投射者', '人生角色 3/6']));
+  expect(bare(full.join(''))).not.toContain('你');
+  await page.evaluate(() => { window.__drawn.length = 0; });
+  await sheet.getByRole('checkbox', { name: '匿名：不寫名字，也不附人體圖（看得出生日和時辰）' }).check();
+  await expect(img).toHaveAttribute('alt', '人類圖');
+  const anon = await drawn();
+  expect(anon.filter((t) => /媽媽|陳美玲|\d+\.\d|^\d+$/.test(t))).toEqual([]);
+  expect(anon).toEqual(expect.arrayContaining(['投射者', '人生角色 3/6']));
+  await sheet.getByRole('button', { name: '分享／存到相簿' }).click();
+  expect(await page.evaluate(() => window.__shared)).toEqual({ keys: ['files'], files: [['humandesign.png', 'image/png', true]] });
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await card.getByRole('button', { name: '存到紀錄' }).click();
+  const saved = await page.evaluate(() => localStorage.getItem('star.v1.history'));
+  expect(saved).toContain('投射者 3/6：媽媽做什麼都有自己的樣子');
+  expect(saved).not.toContain('你');
+});
+
+test('人類圖：出生時間差幾分鐘結論就會換的，第一層就提醒；時辰是推測的看前後一小時；孩子照孩子的講法', async ({ page }) => {
+  const KID = { ...ME, id: 'p-0000000000000d01', name: '小安', fullName: '', self: false, relation: 'child', gender: '女', raw: { ...ME.raw, era: 'ad', year: 2011, month: 9, day: 9, time: '08:00' } };
+  const GUESS = { ...MOM, hourGuess: { slot: 'chen', by: ['quiz'], at: '2026-12-01' }, raw: { ...MOM.raw, knowTime: false, time: '' } };
+  await seed(page, [ME, KID, GUESS]);
+  const dv = await openHumanDesign(page, KID.id);
+  const near = dv.locator('#hd-near');
+  await expect(near).toHaveText('出生時間晚 13 分鐘，怎麼做決定就從「等心情平了再決定」變成「換個地方、找人講一遍」。對一下出生證明上寫的時間。');
+  await expect(near).toBeVisible();
+  await expect(dv.locator('#hd-master .sum-do').first()).toHaveText('怎麼做有人找小安一起玩，先說「我想一下」，隔天還想去再去。');
+  await openFold(page, 'humandesign');
+  await expect(dv.locator('#hd-moves h3')).toHaveText('出生時間前後 15 分鐘，會變的是');
+  await expect(dv.locator('#hd-moves li', { hasText: '晚 13 分鐘，內在權威會變' })).toHaveCount(1);
+  await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(GUESS.id);
+  await expect(near).toHaveText('時辰是推測的，差一點就會變：晚 16 分鐘，人生角色就從 3/5 變成 3/6。');
+  await expect(dv.locator('#hd-moves h3')).toHaveText('出生時間前後 60 分鐘，會變的是');
 });
 
 test('擇日排除歲破月破、農民曆吉神與胎神、八字記號、流年天剋地沖、本月飛星（固定 2026-11-24）', async ({ page }) => {
@@ -9050,6 +9224,24 @@ test.describe('算到一半出錯、檔案下載不到都說得出原因（攔�
     // 下載失敗是這個測試故意造成的
     errors = errors.filter((e) => !/Failed to load resource|daily\.js|dynamically imported module/i.test(e));
   });
+
+  test('人類圖：樣式表下載不到，不畫一張散掉的圖，說得出原因和怎麼辦；網路回來按「重新整理」，回到同一頁就畫得出來', async ({ page }) => {
+    await seed(page);
+    await page.route('**/bodygraph.css', (route) => route.abort('internetdisconnected'));
+    await page.goto('/');
+    await tab(page, 'destiny');
+    const dv = page.locator('#view-destiny');
+    await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('humandesign');
+    await expect(dv.locator('p.warn')).toHaveText('這個工具的檔案下載不到：確認網路後按「重新整理」。');
+    await expect(dv.locator('#hd-figure, #hd-master')).toHaveCount(0);
+    await page.unroute('**/bodygraph.css');
+    await dv.getByRole('button', { name: '重新整理' }).click();
+    await expect(dv.locator('#hd-master .master-verdict')).toBeVisible();
+    // 樣式真的套上去：點中心的按鈕要疊在圖上，沒有樣式就會一顆顆排在圖下面
+    expect(await dv.locator('.hd-hit').first().evaluate((e) => getComputedStyle(e).position)).toBe('absolute');
+    // 故意讓樣式表下載失敗：瀏覽器主控台會記一筆「Failed to load resource」，只放過這一個檔案，其他錯誤照樣算
+    errors = errors.filter((e) => !/Failed to load resource.*bodygraph\.css/.test(e));
+  });
 });
 
 test('備份：匯出 → 清除 → 匯入，名單與紀錄都還原', async ({ page }) => {
@@ -11055,7 +11247,7 @@ test('找東西更快：每頁的「跳到」標籤、往上滑才出現的回�
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await expect(toTop).toBeHidden();
 
-  // 命盤：打開工具格，18 個工具分四組；目前的工具標出來；工具選單那張卡不放名詞白話
+  // 命盤：打開工具格，19 個工具分四組；目前的工具標出來；工具選單那張卡不放名詞白話
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
   const grid = dv.locator('#tool-grid');
@@ -11613,7 +11805,7 @@ test('第一次進命盤（V2 第 4 輪）：結論在第一屏，工具只露�
   await expect(first.locator('.tool-chip[aria-current="true"]')).toHaveText('綜合解讀');
   // 只有一個人：也寫正在看誰（沒有別人可以換，不寫「換人在右上角」）
   await expect(dv.locator('section.controls .field-label').first()).toHaveText('工具（正在看：我）');
-  // 打開「看全部工具」：四組 18 個都在裡面，外面那一排收起來（同一顆不列兩次）；按的那一行停在原地，不會從手指底下跑掉
+  // 打開「看全部工具」：四組 19 個都在裡面，外面那一排收起來（同一顆不列兩次）；按的那一行停在原地，不會從手指底下跑掉
   await expect(grid).not.toHaveAttribute('open', '');
   const summary = grid.locator('> summary');
   const y = (await summary.boundingBox()).y;
@@ -11621,7 +11813,7 @@ test('第一次進命盤（V2 第 4 輪）：結論在第一屏，工具只露�
   await expect(first).toBeHidden();
   expect(Math.abs((await summary.boundingBox()).y - y)).toBeLessThan(1);
   const groups = await grid.locator('.tool-group').evaluateAll((els) => els.map((g) => [g.querySelector('.tool-group-label').textContent, g.querySelectorAll('.tool-chip').length]));
-  expect(groups).toEqual([['整體分析', 5], ['命理核心', 7], ['時空風水', 2], ['人與生活', 4]]);
+  expect(groups).toEqual([['整體分析', 5], ['命理核心', 8], ['時空風水', 2], ['人與生活', 4]]);
   // 下拉選單照同樣的四組、同樣的順序
   const ids = await tool.locator('optgroup').evaluateAll((els) => els.map((g) => [g.label, g.children.length]));
   expect(ids).toEqual(groups);
@@ -12097,7 +12289,7 @@ test('加總的分數旁邊列各系統自己的方向（V2 第 6 輪 X4）：�
   expect(lines).toEqual([1, 1, 1, 1, 1, 1, 1]);
 });
 
-test('每個工具的第二層都看得到流派、出處、限制（V2 第 5 輪 5E）：運勢的今天、這個月、今年、命盤 18 個工具、占卜四種，每張老師卡最後都有「依據與限制」；開運佈置、解惑沒有老師卡，接在第一張卡最後；預設收著，打開看得到', async ({ page }) => {
+test('每個工具的第二層都看得到流派、出處、限制（V2 第 5 輪 5E）：運勢的今天、這個月、今年、命盤 19 個工具、占卜四種，每張老師卡最後都有「依據與限制」；開運佈置、解惑沒有老師卡，接在第一張卡最後；預設收著，打開看得到', async ({ page }) => {
   test.setTimeout(240_000);
   await seed(page, [{ ...ME, bloodType: 'O' }, WIFE, MOM]);
   await page.goto('/');
@@ -12167,10 +12359,11 @@ test('每個工具的第二層都看得到流派、出處、限制（V2 第 5 �
   // 工作有兩張老師卡，瑪雅有三張（印記、合盤、密碼）
   expect(seen).toEqual({
     // 這個月、今年沒有老師卡，寫在「各系統怎麼看」最後
-    今天: 1, 這個月: 1, 今年: 1, reading: 1, cross: 0, liunian: 1, topics: 1, career: 2, bazi: 1, ziwei: 1, maya: 3, numerology: 1, name: 1, blood: 1, chenggu: 1,
+    今天: 1, 這個月: 1, 今年: 1, reading: 1, cross: 0, liunian: 1, topics: 1, career: 2, bazi: 1, ziwei: 1, humandesign: 1, maya: 3, numerology: 1, name: 1, blood: 1, chenggu: 1,
     fengshui: 1, qimen: 1, family: 1, people: 1, hours: 1, palm: 1, 解惑: 1, 塔羅: 1, 樂透: 1, '配對 快速': 1,
   });
-  // 從哪天換年、幾點換日（V2 第 6 輪 X6）：照那張卡用到的系統寫；抽牌、掌紋、姓名、血型、只比星座和年份、時刻無關，不寫
+  // 從哪天換年、幾點換日（V2 第 6 輪 X6）：照那張卡用到的系統寫；抽牌、掌紋、姓名、血型、只比星座和年份、時刻無關，不寫；
+  // 人類圖看出生那一刻的星，不換年也不換日
   const bazi = '八字・立春換年、23 點後出生算隔天（排盤設定可改）';
   const later = '紫微・農曆正月初一換年、23 點後出生算隔天';
   const daily = '每天・每一家都從半夜 0 點換日；八字・23 點後出生算隔天（排盤設定可改）';
@@ -12182,7 +12375,7 @@ test('每個工具的第二層都看得到流派、出處、限制（V2 第 5 �
     reading: [`占星・國曆 1 月 1 日換年；${bazi}；${later}；生命靈數・國曆 1 月 1 日換年；瑪雅・生日換年`], cross: [],
     liunian: [`八字・立春換年、節氣換月、23 點後出生算隔天（排盤設定可改）；紫微・流年、流月跟八字用同一個干支年、干支月、23 點後出生算隔天；犯太歲・今年照立春換、生肖照農曆正月初一換；${others}`],
     topics: [`${bazi}；${later}`], career: [`${bazi}；${later}`, `${bazi}；${later}`],
-    bazi: ['八字・立春換年、節氣換月、23 點後出生算隔天（排盤設定可改）'], ziwei: [`${later}（排盤設定可改）`], maya: ['瑪雅・生日換年'],
+    bazi: ['八字・立春換年、節氣換月、23 點後出生算隔天（排盤設定可改）'], ziwei: [`${later}（排盤設定可改）`], humandesign: [], maya: ['瑪雅・生日換年'],
     numerology: ['生命靈數・國曆 1 月 1 日換年'], name: [], blood: [], chenggu: ['稱骨・立春換年、23 點後出生算當天'],
     fengshui: [`命卦・立春換年；飛星・年飛星和煞位立春換、月飛星節氣換；宅盤・入住年照立春換；${bazi}`],
     qimen: ['奇門・23 點後算隔天（排盤設定可改）、節氣照交接那一刻換、出生年照立春換'],
@@ -12273,7 +12466,7 @@ test('第一層寫得出在看哪段時間（V2 第 6 輪 6F）：每張老師�
     // 這個月、今年、交叉分析、開運佈置沒有老師卡：下面另外核對標題寫得出期間
     這個月: [], 今年: [], cross: [], fengshui: [],
     reading: ['我的老師解盤｜看一輩子、這十年、2026 年（36 歲）：6 家合參'], topics: [`${life}、2027–2036（37–46 歲）`], career: [`${life}、2035 年（45 歲）`, '你適合什麼工作（深入說明）｜看一輩子：天賦、行業、工作'],
-    bazi: [`${life}、這十年`], ziwei: [`${life}、這十年、2026 年（36 歲）`],
+    bazi: [`${life}、這十年`], ziwei: [`${life}、這十年、2026 年（36 歲）`], humandesign: [life],
     maya: [`${life}、2026/8/15 生日起的一年`, '看的是：兩個人天生合不合'], numerology: [`${life}、2026 年（36 歲）`],
     name: [life], blood: [life], chenggu: [life], family: [`${life}、2027 年`], people: [life], hours: [life], palm: [life],
     塔羅: ['看的是：眼前這件事'], '配對 快速': ['看的是：兩個人天生合不合'], '配對 精準': ['老師怎麼看｜兩個人天生合不合：星盤＋八字'],
@@ -12323,7 +12516,7 @@ test('沒填出生時間（V2 第 6 輪 6H）：用到時辰的頁，第一層�
   }
   await tab(page, 'destiny');
   await settled(page, 'destiny');
-  for (const id of ['cross', 'liunian', 'bazi', 'name', 'fengshui', 'family', 'maya', 'numerology', 'blood', 'palm']) {
+  for (const id of ['cross', 'liunian', 'bazi', 'humandesign', 'name', 'fengshui', 'family', 'maya', 'numerology', 'blood', 'palm']) {
     await tool.selectOption(id);
     if (id === 'palm') await dv.locator('.palm-options').getByRole('button', { name: '半斷掌', exact: true }).click();
     await look(id, 'destiny');
@@ -12345,6 +12538,7 @@ test('沒填出生時間（V2 第 6 輪 6H）：用到時辰的頁，第一層�
   const BAZI = '沒填出生時間：八字只看年、月、日，補上更準。';
   expect(seen).toEqual({
     liunian: [BAZI], bazi: [BAZI], 樂透: [BAZI],
+    humandesign: ['沒填出生時間：人生角色和做決定的方式看幾點出生，補上才準。'],
     今天: ['沒填出生時間：八字只看年、月、日，占星少看月亮和上升，補上更準。'],
     這個月: ['沒填出生時間：排不出紫微，只看八字的年、月、日，把握最高到「普通」。'],
     今年: ['沒填出生時間：排不出紫微，只看八字的年、月、日，把握最高到「普通」。'],
@@ -12483,7 +12677,7 @@ test('名單只有自己、沒有紀錄（V2 驗收）：每一頁、每個工�
   await look('我的', 'me');
   expect(blank).toEqual([]);
   expect(looked, '看過幾頁').toBe(tools.length + 8);
-  expect(tools.length).toBeGreaterThanOrEqual(17);
+  expect(tools.length).toBeGreaterThanOrEqual(19);
 
   // 缺什麼就講缺什麼、按哪裡補
   const mv = page.locator('#view-me');
@@ -12566,7 +12760,7 @@ test('找功能（12/8 介面盤點）：工具格裡打「大運」「農民曆
   await page.goto('/');
   // 工具格打開後最上面就是找功能（不另外佔第一屏）
   let { grid, box, status, hits } = await findBox(page);
-  await expect(grid.locator('> summary')).toHaveText('找功能・看全部工具（18 個）');
+  await expect(grid.locator('> summary')).toHaveText('找功能・看全部工具（19 個）');
   // 大運：寫出在哪裡；點了換到八字、大運那張卡停在標題列下面，焦點在它的標題；工具格收起來、搜尋清掉
   await box.fill('大運');
   await expect(status).toHaveText('找到 1 個');
@@ -12696,7 +12890,7 @@ test('版面：320px 寬的手機，各分頁與面板都沒有水平捲動、�
   await seed(page);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto('/');
-  const stops = [['today'], ['today', '這個月'], ['today', '今年'], ['today', '今天'], ['destiny'], ['destiny', 'name'], ['destiny', 'career'], ['destiny', 'fengshui'], ['destiny', 'family'], ['destiny', 'bazi'], ['destiny', 'blood'], ['destiny', 'numerology'], ['destiny', 'maya'], ['destiny', 'ziwei'], ['destiny', 'liunian'], ['destiny', 'cross'], ['destiny', 'chenggu'], ['oracle', '解惑'], ['oracle', '塔羅'], ['oracle', '樂透'], ['oracle', '配對'], ['me']];
+  const stops = [['today'], ['today', '這個月'], ['today', '今年'], ['today', '今天'], ['destiny'], ['destiny', 'name'], ['destiny', 'career'], ['destiny', 'fengshui'], ['destiny', 'family'], ['destiny', 'bazi'], ['destiny', 'blood'], ['destiny', 'numerology'], ['destiny', 'maya'], ['destiny', 'ziwei'], ['destiny', 'humandesign'], ['destiny', 'liunian'], ['destiny', 'cross'], ['destiny', 'chenggu'], ['oracle', '解惑'], ['oracle', '塔羅'], ['oracle', '樂透'], ['oracle', '配對'], ['me']];
   for (const [view, sub] of stops) {
     if (view === 'oracle') await oracle(page, sub);
     else await tab(page, view);
@@ -12880,7 +13074,7 @@ function cardGaps() {
   return out;
 }
 
-test('卡片間距 14px（V2 U1）：命盤 18 個工具（預設和打開推算過程）、解惑結果、配對的人物卡，相鄰的卡都隔 14px——以前結果區沒有排版設定，開運佈置、工作方向、家人關係、我需要的人、交叉分析、奇門、掌紋…的卡邊框黏在一起', async ({ page }) => {
+test('卡片間距 14px（V2 U1）：命盤 19 個工具（預設和打開推算過程）、解惑結果、配對的人物卡，相鄰的卡都隔 14px——以前結果區沒有排版設定，開運佈置、工作方向、家人關係、我需要的人、交叉分析、奇門、掌紋…的卡邊框黏在一起', async ({ page }) => {
   test.setTimeout(300_000);
   await seed(page, [ME, MOM]);
   await page.goto('/');
@@ -12888,7 +13082,7 @@ test('卡片間距 14px（V2 U1）：命盤 18 個工具（預設和打開推算
   await settled(page, 'destiny');
   const picker = page.getByRole('combobox', { name: '選擇命理工具' });
   const tools = await picker.locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
-  expect(tools.length).toBeGreaterThanOrEqual(18);
+  expect(tools.length).toBeGreaterThanOrEqual(19);
   const bad = [];
   let pairs = 0;
   const measure = async (where) => {
@@ -12931,7 +13125,7 @@ test('頁長（V2 驗收第 6 條）：390 寬每個畫面打開時都不超過 
   await tab(page, 'destiny');
   await settled(page, 'destiny');
   const tools = await page.getByRole('combobox', { name: '選擇命理工具' }).locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
-  expect(tools.length).toBeGreaterThanOrEqual(18);
+  expect(tools.length).toBeGreaterThanOrEqual(19);
   const others = tools.filter((id) => !UI_STOPS.some((stop) => stop.name === `命盤／${id}`)).map((id) => ({
     name: `命盤／${id}`, view: 'destiny', go: () => page.getByRole('combobox', { name: '選擇命理工具' }).selectOption(id),
   }));
@@ -13163,7 +13357,7 @@ test.describe('1 倍像素', () => {
     await tab(page, 'destiny');
     await settled(page, 'destiny'); // 選單還沒畫出來就讀會拿到空的清單，下面只走 16 個畫面
     const tools = await page.getByRole('combobox', { name: '選擇命理工具' }).locator('option').evaluateAll((os) => os.map((o) => o.value).filter(Boolean));
-    expect(tools.length).toBeGreaterThanOrEqual(18);
+    expect(tools.length).toBeGreaterThanOrEqual(19);
     const others = tools.filter((id) => !UI_STOPS.some((stop) => stop.name === `命盤／${id}`)).map((id) => ({
       name: `命盤／${id}`, view: 'destiny', go: async () => { await tab(page, 'destiny'); await page.getByRole('combobox', { name: '選擇命理工具' }).selectOption(id); },
     }));

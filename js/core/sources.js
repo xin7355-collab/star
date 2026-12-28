@@ -98,6 +98,7 @@ export const CITES = {
   'liuyao:用神': { book: '增刪卜易', part: '的用神、旺衰與應期各章', note: '六合、用神元神忌神仇神、衰旺、遊魂歸魂、應期各章（liuyao.js）。' },
   'zhouyi:經文': { book: '周易', part: '的卦辭、爻辭，白話是這個 App 自己寫的', note: '三個古本逐字核對（iching-zhouyi-data.js）。' },
   'zhouyi:考變占': { book: '易學啟蒙', part: '的考變占（幾個爻動，該讀哪一句）', note: '朱熹《易學啟蒙》（iching-interpret.js）。' },
+  'hd:系統': { book: null, modern: true, part: '1987 年起由 Ra Uru Hu 傳開的現代系統，把占星、易經六十四卦、卡巴拉和脈輪合在一起，不是古書；解說是這個 App 自己寫的', note: '排盤規則和三個 MIT 專案的表逐格核對過，位置和 NASA 的星曆比過（human-design.js 開頭、docs/DECISIONS.md 2026-12-28）；原書的解讀有著作權，沒有引用。' },
   'bazi:調候': { book: '窮通寶鑑', part: '依日干和出生月查的調候用神', note: '十天干各分十二個月，逐條寫先用哪幾個天干；tiaohou.js 的引文逐字對過兩份錄文。' },
 };
 
@@ -153,6 +154,7 @@ export const SCHOOLS = {
   meihua: '梅花易數（看體用）',
   liuyao: '六爻納甲（看用神）',
   kaobian: '易經・朱熹的考變占',
+  'human-design': '人類圖（回歸黃道、真交點，設計盤取太陽往回 88 度）',
 };
 
 /**

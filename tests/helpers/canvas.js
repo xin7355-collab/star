@@ -4,9 +4,14 @@
 const em = (c) => (c === ' ' ? 0.3 : /[\x21-\x7e–]/.test(c) ? 0.6 : 1);
 const sizeOf = (font) => Number(font.match(/(\d+(?:\.\d+)?)px/)[1]);
 
-/** 假的 2D 畫布：記 fillText、圓（circles：羅盤佔多大）、目前的位移（印章、羅盤是移到中心再畫）和放大倍率 */
-export function fakeContext(log, circles = []) {
+/**
+ * 假的 2D 畫布：記 fillText、圓（circles：羅盤佔多大）、描過的線（strokes：經過哪些點、什麼顏色、是不是虛線）、
+ * 目前的位移（印章、羅盤是移到中心再畫）和放大倍率
+ */
+export function fakeContext(log, circles = [], strokes = []) {
   const stack = [];
+  let path = [];
+  let dash = [];
   let [dx, dy, k] = [0, 0, 1];
   const noop = () => {};
   const fresh = { font: '10px x', textAlign: 'left', textBaseline: 'alphabetic', fillStyle: '' };
@@ -26,12 +31,18 @@ export function fakeContext(log, circles = []) {
       log.push({ text, size, left, right, y: dy + y, color: ctx.fillStyle, base: ctx.textBaseline, k });
     },
     arc: (x, y, r) => circles.push({ x: dx + x, y: dy + y, r }),
+    beginPath: () => { path = []; },
+    moveTo: (x, y) => path.push([dx + x, dy + y]),
+    lineTo: (x, y) => path.push([dx + x, dy + y]),
+    setLineDash: (d) => { dash = d; },
+    stroke: () => strokes.push({ points: path, color: ctx.strokeStyle, dash }),
     createLinearGradient: () => ({ addColorStop: noop }),
     /** 真的畫布改了大小，字、對齊、位移、放大倍率全部回到一開始 */
     reset() {
       Object.assign(ctx, fresh);
       [dx, dy, k] = [0, 0, 1];
       stack.length = 0;
+      [path, dash] = [[], []];
     },
   };
   return new Proxy(ctx, { get: (t, key) => (key in t ? t[key] : noop) });
@@ -41,14 +52,16 @@ export function fakeContext(log, circles = []) {
 export function fakeCanvas() {
   const log = [];
   const circles = [];
-  const ctx = fakeContext(log, circles);
+  const strokes = [];
+  const ctx = fakeContext(log, circles, strokes);
   let width = 0;
   return {
     log,
     circles,
+    strokes,
     height: 0,
     get width() { return width; },
-    set width(w) { width = w; log.length = 0; circles.length = 0; ctx.reset(); },
+    set width(w) { width = w; log.length = 0; circles.length = 0; strokes.length = 0; ctx.reset(); },
     getContext: () => ctx,
   };
 }
