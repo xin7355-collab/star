@@ -139,7 +139,19 @@ test('扶抑：身弱的人偏財日不加分、劫財日反而加分（己未 �
   assert.deepEqual([f.shishen, f.avoid, f.favor], ['偏財', '火', null]);
 });
 
-test('偏財文案不暗示選日子能提高中獎：等級建議不寫「小額嘗試」，說明寫「哪一天買，中獎機率都一樣」（G6）', () => {
+/** 把加密亂數換成固定的一串（xorshift32）：統計型的檢查每次跑結果都一樣 */
+function fixedRandom(t, seed) {
+  let s = seed >>> 0;
+  t.mock.method(globalThis.crypto, 'getRandomValues', (buf) => {
+    for (let i = 0; i < buf.length; i += 1) { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; buf[i] = s >>> 0; }
+    return buf;
+  });
+}
+
+test('偏財文案不暗示選日子能提高中獎：等級建議不寫「小額嘗試」，說明寫「哪一天買，中獎機率都一樣」（G6）', (t) => {
+  // 3,000 次抽出來的比例平均 2.36 倍、標準差 0.16，離下面的「2 倍」只有兩個多標準差：
+  // 用真的亂數時每 133 次就會自己紅一次（2026-12-28 擋住一次上線），所以固定亂數，門檻不動
+  fixedRandom(t, 20261228);
   for (const [, level, advice] of LEVELS) assert.doesNotMatch(advice, /小額嘗試|試試手氣|買彩券/, level);
   const r = luckyNumbers('lotto649', { seedKey: 'x', date: { y: 2026, m: 12, d: 18 } });
   assert.match(r.disclaimer, /哪一天買，中獎的機率都一樣/);
