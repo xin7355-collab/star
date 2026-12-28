@@ -9576,12 +9576,20 @@ async function openControlled(page, url) {
 
 /**
  * 叫瀏覽器去檢查 sw.js（跟瀏覽器自己隔一段時間去檢查一樣），不等結果——換版成不成功看後面的檢查。
+ * Chromium 在頁面最後一次要檔案後約 1 秒會自己檢查一次；那次還沒做完時再叫，會併進那一次、不另外檢查，剛好撞上就一直停在舊版
+ * （2026-12-28 CI 重試也紅；本機把時間點對上，下面兩種各 4 次全停在舊版。WebKit 不會併）。所以：
+ * 正在裝（部署到一半，抓到舊的 version.js，等一下就失敗）的，等它收場再叫；併進「抓到的 sw.js 還沒換」那一次的，再叫一次。
  * 錯誤一定要接住：WebKit 是由頁面自己去抓 sw.js，新版接手後頁面會重新載入，還在路上的那次抓取被取消，
  * 這個 promise 就以「Script …/sw.js load failed」失敗；沒接住會被當成 App 的執行期錯誤，測試偶發紅燈
  * （2026-12-08 CI 與本機完整 E2E 各一次）。App 自己的檢查（update.js、app.js 的 register）本來就有接住。
  */
 const nudgeUpdate = (page) => page.evaluate(() => {
-  navigator.serviceWorker.getRegistration().then((r) => r.update()).catch(() => { /* 頁面重新載入取消了這次抓取：見上面說明 */ });
+  (async () => {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const busy = reg.installing;
+    if (busy) await new Promise((r) => { busy.addEventListener('statechange', r, { once: true }); });
+    for (let i = 0; i < 3 && !reg.installing && !reg.waiting; i += 1) await reg.update();
+  })().catch(() => { /* 頁面重新載入取消了這次抓取：見上面說明 */ });
 });
 
 /**
@@ -9652,7 +9660,8 @@ test('換版：網站部署到一半（sw.js 已是新版、version.js 還是舊
   /** 請瀏覽器檢查 sw.js，等新版安裝出結果：activated（換版了）、redundant（安裝失敗、留在舊版） */
   const update = () => page.evaluate(async () => {
     const reg = await navigator.serviceWorker.getRegistration();
-    await reg.update(); // 抓到新的 sw.js 就算成功；安裝失敗是之後的事，看下面的 state
+    // 抓到新的 sw.js 就算成功；安裝失敗是之後的事，看下面的 state。沒抓到新的就再叫，理由見 nudgeUpdate
+    for (let i = 0; i < 3 && !reg.installing && !reg.waiting; i += 1) await reg.update();
     const w = reg.installing || reg.waiting;
     if (!w) return 'none';
     const done = () => w.state === 'redundant' || w.state === 'activated';
