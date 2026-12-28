@@ -2,13 +2,14 @@
 // 快取裝好就不再改：以前「回快取的同時在背景抓網站上的新檔寫回去」，網站換版後舊版快取混進新檔，
 // 開著的舊頁面載到新檔就壞（2026-12-08 使用者回報命盤顯示「Indirectly exported binding name … is not found」）。
 // 新版靠 sw.js 內容改變（VERSION）觸發安裝；接手後頁面會重新載入（js/ui/update.js）。
-// 每一版的程式網址都不同（v/版本/js/…，見 versionShell）：iPhone 的 Safari 重新載入時，上一頁預先載入（modulepreload）
-// 過的程式會直接從記憶體拿、不經過 service worker，新版接手、重新載入後同一頁仍有四十個舊檔（2026-12-08 用 WebKit 實測）。
+// 每打開一次，程式的網址都不同（v/版本~打開的時間/js/…，見 shellResponse）：iPhone 的 Safari 重新載入時，上一頁預先載入
+// （modulepreload）過的同網址程式會直接從記憶體拿、不經過 service worker，新版接手、重新載入後同一頁仍有四十個舊檔（2026-12-08 用 WebKit 實測）。
+// 只帶版本不夠：同一版裡有一個預先載入的程式拿到壞的，重新載入幾次都是同一份壞的，只能叫人把 App 滑掉重開（2026-12-28 用 WebKit 實測）。
 // 只處理同網域的 GET；AI Worker（跨網域）一律直接走網路，不快取。
 // 發佈新版時 VERSION 要跟 js/version.js 的 APP_VER、version.json 一致（tests/pwa.test.js 會檢查），
 // 舊快取會在新版啟用時清除。
 
-const VERSION = '2026.12.18-87';
+const VERSION = '2026.12.18-88';
 
 const ASSETS = [
   './',
@@ -297,7 +298,7 @@ const icsMissing = () => new Response(
 // 帶版本的程式網址放在這個資料夾底下：網站上沒有這個資料夾，只有 service worker 認得（對應回快取裡的檔案）
 const VDIR = 'v/';
 
-/** 帶版本的網址 → 快取裡的真正路徑：/star/v/2026.12.08-4/js/app.js → /star/js/app.js；不是帶版本的網址就原樣回傳 */
+/** 帶版本的網址 → 快取裡的真正路徑：/star/v/2026.12.08-4~mfx3k2a1/js/app.js → /star/js/app.js；不是帶版本的網址就原樣回傳 */
 function realPath(pathname, scopePath) {
   const prefix = `${scopePath}${VDIR}`;
   if (!pathname.startsWith(prefix)) return pathname;
@@ -307,17 +308,20 @@ function realPath(pathname, scopePath) {
 }
 
 /**
- * 離線快取裡的 index.html，程式和樣式的網址前面加上這一版的資料夾（js/app.js → v/版本/js/app.js）。
+ * 離線快取裡的 index.html，程式和樣式的網址前面加上這一次的資料夾（js/app.js → v/資料夾/js/app.js）。
  * 模組裡的 import 都是相對路徑，會跟著進同一個資料夾，所以整頁的程式網址都帶版本，舊版的不可能被拿來用。
  * 只改 service worker 回的這份：第一次打開（還沒有 service worker）用網站上的原檔、原本的網址。
  */
-function versionShell(html, version) {
-  return html.replace(/(<(?:script|link)\b[^>]*?\s(?:src|href)=")((?:js|css|vendor)\/)/g, `$1${VDIR}${version}/$2`);
+function versionShell(html, folder) {
+  return html.replace(/(<(?:script|link)\b[^>]*?\s(?:src|href)=")((?:js|css|vendor)\/)/g, `$1${VDIR}${folder}/$2`);
 }
 
-/** 回給瀏覽器的 index.html（帶版本的網址）。新建一個回應：快取裡的標頭可能寫著 gzip，內容其實已經解開了 */
+/**
+ * 回給瀏覽器的 index.html（帶版本的網址）。新建一個回應：快取裡的標頭可能寫著 gzip，內容其實已經解開了。
+ * 資料夾除了版本還帶打開的時間：每次打開、重新載入都重新跟 service worker 要，拿到過一次壞的，重新載入一次就好。
+ */
 async function shellResponse(res) {
-  const html = versionShell(await res.text(), VERSION);
+  const html = versionShell(await res.text(), `${VERSION}~${Date.now().toString(36)}`);
   return new Response(html, { status: res.status, statusText: res.statusText, headers: { 'content-type': 'text/html; charset=utf-8' } });
 }
 const isHtml = (res) => (res.headers.get('content-type') || '').includes('text/html');

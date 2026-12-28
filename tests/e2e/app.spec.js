@@ -9429,6 +9429,9 @@ async function openControlled(page, url) {
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   const v1 = (await page.locator('#app-ver').textContent()).replace('星命玄境　版本 ', '');
   expect(v1).not.toBe(V2);
+  // 畫完才開始換版：WebKit 在兩版交接的那一刻，舊頁面剛好要的檔案不經過 service worker 直接打到網站（v/舊版/… 網站上沒有）得到 404。
+  // 手機上看不到（這一頁馬上就重新載入），在這裡卻會被當成 App 的執行期錯誤，偶發紅燈（2026-12-28 加隨機延遲 90 次紅 6 次）
+  await settled(page, 'today');
   return v1;
 }
 
@@ -9443,14 +9446,14 @@ const nudgeUpdate = (page) => page.evaluate(() => {
 });
 
 /**
- * 這一頁載入過的程式裡，網址沒帶 v/版本/ 的。iPhone 的 Safari 重新載入時，上一頁預先載入過的同網址程式會直接從記憶體拿、
+ * 這一頁載入過的程式裡，網址沒帶 v/版本~打開的時間/ 的。iPhone 的 Safari 重新載入時，上一頁預先載入過的同網址程式會直接從記憶體拿、
  * 不經過 service worker（2026-12-08 WebKit 實測），所以 service worker 給的頁面每個程式網址都要帶版本。
  */
 async function unversionedScripts(page, ver) {
   const urls = await page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name)
     .filter((u) => /\.m?js$/.test(new URL(u).pathname) && !new URL(u).pathname.endsWith('/sw.js')));
   expect(urls.length, '至少要載入 20 個程式才算有檢查到').toBeGreaterThan(20);
-  return urls.filter((u) => !new URL(u).pathname.includes(`/v/${ver}/`));
+  return urls.filter((u) => !new URL(u).pathname.includes(`/v/${ver}~`));
 }
 
 test('換版：新版 service worker 接手時，開著的舊頁面自動重新載入成新版，命盤不會混到兩版的檔案', async ({ page }) => {
@@ -9525,12 +9528,56 @@ test('換版：網站部署到一半（sw.js 已是新版、version.js 還是舊
     await expect(page.locator('#app-ver')).toHaveText(`星命玄境　版本 ${v1}`);
     await tab(page, 'destiny');
     await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toBeVisible();
+    await settled(page, 'destiny'); // 理由同 openControlled：命盤還在載檔案時換版會有 404
     // 部署完成：這次裝得起來，接手後自動重新載入成新版
     await editSite(dir, 'js/version.js', (s) => `${s.replace(v1, V2)}\nexport const ONLY_IN_V2 = true;\n`);
     await nudgeUpdate(page);
     await expect(page.locator('#app-ver')).toHaveText(`星命玄境　版本 ${V2}`);
     await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toBeVisible();
     await expect(page.locator('#view-destiny')).not.toContainText(/計算失敗|畫到一半出錯|載入失敗|App 剛更新/);
+  } finally {
+    await server.stop();
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('換版：預先下載的程式有一次拿到壞的，自動重新載入一次就好；iPhone 重新載入時同網址的直接拿記憶體裡那份，所以每打開一次網址都要不同', async ({ page }) => {
+  const dir = await siteCopy();
+  // 第一次來要 levels.js 時回空的，之後照常。它在 index.html 的預先下載清單裡、主程式用不到：壞了整個 App 照樣打得開，只有運勢和命盤畫不出來
+  await editSite(dir, 'sw.js', (s) => `{
+    const answer = FetchEvent.prototype.respondWith;
+    let spoiled = false;
+    FetchEvent.prototype.respondWith = function (res) {
+      const bad = !spoiled && /\\/v\\/.+\\/js\\/core\\/levels\\.js$/.test(new URL(this.request.url).pathname);
+      if (bad) spoiled = true;
+      return answer.call(this, bad ? new Response('', { headers: { 'content-type': 'text/javascript' } }) : res);
+    };
+  }\n${s}`);
+  const server = await startServer(dir);
+  /** 這一頁的程式都在同一個資料夾底下（v/版本~打開的時間/），回那個資料夾 */
+  const folder = async () => {
+    const urls = await page.evaluate(() => performance.getEntriesByType('resource').map((e) => new URL(e.name).pathname).filter((u) => /\/js\/.*\.js$/.test(u)));
+    const names = new Set(urls.map((u) => u.replace(/^\/(?:v\/([^/]+)\/)?js\/.*/, '$1')));
+    expect([...names], '同一頁的程式要在同一個資料夾').toHaveLength(1);
+    return [...names][0];
+  };
+  let loads = 0;
+  page.on('load', () => { loads += 1; });
+  try {
+    await seed(page);
+    await page.goto(server.url);
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await page.reload(); // 這次開始由 service worker 給檔案：levels.js 是空的，運勢畫不出來，App 自己再重新載入一次
+    await expect(page.locator('#today-hero .verdict b')).toHaveText(/^(順|偏順|平|偏守|守)$/);
+    expect(loads, '打開、重新載入、App 自動重新載入，共三次（少一次就是沒拿到壞的，這條測試沒測到東西）').toBe(3);
+    await tab(page, 'destiny');
+    await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toBeVisible();
+    await expect(page.locator('main')).not.toContainText(/計算失敗|畫到一半出錯|載入失敗|下載不到|App 剛更新/);
+    // Chromium 重新載入時本來就會再要，光看畫面在那裡量不出差別：直接看兩次打開的網址是不是真的不同
+    const first = await folder();
+    await page.reload();
+    await expect(page.getByRole('combobox', { name: '選擇命理工具' })).toBeVisible();
+    expect(await folder(), '重新載入以後要換一個資料夾').not.toBe(first);
   } finally {
     await server.stop();
     await rm(dir, { recursive: true, force: true });

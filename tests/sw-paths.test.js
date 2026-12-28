@@ -1,5 +1,5 @@
 // sw.js 的「程式網址帶版本」：iPhone 的 Safari 重新載入時會拿記憶體裡上一頁預先載入過的同網址程式（不經過 service worker），
-// 所以 service worker 回的 index.html 把程式網址改成 v/版本/…，再對應回快取裡的檔案。這裡在 Node 的 vm 裡執行 sw.js 測這幾個函式。
+// 所以 service worker 回的 index.html 把程式網址改成 v/版本~打開的時間/…，再對應回快取裡的檔案。這裡在 Node 的 vm 裡執行 sw.js 測這幾個函式。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -62,11 +62,23 @@ test('帶版本的請求用請求的網址回應：新的回應物件、內容�
   assert.equal(await res.text(), 'export const A = 1;\n');
 });
 
-test('回給瀏覽器的 index.html 用 sw.js 自己的版本號，標頭只留 text/html', async () => {
-  const { shellResponse, VERSION } = sw;
-  const res = await shellResponse(new Response(indexHtml, { headers: { 'content-type': 'text/html; charset=utf-8', 'content-encoding': 'gzip' } }));
+test('回給瀏覽器的 index.html 用 sw.js 自己的版本號，標頭只留 text/html；整頁在同一個資料夾，每打開一次換一個資料夾', async () => {
+  const { shellResponse, realPath, VERSION } = sw;
+  const cached = () => new Response(indexHtml, { headers: { 'content-type': 'text/html; charset=utf-8', 'content-encoding': 'gzip' } });
+  const res = await shellResponse(cached());
   const html = await res.text();
-  assert.ok(html.includes(`src="v/${VERSION}/js/app.js"`));
+  const folders = (text) => [...new Set([...text.matchAll(/\s(?:src|href)="v\/([^/]+)\//g)].map((m) => m[1]))];
+  const [folder, ...more] = folders(html);
+  assert.deepEqual(more, [], '同一頁的程式都在同一個資料夾：分成兩個，同一個模組會載入兩份');
+  assert.ok(folder.startsWith(`${VERSION}~`), folder);
+  assert.ok(html.includes(`src="v/${folder}/js/app.js"`));
+  assert.equal(realPath(`/star/v/${folder}/js/app.js`, '/star/'), '/star/js/app.js', '這個網址要對得回快取裡的檔案');
+  assert.equal(new URL(`v/${folder}/js/app.js`, 'https://example.github.io/star/').pathname, `/star/v/${folder}/js/app.js`, '資料夾名稱不能有會被瀏覽器改寫的字');
+  // 同一版重新載入也要換：Safari 預先載入過的同網址程式直接拿記憶體裡那份，壞了一次就一直是壞的
+  await new Promise((r) => { setTimeout(r, 5); });
+  const [next] = folders(await (await shellResponse(cached())).text());
+  assert.ok(next.startsWith(`${VERSION}~`), next);
+  assert.notEqual(next, folder, '再打開一次要換一個資料夾');
   assert.equal(res.headers.get('content-type'), 'text/html; charset=utf-8');
   assert.equal(res.headers.get('content-encoding'), null);
 });

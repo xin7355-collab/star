@@ -5,8 +5,8 @@
 
 import { calibFromLandmarks } from '../core/palm.js';
 
-// 相對於頁面，不相對於這個檔案：service worker 給的頁面裡程式網址帶版本（v/版本/js/…，見 sw.js），
-// 跟著程式走的話模型網址每版都不同，22MB 的快取每次換版都要重抓。用到時才算（測試環境沒有 document）。
+// 相對於頁面，不相對於這個檔案：service worker 給的頁面裡程式網址帶版本和打開的時間（v/…/js/…，見 sw.js），
+// 跟著程式走的話，模型的網址每次打開都不同，22MB 的快取就認不出是同一份。用到時才算（測試環境沒有 document）。
 const mpBase = () => new URL('vendor/mediapipe/', document.baseURI);
 const FILES = { bundle: 'vision_bundle.mjs', loader: 'vision_wasm_internal.js', wasm: 'vision_wasm_internal.wasm', model: 'hand_landmarker.task' };
 // 伺服器沒給檔案大小時用來算進度（和 vendor/mediapipe 的檔案一致，tests/pwa.test.js 會檢查）
