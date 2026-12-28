@@ -16,7 +16,7 @@ import { buildNatal } from '../js/core/natal.js';
 import { buildReading } from '../js/core/reading.js';
 import { computeMaya } from '../js/core/maya.js';
 import { pickTop } from '../js/ui/master.js';
-import { lintMaster } from './helpers/copy-lint.js';
+import { lintMaster, soBy } from './helpers/copy-lint.js';
 
 const DEC = { y: 2026, m: 12, d: 18 };
 const MID = { y: 2026, m: 6, d: 15 };
@@ -39,7 +39,7 @@ const agesOf = (claim) => [...claim.matchAll(/（(\d+) 歲）/g)].map((x) => Num
 const kindOf = (ages) => (ages.every((a) => a >= 60) ? 'old' : ages.every((a) => a < 60) ? 'work' : 'mixed');
 // 好年份的「怎麼做」三種講法
 const SO = {
-  work: { money: '加薪、換工作、投資自己、置產排在這幾年。', love: '想認識人、告白、談婚嫁排在這幾年。', helpers: HELPER_LIFE.goodSo.work, home: '看房、簽約排在這幾年。', study: '報考證照、進修、申請學校排在這幾年。' },
+  work: { money: '談加薪、接案子、投資自己排在這幾年。', love: '想認識人、告白、談婚嫁排在這幾年。', helpers: HELPER_LIFE.goodSo.work, home: '看房、簽約排在這幾年。', study: '報考證照、進修、申請學校排在這幾年。' },
   old: { money: OLD_TOPIC.money.good, love: OLD_TOPIC.love.good, helpers: HELPER_LIFE.goodSo.old, home: OLD_TOPIC.home.good.so, study: OLD_TOPIC.study.good.so },
   mixed: { money: MIXED_60.money, love: MIXED_60.love, helpers: MIXED_60.helpers.good, home: MIXED_60.home, study: MIXED_60.study },
 };
@@ -75,7 +75,7 @@ test('虛構的二伯（1967/1/1 12:00 男，今年 59 歲）12/18：10 年從 2
   const helpers = of('helpers');
   assert.ok(topOf(helpers).includes('貴人年：2028（61 歲）、2032（65 歲）、2035（68 歲）'));
   assert.equal(pointOf(helpers, GOOD).so, HELPER_LIFE.goodSo.old);
-  assert.equal(pointOf(helpers, /^人際要防：/).so, HELPER_LIFE.careSo.old);
+  assert.equal(pointOf(helpers, /^人際要防：/).so, '這一年借錢、作保先不要。'); // 只有 2029（62 歲）那一年
   // 置產：標題換成「宜整修、搬家」，叮嚀不講頭期款
   const home = of('home');
   assert.ok(topOf(home).includes('宜整修、搬家：2030（63 歲）、2036（69 歲）'));
@@ -113,7 +113,7 @@ test('虛構的大舅（1971/5/17 20:00 男，55 歲）12/18：好年份跨過 6
   assert.deepEqual([pointOf(late, GOOD).so, late.closing], [OLD_TOPIC.money.good, OLD_TOPIC.money.closing.later]);
   const money = buildTopic('money', chartOf(inputOf(1971, 5, 21, 12), '男')(DEC), { name: '三舅' });
   assert.ok(topOf(money).includes('財運旺：2030（59 歲）最旺、2031（60 歲）'));
-  assert.equal(pointOf(money, GOOD).so, '60 歲前：加薪、換工作、投資自己、置產；60 歲起：資產安排、大筆的錢要動。');
+  assert.equal(pointOf(money, GOOD).so, '60 歲前：談加薪、接案子、投資自己；60 歲起：資產安排、大筆的錢要動。');
   assert.equal(money.closing, '現在把本事練好、存款存好：財運到了才接得住，不用急。');
   const love = of('love');
   assert.ok(topOf(love).includes('感情運旺：2027（56 歲）、2031（60 歲）、2036（65 歲）'));
@@ -201,7 +201,7 @@ test('60 位虛構的人（1966～1977 每年 × 5 個生日，含沒填時辰�
             const p = pointOf(t, /^身體要多照顧：/);
             if (!p) continue;
             const k = kindOf(agesOf(p.claim));
-            assert.deepEqual([p.so, p.sumSo], [HEALTH[k].so, HEALTH[k].sumSo], tag);
+            assert.deepEqual([p.so, p.sumSo], [soBy(p.claim, HEALTH[k].so), HEALTH[k].sumSo], tag);
             continue;
           }
           // 貴人「人際要防」：要防的年份也照那幾年的年紀（跨過 60 歲時合夥、借錢、作保一起講）
@@ -209,13 +209,13 @@ test('60 位虛構的人（1966～1977 每年 × 5 個生日，含沒填時辰�
           if (careP) {
             const k = kindOf(agesOf(careP.claim));
             seen[`care-${k}`] += 1;
-            assert.equal(careP.so, k === 'mixed' ? MIXED_60.helpers.care : HELPER_LIFE.careSo[k], tag);
+            assert.equal(careP.so, soBy(careP.claim, k === 'mixed' ? MIXED_60.helpers.care : HELPER_LIFE.careSo[k]), tag);
           }
           const p = pointOf(t, GOOD);
           if (p) {
             const k = kindOf(agesOf(p.claim));
             seen[k] += 1;
-            assert.equal(p.so, SO[k][id], tag);
+            assert.equal(p.so, soBy(p.claim, SO[k][id]), tag);
             if (k === 'old') {
               assert.doesNotMatch(p.claim, /^(宜買房|考運旺)/, tag);
               // 叮嚀：財運、置產、考試照那幾年講；感情、貴人的叮嚀講現在怎麼做，照今年，但也不能有上班年紀才有的事

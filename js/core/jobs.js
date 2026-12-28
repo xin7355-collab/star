@@ -1384,6 +1384,7 @@ function startNewPoint(list, careful, by) {
   const said = g.tags.filter((t) => GO_TAGS.includes(t)).map((t) => SIGNAL_TEXT_OLD[t] || t).join('、');
   return {
     ...yearSpan([g.year], { birthYear: by, rule: YEAR_RULE.bazi }),
+    kind: 'when',
     tone: 'good',
     claim: `${yr(g.year)}適合開始新的事`,
     because: `${yr(g.year)}流年「${g.level}」${said ? `，逢${said}` : ''}：宜學新東西、出門走走，想做的事可以開始。`,
@@ -1454,6 +1455,7 @@ function oldMaster(plan, natures, by) {
   else if (ahead.length) {
     points.push({
       ...yearSpan(ahead.map((x) => x.year), { birthYear: by, rule: YEAR_RULE.bazi }),
+      kind: 'when',
       tone: 'info',
       claim: plan.late ? '接下來這幾年照自己的步調過' : '這十年照自己的步調過',
       // 從明年看時寫明從哪一年起：今年那一列時間軸上還看得到，可能正好是「動」
@@ -1489,6 +1491,7 @@ function oldMaster(plan, natures, by) {
  * 細節（每個選項的比較、怎麼入行、十年工作運）在畫面上其他卡片，這裡不重複。
  * 使用者回饋（2026-11-29）：以前斷語是「命理看天賦偏…測驗看…現在的…建議…」一長串標籤，原因要到下面才看得到。
  * 2026-12-12 改成命理老師的口吻：不用「老師看…：」開場、不講分數怎麼算；年份帶實歲。
+ * points 的 kind：path 建議路線、when 什麼時候動（整本報告 core/report.js 只印這兩點，其餘是帶人看頁面上的選項和分數）。
  * @param plan careerPlan 的結果；natures：buildCareer 的 natures（最強的工作性質，含優勢與地雷、哪幾個依據指向這一型）
  * @param birthYear 國曆出生年；預設用 plan.birthYear。路線步驟、提醒的年份在 careerPlan 就寫好了，所以畫面要把出生年傳給 careerPlan
  */
@@ -1586,7 +1589,7 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
     const claim = [path.title, path.short].filter(Boolean).map((t) => `建議路線：${t}`).find((t) => t.length <= 40) || `建議路線：${path.label}`;
     // 撐到月退的路線寫明是哪一年（服滿 20 年那年，不是流年）；其他路線講的是方向，哪一年動由下面時機那一點講
     const until = path.id === 'pension' && path.year ? yearSpan([path.year], { birthYear: by }) : {};
-    points.push({ ...until, tone: path.id === 'stay' || path.id === 'switch' ? 'good' : 'info', inVerdict: true, claim, because: pathReason(plan), so: path.steps[0] });
+    points.push({ ...until, kind: 'path', tone: path.id === 'stay' || path.id === 'switch' ? 'good' : 'info', inVerdict: true, claim, because: pathReason(plan), so: path.steps[0] });
     remedies.push({ title: `建議路線：${path.title}`, steps: path.steps });
   }
   // 轉行可以考慮的方向：前 3 個各一句原因（工作性質對上哪一型、行業五行是不是喜用、綜合）
@@ -1629,7 +1632,7 @@ export function careerMaster(plan, natures = [], birthYear = plan.birthYear ?? n
     else if (noQuit) so = `正式離職排在 ${yr(tYear)}；${yearsOf(avoid, by)}流年要守，${avoid.length > 1 ? '那兩年' : '那一年'}先別裸辭，只做準備、上課、副業。`;
     // 斷語已經寫了那一年（路線的年份、撐到哪一年領月退）就不進三行；沒有路線時斷語不講年份，這一點照樣列。
     // 只有衝的年份標好（綠色）：穩、守的年份是照計畫走、先求穩，標一般
-    points.push({ ...yearSpan([tYear], { birthYear: by, rule: YEAR_RULE.bazi }), tone: mode === 'go' ? 'good' : 'info', inVerdict: verdict.includes(yr(tYear)), claim: `${yr(tYear)}${timeWord}`, because, so });
+    points.push({ ...yearSpan([tYear], { birthYear: by, rule: YEAR_RULE.bazi }), kind: 'when', tone: mode === 'go' ? 'good' : 'info', inVerdict: verdict.includes(yr(tYear)), claim: `${yr(tYear)}${timeWord}`, because, so });
   } else {
     // 60 歲前沒有可以排的年份（快 60 歲的人）：60 歲以後的年份照長輩講「適合開始新的事」，
     // 和工作時間軸 60 歲起「動」的那幾年同一個判斷（第三十三輪；以前寫「2028（61 歲）是轉換的好時機」「面試、簽約、遞辭呈…」）

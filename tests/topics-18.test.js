@@ -17,7 +17,7 @@ import { buildNatal } from '../js/core/natal.js';
 import { buildReading } from '../js/core/reading.js';
 import { computeMaya } from '../js/core/maya.js';
 import { pickTop } from '../js/ui/master.js';
-import { lintMaster } from './helpers/copy-lint.js';
+import { lintMaster, soBy } from './helpers/copy-lint.js';
 
 const DEC = { y: 2026, m: 12, d: 18 };
 const MID = { y: 2026, m: 6, d: 15 };
@@ -101,7 +101,7 @@ test('虛構的孩子 12/18：貴人年、考運旺跨過 18 歲分兩段講；�
   const a = kid(2010, 2, 3, 8, '男');
   const helpers = a('helpers');
   assert.ok(topOf(helpers).includes('貴人年：2027（17 歲）、2033（23 歲）最旺'));
-  assert.equal(pointOf(helpers, /^貴人年：/).so, '18 歲前：找好老師、參加營隊和比賽；18 歲起：求職、找合作、拜師。');
+  assert.equal(pointOf(helpers, /^貴人年：/).so, '18 歲前：找好老師、參加營隊和比賽；18 歲起：請人引薦、找合作、拜師。');
   // 22 歲、23 歲的印星年：改以前寫「（師長相助）」
   assert.ok(rowOf(helpers, 2032).includes('偏印年（長輩、老師相助）'));
   assert.ok(rowOf(helpers, 2033).includes('正印年（長輩、老師相助）'));
@@ -164,7 +164,7 @@ test('50 位虛構的孩子（2009～2018 每年 × 5 個生日，含沒填時�
             if (!p) continue;
             const k = kindOf(agesOf(p.claim));
             hit(`health-${k}`);
-            assert.deepEqual([p.so, p.sumSo], [HEALTH[k].so, HEALTH[k].sumSo], tag);
+            assert.deepEqual([p.so, p.sumSo], [soBy(p.claim, HEALTH[k].so), HEALTH[k].sumSo], tag);
             continue;
           }
           if (id !== 'helpers' && id !== 'study') continue;
@@ -173,7 +173,7 @@ test('50 位虛構的孩子（2009～2018 每年 × 5 個生日，含沒填時�
             if (!p) continue;
             const k = kindOf(agesOf(p.claim));
             hit(`${key}-${k}`);
-            assert.equal(p.so, SO[key][k], tag);
+            assert.equal(p.so, soBy(p.claim, SO[key][k]), tag);
           }
           for (const r of t.years.all) {
             const why = r.why.join('、');

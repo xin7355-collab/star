@@ -312,6 +312,8 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   star-fall.js                樂透星落：星空裡每顆號碼星的位置、道符和托盤（畫面矮時道符縮小）、光的角度、流星的關鍵影格（只管演出，號碼由 windfall.js 決定）
   daily.js                    一天的內容：等級（verdict.js）、各系統怎麼看、農民曆的凶日（只提醒、不影響等級）、幸運色與方位
   reading.js reading-texts.js 多系統綜合解讀、多胞胎、各系統白話內容
+  overview.js report.js       「一張圖看完」和「整本報告」寫什麼：只整理頁面已經有的判斷，圖、報告和頁面才是同一個答案（畫在 ui/overview-poster.js、ui/report-pdf.js）
+  pdf.js                      把一頁一頁的 JPEG 包成 PDF（手寫，不用套件；中文字型太大，所以每頁是一張圖）
   year-parts.js               綜合解讀的「今年」看整年：木星、土星哪天換星座、流年印記哪天換，切成幾段；滿四個月才算那一年的好壞
   sides.js                    幾個系統加成一個等級時，各家自己怎麼看（順、好壞參半、要守）；說法不同就組成一句，人生時間軸、工作時間軸、人生專題用
   cross-analysis.js cross-texts.js  交叉分析：同一段期間（一天、一個月、一年）各系統怎麼看，依 9 個主題分五類並列（判斷和文字分開）
@@ -319,13 +321,14 @@ js/core/              計算核心（不碰畫面，可在 Node 測試）
   warning-focus.js            「今年要注意」：預警歸納成生活領域（意外與出門安全、身體健康…）、碰到的太歲（taisuiOf）＋預警的主題對照（交叉分析共用）
   records.js                  名單與紀錄的驗證、備份格式
   zh.js zh-data.js            簡轉台灣繁中
-js/ui/                共用元件（生日表單、圖卡、儲存、AI 佇列、自動更新、動畫 motion.js（含動畫強度）、圖示 icons.js、命理圖 charts.js（羅盤、飛星路線、五行生剋圖、八卦載入）、
+js/ui/                共用元件（生日表單、圖卡 poster.js（一張張畫、只畫重點，「一張圖看完」overview-poster.js、「整本報告」report-pdf.js 用同一套分享面板）、儲存、AI 佇列、自動更新、動畫 motion.js（含動畫強度）、圖示 icons.js、命理圖 charts.js（羅盤、飛星路線、五行生剋圖、八卦載入）、
                       吉時條／彩球／時間軸／擇日格／兩端刻度 widgets.js、掌紋圖 palm-chart.js、塔羅牌面與放大 tarot-art.js、
                       全畫面儀式（都用到才載入）：抽牌 tarot-ritual.js、龜殼擲銅錢 coin-shell.js、樂透星落 lotto-ritual.js，
                       背後頁面鎖住與關閉共用 ritual-layer.js、樣式表用到才下載 lazy-style.js；自訂牌圖倉庫 deck-store.js（IndexedDB））
 js/views/             today（運勢的外框：今天／這個月／今年、7 格；day-panel 今天、span-panel 這個月和今年、today-process 和 process-cards 推算過程、
                       pick-day 挑日子，都是切過去或打開才載入；day-log-card 準度紀錄、day-check-card 滿 30 天的對照結果）、destiny（命盤：tool-career、tool-fengshui、tool-family、tool-blood、tool-palm、tool-cross（交叉分析）、tool-qimen（奇門遁甲）、tool-name（姓名）、
-                      tool-chenggu（稱骨）、tool-hours（時辰不確定）、tool-people（我需要的人）、tool-topics（人生專題）；ys-card 是八字「五行與喜用神」裡的三種取法和核對年份）、
+                      tool-chenggu（稱骨）、tool-hours（時辰不確定）、tool-people（我需要的人）、tool-topics（人生專題）；ys-card 是八字「五行與喜用神」裡的三種取法和核對年份；overview、report 是綜合解讀的「一張圖看完」和「整本報告」，
+                      career-of 是工作頁和整本報告共用的工作計算）、
                       oracle（占卜：jiehuo（起卦紀錄清單 jiehuo-log.js 打開才載入）、tarot、lotto、match）、me（我的）；profile.js 把一個人的各系統命盤一次算好
 vendor/               打包好的第三方函式庫（來源與授權見 NOTICE.md）
 worker/               Cloudflare Worker（AI 代理，選用）

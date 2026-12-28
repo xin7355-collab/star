@@ -937,26 +937,30 @@ test('交叉分析第二層（V2 第 2 輪）：依據標出流派和出處（�
   await expect(edges.last()).toHaveText('換年換日：每天 0 點換日');
 });
 
+/**
+ * 分享圖卡、整本報告用：圖上寫了什麼（__drawn，從 canvas 畫字的地方記）、送出了什麼檔（__shared 摘要、__sent 原檔）、
+ * 還沒收掉的圖片網址（__urls）；window.__hold 為真時先不交出圖（排在 __waiting），才看得到「畫到一半」的樣子
+ */
+const watchShare = (page) => page.addInitScript(() => {
+  window.__drawn = [];
+  window.__waiting = [];
+  window.__urls = new Set();
+  const [make, drop] = [URL.createObjectURL, URL.revokeObjectURL];
+  URL.createObjectURL = (b) => { const u = make.call(URL, b); window.__urls.add(u); return u; };
+  URL.revokeObjectURL = (u) => { window.__urls.delete(u); drop.call(URL, u); };
+  const draw = CanvasRenderingContext2D.prototype.fillText;
+  CanvasRenderingContext2D.prototype.fillText = function record(text, ...rest) { window.__drawn.push(String(text)); return draw.call(this, text, ...rest); };
+  const toBlob = HTMLCanvasElement.prototype.toBlob;
+  HTMLCanvasElement.prototype.toBlob = function slow(done, ...rest) { return toBlob.call(this, (b) => (window.__hold ? window.__waiting.push(() => done(b)) : done(b)), ...rest); };
+  // 測試的瀏覽器不能分享檔案，換成記下來（iPhone 可以）
+  navigator.canShare = () => true;
+  navigator.share = async (data) => { window.__sent = data.files; window.__shared = { keys: Object.keys(data), files: data.files.map((f) => [f.name, f.type, f.size > 50_000]) }; };
+});
+
 test('一張圖看完（2026/12/27）：畫成重點和命盤兩張，圖上寫的就是老師說的那幾句；看別人不寫「你」；勾匿名只剩重點、沒有名字生日，重畫好之前按不到分享；關掉回到原本的按鈕；不連外', async ({ page, baseURL }) => {
   test.setTimeout(90_000);
   await seed(page, [ME, MOM]);
-  await page.addInitScript(() => {
-    // 圖上寫了什麼，從 canvas 畫字的地方記；window.__hold 為真時先不交出圖，才看得到「畫到一半」的樣子；
-    // __urls 是還沒收掉的圖片網址
-    window.__drawn = [];
-    window.__waiting = [];
-    window.__urls = new Set();
-    const [make, drop] = [URL.createObjectURL, URL.revokeObjectURL];
-    URL.createObjectURL = (b) => { const u = make.call(URL, b); window.__urls.add(u); return u; };
-    URL.revokeObjectURL = (u) => { window.__urls.delete(u); drop.call(URL, u); };
-    const draw = CanvasRenderingContext2D.prototype.fillText;
-    CanvasRenderingContext2D.prototype.fillText = function record(text, ...rest) { window.__drawn.push(String(text)); return draw.call(this, text, ...rest); };
-    const toBlob = HTMLCanvasElement.prototype.toBlob;
-    HTMLCanvasElement.prototype.toBlob = function slow(done, ...rest) { return toBlob.call(this, (b) => (window.__hold ? window.__waiting.push(() => done(b)) : done(b)), ...rest); };
-    // 測試的瀏覽器不能分享檔案，換成記下來（iPhone 可以）
-    navigator.canShare = () => true;
-    navigator.share = async (data) => { window.__shared = { keys: Object.keys(data), files: data.files.map((f) => [f.name, f.type, f.size > 50_000]) }; };
-  });
+  await watchShare(page);
   const requests = [];
   page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
   await page.goto('/');
@@ -1029,6 +1033,141 @@ test('一張圖看完（2026/12/27）：畫成重點和命盤兩張，圖上寫�
   const hers = await text();
   expect(hers).toContain(flat((await card.locator('.master-close').textContent()).replace(/^老師叮嚀/, '')));
   expect(hers).not.toContain('你');
+
+  // 畫不出來（手機記憶體不夠時瀏覽器會交出空的圖）：面板裡重畫失敗、一按下去就失敗，都要說怎麼辦，不留按了會送出舊圖的按鈕
+  await page.evaluate(() => { HTMLCanvasElement.prototype.toBlob = (done) => done(null); });
+  await sheet.getByRole('checkbox', { name: /^匿名/ }).check();
+  await expect(sheet.locator('.warn')).toHaveText('這次沒有畫出來：關掉這個視窗，再按一次。');
+  await expect(sheet.locator('.actions > *')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await btn.click();
+  await expect(page.locator('#toast')).toHaveText('圖沒有畫出來：再按一次；一直不行，把 App 從多工畫面往上滑掉再打開。');
+  await expect(btn).toHaveText('一張圖看完');
+  await expect(sheet).toBeHidden();
+  expect(requests.filter((r) => r.method !== 'GET' || !(r.url.startsWith(baseURL) || r.url.startsWith('blob:')))).toEqual([]);
+});
+
+test('整本報告（2026/12/28）：按鈕寫排到第幾頁、旁邊的不動；好了是一個 PDF，檔名、頁數、目錄對得上，寫的就是老師說的那幾句；勾匿名沒有名字生日和命盤，重排好之前按不到分享；看別人整本不寫「你」；畫不出來會說怎麼辦；不連外', async ({ page, baseURL }) => {
+  test.setTimeout(90_000);
+  // 名字裡有檔名不能用的字：檔名要拿掉，報告裡照寫
+  const PAL = { ...MOM, name: '阿月/小月' };
+  await seed(page, [ME, PAL]);
+  await watchShare(page);
+  const requests = [];
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const card = page.locator('#view-destiny section.master').first();
+  const btn = card.locator('#reading-report');
+  await expect(btn).toHaveText('整本報告');
+  const close = (await card.locator('.master-close').textContent()).replace(/^老師叮嚀/, '');
+  await btn.evaluate((b) => {
+    window.__steps = [];
+    const others = [...b.parentElement.children].filter((x) => x !== b);
+    new MutationObserver(() => window.__steps.push([b.textContent, ...others.map((x) => { const r = x.getBoundingClientRect(); return `${r.left},${r.width}`; })]))
+      .observe(b, { childList: true, characterData: true, subtree: true });
+  });
+  const waiting = (n) => page.waitForFunction((k) => window.__waiting.length === k, n);
+  await page.evaluate(() => { window.__hold = true; });
+  await btn.click();
+  await waiting(1);
+  // 還在排的時候按旁邊那顆、又按一次：都不理，不會同時排兩份（又按一次的話，下面按鈕上的字會多出來）
+  await card.locator('#reading-overview').click();
+  await expect(card.locator('#reading-overview')).toHaveText('一張圖看完');
+  await btn.click();
+  await page.evaluate(() => { window.__hold = false; window.__waiting.splice(0).forEach((f) => f()); });
+  const sheet = page.locator('.sheet');
+  const share = sheet.getByRole('button', { name: '分享／存到檔案' });
+  await expect(share).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('dialog', { name: '分享整本報告' })).toBeVisible();
+  const imgs = sheet.locator('img.sheet-img');
+  const pages = await imgs.count();
+  expect(pages).toBeGreaterThan(9);
+  const steps = await page.evaluate(() => window.__steps);
+  expect(steps.map((x) => x[0])).toEqual(['排版中…', ...Array.from({ length: pages }, (_, i) => `第 ${i + 1} 頁`), '整本報告']);
+  expect([...new Set(steps.map((x) => x.slice(1).join('｜')))], '頁數在跳，旁邊的按鈕不跟著動').toHaveLength(1);
+  const hint = sheet.locator('.hint');
+  await expect(hint).toHaveText(/^共 \d+ 頁、\d+\.\d MB。PDF 裡的字是圖，不能選取和搜尋。$/);
+  expect(await hint.textContent()).toContain(`共 ${pages} 頁、`);
+  expect(await imgs.evaluateAll((els) => els.slice(0, 2).map((e) => e.alt))).toEqual(['我的命盤報告', '第 2 頁']);
+  expect(await imgs.first().evaluate((e) => [e.naturalWidth, e.naturalHeight])).toEqual([1620, 2291]);
+
+  const text = () => page.evaluate(() => window.__drawn.join('').replace(/\s/g, ''));
+  const flat = (t) => t.replace(/\s/g, '');
+  const mine = await text();
+  for (const t of [close, '愛思考、會分析', '1990 年 8 月 15 日 06:20', '未來 10 年', '依據與限制', '前面每一章就是照這張盤寫的']) expect(mine).toContain(flat(t));
+  // 分享：一個 PDF、只帶檔案（同時帶 title，iOS 會只送出文字、檔案被丟掉）
+  await expect(sheet.getByRole('link')).toHaveText(['下載 PDF']);
+  await expect(sheet.getByRole('link')).toHaveAttribute('download', '我的命盤報告.pdf');
+  await share.click();
+  expect(await page.evaluate(() => window.__shared)).toEqual({ keys: ['files'], files: [['我的命盤報告.pdf', 'application/pdf', true]] });
+  const pdf = () => page.evaluate(async () => {
+    const t = new TextDecoder('latin1').decode(await window.__sent[0].arrayBuffer());
+    return { head: t.slice(0, 8), end: t.endsWith('%%EOF\n'), pages: t.match(/\/Type \/Page /g).length, links: t.match(/\/Subtype \/Link /g).length, who: /\/(Info|Title|Author) /.test(t) };
+  });
+  const full = await pdf();
+  expect(full).toEqual({ head: '%PDF-1.4', end: true, pages, links: full.links, who: false });
+
+  // 勾匿名：還沒重排好之前，按不到分享和下載（不然送出去的是寫著名字的那一份）
+  const box = sheet.getByRole('checkbox', { name: '匿名：不寫名字和生日，也不附命盤那一頁' });
+  await page.evaluate(() => { window.__hold = true; });
+  await box.check();
+  await waiting(1);
+  await expect(share).toBeDisabled();
+  expect(await sheet.locator('.actions a').evaluate((e) => e.hasAttribute('href'))).toBe(false);
+  await page.evaluate(() => window.__waiting.shift()());
+  await expect(hint).toHaveText('正在重排第 1 頁…');
+  await waiting(1);
+  // 排到一半取消、再勾一次：寫著名字的那一本晚到，不能蓋上去；不要的那兩本也不再往下排
+  await box.uncheck();
+  await waiting(2);
+  await page.evaluate(() => { window.__drawn.length = 0; });
+  await box.check();
+  await waiting(3);
+  await page.evaluate(() => { window.__hold = false; window.__waiting.splice(0).reverse().forEach((f) => f()); });
+  await expect(share).toBeEnabled();
+  const left = await imgs.count();
+  expect(await imgs.first().getAttribute('alt')).toBe('命盤報告');
+  await expect(hint).toContainText(`共 ${left} 頁、`);
+  const anon = await text();
+  expect(anon).toContain(flat(close));
+  expect(anon.split('依據與限制')).toHaveLength(3); // 目錄一次、最後一頁一次：只有匿名那一本排完
+  expect(anon).not.toMatch(/王小明|我的命盤|8月15日|06:20|農曆庚午|照這張盤寫的/);
+  await expect(sheet.getByRole('link')).toHaveAttribute('download', '命盤報告.pdf');
+  await share.click();
+  expect((await page.evaluate(() => window.__shared)).files).toEqual([['命盤報告.pdf', 'application/pdf', true]]);
+  expect(await pdf()).toEqual({ ...full, pages: left, links: full.links - 1 }); // 目錄少「命盤」那一項
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(btn).toBeFocused();
+  await expect(btn).toHaveText('整本報告');
+  expect(await btn.evaluate((b) => b.style.flex), '排的時候鎖住的寬度要放開，手機轉橫的才會跟著變').toBe('');
+  expect(await page.evaluate(() => window.__urls.size), '關掉就收掉圖片和 PDF').toBe(0);
+
+  // 看別人：報告不經過畫面層的換名字，自己要換
+  await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(PAL.id);
+  await expect(card.locator('.master-verdict')).toContainText('阿月/小月');
+  await page.evaluate(() => { localStorage.setItem('star.v1.shareAnon', 'false'); window.__drawn.length = 0; });
+  await btn.click();
+  await expect(sheet.getByRole('link')).toHaveAttribute('download', '阿月小月的命盤報告.pdf');
+  const hers = await text();
+  expect(hers).toContain(flat((await card.locator('.master-close').textContent()).replace(/^老師叮嚀/, '')));
+  expect(hers).toContain('阿月/小月的命盤報告');
+  expect(hers).not.toContain('你');
+  await page.keyboard.press('Escape');
+
+  // 排到第 3 頁失敗（手機記憶體不夠時瀏覽器會交出空的圖）：說怎麼辦、前面排好的收掉，按鈕回到原樣、可以再按
+  await page.evaluate(() => {
+    const real = HTMLCanvasElement.prototype.toBlob;
+    let n = 0;
+    HTMLCanvasElement.prototype.toBlob = function broken(done, ...rest) { n += 1; return n > 2 ? done(null) : real.call(this, done, ...rest); };
+  });
+  await btn.click();
+  await expect(page.locator('#toast')).toHaveText('報告沒有排出來：再按一次；一直不行，把 App 從多工畫面往上滑掉再打開。');
+  await expect(btn).toHaveText('整本報告');
+  await expect(sheet).toBeHidden();
+  expect(await page.evaluate(() => window.__urls.size), '前面排好的兩頁也要收掉').toBe(0);
   expect(requests.filter((r) => r.method !== 'GET' || !(r.url.startsWith(baseURL) || r.url.startsWith('blob:')))).toEqual([]);
 });
 
@@ -3530,7 +3669,7 @@ test('第二十三輪（2026/12/18）：長輩的感情照長輩講——阿公�
   await openFull();
   // 理由全是要磨合的，結論不寫「感情能順順發展」（V2 6H）
   await expect(pts.filter({ hasText: '緣分不缺，相處要多花心思' })).toContainText('感情容易帶來壓力，相處多互相體諒；配偶宮（日支戌，代表婚姻生活的位置）是忌神，相處要多磨合，多體諒對方的個性。');
-  await expect(pts.filter({ hasText: '感情要多經營、多溝通' })).toContainText('主星是天機、太陰：感情裡愛分析，變化多，兩個人要常聊天、多溝通。');
+  await expect(pts.filter({ hasText: '相處容易有小摩擦' })).toContainText('主星是天機、太陰：感情裡愛分析，變化多，兩個人要常聊天、多溝通。');
   await expect(pts.filter({ hasText: '感情運旺：' })).toContainText('和另一半出遊、一起完成想做的事，排在這幾年；一個人的，多參加聚會、認識新朋友。');
   // 叮嚀是長輩「以後」那一句：12/18 看，2026 的流年剩不到三個月，感情年份從 2027 起（第三十七輪）。
   // 今年就是好年份時的「別等人來找：有伴的多一起出門走走…」在單元測試 love-old 用年中測
@@ -4044,7 +4183,7 @@ test('第三十輪（2026/12/18）：人生專題看六十歲以上照長輩講�
   await expect(sum.filter({ hasText: '身體要多照顧：2026（36 歲）、2032（42 歲）' })).toContainText('保險先安排好，作息正常、不過勞。');
   await pick.selectOption('money');
   await expect(verdict).toContainText('是正財命，錢靠本業穩穩累積；財來接得住。');
-  await expect(sum.filter({ hasText: '財運旺：2027（37 歲）、2034（44 歲）、2036（46 歲）' })).toContainText('加薪、換工作、投資自己、置產排在這幾年。');
+  await expect(sum.filter({ hasText: '財運旺：2027（37 歲）、2034（44 歲）、2036（46 歲）' })).toContainText('談加薪、接案子、投資自己排在這幾年。');
   await expect(combos).toContainText('適合的工作和真實薪資');
   await pick.selectOption('home');
   await expect(verdict).toContainText('命無財庫，買房就是最好的強迫儲蓄。');
@@ -4829,7 +4968,7 @@ test('第三十七輪（2026/12/18）：人生專題的年份——今年的流�
   // 自己的財運：年份從 2027 起，叮嚀講現在先準備
   await pick.selectOption('money');
   await expect(sum.filter({ hasText: '財運旺：' })).toContainText('財運旺：2027（37 歲）、2034（44 歲）、2036（46 歲）');
-  await expect(sum.filter({ hasText: '財運旺：' })).toContainText('加薪、換工作、投資自己、置產排在這幾年。');
+  await expect(sum.filter({ hasText: '財運旺：' })).toContainText('談加薪、接案子、投資自己排在這幾年。');
   await expect(close).toContainText('現在把本事練好、存款存好：財運到了才接得住，不用急。');
   await noThisYear();
   const moneyYears = await openYears('money');
@@ -4926,7 +5065,7 @@ test('第三十八輪（2026/12/18）：人生專題的年份排到 60 歲以後
   // 王小明（36 歲）：年份全在 60 歲前，照舊
   await pick.selectOption('money');
   await expect(sum.filter({ hasText: '財運旺：' })).toContainText('財運旺：2027（37 歲）、2034（44 歲）、2036（46 歲）');
-  await expect(sum.filter({ hasText: '財運旺：' })).toContainText('加薪、換工作、投資自己、置產排在這幾年。');
+  await expect(sum.filter({ hasText: '財運旺：' })).toContainText('談加薪、接案子、投資自己排在這幾年。');
 
   // 二伯：財運旺的年份都在 60 歲以後
   await who.selectOption(UNCLE2.id);
@@ -5012,7 +5151,7 @@ test('第三十九輪（2026/12/18）：孩子的貴人、考試、健康年份�
   // 小華的貴人：年份都在 18 歲以後，怎麼做照大人講；屬什麼生肖的人是貴人是命盤看的，照今年（17 歲）講老師、同學
   await pick.selectOption('helpers');
   await expect(sum.filter({ hasText: '貴人年：' })).toContainText('貴人年：2033（24 歲）、2034（25 歲）、2035（26 歲）');
-  await expect(sum.filter({ hasText: '貴人年：' })).toContainText('求職、找合作、拜師排在這幾年。');
+  await expect(sum.filter({ hasText: '貴人年：' })).toContainText('請人引薦、找合作、拜師排在這幾年。');
   await expect(sum.filter({ hasText: '人際要防：' })).toContainText('人際要防：2031（22 歲）、2036（27 歲）');
   await expect(sum.filter({ hasText: '人際要防：' })).toContainText('這幾年合夥、借貸先不要。');
   await expect(sum.filter({ hasText: '的貴人' })).toContainText('多和這些生肖的老師、同學來往');
@@ -5035,7 +5174,7 @@ test('第三十九輪（2026/12/18）：孩子的貴人、考試、健康年份�
   await who.selectOption(KID16.id);
   await pick.selectOption('helpers');
   await expect(sum.filter({ hasText: '貴人年：' })).toContainText('貴人年：2027（17 歲）、2033（23 歲）最旺');
-  await expect(sum.filter({ hasText: '貴人年：' })).toContainText('18 歲前：找好老師、參加營隊和比賽；18 歲起：求職、找合作、拜師。');
+  await expect(sum.filter({ hasText: '貴人年：' })).toContainText('18 歲前：找好老師、參加營隊和比賽；18 歲起：請人引薦、找合作、拜師。');
   const kidYears = await openYears('helpers');
   await expect(kidYears.locator('li', { hasText: '2033（23 歲）' })).toContainText('正印年（長輩、老師相助）');
 
@@ -5081,7 +5220,7 @@ test('第四十輪（2026/12/18）：人生專題逐年看的兩個老問題—�
   await pick.selectOption('study');
   const care = sum.filter({ hasText: '文書要多檢查：' });
   await expect(care).toContainText('文書要多檢查：2030（54 歲）');
-  await expect(care).toContainText('這幾年文件、合約、報名資料多檢查一次。');
+  await expect(care).toContainText('這一年文件、合約、報名資料多檢查一次。'); // 只點名一個年份，不寫「這幾年」
   const studyYears = await openYears('study');
   const r2030 = studyYears.locator('li', { hasText: '2030（54 歲）' });
   await expect(r2030).toContainText('2030（54 歲）　要守');

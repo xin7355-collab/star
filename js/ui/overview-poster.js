@@ -8,17 +8,17 @@
 import { FONT, roundRect, wrapLines } from './poster.js';
 import { PAPER as C } from './palette.js';
 
-const W = 1080;
-const M = 40;
-const PAD = 34;
-const CW = W - M * 2;
-const IW = CW - PAD * 2;
+export const W = 1080;
+export const M = 40;
+export const PAD = 34;
+export const CW = W - M * 2;
+export const IW = CW - PAD * 2;
 const GAP = 22;
 
-const font = (size, weight = 400) => `${weight} ${size}px ${FONT}`;
+export const font = (size, weight = 400) => `${weight} ${size}px ${FONT}`;
 
 /** 一段字：先換行算高度，之後畫在指定位置。first：第一行讓出多少（前面先寫了標籤） */
-function para(ctx, str, { size = 36, weight = 400, color = C.ink, width = IW, lh = Math.round(size * 1.42), first = 0, center = false } = {}) {
+export function para(ctx, str, { size = 36, weight = 400, color = C.ink, width = IW, lh = Math.round(size * 1.42), first = 0, center = false } = {}) {
   ctx.font = font(size, weight);
   const lines = wrapLines(ctx, str, width, first);
   return {
@@ -34,7 +34,7 @@ function para(ctx, str, { size = 36, weight = 400, color = C.ink, width = IW, lh
 }
 
 /** 粗體標籤接著一段字（「留意 意外與出門安全、身體健康」）：第二行起對齊最左邊 */
-function labeled(ctx, label, str, { size = 36, labelColor = C.goldInk, lh = Math.round(size * 1.42), ...rest } = {}) {
+export function labeled(ctx, label, str, { size = 36, labelColor = C.goldInk, lh = Math.round(size * 1.42), ...rest } = {}) {
   ctx.font = font(size, 700);
   const w = ctx.measureText(label).width;
   const body = para(ctx, str, { ...rest, size, lh, first: w });
@@ -50,7 +50,7 @@ function labeled(ctx, label, str, { size = 36, labelColor = C.goldInk, lh = Math
 }
 
 /** 由上往下疊 */
-function stack(items, gap = 0) {
+export function stack(items, gap = 0) {
   const list = items.filter(Boolean);
   return {
     h: list.reduce((a, b) => a + b.h, 0) + gap * Math.max(0, list.length - 1),
@@ -64,7 +64,7 @@ function stack(items, gap = 0) {
   };
 }
 
-function panel(ctx, x, y, w, h, { fill = C.card, stroke = C.line, r = 28 } = {}) {
+export function panel(ctx, x, y, w, h, { fill = C.card, stroke = C.line, r = 28 } = {}) {
   roundRect(ctx, x, y, w, h, r);
   ctx.fillStyle = fill;
   ctx.fill();
@@ -84,12 +84,12 @@ function card(ctx, inner, { w = CW, h = inner.h + PAD * 2 } = {}) {
   };
 }
 
-function rule(ctx, x, y, w) {
+export function rule(ctx, x, y, w) {
   ctx.fillStyle = C.line;
   ctx.fillRect(x, y, w, 2);
 }
 
-function diamond(ctx, cx, cy, r, color) {
+export function diamond(ctx, cx, cy, r, color) {
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.moveTo(cx, cy - r);
@@ -101,7 +101,7 @@ function diamond(ctx, cx, cy, r, color) {
 }
 
 /** 小標題：菱形＋字＋拉到右邊的細線 */
-function heading(ctx, str) {
+export function heading(ctx, str) {
   return {
     h: 56,
     draw(x, y) {
@@ -116,7 +116,7 @@ function heading(ctx, str) {
 }
 
 /** 圓角標籤：字置中 */
-function pill(ctx, str, x, y, w, h, { fill, ink, size = 30, weight = 700, r = 12 }) {
+export function pill(ctx, str, x, y, w, h, { fill, ink, size = 30, weight = 700, r = 12 }) {
   roundRect(ctx, x, y, w, h, r);
   ctx.fillStyle = fill;
   ctx.fill();
@@ -132,7 +132,7 @@ function pill(ctx, str, x, y, w, h, { fill, ink, size = 30, weight = 700, r = 12
 // 先天八卦，從正上方順時針：乾、巽、坎、艮、坤、震、離、兌；每卦由內（初爻）往外，1 陽 0 陰（和 App 圖示同一組）
 const TRIGRAMS = ['111', '011', '010', '001', '000', '100', '101', '110'];
 
-function compass(ctx, cx, cy, r) {
+export function compass(ctx, cx, cy, r) {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.strokeStyle = C.nightGold;
@@ -159,7 +159,7 @@ function compass(ctx, cx, cy, r) {
   ctx.restore();
 }
 
-function sealMark(ctx, char, cx, cy, size) {
+export function sealMark(ctx, char, cx, cy, size) {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(-0.06);
@@ -290,7 +290,8 @@ function gauge(ctx, tone, x, y) {
   ctx.textAlign = 'left';
 }
 
-function yearRow(ctx, years) {
+/** size：整本報告的「一頁看完」放不下時縮小一點（圖卡是 34） */
+export function yearRow(ctx, years, size = 34) {
   const w = (CW - GAP * (years.length - 1)) / years.length;
   const inner = years.map((y) => {
     const width = w - PAD * 2;
@@ -306,9 +307,9 @@ function yearRow(ctx, years) {
     return stack([
       para(ctx, y.label, { size: 36, weight: 700, color: C.goldInk, width }),
       level,
-      para(ctx, y.text, { size: 34, width }),
-      y.chance ? labeled(ctx, '機會　', y.chance, { size: 34, width, labelColor: C.tone[1].word }) : null,
-      y.care ? labeled(ctx, '留意　', y.care, { size: 34, width, labelColor: C.tone[-1].word }) : null,
+      para(ctx, y.text, { size, width }),
+      y.chance ? labeled(ctx, '機會　', y.chance, { size, width, labelColor: C.tone[1].word }) : null,
+      y.care ? labeled(ctx, '留意　', y.care, { size, width, labelColor: C.tone[-1].word }) : null,
     ], 8);
   });
   const h = Math.max(...inner.map((b) => b.h)) + PAD * 2;
@@ -324,15 +325,15 @@ function yearRow(ctx, years) {
   };
 }
 
-function areaCard(ctx, areas) {
+export function areaCard(ctx, areas, { night = C.night, size = 36 } = {}) {
   const labelW = 148;
   const rows = areas.map((a) => {
-    const body = para(ctx, a.text, { width: IW - labelW });
+    const body = para(ctx, a.text, { size, width: IW - labelW });
     const h = Math.max(body.h, 62);
     return {
       h,
       draw(x, y) {
-        pill(ctx, a.label, x, y + (body.h > 62 ? 2 : 0), 116, 58, { fill: C.night[1], ink: C.nightText, size: 36, r: 14 });
+        pill(ctx, a.label, x, y + (body.h > 62 ? 2 : 0), 116, 58, { fill: night[1], ink: C.nightText, size: 36, r: 14 });
         body.draw(x + labelW, y + (h - body.h) / 2);
       },
     };
@@ -391,7 +392,7 @@ function decadeCard(ctx, table) {
   ], 14));
 }
 
-function luckyCard(ctx, lucky) {
+export function luckyCard(ctx, lucky) {
   const dot = 17;
   // 幾個顏色就幾個小圓（疊一點點），後面再寫字
   const lead = (l) => (l.colors ? dot * 2 + (l.colors.length - 1) * 24 + 12 : 0);
@@ -434,7 +435,7 @@ function luckyCard(ctx, lucky) {
   });
 }
 
-function closingCard(ctx, text) {
+export function closingCard(ctx, text, night = C.night) {
   const inner = stack([
     para(ctx, '老師叮嚀', { size: 32, weight: 700, color: C.nightGold }),
     para(ctx, text, { size: 42, weight: 600, color: C.nightText }),
@@ -444,8 +445,8 @@ function closingCard(ctx, text) {
     h,
     draw(x, y) {
       const g = ctx.createLinearGradient(x, y, x + CW, y + h);
-      g.addColorStop(0, C.night[0]);
-      g.addColorStop(1, C.night[1]);
+      g.addColorStop(0, night[0]);
+      g.addColorStop(1, night[1]);
       panel(ctx, x, y, CW, h, { fill: g, stroke: null });
       inner.draw(x + PAD, y + PAD);
     },
@@ -551,7 +552,7 @@ function minorStars(ctx, stars, width) {
   };
 }
 
-function palaceCell(ctx, p, w) {
+function palaceCell(ctx, p, w, night) {
   const majorH = Math.max(1, p.major.length) * 48;
   const minor = minorStars(ctx, p.minor, w - 28);
   return {
@@ -563,7 +564,7 @@ function palaceCell(ctx, p, w) {
       ctx.font = font(34, 700);
       ctx.fillStyle = soul ? C.seal : C.goldInk;
       ctx.fillText(p.name, x + 14, y + 34);
-      if (p.body) pill(ctx, '身', x + 22 + ctx.measureText(p.name).width, y + 17, 34, 34, { fill: C.night[1], ink: C.nightText, size: 24, r: 8 });
+      if (p.body) pill(ctx, '身', x + 22 + ctx.measureText(p.name).width, y + 17, 34, 34, { fill: night[1], ink: C.nightText, size: 24, r: 8 });
       ctx.font = font(26, 400);
       ctx.fillStyle = C.sub;
       ctx.textAlign = 'right';
@@ -588,15 +589,15 @@ function palaceCell(ctx, p, w) {
       ctx.fillText(p.gz, x + 14, y + h - 28);
       const ages = `${p.ages} 歲`;
       const ageW = ctx.measureText(ages).width;
-      if (p.now) pill(ctx, ages, x + w - 26 - ageW, y + h - 47, ageW + 16, 38, { fill: C.night[1], ink: C.nightText, size: 28, weight: 400, r: 8 });
+      if (p.now) pill(ctx, ages, x + w - 26 - ageW, y + h - 47, ageW + 16, 38, { fill: night[1], ink: C.nightText, size: 28, weight: 400, r: 8 });
       else ctx.fillText(ages, x + w - 14 - ageW, y + h - 28);
     },
   };
 }
 
-function palaceGrid(ctx, chart) {
+export function palaceGrid(ctx, chart, night = C.night) {
   const w = CW / 4;
-  const cells = chart.palaces.map((p) => ({ p, ...palaceCell(ctx, p, w) }));
+  const cells = chart.palaces.map((p) => ({ p, ...palaceCell(ctx, p, w, night) }));
   const inner = w * 2 - 48;
   const middle = stack([
     para(ctx, `八字：日主${chart.dayMaster}`, { size: 32, weight: 700, width: inner }),
@@ -638,14 +639,14 @@ function palaceGrid(ctx, chart) {
   };
 }
 
-/** 宮格上沒寫字的記號講清楚 */
-function palaceNote(ctx, chart) {
+/** 宮格上沒寫字的記號講清楚。lead：整本報告在前面多一句 */
+export function palaceNote(ctx, chart, lead = '') {
   const now = chart.palaces.some((p) => p.now) ? '歲數是虛歲，深色那一格是現在走的十年。' : '歲數是虛歲。';
-  return para(ctx, `紫微${chart.bureau}：${now}身：身宮。祿、權、科、忌：四化。`, { size: 28, color: C.sub, width: CW - 20 });
+  return para(ctx, `${lead}紫微${chart.bureau}：${now}身：身宮。祿、權、科、忌：四化。`, { size: 28, color: C.sub, width: CW - 20 });
 }
 
 /** 沒有紫微命盤（沒填出生時間或性別）：只畫八字 */
-function baziCard(ctx, chart) {
+export function baziCard(ctx, chart) {
   const half = (IW - 56) / 2;
   const left = pillarBlock(ctx, chart.pillars, half);
   const right = wuxingBlock(ctx, chart.wuxing, half);
@@ -659,7 +660,7 @@ function baziCard(ctx, chart) {
   return card(ctx, stack([heading(ctx, `八字：日主${chart.dayMaster}`), both], 16));
 }
 
-function namingCard(ctx, n) {
+export function namingCard(ctx, n) {
   const chars = {
     h: 124,
     draw(x, y) {

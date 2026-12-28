@@ -176,7 +176,19 @@ surface,kind,state,status,evidence,note
 存成圖卡,action,focus_visible,DONE,qa:standard:me,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
 存成圖卡,action,disabled,NA,,沒有結果的頁不出現這顆
 存成圖卡,action,busy,NA,,按下到預覽出來 0.09 秒，CPU 放慢 4 倍 0.39 秒（2026-12-22 實測）：預覽打開就是回饋
-存成圖卡,action,failure,DONE,code:js/app.js「圖卡產生失敗，請再試一次」,
+存成圖卡,action,failure,DONE,code:js/app.js「圖沒有畫出來」,
+一張圖看完,action,default,DONE,e2e:一張圖看完（2026/12/27）,
+一張圖看完,action,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+一張圖看完,action,focus_visible,DONE,qa:standard:reading,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+一張圖看完,action,disabled,NA,,按鈕不停用：停用會失去焦點，關掉面板後焦點回不來；畫的時候再按、按旁邊那顆都不理
+一張圖看完,action,busy,DONE,code:js/views/destiny.js「正在畫圖…」,
+一張圖看完,action,failure,DONE,code:js/views/destiny.js「fail: '圖沒有畫出來'」,
+整本報告,action,default,DONE,e2e:整本報告（2026/12/28）,
+整本報告,action,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
+整本報告,action,focus_visible,DONE,qa:standard:reading,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來
+整本報告,action,disabled,DONE,code:js/ui/poster.js「el.disabled = true;」,勾匿名重排時，面板裡的分享和下載先停用；頁面上這顆不停用，理由同上
+整本報告,action,busy,DONE,code:js/views/destiny.js「排版中…」,接著寫排到第幾頁
+整本報告,action,failure,DONE,code:js/views/destiny.js「fail: '報告沒有排出來'」,
 存到紀錄,action,default,DONE,e2e:名單：新增農曆生日的家人,
 存到紀錄,action,hover,NA,,手機 App，沒有滑鼠懸停；按下去的樣子在 css/app.css 的 :active
 存到紀錄,action,focus_visible,DONE,qa:standard:jiehuo,稽核用真的 Tab 鍵走一遍，沒有焦點框的會列出來

@@ -2,6 +2,9 @@
 // 為什麼要共用：每個畫面各自組一次很容易漏掉多胞胎借宮、瑪雅加時分這類細節，同一個人在不同畫面看到不同說法。
 import { SIGNS, mainSunSign } from '../core/zodiac.js';
 
+/** 八字排不出來時，「一張圖看完」「整本報告」都做不出來，要說怎麼補 */
+export const NO_BAZI = '這個人的八字排不出來（生日資料不完整）：到「我的」編輯後重新儲存。';
+
 /** 紫微的派別設定（排盤設定裡選的）：子時換日和八字一致 */
 export const ziweiOpts = (opts) => ({ sect: opts.sect || 1, school: opts.ziweiSchool || 'default', yearDivide: opts.ziweiYear || 'normal' });
 
@@ -86,7 +89,7 @@ export async function loadProfile(ctx, p, input, opts, { mayaTime = null, withNa
 }
 
 /**
- * 人生專題（財運、感情、貴人…）共用的資料：人生專題頁和「一張圖看完」用同一份，同一個人同一題才不會兩種說法。
+ * 人生專題（財運、感情、貴人…）共用的資料：人生專題頁、「一張圖看完」、整本報告用同一份，同一個人同一題才不會兩種說法。
  * @param prof loadProfile 的結果
  */
 export async function topicsOf(p, prof, input, opts) {

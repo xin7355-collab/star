@@ -18,7 +18,7 @@ import { sanFang } from './ziwei-pattern.js';
 import { SHENGXIAO, ZHI } from './calendar.js';
 import { SIGN_DETAIL, TAGS, SHISHEN_GROUPS, tagLove, zwStar, signLove } from './reading-texts.js';
 import { SIGNS, mainSunSign } from './zodiac.js';
-import { MONEY_TYPE, CHANNELS, KEEP_TIPS, ELEMENT_CARE, TOPIC_LIST, HELPER_LIFE, YOUNG_TOPIC, OLD_TOPIC, MIXED_60, MIXED_18 } from './topics-texts.js';
+import { MONEY_TYPE, CHANNELS, KEEP_TIPS, ELEMENT_CARE, TOPIC_LIST, HELPER_LIFE, PAPERS_CARE, YOUNG_TOPIC, OLD_TOPIC, MIXED_60, MIXED_18 } from './topics-texts.js';
 import { yearWarnings, toneSumOf } from './warnings.js';
 import { warningsFor } from './warning-focus.js';
 import { yearAge, ADULT, lifeAt, lateInYear } from './age.js';
@@ -205,7 +205,7 @@ export function rankChannels(C, f) {
   if ((ri('E') ?? 0) >= 60) add('biz', 1, '測驗：企業型，喜歡說服和帶領');
   if (f.weak) add('biz', -2, '能量偏弱：創業的壓力和風險扛起來吃力');
   if (f.bijie) add('biz', -1, '錢易被朋友分走：合夥易起糾紛');
-  if (f.zw && (f.zw.ji || f.zw.void)) add('biz', -1, '財帛宮有卡關的星：資金易卡住');
+  if (f.zw && (f.zw.ji || f.zw.void)) add('biz', -1, '錢的進出容易起伏：資金易卡住');
   if (q && ri('E') <= 40) add('biz', -1, '測驗：不愛談判、說服人');
   if (f.vault) add('invest', 2, '命帶財庫：守得住，適合長期累積');
   if (f.noVault) add('invest', 1, '命裡沒財庫：用定期定額當「制度財庫」');
@@ -217,13 +217,13 @@ export function rankChannels(C, f) {
   if (f.zw && (f.zw.kind === 'pian' || f.zw.fireGreed)) add('spec', 1, f.zw.fireGreed ? '紫微有火貪或鈴貪：偏財有突發的機會' : '紫微財帛宮是偏財型');
   if (f.weak) add('spec', -2, '能量偏弱：一賠就影響生活和心情');
   if (f.bijie) add('spec', -2, '錢易被朋友分走：防被朋友帶著投資、破財');
-  if (f.zw && (f.zw.ji || f.zw.void)) add('spec', -1, '財帛宮有卡關的星：錢來得快去得快');
+  if (f.zw && (f.zw.ji || f.zw.void)) add('spec', -1, '錢的進出容易起伏：來得快去得快');
   if (q && b5('S') <= 40) add('spec', -2, '測驗：情緒容易起伏，盯盤會很累');
   if (q && b5('S') >= 70) add('spec', 1, '測驗：抗壓、情緒穩');
   if (f.home > 0) add('estate', 2, '田宅宮有祿：房地產、家族資源有緣');
   if (f.vault) add('estate', 1, '命帶財庫：適合把錢放進看得到的資產');
   if (f.zheng) add('estate', 1, '正財型：適合穩健的資產');
-  if (f.home < 0) add('estate', -1, '田宅宮有卡關的星：買房要多比較、多看合約');
+  if (f.home < 0) add('estate', -1, '房子的事容易卡關：買房要多比較、多看合約');
   if (f.pian) add('lottery', 1, '偏財型：偶爾有小確幸');
   else add('lottery', -1, '偏財不顯：中獎機率和大家一樣低');
   const sorted = [...rows].sort((a, b) => b.score - a.score || CHANNELS.findIndex((x) => x.id === a.id) - CHANNELS.findIndex((x) => x.id === b.id));
@@ -307,14 +307,16 @@ export function whenClosing(C, list, { now, later, none, running = now }) {
 /** 這一點點名的是哪幾年；看流年和紫微四化一起算出來的，兩家換年的日子不同 */
 const yearsSpan = (C, years) => yearSpan(years, { birthYear: birthYearOf(C), rule: C.ziwei ? YEAR_RULE.mixed : YEAR_RULE.bazi });
 const inYears = (C, list) => yearsSpan(C, list.map((y) => y.year));
+/** 只點名一個年份時，做法不寫「這幾年」（「居家要守：2029（39 歲）」接「這幾年先不裝修」，讀起來像漏列了年份） */
+const soFor = (list, so) => (so && list.length === 1 ? so.replace('這幾年', '這一年') : so);
 /**
  * 年份的重點：好的年份（列進三行結論）、要守的年份（沒有好年份時才列進結論）、都沒有時的一點。
  * 老師直接報年份和依據，不解說怎麼挑的（2026-12-12 老師口吻）。
  */
 function yearPoints(C, yp, { good, care, none }) {
   const out = [];
-  if (yp.good.length) out.push({ ...inYears(C, yp.good), top: true, tone: 'good', claim: yearsClaim(C, good.label, yp.good, bestOf(yp.good), good.mark), because: end(yearsWhy(C, yp.good)), so: good.so });
-  if (yp.care.length) out.push({ ...inYears(C, yp.care), top: !yp.good.length, tone: 'bad', claim: yearsClaim(C, care.label, yp.care), because: end(yearsWhy(C, yp.care)), so: care.so });
+  if (yp.good.length) out.push({ ...inYears(C, yp.good), top: true, tone: 'good', claim: yearsClaim(C, good.label, yp.good, bestOf(yp.good), good.mark), because: end(yearsWhy(C, yp.good)), so: soFor(yp.good, good.so) });
+  if (yp.care.length) out.push({ ...inYears(C, yp.care), top: !yp.good.length, tone: 'bad', claim: yearsClaim(C, care.label, yp.care), because: end(yearsWhy(C, yp.care)), so: soFor(yp.care, care.so) });
   // 都沒有的那一點講的是往後看的這十年（C.years）
   if (!out.length) out.push({ ...yearsSpan(C, C.years), tone: 'info', ...none });
   return out;
@@ -465,13 +467,16 @@ function moneyTopic(C) {
     so: ch.bad.length ? (Y ? Y.avoid(badList) : `不建議或只能小額：${badList}。`) : Y ? Y.grow : O ? O.grow : '先把本業的專業做深。',
   });
   // 5. 什麼時候衝、什麼時候守
-  // 孩子的年份從 18 歲起：那十年剛出社會，講找工作、存第一筆錢，不講加薪、置產
+  // 孩子的年份從 18 歲起：那十年剛出社會，講找工作、存第一筆錢，不講加薪、置產。
+  // 大人只講賺錢的事：以前連換工作、置產都叫人排在這幾年，可是那兩件各有自己的年份（工作頁的時機、置產專題），
+  // 整本報告印在一起才看出來對不上（虛構的 39 位大人有 3 位，財運叫他置產的那一年，置產寫「不裝修、不換屋」）
   // 照那幾年的年紀講（第三十八輪）：財運旺的年份全在 60 歲以後照長輩講，跨過 60 歲分兩段（MIXED_60）；叮嚀同一條線
   const gs = spanOf(C, yp.good);
   const OM = OLD_TOPIC.money;
   points.push(...yearPoints(C, yp, {
-    good: { label: '財運旺', so: Y ? Y.good : gs === 'old' ? OM.good : gs === 'mixed' ? MIXED_60.money : '加薪、換工作、投資自己、置產排在這幾年。' },
-    care: { label: '守財', so: '這幾年不借錢、不作保、不衝動投資。' },
+    good: { label: '財運旺', so: Y ? Y.good : gs === 'old' ? OM.good : gs === 'mixed' ? MIXED_60.money : '談加薪、接案子、投資自己排在這幾年。' },
+    // 守不守得住那一點已經講過「不借錢、不作保」的人，這裡換一件事講
+    care: { label: '守財', so: keepSo.includes('不作保') ? '這幾年大筆的錢先放著，不加碼、不換新的投資。' : '這幾年不借錢、不作保、不衝動投資。' },
     none: { claim: Y ? Y.none : '未來 10 年財運平穩，沒有大起大落', because: '這十年的流年沒有財星大旺，也沒有劫財奪財，紫微四化沒有集中進財帛宮。', so: spanOf(C, []) === 'old' ? OM.noneSo : '穩穩累積就是最好的策略。' },
   }));
 
@@ -508,7 +513,7 @@ function moneyTopic(C) {
     ],
     channels: ch.rows,
     years: yp,
-    notes: ['這不是投資建議：賺錢方式的適合程度依命盤和測驗排序，投資標的和風險要自己研究。'],
+    notes: ['這不是投資建議：投資標的和風險要自己研究。'],
     combos: [
       ...(Y ? [] : [{ label: '樂透', why: '未來 7 天的偏財走勢', go: ['oracle', { panel: 'lotto' }] }]),
       { label: '開運佈置', why: '財位、財庫的擺設', go: ['destiny', { tool: 'fengshui' }] },
@@ -519,20 +524,22 @@ function moneyTopic(C) {
 
 // ── 感情與婚姻 ───────────────────────────────────────────────────────────
 
+// fix 只講怎麼做：是什麼樣的人，斷語和這一點的標題（TAGS 的 love）已經講了。以前「很會照顧人，也別忘了讓自己被照顧」下面接
+// 「很會照顧人：也要讓自己被照顧…」（2026-12-28，整本報告印在一起才看出來）
 const LOVE_STYLE = {
-  lead: { label: '主動熱烈型', fix: '習慣主導：重要的決定先問對方的想法，留空間給對方。' },
-  independent: { label: '需要空間型', fix: '需要自己的空間：先講好各自的時間，對方才不會覺得被冷落。' },
-  steady: { label: '慢熱穩定型', fix: '慢熱：喜歡就多表達一點，別讓對方一直猜。' },
-  creative: { label: '浪漫表達型', fix: '重新鮮感：熱戀期過了，用一起嘗試新事物維持熱度。' },
-  social: { label: '人緣好型', fix: '人緣好、朋友多：有伴之後和異性互動多一分分寸。' },
-  sensitive: { label: '細膩敏感型', fix: '感受細膩：不舒服就說出來，不要等對方發現。' },
-  analytic: { label: '理性溝通型', fix: '比較理性：對方難過時先陪伴、先聽，再講道理。' },
-  adventurous: { label: '追求新鮮型', fix: '怕被綁住：找能一起闖的伴，固定安排兩人的新體驗。' },
-  caring: { label: '照顧付出型', fix: '很會照顧人：也要讓自己被照顧，別付出到委屈自己。' },
-  disciplined: { label: '認真負責型', fix: '對感情認真：偶爾放鬆一點、少一點要求，相處會更甜。' },
-  learning: { label: '一起成長型', fix: '重視一起成長：一起上課、旅行，比送禮更能拉近距離。' },
-  wealth: { label: '務實條件型', fix: '重視條件：條件之外，也看兩個人在一起開不開心。' },
-  romance: { label: '魅力桃花型', fix: '桃花多：選擇時多看人品和價值觀，不急著定下來。' },
+  lead: { label: '主動熱烈型', fix: '重要的決定先問對方想怎麼做，聽完再講自己的想法。' },
+  independent: { label: '需要空間型', fix: '先講好各自的時間，對方才不會覺得被冷落。' },
+  steady: { label: '慢熱穩定型', fix: '喜歡就多表達一點，別讓對方一直猜。' },
+  creative: { label: '浪漫表達型', fix: '熱戀期過了，用一起嘗試新事物維持熱度。' },
+  social: { label: '人緣好型', fix: '有伴之後和異性互動多一分分寸，聚會帶另一半一起去。' },
+  sensitive: { label: '細膩敏感型', fix: '不舒服就說出來，不要等對方發現。' },
+  analytic: { label: '理性溝通型', fix: '對方難過時先陪伴、先聽，再講道理。' },
+  adventurous: { label: '追求新鮮型', fix: '每個月安排一件兩個人都沒做過的事。' },
+  caring: { label: '照顧付出型', fix: '需要幫忙就開口講，別一個人全部做完。' },
+  disciplined: { label: '認真負責型', fix: '相處時先不談待辦和開銷，小事做到八十分就好。' },
+  learning: { label: '一起成長型', fix: '一起上課、旅行，比送禮更能拉近距離。' },
+  wealth: { label: '務實條件型', fix: '條件之外，也看兩個人在一起開不開心。' },
+  romance: { label: '魅力桃花型', fix: '先當朋友相處一陣子，看對方怎麼對待家人。' },
 };
 const AMOUNT_CLAIM = { low: '感情來得慢一點，要主動經營', mid: '緣分自然，感情能順順發展', high: '異性緣好、選擇多' };
 /**
@@ -676,7 +683,7 @@ function loveTopic(C) {
     const bad = sf.tone === 'bad' || ji;
     points.push({
       tone: good && !bad ? 'good' : bad && !good ? 'bad' : 'info',
-      claim: lu ? `另一半常是${W}的貴人` : ji ? '感情容易牽掛，期待要說出口' : sf.tone === 'good' ? '感情的底子不錯' : sf.tone === 'bad' ? '感情要多經營、多溝通' : '感情平穩',
+      claim: lu ? `另一半常是${W}的貴人` : ji ? '感情容易牽掛，期待要說出口' : sf.tone === 'good' ? '感情的底子不錯' : sf.tone === 'bad' ? '相處容易有小摩擦' : '感情平穩',
       because: end([
         `紫微管感情的夫妻宮${wife.major.length ? '' : '沒有主星、借對面的宮看，'}主星是${stars.map((s) => s.name).join('、') || '（從缺）'}${text ? `：${text.replace(/。$/, '')}` : ''}`,
         `連同三方四正（相關的三個宮）一起看，${sf.tone === 'good' ? '吉星多' : sf.tone === 'bad' ? '煞星多' : '吉煞平均'}`,
@@ -684,7 +691,7 @@ function loveTopic(C) {
         ji && '夫妻宮有化忌（卡關、放不下的記號），容易牽掛、計較',
         xi && `命宮或夫妻宮見紅鸞、天喜（${O ? O.xi : '喜事、桃花的星'}），主有好消息`,
       ].filter(Boolean).join('；')),
-      so: Y ? Y.wifeSo[ji ? 'ji' : bad ? 'bad' : 'ok'] : ji ? '把期待說出口，不要等對方猜；吵架不過夜。' : bad ? '固定安排兩人的時間，小摩擦當下講開。' : '照現在的方式經營，重要的決定一起商量。',
+      so: Y ? Y.wifeSo[ji ? 'ji' : bad ? 'bad' : 'ok'] : ji ? '把期待說出口，不要等對方猜；吵架不過夜。' : bad ? '固定安排兩個人的時間，不高興當下就講開。' : '照現在的方式經營，重要的決定一起商量。',
     });
   }
   // 兩個系統一致才講緣分的結論
@@ -723,7 +730,7 @@ function loveTopic(C) {
     remedies: [],
     boosts: [],
     years: yp,
-    notes: !(C.gender === '男' || C.gender === '女') ? ['沒有性別：八字的配偶星、紫微夫妻宮都不能看，補上性別會更完整。'] : [],
+    notes: !(C.gender === '男' || C.gender === '女') ? ['沒有性別：八字和紫微裡看另一半的地方都不能看，補上性別會更完整。'] : [],
     combos: [{ label: '配對', why: '兩個人一起看：相處、化解、兩人都順的日子', go: ['oracle', { panel: 'match' }] }],
   };
 }
@@ -904,7 +911,7 @@ function homeTopic(C) {
       ? `八字的財庫（收藏財星的地支）在${W}的命盤裡：${bws.have.join('、')}${opened ? '，而且已經被沖開（位置正對面的地支衝到它），錢進出都大' : '，還沒被沖開，錢比較存得住'}。`
       : `八字的財庫（收藏財星的那個地支）不在${W}的命盤裡，錢不會自己留下來，要靠制度存。`,
     so: Y ? (vk === 'vault' ? Y.vaultSo.vault : Y.vaultSo.other)
-      : O ? (vk === 'vault' ? O.vaultSo.vault : O.vaultSo.other(W))
+      : O ? (vk === 'vault' ? O.vaultSo.vault : O.vaultSo.other)
       : bws.have.length && !opened ? '把錢慢慢換成看得到的資產（房子、定存、長期投資），讓財庫發揮作用。' : `房貸、定期定額這種「每個月自動扣」的方式最適合${W}：存錢變成習慣，不靠意志力。`,
   });
   if (zws) {
@@ -968,22 +975,23 @@ function homeTopic(C) {
     ] }],
     boosts: [],
     years: yp,
-    notes: !C.ziwei ? ['沒有出生時間或性別：紫微田宅宮沒有算進來。'] : [],
+    notes: !C.ziwei ? ['沒有出生時間或性別：紫微裡看房子的地方沒有算進來。'] : [],
     combos: [{ label: '開運佈置', why: Y ? Y.fengshuiWhy : '房子的方位、財位與擺設', go: ['destiny', { tool: 'fengshui' }] }],
   };
 }
 
 // ── 考試與進修 ───────────────────────────────────────────────────────────
 
-// 前面接稱呼（studyTopic 的 W）：以前寫死「你愛思考：…」，看媽媽的考試專題也寫「你」（2026-12-16）
+// 前面接稱呼（studyTopic 的 W）：以前寫死「你愛思考：…」，看媽媽的考試專題也寫「你」（2026-12-16）。
+// 只講怎麼做，不把 STUDY_CLAIM 再說一次：以前「照計畫走就會成功」下面接「照計畫表執行就會成功」（2026-12-28，整本報告印在一起才看出來）
 const STUDY_STYLE = {
-  analytic: '愛思考：用題庫、整理架構圖，弄懂「為什麼」記得最牢。',
-  creative: '有創意：做專題、做作品學最快，死背會讓人無聊。',
-  sensitive: '感受細膩：固定、安靜的讀書環境最重要，壓力大時先休息。',
-  social: '人緣好：讀書會、找人互相考，比自己讀有效。',
-  independent: '獨立：自己排進度、自修，給自己清楚的期限。',
-  disciplined: '自律：照計畫表執行就會成功，記得留複習的時間。',
-  learning: '好學：有老師帶、上系統化的課，吸收最快。',
+  analytic: '愛思考：先畫架構圖再寫題庫，寫錯的回頭找原因。',
+  creative: '有創意：把要背的畫成圖、編成故事，做成自己的小卡。',
+  sensitive: '感受細膩：選一個固定的座位，手機放遠一點；壓力大時先休息。',
+  social: '人緣好：參加讀書會，每週約一次互相出題。',
+  independent: '獨立：一次排好一週要讀的範圍，給自己清楚的期限。',
+  disciplined: '自律：把範圍切成每天一小段，每週留一天只複習。',
+  learning: '好學：報一門系統化的課跟著上完，再自己補強。',
 };
 
 const STUDY_CLAIM = {
@@ -1012,10 +1020,12 @@ function studyTopic(C) {
     claim: O ? O.claim[wc ? 'wc' : 'none'] : wc ? '命帶文昌：讀書考試順' : '命無文昌：靠方法一樣考得好',
     // 兩種查法各自講落在哪一柱：只靠年干查到的人，不能說成「日干查到」
     because: wc ? `八字帶文昌（主聰明、考試、寫作的星；${wcAt.map((x) => `以${x.by.join('、')}查在${x.at.join('、')}`).join('，')}），吸收和表達文字的能力強。` : `八字沒有文昌（主考試、寫作的星；以日干、年干查都沒有）：${O ? O.noneWhy : '考試不會特別「順」，不代表讀不來。'}`,
-    so: wc ? (Y ? Y.wcSo : O ? O.wcSo : '走證照和專業路線最有利，大考排在考運旺的年份。') : O ? O.noneSo : '固定時間讀、做筆記，大考前三個月開始寫考古題：方法對、紀律夠就考得好。',
+    so: wc ? (Y ? Y.wcSo : O ? O.wcSo : '走證照和專業路線最有利，大考排在考運旺的年份。') : O ? O.noneSo : '隔天先複習昨天讀的，再往下讀新的；不懂的當天就問。',
   });
+  let told = ''; // 這一點已經講了哪一種讀書方法，下面讀書個性不再挑同一種（「有老師帶，學得最快」「有老師帶吸收最快」）
   if (g.印 >= 1.5 || g.食傷 >= 1.5) {
     const yin = g.印 >= g.食傷;
+    told = yin ? 'learning' : 'creative';
     points.push({
       tone: 'good',
       claim: yin ? '有老師帶，學得最快' : '邊做邊學最有效',
@@ -1037,7 +1047,7 @@ function studyTopic(C) {
       });
     }
   }
-  const style = Object.keys(STUDY_STYLE).find((t) => C.consensus.has(t));
+  const style = Object.keys(STUDY_STYLE).find((t) => t !== told && C.consensus.has(t));
   if (style) points.push({ tone: 'info', claim: STUDY_CLAIM[style], because: `${C.agreeBy(style) || '兩家以上命理'}同斷${W}「${TAGS[style].label}」：讀書方法順著個性走，最省力也最持久。`, so: `${W}${SS[style]}` });
   const yrs = C.years.map((y, i) => {
     const ln = C.lns[i];
@@ -1073,7 +1083,7 @@ function studyTopic(C) {
   points.push(...yearPoints(C, yp, {
     good: { label: gs === 'old' ? OS.good.label : '考運旺', mark: gs === 'old' ? OS.good.mark : undefined, so: gs === 'young' ? YOUNG_TOPIC.study.good : gs === 'old' ? OS.good.so : gs === 'mixed' ? mixedOf(C).study : '報考證照、進修、申請學校排在這幾年。' },
     // 18 歲前講報名資料、答案卡；18 歲起和長輩照大人講（文件、合約長輩一樣用得上，OLD_TOPIC 不另寫）；跨過 18 歲分兩段
-    care: { label: '文書要多檢查', so: cs === 'young' ? YOUNG_TOPIC.study.care : cs === 'mixed' && C.life === 'young' ? MIXED_18.studyCare : '這幾年文件、合約、報名資料多檢查一次。' },
+    care: { label: '文書要多檢查', so: cs === 'young' ? YOUNG_TOPIC.study.care : cs === 'mixed' && C.life === 'young' ? MIXED_18.studyCare : PAPERS_CARE },
     none: { claim: ns === 'old' ? OS.none.claim : '未來 10 年考運平穩', because: '這十年沒有一年，考試的好條件（印星年、正官年、紫微化科）明顯多過要小心的；文昌年單獨碰到不算。', so: ns === 'old' ? OS.none.so : '以自己的準備為主，想考的時候就排。' },
   }));
   return {
@@ -1090,7 +1100,7 @@ function studyTopic(C) {
     points,
     why: [],
     remedies: [{ title: O ? O.remedyTitle : '準備考試的步驟', steps: [
-      style ? SS[style] : O ? O.first : '找出自己最有效率的時段（早上或晚上），固定在那個時段讀。',
+      O ? O.first : '找出自己最有效率的時段（早上或晚上），固定在那個時段讀。',
       O ? O.second : '大考前三個月開始做考古題、模擬考，抓弱點補強。',
       '學到的東西教給別人或寫成筆記：說得出來才是真的會。',
     ] }],
@@ -1132,7 +1142,7 @@ function healthTopic(C) {
     else if (sf.tone === 'good') points.push({ tone: 'good', claim: '身體的底子不錯', because: '紫微疾厄宮（管身體的宮）連同三方四正（相關的三個宮）一起看，吉星多。', so: '維持現在的好習慣。' });
   }
   const sun = mainSunSign(C.natal);
-  if (sun !== null) points.push({ tone: 'info', claim: `太陽${SIGNS[sun].name}：多留意${SIGN_DETAIL[sun].body.split('，')[0].split('、').slice(0, 2).join('和')}`, because: `占星以星座配身體部位，${W}的太陽星座（出生時太陽在哪一座）是${SIGNS[sun].name}：${SIGN_DETAIL[sun].body}。`, so: '當作日常多留意的方向。' });
+  if (sun !== null) points.push({ tone: 'info', claim: `太陽${SIGNS[sun].name}：多留意${SIGN_DETAIL[sun].body.replace(/（.*?）/, '').split('、').slice(0, 2).join('、')}`, because: `占星以星座配身體部位，${W}的太陽星座（出生時太陽在哪一座）是${SIGNS[sun].name}：${SIGN_DETAIL[sun].body}。`, so: '當作日常多留意的方向。' });
   // 身體的年份和人生時間軸同一套（warning-focus.js 的 warningsFor）：時間軸列「身體健康」的年份這裡一定講到。
   // 以前這裡自己挑（只看伏吟、天剋地沖、沖日支、太歲），不看災煞、白虎、羊刃，時間軸列了、這裡卻說「沒有要小心的年份」。
   // 輕重：伏吟、天剋地沖是整柱衝撞（−1），其他每一筆 −0.5；紫微化忌進疾厄宮 −1.5（時間軸沒有紫微，只有這裡多看）
@@ -1161,8 +1171,8 @@ function healthTopic(C) {
     // 跨過一條線分兩段（mixedOf）。以前孩子整張照孩子講，17 歲的孩子 25 歲那一年也寫「玩耍、運動別累過頭」（第三十九輪）
     const cs = spanOf(C, yp.care);
     const HL = cs === 'young' ? Y : cs === 'old' ? OLD_TOPIC.health : cs === 'mixed' ? mixedOf(C).health : { so: '這幾年健康檢查、保險先安排好，作息正常、不過勞。', sumSo: '保險先安排好，作息正常、不過勞。' };
-    points.push({ ...inYears(C, yp.care), top: true, tone: 'bad', claim: yearsClaim(C, '身體要多照顧', yp.care), because: end(yearsWhy(C, yp.care)), so: HL.so, sumSo: HL.sumSo });
-    if (others.length) points.push({ ...inYears(C, others), tone: 'info', claim: yearsClaim(C, '也要留意', others), because: end(yearsWhy(C, others)), so: '這幾年運動、爬高多留意，身體不舒服早點看醫生。' });
+    points.push({ ...inYears(C, yp.care), top: true, tone: 'bad', claim: yearsClaim(C, '身體要多照顧', yp.care), because: end(yearsWhy(C, yp.care)), so: soFor(yp.care, HL.so), sumSo: soFor(yp.care, HL.sumSo) });
+    if (others.length) points.push({ ...inYears(C, others), tone: 'info', claim: yearsClaim(C, '也要留意', others), because: end(yearsWhy(C, others)), so: soFor(others, '這幾年運動、爬高多留意，身體不舒服早點看醫生。') });
   } else points.push({ ...yearsSpan(C, C.years), tone: 'good', claim: '未來 10 年身體平穩', because: '這十年的流年沒有伏吟、天剋地沖、沖日支、犯太歲，也沒有逢災煞、白虎、羊刃這類主傷病的神煞。', so: '維持好習慣，每年固定健康檢查。' });
   const ys = C.ys;
   return {
@@ -1181,7 +1191,7 @@ function healthTopic(C) {
     })}，不舒服就早點看醫生。`,
     points,
     why: [],
-    remedies: [{ title: '日常保養', steps: [ys && WX_BOOST[ys.primary] ? `喜用「${ys.primary}」（對${W}有幫助的五行）：${WX_BOOST[ys.primary].habit}。` : '規律作息、適度運動。', '身體不舒服一律先看醫生：命理的提醒只是叫你多注意，不能取代醫療。'] }],
+    remedies: [{ title: '日常保養', steps: [ys && WX_BOOST[ys.primary] ? `對${W}有幫助的五行是「${ys.primary}」：${WX_BOOST[ys.primary].habit}。` : '規律作息、適度運動。', '身體不舒服一律先看醫生：命理的提醒只是叫你多注意，不能取代醫療。'] }],
     boosts: [],
     years: yp,
     notes: ['命理上的健康提醒只是「多注意」，不能取代醫療；身體不舒服請看醫生。'],

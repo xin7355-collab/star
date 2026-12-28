@@ -21,6 +21,8 @@ export function sim(a, b) {
   return n / Math.min(A.size, B.size);
 }
 const body = (s) => String(s || '').replace(/^[^｜：]{1,10}[｜：]/, '');
+/** 「怎麼做」該怎麼寫：標題只點名一個年份的那一點寫「這一年」，兩個以上照範本寫「這幾年」 */
+export const soBy = (claim, so) => ((claim.match(/（\d+ 歲）/g) || []).length === 1 ? so.replace('這幾年', '這一年') : so);
 /** 拿掉「」括號、留下裡面的字（restated 預設不算「」裡的名稱，斷語和三行結論要算） */
 const unquote = (s) => String(s || '').replace(/[「」]/g, '');
 /** a 的雙字組有多少比例出現在 b 裡（「為什麼」有多少只是結論的字）：1 表示 a 全部是 b 講過的 */

@@ -27,6 +27,8 @@ export const PAPER = {
   goldInk: '#8a6414',
   dot: '#cbbf9f',
   night: ['#1b1440', '#3a2a78'],
+  // 整本報告（ui/report-pdf.js）的封面和章首：深色底跟著太陽星座的元素走，字的顏色不變（兩端的對比都量過）
+  element: { water: ['#0b2e3a', '#0f5c63'], fire: ['#3d1408', '#7d3510'], earth: ['#2a2413', '#4a5528'], air: ['#2a2540', '#514a78'] },
   nightText: '#fff6dc',
   nightGold: '#e9c46a',
   nightSub: '#d9cff0',

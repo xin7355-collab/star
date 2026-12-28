@@ -3,45 +3,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PAPER } from '../js/ui/palette.js';
+import { fakeCanvas, fakeContext, overlap } from './helpers/canvas.js';
 import { crowd } from './helpers/people.js';
 import { overviewOf, WHO } from './helpers/overview.js';
 
 const DEC = { y: 2026, m: 12, d: 27 };
 const JUN = { y: 2026, m: 6, d: 15 };
 
-/** 字寬：中文字、全形標點一個字身，英數字約 0.6、空格 0.3（蘋方、思源黑體都差不多） */
-const em = (c) => (c === ' ' ? 0.3 : /[\x21-\x7e–]/.test(c) ? 0.6 : 1);
-const sizeOf = (font) => Number(font.match(/(\d+(?:\.\d+)?)px/)[1]);
-
-/** 假的 2D 畫布：只記 fillText 和目前的位移（印章、羅盤是移到中心再畫） */
-function fakeContext(log) {
-  const stack = [];
-  let [dx, dy] = [0, 0];
-  const noop = () => {};
-  const ctx = {
-    font: '10px x', textAlign: 'left', fillStyle: '',
-    measureText: (s) => ({ width: [...s].reduce((a, c) => a + em(c), 0) * sizeOf(ctx.font) }),
-    save: () => stack.push([dx, dy]),
-    restore: () => { [dx, dy] = stack.pop(); },
-    translate: (x, y) => { dx += x; dy += y; },
-    fillText(text, x, y) {
-      const size = sizeOf(ctx.font);
-      const w = ctx.measureText(text).width;
-      const left = dx + x - (ctx.textAlign === 'center' ? w / 2 : ctx.textAlign === 'right' ? w : 0);
-      // 行尾的標點只佔左半格：凸出去的那半個字是空的（wrapLines 故意讓它凸出去）
-      const right = left + w - (/[、，。；：！？）」』》]$/.test(text) ? size / 2 : 0);
-      log.push({ text, size, left, right, y: dy + y });
-    },
-    createLinearGradient: () => ({ addColorStop: noop }),
-  };
-  return new Proxy(ctx, { get: (t, k) => (k in t ? t[k] : noop) });
-}
-globalThis.document = {
-  createElement() {
-    const log = [];
-    return { width: 0, height: 0, log, getContext: () => fakeContext(log) };
-  },
-};
+globalThis.document = { createElement: fakeCanvas };
 const { renderOverview } = await import('../js/ui/overview-poster.js');
 const { wrapLines } = await import('../js/ui/poster.js');
 
@@ -69,13 +38,8 @@ test('每一段字都在畫布裡、不小於 22px、互不相疊', () => {
       assert.ok(t.size >= 22, `${at}：「${t.text}」只有 ${t.size}px，手機上看不清楚`);
     }
     for (const [i, a] of texts.entries()) {
-      for (const b of texts.slice(i + 1)) {
-        // 蓋住小的那一塊一成以上才算疊：字身四周本來就有留白，四柱那一格右下角的「金」會貼著大字的角
-        const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
-        const small = Math.min((a.right - a.left) * a.size, (b.right - b.left) * b.size);
-        const high = Math.min(a.y + a.size / 2, b.y + b.size / 2) - Math.max(a.y - a.size / 2, b.y - b.size / 2);
-        if (w > 0 && high > 0) assert.ok((w * high) / small < 0.1, `${at}：「${a.text}」和「${b.text}」疊在一起`);
-      }
+      // 蓋住小的那一塊一成以上才算疊：四柱那一格右下角的「金」會貼著大字的角
+      for (const b of texts.slice(i + 1)) assert.ok(overlap(a, b) < 0.1, `${at}：「${a.text}」和「${b.text}」疊在一起`);
     }
   }
 });
@@ -161,7 +125,8 @@ test('文字和底色的對比都有 4.5:1 以上（頁首的漸層兩端都算�
     ...['ink', 'sub', 'goldInk', 'seal'].map((k) => [k, C[k], C.card]),
     ...['ink', 'sub', 'seal'].map((k) => [`${k}（命宮那一格）`, C[k], C.tone[0].fill]),
     ['頁尾', C.sub, C.bg],
-    ...C.night.flatMap((bg) => [['nightText', C.nightText, bg], ['nightGold', C.nightGold, bg], ['nightSub', C.nightSub, bg]]),
+    // 圖卡的頁首、整本報告的封面和章首（底色跟著星座的元素）
+    ...[...C.night, ...Object.values(C.element).flat()].flatMap((bg) => [[`nightText（${bg}）`, C.nightText, bg], [`nightGold（${bg}）`, C.nightGold, bg], [`nightSub（${bg}）`, C.nightSub, bg]]),
     ['印章', C.sealText, C.seal],
     ...Object.entries(C.tone).flatMap(([k, t]) => [[`格子 ${k}`, t.ink, t.fill], [`大字 ${k}`, t.word, C.card]]),
   ];

@@ -362,6 +362,12 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     chance: hotGood.map((t) => tn(t.theme)),
     care: hotBad.map((t) => tn(t.theme)),
   };
+  // 整本報告（core/report.js）的「個性」那一章用：長處、怎麼發揮、要防的、怎麼改，和老師卡、盲點那幾段同一份文字。
+  // 大人怎麼發揮就是斷語的「宜做…的工作」，不重講；pull：兩股方向相反的力量都在
+  const detail = {
+    traits: lead.map((e) => ({ label: e.label, edge: TRAIT_TEXT[e.tag].edge.replace(/你/g, W), use: AGE ? AGE.grow[e.tag] : '', risk: traitOf(e.tag).risk, fix: [...traitOf(e.tag).fix] })),
+    pull: tensions.map(({ t, pick }) => ({ text: t.text, pick: pick ? pick.label : '' })),
+  };
 
   // ── 重點：每一點是「結論＋為什麼（哪幾個系統、哪一項）＋怎麼做」
   const points = [];
@@ -588,6 +594,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     systems,
     core: core.map((e) => e.tag),
     brief,
+    detail,
     basis,
     year: { level: view.level, sure: view.sure, overall, hotBad: hotBad.map((t) => t.theme), hotGood: hotGood.map((t) => t.theme), focus: hotFocus.map((t) => t.theme) },
     // 畫面用：看孩子、長輩時「搭配看」的說明也跟著換（工作與未來方向講將來或擅長的領域，不講薪水）

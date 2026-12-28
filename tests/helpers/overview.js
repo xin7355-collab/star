@@ -25,15 +25,16 @@ export const WHO = {
 
 /**
  * @param {object} p WHO 裡的一位（或 helpers/people.js 的 crowd，加上 name）
- * @returns {Promise<{spec:object, anon:object, C:object, prof:object, syn:object, input:object}>} spec：寫名字的；anon：匿名的
+ * @returns {Promise<{spec:object, anon:object, C:object, prof:object, syn:object, input:object, person:object, opts:object, synOf:Function}>}
+ *   spec：寫名字的；anon：匿名的；person、opts、synOf：餵給 buildOverview 的那一份（整本報告用同一份，見 helpers/report.js）
  */
 export async function overviewOf(p, today) {
   const input = { date: p.date, time: p.time, tz: TZ, place: p.time ? PLACE : null, fold: null, ...(p.timeGuess ? { timeGuess: p.timeGuess } : {}) };
   const opts = { gender: p.gender, sect: 1, solarTime: false, today, mayaCount: 'dreamspell', ziweiSchool: 'default', ziweiYear: 'normal' };
   const person = { bloodType: '', fullName: '', ...p };
   const prof = await loadProfile({ natalOf: () => buildNatal(input), getSettings: () => ({ twinMethod: 'none' }) }, person, input, opts, {});
-  const synOf = (name) => synthesize(prof.reading, { quiz: null, name, year: today.y, birthYear: p.date.y, noHour: !p.time, late: lateInYear(today, { year: today.y }) });
+  const synOf = (name) => synthesize(prof.reading, { quiz: person.quiz || null, name, year: today.y, birthYear: p.date.y, noHour: !p.time, late: lateInYear(today, { year: today.y }) });
   const C = await topicsOf(person, prof, input, opts);
   const make = (anon) => buildOverview({ p: person, input, opts, prof, C, synOf, anon });
-  return { spec: make(false), anon: make(true), C, prof, syn: synOf(p.self ? '你' : p.name), input };
+  return { spec: make(false), anon: make(true), C, prof, syn: synOf(p.self ? '你' : p.name), input, person, opts, synOf };
 }

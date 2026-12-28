@@ -28,9 +28,10 @@ import { partsList } from '../ui/parts.js';
 import { masterCard, pickTop } from '../ui/master.js';
 import { asProcess } from '../ui/fold.js';
 import { inPlace } from '../ui/in-place.js';
-import { yearAge, spanAge, ageToday, lifeAt, ADULT, QUIZ_AGE, OLD_AGE, lateInYear, yearLeftWord } from '../core/age.js';
+import { yearAge, spanAge, ADULT, QUIZ_AGE, OLD_AGE, yearLeftWord } from '../core/age.js';
 import { spanLine } from '../core/span.js';
-import { loadProfile, ziweiOpts } from './profile.js';
+import { loadProfile } from './profile.js';
+import { careerOf, savedCareer, EMPTY_CAREER as EMPTY } from './career-of.js';
 import { jobPicker } from './job-picker.js';
 import { multiPicker } from './multi-picker.js';
 import { quizCard } from './quiz-card.js';
@@ -41,7 +42,7 @@ import { sidesText } from '../core/sides.js';
 import { workBasis } from '../core/master-basis.js';
 import {
   TENURES, PRIORITIES, RUNWAYS, MAX_TARGETS, TRAIT_KEYS, TRAIT_LEVEL,
-  sanitizeCareer, careerPlan, careerMaster, jobOf, jobMeta, aiNoteOf, wageText, refineOf, DISTANCE, UPTAKE, OVERALL_PARTS, WAGE_SOURCE, STALL_SOURCE, sourceList,
+  sanitizeCareer, careerMaster, jobOf, jobMeta, aiNoteOf, wageText, refineOf, DISTANCE, UPTAKE, OVERALL_PARTS, WAGE_SOURCE, STALL_SOURCE, sourceList,
 } from '../core/jobs.js';
 import {
   MODES, SERVICES, MIL_ORGS, RANKS, YEARS, EDUS, MAJORS, STUDY_TIMES, WHENS, SKILL_GROUPS, CERT_GROUPS, MAX_SKILLS, MAX_CERTS,
@@ -52,7 +53,6 @@ const FIT_CLASS = { 很適合: 'lv-high', 可以: 'lv-mid', 要多花力氣: 'lv
 const EM_FIT = { 很適合: 'lv-high', 可以試試: 'lv-mid', 要多花力氣: 'lv-low' };
 const MODE_CLASS = { go: 'good', steady: '', hold: 'danger' };
 const TREND_NAME = Object.fromEntries(EMERGING.map((e) => [e.id, e.name]));
-const EMPTY = { current: '', tenure: '', priority: '', runway: '', targets: [] };
 const chips = (list) => h('div', { class: 'chips' }, list.map((t) => h('span', { class: 'chip', text: t })));
 const traitList = (job) => [...TRAIT_KEYS.map((t) => `${t.label} ${TRAIT_LEVEL[job[t.key]]}`), `AI 影響 ${['低', '中', '高'][job.ai]}`];
 const traitChips = (job) => chips(traitList(job));
@@ -65,69 +65,22 @@ const MARK_TEXT = { stay: '建議衝刺', move: '建議換環境', start: '正�
 let refill = false;
 
 export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus = () => {} }) {
-  // 沒填出生時間（或時辰是推測的）：每個時辰都排一次盤，才講得出「幾成的出生時間」那一年是衝、是升官年
-  const noTime = !input.time || !!input.timeGuess;
-  const [prof, C, { buildLifeline }, { yongShen }, BV] = await Promise.all([
-    loadProfile(ctx, p, input, opts, { mayaTime, withName: false }), import('../core/career.js'), import('../core/lifeline.js'), import('../core/bazi.js'),
-    noTime ? import('../core/birth-variants.js') : null]);
-  const age = ageToday(input.date, opts.today);
-  // 孩子版、大人版、長輩版看今年的年紀（年份相減）：和人生時間軸、人生專題、我需要的人同一條線。
-  // 以前用今天的實歲，今年滿 60、生日還沒到的人時間軸照長輩講、老師總評照大人講（第三十三輪，虛構的三叔）
-  const life = lifeAt(input.date.y, opts.today.y);
-  const young = life === 'young';
-  const old = life === 'old';
+  // 計算（天賦、30 年時間軸、升官年、各時辰的比例）在 career-of.js：整本報告印的是同一份
+  const profile = loadProfile(ctx, p, input, opts, { mayaTime, withName: false });
+  const [prof, { C, BV, age, young, old, who, r, timeline, late, shares, shareFailed, promo, promoLineOf, planOf }] = await Promise.all([profile, careerOf(p, profile, input, opts)]);
   // 興趣與性格測驗的題目給國中以上的人自己作答（age.js 的 QUIZ_AGE）：還不到就不叫人去做
   const quizLater = Number.isInteger(age) && age < QUIZ_AGE;
-  // 孩子的工作運從 18 歲那年排起（和人生專題財運、感情、置產同一條線）
-  const from = young ? input.date.y + ADULT : null;
-  const who = p.self ? '你' : p.name;
-  // byAge：前三年排到 60 歲以後的那幾年（快 60 歲的人）「這一年做什麼」照長輩講；60 歲前都是上班年紀，講法不變（第三十二輪）
-  const r = C.buildCareer({ natal: prof.natal, bazi: prof.bazi, ziwei: prof.ziwei, birth: input.date, bloodType: p.bloodType || '', today: opts.today, lifePathNumber: prof.lifePathNumber, from, who, young, old, byAge: true });
-  const ys = prof.bazi && prof.bazi.ok ? yongShen(prof.bazi) : null;
-  // 工作時間軸排 30 年：下一個升官年常常在 10 年外（使用者問「沒有就要等到哪一年」）。
-  // 建議路線、老師總評照舊只看前 10 年（前 10 年和只排 10 年的結果一樣，tests/career-promo.test.js）
-  // 長輩不講升官年，排 10 年（以前 78 歲的人排到 108 歲）
-  const L = prof.bazi && prof.bazi.ok ? buildLifeline({ bazi: prof.bazi, ziwei: prof.ziwei, natal: prof.natal, birth: input.date, today: opts.today, gender: p.gender, years: old ? 10 : 30, mayaCount: opts.mayaCount, from }) : null;
-  const years = L ? L.years.slice(0, 10) : [];
-  // 衝、穩、守的講法看那一年的年紀：大人的 30 年排到 60 歲以後的年份講成動、穩、守（第三十二輪）。
-  // 今年滿 60 的人（生日還沒到也算）整頁是長輩版：只排 10 年、不講升官年（第三十三輪起 old 就是年份相減，整條都在 60 歲以後的只有長輩）
-  const timeline = C.careerTimeline(L ? L.years : [], r.future, { old });
-  // 今年的流年快過完了（立春前三個月）：工作運卡最上面一句（升官年、長輩的適合開始新的事）從明年看（第四十一輪），
-  // 和總評的時機同一條線（第三十六輪）；時間軸照舊列今年。孩子從 18 歲那年排起，碰不到
-  const late = lateInYear(opts.today, timeline[0]);
   const modeOf = (y) => (y.old ? C.TIMELINE_MODE_OLD : C.TIMELINE_MODE);
   const MODE = old ? C.TIMELINE_MODE_OLD : C.TIMELINE_MODE;
-  let shares = null;
-  let shareFailed = false;
-  if (BV && timeline.length) {
-    try {
-      const raw = { ...input, time: null };
-      delete raw.timeGuess;
-      const vs = BV.birthVariants(raw, { gender: p.gender || null, sect: opts.sect, today: opts.today, window: p.hourWindow || '' });
-      // 時辰是推測的：上面的時間軸連推測時辰的紫微一起看，各種時辰也要照各自的紫微排，兩邊才比得起來
-      const Z = input.timeGuess && prof.ziwei ? await import('../core/ziwei.js') : null;
-      const { rotateZiwei } = await import('../core/reading.js');
-      const shift = prof.reading.twins ? prof.reading.twins.shift : 0;
-      const ziwei = Z && ((v) => {
-        const z = Z.buildZiwei(v.input, { gender: p.gender, solarTime: 'standard', at: opts.today, ...ziweiOpts(opts) });
-        return z.ok ? (shift ? rotateZiwei(z, shift) : z) : null;
-      });
-      shares = { ...BV.careerShares(vs, { natal: prof.natal, birth: input.date, today: opts.today, gender: p.gender, years: timeline.length, mayaCount: opts.mayaCount, from, late, ziwei }), window: vs.window };
-    } catch (e) {
-      // 比例算不出來不擋時間軸；卡片上講清楚少了什麼（不默默不見）
-      shareFailed = true;
-    }
-  }
   const ya = (y) => yearAge(y, input.date.y);
   // 兩張老師卡的依據與限制：天賦是哪幾家看出來的，照這個人的（沒有出生時間就沒有紫微，沒填血型就沒有血型）
   const basisOf = (m, o) => basisText(workBasis(m, { systems: r.points.map((x) => x.system), ziwei: opts.ziweiSchool, quiz: !!p.quiz, noHour: !input.time, ...o }), opts);
 
-  const savedOf = () => sanitizeCareer(p.career) || EMPTY;
+  const savedOf = () => savedCareer(p);
   const saved0 = savedOf();
   const state = { ...EMPTY, ...saved0, targets: [...saved0.targets], skills: [...(saved0.skills || [])], certs: [...(saved0.certs || [])] };
   const clean = () => sanitizeCareer(state) || EMPTY;
-  // today：今年的流年快過完時（立春前三個月），總評的時機從明年排（第三十六輪）
-  const planNow = () => careerPlan({ ...clean(), ranked: r.ranked, ys, years, name: who, age, life, quiz: p.quiz || null, birthYear: input.date.y, today: opts.today });
+  const planNow = () => planOf(clean());
 
   // ── 1. 你的狀況（選了馬上重算，按鈕才存進名單：名單存檔會讓整頁重畫）
   const select = (label, list, value, onChange) => {
@@ -562,7 +515,6 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
   if (!young && f.decade && f.decade.current) decadeLines.push(h('li', { class: 'tone-info' }, h('span', { class: 'sys sys-紫微', text: '紫微' }), h('span', { text: `現在大限（${f.decade.current.ages}）走到「${f.decade.current.palace}」：${f.decade.current.focus}${f.decade.current.work}` })));
 
   // 升官年：近 5 年有就列出來；沒有就講要等到哪一年（使用者的原話：「沒有就要等到哪一年」）
-  const promo = C.promotionOutlook(timeline, { late });
   const kindYear = (y) => `${ya(y.year)}${y.shishen}年`;
   // 孩子的年份從 18 歲起：「近 5 年」改講「18 歲起 5 年內」。
   // 排到 60 歲以後的年份不算升官年（第三十二輪）：範圍講「60 歲前」，60 歲前不到 5 年的連「近 5 年」也是
@@ -595,13 +547,6 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     if (rows.length === 1 && rows[0][1] >= 0.995) return rows[0][0] ? `${where}${since}每個時辰的第一個升官年都是 ${ya(rows[0][0])}。` : `${where}每個時辰排出來都一樣：${since}${range}沒有升官年。`;
     return `${input.timeGuess ? '時辰是推測的' : '沒填出生時間'}，${since}第一個升官年看時辰：${where}${rows.map(([yr, x]) => `${nameOf(yr)}占${BV.shareWord(x)}`).join('、')}。`;
   })();
-  // 老師總評上的短句，只有大人有：孩子的升官年從 18 歲起算、還早；長輩不講升官年，總評的重點已經點名哪一年適合開始新的事。
-  // 沒填出生時間：升官年跟著時辰走，這一句幾成的時辰是這樣也要講（逐年的比例在工作運卡）
-  function promoLineOf(seen) {
-    const line = young || old ? '' : C.promoShort(promo, { birthYear: input.date.y, seen });
-    const x = line && shares ? shares.first.get(promo.first ? promo.first.year : 0) || 0 : 1;
-    return x >= 0.995 ? line : `${line.replace(/。$/, '')}（${input.timeGuess ? '時辰是推測的' : '沒填出生時間'}，${BV.shareWord(x)}的時辰是這樣）。`;
-  }
   // 長輩：不講升官年，改講哪幾年適合開始新的事（和老師總評「適合開始新的事」同一個判斷：動的年份）。
   // 今年的流年快過完時從明年看（第四十一輪；總評第三十六輪起就從明年看，這一句還列今年，同一頁兩種說法）
   const goPassed = late && timeline[0].mode === 'go' ? timeline[0] : null;

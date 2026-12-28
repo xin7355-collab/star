@@ -21,9 +21,11 @@ const DAYS = { 年底: DEC, 隔年一月: JAN, 年中: JUN };
 /** 每一位、每一天都排一次（後面每一條都用同一批，不重算） */
 const ALL = [];
 for (const [who, p] of Object.entries(WHO)) for (const [when, today] of Object.entries(DAYS)) ALL.push({ at: `${who}・${when}`, who, p, today, ...(await overviewOf(p, today)) });
-// 72 位虛構人物都排年底；後面幾位的那一年，好幾家點名的事和時間軸要注意的事是同一件（「變動」和「生活變動」、「感情」和「感情與伴侶」）
+// 72 位虛構人物都排年底。後面幾位的那一年：前三位好幾家點名的事和時間軸要注意的事是同一件（「變動」和「生活變動」、「感情」和「感情與伴侶」）；
+// 再六位同一件事又旺又要留意（大人的感情、孩子的讀書、長輩的伴侶、人際、錢、工作各一位；864 格量到 36 格，少見但六種都有）；
+// 最後三位一格要留意的超過三件（明年有出門安全、今年表上標守的三件加出門安全）、長輩今年好幾家都指到「工作」
 const crowdDec = [];
-for (const [k, y, today = { y, m: 6, d: 15 }] of [...Array.from({ length: 72 }, (_, i) => [i, 2026, DEC]), [54, 2025], [8, 2029], [26, 2028]]) {
+for (const [k, y, today = { y, m: 6, d: 15 }] of [...Array.from({ length: 72 }, (_, i) => [i, 2026, DEC]), [54, 2025], [8, 2029], [26, 2028], [37, 2026], [69, 2026], [10, 2029], [26, 2029], [36, 2027], [53, 2027], [36, 2025], [7, 2026], [13, 2026]]) {
   const p = { name: '某某', ...crowd(k) };
   crowdDec.push({ at: `${p.who}・${y}`, p, today, ...(await overviewOf(p, today)) });
 }
@@ -84,9 +86,10 @@ test('十年表：整體和人生時間軸同一個等級；每件事只標專�
     const line = buildLifeline({ bazi: prof.bazi, ziwei: prof.ziwei, natal: prof.natal, birth: input.date, today, gender: p.gender, mayaCount: 'dreamspell', from: years[0], years: 10 });
     assert.deepEqual(table.rows[0].cells.map((c) => c.text), line.years.map((y) => y.level), `${at}：整體`);
     for (const r of table.rows.slice(1)) {
-      const y = buildTopic(r.id, { ...C, late: false }, { name: '你' }).years;
+      const y = buildTopic(r.id, C, { name: '你' }).years;
       const marks = (tone) => years.filter((_, i) => r.cells[i].tone === tone);
-      const sorted = (list) => list.map((x) => x.year).sort((a, b) => a - b);
+      // 年底時表從明年排起，健康點名的今年寫在「今年」那一格
+      const sorted = (list) => list.map((x) => x.year).filter((n) => years.includes(n)).sort((a, b) => a - b);
       assert.deepEqual(marks(1), sorted(y.good), `${at}・${r.label}：旺的年份和專題頁不一樣`);
       assert.deepEqual(marks(-1), sorted(y.care.filter((x) => !y.good.some((g) => g.year === x.year))), `${at}・${r.label}：要守的年份和專題頁不一樣`);
       assert.ok(marks(1).length <= 3 && marks(-1).length <= 2, `${at}・${r.label}：標太多年，分不出哪一年要緊`);
@@ -111,26 +114,57 @@ test('最順、最要守的年份：列出來的都是同一個等級，而且�
   assert.ok(named > 100, '真的有年份可以比');
 });
 
-// 圖上「機會」和「留意」的叫法，哪些其實是同一件事（warning-focus.js 的 label）
-const CLASH = { 財運: ['錢財', '零用錢'], 感情: ['感情與伴侶', '伴侶與家人', '心情'], 變動: ['生活變動'], 家庭: ['家人與住所'], 交友: ['心情'], 置產: ['家人與住所', '生活變動'], 居家: ['家人與住所', '生活變動'], 讀書: ['學業與同學'], 考試: ['工作'], 學習: ['手上的事'], 健康: ['身體健康'] };
-test('今年、明年兩格：同一件事不會一邊叫人把握、一邊叫人留意；同一項不寫兩次；兩年建議一樣時第二格不重抄', () => {
-  let both = 0;
-  let same = 0;
-  for (const { at, spec, today } of [...ALL, ...crowdDec]) {
+// 圖上「機會」和「留意」的叫法，哪些其實是同一件事（warning-focus.js 的 label）。置產和生活變動不算（買房、搬家本來就是變動）；
+// 和家人與住所算：一邊說宜搬家、一邊說搬家先評估，不講明就像兩個答案
+const SAME = { 置產: ['家人與住所'], 居家: ['家人與住所'], 財運: ['錢財'], 零用錢: ['零用錢'], 感情: ['感情與伴侶', '伴侶與家人'], 貴人: ['人際', '交友'], 人際: ['人際'], 交友: ['交友'], 讀書: ['學業與同學'], 工作: ['工作'], 手上的事: ['手上的事'], 變動: ['生活變動'], 家庭: ['家人與住所'], 健康: ['身體健康'] };
+// 表上標「守」「顧」的那一列，在「留意」叫什麼
+const GUARD = { 財運: ['錢財'], 感情: ['感情與伴侶', '伴侶與家人'], 貴人: ['人際', '交友'], 置產: ['家人與住所'], 居家: ['家人與住所'], 讀書: ['報名資料', '文件合約'], 考試: ['文件合約'], 學習: ['文件合約'], 健康: ['身體健康'] };
+const plain = (t) => t.replace(/（.*/, '');
+test('今年、明年兩格：表上標旺、標守的都寫得到；同一件事又旺又要留意時，講明怎麼並存；同一項不寫兩次；兩年建議一樣時第二格不重抄', () => {
+  const seen = { both: 0, same: 0, mixed: new Set(), marked: 0, more: 0, safe: 0, elder: 0 };
+  for (const { at, spec, syn, p, today } of [...ALL, ...crowdDec]) {
     assert.deepEqual(spec.years.map((y) => Number(y.label.slice(0, 4))), [today.y, today.y + 1], at);
     for (const y of spec.years) {
+      const where = `${at}：${y.label} 機會「${y.chance}」、留意「${y.care}」`;
       const [chance, care] = [y.chance, y.care].map((t) => (t ? t.split('、') : []));
-      assert.ok(chance.length <= 3 && care.length <= 3, at);
-      assert.equal(new Set([...chance, ...care]).size, chance.length + care.length, `${at}：${y.label} ${y.chance}｜${y.care}`);
-      for (const c of chance) assert.ok(!(CLASH[c] || []).some((x) => care.includes(x)), `${at}：${y.label} 機會「${c}」、留意「${y.care}」是同一件事`);
-      for (const c of care) assert.ok(!(CLASH[c] || []).some((x) => care.includes(x)), `${at}：${y.label} 留意「${y.care}」同一件事寫兩次`);
-      if (chance.length && care.length) both += 1;
+      const guard = care.map(plain);
+      assert.equal(new Set([...chance, ...care]).size, chance.length + care.length, where);
+      for (const c of guard) assert.ok(!(SAME[c] || []).some((x) => x !== c && guard.includes(x)), `${where}：同一件事寫兩次`);
+      // 又旺又要留意：括號裡講怎麼並存；沒有這種事的不加括號
+      const hot = chance.flatMap((c) => SAME[c] || []);
+      care.forEach((c, i) => {
+        const rising = hot.includes(guard[i]);
+        if (rising) { seen.mixed.add(guard[i]); assert.match(c, /（.+，.+）$/, `${where}：同一件事兩邊都寫，沒講怎麼並存`); }
+        if (!rising) assert.equal(c, guard[i], `${where}：機會沒有寫，括號不知道在講什麼`);
+      });
+      // 同一張圖上的表：那一年標旺、標守、標顧的，這一格一定要有，幾件都列
+      const year = Number(y.label.slice(0, 4));
+      const col = spec.table.years.findIndex((t) => t.year === year);
+      const must = new Set(['意外與出門安全']);
+      if (col >= 0) for (const r of spec.table.rows.slice(1)) {
+        const { tone, text } = r.cells[col];
+        if (!tone) continue;
+        const [list, words] = tone > 0 ? [chance, [r.label]] : [guard, GUARD[r.label]];
+        seen.marked += 1;
+        assert.ok(words.some((w) => list.includes(w)), `${where}：表上${r.label}標「${text}」`);
+        if (tone < 0) words.forEach((w) => must.add(w));
+      }
+      // 出門安全切掉的話整張圖都看不到：那一年有就一定列
+      const row = spec.decade.find((d) => d.label === y.label);
+      if (row && row.care.includes('意外與出門安全')) { seen.safe += 1; assert.ok(guard.includes('意外與出門安全'), `${where}：出門安全沒列`); }
+      // 其他的（好幾家都指到的除外）只補到三件：這一格要一眼看完
+      const extra = guard.filter((c) => !must.has(c)).length - (year === today.y ? syn.brief.care.length : 0);
+      if (guard.length > 3) { seen.more += 1; assert.ok(extra <= 0, `${where}：超過三件了還在補`); }
+      // 長輩的「工作」叫「手上的事」（和留意那邊同一個叫法）
+      if (lifeAt(p.date.y, year) === 'old') { assert.ok(!chance.includes('工作'), where); if (chance.includes('手上的事')) seen.elder += 1; }
+      if (chance.length && care.length) seen.both += 1;
     }
     const [a, b] = spec.years;
-    if (a.level === b.level && /一樣的走法/.test(b.text)) same += 1;
+    if (a.level === b.level && /一樣的走法/.test(b.text)) seen.same += 1;
     assert.notEqual(a.text, b.text, `${at}：左右兩格一字不差`);
   }
-  assert.ok(both > 20 && same > 3, `兩邊都有寫的 ${both} 格、建議一樣的 ${same} 位：樣本要夠`);
+  assert.ok(seen.both > 20 && seen.same > 3 && seen.marked > 100 && seen.more && seen.safe > 5 && seen.elder, `樣本要夠：${JSON.stringify(seen)}`);
+  assert.deepEqual([...seen.mixed].sort(), ['人際', '伴侶與家人', '學業與同學', '家人與住所', '工作', '感情與伴侶', '錢財'].sort(), '又旺又要留意的每一種都有人碰到');
 });
 
 test('財運、感情那幾列和專題頁同一句，開頭不再重複名字；孩子的財運講明是長大後，長輩把健康放最前面', () => {
@@ -141,7 +175,7 @@ test('財運、感情那幾列和專題頁同一句，開頭不再重複名字�
     assert.deepEqual(spec.areas.map((a) => a.label), want, at);
     const ID = { 財運: 'money', 感情: 'love', 貴人: 'helpers', 健康: 'health', 讀書: 'study' };
     for (const a of spec.areas) {
-      const full = buildTopic(ID[a.label], { ...C, late: false }, { name: who }).verdict;
+      const full = buildTopic(ID[a.label], C, { name: who }).verdict;
       const text = a.text.replace(/^長大後：/, '');
       assert.ok(full === text || full === `${who}${text}` || full === `${who}的${text}` || full === `${who}是${text}`, `${at}・${a.label}：「${a.text}」不是專題頁的「${full}」`);
       assert.equal(a.text.startsWith('長大後：'), life === 'young' && a.label === '財運', `${at}：${a.text}`);

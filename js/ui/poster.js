@@ -188,11 +188,15 @@ export function renderPoster(spec) {
   return canvas;
 }
 
-function canvasToBlob(canvas) {
+function canvasToBlob(canvas, type) {
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('圖片產生失敗'))), 'image/png');
+    // 品質只有 JPEG 用得到：0.9 放大看字的邊緣還是乾淨的
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('圖片產生失敗'))), type, 0.9);
   });
 }
+
+/** 檔名：名字是使用者自己取的，拿掉檔名不能有的字 */
+const fileNameOf = (title) => title.replace(/[\\/:*?"<>|]/g, '');
 
 /**
  * 圖卡：先在面板裡預覽，可以勾「匿名」（拿掉名字、出生時間、提問），再按分享或下載。
@@ -200,51 +204,84 @@ function canvasToBlob(canvas) {
  * iOS 的 navigator.share 一定要在點擊當下呼叫，所以「分享」是面板裡的按鈕，不是打開面板時自動叫出。
  * @param {object} spec 圖卡內容
  * @param {{filename?:string, sheet:object, anonymize?:(spec:object)=>object, notify?:(msg:string)=>void,
- *   render?:(spec:object)=>{canvas:HTMLCanvasElement, title:string}[], anonLabel?:string}} opts
- *   render：預設畫一張 1080×1350；「一張圖看完」傳自己的，是一到兩張長圖
+ *   render?:(spec:object)=>Iterable<{canvas:HTMLCanvasElement, title:string, links?:object[]}>, anonLabel?:string,
+ *   pdf?:(pages:object[])=>Uint8Array[], onPage?:(n:number)=>void}} opts
+ *   render：預設畫一張 1080×1350；「一張圖看完」傳自己的，是一到兩張長圖；「整本報告」是產生器，轉好一頁的圖檔才要下一頁（同一張畫布重複用）；
+ *   pdf：把全部的頁包成一個檔再分享（core/pdf.js 的 pdfParts），檔名用標題；不給就是一張一張的圖；
+ *   onPage：面板打開前，每排好一頁呼叫一次（按鈕上寫排到第幾頁）；打開以後重排，進度寫在面板裡
  */
-export async function sharePoster(spec, { filename = 'star.png', sheet, anonymize = null, notify = null, render = (s) => [{ canvas: renderPoster(s), title: s.title }], anonLabel = '匿名：不顯示名字、出生時間和提問' } = {}) {
+export async function sharePoster(spec, {
+  filename = 'star.png', sheet, anonymize = null, notify = null, render = (s) => [{ canvas: renderPoster(s), title: s.title }],
+  anonLabel = '匿名：不顯示名字、出生時間和提問', pdf = null, onPage = null,
+} = {}) {
   let anon = !!anonymize && load('shareAnon', false) === true;
-  let shots = [];
+  let shots = []; // 面板上預覽的圖
+  let files = []; // 分享、下載的檔：一張圖一個，或整本一個 PDF
   let turn = 0;
+  let opened = false;
+  const type = pdf ? 'application/pdf' : 'image/png';
   const pics = h('div', { class: 'sheet-pics' });
   const acts = h('div', { class: 'actions' });
+  const hint = h('p', { class: 'hint center' });
   const drop = (list) => list.forEach((x) => URL.revokeObjectURL(x.url));
-  const probe = typeof File === 'function' ? new File([new Uint8Array(1)], filename, { type: 'image/png' }) : null;
+  const probe = typeof File === 'function' ? new File([new Uint8Array(1)], pdf ? 'report.pdf' : filename, { type }) : null;
   const canShare = !!(probe && navigator.canShare && navigator.canShare({ files: [probe] }));
   const share = async () => {
     try {
-      await navigator.share({ files: shots.map((x) => new File([x.blob], x.name, { type: 'image/png' })) });
+      await navigator.share({ files: files.map((x) => new File([x.blob], x.name, { type })) });
     } catch (err) {
-      if (!err || err.name !== 'AbortError') notify?.('分享沒有成功：可以長按圖片存到相簿，或按「下載」');
+      if (!err || err.name !== 'AbortError') notify?.(pdf ? '分享沒有成功：可以按「下載 PDF」' : '分享沒有成功：可以長按圖片存到相簿，或按「下載」');
     }
   };
   async function paint() {
     const my = (turn += 1);
-    // 長圖要畫零點幾秒：這段時間按鈕先停用，不然勾了匿名馬上按分享，送出去的還是寫著名字的那一張
+    // 長圖要畫零點幾秒、整本要一兩秒：這段時間按鈕先停用，不然勾了匿名馬上按分享，送出去的還是寫著名字的那一份
     for (const el of acts.children) {
       el.disabled = true;
       el.removeAttribute('href');
     }
-    const pages = render(anon ? anonymize(spec) : spec);
+    const s = anon ? anonymize(spec) : spec;
     const next = [];
-    for (const [i, { canvas, title }] of pages.entries()) {
-      const { width, height } = canvas;
-      const blob = await canvasToBlob(canvas);
-      const url = URL.createObjectURL(blob);
-      next.push({ blob, url, tall: height > width * 1.5, name: i ? filename.replace('.png', `-${i + 1}.png`) : filename, img: h('img', { class: 'sheet-img', src: url, alt: title || '圖卡', width, height }) });
-      // iPhone 不會馬上收回畫布的記憶體，兩張長圖加起來二十幾 MB
-      canvas.width = 0;
+    const pages = [];
+    try {
+      for (const { canvas, title, links } of render(s)) {
+        const { width, height } = canvas;
+        const blob = await canvasToBlob(canvas, pdf ? 'image/jpeg' : type);
+        // 畫到一半又改了勾選、或關掉面板：這一批不要，後面的頁也不用畫了
+        if (my !== turn) return drop(next);
+        const i = next.length;
+        const url = URL.createObjectURL(blob);
+        // 整本十幾頁：捲到才解碼（loading 要寫在 src 前面才算數），全部一起解開要兩百多 MB
+        const lazy = pdf && i ? { loading: 'lazy' } : {};
+        next.push({ blob, url, tall: height > width * 1.5, name: i ? filename.replace('.png', `-${i + 1}.png`) : filename, img: h('img', { class: 'sheet-img', ...lazy, src: url, alt: title || '圖卡', width, height }) });
+        if (pdf) {
+          pages.push({ jpeg: new Uint8Array(await blob.arrayBuffer()), width, height, links });
+          if (opened) hint.textContent = `正在重排第 ${i + 1} 頁…`;
+          else onPage?.(i + 1);
+        }
+        // iPhone 不會馬上收回畫布的記憶體，兩張長圖加起來二十幾 MB
+        canvas.width = 0;
+      }
+    } catch (err) {
+      drop(next); // 記憶體不夠才會排到一半失敗：前面排好的幾頁要先放掉，再按一次才有機會成功
+      throw err;
     }
     // 先解碼再換上去，畫面才不會閃一下空白；allSettled：解不出來也照樣放，讓瀏覽器自己再試，不要整個面板都打不開
-    await Promise.allSettled(next.map((x) => x.img.decode()));
-    // 畫到一半又改了勾選、或關掉面板：這一批不要
+    await Promise.allSettled((pdf ? next.slice(0, 1) : next).map((x) => x.img.decode()));
     if (my !== turn) return drop(next);
     drop(shots);
+    drop(files);
     shots = next;
+    files = shots;
+    if (pdf) {
+      const blob = new Blob(pdf(pages), { type });
+      files = [{ blob, url: URL.createObjectURL(blob), name: `${fileNameOf(s.title)}.pdf` }];
+      hint.textContent = `共 ${shots.length} 頁、${(blob.size / 1048576).toFixed(1)} MB。PDF 裡的字是圖，不能選取和搜尋。`;
+    }
     fill(pics, shots.map((x) => x.img));
-    return fill(acts, canShare ? h('button', { type: 'button', class: 'btn primary', text: '分享／存到相簿', onclick: share }) : null,
-      shots.map((x, i) => h('a', { class: 'btn', href: x.url, download: x.name, text: shots.length > 1 ? `下載第 ${i + 1} 張` : `下載 ${x.name}` })));
+    const save1 = (x, i) => (pdf ? '下載 PDF' : files.length > 1 ? `下載第 ${i + 1} 張` : `下載 ${x.name}`);
+    return fill(acts, canShare ? h('button', { type: 'button', class: 'btn primary', text: pdf ? '分享／存到檔案' : '分享／存到相簿', onclick: share }) : null,
+      files.map((x, i) => h('a', { class: 'btn', href: x.url, download: x.name, text: save1(x, i) })));
   }
   const anonBox = anonymize ? h('label', { class: 'check' },
     h('input', {
@@ -258,18 +295,21 @@ export async function sharePoster(spec, { filename = 'star.png', sheet, anonymiz
         } catch {
           fill(pics, h('p', { class: 'warn', text: '這次沒有畫出來：關掉這個視窗，再按一次。' }));
           fill(acts);
+          hint.textContent = '';
         }
       },
     }),
     h('span', { text: anonLabel })) : null;
+  if (!pdf) hint.textContent = '長按圖片也可以存到相簿或分享';
   await paint();
-  const hint = h('p', { class: 'hint center', text: '長按圖片也可以存到相簿或分享' });
-  // 長圖捲到底要好幾屏：按鈕放上面
-  fill(sheet.body, shots[0].tall ? [anonBox, acts, hint, pics] : [pics, anonBox, hint, acts]);
+  opened = true;
+  // 長圖、整本捲到底要好幾屏：按鈕放上面
+  fill(sheet.body, pdf || shots[0].tall ? [anonBox, acts, hint, pics] : [pics, anonBox, hint, acts]);
   sheet.open(() => {
     turn += 1;
     drop(shots);
-  });
+    drop(files);
+  }, pdf ? '分享整本報告' : undefined);
 }
 
 /**

@@ -106,6 +106,9 @@ const TRY = {
   '': '用週末或下班時間試做：兼職、志工、接一個小案，或跟著做一天（',
 };
 
+/** 天賦那兩點的「怎麼做」（第二點接著第一點講，不把同一個做法再講一次） */
+const edges = (m) => m.points.filter((x) => x.claim.startsWith('天賦')).map((x) => x.so);
+
 test('深入說明：沒在上班的人本錢講面試和履歷、比較吃力的做法不講公司和下班、試做不叫人用下班時間；學生用課餘和寒暑假', () => {
   for (const [career, weak] of [[CARE_WEAK, 'care'], [FREE_WEAK, 'free']]) {
     const base = workFitReport({ career, pool: [], name: '阿美' });
@@ -117,7 +120,8 @@ test('深入說明：沒在上班的人本錢講面試和履歷、比較吃力�
       const m = workFitReport({ career, pool: [], name: '阿美', status });
       const tag = `${weak} ${status}`;
       for (const t of fitTexts(m)) assert.doesNotMatch(t, /升遷|下班|辭職|在公司|上班時間/, `${tag}：${t}`);
-      for (const p of m.points.filter((x) => x.claim.startsWith('天賦'))) assert.match(p.so, /^本錢是「[^」]+」：面試、寫履歷時舉具體的例子講；要防的是/, tag);
+      assert.deepEqual(edges(m).map((so) => so.replace(/「[^」]+」/, '「」').split('；')[0]), ['本錢是「」：面試、寫履歷時舉具體的例子講', '本錢還有「」：兩樣一起講更有說服力'], tag);
+      assert.ok(edges(m).every((so) => so.includes('；要防的是')), tag);
       assert.equal(weakSo(m), `非做不可時：${NATURE_DAY[weak].idleCope}`, tag);
       assert.equal(m.remedies[0].steps[1].startsWith(TRY[status]), true, `${tag}：${m.remedies[0].steps[1]}`);
       assert.deepEqual(lintMaster(m), [], tag);
@@ -127,7 +131,8 @@ test('深入說明：沒在上班的人本錢講面試和履歷、比較吃力�
       assert.equal(m.weak, base.weak, tag);
     }
     // 沒填現在的工作：照上班族講
-    for (const p of base.points.filter((x) => x.claim.startsWith('天賦'))) assert.match(p.so, /：面試、談升遷時舉具體的例子講；/);
+    assert.match(edges(base)[0], /^本錢是「[^」]+」：面試、談升遷時舉具體的例子講；要防的是/);
+    assert.match(edges(base)[1], /^本錢還有「[^」]+」：兩樣一起講更有說服力；要防的是/);
   }
 });
 

@@ -96,8 +96,8 @@ const BIG5_NAME = { E: '外向性', O: '開放性', C: '盡責性' };
  *   「具體的工作：工業及生產工程師、資安工程師」「用週末或下班時間試做」。
  *   工作頁傳今年的年紀段（age.js 的 lifeAt，和老師總評、時間軸同一條線，第三十三輪）；沒傳才看 age 是不是 60 歲以上（age.js 的 OLD_AGE）
  *   age：今天的實歲，看要不要叫人自己做測驗（未滿 12 歲不叫）
- * @returns 老師解盤格式 { badge, split, verdict, points, why, remedies, style, weak, groups } 或 null（沒有任何系統投票）；
- *   split：沒有一型兩家同斷（斷語不說天賦屬哪一型）
+ * @returns 老師解盤格式 { badge, split, verdict, points, why, remedies, style, weak, groups, picks } 或 null（沒有任何系統投票）；
+ *   split：沒有一型兩家同斷（斷語不說天賦屬哪一型）；points 的 kind：quiz 叫人做測驗、jobs 具體的工作（整本報告換一種排法）
  */
 export function workFitReport({ career, quiz = null, pool = [], name = '你', young = false, old: elder = null, age = null, status = '' }) {
   const ranked = (career && career.ranked) || [];
@@ -121,6 +121,12 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
   // 1、2. 天賦前兩名：哪幾個依據指向、每天做什麼、本錢和要防的。
   // 每個依據指向兩型，第一、二名常是同一批依據：第二名就不再把同一串來源唸一次
   const sameAsFirst = (n) => n !== tops[0] && !n.blood === !tops[0].blood && n.sources.length === tops[0].sources.length && n.sources.every((x) => tops[0].sources.includes(x));
+  // 本錢怎麼用：第二名接著第一名講，不把同一個做法再講一次
+  // （以前兩點都寫「面試、談升遷時舉具體的例子講」，整本報告印在一起才看出來；2026-12-28）
+  const mainEdge = split ? (e) => `只當參考：${young ? `社團、比賽、專題先挑用得到「${e}」的試試看` : old ? `先找一件用得到「${e}」的事做做看` : `先試做用得到「${e}」的工作`}，做得來再往這一型走`
+    : (e) => `本錢是「${e}」：${young ? '社團、比賽、專題多挑用得到它的' : old ? '挑用得到它的事做，最順手' : `面試、${idle ? '寫履歷' : '談升遷'}時舉具體的例子講`}`;
+  const alsoEdge = split ? (e) => `也試試用得到「${e}」的${young ? '活動' : old ? '事' : '工作'}，哪一種順手就往哪一種走`
+    : (e) => `本錢還有「${e}」：${young ? '兩樣都用得到的最好' : old ? '兩樣都用得到的事最順手' : '兩樣一起講更有說服力'}`;
   tops.forEach((n, i) => {
     const d = NATURE_DAY[n.key];
     // bases：幾處依據（同一個系統的會合成一條，條數不等於處數）；自己組的 ranked 沒有這欄時一條算一處。
@@ -139,9 +145,7 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
       // 只有一型同斷時那一點不叫「第一名」（後面沒有第二名；240 位虛構的人 21 位）
       claim: split ? `只有一家說到：${n.label}` : tops.length > 1 ? `天賦第${i ? '二' : '一'}名：${n.label}` : `天賦：${n.label}`,
       because: old ? `${who}。這一型擅長的是${d.day}。` : `${who}。這一型每天做的是${d.day}，在${d.env}最能發揮。`,
-      so: split ? `只當參考：${young ? `社團、比賽、專題先挑用得到「${n.edge}」的試試看` : old ? `先找一件用得到「${n.edge}」的事做做看` : `先試做用得到「${n.edge}」的工作`}，做得來再往這一型走；要防的是${trap}。`
-        : young ? `本錢是「${n.edge}」：社團、比賽、專題多挑用得到它的；要防的是${n.trap}。`
-          : old ? `本錢是「${n.edge}」：挑用得到它的事做，最順手；要防的是${trap}。` : `本錢是「${n.edge}」：面試、${idle ? '寫履歷' : '談升遷'}時舉具體的例子講；要防的是${n.trap}。`,
+      so: `${i ? alsoEdge(n.edge) : mainEdge(n.edge)}；要防的是${trap}。`,
     });
   });
 
@@ -230,6 +234,7 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
   } else {
     // 看別人：題目問的是本人平常的樣子，請本人做（別人代答量到的是代答的人的印象）
     points.push({
+      kind: 'quiz',
       tone: 'info',
       claim: `做測驗，確認${W}現在喜不喜歡`,
       because: old ? `命盤看的是潛力，看不出${W}現在對這些事有沒有興趣；同一類的事，有人做得起勁、有人做得很累。`
@@ -262,6 +267,7 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
   });
   if (old) {
     points.push({
+      kind: 'jobs',
       tone: 'good',
       claim: `適合做的事（照${split ? (tops.length > 1 ? '這兩型' : '這一型') : '天賦'}分）`,
       because: `${tops.map((n) => `${n.label}：${OLD_NATURE[n.key].do}`).join('；')}。`,
@@ -269,6 +275,7 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
     });
   } else if (groups.length) {
     points.push({
+      kind: 'jobs',
       tone: 'good',
       claim: `具體的工作（照${split ? (tops.length > 1 ? '這兩型' : '這一型') : '天賦'}分）`,
       because: `${groups.map((g) => `${g.nature.label}：${g.jobs.map((s) => `${s.job.name}（${s.overall.score}）`).join('、')}`).join('；')}。括號是綜合，收入、穩定、AI 影響都一起比過。`,
@@ -325,5 +332,8 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
     style,
     weak,
     groups,
+    // 整本報告（core/report.js）用：每一型列得出名字的工作（長輩是適合做的事），不寫分數；low：其他條件不支持、當備案的
+    picks: old ? tops.map((n) => ({ label: n.label, items: [OLD_NATURE[n.key].do], low: false }))
+      : groups.map((g) => ({ label: g.nature.label, items: g.jobs.map((s) => s.job.name), low: g.jobs[0].overall.score < 50 })),
   };
 }

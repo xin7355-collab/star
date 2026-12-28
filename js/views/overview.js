@@ -3,7 +3,7 @@
 
 import { buildOverview } from '../core/overview.js';
 import { renderOverview } from '../ui/overview-poster.js';
-import { topicsOf } from './profile.js';
+import { NO_BAZI, topicsOf } from './profile.js';
 
 /**
  * @param {object} ctx app.js 的 ctx
@@ -14,7 +14,7 @@ export async function shareOverview(ctx, { p, input, opts, prof, synOf }) {
   const C = await topicsOf(p, prof, input, opts);
   const make = (anon) => buildOverview({ p, input, opts, prof, C, synOf, anon });
   const spec = make(false);
-  if (!spec) return ctx.toast('這個人的八字排不出來（生日資料不完整）：到「我的」編輯後重新儲存。');
+  if (!spec) return ctx.toast(NO_BAZI);
   return ctx.share(spec, 'reading.png', {
     render: renderOverview,
     anonymize: () => make(true),

@@ -9,7 +9,7 @@
 // 範例圖上的「事業 92 分、感情 78 分」沒有算法，這裡不做那種分數。
 // tone：2 順、1 偏順／旺、0 平、-1 偏守／守、-2 守。
 
-import { lifeAt, yearAge, yearsAge } from './age.js';
+import { ADULT, lifeAt, OLD_AGE, yearAge, yearsAge } from './age.js';
 import { solarToLunar } from './calendar.js';
 import { luckyItems } from './daily.js';
 import { gapOverview } from './data-gap.js';
@@ -22,7 +22,9 @@ import { nameMaster } from './name-master.js';
 import { personOf, tianyiOf } from './people-need.js';
 import { palaceShort } from './reading-texts.js';
 import { buildTopic } from './topics.js';
+import { HELPER_LIFE, PAPERS_CARE, YOUNG_TOPIC } from './topics-texts.js';
 import { decadalNow } from './ziwei-pattern.js';
+import { FOCUS_ORDER, focusWords } from './warning-focus.js';
 import { youTo } from './you-name.js';
 import { SIGNS } from './zodiac.js';
 
@@ -45,33 +47,116 @@ const ROWS = {
 /** 等級已經用大字寫在旁邊：說明開頭重複同一個詞的拿掉（「偏順：大方向不錯…」） */
 const afterLevel = (text, level) => (text.startsWith(`${level}：`) ? text.slice(level.length + 1) : text);
 
-// 綜合解讀的主題（synthesis-texts.js 的 THEMES 與孩子版）→ 圖上的叫法；沒列的照原字
+// 同一件事只有一個名字、一個做法：綜合解讀的主題（synthesis-texts.js 的 THEMES 與孩子版）、各章點名的年份，
+// 都歸到人生時間軸「這一年要注意」的那一項（warning-focus.js 的 topic）。沒列的主題（子女、表達…）照原字寫
+const THEME_TOPIC = { 錢: 'money', 財物: 'money', 身體: 'health', 感情: 'love', 交友: 'people', 人際: 'people', 家庭: 'family', 變動: 'change', 工作: 'career', 課業: 'career' };
+const CARE_TOPIC = { money: 'money', love: 'love', health: 'health', home: 'family', helpers: 'people', study: 'papers' };
+// 旺的那一邊：考試旺只有孩子和「學業與同學」是同一件，大人的「工作」是另一件；置產旺和「生活變動」不算同一件（買房、搬家本來就是變動）
+const goodTopic = (id, life) => (id === 'study' ? (life === 'young' ? 'career' : '') : CARE_TOPIC[id]);
+// 人際要防、文書要多檢查：人生時間軸沒有這兩項，名稱在這裡，做法用貴人、考試那兩章的原句
+const CARE_ORDER = [...FOCUS_ORDER, 'people', 'papers'];
+function careWords(topic, life) {
+  const young = life === 'young';
+  const so = { people: HELPER_LIFE.careSo[life], papers: young ? YOUNG_TOPIC.study.care : PAPERS_CARE }[topic];
+  if (!so) return focusWords(topic, life);
+  return { label: { people: young ? '交友' : '人際', papers: young ? '報名資料' : '文件合約' }[topic], advice: so.replace('這幾年', '') };
+}
+// 同一年、同一件事又旺又要留意（八字看錢進來、神煞看錢出去）：兩邊都寫，留意那邊補一句怎麼並存。
+// 只寫留意（2026-12-27 的做法），那一章點名的好年份就從這裡不見了；兩邊都寫又不講，像兩個答案打架。
+// 句子要短：今年、明年兩格各只有半張圖寬，同一格可能有兩三件要補
+const BOTH = {
+  money: () => '進得來，也出得快',
+  love: () => '緣分旺，摩擦也多',
+  people: (life) => (life === 'young' ? '有人幫，朋友要挑' : '有人幫，也有人要防'),
+  career: (life) => ({ young: '讀書順，和同學相處多留意', work: '有機會，變動也多', old: '有新的事，變動也多' })[life],
+  // 置產章說宜買房、搬家，「家人與住所」的做法是搬家先評估好再動。72 位虛構人物有 47 位的 10 年表會碰到（720 列裡 65 列）
+  home: () => '可以搬家，先評估好',
+};
+// 綜合解讀的主題在「機會」的叫法；沒列的照原字
 const THEME_NAME = { 錢: '財運', 財物: '零用錢', 身體: '健康', 課業: '讀書' };
-// 這個主題和時間軸「要注意」的哪一項是同一件事（warning-focus.js 的 topic）：那一項已經列了就不寫兩次
-const THEME_FOCUS = { 錢: 'money', 財物: 'money', 身體: 'health', 感情: 'love', 交友: 'love', 家庭: 'family', 變動: 'change', 工作: 'career', 課業: 'career' };
-// 同一格不能一邊叫人把握、一邊叫人留意同一件事：這一題旺、但那一年這一項要注意時，只寫留意（表上照樣看得到旺）
-const TOPIC_FOCUS = { money: ['money'], love: ['love'], home: ['family', 'change'], study: ['career'] };
+const themeLabel = (t, life) => (t === '工作' ? focusWords('career', life).label : THEME_NAME[t] || t);
 
-/** 今年、明年各一格：等級、怎麼走、機會、留意。機會是 10 年表那一年旺的事，今年再加上好幾家都指到的（synthesis 的 brief） */
-function yearCards(line, cal, birthYear, brief, table) {
-  const adviceOf = (y) => levelText(y.level, y.life, y.flat);
-  const pair = [cal, cal + 1].map((year) => line.years.find((r) => r.year === year));
-  return pair.map((y, i) => {
-    const watch = new Set(y.focus.map((f) => f.topic));
-    const col = table.years.findIndex((r) => r.year === y.year);
-    const hot = col < 0 ? [] : table.rows.filter((r) => r.id && r.cells[col].tone > 0 && !(TOPIC_FOCUS[r.id] || []).some((t) => watch.has(t)));
-    const chance = [...(i ? [] : brief.chance.map((t) => THEME_NAME[t] || t)), ...hot.map((r) => r.label)];
-    const care = [...(i ? [] : brief.care.filter((t) => !watch.has(THEME_FOCUS[t])).map((t) => THEME_NAME[t] || t)), ...y.focus.map((f) => f.label)];
-    return {
-      label: yearAge(y.year, birthYear, ' 年'),
-      level: y.level,
-      tone: LEVEL_TONE[y.level],
-      // 兩格左右並排，同一個等級會寫一模一樣的話：第二格改講跟今年一樣
-      text: i && adviceOf(pair[0]) === adviceOf(y) ? `跟 ${cal} 年一樣的走法。` : afterLevel(adviceOf(y), y.level),
-      chance: [...new Set(chance)].slice(0, 3).join('、'),
-      care: care.slice(0, 3).join('、'),
-    };
+/**
+ * 那一年要留意的事，同一件只算一次：綜合解讀好幾家都指到的（只有今年）、人生時間軸「這一年要注意」、各章點名要守的。
+ * 三邊看的東西不同（各章看流年的十神和紫微四化，時間軸看太歲和神煞），少列一邊就和那一章對不起來：
+ * 2026-12-28 看樣張才發現財運章寫「守財：2030（40 歲）」、10 年那一張 2030 沒寫；81 位虛構人物的財運守年 111 次有 95 次沒寫。
+ * must：今年、明年那兩格放不下時也一定要列的——好幾家都指到的、出門安全（切掉就整張圖都看不到）、各章點名的（旁邊的表上就標著「守」）
+ */
+function careOf(y, { cal, brief, picks }) {
+  const focus = y.focus.map((f) => f.topic);
+  const must = new Set([
+    ...(y.year === cal ? brief.care.map((t) => THEME_TOPIC[t] || t) : []),
+    ...focus.filter((t) => t === FOCUS_ORDER[0]),
+    ...picks.filter((p) => p.care.has(y.year)).map((p) => CARE_TOPIC[p.id]),
+  ]);
+  return [...new Set([...must, ...focus])].map((topic) => ({ topic, must: must.has(topic), ...(CARE_ORDER.includes(topic) ? careWords(topic, y.life) : { label: topic, advice: '' }) }));
+}
+
+/**
+ * 一年：等級、機會、留意。機會是各章點名旺的，今年（cal）再加上好幾家都指到的（synthesis 的 brief），都列；
+ * 留意先列一定要列的，其他的補到 max 件
+ */
+function yearView(y, view, max) {
+  const care = careOf(y, view);
+  const watch = new Set(care.map((c) => c.topic));
+  const good = [
+    ...view.picks.filter((p) => p.good.has(y.year)).map((p) => ({ label: p.label, topic: goodTopic(p.id, y.life), both: BOTH[p.id === 'home' ? 'home' : goodTopic(p.id, y.life)] })),
+    ...(y.year === view.cal ? view.brief.chance.map((t) => ({ label: themeLabel(t, y.life), topic: THEME_TOPIC[t], both: BOTH[THEME_TOPIC[t]] })) : []),
+    // 沒有話可以講怎麼並存的（今年家裡有喜事、又要留意家人）只寫留意
+  ].filter((g) => !watch.has(g.topic) || g.both);
+  const rising = new Map(good.map((g) => [g.topic, g.both]));
+  return {
+    label: yearAge(y.year, view.birthYear, ' 年'),
+    level: y.level,
+    tone: LEVEL_TONE[y.level],
+    chance: [...new Set(good.map((g) => g.label))].join('、'),
+    care: care.filter((c, i) => c.must || i < max).map((c) => (rising.has(c.topic) ? `${c.label}（${rising.get(c.topic)(y.life)}）` : c.label)).join('、'),
+  };
+}
+
+const adviceOf = (y) => levelText(y.level, y.life, y.flat);
+
+/** 今年、明年各一格：再加一句怎麼走 */
+function yearCards(line, view) {
+  const pair = [view.cal, view.cal + 1].map((year) => line.years.find((r) => r.year === year));
+  return pair.map((y, i) => ({
+    ...yearView(y, view, 3),
+    // 兩格左右並排，同一個等級會寫一模一樣的話：第二格改講跟今年一樣
+    text: i && adviceOf(pair[0]) === adviceOf(y) ? `跟 ${view.cal} 年一樣的走法。` : afterLevel(adviceOf(y), y.level),
+  }));
+}
+
+/** 十年，一年一列：同一個等級的走法只寫第一次；後面那幾年要是沒有旺的事、也沒有要留意的事，寫跟哪一年一樣，不留空列 */
+function yearRows(at, view) {
+  const first = new Map();
+  return at.map((y) => {
+    const advice = adviceOf(y);
+    const row = yearView(y, view, Infinity);
+    const same = first.get(advice);
+    if (!same) first.set(advice, y.year);
+    return { ...row, text: !same ? afterLevel(advice, y.level) : row.chance || row.care ? '' : `跟 ${same} 年一樣的走法。` };
   });
+}
+
+// 第二種做法只留沒講過的小句：五十幾歲的人十年裡跨過 60 歲，七件事各印兩種，一半的字一模一樣，看起來像排錯
+const newOnly = (text, told) => {
+  const has = new Set(told.flatMap((g) => g.full.split(/[；，。]/)));
+  return `${text.slice(0, -1).split('；').map((part) => part.split('，').filter((x) => !has.has(x)).join('，')).filter(Boolean).join('；')}。`;
+};
+
+/**
+ * 10 年裡要留意的事各怎麼做：同一件事只寫一次，不用每一年重複。
+ * 十年裡跨過 18 歲或 60 歲、做法跟著換的人（孩子的「零用錢」長大後是「錢財」），第二種標從幾歲起、只寫不一樣的
+ */
+function guardList(at, view) {
+  const seen = new Map();
+  for (const y of at) for (const c of careOf(y, view)) {
+    const list = seen.get(c.topic) || [];
+    if (!list.some((g) => g.full === c.advice)) list.push({ label: `${c.label}${list.length ? `（${y.life === 'old' ? OLD_AGE : ADULT} 歲起）` : ''}`, text: newOnly(c.advice, list), full: c.advice });
+    seen.set(c.topic, list);
+  }
+  // 今年另外加的主題（子女、表達…）沒有共用的做法，不列
+  return CARE_ORDER.flatMap((t) => (seen.get(t) || []).map(({ label, text }) => ({ label, text })));
 }
 
 // 表怎麼讀。整體看的是那一年的壓力大小，每件事看的是那件事的時機，兩邊常常不同方向（150 位隨機生日量過：
@@ -83,11 +168,11 @@ const TABLE_NOTE = '整體看大方向；每件事只標最明顯的幾年：旺
  * years.care 最多兩年），不是逐年看裡達標的全部：健康十年平均有 5.6 年達標、考試 4.1 年，一半都標起來就分不出哪一年要緊。
  * 年份從專題的第一年排起：今年的流年剩不到三個月時是明年（topics.js 的 topicContext），那幾題今年已經來不及排，列出來只會空一格
  */
-function decadeTable(line, topics, rows, years, birthYear) {
+function decadeTable(line, picks, rows, years, birthYear) {
   const at = years.map((year) => line.years.find((r) => r.year === year));
   const overall = { id: '', label: '整體', cells: at.map((y) => ({ tone: LEVEL_TONE[y.level], text: y.level })) };
   const body = rows.map(([id, label]) => {
-    const [good, care] = ['good', 'care'].map((k) => new Set(topics[id].years[k].map((y) => y.year)));
+    const { good, care } = picks.find((p) => p.id === id);
     // 健康只有「多照顧」沒有「旺」（topics.js 的 healthTopic 只排要小心的年份）：寫「顧」，不寫「守」
     const bad = { tone: -1, text: id === 'health' ? '顧' : '守' };
     return { id, label, cells: years.map((year) => (good.has(year) ? { tone: 1, text: '旺' } : care.has(year) ? bad : { tone: 0, text: '' })) };
@@ -126,10 +211,10 @@ const signName = (i) => SIGNS[i].name;
 const sunText = (natal) => (natal.sun.certain ? signName(natal.sun.sign) : natal.sun.options.map(signName).join('或'));
 
 /**
- * 看別人時整份資料的「你」換成名字。頁面上由 ui/you-watch.js 統一換，圖不經過畫面層；一次換整份，
- * 以後新加的欄位、新寫的句子才不會漏
+ * 看別人時整份資料的「你」換成名字（整本報告 core/report.js 也用）。頁面上由 ui/you-watch.js 統一換，圖不經過畫面層；
+ * 一次換整份，以後新加的欄位、新寫的句子才不會漏
  */
-const nameIn = (o, who) => (typeof o === 'string' ? youTo(o, who)
+export const nameIn = (o, who) => (typeof o === 'string' ? youTo(o, who)
   : Array.isArray(o) ? o.map((x) => nameIn(x, who))
     : o && typeof o === 'object' ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, nameIn(v, who)])) : o);
 
@@ -209,9 +294,15 @@ export function buildOverview({ p, input, opts, prof, C, synOf, anon = false }) 
   const years = C.years.slice(0, SPAN);
   const from = Math.min(today.y, years[0]);
   const line = buildLifeline({ bazi, ziwei, natal, birth: date, today, gender: p.gender || '', mayaCount: opts.mayaCount, from, years: years[SPAN - 1] - from + 1 });
-  // late: false：健康的年份平常照列今年（topics.js 的 nowCtx），表是從明年排起，要排同一段
-  const topics = Object.fromEntries([...new Set([...AREAS[life], ...ROWS[life]].map(([id]) => id))].map((id) => [id, buildTopic(id, { ...C, late: false }, { name: who })]));
-  const table = decadeTable(line, topics, ROWS[life], years, date.y);
+  // 孩子的財運不在表上（從 18 歲起才排），滿 18 歲的那幾年一樣要列
+  const asked = new Map([...AREAS[life], ...ROWS[life]]);
+  const topics = Object.fromEntries([...asked.keys()].map((id) => [id, buildTopic(id, C, { name: who })]));
+  // 每一章點名的年份：表、今年明年兩格、十年一列都從這一份拿，不另外重排。年底時表從明年排起、健康照列今年（topics.js 的 nowCtx），
+  // 為了表上湊滿兩年而重排過一次（-87），健康章點名 2026、2032，表上標的卻是另外兩年
+  const picks = [...asked].map(([id, label]) => ({ id, label, ...Object.fromEntries(['good', 'care'].map((k) => [k, new Set(topics[id].years[k].map((y) => y.year))])) }));
+  const table = decadeTable(line, picks, ROWS[life], years, date.y);
+  const view = { cal: today.y, birthYear: date.y, brief, picks };
+  const decade = years.map((year) => line.years.find((r) => r.year === year));
   return nameIn({
     title: anon ? '命盤重點' : `${p.name}的命盤重點`,
     // 朱砂印寫生肖
@@ -224,9 +315,12 @@ export function buildOverview({ p, input, opts, prof, C, synOf, anon = false }) 
     fit: brief.fit && `${brief.fit}。`,
     lesson: brief.lesson,
     fix: brief.fix,
-    years: yearCards(line, today.y, date.y, brief, table),
+    years: yearCards(line, view),
     areas: AREAS[life].map(([id, label]) => ({ label, text: `${id === 'money' && life === 'young' ? '長大後：' : ''}${bare(topics[id].verdict, who)}` })),
     table,
+    // 整本報告（report.js）才印：一年一列，再接要留意的事各怎麼做。圖卡只有今年、明年兩格，寫不下十年
+    decade: yearRows(decade, view),
+    guard: guardList(decade, view),
     lucky: luckyList(bazi, date, p.gender, today),
     closing: syn.closing,
     gap: gapOverview({ noHour: !input.time, noGender: !p.gender, guess: !!input.timeGuess }),

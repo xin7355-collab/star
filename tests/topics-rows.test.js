@@ -15,7 +15,7 @@ import { buildNatal } from '../js/core/natal.js';
 import { buildReading } from '../js/core/reading.js';
 import { computeMaya } from '../js/core/maya.js';
 import { pickTop } from '../js/ui/master.js';
-import { lintMaster } from './helpers/copy-lint.js';
+import { lintMaster, soBy } from './helpers/copy-lint.js';
 
 const DEC = { y: 2026, m: 12, d: 18 };
 const MID = { y: 2026, m: 6, d: 15 };
@@ -35,6 +35,7 @@ const pointOf = (t, re) => t.points.find((p) => re.test(p.claim));
 const rowOf = (t, y) => t.years.all.find((r) => r.year === y);
 const JI = '流年化忌進父母宮（文書多檢查）';
 const ADULT_CARE = '這幾年文件、合約、報名資料多檢查一次。';
+const ONE_CARE = '這一年文件、合約、報名資料多檢查一次。'; // 只點名一個年份
 const JIE_SOLO = /^劫財年（(?:朋友、同儕|同學、朋友)相助）$/;
 
 test('虛構的三叔（1976/1/15 06:00 男，50 歲）12/18：貴人逐年看 2027 的劫財年寫成一句；考試「文書要多檢查：2030（54 歲）」照大人講、排進三行結論', () => {
@@ -55,7 +56,7 @@ test('虛構的三叔（1976/1/15 06:00 男，50 歲）12/18：貴人逐年看 2
   assert.equal(rowOf(study, 2030).score, -0.5);
   assert.deepEqual(study.years.care.map((r) => r.year), [2030]);
   const care = pointOf(study, /^文書要多檢查：/);
-  assert.deepEqual([care.claim, care.so, care.tone], ['文書要多檢查：2030（54 歲）', ADULT_CARE, 'bad']);
+  assert.deepEqual([care.claim, care.so, care.tone], ['文書要多檢查：2030（54 歲）', ONE_CARE, 'bad']);
   assert.ok(pickTop(study.points).includes(care));
   // 年中看也一樣（2030 在 10 年裡）
   const mid = topicOf(1976, 1, 15, 6, '男', MID)('study');
@@ -84,15 +85,15 @@ test('文書要多檢查照那幾年的年紀講：全在 18 歲前講報名資�
     const p = pointOf(t, /^文書要多檢查：/);
     return p && [p.claim, p.so];
   };
-  assert.deepEqual(careOf(2010, 4, 2, 8, '女'), ['文書要多檢查：2027（17 歲）', YOUNG_TOPIC.study.care]);
+  assert.deepEqual(careOf(2010, 4, 2, 8, '女'), ['文書要多檢查：2027（17 歲）', '這一年報名資料、答案卡多檢查一次。']);
   assert.equal(YOUNG_TOPIC.study.care, '這幾年報名資料、答案卡多檢查一次。');
   assert.deepEqual(careOf(2011, 9, 9, 8, '女'), ['文書要多檢查：2028（17 歲）、2031（20 歲）', MIXED_18.studyCare]);
   // 孩子的年份全在 18 歲以後照大人講
-  assert.deepEqual(careOf(2009, 2, 9, 20, '男'), ['文書要多檢查：2028（19 歲）', ADULT_CARE]);
+  assert.deepEqual(careOf(2009, 2, 9, 20, '男'), ['文書要多檢查：2028（19 歲）', ONE_CARE]);
   // 長輩：文件、合約一樣用得上，照大人講（考運旺那一點才換成宜進修）
-  assert.deepEqual(careOf(1950, 3, 7, 8, '男'), ['文書要多檢查：2030（80 歲）', ADULT_CARE]);
+  assert.deepEqual(careOf(1950, 3, 7, 8, '男'), ['文書要多檢查：2030（80 歲）', ONE_CARE]);
   // 今年 59 歲、那一年已經 64 歲：一樣照大人講
-  assert.deepEqual(careOf(1967, 9, 9, 8, '女'), ['文書要多檢查：2031（64 歲）', ADULT_CARE]);
+  assert.deepEqual(careOf(1967, 9, 9, 8, '女'), ['文書要多檢查：2031（64 歲）', ONE_CARE]);
   // 化忌進父母那一年也有化科、正官加分：照舊抵掉，不算要守
   const plus = topicOf(1958, 6, 6, 14, '男')('study');
   assert.deepEqual(rowOf(plus, 2029).why, ['流年化科進父母宮', JI]);
@@ -136,7 +137,7 @@ test('190 位虛構的人（1946～2020 每 2 年 × 5 個生日，含沒填時�
         const ls = new Set(only.slice(0, 2).map((r) => lifeOf(r.year)));
         const k = ls.size > 1 ? (C.life === 'young' ? 'mixed18' : 'mixed60') : [...ls][0];
         hit(`care-${k}`);
-        assert.equal(p.so, k === 'young' ? YOUNG_TOPIC.study.care : k === 'mixed18' ? MIXED_18.studyCare : ADULT_CARE, tag);
+        assert.equal(p.so, soBy(p.claim, k === 'young' ? YOUNG_TOPIC.study.care : k === 'mixed18' ? MIXED_18.studyCare : ADULT_CARE), tag);
         if (pickTop(study.points).includes(p)) hit('care-top');
       }
     }

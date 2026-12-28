@@ -101,7 +101,7 @@ test('虛構的姑婆（1948/3/12 10:00 女，78 歲）：財運逐句照長輩�
   assert.equal(m.points[3].because, '最合姑婆的三種：兼差（偏財型：固定收入以外的機會多）；專長變現（才華生財：命裡才華和財都有）；做生意（偏財型又撐得起財：敢衝也接得住）。');
   assert.equal(a.points[3].claim, '最適合：副業、專業接案、創業');
   assert.deepEqual([m.points[4].claim, m.points[4].so], ['財運旺：2030（82 歲）最旺、2031（83 歲）', O.good]);
-  assert.equal(a.points[4].so, '加薪、換工作、投資自己、置產排在這幾年。');
+  assert.equal(a.points[4].so, '談加薪、接案子、投資自己排在這幾年。');
   assert.equal(m.points[5].so, a.points[5].so);
   assert.equal(m.closing, O.closing.later);
   assert.equal(a.closing, '現在把本事練好、存款存好：財運到了才接得住，不用急。');
@@ -126,11 +126,11 @@ test('虛構的姑婆：置產、考試與進修、健康逐句照長輩講；�
   assert.equal(h.verdict, '姑婆命無財庫，房子、存款要靠規矩守。');
   assert.equal(adultOf('home', C).verdict, '姑婆命無財庫，買房就是最好的強迫儲蓄。');
   assert.deepEqual(h.points.map((p) => [p.claim, p.so]), [
-    ['沒有財庫：錢要靠規矩守', '存款分開放、固定日子存：姑婆的錢靠規矩守，不靠意志力。'],
+    ['沒有財庫：錢要靠規矩守', '存款分開放、固定日子存，不靠意志力。'],
     ['房子的事多比較、多看合約', '合約、產權、漏水壁癌多檢查，請專業的人一起看。'],
     ['和房子、家人有緣', '房子的事多和家人商量，家人是姑婆的助力。'],
     ['宜整修、搬家：2026（78 歲）、2027（79 歲）最好', H.good.so],
-    ['居家要守：2028（80 歲）', '這幾年先不裝修、不換屋。'],
+    ['居家要守：2028（80 歲）', '這一年先不裝修、不換屋。'],
   ]);
   assert.equal(h.closing, H.closing.now);
   assert.deepEqual(h.remedies, [{ title: H.remedyTitle, steps: H.steps }]);
@@ -146,7 +146,7 @@ test('虛構的姑婆：置產、考試與進修、健康逐句照長輩講；�
     ['宜進修：2033（85 歲）、2034（86 歲）、2035（87 歲）最好', St.good.so],
   ]);
   assert.equal(s.closing, St.closing.later);
-  assert.deepEqual(s.remedies, [{ title: St.remedyTitle, steps: [St.style.sensitive, St.second, '學到的東西教給別人或寫成筆記：說得出來才是真的會。'] }]);
+  assert.deepEqual(s.remedies, [{ title: St.remedyTitle, steps: [St.first, St.second, '學到的東西教給別人或寫成筆記：說得出來才是真的會。'] }]);
   assert.deepEqual([s.combos[0].why, adultOf('study', C).combos[0].why], [OLD_TOPIC.careerWhy, '技能證照、學歷與準備度']);
 
   const he = of('health', C);
@@ -208,7 +208,7 @@ test('其他分支：財庫已沖開、田宅宮平穩、水最弱（1949/5/17 0
   assert.ok(m1.points[2].so.startsWith(O.keep.openVault), m1.points[2].so);
   const h1 = of('home', C1, '阿嬤');
   assert.equal(h1.verdict, '阿嬤財庫已沖開，錢進出大，房子、定存幫忙守住錢。');
-  assert.deepEqual([h1.points[0].claim, h1.points[0].so], [H.vaultClaim.open, H.vaultSo.other('阿嬤')]);
+  assert.deepEqual([h1.points[0].claim, h1.points[0].so], [H.vaultClaim.open, H.vaultSo.other]);
   assert.ok(h1.points.some((p) => p.so === H.zwSo), JSON.stringify(h1.points.map((p) => p.so)));
   assert.equal(of('health', C1, '阿嬤').verdict.endsWith('：別憋尿、多喝水、別累過頭，腰部保暖。'), true);
   const C2 = ctxOf(inputOf(1945, 5, 21, 8), '女');

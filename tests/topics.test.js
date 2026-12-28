@@ -333,7 +333,7 @@ test('貴人：五種人各一套說法，六十歲以上不叫人跑客戶、�
   const rows = [
     [at(1975, 1, 3), '長輩貴人', '長輩、老師是最大的助力', '多去進修、參加同業聚會：老師和前輩就在那裡。', '有事先開口問長輩、老師：你一開口，他們就願意幫。'],
     [at(1975, 4, 11), '朋友貴人', '朋友、同儕是最大的助力', '加入同業社群、同好社團，找志同道合的夥伴一起做。', '聚會要去、有空就約：人家幫了你，記得回報。'],
-    [at(1975, 9, 27), '晚輩貴人', '你帶的人、教的人是最大的助力', '願意帶新人、教學生，把你會的分享出去。', '功勞分給你帶的人：他們跟著你有成就，才會一直挺你。'],
+    [at(1975, 9, 27), '晚輩貴人', '你帶的人、教的人是最大的助力', '願意帶新人、教學生：實習生、內訓、社團的課都接。', '功勞分給你帶的人：他們跟著你有成就，才會一直挺你。'],
     [at(1975, 2, 3), '資源貴人', '帶資源、帶機會給你的人是最大的助力', '多跑客戶、多接案子：見的人越多，機會越多。', '客戶要顧，介紹人更要顧：逢年過節記得問候。'],
     [at(1975, 1, 11), '主管貴人', '給你目標、管得住你的人是最大的助力', '進制度清楚的單位，主動跟主管要目標、爭取扛責任的位置。', '主管交代的事先做好：你做出成績，提拔就會來。'],
     [at(1945, 1, 27), '扶持貴人', '照顧你、指點你的人是最大的助力', '多去上課、參加社團：老師和前輩就在那裡。', '有事先開口問懂的人：你一開口，人家就願意幫。'],
@@ -356,7 +356,7 @@ test('貴人：五種人各一套說法，六十歲以上不叫人跑客戶、�
   }
   // 貴人年的做法也分年紀；年份的原因跟著最需要的那一類走
   const work = T(at(1975, 4, 11));
-  assert.equal(work.points.find((p) => p.claim.startsWith('貴人年')).so, '求職、找合作、拜師排在這幾年。');
+  assert.equal(work.points.find((p) => p.claim.startsWith('貴人年')).so, '請人引薦、找合作、拜師排在這幾年。');
   assert.ok(work.years.good.find((y) => y.year === 2027).why.includes('比肩年（朋友、同儕相助）'), '丁火喜火：2027 丁未比肩年');
   // 2026 丙午對丁火是劫財：朋友幫得上忙（加）也要防合夥借貸（減），加減抵消，好壞都不列
   assert.ok(!work.years.good.concat(work.years.care).some((y) => y.year === 2026));
@@ -549,14 +549,31 @@ test('人生專題：看大人、看長輩的講法和年份不受孩子版影�
   assert.equal(ctxOf(at(2009, 3, 3)).life, 'young');
 });
 
+test('年份那幾點的「怎麼做」：只點名一個年份寫「這一年」，兩個以上才寫「這幾年」', () => {
+  // 2026-12-27 把整本印出來才看到：「居家要守：2029（39 歲）」接「這幾年先不裝修、不換屋」，讀起來像漏列了年份
+  const seen = { one: 0, many: 0 };
+  for (let y = 1946; y <= 2014; y += 4) {
+    for (const [m, d, g] of [[1, 15, '男'], [8, 15, '女']]) {
+      const C = ctxOf(at(y, m, d), { gender: g });
+      for (const { id } of TOPIC_LIST) for (const p of buildTopic(id, C).points) {
+        const n = (p.claim.match(/\d{4}（\d+ 歲）/g) || []).length;
+        if (!n || !/這幾年|這一年/.test(p.so)) continue;
+        seen[n === 1 ? 'one' : 'many'] += 1;
+        assert.doesNotMatch(p.so, n === 1 ? /這幾年/ : /這一年/, `${y}/${m}/${d} ${id}：${p.claim}／${p.so}`);
+      }
+    }
+  }
+  assert.ok(seen.one > 15 && seen.many > 40, JSON.stringify(seen));
+});
+
 test('缺資料時：沒有紫微照實說沒算進來；沒有性別不看配偶星；沒有八字的專題不硬排', () => {
   const noZw = ctxOf(INPUT, { ziwei: false });
   assert.equal(noZw.zyear(2026), null);
-  assert.deepEqual(buildTopic('home', noZw).notes, ['沒有出生時間或性別：紫微田宅宮沒有算進來。']);
+  assert.deepEqual(buildTopic('home', noZw).notes, ['沒有出生時間或性別：紫微裡看房子的地方沒有算進來。']);
   for (const { id } of TOPIC_LIST) assert.ok(buildTopic(id, noZw).years.all.length === 10, id);
   const noGender = ctxOf(INPUT, { gender: '' });
   const love = buildTopic('love', noGender);
-  assert.match(love.notes[0], /^沒有性別：八字的配偶星、紫微夫妻宮都不能看/);
+  assert.match(love.notes[0], /^沒有性別：八字和紫微裡看另一半的地方都不能看/);
   assert.ok(!love.points.some((p) => /配偶星/.test(`${p.claim}${p.because}`)), '沒有性別：不提配偶星');
   // 男命看財星、女命看官殺（子平的配偶星），兩種寫法分得出來
   assert.ok(buildTopic('love', ctxOf(INPUT)).points.some((p) => p.because.includes('男命以財星為妻星')));

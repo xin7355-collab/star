@@ -321,7 +321,8 @@ const ctx = {
     return import('./ui/poster.js')
       .then(({ sharePoster }) => sharePoster(spec, { filename, sheet, anonymize, notify: toast, ...more }))
       .catch((err) => {
-        const text = failureText(err, err.message || '圖卡產生失敗，請再試一次', { net: '圖卡的程式下載不到：確認網路後再按一次分享。' });
+        // 不顯示 err.message：瀏覽器交不出圖（記憶體不夠）時只有「圖片產生失敗」，程式出錯時是一串英文，都沒說能怎麼辦
+        const text = failureText(err, `${more?.pdf ? '報告沒有排出來' : '圖沒有畫出來'}：再按一次；一直不行，把 App 從多工畫面往上滑掉再打開。`, { net: '圖卡的程式下載不到：確認網路後再按一次分享。' });
         if (text) toast(text);
       });
   },

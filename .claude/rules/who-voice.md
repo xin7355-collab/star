@@ -22,7 +22,7 @@ paths:
 - 已經自己分清楚「被看的人」和「看的人」的工具（我需要的人、工作與未來方向、人生專題；
   掌紋拍照描線），整塊標 `data-viewer`，裡面的「你」是看的人，不換。新工具也這樣做時要加進
   `js/views/destiny.js` 的 `VIEWER_TOOLS`。
-- 不經過畫面的輸出要自己呼叫 `youTo`：行事曆提醒（`reminders.js`）、一張圖看完（`core/overview.js` 的 `nameIn`：整份資料一次換完，
+- 不經過畫面的輸出要自己呼叫 `youTo`：行事曆提醒（`reminders.js`）、一張圖看完和整本報告（`core/overview.js` 的 `nameIn`：整份資料一次換完，
   以後新加的欄位才不會漏）。存紀錄、其他分享圖卡、toast 目前沒換（DECISIONS 有記）。
 - 占卜的解惑不掛 `watchYou`（「你問的事」「提醒你」是拿手機問事的人），但命盤那幾段用的是頁首選的人：
   `views/jiehuo.js` 的 `personal()` 傳 `who`（自己是「你」、別人是名字），`core/jiehuo-story.js`（命盤、好日子、開運）、

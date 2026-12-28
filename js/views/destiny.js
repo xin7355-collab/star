@@ -1658,22 +1658,32 @@ export function mountDestiny(root, ctx) {
     const schools = { ziwei: opts.ziweiSchool === 'zhongzhou' ? 'ziwei-zhongzhou' : 'ziwei-default', maya: opts.mayaCount === 'traditional' ? 'maya-traditional' : 'maya-dreamspell' };
     const synOf = (name) => SY.synthesize(r, { quiz: p.quiz || null, name, year: opts.today.y, circular, birthYear: input.date.y, schools, noHour: !input.time, late: lateInYear(opts.today, { year: opts.today.y }) });
     const syn = synOf(who);
-    let drawing = false;
-    const overviewBtn = h('button', { type: 'button', class: 'btn primary', id: 'reading-overview', text: '一張圖看完', onclick: async () => {
-      // 不用 disabled：按鈕會失去焦點，關掉分享面板後焦點回不來
-      if (drawing) return;
-      drawing = true;
-      overviewBtn.textContent = '正在畫圖…';
-      try {
-        const { shareOverview } = await import('./overview.js');
-        await shareOverview(ctx, { p, input, opts, prof, synOf });
-      } catch (err) {
-        const text = failureText(err, '圖沒有畫出來：再按一次；一直不行，把 App 從多工畫面往上滑掉再打開。', { net: STALE_TEXT.fetch });
-        if (text) ctx.toast(text);
-      }
-      drawing = false;
-      overviewBtn.textContent = '一張圖看完';
-    } });
+    let drawing = false; // 兩顆共用：同時畫會搶同一個分享面板
+    const takeBtn = ({ name, busy, fail, run, ...more }) => {
+      const btn = h('button', { type: 'button', class: 'btn', ...more, text: name, onclick: async () => {
+        // 不用 disabled：按鈕會失去焦點，關掉分享面板後焦點回不來
+        if (drawing) return;
+        drawing = true;
+        // 進度的字有長有短：先鎖住寬度，旁邊兩顆才不會跟著一直動
+        btn.style.flex = `0 0 ${btn.getBoundingClientRect().width}px`;
+        btn.textContent = busy;
+        try {
+          await run((n) => { btn.textContent = `第 ${n} 頁`; });
+        } catch (err) {
+          const text = failureText(err, `${fail}：再按一次；一直不行，把 App 從多工畫面往上滑掉再打開。`, { net: STALE_TEXT.fetch });
+          if (text) ctx.toast(text);
+        }
+        drawing = false;
+        btn.style.flex = '';
+        btn.textContent = name;
+      } });
+      return btn;
+    };
+    const mine = { p, input, opts, prof, synOf };
+    const takeAway = [
+      takeBtn({ id: 'reading-overview', class: 'btn primary', name: '一張圖看完', busy: '正在畫圖…', fail: '圖沒有畫出來', run: async () => (await import('./overview.js')).shareOverview(ctx, mine) }),
+      takeBtn({ id: 'reading-report', name: '整本報告', busy: '排版中…', fail: '報告沒有排出來', run: async (onPage) => (await import('./report.js')).shareReport(ctx, { ...mine, onPage }) }),
+    ];
     const areas = r.areas.map((a) => h(
       'details',
       { class: 'area' },
@@ -1704,7 +1714,7 @@ export function mountDestiny(root, ctx) {
       basis: basisText(syn.basis, opts),
       // 存檔和圖卡是同一種動作（把這份結論帶走），排成一排：分兩排時缺血型的人這張卡 1.69 屏，超過 1.6 屏。
       // 存紀錄用 summary：斷語不接今年（三行結論已經列了），紀錄裡沒有三行結論，要把今年留著
-      act: actions(p, 'reading', '綜合解讀', syn.summary, null, [overviewBtn]),
+      act: actions(p, 'reading', '綜合解讀', syn.summary, null, takeAway),
       // 缺資料會讓結論少幾個系統：放在三行結論下面、「看完整解讀」外面，不能跟著收起來
       notice: missing.length ? missingNotice(missing, !input.time) : [],
       extra: [
