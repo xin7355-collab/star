@@ -81,13 +81,13 @@ test('字過得了老師卡的共用檢查：孩子、大人、長輩、沒填�
 
 test('共用的字不分年紀：六歲和八十歲都念得下去', () => {
   // 這些字只有某個年紀的人用得到；要講就寫進孩子版、長輩版
-  const ONLY = /工作|主管|老闆|客戶|同事|創業|升遷|上班|職場|薪水|業績|桃花|戀愛|伴侶|結婚|老婆|老公|讀書|功課|考試|同學|退休|晚輩|孫/;
+  const ONLY = /工作|主管|老闆|客戶|同事|創業|升遷|上班|職場|薪水|業績|投資|停損|桃花|戀愛|伴侶|結婚|老婆|老公|讀書|功課|考試|同學|退休|晚輩|孫/;
   const flat = (x) => (typeof x === 'string' ? [x] : x && typeof x === 'object' ? Object.values(x).flatMap(flat) : []);
   const shared = [texts.CHANNEL_SAY, texts.DECIDE, texts.DECIDE_ANY, texts.PROFILES, texts.CENTER_SAY, texts.ALL_ON, texts.BLOCKS, texts.CLOSING].flatMap(flat);
   assert.ok(shared.length > 250);
   assert.deepEqual(shared.filter((x) => ONLY.test(x)), []);
-  assert.deepEqual(flat(texts.KID).filter((x) => /主管|老闆|客戶|同事|創業|升遷|上班|薪水|桃花|戀愛|結婚|晚輩|孫/.test(x)), []);
-  assert.deepEqual(flat(texts.OLD).filter((x) => /主管|老闆|客戶|同事|創業|升遷|上班|薪水|桃花|戀愛|讀書|功課|考試|同學/.test(x)), []);
+  assert.deepEqual(flat(texts.KID).filter((x) => /主管|老闆|客戶|同事|創業|升遷|上班|薪水|投資|停損|桃花|戀愛|結婚|晚輩|孫/.test(x)), []);
+  assert.deepEqual(flat(texts.OLD).filter((x) => /主管|老闆|客戶|同事|創業|升遷|上班|薪水|投資|停損|桃花|戀愛|讀書|功課|考試|同學/.test(x)), []);
 });
 
 test('照年紀講：同一張盤，孩子、大人、長輩的做法不一樣，理由一樣', () => {
