@@ -9,10 +9,11 @@ import { monthCells, yearCells, daysLeft, monthsLeft } from '../js/core/span-cel
 import { LEVELS } from '../js/core/levels.js';
 import { buildNatal } from '../js/core/natal.js';
 import { natalTransits, transitPlan, aspectText, FAST_BODIES, SLOW_BODIES } from '../js/core/natal-transits.js';
-import { lifeAt } from '../js/core/age.js';
+import { isKid, lifeAt } from '../js/core/age.js';
 import { addDays } from '../js/core/date.js';
 import { jargonIn, voiceProblems } from '../scripts/copy-rules.mjs';
 import { PEOPLE as FOLKS, chartsOf } from './helpers/people.js';
+import { TOT_NO, TOT_UNSAFE } from './helpers/tot.js';
 
 const TZ = 'Asia/Taipei';
 const TODAY = { y: 2026, m: 12, d: 22 };
@@ -30,7 +31,9 @@ const SPANS = {
 const KID_NO = /升遷|面試|主管|同事|提案|談判|合作|加薪|理財|投資|借貸|作保|簽約|合約|求婚|告白|約會|單身|有伴|伴侶|另一半|桃花|換工作|進修|辦公|開車|訂閱|月費|大額消費|事業|工作|職場|上班|客戶|感情|花錢|文書/;
 // 長輩：還有另一半、還會開車、會請人整修房子，也要防推銷投資和作保（這些是刻意寫的提醒）；不講上班、升遷、談判、約會
 const OLD_NO = /升遷|面試|主管|同事|提案|談判|合作|加薪|理財|求婚|告白|約會|單身|桃花|換工作|進修|辦公|訂閱|月費|大額消費|事業|工作|職場|上班|客戶|簽約/;
-const NO = { young: KID_NO, old: OLD_NO };
+// 學齡前（2027-01-02）：孩子不寫的都不寫，再加上功課、考試、同學和對小小孩有危險的事
+const TOT_ALL = new RegExp([KID_NO, TOT_NO, TOT_UNSAFE].map((r) => r.source).join('|'));
+const NO = { tot: TOT_ALL, young: KID_NO, old: OLD_NO };
 const storyText = (s) => [s.lead, ...s.paras.map((p) => p.text)];
 const by = (s) => Object.fromEntries(s.paras.map((p) => [p.k, p.text]));
 
@@ -104,9 +107,13 @@ test('第一句：五個等級、平的兩種，孩子、長輩各有自己的�
     '今年順：想做的事、想去的地方都排進來。', '今年偏順：照自己的步調走，好事慢慢來。', '今年沒有明顯的好壞：照平常的步調過，日子安穩。',
     '今年要守一點：大決定先和家人商量，身體顧好。', '今年宜守不宜攻：大筆的錢先不動，身體擺第一。',
   ]);
-  for (const life of ['young', 'old']) {
-    for (const flat of ['split', 'mixed']) assert.match(run(life, '平', flat), /^今年好壞都有：順的事照做，/);
-    for (const l of LEVELS) assert.equal(run(life, l, 'calm').match(/^今年(順|偏順|沒有明顯的好壞|要守一點|宜守不宜攻)/)[1], run('work', l, 'calm').match(/^今年(順|偏順|沒有明顯的好壞|要守一點|宜守不宜攻)/)[1], `${life} ${l}`);
+  assert.deepEqual(LEVELS.map((l) => run('tot', l, 'calm')), [
+    '今年順：想去的地方、想教的新東西都排進來。', '今年偏順：照平常的作息走，新的東西一樣一樣學。', '今年沒有明顯的好壞：作息固定，照平常過。',
+    '今年要守一點：作息正常，新的安排慢慢來。', '今年宜守：家人多陪、多照應，安全擺第一。',
+  ]);
+  for (const life of ['tot', 'young', 'old']) {
+    for (const flat of ['split', 'mixed']) assert.match(run(life, '平', flat), /^今年好壞都有：順的事?照做，/);
+    for (const l of LEVELS) assert.equal(run(life, l, 'calm').match(/^今年(順|偏順|沒有明顯的好壞|要守一點|宜守)/)[1], run('work', l, 'calm').match(/^今年(順|偏順|沒有明顯的好壞|要守一點|宜守)/)[1], `${life} ${l}`);
   }
 });
 
@@ -115,9 +122,9 @@ test('每一種組合（十神 × 助力／壓力 × 四化落在哪一宮 × �
   const TONES = [{ gan: '喜', zhi: '喜' }, { gan: '忌', zhi: '忌' }, { gan: '喜', zhi: '忌' }];
   const PALACES = ['命宮', '兄弟', '夫妻', '子女', '財帛', '疾厄', '遷移', '僕役', '官祿', '田宅', '福德', '父母'];
   const w = (pillar, type) => ({ pillar, trigger: { type }, score: -1 });
-  const seen = { young: new Set(), old: new Set() };
+  const seen = { tot: new Set(), young: new Set(), old: new Set() };
   let n = 0;
-  for (const life of ['young', 'old']) {
+  for (const life of ['tot', 'young', 'old']) {
     for (const [a, shishen] of SS.entries()) {
       for (const tone of TONES) {
         for (const [b, palace] of PALACES.entries()) {
@@ -130,14 +137,15 @@ test('每一種組合（十神 × 助力／壓力 × 四化落在哪一宮 × �
             assert.deepEqual([...voiceProblems(t), ...jargonIn(t)], [], `${at}：${t}`);
             seen[life].add(t);
           }
-          if (life === 'young') assert.ok(!s.paras.some((p) => p.k === '財運' || p.k === '感情與人際' || p.k === '工作'), at);
+          if (isKid(life)) assert.ok(!s.paras.some((p) => p.k === '財運' || p.k === '感情與人際' || p.k === '工作'), at);
+          if (life === 'tot') assert.ok(!s.paras.some((p) => p.k === '學業'), at);
           n += 1;
         }
       }
     }
   }
-  assert.equal(n, 2 * 10 * 3 * 12);
-  assert.ok(seen.young.size > 100 && seen.old.size > 100, `孩子 ${seen.young.size} 句、長輩 ${seen.old.size} 句`);
+  assert.equal(n, 3 * 10 * 3 * 12);
+  for (const [life, s] of Object.entries(seen)) assert.ok(s.size > 100, `${life} 只有 ${s.size} 句`);
 });
 
 test('沖合、配偶星、紫微四化：孩子、長輩各自的說法固定核對；化權、化科進命宮不講（順不順只看化祿、化忌）', () => {
@@ -164,7 +172,7 @@ test('沖合、配偶星、紫微四化：孩子、長輩各自的說法固定�
   assert.match(at('old', '化祿', '官祿').辦事, /手上的事順。社團、社區、家族的事可以出面張羅。$/);
   assert.equal(at('young', '化忌', '命宮').要小心, '事情多波折，要多花力氣。別排太滿，有事先跟家人說。');
   assert.equal(at('old', '化忌', '命宮').要小心, '事情多波折，要多花心力。不急著做決定，多和家人商量。');
-  for (const life of ['young', 'old']) for (const m of ['化權', '化科']) assert.deepEqual(at(life, m, '命宮'), say(life, {}), `${life} ${m}`);
+  for (const life of ['tot', 'young', 'old']) for (const m of ['化權', '化科']) assert.deepEqual(at(life, m, '命宮'), say(life, {}), `${life} ${m}`);
   // 夫妻宮講的是長大以後的感情：孩子不講；疾厄長輩照大人版
   assert.deepEqual(at('young', '化忌', '夫妻'), say('young', {}));
   assert.equal(at('old', '化忌', '疾厄').要小心, '身體要顧。作息固定下來，小毛病早點看醫生。');
@@ -213,7 +221,7 @@ test('對他個人的行運：孩子、長輩換本命點管的事和行星帶�
 test('行運的每一種組合（行運行星 × 本命點 × 順／合／不順）孩子、長輩都沒有大人字眼、猜測語、術語', () => {
   const points = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn', 'ASC', 'MC'];
   let n = 0;
-  for (const life of ['young', 'old']) {
+  for (const life of ['tot', 'young', 'old']) {
     for (const key of [...FAST_BODIES, ...SLOW_BODIES]) {
       for (const point of points) {
         for (const kind of ['soft', 'conj', 'hard']) {
@@ -226,7 +234,7 @@ test('行運的每一種組合（行運行星 × 本命點 × 順／合／不順
       }
     }
   }
-  assert.equal(n, 2 * (FAST_BODIES.length + SLOW_BODIES.length) * 9 * 3);
+  assert.equal(n, 3 * (FAST_BODIES.length + SLOW_BODIES.length) * 9 * 3);
   // 上班年紀照原本那句（沒給 life 一樣）
   assert.equal(aspectText('Venus', 'MC', 'soft'), '事業、名聲和人生方向方面：人緣好、心情好，適合約會、社交、談合作。');
   assert.equal(aspectText('Venus', 'MC', 'soft', 'work'), aspectText('Venus', 'MC', 'soft'));

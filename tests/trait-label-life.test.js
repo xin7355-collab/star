@@ -14,11 +14,13 @@ import { buildZiwei } from '../js/core/ziwei.js';
 import { buildNatal } from '../js/core/natal.js';
 import { computeMaya } from '../js/core/maya.js';
 import { lifeAt } from '../js/core/age.js';
+import { totBad } from './helpers/tot.js';
 
 const TODAY = { y: 2026, m: 12, d: 18 };
-const LIVES = ['young', 'work', 'old'];
-// 孩子看得到的特質名稱不寫桃花、財運、理財；長輩只擋桃花（長輩懂理財照講）
-const BAD = { young: /桃花|有財運|懂理財/, old: /桃花/, work: null };
+const LIVES = ['tot', 'young', 'work', 'old'];
+// 孩子看得到的特質名稱不寫桃花、財運、理財（學齡前一樣）；長輩只擋桃花（長輩懂理財照講）
+const KID_BAD = /桃花|有財運|懂理財/;
+const BAD = { tot: KID_BAD, young: KID_BAD, old: /桃花/, work: null };
 
 const inputOf = (y, m, d, h, mi) => ({ date: { y, m, d }, time: { h, mi }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null });
 function readingOf(I, gender, today = TODAY) {
@@ -32,13 +34,14 @@ const empty = { year: [], career: [], loveStyle: [], loveFate: [], wealth: [], d
 const fake = (said, signals = {}) => ({ said, signals: { ...empty, ...signals } });
 const SUN = (sign) => ({ sun: { sign, certain: true } });
 
-test('名稱表：13 個特質三個年紀都有名稱；孩子不寫桃花、財運、理財，長輩不寫桃花；同一個年紀不會兩個特質同名', () => {
+test('名稱表：13 個特質每個年紀都有名稱；孩子不寫桃花、財運、理財，長輩不寫桃花；同一個年紀不會兩個特質同名', () => {
   for (const life of LIVES) {
     const labels = Object.keys(TAGS).map((t) => tagLabel(t, life));
     assert.equal(new Set(labels).size, labels.length, `${life} 有兩個特質同名`);
     for (const [t, label] of Object.keys(TAGS).map((tag, i) => [tag, labels[i]])) {
       assert.ok(label, `${life} ${t}`);
       if (BAD[life]) assert.doesNotMatch(label, BAD[life], `${life} ${t}`);
+      if (life === 'tot') assert.equal(totBad(label), null, `學齡前 ${t}：${label}`);
     }
   }
   assert.equal(tagLabel('romance', 'young'), '有魅力、受歡迎');
@@ -95,7 +98,7 @@ test('老師卡：十歲的小晴斷語、徽章、圖卡寫「對錢敏感、�
   // 判斷不變：過門檻的特質、說法不一致的都一樣，只是名稱照年紀
   for (const r of [qing, po]) {
     const pick = (life) => traitConsensus(r.said, null, life);
-    for (const life of ['young', 'old']) {
+    for (const life of ['tot', 'young', 'old']) {
       assert.deepEqual(pick(life).accepted.map((e) => [e.tag, e.weight]), pick('work').accepted.map((e) => [e.tag, e.weight]));
       assert.deepEqual(pick(life).tensions.map((x) => x.t.text), pick('work').tensions.map((x) => x.t.text));
     }

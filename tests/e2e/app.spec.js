@@ -2756,7 +2756,9 @@ test('學齡前（2027/1/2）：10 個月大的小芽把運勢三段和每個命
   await page.clock.setFixedTime(new Date('2027-01-02T10:00:00+08:00'));
   const requests = [];
   page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
-  await seed(page, [{ ...SPROUT, fullName: '王小芽', bloodType: 'A' }, ME, MOM]);
+  // 大人替小芽選了三個「想看的工作」和最在意的事：選項卡、補充那一段也要走到
+  const career = { targets: ['ai_eng', 'nurse', 'lawyer'], priority: 'income' };
+  await seed(page, [{ ...SPROUT, fullName: '王小芽', bloodType: 'A', career }, ME, MOM]);
   await page.goto('/');
   // 一點收成一行（標題＋怎麼做）：「為什麼」寫的是命理依據（財星代表薪水、客戶），不是叫孩子做的事，不看
   const told = (root) => root.evaluate((el) => {
@@ -2790,6 +2792,34 @@ test('學齡前（2027/1/2）：10 個月大的小芽把運勢三段和每個命
   // 點名的年份都滿 6 歲的那幾點講的是上學以後，照 6 歲以上的講法
   const bad = Object.entries(said).flatMap(([w, lines]) => lines.filter((t) => !schoolYears(t) && totBad(t)).map((t) => `${w}〔${totBad(t)}〕${t}`));
   expect(bad, `${bad.length} 句`).toEqual([]);
+  // 工作頁收著的補充：講合不合、現在不用準備什麼（以前叫 10 個月大的孩子「先做一個解決真實問題的小工具當作品；但要被錄用…」）
+  await tool.selectOption('career');
+  await settled(page, 'destiny');
+  const master = dv.locator('#job-master');
+  await master.locator('summary', { hasText: '看完整解讀' }).click();
+  const know = master.locator('details').filter({ has: page.locator(':scope > summary', { hasText: /^大人先知道的事$/ }) });
+  await know.locator(':scope > summary').click();
+  await expect(know.locator('ul.reasons > li')).toHaveText([
+    '「護理師」「律師／法務」對小芽都要多花力氣：不是不能做，是將來要比別人多花時間學。',
+    '「AI 工程師」「律師／法務」都符合大人最在意的「收入」。',
+    '怎麼入行是十幾年後的事：現在不用準備，也不用先選定，孩子喜歡的會一直變。',
+  ]);
+  await expect(dv.locator('select[aria-label="大人最在意的"]')).toHaveValue('income');
+  await expect(dv.locator('#job-compare .opt-parts').first()).toContainText('大人在意的收入');
+  // 開運佈置收起來的逐星建議：同一頁寫著水晶、植物、魚缸要放在孩子拿不到的地方，逐星就不能又叫人在地上擺（以前寫四支水養的富貴竹、魚缸、六帝錢）
+  await tool.selectOption('fengshui');
+  await settled(page, 'destiny');
+  const stars = dv.locator('#fs-flying ul.reasons');
+  await expect(stars.locator(':scope > li')).toHaveCount(8);
+  await expect(stars).toContainText('圖畫書、玩具箱放這裡');
+  await expect(stars).not.toContainText(/富貴竹|水養|魚缸|葫蘆|六帝錢|讀書、考試|升職/);
+  // 時辰不確定：推時辰的兩條線索（測驗、結婚換工作這些大事）孩子都還沒有，只講去哪裡查（以前請爸媽「填三件確定年份的大事：結婚、生小孩、換工作」）
+  await tool.selectOption('hours');
+  await settled(page, 'destiny');
+  await expect(dv.locator('#hours-guess')).toContainText('測驗和人生大事都要長大才有，現在排不出填寫的時間對不對。想確認，對一下出生證明上的幾點幾分。');
+  await expect(dv.locator('#hours-clues, #guess-limits')).toHaveCount(0);
+  await expect(dv.locator('#hours-help li')).toHaveCount(2);
+  await expect(dv.locator('#hours-guess')).not.toContainText(/結婚|生小孩|換工作/);
   const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
   expect(foreign, '不可連到其他網站').toEqual([]);
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);

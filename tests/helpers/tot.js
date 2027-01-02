@@ -13,7 +13,9 @@ export const TOT_UNSAFE = /被子|棉被|毯子|枕頭|抱枕|布偶|填充娃�
  * 明講是六歲以後、長大以後的那一段整段放行（「上小學後：找好老師、參加比賽」「長大後：業務、創業」），同一句裡現在做的事照樣檢查。
  * 「長大後不建議或只能小額：短線操作（…）；創業（…）。」是一張清單，放行到句號
  */
-const later = (t) => t.replace(/長大後不建議[^。]*|(?:上小學後|長大後|長大以後|將來)[^；。]*/g, '');
+const later = (t) => t.replace(/長大後不建議[^。]*|(?:上小學後|長大後|長大以後|將來)[^；。]*/g, '')
+  // 逐年列在同一行的：「2027（5 歲）…（家人照應）；2036（14 歲）…（師長相助）」，滿 6 歲的那一段不看
+  .replace(/\d{4}（(\d+) 歲）[^；。]*/g, (seg, age) => (Number(age) >= 6 ? '' : seg));
 /** 這一段點名的年份全部滿 6 歲：講的是上學以後 */
 export function schoolYears(text) {
   const ages = [...String(text).matchAll(/（(\d+)(?:–\d+)? 歲/g)].map((m) => Number(m[1]));
@@ -39,3 +41,49 @@ export function masterLines(m) {
 
 /** 一張老師卡撞到的字：[詞, 整句] */
 export const totMaster = (m) => masterLines(m).map((t) => [totBad(t), t]).filter(([w]) => w);
+
+/** 從引號那一格讀到收尾的引號。樣板字的 ${…} 裡可以再包引號、再包樣板字 */
+function quoteEnd(s, i) {
+  let k = i + 1;
+  while (k < s.length && s[k] !== s[i]) {
+    if (s[k] === '\\') k += 2;
+    else if (s[i] === '`' && s.startsWith('${', k)) k = valueEnd(s, k + 2, '}') + 1;
+    else k += 1;
+  }
+  return k;
+}
+/** 從一個值的開頭讀到它結束的地方（碰到 stop；括號、引號裡的不算） */
+function valueEnd(s, i, stop) {
+  let depth = 0;
+  let asks = 0; // 還沒配到冒號的問號：「a ? b ? c : d : e」，中間那一個冒號不是結尾
+  for (let k = i; k < s.length; k += 1) {
+    const c = s[k];
+    if (c === '"' || c === "'" || c === '`') { k = quoteEnd(s, k); continue; }
+    if (!depth && !asks && c === stop) return k;
+    if ('([{'.includes(c)) depth += 1;
+    else if (')]}'.includes(c)) { if (!depth) return k; depth -= 1; }
+    else if (!depth && c === '?' && s[k + 1] === ' ') asks += 1;
+    else if (!depth && c === ':' && asks) asks -= 1;
+  }
+  return s.length;
+}
+function quoted(s, i, end) {
+  const out = [];
+  for (let k = i; k < end; k += 1) if ('"\'`'.includes(s[k])) { const e = quoteEnd(s, k); out.push(s.slice(k + 1, e)); k = e; }
+  return out;
+}
+
+/**
+ * 原始碼裡所有學齡前的字：名字寫著 TOT、或 tot 開頭的常數和函式，「tot ? 學齡前 : 其他」的前一半，還有每一個「tot: …」。
+ * 年紀表（withTot）讀得到表，這裡補的是不在表裡的那些。
+ * src 是去掉註解的原始碼（註解裡的引號會讓它讀錯位置）。回傳 [在哪裡, 那一句]
+ */
+export function totQuotes(src) {
+  const from = (re, stop, name) => [...src.matchAll(re)].map((m) => [name || m[1], m.index + m[0].length, stop]);
+  return [
+    ...from(/\bconst (\w*_TOT(?:_\w+)?|TOT_\w+|tot[A-Z]\w*) = /g, ';'),
+    ...from(/\bfunction (tot[A-Z]\w*)\([^)]*\) \{/g, '}'),
+    ...from(/(?:\btot|['"]tot['"]\)?)(?: && [^?;{}\n]{0,80})? \? /g, ':', '行內'),
+    ...from(/\btot: /g, ',', 'tot:'),
+  ].flatMap(([name, i, stop]) => quoted(src, i, valueEnd(src, i, stop)).map((t) => [name, t]));
+}

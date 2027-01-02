@@ -18,7 +18,7 @@ import { bloodMatch, BLOOD_TYPES } from '../js/core/blood.js';
 import { voiceProblems } from '../scripts/copy-rules.mjs';
 import { totBad } from './helpers/tot.js';
 
-const LIVES = ['young', 'work', 'old'];
+const LIVES = ['tot', 'young', 'work', 'old'];
 
 test('化權句：這一宮管的事和「你」之間先斷句，看別人時名字不黏在前一個詞上', () => {
   for (const palace of PALACE_SEQ.filter((x) => x !== '命宮')) {

@@ -16,11 +16,12 @@ import { buildReading } from '../js/core/reading.js';
 import { lifeAt } from '../js/core/age.js';
 import { voiceProblems } from '../scripts/copy-rules.mjs';
 import { lintMaster } from './helpers/copy-lint.js';
+import { totBad } from './helpers/tot.js';
 
 const TODAY = { y: 2026, m: 12, d: 18 };
 const STARS = Object.keys(ZIWEI_STARS);
 const PALACES = Object.keys(PALACE_DOMAIN);
-const LIVES = ['young', 'work', 'old'];
+const LIVES = ['tot', 'young', 'work', 'old'];
 // 孩子看不寫的字：感情桃花、慾望、理財、長者風範（像長輩）、「感情上」（看孩子會讀成談戀愛）、適合什麼
 const KID_BAD = /桃花|[慾欲]望|理財|長者風範|像長輩|感情上|適合/;
 const OLD_BAD = /桃花|適合/;
@@ -40,19 +41,22 @@ test('「這些特質會表現在＿」：兄弟宮管的「…之間」後面�
   assert.equal(onDomain('不存在的宮'), '這一宮的事上');
 });
 
-test('星的一句白話：孩子不寫桃花、慾望、理財、長者風範，長輩不寫桃花，每個年紀都不寫「適合……」；其他星三個年紀同一句', () => {
+test('星的一句白話：孩子不寫桃花、慾望、理財、長者風範，長輩不寫桃花，每個年紀都不寫「適合……」；沒有自己寫法的星照原句', () => {
   for (const name of STARS) {
-    const [young, work, old] = ['young', 'work', 'old'].map((life) => starTextOf(name, life));
-    for (const t of [young, work, old]) assert.ok(t.length > 5 && t.endsWith('。'), `${name}：${t}`);
+    const [tot, young, work, old] = LIVES.map((life) => starTextOf(name, life));
+    for (const t of [tot, young, work, old]) assert.ok(t.length > 5 && t.endsWith('。'), `${name}：${t}`);
     assert.doesNotMatch(work, /適合/, `大人 ${name}：${work}`);
-    assert.doesNotMatch(young, KID_BAD, `孩子 ${name}：${young}`);
+    for (const t of [tot, young]) assert.doesNotMatch(t, KID_BAD, `孩子 ${name}：${t}`);
+    assert.equal(totBad(tot), null, `學齡前 ${name}：${tot}`);
     assert.doesNotMatch(old, OLD_BAD, `長輩 ${name}：${old}`);
-    for (const t of [young, old]) assert.deepEqual(voiceProblems(t), [], t);
+    for (const t of [tot, young, old]) assert.deepEqual(voiceProblems(t), [], t);
   }
   assert.equal(starTextOf('太陽'), '光明熱情，樂於付出、重名譽，在人群裡最能發光。');
   // 只換講法：換了的星只有這幾顆；大人的次桃花、慾望照講（星本來的意思）
   assert.deepEqual(STARS.filter((n) => starTextOf(n, 'young') !== starTextOf(n)), ['廉貞', '太陰', '貪狼', '天梁']);
   assert.deepEqual(STARS.filter((n) => starTextOf(n, 'old') !== starTextOf(n)), ['廉貞']);
+  // 學齡前（2027-01-02）：講道理、存錢、表達意見這類事還早，八顆星另外寫，其他和上學的孩子同一句
+  assert.deepEqual(STARS.filter((n) => starTextOf(n, 'tot') !== starTextOf(n, 'young')), ['武曲', '天府', '太陰', '巨門', '天相', '天梁', '七殺', '破軍']);
   assert.match(starTextOf('廉貞'), /^次桃花，/);
   assert.match(starTextOf('貪狼'), /慾望/);
   assert.equal(starTextOf('不存在的星'), '');
@@ -63,6 +67,13 @@ test('命宮主星的白話與主星關鍵字：孩子不寫慾望、長者風�
     const young = zwStar(name, 'ming', 'young');
     assert.doesNotMatch(young, KID_BAD, `孩子 ${name}：${young}`);
     assert.deepEqual(voiceProblems(young), [], young);
+    // 學齡前十四顆星都有自己的一句，講給照顧的大人聽
+    for (const t of [zwStar(name, 'ming', 'tot'), starKeywords(name, 'tot')]) {
+      assert.doesNotMatch(t, KID_BAD, `學齡前 ${name}：${t}`);
+      assert.equal(totBad(t), null, `學齡前 ${name}：${t}`);
+      assert.deepEqual(voiceProblems(t), [], t);
+      assert.ok(![zwStar(name, 'ming', 'young'), starKeywords(name, 'young')].includes(t), `學齡前沒有自己的寫法 ${name}：${t}`);
+    }
     assert.equal(zwStar(name, 'ming'), ZIWEI_STARS[name].ming);
     assert.equal(zwStar(name, 'ming', 'old'), ZIWEI_STARS[name].ming);
     // 官祿、夫妻、財帛那幾段講長大以後（綜合解讀標明了；紫微工具孩子的官祿、財帛改用星的一句白話），孩子也照原句

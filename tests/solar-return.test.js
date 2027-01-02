@@ -311,7 +311,7 @@ test('照年紀換講法：同一張回歸盤，孩子、長輩挑的重點、�
     const sr = buildSolarReturn(KID, { year: y, tz: TZ, place: TAIPEI });
     const work = srPoints(sr);
     assert.deepEqual(srPoints(sr, 'work'), work, `${y} 大人一字不差`);
-    for (const life of ['young', 'old']) {
+    for (const life of ['tot', 'young', 'old']) {
       const pts = srPoints(sr, life);
       assert.deepEqual(shape(pts), shape(work), `${y} ${life}`);
       assert.deepEqual(sig(sr, life), sig(sr), `${y} ${life}`);
@@ -359,7 +359,7 @@ test('照年紀換講法：回歸上升、月亮、命主星、上升落本命�
   for (const natal of [KID, GRANNY]) {
     for (let y = 2020; y <= 2037; y += 1) {
       const sr = buildSolarReturn(natal, { year: y, tz: TZ, place: TAIPEI });
-      for (const life of ['young', 'old']) {
+      for (const life of ['tot', 'young', 'old']) {
         for (const p of srPoints(sr, life)) {
           if (p.key === 'rising') {
             const own = RISING_YEAR_LIFE[life][sr.rising];

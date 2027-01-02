@@ -18,7 +18,7 @@ import { windfallDay } from '../js/core/windfall.js';
 import { buildLifeline, monthsAhead } from '../js/core/lifeline.js';
 import { warnTextOf } from '../js/core/lifeline-texts.js';
 import { reminderEvents } from '../js/core/reminders.js';
-import { peopleMaster } from '../js/core/people-need.js';
+import { needLevels, peopleMaster, personOf, quickLook, quickText, roleCards } from '../js/core/people-need.js';
 import { GAN_TOT } from '../js/core/people-texts.js';
 import { bloodMaster } from '../js/core/blood-master.js';
 import { BLOOD_TYPES, bloodFor, bloodMatch } from '../js/core/blood.js';
@@ -31,12 +31,19 @@ import { compareMaya, computeMaya, explainCompare } from '../js/core/maya.js';
 import { CODE_KW, CODE_TOT, COLOR_TEXT, PAIR_MAIN, PAIR_TOT, SEAL_SELF, SEAL_TOT, STAGE_TOT } from '../js/core/maya-texts.js';
 import { MANY_TEXT, MEANINGS, MISSING_TEXT, grid, lifePath } from '../js/core/numerology.js';
 import { MAYA_KEYWORD_TEXT, TOT_CARE, lifepathDetail, numberTexts } from '../js/core/reading-texts.js';
-import { numerologyMaster } from '../js/core/master-texts.js';
+import { numerologyMaster, ziweiMaster } from '../js/core/master-texts.js';
 import { personalYearNumber, personalYearText } from '../js/core/reading.js';
 import { AI_ADVICE, AI_ADVICE_TOT, EMERGING } from '../js/core/emerging.js';
-import { NATURES, TOT_PLAY } from '../js/core/jobs.js';
+import { ALL_JOBS, NATURES, PRIORITIES, TOT_PLAY, TOT_STORY, careerMaster, careerPlan } from '../js/core/jobs.js';
 import { SHENSHA_TOT } from '../js/core/geju.js';
 import { buildFengshui, personalDirections, totRoom } from '../js/core/fengshui.js';
+import { synthClosing } from '../js/core/synthesis.js';
+import { buildTopic, topicContext } from '../js/core/topics.js';
+import { buildZiwei, flowMonthRange } from '../js/core/ziwei.js';
+import { mingPatterns, sanFang } from '../js/core/ziwei-pattern.js';
+import { ziweiSummary } from '../js/core/ziwei-summary.js';
+import { workOf } from '../js/views/career-of.js';
+import { jargonIn, voiceProblems } from '../scripts/copy-rules.mjs';
 import { lintMaster } from './helpers/copy-lint.js';
 import { reportOf } from './helpers/report.js';
 import { chartsOf } from './helpers/people.js';
@@ -60,7 +67,11 @@ const warnLines = (w, life) => { const x = warnTextOf(w, life); return [x.positi
 function collector() {
   const bad = new Map();
   return {
-    line: (t, at) => { const w = t && !schoolYears(t) ? totBad(t) : null; if (w) bad.set(`「${w}」${t}`, at); },
+    line: (t, at) => {
+      const w = t && !schoolYears(t) ? totBad(t) : null; if (w) bad.set(`「${w}」${t}`, at);
+      // 同一句講兩次「長大後」：圖卡、報告自己會加，斷語裡也有時就重複（圖卡寫過「長大後：正財、偏財都有，長大後本業為主」）
+      for (const x of String(t || '').split('。')) if (x.split('長大後').length > 2) bad.set(`一句兩次「長大後」${x}`, at);
+    },
     card: (m, p, at, o = {}) => {
       for (const [w, t] of totMaster(m)) bad.set(`「${w}」${t}`, at);
       for (const x of lintMaster(m, { minPoints: 1, birthYear: p?.date.y, year: TODAY.y, ...o })) bad.set(typeof x === 'string' ? x : JSON.stringify(x), at);
@@ -120,12 +131,13 @@ test('每一張照年紀分的表都補了學齡前；程式不直接比「=== \
   assert.deepEqual(missing.sort(), [...NOT_TABLE].sort());
   // 直接比 'young' 的地方：isKid 與 withTot 本身、分成四段各走各的兩處、職業代碼 long: 'young'
   const direct = STATEMENTS.filter(([, , t]) => /[=!]== 'young'/.test(t)).map(([f, line]) => `${f} ${nameOf(line)}`);
-  assert.deepEqual(direct.sort(), ['core/age.js isKid', 'core/age.js withTot', 'core/jobs.js careerPlan', 'core/lifeline-texts.js yearOf', 'core/master-texts.js yunClosing']);
+  assert.deepEqual(direct.sort(), ['core/age.js isKid', 'core/age.js withTot', 'core/jobs.js careerPlan', 'core/jobs.js totNotes', 'core/lifeline-texts.js yearOf', 'core/master-texts.js yunClosing']);
 });
 
 test('學齡前那幾份表的鍵都對得到原本的表：打錯字會默默用回原本那一句', () => {
   const same = (a, b, what) => assert.deepEqual(Object.keys(a).sort(), Object.keys(b).sort(), what);
-  same(TOT_PLAY, NATURES, '十種性質的玩法');
+  same(TOT_PLAY, NATURES, '十一種性質的玩法');
+  same(TOT_STORY, NATURES, '當故事講的工作');
   same(AI_ADVICE_TOT, AI_ADVICE, 'AI 時代');
   same(CODE_TOT, CODE_KW, '瑪雅密碼');
   same(PAIR_TOT, PAIR_MAIN, '瑪雅合盤');
@@ -213,13 +225,111 @@ test('我需要的人：看自己、看別人兩種寫法，最上面一行、�
   bad.done();
 });
 
+/** 生年的祿和忌落在同一宮的盤很少見（四年裡 33 張），12 宮各挑一張虛構的：[生日, 幾點, 性別] */
+const LU_JI = [
+  ['2021/3/4', 13, '男'], ['2021/3/18', 15, '男'], ['2021/5/5', 15, '男'], ['2021/5/22', 14, '女'], ['2021/6/27', 2, '女'], ['2021/7/19', 12, '女'],
+  ['2021/8/8', 8, '女'], ['2021/9/8', 9, '男'], ['2021/10/6', 13, '男'], ['2021/11/9', 11, '男'], ['2022/1/13', 10, '女'], ['2025/2/5', 19, '男'],
+];
+test('紫微老師卡：142 位學齡前的孩子，強項、今年要多費心的事、和平常同一件事、祿忌同宮，每一種句子都讀得通', () => {
+  const bad = collector();
+  const seen = new Map();
+  const note = (k) => seen.set(k, (seen.get(k) || 0) + 1);
+  const key = (x) => (x && x !== '命宮' ? x.replace(/宮$/, '') : x);
+  const jiOf = (list) => { const x = (list || []).find((m) => m.mutagen === '化忌'); return x ? { star: x.star, palace: key(x.palace) } : null; };
+  const kids = Array.from({ length: 130 }, (_, k) => {
+    const t = new Date(Date.UTC(2021, 1, 20 + k * 16));
+    return [`${t.getUTCFullYear()}/${t.getUTCMonth() + 1}/${t.getUTCDate()}`, (k * 7 + 1) % 24, k % 2 ? '女' : '男'];
+  });
+  for (const [day, h, gender] of [...kids, ...LU_JI]) {
+    const [y, mon, d] = day.split('/').map(Number);
+    const date = { y, m: mon, d };
+    const z = buildZiwei({ date, time: { h, mi: 20 }, tz: 'Asia/Taipei', place: null }, { gender, at: TODAY, flows: flowMonthRange(TODAY) });
+    const S = ziweiSummary(z, { life: 'tot' });
+    const m = ziweiMaster({
+      name: '小芽', natalJi: jiOf(S.mutagens), yearJi: S.year ? jiOf(S.year.mutagens) : null, year: TODAY.y, summary: S,
+      mingTone: sanFang(z, z.palaces.find((q) => q.name === '命宮')).tone, pattern: mingPatterns(z, { life: 'tot' })[0] || null, birthYear: date.y, life: 'tot',
+    });
+    const at = `紫微 ${day}`;
+    bad.card(m, { date }, at);
+    const weak = S.weak.filter((x) => !/夫妻|財帛/.test(x));
+    for (const { claim = '', so = '', because = '' } of m.points) {
+      // 宮名硬套進去就讀不通：「爸媽和長輩方面多花時間陪」「2026 年（4 歲）將來的財運要多花心力」
+      if (/方面多花時間陪|（\d+ 歲）將來的|一生的功課/.test(`${claim}${so}`)) bad.line(`功課 ${claim}：${so}`, at);
+      if (claim.startsWith('強項：')) { note(so); assert.equal(so === '多從強項帶起。', !weak.length, `${at} ${so}（弱的宮：${S.weak}）`); }
+      if (claim.includes('是最大的福氣，也是最放不下的地方')) note(`祿忌同宮 ${claim}`);
+      if (so.startsWith('和平常就要多留意的是同一件事')) note('同一件事');
+      if (claim.includes('教孩子愛惜東西要多花心力')) note('愛惜東西');
+      if (because.includes('要多費心，費了心就看得到成果')) note('撐得住');
+      // 壓歲錢在前半句講過，後半句不再講一次
+      if ((so.match(/壓歲錢/g) || []).length > 1) bad.line(`功課 ${so}`, at);
+    }
+  }
+  bad.done();
+  assert.ok(seen.get('同一件事') && seen.get('愛惜東西') && seen.get('撐得住'), JSON.stringify([...seen]));
+  assert.ok([...seen.keys()].filter((x) => x.startsWith('多從強項帶起')).length >= 9, `強項只走到 ${seen.size} 種`);
+  assert.equal([...seen.keys()].filter((x) => x.startsWith('祿忌同宮')).length, 12, [...seen.keys()].filter((x) => x.startsWith('祿忌同宮')).join('／'));
+});
+
+test('人物卡片：對方未滿 6 歲時，十個日主各有兩句怎麼跟孩子相處，不叫孩子講道理、做計畫', () => {
+  const me = buildBazi({ date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 } }, { gender: '男', today: TODAY });
+  const levels = needLevels(me.dayMaster.wx, yongShen(me));
+  const bad = collector();
+  const talks = new Map();
+  for (let d = 1; d <= 28; d += 1) {
+    const b = buildBazi({ date: { y: 2024, m: 2, d }, time: null }, { gender: '', today: TODAY });
+    const gan = b.pillars[2].gan;
+    const t = quickText(quickLook(personOf(me), levels, personOf(b)), { pron: '你', other: '他', name: '小豆', life: 'work', otherLife: 'tot' });
+    assert.deepEqual(t.talk, GAN_TOT[gan].talk.map((f) => f('他')), gan);
+    for (const x of [t.title, t.tip, ...t.talk].filter((v) => typeof v === 'string')) {
+      bad.line(x, gan);
+      for (const v of [...voiceProblems(x), ...jargonIn(x)]) assert.fail(`${gan} ${x}：${JSON.stringify(v)}`);
+    }
+    talks.set(gan, t.talk.join(''));
+  }
+  bad.done();
+  assert.equal(talks.size, 10);
+  assert.equal(new Set(talks.values()).size, 10, '十個日主各講各的');
+});
+
+test('五種人卡、貴人和財運專題：照顧的人「適量就好」不說成少照顧；財運點明是長大後的事', () => {
+  const bad = collector();
+  const seen = new Set();
+  const kinds = new Set();
+  for (let k = 0; k < 150; k += 1) {
+    const t = new Date(Date.UTC(2021, 1, 20 + k * 14));
+    const p = { date: { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() }, time: TIMES[k % 6], gender: k % 2 ? '女' : '男' };
+    const at = tagOf(p);
+    const { bazi, ziwei, natal } = chartsOf(p, TODAY);
+    const ys = yongShen(bazi);
+    for (const c of ys ? roleCards(needLevels(bazi.dayMaster.wx, ys), { name: '小芽', pron: '他', life: 'tot' }) : []) {
+      for (const x of [c.title, c.helps, c.find]) bad.line(x, `五種人 ${at}`);
+      if (c.role === '印') { assert.equal(c.title === '樣樣替他做好的人', c.level === 'enough', at); seen.add(c.level === 'enough' ? '代勞' : '照顧'); }
+    }
+    const C = topicContext({ bazi, ziwei, natal, gender: p.gender, today: TODAY });
+    const money = buildTopic('money', C, { name: '小芽' });
+    assert.match(money.verdict, /長大後/, `${at} ${money.verdict}`);
+    kinds.add(money.verdict.split('；')[0]);
+    const helpers = buildTopic('helpers', C, { name: '小芽' });
+    bad.card(helpers, p, `貴人 ${at}`);
+    if (helpers.points.some((x) => x.claim.startsWith('身邊的人都疼小芽'))) seen.add('都疼');
+  }
+  bad.done();
+  assert.deepEqual([...seen].sort(), ['代勞', '照顧', '都疼'].sort());
+  assert.equal(kinds.size, 4, [...kinds].join('／'));
+});
+
 test('一張圖看完、整本報告：綜合解讀、人生專題、工作、今年明年和 10 年表，學齡前每一章都換講法', async () => {
   const bad = collector();
+  const stories = new Set();
   for (const p of TOTS.filter((_, i) => i % 3 === 1)) {
     const r = await reportOf(p, TODAY);
     const at = tagOf(p);
     assert.equal(r.spec.lessonWord, '最要大人陪的', at);
     bad.card(r.syn, p, at);
+    // 工作頁「適合什麼工作」：當故事講的是路上、圖畫書裡看得到的人，不是綜合推薦的第一名（挑到過殯葬、典當、稅務人員）
+    const [play] = workOf(r.cr, r.person, p.name).fit.remedies[0].steps;
+    stories.add(play);
+    assert.ok(Object.values(TOT_STORY).some((two) => play === `用孩子聽得懂的話，講「${two.join('」「')}」每天在做什麼：當故事說。`), `${at} ${play}`);
     for (const spec of [r.spec, r.anon]) {
       for (const t of [spec.seal, spec.traitText, spec.fit, spec.lesson, spec.fix, spec.closing, spec.gap, ...(spec.traits || []), ...(spec.tags || []), ...Object.values(spec.areas || {}).map((a) => (typeof a === 'string' ? a : a.text || ''))]) bad.line(typeof t === 'string' ? t : t?.text, `圖卡 ${at}`);
       // 今年、明年兩格，10 年表：年份標題帶歲數，滿 6 歲的年份照上學的講
@@ -234,6 +344,47 @@ test('一張圖看完、整本報告：綜合解讀、人生專題、工作、�
     }
   }
   bad.done();
+  assert.ok(stories.size > 2, [...stories].join('／'));
+});
+
+test('綜合解讀的收尾句：好壞、把握、要小心的事、換大運、今年快過完了沒，每一種組合都是大人做得到的話', () => {
+  const bad = [];
+  const seen = new Set();
+  const runs = [null, ...['good', 'bad', 'flat'].flatMap((tone) => [{ y: TODAY.y, m: 8, d: 10 }, { y: 2029, m: 3, d: 2 }].map((start) => ({ next: { tone, startYear: start.y, start } })))];
+  const themes = [null, '工作', '錢', '感情', '家庭', '身體', '人際', '學習', '變動', '表達', '子女', '自我', '心情'];
+  for (const overall of ['good', 'bad', 'mixed', 'calm']) for (const sure of ['high', 'mid']) for (const theme of themes) for (const nextYun of runs) for (const late of [true, false]) {
+    const t = synthClosing({ overall, sure, hotBad: theme ? [{ theme }] : [], nextYun, birthYear: 2026, life: 'tot', year: TODAY.y, late });
+    seen.add(t);
+    for (const w of [totBad(t), ...voiceProblems(t), ...jargonIn(t), /undefined|NaN/.test(t) && '缺字', (t.length > 60 || !/。$/.test(t)) && '太長或沒有句號'].filter(Boolean)) bad.push(`〔${JSON.stringify(w)}〕${t}`);
+  }
+  assert.ok(seen.size > 60, `只有 ${seen.size} 種說法`);
+  assert.deepEqual([...new Set(bad)], []);
+});
+
+test('工作頁：大人替學齡前的孩子選每一種「想看的工作」，只講合不合、現在不用準備什麼，不叫孩子做作品、考資格', () => {
+  const bad = new Set();
+  const plan = (targets, priority = '') => careerPlan({ name: '小芽', age: 0, birthYear: 2026, life: 'tot', today: TODAY, targets, priority });
+  const ids = ALL_JOBS.map((j) => j.id);
+  for (const [i, job] of ALL_JOBS.entries()) {
+    const p = plan([job.id], PRIORITIES[i % PRIORITIES.length].value);
+    const m = careerMaster(p, []);
+    const lines = [...p.notes.map((x) => x.text), ...p.items.flatMap((x) => [...x.plan, x.ai.note, ...x.overall.parts.map((o) => o.label)]), ...masterLines(m)];
+    for (const line of lines) {
+      const t = line.replaceAll(job.name, '＿'); // 工作的名字（學校老師、主管）不算
+      const w = totBad(t) || t.match(/作品|錄用|履歷|應徵|國考|資格|受訓|入伍|招募|吃香|這行長久|留給專業|小芽最?在意/)?.[0];
+      if (w) bad.add(`〔${w}〕${t}`);
+    }
+    for (const t of p.notes.map((x) => x.text)) for (const v of voiceProblems(t)) bad.add(`〔${JSON.stringify(v)}〕${t}`);
+  }
+  assert.deepEqual([...bad].slice(0, 12), [], `共 ${bad.size} 句`);
+  // 選三個：同一件事只講一次（以前「真的很想做，就從小規模試起」連講三次）
+  for (let i = 0; i < ids.length; i += 3) {
+    const notes = plan(ids.slice(i, i + 3), 'income').notes.map((x) => x.text.replace(/「[^」]*」/g, ''));
+    assert.equal(new Set(notes).size, notes.length, `${ids.slice(i, i + 3)}：${notes.join('／')}`);
+    assert.match(notes.at(-1), /^怎麼入行是十幾年後的事/);
+  }
+  // 運動員真的要從小練：照實講，但不叫學齡前的孩子去練
+  assert.match(plan([ALL_JOBS.find((j) => j.name === '運動員').id]).notes.map((x) => x.text).join(''), /要從小練起：上小學前玩得開心就好/);
 });
 
 test('圖卡上那一格的標題：學齡前寫「最要大人陪的」，其他年紀照舊「最大的功課」', async () => {
@@ -297,15 +448,28 @@ test('工具頁的老師卡：血型、稱骨、姓名、生命靈數、瑪雅�
 
 test('開運佈置：看學齡前的孩子講房間怎麼擺，不講座位、財庫、求財；東西放孩子拿不到的地方', () => {
   const bad = collector();
+  const stars = new Set();
+  // 每年有一顆星在中宮、不列在方位裡（2026 年是一白），所以一半的人看隔年，九顆星的建議才都走得到
+  const NEXT = { y: 2027, m: 3, d: 1 };
   for (const [i, p] of TOTS.entries()) {
-    const { bazi, ziwei } = chartsOf(p, TODAY);
-    const f = buildFengshui({ bazi, ziwei, birth: p.date, gender: p.gender || '男', today: TODAY, life: 'tot' });
+    const at = i % 2 && lifeAt(p.date.y, NEXT.y) === 'tot' ? NEXT : TODAY;
+    const { bazi, ziwei } = chartsOf(p, at);
+    const f = buildFengshui({ bazi, ziwei, birth: p.date, gender: p.gender || '男', today: at, life: 'tot' });
     assert.equal(f.fish, null, '不叫有小小孩的家養魚招財');
     if (f.room) bad.line(f.room, tagOf(p));
     const head = JSON.stringify(f.head ?? f.now ?? null);
     for (const t of head.match(/"(?:[^"\\]|\\.)*"/g) || []) if (/[一-鿿]/.test(t)) bad.line(t.slice(1, -1), `開運佈置 ${tagOf(p)}`);
+    // 飛星逐星建議和這個月的重點：不叫人在小小孩的家裡擺魚缸、水養的植物、銅器、六帝錢（同一頁寫著這些要放在孩子拿不到的地方）
+    for (const x of [...f.goodStars, ...f.badStars]) {
+      const t = `${x.theme}。${x.tip}。`;
+      bad.line(t, `飛星 ${x.star}`);
+      assert.doesNotMatch(t, /魚缸|富貴竹|水養|葫蘆|六帝錢|銅|水晶|讀書|升職|財運|求財|辦公|undefined/, `飛星 ${x.star} ${t}`);
+      stars.add(x.star);
+    }
+    assert.doesNotMatch(JSON.stringify(f), /可以加強擺設/, '這個月的九紫也不叫人多擺東西');
     if (i === 0) assert.ok(personalDirections(p.date, '男'));
   }
+  assert.deepEqual([...stars].sort(), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
   bad.done();
 });
 
@@ -317,5 +481,8 @@ test('檢查的寫法本身：抓得到上學、上班、危險的字；明講�
   assert.equal(schoolYears('2034（8 歲）、2036（10 歲）學東西順'), true);
   assert.equal(schoolYears('2030（4 歲）到 2034（8 歲）'), false);
   assert.equal(schoolYears('沒有年份'), false);
+  // 逐年列在一行：滿 6 歲的那一段放行，還沒滿的照樣檢查
+  assert.equal(totBad('2027（5 歲）偏印年（家人照應）；2036（14 歲）正印年（師長相助）。'), null);
+  assert.equal(totBad('2027（5 歲）偏印年（師長相助）；2036（14 歲）正印年（師長相助）。'), '師長');
   assert.deepEqual(masterLines({ verdict: 'A', points: [{ claim: '2034（8 歲）比賽', so: 'B' }, { claim: 'C', so: 'D' }], closing: 'E' }), ['A', 'C', 'D', 'E']);
 });

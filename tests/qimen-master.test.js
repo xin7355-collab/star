@@ -10,6 +10,7 @@ import { DOOR } from '../js/core/qimen-texts.js';
 import { SCHOOLS, CITES, basisText } from '../js/core/sources.js';
 import { SCALES } from '../js/core/contract.js';
 import { lintMaster } from './helpers/copy-lint.js';
+import { totMaster } from './helpers/tot.js';
 
 const AWAKE = ['chen', 'si', 'wu', 'wei', 'shen', 'you', 'xu', 'hai'];
 const NIGHT = ['zi0', 'chou', 'yin', 'zi1'];
@@ -55,12 +56,14 @@ test('奇門老師卡：不同日子、時辰、出生年、年紀、過去現�
         const kind = (d + g) % 4; // 0 現在、1 今天稍後、2 別天、3 過去
         const hours = awake(slots).filter((x) => kind > 1 || x.order >= (kind ? Math.max(0, i - 3) : i));
         const chart = chartAt(day, s);
+        const age = ['tot', 'young', 'work', 'old'][(g + i) % 4];
         const m = qimenMaster({
-          chart, life: g === 7 ? null : yearLife(chart, gz), age: ['young', 'work', 'old'][(g + i) % 3], tense: ['now', 'ahead', 'ahead', 'past'][kind], night: NIGHT.includes(s.id),
+          chart, life: g === 7 ? null : yearLife(chart, gz), age, tense: ['now', 'ahead', 'ahead', 'past'][kind], night: NIGHT.includes(s.id),
           day: hours.length ? { hours, label: kind < 2 ? '今天' : `${day.m} 月 ${day.d} 日`, rest: kind < 2, past: kind === 3, next: { label: '明天', hours: awake(slotsOf(dayAt(d + 1), gz)) } } : null, slot: s.id,
         });
         n += 1;
         for (const p of lintMaster(m)) bad.add(`${day.m}/${day.d} ${s.label} ${gz}：${p}`);
+        if (age === 'tot') for (const [w, t] of totMaster(m)) bad.add(`學齡前「${w}」${t}`);
         for (const p of m.points) { assert.ok(Object.hasOwn(SCALES, p.scale), p.claim); assert.equal(p.period.type, p.scale, p.claim); assert.ok(p.period.label, p.claim); }
         verdicts.add(m.verdict);
         closings.set(m.closing, (closings.get(m.closing) || 0) + 1);
@@ -71,9 +74,10 @@ test('奇門老師卡：不同日子、時辰、出生年、年紀、過去現�
   }
   assert.ok(n > 1500, `掃了 ${n} 張`);
   assert.deepEqual([...bad].slice(0, 8), []);
-  // 不是每張都同一句：總評 13 種（現在、以後、過去各四種＋半夜）、叮嚀 10 種都出現過，最常見的一句不到四成
-  assert.equal(verdicts.size, 13);
-  assert.equal(closings.size, 10);
+  // 不是每張都同一句：總評 13 種（現在、以後、過去各四種＋半夜）加學齡前自己的 9 種、叮嚀 10 種加學齡前的 8 種都出現過，
+  // 最常見的一句不到四成。少一種就是有一句寫了卻沒人看得到，或是學齡前默默用回大人那一句
+  assert.equal(verdicts.size, 13 + 9);
+  assert.equal(closings.size, 10 + 8);
   assert.ok(Math.max(...closings.values()) / n < 0.4, JSON.stringify([...closings]));
   // 局數照《煙波釣叟歌》的歌訣，沒有逐字核對過古籍：畫面要寫待考證
   const b = basisText(card(dayAt(0), 'wu', '庚午').m.basis);
@@ -154,7 +158,7 @@ test('奇門老師卡：孩子不叫他見主管談生意、長輩不叫他談�
   for (let d = 0; d < 366; d += 9) {
     for (const s of HOUR_SLOTS) {
       const day = dayAt(d);
-      for (const age of ['young', 'old']) {
+      for (const age of ['tot', 'young', 'old']) {
         const { m } = card(day, s.id, '庚午', { age });
         assert.doesNotMatch(JSON.stringify([m.verdict, m.points.map((p) => [p.claim, p.so]), m.closing]), work, `${age} ${day.m}/${day.d} ${s.label}`);
       }
@@ -182,5 +186,5 @@ test('奇門老師卡：八個門都有白話；叫人去辦的事只有湊得�
   const can = new Set();
   for (let d = 0; d < 366; d += 1) for (const s of HOUR_SLOTS) { const c = chartAt(dayAt(d), s); for (const r of goodDirections(c)) can.add(c.palaces[r.p].door); }
   assert.deepEqual([...can].sort(), Object.keys(DOOR_SAY).filter((k) => DOOR_SAY[k].go).sort());
-  for (const [k, v] of Object.entries(DOOR_SAY)) for (const age of ['work', 'young', 'old']) { assert.ok(v.self[age], `${k} ${age}`); if (v.go) assert.ok(v.go[age], `${k} ${age}`); }
+  for (const [k, v] of Object.entries(DOOR_SAY)) for (const age of ['work', 'tot', 'young', 'old']) { assert.ok(v.self[age], `${k} ${age}`); if (v.go) assert.ok(v.go[age], `${k} ${age}`); }
 });

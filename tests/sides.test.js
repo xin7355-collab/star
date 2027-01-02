@@ -143,7 +143,7 @@ test('偏財七天：每一天列各項自己的方向，天生的偏財緣每�
 test('流年老師卡：平的三種（兩家說相反、好壞都有、沒有明顯的好壞）斷語不同；為什麼寫八字和紫微各怎麼看；沒有紫微就不提；都過口吻檢查', () => {
   const base = { name: '王小明', year: 2026, animal: '馬', zodiacZhi: '午', taisui: ['值太歲', '刑太歲'], goodYears: [2028, 2031], hardMonths: ['3/5～4/3'], goodMonths: ['5/5～6/4', '9/7～10/7'], birthYear: 1990, ahead: true };
   const WHY = { split: '八字看順，紫微看要守', mixed: '八字好壞參半，紫微沒有明顯的好壞', calm: '八字、紫微都沒有明顯的好壞' };
-  for (const life of ['young', 'work', 'old']) {
+  for (const life of ['tot', 'young', 'work', 'old']) {
     const flat = Object.keys(WHY).map((k) => yearMaster({ ...base, level: '平', life, flat: k, why: WHY[k], ziwei: true }));
     // 兩家說相反、好壞都有：不能寫成「平穩年」
     assert.match(flat[0].verdict, /好壞都有/);

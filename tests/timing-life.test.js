@@ -191,10 +191,10 @@ test('近期提醒每一則照那一則的年份算年紀：12 月看到的 1 �
 
 test('和其他地方同一套字：流月十神和人生時間軸一字不差，刑害的做法和人生時間軸一樣；原句改了會抓到', () => {
   // 流月、換大運的十神：孩子 10 種、長輩 8 種和 lifeline-texts.js 的 SHISHEN_TEXT_LIFE 一字不差；長輩的食神、傷官照大人版
-  for (const life of ['young', 'old']) {
+  for (const life of ['tot', 'young', 'old']) {
     for (const ss of Object.keys(SHISHEN_TEXT)) {
       const item = { date: START, kind: 'month', level: 'info', title: '立春換流月・2/4（三）', text: `進入壬寅月。對你是「${ss}」月：${SHISHEN_TEXT[ss]}`, basis: '' };
-      const [x] = itemsFor([item], life === 'young' ? 2020 : 1945);
+      const [x] = itemsFor([item], { tot: 2024, young: 2020, old: 1945 }[life]);
       assert.equal(x.text, `進入壬寅月。對你是「${ss}」月：${shishenTextOf(ss, life) || SHISHEN_TEXT[ss]}`, `${life} ${ss}`);
     }
   }

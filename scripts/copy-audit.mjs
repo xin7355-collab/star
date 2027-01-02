@@ -48,8 +48,8 @@ const PEOPLE = [
   { id: `p-${hex(2)}`, name: '姊姊', fullName: '王小美', gender: '女', bloodType: 'A', relation: 'sibling', createdAt: '2026-11-24T00:00:00.000Z', raw: raw(1985, 1, 1, '10:00'),
     palm: { school: 'gender', dominant: '', right: { simian: 'half', life: 'double', head: 'fork', start: 'apart', heart: 'long-curve', fate: 'broken', shape: 'long-long', thick: 'thin' }, left: { simian: 'full', life: 'short', fate: 'none', shape: 'square-short', thick: 'thick' } } },
   { id: `p-${hex(3)}`, name: '爸爸', fullName: '王大同', gender: '男', bloodType: 'B', relation: 'parent', createdAt: '2026-11-24T00:00:00.000Z', raw: raw(1958, 3, 9, '') },
-  // 學齡前（9 個月大）另有一套講給照顧的大人聽的講法（2027-01-02）
-  { id: `p-${hex(5)}`, name: '小芽', fullName: '王小芽', gender: '女', bloodType: 'A', relation: 'child', createdAt: '2026-11-24T00:00:00.000Z', raw: raw(2026, 2, 10, '10:00') },
+  // 學齡前（9 個月大）另有一套講給照顧的大人聽的講法（2027-01-02）；選了想看的工作，選項卡和「大人先知道的事」才有字可以稽核
+  { id: `p-${hex(5)}`, name: '小芽', fullName: '王小芽', gender: '女', bloodType: 'A', relation: 'child', createdAt: '2026-11-24T00:00:00.000Z', raw: raw(2026, 2, 10, '10:00'), career: { targets: ['ai_eng', 'nurse', 'lawyer'], priority: 'income' } },
   // 孩子（6 歲）的專題、工作方向、我需要的人、卡片第一段都換孩子的講法（12/15）：這些字也要過口吻和術語的檢查。
   // 放最後：PEOPLE[1] 是配對用的，樂透、配對的孩子那幾張看的是最後一位
   { id: `p-${hex(4)}`, name: '小寶', fullName: '王小寶', gender: '男', relation: 'child', createdAt: '2026-11-24T00:00:00.000Z', raw: raw(2020, 5, 5, '10:00') },

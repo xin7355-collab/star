@@ -5,10 +5,11 @@ import { BLOOD_TYPES, bloodFor } from '../js/core/blood.js';
 import { bloodMaster } from '../js/core/blood-master.js';
 import { SCHOOLS, CITES, basisText } from '../js/core/sources.js';
 import { lintMaster } from './helpers/copy-lint.js';
+import { totMaster } from './helpers/tot.js';
 
-const LIVES = ['young', 'work', 'old'];
+const LIVES = ['tot', 'young', 'work', 'old'];
 
-test('血型老師卡：四種血型 × 孩子、大人、長輩都過口吻與用語檢查，十二張沒有一句重複', () => {
+test('血型老師卡：四種血型 × 學齡前、上學的孩子、大人、長輩都過口吻與用語檢查，十六張沒有一句重複', () => {
   const said = [];
   for (const type of BLOOD_TYPES) {
     for (const life of LIVES) {
@@ -24,10 +25,11 @@ test('血型老師卡：四種血型 × 孩子、大人、長輩都過口吻與�
   assert.equal(new Set(said).size, said.length);
 });
 
-test('血型老師卡：孩子不講工作賺錢，長輩不叫人去衝；沒有這個血型回傳 null；限制寫明研究不支持', () => {
+test('血型老師卡：學齡前不講上學的事，孩子不講工作賺錢，長輩不叫人去衝；沒有這個血型回傳 null；限制寫明研究不支持', () => {
   for (const type of BLOOD_TYPES) {
     const text = (life) => { const m = bloodMaster(type, life); return [m.verdict, m.closing, ...m.points.flatMap((p) => [p.claim, p.so])].join(''); };
-    assert.doesNotMatch(text('young'), /工作|上司|主管|升遷|賺|存款|客戶/, type);
+    for (const life of ['tot', 'young']) assert.doesNotMatch(text(life), /工作|上司|主管|升遷|賺|存款|客戶/, `${type} ${life}`);
+    assert.deepEqual(totMaster(bloodMaster(type, 'tot')), [], type);
     assert.doesNotMatch(text('old'), /升遷|主管|客戶|拿下|加班/, type);
   }
   assert.equal(bloodMaster('', 'work'), null);

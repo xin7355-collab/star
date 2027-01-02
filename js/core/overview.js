@@ -219,6 +219,9 @@ function luckyList(bazi, birth, gender, today) {
 /** 斷語開頭的「王小明是」「你的」拿掉：圖的標題已經寫了是誰，每一列都從名字開始，手機上每一列要多佔一行 */
 const bare = (text, who) => (text.startsWith(who) ? text.slice(who.length).replace(/^[的是]/, '') : text);
 
+/** 孩子的財運是長大以後的事，前面寫明；學齡前的斷語自己就寫了「長大後」（topics-texts.js），再加一次就變成一句講兩遍 */
+const grownUp = (id, life, text) => (id === 'money' && isKid(life) && !text.includes('長大後') ? `長大後：${text}` : text);
+
 const signName = (i) => SIGNS[i].name;
 /** 太陽星座：沒有出生時間、那天又換座時兩個都寫，不替他挑一個 */
 const sunText = (natal) => (natal.sun.certain ? signName(natal.sun.sign) : natal.sun.options.map(signName).join('或'));
@@ -335,7 +338,7 @@ export function buildOverview({ p, input, opts, prof, C, synOf, anon = false }) 
     lesson: brief.lesson,
     fix: brief.fix,
     years: yearCards(line, view),
-    areas: AREAS[life].map(([id, label]) => ({ label, text: `${id === 'money' && isKid(life) ? '長大後：' : ''}${bare(topics[id].verdict, who)}` })),
+    areas: AREAS[life].map(([id, label]) => ({ label, text: grownUp(id, life, bare(topics[id].verdict, who)) })),
     table,
     // 整本報告（report.js）才印：一年一列，再接要留意的事各怎麼做。圖卡只有今年、明年兩格，寫不下十年
     decade: yearRows(decade, view),

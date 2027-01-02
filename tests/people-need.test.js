@@ -165,7 +165,7 @@ test('五種人卡片：名字照規格、依重要度排、每一類幫得上�
     const helps = PEOPLE_ROLES.flatMap((r) => helpsOf(r, life).map((x) => x.help));
     assert.equal(new Set(helps).size, helps.length, `${life}：同一個做法出現在兩類：${helps.join('／')}`);
   }
-  for (const life of ['work', 'old', 'young']) for (const r of PEOPLE_ROLES) assert.ok(say(ROLE_NAME[r], life, '你').endsWith('的人'), `${life} ${r}`);
+  for (const life of ['work', 'old', 'tot', 'young']) for (const r of PEOPLE_ROLES) assert.ok(say(ROLE_NAME[r], life, '你').endsWith('的人'), `${life} ${r}`);
   // 看六十歲以上的人（五種人卡每一類都列「幫得上」）：不叫爸媽介紹客戶、介紹生意，「工作」換成「辦事、手續」（12/15 第 3 項）；沒寫老年講法的照舊
   assert.equal(roleCards(lv, { name: '媽媽', pron: '她', life: 'old' })[0].helps, '辦事、手續（介紹熟人、問到對的窗口）；錢（指點門路、通報好消息）');
   assert.equal(helpLine('食傷', 'old'), '辦事、手續（幫忙填表、操作手機）；錢（幫忙打理、跑銀行）；感情家庭（聽心事、陪散心）');
@@ -533,13 +533,13 @@ test('弱點要誰補的白話：先講長處再講盲點、要找的個性；�
       // 要找的個性對得到特質表（名單比對靠它）
       for (const tag of WEAK_WANT[r].tags) assert.ok(TAGS[tag], `${r}：${tag}`);
     }
-    for (const life of ['young', 'work', 'old']) all.push(WEAK_NONE(P === '你' ? '你' : '小明', life));
+    for (const life of ['tot', 'young', 'work', 'old']) all.push(WEAK_NONE(P === '你' ? '你' : '小明', life));
   }
   // 沒有明顯盲點那一句：大人「來往」，孩子講相處、長輩講走動（2026-12-16：以前看六歲的孩子也寫「照五種人的建議來往就好」）
   assert.match(WEAK_NONE('小明'), /建議來往就好。$/);
   assert.match(WEAK_NONE('小寶', 'young'), /多和這些人相處就好。$/);
   assert.match(WEAK_NONE('阿嬤', 'old'), /多和這些人走動就好。$/);
-  for (const life of ['young', 'old']) assert.doesNotMatch(WEAK_NONE('小寶', life), /來往/);
+  for (const life of ['tot', 'young', 'old']) assert.doesNotMatch(WEAK_NONE('小寶', life), /來往/);
   for (const t of all) {
     assert.deepEqual(jargonIn(t), [], t);
     assert.deepEqual(voiceProblems(t), [], t);

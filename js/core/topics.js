@@ -495,7 +495,7 @@ function moneyTopic(C) {
   return {
     id: 'money', badge: type.label, lead: leadOf(C, 'money'), grown: C.grown || null,
     // 斷語講總評：是什麼命、接不接得住。守不守得住、最旺哪一年是三行結論的細節，斷語不再講（2026-12-15：斷語和第三行的年份連看兩遍）
-    verdict: `${W}${(O && O.verdict[kind]) || MONEY_VERDICT[kind]}；${carryShort}。`,
+    verdict: `${W}${((O || Y)?.verdict || {})[kind] || MONEY_VERDICT[kind]}；${carryShort}。`,
     // 財運旺的年份已經寫在三行結論：叮嚀不再說「今年財運就旺」「2028 年起財運轉旺」（12/13 截圖：同一年看三遍），只講現在怎麼做。
     // 孩子的年份從 18 歲起，「今年拼一下」不會發生：叮嚀對爸媽講現在怎麼教
     // 長輩不講「拼一下」「把本事練好」「到老都穩」（OLD_TOPIC.money.closing）

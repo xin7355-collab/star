@@ -16,6 +16,7 @@ import { lifeAt, OLD_AGE } from '../js/core/age.js';
 import { buildCareer } from '../js/core/career.js';
 import { voiceProblems } from '../scripts/copy-rules.mjs';
 import { lintMaster } from './helpers/copy-lint.js';
+import { totBad } from './helpers/tot.js';
 
 const TODAY = { y: 2026, m: 12, d: 18 };
 // 長輩看得到的字（斷語、結論、怎麼做、叮嚀、大限重點）不寫上班族、求學、衝事業的事
@@ -208,19 +209,20 @@ test('命宮格局照年紀換講法：名稱、吉凶不變；孩子不寫公�
   for (const [name, t] of Object.entries(PATTERN_TEXT)) {
     const args = ['遷移', '火星'];
     const say = (life) => { const x = (t[life] || t.work); return typeof x === 'function' ? x(...args) : x; };
-    assert.doesNotMatch(say('young'), KID, `${name} 孩子：${say('young')}`);
+    for (const life of ['tot', 'young']) assert.doesNotMatch(say(life), KID, `${name} ${life}：${say(life)}`);
+    assert.equal(totBad(say('tot')), null, `${name} 學齡前：${say('tot')}`);
     assert.doesNotMatch(say('old'), ELDER, `${name} 長輩：${say('old')}`);
-    for (const life of ['work', 'young', 'old']) assert.deepEqual(voiceProblems(say(life)), [], `${name} ${life}`);
+    for (const life of ['work', 'tot', 'young', 'old']) assert.deepEqual(voiceProblems(say(life)), [], `${name} ${life}`);
   }
-  // 掃盤：三個年紀段的格局名稱、吉凶一樣，只有字不一樣；大人和沒給 life 一樣。孩子、長輩分開數，兩邊都要真的換到
-  const differ = { young: 0, old: 0 };
+  // 掃盤：每個年紀段的格局名稱、吉凶一樣，只有字不一樣；大人和沒給 life 一樣。各年紀分開數，每一段都要真的換到
+  const differ = { tot: 0, young: 0, old: 0 };
   for (let y = 1950; y <= 2020; y += 5) {
     for (const h of [1, 5, 9, 13, 17, 21]) {
       for (const m of [2, 6, 10]) {
         const z = chart({ y, m, d: 3 + (h % 20) }, h, (y + h) % 2 ? '男' : '女');
         const w = mingPatterns(z);
         assert.deepEqual(mingPatterns(z, { life: 'work' }), w);
-        for (const life of ['young', 'old']) {
+        for (const life of ['tot', 'young', 'old']) {
           const o = mingPatterns(z, { life });
           assert.deepEqual(o.map((x) => [x.name, x.tone]), w.map((x) => [x.name, x.tone]), `${y}/${m} ${h} 時 ${life}`);
           differ[life] += o.filter((x, i) => x.text !== w[i].text).length;
@@ -228,7 +230,7 @@ test('命宮格局照年紀換講法：名稱、吉凶不變；孩子不寫公�
       }
     }
   }
-  assert.ok(differ.young > 10 && differ.old > 10, `換講法的格局太少：孩子 ${differ.young}、長輩 ${differ.old}`);
+  for (const [life, n] of Object.entries(differ)) assert.ok(n > 10, `換講法的格局太少：${life} ${n}`);
   // 重現的那幾句（大人原句照舊）
   assert.match(PATTERN_TEXT.祿馬交馳.work('遷移'), /適合業務、外勤、貿易/);
   assert.equal(PATTERN_TEXT.祿馬交馳.young('遷移'), '祿星和天馬同在遷移：好運和「動」結合，越動越有；多出門、多參加活動，機會跟著來。');

@@ -72,6 +72,8 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
   const quizLater = Number.isInteger(age) && age < QUIZ_AGE;
   // 學齡前還說不出想做什麼工作：表單、按鈕、選項卡都叫「想看的工作」（大人想看看合不合）
   const want = tot ? '想看' : '想做';
+  // 最在意的事也是大人選的：10 個月大的孩子不會「最在意收入」
+  const carer = tot ? '大人' : who;
   const modeOf = (y) => (y.old ? C.TIMELINE_MODE_OLD : C.TIMELINE_MODE);
   const MODE = old ? C.TIMELINE_MODE_OLD : C.TIMELINE_MODE;
   const ya = (y) => yearAge(y, input.date.y);
@@ -179,7 +181,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       young ? null : field('目前的工作', curSel),
       young ? null : svcBox,
       young || old ? null : field('這份工作做了多久', select('做了多久', plain(TENURES), state.tenure, (v) => { state.tenure = v; refresh(); })),
-      field(`${who}最在意的`, select(`${who}最在意的`, plain(PRIORITIES), state.priority, (v) => { state.priority = v; refresh(); })),
+      field(`${carer}最在意的`, select(`${carer}最在意的`, plain(PRIORITIES), state.priority, (v) => { state.priority = v; refresh(); })),
       young || old ? null : field('換工作時收入變少，能撐多久', select('收入變少能撐多久', plain(RUNWAYS), state.runway, (v) => { state.runway = v; refresh(); })),
       field(`${want}的工作（最多 ${MAX_TARGETS} 個）`, targetBox),
       extraBox,
@@ -288,7 +290,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
           old ? null : h('p', {}, h('b', { text: young ? '將來怎麼入行：' : '怎麼入行：' }), h('span', { text: job.entry })),
           old ? null : h('p', {}, h('b', { text: young ? '將來要補的能力：' : '要補的能力：' }), h('span', { text: job.skills })),
         ] : null,
-        h('p', {}, h('b', { text: `AI 的影響（${['低', '中', '高'][job.ai]}）：` }), h('span', { text: aiNoteOf(job, old) }))));
+        h('p', {}, h('b', { text: `AI 的影響（${['低', '中', '高'][job.ai]}）：` }), h('span', { text: aiNoteOf(job, old, tot) }))));
   }
 
   function paint(repaintTargets) {
@@ -328,7 +330,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       basis: basisOf(m, { rank: !old }),
       combos: m.combos,
       onGo: (view, o) => ctx.go(view, o),
-      whyTitle: `補充或修正${who}的想法`,
+      whyTitle: tot ? '大人先知道的事' : `補充或修正${who}的想法`,
       remedyTitle: '怎麼做',
       notice: promoText ? [h('p', { class: 'pt-line', id: 'job-promo-line' }, h('span', { class: 'pt-k so', text: '升官年' }), h('span', { text: promoText }))] : [],
       tail: actions(p, 'career', '工作與方向', summary),
@@ -361,8 +363,8 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
     // 還沒算進來的指標：講清楚去哪裡補（「做適合自己的事」不對應工作傾向，選了就不算缺）
     const missing = [
       !p.quiz ? (quizLater ? `興趣、性格（${QUIZ_AGE} 歲以後自己做「興趣與性格」測驗）` : '興趣、性格（做「興趣與性格」測驗）') : null,
-      !res.filled ? '準備度（在「讓分析更準」選技能、證照、學歷）' : null,
-      !res.priority ? `${who}在意的（選「${who}最在意的」）` : null,
+      !res.filled ? (tot ? '準備度（技能、證照長大再填）' : '準備度（在「讓分析更準」選技能、證照、學歷）') : null,
+      !res.priority ? `${carer}在意的（選「${carer}最在意的」）` : null,
     ].filter(Boolean);
     const q = res.quiz;
     fill(recBox, res.recommend.length ? h('section', { class: 'card', id: 'job-recommend' },
@@ -374,7 +376,7 @@ export async function drawCareer(p, input, opts, { ctx, actions, mayaTime, focus
       // 摺疊給 id：design-qa 用最多 4 層的 CSS 路徑當代號，和本事卡的「再看 N 個」撞號會讓鍵盤巡覽提早停
       res.recommend.length > 5 ? h('details', { class: 'more', id: 'job-rec-more' }, h('summary', { text: `再看 ${res.recommend.length - 5} 個` }), h('ul', { class: 'reasons' }, res.recommend.slice(5).map(recItem))) : null,
       h('details', { class: 'more' }, h('summary', { text: '分數怎麼算' }),
-        h('ul', { class: 'reasons' }, Object.entries(OVERALL_PARTS).map(([k, x]) => h('li', { class: 'tone-info' }, h('b', { text: `${k === 'priority' ? `${who}在意的` : x.label}（${Math.round(x.w * 100)}%）：` }), h('span', { text: x.desc })))),
+        h('ul', { class: 'reasons' }, Object.entries(OVERALL_PARTS).map(([k, x]) => h('li', { class: 'tone-info' }, h('b', { text: `${k === 'priority' ? `${carer}在意的` : x.label}（${Math.round(x.w * 100)}%）：` }), h('span', { text: x.desc })))),
         h('p', { class: 'small', text: `沒有的項目不算 0 分，權重按比例分給有的項目。${young ? '未滿 18 歲不推官方分類「基層技術工及勞力工」這一大類：這類工作不需要從小準備，推薦留給要花時間學、練的方向。' : '30 歲以上不推要從頭讀科系、考國考的工作。'}同一類工作只推 1 個、同一大類最多 3 個；同類的，還有工作性質、分數、收入都一樣的，寫在留下來那一個的「同一類還有」，不另外佔位置。` }),
         h('p', { class: 'hint', text: `收入：${WAGE_SOURCE}。擺攤用${STALL_SOURCE}（利潤是扣掉進貨、攤租等成本後的，還沒扣自己的工錢）。軍職、公職、公立學校老師、自己接案的不在調查裡，照實寫，不拿別的職類硬套。` }))) : null);
 

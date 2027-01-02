@@ -13,7 +13,7 @@ import { TAGS, TAG_STRESS, tagStress, tagLabel, ZIWEI_STARS } from '../js/core/r
 import { voiceProblems, jargonIn } from '../scripts/copy-rules.mjs';
 
 const TODAY = { y: 2026, m: 12, d: 18 };
-const LIVES = ['young', 'work', 'old'];
+const LIVES = ['tot', 'young', 'work', 'old'];
 const mk = (y, m, d, h, mi = 0) => ({ date: { y, m, d }, time: { h, mi }, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null });
 const chart = (I, gender) => buildZiwei(I, { gender, at: TODAY });
 const healthOf = (I, gender, z = chart(I, gender)) => buildReading({ ziwei: z, birth: I.date, today: TODAY, gender })

@@ -6,6 +6,7 @@ import { buildZiwei } from '../js/core/ziwei.js';
 import { PAIR_TEXT, PAIR_TEXT_LIFE, pairText, sanFang, decadeSanFang, mingPatterns, minorText } from '../js/core/ziwei-pattern.js';
 import { lifeAt } from '../js/core/age.js';
 import { voiceProblems } from '../scripts/copy-rules.mjs';
+import { totBad } from './helpers/tot.js';
 
 const ZW = buildZiwei({ date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, tz: 'Asia/Taipei', place: { lat: 25.04, lon: 121.5 } }, { gender: '男', at: { y: 2026, m: 11, d: 24 } });
 const palace = (z, name) => z.palaces.find((p) => p.name === name);
@@ -131,10 +132,11 @@ test('輔星、煞星的白話（V2 B8）：盤上會出現的 14 顆都有一�
   }
   assert.equal(seen.size, 14, [...seen].join('、'));
   for (const name of seen) {
-    for (const life of ['work', 'young', 'old']) {
+    for (const life of ['work', 'tot', 'young', 'old']) {
       const t = minorText(name, life);
       assert.ok(t.length >= 6 && t.length <= 24, `${name} ${life}：${t}`);
       assert.deepEqual(voiceProblems(t), [], `${name} ${life}`);
+      if (life === 'tot') assert.equal(totBad(t), null, `學齡前 ${name}：${t}`);
     }
     assert.doesNotMatch(minorText(name, 'young'), /主管|進帳|損失/, name);
     assert.doesNotMatch(minorText(name, 'old'), /主管|零用錢/, name);

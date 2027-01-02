@@ -1016,7 +1016,7 @@ const JI_FIX_TOT = {
   兄弟: '兄弟姊妹、玩伴之間：玩具分清楚、輪流玩，大人在旁邊看著。',
   夫妻: '感情是長大以後的事：現在先陪著把心情說出來，不悶在心裡。',
   子女: '和更小的孩子相處：大人在旁邊看著，先教輕輕摸、慢慢來。',
-  財帛: '東西要得快、丟得也快：玩具夠玩就好，壓歲錢爸媽先存好。',
+  財帛: '東西要得快、丟得也快：玩具夠玩就好，收好一樣再拿下一樣。',
   疾厄: '身體是最該照顧的地方：作息固定，健兒門診、預防針照時間去，不舒服早點看。',
   遷移: '出門多準備：要帶的東西列清單，過馬路抱好、牽好，坐車坐安全座椅。',
   僕役: FRIENDS_TOT,
@@ -1030,6 +1030,15 @@ const LU_DO_TOT = {
   命宮: '喜歡的事多讓孩子試', 兄弟: '多和兄弟姊妹、玩伴一起玩', 夫妻: '多抱、多說，孩子也學會貼心', 子女: '多唱歌、塗鴉、動手玩',
   財帛: '壓歲錢從小存起來', 疾厄: '每天活動身體，底子就打得好', 遷移: '多帶出門看看新的地方', 僕役: '多約玩伴、多見親友',
   交友: '多約玩伴、多見親友', 官祿: '多念故事、多教新東西', 田宅: '多留時間全家在一起', 福德: '每天留一段安靜玩的時間', 父母: '多和爸媽、長輩親近',
+};
+/**
+ * 學齡前弱的那一宮怎麼帶（接在「多從強項帶起；」後面）。以前套「○○方面多花時間陪」：
+ * 「爸媽和長輩方面多花時間陪」像是叫人去陪長輩，「自己的狀態方面」讀不通；夫妻、財帛是長大以後的事，不挑
+ */
+const WEAK_TOT = {
+  命宮: '鬧脾氣時先抱一抱、等一等', 兄弟: '和兄弟姊妹、玩伴一起玩時，大人多陪在旁邊', 子女: '玩沒玩過的東西時，大人多陪在旁邊',
+  疾厄: '吃飯、睡覺的時間盡量固定', 遷移: '出門的行程排鬆一點，回家多休息', 僕役: '和玩伴一起玩時，大人多陪在旁邊', 交友: '和玩伴一起玩時，大人多陪在旁邊',
+  官祿: '新的東西多重複幾次，不比快慢', 田宅: '家裡的擺設、作息少變動', 福德: '睡前多留一點時間安撫', 父母: '照顧的大人多碰面，做法講一致',
 };
 const FRIENDS_YOUNG = '同學、朋友的事不要一肩扛：交朋友多看一看，遇到不開心的事跟家人、老師說。';
 const JI_FIX_YOUNG = {
@@ -1162,11 +1171,13 @@ const MING_SO = {
     milled: '遇到挫折當磨練，不急著換方向；把一兩件擅長的事做深。', guard: '條件好更要選對方向，不在老地方跌倒。',
     good: '順著命宮主星的個性去發揮，事半功倍。', hard: '先把基本功和身體顧好，穩穩累積，比到處試有效。',
     strong: (weak) => `重要的事多借助強項${weak ? `；${weak}方面多準備、不硬撐` : ''}。`, again: '重要的決定多留緩衝',
+    lesson: '一生的功課', reward: '壓力大，也做得出成績',
   },
   tot: {
     milled: '一時做不到不急著幫忙做完：抱一抱，陪著再試一次。', guard: '條件好更要養好習慣：作息和規矩從小立。',
     good: '順著孩子的個性陪著玩、陪著試，事半功倍。', hard: '先把作息和身體顧好，一樣一樣慢慢教，比什麼都學有效。',
-    strong: (weak) => `多從強項帶起${weak ? `；${weak}方面多花時間陪` : ''}。`, again: '大人多花時間陪',
+    strong: (weak) => `多從強項帶起${weak ? `；${weak}` : ''}。`, again: '大人多花時間陪',
+    lesson: '平常就要多留意的', reward: '要多費心，費了心就看得到成果',
   },
   young: { again: '卡住就找家人、老師商量' },
   old: { milled: '遇到不順當磨練，不急著改變，一件一件慢慢來。', hard: '先把身體顧好，凡事慢慢來、穩穩過。', again: '重要的決定和家人商量' },
@@ -1184,6 +1195,7 @@ const MING_SO = {
 export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year = null, summary = null, mingTone = null, pattern = null, birthYear = null, life = 'work' }) {
   const W = who(name);
   const young = isKid(life);
+  const tot = life === 'tot';
   const old = life === 'old';
   const M = { ...MING_SO.work, ...MING_SO[life] };
   const D = (p) => dom(p, life);
@@ -1227,10 +1239,10 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
     const ji = S.mutagens.find((m) => m.mutagen === '化忌');
     if (lu && ji) {
       const same = bare(lu.palace) === bare(ji.palace);
-      const luji = same ? `${D(lu.palace)}是最大的福氣，也是最放不下的地方` : `${D(lu.palace)}是福氣，${D(ji.palace)}${life === 'tot' ? '要多留意' : '是功課'}`;
+      const luji = same ? `${D(lu.palace)}是最大的福氣，也是最放不下的地方` : `${D(lu.palace)}是福氣，${D(ji.palace)}${tot ? '要多留意' : '是功課'}`;
       const cross = [
         S.weak.includes(lu.palace) ? `不過${pal(lu.palace)}的三方四正偏弱：機會會來，要把握、不揮霍` : '',
-        S.strong.includes(ji.palace) ? `${pal(ji.palace)}的三方四正夠強：壓力大，也做得出成績` : '',
+        S.strong.includes(ji.palace) ? `${pal(ji.palace)}的三方四正夠強：${M.reward}` : '',
       ].filter(Boolean);
       points.push({
         tone: 'info', claim: luji,
@@ -1245,12 +1257,13 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
     }
     // 4. 強弱宮：每一宮的三方四正吉星多（強）或煞星多（弱）
     if (S.strong.length) {
-      // 孩子的弱宮是夫妻宮（感情）時不叫他「多準備」，改看下一個弱宮
-      const weakDo = young ? S.weak.find((p) => bare(p) !== '夫妻') : S.weak[0];
+      // 孩子的弱宮是夫妻宮（感情）時不叫他「多準備」，改看下一個弱宮；學齡前連財帛宮（將來的財運）也跳過
+      const skip = tot ? ['夫妻', '財帛'] : young ? ['夫妻'] : [];
+      const weakDo = S.weak.find((p) => !skip.includes(bare(p)));
       points.push({
         tone: 'info', claim: `強項：${S.strong.slice(0, 3).map(D).join('、')}`,
         because: `${S.strong.slice(0, 3).map(pal).join('、')}的三方四正吉星多${S.weak.length ? `；${S.weak.slice(0, 3).map(pal).join('、')}煞星偏多，要多花心力` : ''}。`,
-        so: M.strong(weakDo ? D(weakDo) : ''),
+        so: M.strong(weakDo ? (tot ? WEAK_TOT[bare(weakDo)] : D(weakDo)) : ''),
       });
     }
     // 5. 現在的大限（歲數是虛歲）
@@ -1275,7 +1288,7 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
     verdict = open
       ? `${W}的命${open}：${named ? `${seat}，` : ''}${firstClause}。`
       : `${seat ? `${W}的${seat}：` : ''}${firstClause}。`;
-    closing = decadeClosing(S.decades, { young, old, tot: life === 'tot' });
+    closing = decadeClosing(S.decades, { young, old, tot });
     // 徽章緊接著斷語「命宮沒有主星，借對宮的…」：借來的星標「借」，不寫成命宮自己坐的星（第二十七輪）
     badge = S.ming.stars.length ? `命宮${S.ming.borrowed ? '借' : ''}${S.ming.stars.join('')}` : null;
   } else {
@@ -1290,13 +1303,15 @@ export function ziweiMaster({ name = '你', natalJi = null, yearJi = null, year 
   // 6. 今年的化忌（孩子今年的化忌在夫妻宮講的是感情，這一年不列）
   if (yearJi && yearJi.palace && !(young && bare(yearJi.palace) === '夫妻')) {
     const same = natalJi && bare(natalJi.palace) === bare(yearJi.palace);
+    // 學齡前的財帛宮叫「將來的財運」，接在今年後面讀不通（「2026 年（4 歲）將來的財運要多花心力」）：這一年講現在做得到的
+    const about = tot && bare(yearJi.palace) === '財帛' ? '教孩子愛惜東西' : D(yearJi.palace);
     points.push({
       ...yearSpan([year], { birthYear }),
-      tone: 'bad', claim: `${yearLabel}${D(yearJi.palace)}要多花心力`,
+      tone: 'bad', claim: `${yearLabel}${about}要多花心力`,
       because: `${yearLabel}的流年化忌（卡關的記號）是${yearJi.star}，落在${W}的${pal(yearJi.palace)}${same ? '，和出生的化忌同一宮，今年更明顯' : ''}。`,
       // 和出生的化忌同一宮時，那一宮的做法已經看得到（斷語或福氣和功課那一點），這裡不再講一次。
       // 孩子不講「重要的決定」（第十九輪掃 2009 年出生的盤），長輩的大事和家人商量（和流年沖剋的長輩講法同一句）
-      so: same ? `和一生的功課是同一件事：今年加倍用心，${M.again}。` : J(yearJi.palace),
+      so: same ? `和${M.lesson}是同一件事：今年加倍用心，${M.again}。` : J(yearJi.palace),
     });
   }
   return {

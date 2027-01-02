@@ -9,7 +9,7 @@
 // 第二十七輪起不寫「幾個依據」：同一個系統兩處指向（官祿宮兩顆星、天頂和太陽）以前被數成兩個，寫「4 個依據」像四家同斷；
 // 「幾個系統」又是 App 腔，所以只列出依據、說都指向這一型，只有一個依據時才講明。
 
-import { NATURES, OLD_NATURE, TOT_PLAY, familyOf, sourceList } from './jobs.js';
+import { NATURES, OLD_NATURE, TOT_PLAY, TOT_STORY, familyOf, sourceList } from './jobs.js';
 import { RIASEC, interestFit } from './quiz.js';
 import { INDUSTRY } from './career.js';
 import { QUIZ_AGE, OLD_AGE } from './age.js';
@@ -284,7 +284,7 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
       tone: 'good',
       claim: `具體的工作（照${split ? (tops.length > 1 ? '這兩型' : '這一型') : '天賦'}分）`,
       because: `${groups.map((g) => `${g.nature.label}：${g.jobs.map((s) => `${s.job.name}（${s.overall.score}）`).join('、')}`).join('；')}。括號是綜合，收入、穩定、AI 影響都一起比過。`,
-      so: `${low.length ? `${low.join('、')}：命盤說得通，其他條件不支持，當備案。` : ''}${tot ? '每一個在做什麼，「綜合推薦」都有寫：先當故事講給孩子聽就好。' : young
+      so: `${low.length ? `${low.join('、')}：命盤說得通，其他條件不支持，當備案。` : ''}${tot ? '每一個在做什麼，「綜合推薦」都有寫：大人有個印象就好。' : young
         ? '每一個在「綜合推薦」都看得到在做什麼、收入多少；喜歡的加到想做的工作，跟其他選項並排比。'
         : `每一個在「綜合推薦」或用搜尋都看得到原因和收入；挑一個加到想做的工作，老師幫你排${idle ? '怎麼起步、什麼時候開始' : '怎麼轉、什麼時候轉'}。`}`,
     });
@@ -307,7 +307,7 @@ export function workFitReport({ career, quiz = null, pool = [], name = '你', yo
   } : tot ? {
     title: '從玩裡看出來',
     steps: [
-      `用孩子聽得懂的話，講「${first ? first.name : tops[0].jobs[0]}」每天在做什麼：當故事說。`,
+      `用孩子聽得懂的話，講${TOT_STORY[tops[0].key].map((x) => `「${x}」`).join('')}每天在做什麼：當故事說。`,
       '喜歡的玩具、圖畫書，一玩再玩、一念再念都好：一直回頭找的那一樣就是線索。',
       `過半年再回來看：${W}還是玩不膩的才是真的喜歡；大人覺得好、孩子沒興趣的先放著。`,
     ],

@@ -247,7 +247,7 @@ test('紫微流月流日看長輩（第十七輪）：官祿宮講手上的事�
   assert.equal(flowReading(z, at).focus, '工作和事業的事比較有感。');
   // 十二宮都走一次、三個年紀段都看：不會組出「的事的事」
   for (const p of z.palaces) {
-    for (const life of ['young', 'work', 'old']) {
+    for (const life of ['tot', 'young', 'work', 'old']) {
       const r = flowReading(z, { ...flows[0], index: p.index }, { life });
       assert.doesNotMatch(r.focus, /的事的事/, `${life} ${p.name}：${r.focus}`);
     }
@@ -293,7 +293,7 @@ test('今年和出生的化忌同一宮：孩子講卡住找家人、老師商�
   assert.equal(so('old'), '和一生的功課是同一件事：今年加倍用心，重要的決定和家人商量。');
   assert.equal(so('work'), '和一生的功課是同一件事：今年加倍用心，重要的決定多留緩衝。');
   assert.equal(so(undefined), so('work'));
-  for (const life of ['young', 'old', 'work']) assert.deepEqual(voiceProblems(so(life)), [], life);
+  for (const life of ['tot', 'young', 'old', 'work']) assert.deepEqual(voiceProblems(so(life)), [], life);
 });
 
 test('身宮看孩子：講長大以後和現在做得到的事，不寫「中年以後」「事業心重」；身宮在哪一宮不變（第十九輪）', () => {

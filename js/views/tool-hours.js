@@ -77,6 +77,9 @@ export async function drawHours(p, guessedInput, opts, { ctx, focus = () => {}, 
 
   // ── 老師怎麼看
   const life = lifeAt(birthY, todayY);
+  // 學齡前兩條線索都還沒有（測驗要國中以上才做，人生大事是結婚、換工作這些）：以前照樣請爸媽「填三件確定年份的大事」，
+  // 改成只講去哪裡查出生時間。已經填過的照樣列得出來、刪得掉
+  const tooYoung = life === 'tot' && !events.length && !p.quiz;
   const guessBy = guess ? guess.by.map((b) => HW.GUESS_BY[b]).join('、') : '';
   const master = () => {
     if (!known) return M.hoursMaster({ life, cands: shown, s, narrowed: !!span.id, guess: guess ? { name: slotOf(guess.slot).name, by: guessBy } : null, g, canGuess: !quizLater });
@@ -172,10 +175,10 @@ export async function drawHours(p, guessedInput, opts, { ctx, focus = () => {}, 
     span.id ? h('p', { class: 'muted small', text: `只在家人記得的時段（${span.label}）裡挑。` }) : null,
     h('ol', { class: 'guess-list' }, g.rows.slice(0, SHOW).map(guessRow)),
     g.rows.length > SHOW ? h('details', { class: 'more', id: 'guess-more' }, h('summary', { text: `其他 ${g.rows.length - SHOW} 個時辰` }), h('ol', { class: 'guess-list', start: String(SHOW + 1) }, g.rows.slice(SHOW).map(guessRow))) : null,
-  ] : h('p', { class: 'muted', text: known ? '還沒有線索：做過測驗，或填了人生大事，這裡會排出填寫的時間排第幾。' : '推出來的是最像的時辰，不是查證過的出生時間。先給線索：做測驗，或填三件確定年份的大事。' });
+  ] : h('p', { class: 'muted', text: tooYoung ? (known ? '測驗和人生大事都要長大才有，現在排不出填寫的時間對不對。想確認，對一下出生證明上的幾點幾分。' : '測驗和人生大事都要長大才有，現在推不出來。出生證明上有幾點幾分，照「怎麼找到真正的出生時間」去查最準。') : known ? '還沒有線索：做過測驗，或填了人生大事，這裡會排出填寫的時間排第幾。' : '推出來的是最像的時辰，不是查證過的出生時間。先給線索：做測驗，或填三件確定年份的大事。' });
 
   const nowSlot = guess ? slotOf(guess.slot) : null;
-  const clues = h('details', { class: 'more', id: 'hours-clues', open: cluesOpen.get(p.id) ?? !g.used.length, ontoggle: (e) => cluesOpen.set(p.id, e.target.open) },
+  const clues = tooYoung ? null : h('details', { class: 'more', id: 'hours-clues', open: cluesOpen.get(p.id) ?? !g.used.length, ontoggle: (e) => cluesOpen.set(p.id, e.target.open) },
     h('summary', { text: `線索：個性測驗、人生大事${events.length ? `（${events.length} 件）` : ''}` }),
     h('h3', { text: '線索一：個性（興趣與性格測驗）' }),
     p.quiz
@@ -194,14 +197,14 @@ export async function drawHours(p, guessedInput, opts, { ctx, focus = () => {}, 
     h('div', { class: 'event-add' }, typeSel, yearIn, h('button', { type: 'button', class: 'btn small', text: '加入', onclick: addEvent })));
 
   const guessCard = h('section', { class: 'card', id: 'hours-guess' },
-    cardHead(h, 'sparkle', '推測時辰（參考）', known ? '檢查填寫的時間在兩條線索裡排第幾' : '用個性和人生大事，挑出最像的時辰'),
+    cardHead(h, 'sparkle', '推測時辰（參考）', tooYoung ? '長大以後才有線索' : known ? '檢查填寫的時間在兩條線索裡排第幾' : '用個性和人生大事，挑出最像的時辰'),
     nowSlot ? h('div', { class: 'guess-now' },
       h('p', {}, h('b', { text: `目前採用的推測：${nowSlot.name}時（${nowSlot.range}）` }),
         h('span', { class: 'muted small', text: `　依${guessBy}${guess.at ? `，${guess.at} 推的` : ''}` })),
       h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small ghost', text: '取消推測（回到不知道時間）', onclick: () => saveP({ hourGuess: null }, '已取消推測的時辰') }))) : null,
     results,
     clues,
-    h('details', { class: 'more', id: 'guess-limits' }, h('summary', { text: '推測準不準？' }),
+    tooYoung ? null : h('details', { class: 'more', id: 'guess-limits' }, h('summary', { text: '推測準不準？' }),
       h('p', { class: 'small', text: '13 個時辰挑最像的，一定挑得出一張，就算資料是亂填的也一樣。所以每條線索都把資料打亂重算 300 次（測驗分數換到別的面向、人生大事換成隨機的年份），看打亂後最像的那張有多常一樣像：打亂了也常常一樣像，就和亂猜差不多。' }),
       h('p', { class: 'small', text: '人生大事的看法（流年命宮走到相關的宮、流年四化進那一宮、大限在那一宮）是命理老師校時辰常用的規則，本 App 整理成固定的計分，沒有研究證實。' }),
       h('p', { class: 'small', text: '用測驗推的時辰：上升星座、紫微命宮本來就是照測驗挑的，之後在「說中與不像」和老師解盤裡，這兩項不再拿來證明個性（不然就是自己證明自己）。' }),
@@ -211,8 +214,9 @@ export async function drawHours(p, guessedInput, opts, { ctx, focus = () => {}, 
     cardHead(h, 'book', '怎麼找到真正的出生時間', '比任何推算都準'),
     h('ul', { class: 'reasons' },
       h('li', { class: 'tone-good', text: '出生證明書上記到幾點幾分：正本在當初辦出生登記的戶政事務所（查驗後留存），可以向那裡申請影本；也可以問當初接生的醫院。' }),
-      h('li', { class: 'tone-good', text: '早期在家生、請產婆接生的：問家裡有沒有留下結婚時合八字用的紅紙（庚帖、八字帖），或以前請人算命留下的命書，上面常寫著出生時辰。' }),
-      h('li', { class: 'tone-info', text: '早期常晚報戶口：身分證上的日期可能比實際出生晚幾天到幾個月。以家人記得的生日（常是農曆）為準，在「我的」可以用農曆輸入。' }),
+      // 這兩條是講早年出生的人，學齡前的孩子用不上
+      life === 'tot' ? null : h('li', { class: 'tone-good', text: '早期在家生、請產婆接生的：問家裡有沒有留下結婚時合八字用的紅紙（庚帖、八字帖），或以前請人算命留下的命書，上面常寫著出生時辰。' }),
+      life === 'tot' ? null : h('li', { class: 'tone-info', text: '早期常晚報戶口：身分證上的日期可能比實際出生晚幾天到幾個月。以家人記得的生日（常是農曆）為準，在「我的」可以用農曆輸入。' }),
       h('li', { class: 'tone-info', text: '戶籍謄本、身分證通常只有日期，沒有時間。' })));
 
   // 有時間的人：時辰已經定了，比對、推測、怎麼查都是要用才打開的細節；還沒做測驗的小孩也不推（出生證明上就有）

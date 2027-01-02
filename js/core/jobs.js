@@ -61,6 +61,25 @@ export const TOT_PLAY = {
 };
 
 /**
+ * 學齡前講給孩子聽的工作：路上、圖畫書裡看得到的人，不用分數最高的那一份。
+ * 2027-01-02 用 60 位虛構的小小孩重現：「用孩子聽得懂的話，講「殯葬及有關工作人員」每天在做什麼：當故事說」，
+ * 還挑到典當、稅務人員、家畜飼育（綜合推薦收了官方的 380 種職業）
+ */
+export const TOT_STORY = {
+  manage: ['船長', '店長'],
+  expert: ['修車師傅', '木工師傅'],
+  create: ['畫家', '麵包師傅'],
+  sales: ['賣菜的攤販', '店員'],
+  stable: ['郵差', '圖書館員'],
+  care: ['護理師', '消防員'],
+  research: ['醫生', '科學家'],
+  free: ['農夫', '攝影師'],
+  finance: ['銀行行員', '收銀員'],
+  mobile: ['公車司機', '火車駕駛'],
+  public: ['歌手', '主持人'],
+};
+
+/**
  * 六十歲以上（age.js 的 OLD_AGE）每一型怎麼用。do：想找點事做（兼差、志工、幫家裡的忙）時最順手的事，接在「想找點事做就…」後面；
  * trap：長輩這一型要防的（大人版講業績起伏、錯過轉換的時機、收入不穩）；tip：老師叮嚀，照天賦換，不是每張同一句；
  * 叮嚀緊接在斷語（do）後面，不重講 do 的字（以前自由獨立型兩句都寫「時間自己排」）。
@@ -114,8 +133,15 @@ const AI_NOTE_OLD = [
   '例行的部分 AI 做得來：挑需要和人互動、靠經驗判斷的部分來做。',
 ];
 
-/** 這份工作和 AI 的關係（給畫面用）；old＝看 60 歲以上的人 */
-export const aiNoteOf = (job, old = false) => (old ? AI_NOTE_OLD : AI_NOTE)[job.ai];
+// 學齡前（2027-01-02）：不講「把時間留給專業」「要在這行長久」（那是已經在做這份工作的人的做法），只講孩子長大時這一行會怎麼變
+const AI_NOTE_TOT = [
+  'AI 取代不了這份工作的核心（現場判斷、人際信任、手藝，或是打造 AI 本身）：孩子長大時一樣要靠人做。',
+  '工作方式會被 AI 改變：孩子長大時，這份工作的做法會和現在不一樣。',
+  '例行的部分容易被 AI 自動化：孩子長大時，這一行留下來的是要判斷、要跟人溝通的部分。',
+];
+
+/** 這份工作和 AI 的關係（給畫面用）；old＝看 60 歲以上的人，tot＝學齡前 */
+export const aiNoteOf = (job, old = false, tot = false) => (tot ? AI_NOTE_TOT : old ? AI_NOTE_OLD : AI_NOTE)[job.ai];
 
 const j = (id, name, natures, wx, skills, entry, ai, status = false) => ({ id, name, natures, wx, skills, entry, ai, status, long: LONG_TRAINING[id] || null });
 // 要相關科系加國考（或師資培育加教甄）、養成期好幾年的工作：30 歲以上不放進「你可能沒想到的」推薦；自己選了就提醒養成期
@@ -602,7 +628,8 @@ const futureOf = (job) => Math.min(100, [85, 65, 40][job.ai] + (job.trend ? 10 :
 
 /**
  * 一個工作的綜合分數（0～100）和每一項的分數。
- * @param {{fit:object, readiness?:object|null, quiz?:object|null, priority?:object|null}} o priority：PRIORITIES 的那一項
+ * @param {{fit:object, readiness?:object|null, quiz?:object|null, priority?:object|null, who?:string}} o
+ *   priority：PRIORITIES 的那一項；who：在意的人（學齡前的孩子還說不出在意什麼，是大人選的，寫「大人在意的收入」）
  */
 export function overallOf(job, { fit, readiness = null, quiz = null, priority = null, who = '你' }) {
   const parts = [{ key: 'talent', value: fitPct(fit.score) }];
@@ -637,7 +664,7 @@ const SIMILAR_MAX = 3;
 export const familyOf = (x) => (x.soc ? x.soc.slice(0, 3) : x.group);
 /** 一張推薦卡看得到的東西：工作性質、綜合分數、每一項分數、收入。這幾樣都一樣，兩張卡就只差名字 */
 const lookOf = (s) => [[...s.job.natures].sort().join(), s.overall.score, s.overall.parts.map((x) => `${x.key}${x.value}`).join(), wageText(s.job)].join('|');
-export function recommendJobs({ ranked = [], ys = null, quiz = null, prof = {}, priority = null, exclude = [], age = null, young: kid = null, service = '', n = 10, who = '你' }) {
+export function recommendJobs({ ranked = [], ys = null, quiz = null, prof = {}, priority = null, exclude = [], age = null, young: kid = null, service = '', n = 10, who = '你', carer = who }) {
   // 未滿 18 歲不推官方大類 9（基層技術工及勞力工）：給孩子的是要花時間學、練的方向，這一類不需要從小準備。
   // 2026-12-17 用虛構的小寶（6 歲）、小安（15 歲）重現：推薦裡有街頭服務工、家庭清潔工、廢棄物收集工。技職類（大類 7、8）照推。
   // 是不是孩子跟著畫面的年紀段走（careerPlan 傳 young）；沒傳才用今天的實歲
@@ -647,7 +674,7 @@ export function recommendJobs({ ranked = [], ys = null, quiz = null, prof = {}, 
     .map((x) => {
       const fit = jobFit(x, { ranked, ys, who });
       const readiness = readinessOf(x, prof);
-      return { job: x, fit, readiness, overall: overallOf(x, { fit, readiness, quiz, priority, who }), similar: [] };
+      return { job: x, fit, readiness, overall: overallOf(x, { fit, readiness, quiz, priority, who: carer }), similar: [] };
     })
     .sort((a, b) => b.overall.score - a.overall.score || Number(a.job.official) - Number(b.job.official) || a.job.ai - b.job.ai);
   const picked = [];
@@ -854,6 +881,7 @@ export function careerPlan({
   const tot = life ? life === 'tot' : young && age < SCHOOL_AGE;
   // 六十歲以上：不排轉換路線，也不從全部工作裡挑推薦（那是找工作的人用的）；還在上班、有想做的工作，照樣比（第三十一輪）
   const old = life ? life === 'old' : Number.isInteger(age) && age >= OLD_AGE;
+  const carer = tot ? '大人' : W;
   // 孩子還在讀書：存過的「現在的工作」、軍警身分、作息、想換的時間都不算（畫面上也不問）
   const base = young ? null : jobOf(current);
   // 軍職看階級：軍官本來就在主管、專業人員那一層，士兵轉專業人員才是跳兩級
@@ -913,15 +941,15 @@ export function careerPlan({
       job: to,
       fit,
       readiness,
-      overall: overallOf(to, { fit, readiness, quiz, priority: pr, who: W }),
+      overall: overallOf(to, { fit, readiness, quiz, priority: pr, who: carer }),
       // 值不值得換：和現在的工作比時不算準備度（現在的工作沒有「準備度」可比，算進去會變成只要準備好了就該換）
-      desire: overallOf(to, { fit, quiz, priority: pr, who: W }),
+      desire: overallOf(to, { fit, quiz, priority: pr, who: carer }),
       ease: aiEaseOf(to),
       delta: curFit ? Math.round((fit.score - curFit.score) * 10) / 10 : null,
       distance: dist,
       bridge,
       plan,
-      ai: { level: AI_LEVEL[to.ai], note: aiNoteOf(to, old) },
+      ai: { level: AI_LEVEL[to.ai], note: aiNoteOf(to, old, tot) },
     };
   }).sort((a, b) => b.fit.score - a.fit.score);
 
@@ -1012,7 +1040,7 @@ export function careerPlan({
   const ei = eiOf(quiz);
   for (const it of items) {
     const interest = it.overall.parts.find((x) => x.key === 'interest');
-    if (interest && interest.value <= 35) notes.push({ tone: 'info', text: `興趣測驗：「${it.job.name}」偏「${interest.detail}」，${W}對這幾型的興趣偏低（${interest.value}）：做得來，但成就感來得慢，${tot ? '先用遊戲、圖畫書接觸看看' : young ? '先用營隊、社團試試' : old ? '先用志工或短期課程試' : '先用副業或短期課程試'}。` });
+    if (interest && interest.value <= 35) notes.push({ tone: 'info', text: `興趣測驗：「${it.job.name}」偏「${interest.detail}」，${W}對這幾型的興趣偏低（${interest.value}）：做得來，但成就感來得慢，${young ? '先用營隊、社團試試' : old ? '先用志工或短期課程試' : '先用副業或短期課程試'}。` });
     else if (interest && interest.value >= 75) notes.push({ tone: 'good', text: `興趣測驗：「${it.job.name}」偏「${interest.detail}」，正是${W}喜歡的類型（${interest.value}）。` });
     const people = it.job.natures.some((k) => ['public', 'sales', 'care'].includes(k));
     const focus = !people && it.job.natures.some((k) => ['research', 'expert'].includes(k));
@@ -1038,11 +1066,11 @@ export function careerPlan({
 
   // 綜合推薦：全部工作依綜合分數排（不含現在的、已選的），每一個附上轉過去差多遠、為什麼推薦
   // 長輩不列（畫面上整張不出現；深入說明改講適合做的事），也就不用算 120 個工作
-  const recommend = old ? [] : recommendJobs({ ranked, ys, quiz, prof, priority: pr, exclude: [current, ...targets], age, young, service: svc, n: 10, who: W })
+  const recommend = old ? [] : recommendJobs({ ranked, ys, quiz, prof, priority: pr, exclude: [current, ...targets], age, young, service: svc, n: 10, who: W, carer })
     .map((s) => ({ ...s, distance: cur && !cur.status ? distanceOf(cur, s.job) : null, reasons: recReasons(s, { quiz, who: W }) }));
   // 「適合什麼工作（深入說明）」照天賦分組挑具體工作用：同一把尺、多拿一些，不排除現在的工作（你現在的工作適合也要講）
   // 深入說明照天賦分組挑具體工作用：多拿一些（反正每個工作都已經算過分數），每一型才挑得到 3 個
-  const pool = old ? [] : recommendJobs({ ranked, ys, quiz, prof, priority: pr, exclude: [], age, young, service: svc, n: 120, who: W });
+  const pool = old ? [] : recommendJobs({ ranked, ys, quiz, prof, priority: pr, exclude: [], age, young, service: svc, n: 120, who: W, carer });
   const path = young || old ? null : choosePath({ from: cur, curFit, curOverall, items, priority: pr, runway, timing, years: workYears, pension, when, birthYear: by, late });
   // 軍警專長在民間對應的工作；用你現在的本事（技能、證照、科系）就搆得到的工作。
   // 長輩不列（第三十五輪）：和綜合推薦一樣是找工作的人用的，畫面上「本事能去哪裡」整張不出現；
@@ -1062,7 +1090,7 @@ export function careerPlan({
   // 60 歲前沒有可以排的年份時，改講 60 歲以後哪一年適合開始新的事
   // late：今年的流年快過完了，長輩版「哪一年適合開始新的事」也從明年看
   // from 是現在的工作（以前的軍職是 null）；was 是填了、但已經是以前的工作（畫面摘要寫「以前：」、民間對應的工作照列）
-  return { from: cur, was: cur === from ? null : from, curFit, curOverall, tenure, priority: pr && pr.value ? pr : null, runway, items, notes, timing, recommend, pool, path, name: W, pension, civil, ready, filled, service: svc, quiz: quizInfo,
+  return { from: cur, was: cur === from ? null : from, curFit, curOverall, tenure, priority: pr && pr.value ? pr : null, runway, items, notes: tot ? totNotes(items, W, pr) : notes, timing, recommend, pool, path, name: W, pension, civil, ready, filled, service: svc, quiz: quizInfo,
     birthYear: by, young, tot, old, late, years: years.map((y) => ({ year: y.year, level: y.level, score: y.score, tags: y.tags, life: lifeOfYear(y) })) };
 }
 
@@ -1080,6 +1108,29 @@ const LOW_TRAIT_OLD = {
   stab: '收入不固定：當作額外的收入，生活費另外準備好。',
   bal: '常要輪班或久站，先看體力受不受得了。',
 };
+
+// 學齡前：只講這份工作本身怎麼樣，怎麼應付（先存一筆、先和家人談好作息）是長大以後的事
+const LOW_TRAIT_TOT = { pay: '起薪不高，靠經驗和口碑慢慢往上', stab: '收入起伏大', free: '時間和做法都要照制度走', bal: '作息常要配合輪班' };
+
+/**
+ * 「補充或修正想法」看學齡前：想看的工作是大人挑的，想知道合不合。只講合不合、大人在意的那一項、現在不用做什麼；
+ * 怎麼入行是十幾年後的事，選項卡的「將來怎麼入行」本來就有。同一件事選了幾個工作都只講一次。
+ * 2027-01-02 用虛構的小芽（10 個月大）選 AI 工程師、法官、運動員重現：「先做一個解決真實問題的小工具當作品；但要被錄用，
+ * 還是要看得懂程式、會除錯、懂資安」「要法律系、司法官考試和受訓」「二十幾歲就要有成績」，「真的很想做，就從小規模試起」連講三次
+ */
+function totNotes(items, W, pr) {
+  const names = (list) => list.map((x) => `「${x.job.name}」`).join('');
+  const notes = [];
+  const say = (list, tone, text) => { if (list.length) notes.push({ tone, text: text(names(list), list.length > 1 ? '都' : '') }); };
+  say(items.filter((x) => x.fit.level === '要多花力氣'), 'info', (n, all) => `${n}對${W}${all}要多花力氣：不是不能做，是將來要比別人多花時間學。`);
+  if (pr && pr.attr) {
+    say(items.filter((x) => x.job[pr.attr] === 3), 'good', (n, all) => `${n}${all}符合大人最在意的「${pr.label}」。`);
+    say(items.filter((x) => x.job[pr.attr] === 1), 'info', (n, all) => `大人最在意「${pr.label}」，${n}這一項${all}偏低：${LOW_TRAIT_TOT[pr.attr]}。`);
+  }
+  say(items.filter((x) => x.job.long === 'young'), 'info', (n) => `${n}要從小練起：上小學前玩得開心就好，不用急著練。`);
+  say(items, 'info', () => '怎麼入行是十幾年後的事：現在不用準備，也不用先選定，孩子喜歡的會一直變。');
+  return notes;
+}
 
 /** 衝的年份（升遷、加薪、轉換）：順或偏順，而且有變動或升遷的訊號 */
 export const GO_TAGS = [...CHANGE_TAGS, '正官年', '正財年'];

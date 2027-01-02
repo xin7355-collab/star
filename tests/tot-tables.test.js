@@ -1,12 +1,15 @@
 // 學齡前（未滿 6 歲）的字，逐張表直接讀。
 // tests/tot.test.js 看的是各頁最後顯示的字：某一張表漏寫學齡前、虛構的那幾個人又剛好沒輪到那一格，就看不出來。
 // 2027-01-02 把表輪流拿掉學齡前那一份驗過：那邊用到的 86 張只有 31 張會變紅，這裡 103 張每一張都會。
+// 同一天看到函式覆蓋率從 99.6% 掉到 98.4%：會帶名字的 90 幾句是函式，這裡以前只讀它的原始碼、沒有呼叫，欄位名打錯字會印出
+// 「undefined」也不會紅。所以會帶名字的真的呼叫一次；不在表裡的（獨立的常數、「tot ? …」）讀原始碼逐句看。
 // 需要 Node 22.15 以上（module.registerHooks；CI 用 22 的最新版）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { readdirSync, readFileSync } from 'node:fs';
-import { totBad } from './helpers/tot.js';
+import { transform } from 'esbuild';
+import { totBad, totQuotes } from './helpers/tot.js';
 
 const SPY = new URL('./helpers/age-spy.js', import.meta.url).href;
 const CORE = new URL('../js/core/', import.meta.url);
@@ -20,9 +23,9 @@ const FILES = readdirSync(CORE).filter((f) => f.endsWith('.js') && f !== 'age.js
 for (const f of FILES) await import(new URL(f, CORE).href);
 const { TABLES } = await import(SPY);
 
-/** 表裡每一句字：字串照收，會帶名字的函式看它的原始碼（樣板字就寫在裡面） */
+/** 表裡每一句字：字串，或會帶名字、年份的函式（要看字就 String()，樣板字寫在原始碼裡） */
 function leaves(x, path = []) {
-  if (typeof x === 'string' || typeof x === 'function') return [[path.join('.'), String(x)]];
+  if (typeof x === 'string' || typeof x === 'function') return [[path.join('.'), x]];
   if (x instanceof Map) return [...x].flatMap(([k, v]) => leaves(v, [...path, k]));
   if (!x || typeof x !== 'object' || x instanceof RegExp) return [];
   return Object.entries(x).flatMap(([k, v]) => leaves(v, [...path, k]));
@@ -80,8 +83,9 @@ test('每一張年紀表的學齡前那一份，逐句都沒有上學、存錢�
   for (const { at, table } of TABLES) {
     for (const [path, tot] of totsOf(table)) {
       assert.ok(tot !== undefined, `${at} ${path.join('.')} 有上學的孩子、沒有學齡前`);
-      for (const [q, text] of leaves(tot)) {
+      for (const [q, x] of leaves(tot)) {
         n += 1;
+        const text = String(x);
         const word = totBad(text);
         if (!word) continue;
         const key = `${at.replace(/:.*$/, '')} ${q}|${text}`;
@@ -98,6 +102,75 @@ test('每一張年紀表的學齡前那一份，逐句都沒有上學、存錢�
 
 test('上學那一份講法太大的表，學齡前各有自己的話', () => {
   // 照檔名分開看：格局的白話在 master-texts.js、geju.js 各有一份，字一樣，只有一份漏寫也要抓得到
-  const words = (file) => TABLES.filter(({ at }) => at.startsWith(`core/${file}.js:`)).flatMap(({ table }) => totsOf(table).flatMap(([, tot]) => leaves(tot).map(([, text]) => text)));
+  const words = (file) => TABLES.filter(({ at }) => at.startsWith(`core/${file}.js:`)).flatMap(({ table }) => totsOf(table).flatMap(([, tot]) => leaves(tot).map(([, x]) => String(x))));
   assert.deepEqual(OWN_WORDS.filter(([file, , text]) => !words(file).some((t) => t.includes(text))).map(([file, name, text]) => `${file} ${name}：${text}`), []);
+});
+
+/** 讀到沒給的欄位就丟錯：欄位名打錯字，平常只會默默在句子裡印出「undefined」 */
+const strict = (o) => new Proxy(o, { get(t, k) { if (typeof k === 'string' && !(k in t)) throw new Error(`沒有「${k}」這個欄位`); return t[k]; } });
+/** 參數名 → 呼叫端實際會傳的東西。新的參數名不在這裡會紅：看呼叫端傳什麼，補一個進來 */
+const ARGS = {
+  W: '小芽', P: '小芽', Y: '2028 年（2 歲）', y: '2028 年（2 歲）', both: true, span: '這幾年', d: '東', animal: '豬', at: '命宮', fire: '火星',
+  list: '專業服務、收租', age: 18, from: '2044（18 歲）', n: strict({ key: 'create', name: '創作', edge: '點子多' }),
+};
+/** o：綜合解讀老師叮嚀收到的那一包（synthesis.js 的 synthClosing）；今年還早、快過完 × 有沒有要小心的事 */
+const CLOSE_ARGS = [true, false].flatMap((late) => ['', '身體先顧好'].map((guard) => strict({ guard, late, now: late ? '過年前' : '今年', Y: ARGS.Y, under50: true })));
+const paramsOf = (f) => String(f).split('=>')[0].replace(/[()]/g, '').split(',').map((x) => x.trim()).filter(Boolean);
+
+test('會帶名字、年份的句子真的呼叫一次：沒有缺字、欄位名沒打錯，套進去之後的字也合用', () => {
+  const bad = [];
+  let n = 0;
+  for (const { at, table } of TABLES) {
+    for (const [path, tot] of totsOf(table)) {
+      for (const [q, f] of leaves(tot).filter(([, x]) => typeof x === 'function')) {
+        const names = paramsOf(f);
+        const where = `${at} ${[...path, q].filter(Boolean).join('.')}`;
+        const missing = names.filter((k) => k !== 'o' && !(k in ARGS));
+        if (missing.length) { bad.push(`${where}：ARGS 沒有「${missing.join('、')}」的樣本`); continue; }
+        for (const o of names.includes('o') ? CLOSE_ARGS : [null]) {
+          n += 1;
+          try {
+            const said = leaves(f(...names.map((k) => (k === 'o' ? o : ARGS[k])))).map(([, x]) => String(x));
+            if (!said.length) bad.push(`${where}：沒有回傳字`);
+            for (const t of said) if (!t || /undefined|NaN|null|\[object|=>/.test(t) || totBad(t)) bad.push(`${where}〔${totBad(t) || '缺字'}〕${t}`);
+          } catch (e) { bad.push(`${where}：${e.message}`); }
+        }
+      }
+    }
+  }
+  assert.ok(n > 120, `只呼叫了 ${n} 次`);
+  assert.deepEqual(bad, []);
+});
+
+/** 對照用的原名：畫面顯示的是換過的那一個（「見長輩」），或整項拿掉 */
+const ORIGINAL_NAMES = ['見重要的人（面試、客戶、主管）', '報到、面試'];
+
+test('不在年紀表裡的學齡前字（獨立的常數、「tot ? …」、直接寫的「tot: …」）也逐句沒有上學、上班、不安全的事', async () => {
+  const bad = [];
+  const names = new Set();
+  let n = 0;
+  for (const dir of ['core', 'views', 'ui']) {
+    const url = new URL(`../js/${dir}/`, import.meta.url);
+    for (const f of readdirSync(url).filter((x) => x.endsWith('.js'))) {
+      const { code } = await transform(readFileSync(new URL(f, url), 'utf8'), { legalComments: 'none', charset: 'utf8' });
+      for (const [name, text] of totQuotes(code)) {
+        n += 1;
+        names.add(`${f} ${name}`);
+        if (totBad(text) && !ORIGINAL_NAMES.includes(text)) bad.push(`${dir}/${f} ${name}〔${totBad(text)}〕${text}`);
+      }
+    }
+  }
+  assert.ok(n > 1800, `只讀到 ${n} 句`);
+  // 三種寫法都讀得到：獨立的常數、行內判斷、直接寫的 tot:（奇門半夜那一句不在年紀表裡）
+  for (const k of ['qimen-master.js CLOSE_TOT', 'maya-master.js 行內', 'qimen-master.js tot:']) assert.ok(names.has(k), `讀不到 ${k}`);
+  assert.deepEqual(bad, []);
+});
+
+test('讀原始碼的小工具：只讀學齡前那一段，不會把後面大人的字一起算進來', () => {
+  const read = (src) => totQuotes(src).map(([, t]) => t);
+  assert.deepEqual(read('const A_TOT = { x: "睡飽", y: (w) => `${w ? "抱抱" : "陪玩"}就好` }; const B = { x: "考試" };'), ['睡飽', '${w ? "抱抱" : "陪玩"}就好']);
+  assert.deepEqual(read('const t = tot ? a ? "睡飽" : "陪玩" : young ? "考試" : "上班";'), ['睡飽', '陪玩']);
+  assert.deepEqual(read('say(life === "tot" ? ["睡飽", b] : ["考試"], "上班");'), ['睡飽']);
+  assert.deepEqual(read('const M = { work: "上班", tot: ["睡飽", "陪玩"], young: "考試" };'), ['睡飽', '陪玩']);
+  assert.deepEqual(read('const KID_TOTAL = { young: "考試" }; const x = total ? "上班" : "加班";'), []);
 });

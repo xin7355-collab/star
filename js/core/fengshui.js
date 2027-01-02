@@ -80,6 +80,21 @@ const STAR_INFO = {
   8: { name: '八白左輔', kind: 'good', theme: '正財、置產（傳統財星）', tip: '擺黃水晶、聚寶盆或陶瓷擺件，保持乾淨明亮' },
   9: { name: '九紫右弼', kind: 'good', theme: '喜慶、名聲', tip: '擺紅色、紫色物品或綠色植物，燈要亮' },
 };
+/**
+ * 看學齡前的孩子時的逐星建議。2027-01-02 用 60 位虛構的小小孩重現：四綠寫「考試、升職、讀書。書桌放這裡，或擺四支水養的富貴竹」，
+ * 一白叫人擺小魚缸、二黑和五黃放銅葫蘆、六帝錢，和同一頁「小擺件、植物、魚缸都放在孩子拿不到的地方」打架。化解的五行照舊，換成顏色
+ */
+const STAR_TOT = {
+  1: { theme: '人緣、貴人', tip: '保持乾淨明亮，適合全家一起待著' },
+  2: { tip: '用白色、金色的收納箱化解，保持安靜；不要放紅色東西，避免動土' },
+  3: { tip: '鋪紅色的地墊化解；這裡不要放綠色植物' },
+  4: { theme: '文昌，學新東西', tip: '圖畫書、玩具箱放這裡' },
+  5: { theme: '五黃煞，傳統上最要避開的一方', tip: '保持安靜、不要動土裝修；用白色、金色的收納箱化解；不要放紅色、不要點燈' },
+  6: { tip: '保持明亮，收納箱用白色、黃色' },
+  7: { tip: '用藍色、黑色的地墊化解，門窗留意安全' },
+  8: { tip: '保持乾淨明亮' },
+  9: { tip: '燈要亮，地墊、收納箱用紅色、紫色' },
+};
 /** 某顆星入中宮後，依洛書順序飛到八方 */
 function flyFrom(center) {
   const at = flyAt(center);
@@ -532,11 +547,12 @@ export function buildFengshui({ bazi = null, ziwei = null, birth, gender = null,
   const now = before ? '立春前' : '今年';
   // 吉星落在太歲、歲破（吉星不會和五黃、二黑同一格）：那裡保持明亮乾淨就好，和下面財星那一行一致；
   // 以前照樣叫人擺東西、點燈（2029 年九紫在西，西是太歲；2032 年九紫在北是太歲、八白在南是歲破）
-  const goodStars = fs.stars.filter((s) => s.kind === 'good' && s.dir !== '中').map((s) => {
+  const stars = tot ? fs.stars.map((s) => ({ ...s, ...STAR_TOT[s.star] })) : fs.stars;
+  const goodStars = stars.filter((s) => s.kind === 'good' && s.dir !== '中').map((s) => {
     const w = badAt(bad, s.dir);
     return w ? { ...s, tip: `${now}這裡是${w.join('、')}所在：保持明亮乾淨就好，不另外擺東西` } : s;
   });
-  const badStars = fs.stars.filter((s) => s.kind === 'bad');
+  const badStars = stars.filter((s) => s.kind === 'bad');
   const sheng = personal ? personal.stars.find((s) => s.key === '生氣').dir : null;
   const nine = fs.stars.find((s) => s.star === 9);
   const eight = fs.stars.find((s) => s.star === 8);
@@ -591,7 +607,7 @@ export function buildFengshui({ bazi = null, ziwei = null, birth, gender = null,
   // 這個月的九紫落在那一年的五黃、二黑、太歲、歲破：不叫人加強。以前照寫「可以加強擺設」，
   // 2032 年 3 月九紫到西北，同一張表上面才寫「五黃在「西北」，不要放紅色或點燈」
   const w9 = badAt(bad, m9.dir);
-  plan.push(`這個月（${month.from.m}/${month.from.d}–${month.to.m}/${month.to.d}）：五黃飛到「${place(m5.dir)}」，那裡這個月也不要動工；九紫到「${place(m9.dir)}」，${w9 ? `那裡${now}有${w9.join('、')}，保持乾淨就好、不加強擺設` : '可以加強擺設'}。`);
+  plan.push(`這個月（${month.from.m}/${month.from.d}–${month.to.m}/${month.to.d}）：五黃飛到「${place(m5.dir)}」，那裡這個月也不要動工；九紫到「${place(m9.dir)}」，${w9 ? `那裡${now}有${w9.join('、')}，保持乾淨就好、不加強擺設` : tot ? '燈可以開亮一點' : '可以加強擺設'}。`);
   if (personal) plan.push(`${tot ? '孩子的床和常坐的位置' : '床頭與辦公座位'}不要放在你的絕命方「${personal.stars.find((s) => s.key === '絕命').dir}」與五鬼方「${personal.stars.find((s) => s.key === '五鬼').dir}」。`);
 
   if (safe) plan.push(`安全第一：${safe}`);
