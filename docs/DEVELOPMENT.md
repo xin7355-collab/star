@@ -124,10 +124,13 @@
 - 年份帶實歲：畫面上「哪一年會發生什麼」一律寫 `2030（42 歲）`，用 `js/core/age.js` 的 `yearAge()`／`spanAge()`。
   歲數用 `bazi.birthYear`（或 `input.date.y`），不要用 `pillarYear`：立春前出生的人會差一歲。大運、紫微大限是虛歲，寫「虛歲 31–40 歲」。
   只列年份、沒有個人事件的地方（風水的年、奇門）不加；家人只在「要留意的家人」那一行加。
-- 照年紀講：`js/core/age.js` 的 `lifeAt()` 分四段（未滿 6 歲 `tot`、6～17 歲 `young`、18～59 歲 `work`、60 歲以上 `old`），只換講法、不換判斷。
+- 照年紀講：`lifeAt()` 分四段（未滿 6 歲 `tot`、6～17 歲 `young`、18～59 歲 `work`、60 歲以上 `old`），只換講法、不換判斷。
+  分界寫在 `js/core/life-stage.js`（App 一打開就要用，所以拆成小檔），`js/core/age.js` 轉出：平常從 `age.js` 拿，第一波載入的檔從 `life-stage.js` 拿。
   「是不是孩子」用 `isKid()`；有 `young` 的文字表用 `withTot({…})` 包起來，學齡前的字寫在同一張表的 `tot:`。
   查表寫的是 `表[life] || 表.work`，漏包一張，學齡前的孩子就會默默變回大人的講法，所以 `tests/tot-tables.test.js` 直接讀每一張表。
   用字規則在 `.claude/rules/life-stage.md`（改到這些檔才載入）。
+- 寫「你」還是寫名字：核心用 `js/core/you-name.js` 的 `callOf(人, 年紀, 匿名)`，畫面用 `ctx.callOf(人)`，不要自己看 `self` 決定。
+  未滿 6 歲的 App 主人也叫名字、匿名的叫「孩子」，因為看畫面、收到圖卡的都是大人。規則在 `.claude/rules/who-voice.md`。
 - 老師卡（`masterCard`）的字照 `docs/specs/teacher-voice.md`：專業（寫依據）、明確（直接斷）、簡單（一句一件事）。
   禁用語在 `scripts/copy-rules.mjs` 的 `VOICE_RULES`（猜測語、App 腔、解說算法、「老師看你的…：」開場），
   `tests/helpers/copy-lint.js` 的 `lintMaster()` 與 `npm run qa:copy`（E 類）都會擋。改字時照算出來的寫；判斷不對就改計算（規範最後一節），不要只把話講圓。

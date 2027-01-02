@@ -7,6 +7,7 @@ import { buildBazi, ganzhiTone, yongShen } from '../js/core/bazi.js';
 import { geju } from '../js/core/geju.js';
 import { lifeAt } from '../js/core/age.js';
 import { baziCard, baziCardAnon, baziMaster } from '../js/core/master-texts.js';
+import { callOf, youTo } from '../js/core/you-name.js';
 import { dominantShishen } from '../js/core/reading.js';
 import { DAYMASTER } from '../js/core/reading-texts.js';
 import { agreementOf } from '../js/core/ys-methods.js';
@@ -45,6 +46,24 @@ test('寫名字的：出生時間、四柱、日主，還有老師卡外面那�
     }
     assert.equal(spec.lines.length, 5, `${label}：日主一行、斷語、三句結論`);
     if (!p.self) assert.doesNotMatch(all.replace(/「[^」]*」/g, ''), /你/, label);
+  }
+});
+
+test('學齡前的孩子：匿名的寫「孩子」，App 主人就是小小孩時寫名字（沒改過名字的寫「孩子」）；收到圖的是大人，都不寫「你」', () => {
+  for (let k = 0; k < 40; k += 1) {
+    const t = new Date(Date.UTC(2022, 0, 10 + k * 45));
+    const p = { self: true, date: { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() }, time: k % 5 ? { h: (k * 7) % 24, mi: 30 } : null, gender: k % 2 ? '男' : '女' };
+    const b = baziOf(p);
+    const o = partsOf(b);
+    const label = `${p.date.y}-${p.date.m}-${p.date.d}`;
+    assert.equal(o.life, 'tot', label);
+    for (const name of ['小芽', '我']) {
+      const me = { ...p, name };
+      const spec = baziCard(me, b, baziMaster({ name: callOf(me, o.life), ...o }), o.life);
+      for (const l of spec.lines) assert.equal(youTo(l, '＊'), l, `${label} ${name}：${l}`);
+    }
+    const { lines } = baziCardAnon(o);
+    for (const l of lines) assert.equal(youTo(l, '＊'), l, `${label} 匿名：${l}`);
   }
 });
 

@@ -82,11 +82,12 @@ export function mountLotto(root, ctx) {
     const me = ctx.getPeople().find((p) => p.self && p !== person);
     const meInput = me ? ctx.inputOf(me) : null;
     const canSwitch = meInput && !isKid(lifeAt(meInput.date.y, today.y));
+    const who = ctx.callOf(person);
     return h(
       'section',
       { class: 'card', id: 'lotto-young' },
       cardHead(h, 'balls', '幸運號碼', '滿 18 歲才看'),
-      h('p', { class: 'summary', text: `${person.self ? '' : person.name}未滿 18 歲，不看偏財走勢、不選幸運號碼：${life === 'tot' ? '壓歲錢' : '零用錢'}不是偏財，彩券也要滿 18 歲才能買。` }),
+      h('p', { class: 'summary', text: `${who === '你' ? '' : who}未滿 18 歲，不看偏財走勢、不選幸運號碼：${life === 'tot' ? '壓歲錢' : '零用錢'}不是偏財，彩券也要滿 18 歲才能買。` }),
       canSwitch ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn primary', text: '看我的號碼', onclick: () => ctx.setActive(me.id) })) : null,
     );
   }

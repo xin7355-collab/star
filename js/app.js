@@ -16,6 +16,8 @@ import { enterView, applyMotion, settle, motionPolicy, whenQuiet, watchJank } fr
 import { openProcesses, reloadCard } from './ui/fold.js';
 import { zoneToday, DEFAULT_TZ } from './core/tz.js';
 import { applyHourGuess } from './core/hour-windows.js';
+import { lifeAt } from './core/life-stage.js';
+import { callOf } from './core/you-name.js';
 import { watchGlossary } from './ui/glossary-ui.js';
 import { watchYou } from './ui/you-watch.js';
 import { mountToTop } from './ui/jump-nav.js';
@@ -119,6 +121,16 @@ function natalOf(person) {
 
 function activePerson() {
   return state.people.find((p) => p.id === state.settings.activeId) || null;
+}
+
+const lifeOf = (p) => lifeAt(inputOf(p)?.date.y, zoneToday(DEFAULT_TZ).y);
+
+// 怎麼叫這一位（core/you-name.js）。看今年幾歲要先讀生日，而畫面每變一批就問一次：同一筆資料只算一次
+const calls = new WeakMap();
+function callOfPerson(p) {
+  if (!p) return '你';
+  if (!calls.has(p)) calls.set(p, callOf(p, p.self ? lifeOf(p) : null));
+  return calls.get(p);
 }
 
 // 頁首的「目前查看的人」：每一頁同一個位置，改的是全域的 activeId，運勢、命盤、占卜一起換。
@@ -230,6 +242,9 @@ const ctx = {
   getNatal: () => natalOf(activePerson()),
   natalOf,
   inputOf,
+  callOf: callOfPerson,
+  // 在別人那一頁提到這一位：寫存的名字。小小孩的名字還是預設的「我」就寫「孩子」：看畫面的是媽媽，「媽媽和我最要磨合」會讀成她和自己
+  nameOf: (p) => (callOfPerson(p) === '孩子' ? '孩子' : p.name),
   getSettings: () => state.settings,
   saveSettings(patch) {
     state = { ...state, settings: { ...state.settings, ...patch } };
@@ -316,7 +331,8 @@ const ctx = {
   sheet,
   share(spec, filename, more) {
     // 匿名版要藏的名字：名單上每個人的暱稱、本名、藝名（配對、家人的圖卡會出現別人的名字）
-    const anonymize = (s) => anonymizeSpec(s, namesOf(state.people));
+    const kids = namesOf(state.people.filter((p) => lifeOf(p) === 'tot')).flat();
+    const anonymize = (s) => anonymizeSpec(s, namesOf(state.people), kids);
     // 圖卡程式按了分享才載入：第一次打開的下載量預算（360KB）只剩 1KB 多，不放進一開始就下載的檔案（2026-12-15）。
     // 換版途中新舊檔案混用時照全 App 的做法自動重載一次（failureText），沒網路就說要確認網路
     return import('./ui/poster.js')
@@ -336,9 +352,8 @@ $('#app-ver').textContent = `星命玄境　版本 ${APP_VER}`;
 watchGlossary($('#main'));
 // 看別人的盤時，運勢、命盤畫面上的「你」換成對方的名字（ui/you-watch.js）；占卜（樂透除外）、我的講的是看的人，不換。
 // 被看的是誰和各分頁一樣：運勢看頁首選的人，命盤沒選人時看名單第一個
-const whoOf = (p) => (p && !p.self && p.name ? p.name : '你');
-watchYou($('#view-today'), () => whoOf(activePerson()));
-watchYou($('#view-destiny'), () => whoOf(activePerson() || state.people[0]));
+watchYou($('#view-today'), () => callOfPerson(activePerson()));
+watchYou($('#view-destiny'), () => callOfPerson(activePerson() || state.people[0]));
 // 往下滑超過兩屏才出現的「回到頂端」（長頁面，第二次介面健檢 P5-1）
 mountToTop();
 // 一頁一頁接錯誤：以前「我的」算錯，接在後面的運勢和整個 App 都跟著空白

@@ -219,7 +219,8 @@ export function mountJiehuo(root, ctx) {
   const genderSel = h('select', { 'aria-label': '問事的人', onchange: () => { genderTouched = true; } }, [['男', '男生'], ['女', '女生'], ['', '不填（對方看應爻）']].map(([value, text]) => h('option', { value, text })));
   const genderField = h('div', { class: 'field', hidden: true }, h('span', { class: 'field-label', text: '問事的人' }), genderSel);
   function paintGender() {
-    if (!genderTouched) genderSel.value = askerGender(ctx.getPeople()) || '';
+    // 「我」是小小孩時（第一位填的是寶寶）問事的是爸媽：不拿孩子的性別當預設
+    if (!genderTouched) genderSel.value = askerGender(ctx.getPeople().filter((p) => ctx.callOf(p) === '你')) || '';
     genderField.hidden = !(topicId === 'love' || (topicId === 'family' && whomSel.value === 'spouse'));
   }
   function fillWhom() {
@@ -669,7 +670,7 @@ export function mountJiehuo(root, ctx) {
     const [prof, { buildCareer }, T, { BLOOD }, F] = await Promise.all([
       loadProfile(ctx, p, input, opts, { withName: false }), import('../core/career.js'), import('../core/choose-days.js'), import('../core/blood.js'), import('../core/fengshui.js'),
     ]);
-    const who = p.self ? '你' : p.name;
+    const who = ctx.callOf(p);
     const career = buildCareer({ natal: prof.natal, bazi: prof.bazi, ziwei: prof.ziwei, birth: input.date, bloodType: p.bloodType || '', today, lifePathNumber: prof.lifePathNumber, who, byAge: true });
     const area = prof.reading.areas.find((a) => a.id === topic.area);
     const days = T.chooseDays(topic.activity, { from: today, days: 30, bazi: prof.bazi, natal: prof.natal, gender: p.gender || null }).best.slice(0, 3);

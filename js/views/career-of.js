@@ -5,6 +5,7 @@
 import { ageToday, lifeAt, lateInYear, ADULT, isKid } from '../core/age.js';
 import { careerMaster, careerPlan, sanitizeCareer } from '../core/jobs.js';
 import { workFitReport } from '../core/work-fit.js';
+import { callOf } from '../core/you-name.js';
 import { ziweiOpts } from './profile.js';
 
 export const EMPTY_CAREER = { current: '', tenure: '', priority: '', runway: '', targets: [] };
@@ -34,7 +35,7 @@ export async function careerOf(p, profile, input, opts) {
   const old = life === 'old';
   // 孩子的工作運從 18 歲那年排起（和人生專題財運、感情、置產同一條線）
   const from = young ? input.date.y + ADULT : null;
-  const who = p.self ? '你' : p.name;
+  const who = callOf(p, life);
   // byAge：前三年排到 60 歲以後的那幾年（快 60 歲的人）「這一年做什麼」照長輩講；60 歲前都是上班年紀，講法不變（第三十二輪）
   const build = (name) => C.buildCareer({ natal, bazi, ziwei, birth: input.date, bloodType: p.bloodType || '', today, lifePathNumber, from, who: name, young, tot, old, byAge: true });
   const r = build(who);

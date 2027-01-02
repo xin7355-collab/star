@@ -2,6 +2,7 @@
 //
 // 規則：
 // - 單人圖卡：「王小明的八字」→「八字」：名字後面接「的」就連「的」一起拿掉，比「某人的八字」自然；其他地方的名字換成「某人」。
+//   未滿 6 歲的換成「孩子」，和「一張圖看完」的匿名版同一個叫法（you-name.js）：「某人今天要守一點：作息照平常」看不出在講小孩。
 // - 多人圖卡（spec.multi：配對、合盤）：每個人依出現順序換成 A、B、C…，同一個人的暱稱、本名、藝名都是同一個字母。
 //   全部換成「某人」的話，「王小明的太陽 三分相 陳小華的月亮」只剩「太陽 三分相 月亮」，合盤也看不出哪一組是誰。
 // - 一個字的暱稱（「我」「媽」）要前面是開頭或分隔符號、後面是分隔符號（或「的」）才當成名字：一般句子常出現這些字，全部換會把內容換壞。
@@ -27,16 +28,17 @@ function groupsOf(names) {
 }
 
 /** 單人圖卡：一段文字裡的名字處理掉（names 已經由長到短排好，避免「小明」先把「王小明」切壞） */
-function maskText(text, names, { inTitle }) {
+function maskText(text, names, { inTitle, kids }) {
   let out = String(text);
   for (const name of names) {
+    const to = kids.includes(name) ? '孩子' : '某人';
     if (name.length >= 2) {
-      out = out.split(`${name}的`).join('').split(name).join('某人');
+      out = out.split(`${name}的`).join('').split(name).join(to);
     } else if (inTitle) {
       const n = escape(name);
       out = out
         .replace(new RegExp(`(^|[${SEP}])${n}的`, 'g'), '$1')
-        .replace(new RegExp(`(^|[${SEP}])${n}(?=$|[${SEP}])`, 'g'), '$1某人');
+        .replace(new RegExp(`(^|[${SEP}])${n}(?=$|[${SEP}])`, 'g'), `$1${to}`);
     }
   }
   return out.replace(/^[・\s]+|[・\s]+$/g, '').trim();
@@ -71,9 +73,10 @@ function labelPeople(out, keys, groups) {
 /**
  * @param {object} spec 圖卡內容（title、subtitle、lines、big、bigLabel、bars、private、multi）
  * @param {Array<string|string[]>} names 要藏起來的名字：一人一組（namesOf 的結果），或一串名字
+ * @param {string[]} [kids] 其中未滿 6 歲的名字：單人圖卡寫「孩子」
  * @returns {object} 匿名版的圖卡內容（原本的不會被改到）
  */
-export function anonymizeSpec(spec, names) {
+export function anonymizeSpec(spec, names, kids = []) {
   const groups = groupsOf(names);
   const out = { ...spec };
   for (const key of spec.private || []) delete out[key];
@@ -84,8 +87,8 @@ export function anonymizeSpec(spec, names) {
     labelPeople(out, keys, groups);
   } else {
     const list = [...new Set(groups.flat())].sort((a, b) => b.length - a.length);
-    for (const key of keys) out[key] = maskText(out[key], list, { inTitle: key === 'title' });
-    if (Array.isArray(out.lines)) out.lines = out.lines.map((l) => maskText(l, list, { inTitle: false })).filter(Boolean);
+    for (const key of keys) out[key] = maskText(out[key], list, { inTitle: key === 'title', kids });
+    if (Array.isArray(out.lines)) out.lines = out.lines.map((l) => maskText(l, list, { inTitle: false, kids })).filter(Boolean);
   }
   if (!out.title) out.title = '星命玄境';
   return out;

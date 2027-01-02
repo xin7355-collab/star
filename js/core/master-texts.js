@@ -21,7 +21,7 @@ import { SHENGXIAO, ZHI } from './calendar.js';
 import { who, liuheAnimal, boostFor } from './today-master.js';
 import { yearAge, yearsAge, spanAge, ageAt, OLD_WORK, withTot, isKid } from './age.js';
 import { pickTop } from './master-pick.js';
-import { youTo } from './you-name.js';
+import { callOf, youTo } from './you-name.js';
 import { natalSpan, decadeSpan, yearSpan, monthSpan, withSpan, calendarYear, YEAR_RULE } from './span.js';
 import { GAP_BAZI } from './data-gap.js';
 import { isGood, isBad } from './levels.js';
@@ -953,8 +953,9 @@ const sayings = (m) => [m.verdict, ...pickTop(m.points).map((x) => `${x.claim}�
  * @param {{name:string, self?:boolean}} p 圖卡寫誰的名字
  * @param {object} b buildBazi 的結果
  * @param {object} m 畫面上那張老師卡（baziMaster 的結果）
+ * @param {string} [life] 今年是哪一段年紀（age.js 的 lifeAt）
  */
-export function baziCard(p, b, m) {
+export function baziCard(p, b, m, life) {
   const { missing } = b.wuxing;
   return {
     title: `${p.name}的八字`,
@@ -962,7 +963,7 @@ export function baziCard(p, b, m) {
     lines: [
       `日主${b.dayMaster.gan}${b.dayMaster.wx}，${missing.length ? `五行缺${missing.join('、')}` : '五行俱全'}`,
       // 圖卡不經過畫面，看別人時「你」要自己換成名字
-      ...sayings(m).map((t) => youTo(t, p.self ? '你' : p.name)),
+      ...sayings(m).map((t) => youTo(t, callOf(p, life))),
     ],
   };
 }
@@ -983,7 +984,7 @@ export function baziCardAnon({ ys, dm, image, life }) {
     life,
   });
   // 字比較少，放得下喜用的大字（斷語裡本來就有，沒有多透露）；寫名字的那一張放大字會擠掉最後一句
-  return { title: '八字', big: m.badge, lines: sayings(m) };
+  return { title: '八字', big: m.badge, lines: sayings(m).map((t) => youTo(t, callOf(null, life))) };
 }
 
 // ── 紫微：化忌落在哪一宮，就是這一生最要用心的地方（流年化忌是今年要用心的地方）

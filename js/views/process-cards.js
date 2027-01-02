@@ -38,10 +38,9 @@ export function sidesCard({ verdict, extra = [], basis, links = [] }) {
 
 /**
  * 個人行運：天上的行星和這個人的本命盤成什麼角度
- * @param {{person:object, natal:object, unit:'day'|'month'|'year', from:{y,m,d}, to:{y,m,d}, when:string, life:string}} o when：「今天」「這個月」「2027 年」，句子開頭用
+ * @param {{who:string, natal:object, unit:'day'|'month'|'year', from:{y,m,d}, to:{y,m,d}, when:string, life:string}} o when：「今天」「這個月」「2027 年」，句子開頭用
  */
-export function transitCard({ person, natal, unit, from, to, when, life }) {
-  const who = person.self ? '你' : person.name;
+export function transitCard({ who, natal, unit, from, to, when, life }) {
   const r = natalTransits(natal, transitPlan(unit, { from, to }), { tz: DEFAULT_TZ, life });
   const n = r.aspects.length;
   const body = h('div');

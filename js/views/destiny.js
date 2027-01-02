@@ -534,7 +534,7 @@ export function mountDestiny(root, ctx) {
     // 調候區塊比的是扶抑法自己的結果：改選別種取法時也一樣（三種並列在 ys-card.js）
     const tiao = tiaohou(b, yongShen(b, { own: true }));
     const g = geju(b);
-    const who = p.self ? '你' : p.name;
+    const who = ctx.callOf(p);
     // 孩子、六十歲以上的「怎麼補」、化解、叮嚀、格局講他們做得到的事（判斷照算）
     const life = lifeAt(b.birthYear, opts.today.y);
     const curYun = b.yun ? b.yun.list.find((d) => d.current) : null;
@@ -619,7 +619,7 @@ export function mountDestiny(root, ctx) {
       playWhenVisible(ssc),
       h('p', { class: 'muted small', text: `綠框是喜用（這一類多一點對${who}有幫助），紅框是忌神（太多反而是負擔）；「有幾份」是八字裡這一類字的數量，天干算 1、藏干算 0.5。` })) : null;
     // 外面只留老師怎麼看；十神圖、命盤、五行、格局、神煞、大運是推算過程（使用者 12/13：術語收起來，要看再打開）
-    const act = actions(p, 'bazi', '八字命盤', `${gz}；日主${b.dayMaster.gan}${b.dayMaster.wx}`, bm && baziCard(p, b, bm), [], {
+    const act = actions(p, 'bazi', '八字命盤', `${gz}；日主${b.dayMaster.gan}${b.dayMaster.wx}`, bm && baziCard(p, b, bm, life), [], {
       anonymize: () => baziCardAnon({ ys, dm: b.dayMaster, image, life }),
       anonLabel: '匿名：不寫名字、出生時間、四柱和大運（看得出生日），只留共通的重點',
     });
@@ -689,6 +689,7 @@ export function mountDestiny(root, ctx) {
     const build = async () => {
       const [{ reminderEvents, REMINDER_KINDS }, { buildIcs }, ics] = await Promise.all([
         import('../core/reminders.js'), import('../core/ics.js'), import('../ui/ics-export.js')]);
+      const who = ctx.callOf(p);
       const all = reminderEvents({ bazi: b, natal: ctx.natalOf(p), birth: input.date, today, gender: p.gender, personId: p.id, name: p.name, self: p.self, lifeline: L, months: M, mayaCount });
       const saved = load('icsKinds', null);
       const kinds = new Set(Array.isArray(saved) ? saved : REMINDER_KINDS.map((k) => k.id));
@@ -701,7 +702,7 @@ export function mountDestiny(root, ctx) {
       const md = (d) => `${d.m}/${d.d}`;
       const refresh = () => {
         sel = all.filter((e) => kinds.has(e.kind));
-        text = buildIcs(sel, { calName: p.self ? '星命玄境' : `星命玄境・${p.name}` });
+        text = buildIcs(sel, { calName: who === '你' ? '星命玄境' : `星命玄境・${who}` });
         count.textContent = sel.length ? `共 ${sel.length} 個提醒，加入後時間到手機會跳通知。` : '沒有勾選任何項目。';
         fill(preview, ...sel.slice(0, 6).map((e) => h('li', {}, h('b', { text: `${e.date.y}/${md(e.date)}${e.end ? `～${md(e.end)}` : ''}` }), h('span', { text: ` ${e.title}` }))),
           sel.length > 6 ? h('li', { class: 'muted', text: `……還有 ${sel.length - 6} 個` }) : null);
@@ -869,20 +870,20 @@ export function mountDestiny(root, ctx) {
           'div',
           { class: 'taisui' },
           h('h3', { text: `${y} 年（${years[y - y0].ganzhi}）` }),
-          h('ul', { class: 'plain' }, list.map((x) => h('li', { class: x.animal === mine ? 'mine' : '' }, h('b', { text: `屬${x.animal}` }), h('span', { text: `：${x.types.join('、')}` }), x.animal === mine ? h('span', { class: 'badge danger', text: `${p.self ? '你' : p.name}` }) : null))),
+          h('ul', { class: 'plain' }, list.map((x) => h('li', { class: x.animal === mine ? 'mine' : '' }, h('b', { text: `屬${x.animal}` }), h('span', { text: `：${x.types.join('、')}` }), x.animal === mine ? h('span', { class: 'badge danger', text: ctx.callOf(p) }) : null))),
           (() => {
             const bh = baiHu(yearGanZhi(y)[1]);
             const name = (z) => `屬${SHENGXIAO[ZHI.indexOf(z)]}`;
             return h('p', { class: 'small' }, h('b', { text: '犯白虎（民俗）：' }),
               h('span', { text: `古籍算法（白虎在歲後四辰）是${name(bh.classic)}；坊間多數農民曆的排法是${name(bh.folk)}。` }),
-              [bh.classic, bh.folk].includes(ZHI[b.zodiac.index]) ? h('span', { class: 'badge', text: '你' }) : null);
+              [bh.classic, bh.folk].includes(ZHI[b.zodiac.index]) ? h('span', { class: 'badge', text: ctx.callOf(p) }) : null);
           })(),
         );
       }),
       h('p', { class: 'hint', text: `${p.name}屬${mine}${b.zodiac.note && `（${b.zodiac.note}）`}；生肖照${opts.animalYear === 'exact' ? '立春' : '農曆正月初一'}換，可以在排盤設定改。犯太歲、犯白虎都是民俗說法，可依習俗安太歲祈福，不必過度擔心。白虎的兩種算法：《協紀辨方書》寫白虎「常居歲後四辰」，坊間多數農民曆把十二歲神反方向排，所以生肖會不同，廟裡的公告多半照坊間的排法。` }),
     );
     const ym = yearMaster({
-      name: p.self ? '你' : p.name,
+      name: ctx.callOf(p),
       year: LM.year,
       animal: b.zodiac.name,
       zodiacZhi: ZHI[b.zodiac.index],
@@ -1119,7 +1120,7 @@ export function mountDestiny(root, ctx) {
     // 讀盤版：命宮、三方四正、生年祿忌、強弱宮、身宮、現在的大限合成一段
     const pats = mingPatterns(z, { life });
     const zm = ziweiMaster({
-      name: p.self ? '你' : p.name, natalJi: jiOf(S.mutagens), yearJi: S.year ? jiOf(S.year.mutagens) : null, year: opts.today.y,
+      name: ctx.callOf(p), natalJi: jiOf(S.mutagens), yearJi: S.year ? jiOf(S.year.mutagens) : null, year: opts.today.y,
       summary: S, mingTone: sanFang(z, z.palaces.find((q) => q.name === '命宮')).tone, pattern: pats[0] || null,
       birthYear: input.date.y, life,
     });
@@ -1250,7 +1251,7 @@ export function mountDestiny(root, ctx) {
       import('../core/maya.js'), import('../core/reading-texts.js'), import('../core/maya-kin.js'), import('../core/maya-texts.js'), import('../ui/maya-glyphs.js'), import('../core/maya-master.js')]);
     const r = computeMaya(input.date, mayaTwinTime(p, input));
     // 合盤的老師解盤也看瑪雅密碼的同異（另一套算法，和下面的合盤表同一份結果）
-    const codeOf = (other, oi) => explainCompare(compareMaya(r, computeMaya(oi.date)), p.name, other.name, MAYA_KEYWORD_TEXT);
+    const codeOf = (other, oi) => explainCompare(compareMaya(r, computeMaya(oi.date)), ctx.nameOf(p), ctx.nameOf(other), MAYA_KEYWORD_TEXT);
     const kinCards = mayaKinCards(p, input, MK, MT, MG, { MM, codeOf, count: opts.mayaCount, year: opts.today.y });
     const others = ctx.getPeople().filter((x) => x.id !== p.id);
     const twinBox = h('input', { type: 'checkbox', id: 'maya-twin', checked: r.twin, disabled: !input.time, onchange: (e) => { twinOverride.set(p.id, e.target.checked); redraw('#maya-twin'); } });
@@ -1265,9 +1266,9 @@ export function mountDestiny(root, ctx) {
         const oi = ctx.inputOf(other);
         if (oi) {
           const rows = compareMaya(r, computeMaya(oi.date));
-          table = h('table', { class: 'compare' }, h('thead', {}, h('tr', {}, h('th', { text: '' }), h('th', { class: 'cmp-name', text: p.name }), h('th', { class: 'cmp-name', text: other.name }))), h('tbody', {}, rows.map((x) => h('tr', { class: x.same ? 'same' : '' }, h('th', { scope: 'row', text: x.label }), h('td', { text: x.a ?? '—' }), h('td', { text: x.b ?? '—' })))));
+          table = h('table', { class: 'compare' }, h('thead', {}, h('tr', {}, h('th', { text: '' }), h('th', { class: 'cmp-name', text: ctx.nameOf(p) }), h('th', { class: 'cmp-name', text: ctx.nameOf(other) }))), h('tbody', {}, rows.map((x) => h('tr', { class: x.same ? 'same' : '' }, h('th', { scope: 'row', text: x.label }), h('td', { text: x.a ?? '—' }), h('td', { text: x.b ?? '—' })))));
           // 每個位置一句白話：上一版只有數字表（使用者回饋「沒有詳細說明」）
-          const ex = explainCompare(rows, p.name, other.name, MAYA_KEYWORD_TEXT);
+          const ex = explainCompare(rows, ctx.nameOf(p), ctx.nameOf(other), MAYA_KEYWORD_TEXT);
           explain = [
             h('p', { class: 'gold', text: `${ex.total} 個位置裡有 ${ex.same} 個一樣：${ex.verdict}` }),
             h('ul', { class: 'reasons' }, ex.lines.map((l) => h('li', { class: l.same ? 'tone-good' : 'tone-info', text: l.text }))),
@@ -1295,7 +1296,7 @@ export function mountDestiny(root, ctx) {
         h('div', { class: 'maya-grid' }, r.items.map((it) => h('div', { class: `maya-cell${it.key === 'C' ? ' wide' : ''}` }, h('div', { class: 'muted fine', text: it.label }), h('div', { class: 'maya-value', text: it.value === null ? '—' : String(it.value) }), h('div', { text: it.keyword ? `${it.value % 10}｜${it.keyword}` : '不適用' })))),
         r.exception ? h('p', { class: 'hint', text: '1910–1921、2010–2021 年出生：依規則 A、B 不適用，C 為 10。' }) : null,
         (() => {
-          const cm = MM.mayaCodeMaster(r, { name: p.self ? '你' : p.name, life: lifeAt(input.date.y, opts.today.y) });
+          const cm = MM.mayaCodeMaster(r, { name: ctx.callOf(p), life: lifeAt(input.date.y, opts.today.y) });
           return masterCard({ title: '老師怎麼看（瑪雅密碼）', sub: '五個位置合起來看：主題、外表和內心、天生和課題', badge: cm.badge, verdict: cm.verdict, points: cm.points, why: cm.why, remedies: cm.remedies, remedyTitle: '卡關時怎麼辦', boosts: cm.boosts, basis: basisText(MB.mayaCodeBasis({ exception: r.exception }), opts), inline: true, id: 'maya-code-master' });
         })(),
         h('details', { class: 'more' }, h('summary', { text: '每個位置的定義（通用說明）' }), h('ul', { class: 'plain' }, r.items.map((it) => h('li', {}, h('b', { text: MAYA_POSITION_TEXT[it.key] }), it.keyword ? h('div', { class: 'muted', text: `你的數字 ${it.value}「${it.keyword}」：${MAYA_KEYWORD_TEXT[it.keyword]}` }) : null)))),
@@ -1311,7 +1312,7 @@ export function mountDestiny(root, ctx) {
     const mine = MK.mayaKin(input.date, count);
     if (!mine) return [warnCard('生日不在 1800～2200 年之間，算不出瑪雅曆。')];
     // 老師怎麼看：主印記、調性、顏色、四個神諭位置、波符、流年印記合成一段（使用者回饋「沒有大師的說明、沒有整併」）
-    const sm = MM.mayaSelfMaster(mine, { name: p.self ? '你' : p.name, yearKin: MK.yearKin(input.date, zoneToday(DEFAULT_TZ), count), life: lifeAt(input.date.y, year) });
+    const sm = MM.mayaSelfMaster(mine, { name: ctx.callOf(p), yearKin: MK.yearKin(input.date, zoneToday(DEFAULT_TZ), count), life: lifeAt(input.date.y, year) });
     const isTot = (date) => lifeAt(date.y, year) === 'tot';
     const tot = isTot(input.date);
     // 學齡前：自己的圖騰「容易卡住」「小行動」講孩子鬧起來的樣子、大人怎麼陪（和老師卡同一份字）
@@ -1393,12 +1394,13 @@ export function mountDestiny(root, ctx) {
       if (theirs) {
         // 每一對都有主要關係（圖騰不在彼此神諭裡就看顏色）；完整解盤在下面的「老師怎麼看」：
         // 使用者回饋「內容很普通，不知道在講什麼」，上一版這裡只有規則和通用的句子
-        const me = p.self ? '你' : p.name;
+        const me = ctx.callOf(p);
+        const them = ctx.nameOf(other);
         const sum = MK.pairSummary(kin, theirs.kin);
         const code = codeOf(other, oi);
         const m = MM.mayaPairMaster({
           a: { ...mine, name: me, tot },
-          b: { ...theirs, name: other.name, tot: isTot(oi.date) },
+          b: { ...theirs, name: them, tot: isTot(oi.date) },
           sum,
           code,
           days: MM.sharedMayaDays(kin, theirs.kin, zoneToday(DEFAULT_TZ), { count }),
@@ -1407,7 +1409,7 @@ export function mountDestiny(root, ctx) {
         const kidPair = tot || isTot(oi.date);
         const figure = (x, label) => h('figure', { class: 'pair-kin' }, MG.mayaGlyph(x.seal.n, { tone: x.tone.n, label: `${label}：KIN ${x.kin} ${x.title}` }), h('figcaption', {}, h('b', { text: label }), h('span', { text: `KIN ${x.kin} ${x.title}` })));
         body = [
-          h('div', { class: 'pair-row' }, figure(mine, p.name), figure(theirs, other.name)),
+          h('div', { class: 'pair-row' }, figure(mine, ctx.nameOf(p)), figure(theirs, them)),
           h('div', { class: 'pair-main' }, h('span', { class: 'field-label', text: '主要關係' }), h('span', { class: `badge ${m.badge.cls}`, text: m.badge.text }), h('b', { text: m.head })),
           h('p', { class: 'muted small', text: '完整的解盤在下面「老師怎麼看」：為什麼、卡住時怎麼辦、兩個人都順的日子。' }),
           h('details', { class: 'more', id: 'maya-pair-howto' }, h('summary', { text: '合盤怎麼看（規則與限制）' }), h('ul', { class: 'plain small' }, MT.PAIR_HOWTO.map((t) => h('li', { text: t })))),
@@ -1427,7 +1429,7 @@ export function mountDestiny(root, ctx) {
           extra: [
             h('h3', { text: `兩個人都順的日子（${kidPair ? '一起出門、慶生' : '一起做事、談重要的話'}）` }),
             m.days.length
-              ? h('ul', { class: 'reasons' }, m.days.map((d) => h('li', { class: 'tone-good' }, h('b', { text: d.label }), h('span', { text: `　KIN ${d.kin} ${d.title}：對${me}是「${d.a}」、對${other.name}是「${d.b}」` }))))
+              ? h('ul', { class: 'reasons' }, m.days.map((d) => h('li', { class: 'tone-good' }, h('b', { text: d.label }), h('span', { text: `　KIN ${d.kin} ${d.title}：對${me}是「${d.a}」、對${them}是「${d.b}」` }))))
               : h('p', { class: 'muted small', text: `接下來 60 天沒有兩個人都順的日子：${kidPair ? '要出門、要慶生' : '重要的事'}挑其中一人順的日子（「運勢」的推算過程看得到），另一人多包容。` }),
             h('p', { class: 'muted small', text: '看當天的圖騰落在兩個人五大神諭的哪個位置（銀河生日、支持、引導最順，隱藏推動、同圖騰、同色次之）；落在挑戰位的日子不列。' }),
           ],
@@ -1435,7 +1437,7 @@ export function mountDestiny(root, ctx) {
           combos: m.combos,
           onGo: (view, o) => ctx.go(view, o),
         });
-        methodCard = methodCompareCard(MM, MT, { name: me, date: input.date }, { name: other.name, date: oi.date });
+        methodCard = methodCompareCard(MM, MT, { name: me, date: input.date }, { name: them, date: oi.date });
       } else if (other) {
         body = h('p', { class: 'warn', text: `${other.name}的生日資料不完整，算不出瑪雅曆；請到「我的」編輯重新儲存。` });
       }
@@ -1563,7 +1565,7 @@ export function mountDestiny(root, ctx) {
       g.lines.map((l, i) => svg('line', { x1: POS[l.nums[0]][0], y1: POS[l.nums[0]][1], x2: POS[l.nums[2]][0], y2: POS[l.nums[2]][1], pathLength: 1, class: 'nine-line', style: { '--i': String(i) } })));
     const extraLines = alt.lines.filter((l) => !g.lines.includes(l));
     // 老師怎麼看：主命數、天賦數、連線、空缺、太多的數字、流年數合起來講（以前只有各項分開列）
-    const nm = numerologyMaster({ name: p.self ? '你' : p.name, lp, grid: g, py, year, birthYear: input.date.y, meanings: T.meanings, missingText: T.missing, manyText: T.many, lineText: T.lineText, pyText: { [py]: pyLine }, detail: LIFEPATH_DETAIL, life });
+    const nm = numerologyMaster({ name: ctx.callOf(p), lp, grid: g, py, year, birthYear: input.date.y, meanings: T.meanings, missingText: T.missing, manyText: T.many, lineText: T.lineText, pyText: { [py]: pyLine }, detail: LIFEPATH_DETAIL, life });
     const act = actions(p, 'numerology', '生命靈數', `${lp.label} ${lp.title}`, { title: `${p.name}的生命靈數`, big: lp.label, bigLabel: lp.title, lines: [T.meanings[lp.number].text, g.lines.length ? `連線：${g.lines.map((l) => l.name).join('、')}` : '', g.missing.length ? `空缺數：${g.missing.join('、')}` : ''].filter(Boolean) });
     return [masterOf(nm, { tail: act, basis: basisText(MB.numerologyBasis({ talent: lp.talent.length > 0 }), opts) }), asProcess(h(
       'section',
@@ -1614,7 +1616,7 @@ export function mountDestiny(root, ctx) {
       openDiffFor = p.id;
     }
     // 看別人時主詞用名字（「八字說媽媽「穩重踏實」」）：寫「你」會把媽媽的個性講成看的人的
-    const who = p.self ? '你' : p.name;
+    const who = ctx.callOf(p);
     const head = cardHead(h, 'sparkle', '說中與不像', `各系統說${who}的個性，和測驗逐句對照`);
     // 未滿 12 歲不叫人去做測驗：題目給國中以上的人自己作答（age.js 的 QUIZ_AGE）
     if (!p.quiz && quizLater) {
@@ -1677,7 +1679,7 @@ export function mountDestiny(root, ctx) {
       import('../core/quiz-audit.js'), import('./quiz-edit.js')]);
     const r = prof.reading;
     const { missing, edgeNote } = prof;
-    const who = p.self ? '你' : p.name;
+    const who = ctx.callOf(p);
     // 時辰是用測驗推出來的：上升、紫微命宮照測驗挑的，不能再拿來和測驗互相證明
     const circular = !!(input.timeGuess && input.timeGuess.by.includes('quiz'));
     const age = ageToday(input.date, opts.today);
@@ -1757,7 +1759,7 @@ export function mountDestiny(root, ctx) {
           quizLater ? null : h('button', { type: 'button', class: 'btn small ghost', text: '去做測驗', onclick: () => switchTool('career', 'quiz-card') })) : null,
         h('details', { class: 'more', id: 'syn-how' }, h('summary', { text: '老師解盤怎麼整合的' }),
           h('ul', { class: 'plain small' },
-            h('li', { text: `參與的系統：${syn.systems.join('、')}。每個系統依${who}的盤面說${p.self ? '你' : ''}有哪些特質、今年哪些事順、哪些要小心。` }),
+            h('li', { text: `參與的系統：${syn.systems.join('、')}。每個系統依${who}的盤面說${who === '你' ? '你' : ''}有哪些特質、今年哪些事順、哪些要小心。` }),
             h('li', { text: '個性、工作、財運、感情：兩家以上同斷的才寫進結論；只有一家說的放在「只有一家提到的」。個性先列八字、紫微、占星有說的，生命靈數、瑪雅當參考。血型性格是流行文化，算半家。' }),
             // V2 X1：以前這裡寫「兩家以上同斷」，今年卻是點票，一家半就下結論，說相反的那一家一個字都沒提
             h('li', { text: '今年的好壞只有一個答案，和「人生時間軸」一樣：主要看八字流年和紫微流年，兩家都這樣說是「順」或「守」，只有一家說是「偏順」「偏守」，說相反是「平」。占星、生命靈數、瑪雅當參考，列在旁邊，不影響等級。' }),

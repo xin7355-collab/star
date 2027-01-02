@@ -17,6 +17,14 @@ test('名字＋「的」整段拿掉，其他地方的名字換成「某人」�
   assert.equal(spec.subtitle, '出生 1990/8/15 06:20');
 });
 
+test('未滿 6 歲的換成「孩子」，和「一張圖看完」的匿名版同一個叫法；其他人照舊是「某人」', () => {
+  const spec = { title: '小芽的今天', subtitle: '2027/1/2', big: '守', lines: ['小芽今天要守一點：作息照平常。', '媽媽多陪小芽玩。', '王小芽屬馬'] };
+  const out = anonymizeSpec(spec, [['小芽', '王小芽'], ['媽媽']], ['小芽', '王小芽']);
+  assert.equal(out.title, '今天');
+  assert.deepEqual(out.lines, ['孩子今天要守一點：作息照平常。', '某人多陪孩子玩。', '孩子屬馬']);
+  assert.equal(anonymizeSpec({ title: '今日一張・芽' }, [['芽']], ['芽']).title, '今日一張・孩子');
+});
+
 test('一個字的暱稱只在標題、前後是分隔符號時才換，一般句子不動', () => {
   const out = anonymizeSpec({ title: '我的星盤：獅子座', lines: ['我們都想被理解', '媽媽說的話'] }, ['我', '媽']);
   assert.equal(out.title, '星盤：獅子座');

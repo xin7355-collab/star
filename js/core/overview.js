@@ -25,7 +25,7 @@ import { buildTopic } from './topics.js';
 import { HELPER_LIFE, PAPERS_CARE, kidTopic } from './topics-texts.js';
 import { decadalNow } from './ziwei-pattern.js';
 import { FOCUS_ORDER, focusWords } from './warning-focus.js';
-import { youTo } from './you-name.js';
+import { callOf, youTo } from './you-name.js';
 import { SIGNS } from './zodiac.js';
 
 const LEVEL_TONE = { 順: 2, 偏順: 1, 平: 0, 偏守: -1, 守: -2 };
@@ -306,9 +306,9 @@ export function buildOverview({ p, input, opts, prof, C, synOf, anon = false }) 
   const { today } = opts;
   const { date } = input;
   // 看自己用「你」、看別人用名字，和頁面上一樣
-  const who = anon || p.self ? '你' : p.name;
-  const syn = synOf(who);
   const life = lifeAt(date.y, today.y);
+  const who = callOf(p, life, anon);
+  const syn = synOf(who);
   const { brief } = syn;
   const years = C.years.slice(0, SPAN);
   const from = Math.min(today.y, years[0]);

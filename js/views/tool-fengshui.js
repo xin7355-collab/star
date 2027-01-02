@@ -278,7 +278,7 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
         : null;
   // 羅盤面板開在分頁外面的面板（#sheet），畫面層換名字（ui/you-watch.js）管不到：看別人時自己寫名字，
   // 以前看小寶也寫「你的生氣方」（V2 F3；稱呼規則見 .claude/rules/who-voice.md）
-  const who = !p.self && p.name ? p.name : '你';
+  const who = ctx.callOf(p);
   const compassTargets = [
     wealthTarget(9, 'nine'),
     wealthTarget(8, 'eight'),

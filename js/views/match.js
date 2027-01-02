@@ -46,10 +46,13 @@ export function mountMatch(root, ctx) {
 
   const thisYear = () => zoneToday(DEFAULT_TZ).y;
 
+  /** 說明裡怎麼寫這個孩子：名字還是預設的「我」時寫「你」（未滿 6 歲寫「孩子」），不寫「我未滿 18 歲」 */
+  const kidOf = (k) => (k.self && /^(我|未命名)$/.test(k.name) ? { ...k, name: ctx.callOf(ctx.getPeople().find((p) => p.self)) } : k);
+
   function initPeople() {
     const active = ctx.getActive();
     const adults = ctx.getPeople().filter((p) => !isMinor({ input: ctx.inputOf(p) }, thisYear()));
-    kid = active && !adults.includes(active) ? active : null;
+    kid = active && !adults.includes(active) ? kidOf(active) : null;
     // 頁首選著孩子：配對講的是大人的感情，兩格改從自己開始（自己也未滿 18 歲就留空，不幫他挑對象）
     const first = kid ? adults.find((p) => p.self) || null : active;
     const mySign = mainSunSign(ctx.natalOf(first)) ?? 0;
@@ -326,7 +329,7 @@ export function mountMatch(root, ctx) {
   function paintKids(people, kids) {
     masterToken += 1;
     const two = people.length === 2;
-    const note = minorNote(kids, (two && notCouple(people[0], people[1])?.kind) || 'family');
+    const note = minorNote(kids.map(kidOf), (two && notCouple(people[0], people[1])?.kind) || 'family');
     resultBox.append(...reveal([goCard('match-minor', note.text, note, two ? `${people[0].name} × ${people[1].name}` : `${people.length} 人合盤`)]));
     announce(note.text);
   }

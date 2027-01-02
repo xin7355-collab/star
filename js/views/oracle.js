@@ -42,10 +42,7 @@ export function mountOracle(root, ctx) {
 
   // 樂透算的是頁首選的人（偏財走勢、號碼依據都是他的命盤）：看別人時「你」換成名字，和運勢一樣（第十三輪）。
   // 以前選到媽媽（虛構）還寫「這是你今天固定的幸運號碼」「依你的幸運五行」。解惑、塔羅、配對的「你」是拿手機的人，不換
-  watchYou(boxes.lotto, () => {
-    const p = ctx.getActive();
-    return p && !p.self && p.name ? p.name : '你';
-  });
+  watchYou(boxes.lotto, () => ctx.callOf(ctx.getActive()));
   mountJiehuo(boxes.jiehuo, ctx);
   mountTarot(boxes.tarot, ctx);
   mountMatch(boxes.match, ctx);

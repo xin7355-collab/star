@@ -29,10 +29,11 @@ export function backOf(me, other, ys) {
  * 媽媽的卡片，寫「你是媽媽的「帶資源和機會給她的人」」、標「也需要」、叫孩子「有機會、有資源時，先想到她」（12/17 重現）。
  * 名字用 KID_NAME（和大人打開孩子的卡片同一句：這個孩子帶給大人什麼），不標等級，做法是孩子做得到的（KID_GIVE）
  * @param {{role:string, level:string}} b backOf 的結果
- * @param {{name:string, other?:string, life?:'work'|'old'|'young'|'tot', kid?:boolean}} o name：他的名字；other：他的代名詞；life：他的年紀
+ * @param {{name:string, other?:string, life?:'work'|'old'|'young'|'tot', kid?:boolean, myLife?:string}} o name：他的名字；other：他的代名詞；life：他的年紀；
+ *   myLife：你的年紀（「我」就是小小孩時，做法講給照顧的大人聽）
  */
-export function backText(b, { name, other = '他', life = 'work', kid = false }) {
-  if (kid) return { title: `對${name}來說，你是「${say(KID_NAME, b.role, other)}」`, badge: null, tip: say(KID_GIVE, b.role, other) };
+export function backText(b, { name, other = '他', life = 'work', kid = false, myLife = 'work' }) {
+  if (kid) return { title: `對${name}來說，你是「${say(KID_NAME, b.role, other)}」`, badge: null, tip: say(KID_GIVE, b.role, other, myLife) };
   const give = say(GIVE_TIP, b.role, other, life);
   const lead = { need: `${name}最需要的就是這種人：`, also: `${name}也需要這種人：`, normal: '' };
   return {

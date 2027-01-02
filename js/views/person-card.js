@@ -6,6 +6,7 @@
 // 「我」未滿 18 歲、他已經成年（12/17 第六輪）：「反過來」用孩子的講法、不標等級（core 的 backText kid）。
 
 import { h, fill } from '../ui/dom.js';
+import { watchYou } from '../ui/you-watch.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
 import { isKid } from '../core/age.js';
 
@@ -38,6 +39,9 @@ export async function drawPersonCard(el, given, ctx, { onClose = null, inRole = 
   // 性別只用在大運，卡片用不到：不帶就不排大運，名單上的人逐一打開時少一半的計算
   const o = { gender: null, sect: settings.sect, solarTime: settings.solarTime, today };
   const self = ctx.getPeople().find((x) => x.self);
+  // 「我」就是小小孩（第一位填的是寶寶）：看卡片的是爸媽，卡片上的「你」換成孩子的名字（之後才補上的字也換）
+  const W = ctx.callOf(self);
+  if (W !== '你') watchYou(el, () => W);
   const myIn = self ? ctx.inputOf(self) : null;
   const hisIn = ctx.inputOf(p);
   const mine = myIn ? B.buildBazi(myIn, o) : null;
@@ -67,14 +71,14 @@ export async function drawPersonCard(el, given, ctx, { onClose = null, inRole = 
     // 「幫得上」講的是幫你：照你的年紀用詞（六十歲以上不寫介紹客戶）。
     // 他未滿 18 歲、你已經成年：孩子不是你的幫手，名字和相處用孩子的講法、不標等級、不列「幫得上」（core 的 kidOf）
     const myLife = N.lifeOf(mine, today.y);
-    const t = N.quickText(q, { pron: '你', other: O, name, lateGood: st.late, life: myLife, otherLife: hisLife });
+    const t = N.quickText(q, { pron: W, other: O, name, lateGood: st.late, life: myLife, otherLife: hisLife });
     helps = !inRole && Boolean(t.helps);
     const back = C.backOf(me, other, hisYs);
     // 你未滿 18 歲、他已經成年：孩子不是大人的幫手，「反過來」寫「對媽媽來說，你是「讓她有成就感的孩子」」、不標等級
     // （以前寫「你是媽媽的「帶資源和機會給她的人」」也需要，12/17 用 15 歲的小安重現）
     const up = N.kidOf(myLife, hisLife);
     // 反過來那一段講的是他需要誰：名字照他的年紀（看孩子是「照顧他、教他的人」，看媽媽是「陪她作伴的人」）
-    const bt = C.backText(back, { name, other: O, life: hisLife, kid: up });
+    const bt = C.backText(back, { name, other: O, life: hisLife, kid: up, myLife });
     // 你的出生時間沒填（或是推測的）：最需要哪一類照年、月、日三柱（或推測的時辰）看，各時辰的比較在「我需要的人」
     const myNote = myIn.timeGuess ? '你的時辰是推測的：你最需要哪一類照推測的時辰看，補上出生時間才準。'
       : !myIn.time ? '你的出生時間沒填：你最需要哪一類照年、月、日三柱看，補上出生時間才準。' : null;

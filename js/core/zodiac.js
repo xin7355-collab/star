@@ -79,6 +79,12 @@ export const ASPECT_PLAIN = {
   三分相: '天生順手的天賦，不太費力',
   對分相: '兩股力量拉鋸，要學會找平衡；化解：兩邊輪流給時間，例如工作日顧事業、週末顧家人',
 };
+/** 學齡前只換這三種的講法：寫大人怎麼帶（以前對 1 歲的孩子也寫「工作日顧事業」，2027-01-02） */
+export const ASPECT_TOT = {
+  六分相: '小小的助力，大人多帶幾次就順',
+  四分相: '兩股力量在拉扯，容易自己跟自己生氣；化解：大人先抱一抱，再一步一步帶',
+  對分相: '兩股力量拉鋸，一下這樣、一下那樣；化解：大人每天照同樣的順序帶',
+};
 
 export function formatDegree(lon) {
   const deg = degreeInSign(lon);
@@ -108,9 +114,18 @@ const ELEMENT_LINE = {
   water: { many: '重感受與直覺，同理心強', none: '情緒表達比較含蓄，多練習說出感受' },
 };
 const MODALITY_LINE = { cardinal: '喜歡開始新的事、主動出擊', fixed: '有毅力、能堅持，但不喜歡改變', mutable: '適應力強、彈性大，但容易分心' };
+// 學齡前：寫大人怎麼帶，不寫理財、講道理
+const ELEMENT_TOT = {
+  fire: { many: '活力足，想到就動，出門要看好', none: '碰到新的事先看再動，大人先做一次給孩子看' },
+  earth: { many: '喜歡熟悉的人、固定的作息', none: '作息容易亂，吃飯、睡覺的時間大人先固定下來' },
+  air: { many: '好奇、愛跟人互動，多陪著說話、念故事', none: '不急著表達，大人把看到的說給孩子聽' },
+  water: { many: '感受細膩，大人的表情和語氣都看在眼裡', none: '情緒不太外露，大人替孩子把感覺說出來' },
+};
+const MODALITY_TOT = { cardinal: '什麼都想先試一試', fixed: '喜歡照舊，換東西、換地方先讓孩子看過', mutable: '換地方適應得快，但容易分心' };
 
-/** 十顆行星（有上升就加上上升）落在火土風水、開創固定變動的分布；每顆都算一票（各派加權不同，這裡不加權） */
-export function elementBalance(natal) {
+/** 十顆行星（有上升就加上上升）落在火土風水、開創固定變動的分布；每顆都算一票（各派加權不同，這裡不加權）。tot：這個人未滿 6 歲 */
+export function elementBalance(natal, tot = false) {
+  const [EL, MD] = tot ? [ELEMENT_TOT, MODALITY_TOT] : [ELEMENT_LINE, MODALITY_LINE];
   const signs = Object.values(natal.positions).map((p) => p.sign);
   if (natal.angles) signs.push(Math.floor(natal.angles.ASC / 30));
   const el = { fire: 0, earth: 0, air: 0, water: 0 };
@@ -123,8 +138,8 @@ export function elementBalance(natal) {
   const tops = (o) => Object.keys(o).filter((k) => o[k] === Math.max(...Object.values(o)));
   const topEl = tops(el);
   const topMd = tops(md);
-  const lines = [`最多的是${topEl.map((k) => ELEMENTS[k].name).join('、')}（${topEl.length > 1 ? '各 ' : ''}${el[topEl[0]]} 個）：${topEl.map((k) => ELEMENT_LINE[k].many).join('；')}。`];
-  for (const k of Object.keys(el).filter((x) => !el[x])) lines.push(`沒有${ELEMENTS[k].name}：${ELEMENT_LINE[k].none}。`);
-  lines.push(`模式以${topMd.map((k) => MODALITIES[k]).join('、')}為主（${topMd.length > 1 ? '各 ' : ''}${md[topMd[0]]} 個）：${topMd.map((k) => MODALITY_LINE[k]).join('；')}。`);
+  const lines = [`最多的是${topEl.map((k) => ELEMENTS[k].name).join('、')}（${topEl.length > 1 ? '各 ' : ''}${el[topEl[0]]} 個）：${topEl.map((k) => EL[k].many).join('；')}。`];
+  for (const k of Object.keys(el).filter((x) => !el[x])) lines.push(`沒有${ELEMENTS[k].name}：${EL[k].none}。`);
+  lines.push(`模式以${topMd.map((k) => MODALITIES[k]).join('、')}為主（${topMd.length > 1 ? '各 ' : ''}${md[topMd[0]]} 個）：${topMd.map((k) => MD[k]).join('；')}。`);
   return { el, md, total: signs.length, lines };
 }

@@ -2752,6 +2752,21 @@ test('看孩子第七輪（12/17）：家人關係裡大人和孩子之間講大
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+/**
+ * 這一頁老師說的每一句（結論、重點、怎麼做，含收著的完整解讀）。一點收成一行（標題＋怎麼做）：
+ * 「為什麼」寫的是命理依據（財星代表薪水、客戶），不是叫孩子做的事，不看
+ */
+const told = (root) => root.evaluate((el) => {
+  const out = [];
+  const TEACHER = '.story-lead, p.story-p, .master-verdict, .master-close, ol.master-sum > li, ol.points > li, ol.plan > li';
+  for (const n of el.querySelectorAll(`${TEACHER}, .cross-conclusion, .cross-advice > li, #fs-head > li`)) {
+    const c = n.cloneNode(true);
+    for (const p of c.querySelectorAll('.pt-line')) if (p.querySelector('.pt-k')?.textContent === '為什麼') p.remove();
+    out.push(c.textContent.replace(/\s+/g, ' ').trim());
+  }
+  return [...new Set(out)];
+});
+
 test('學齡前（2027/1/2）：10 個月大的小芽把運勢三段和每個命盤工具走一遍，老師的結論和怎麼做都講給照顧的大人聽，不講功課、考試、同學，不寫對小小孩有危險的事；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2027-01-02T10:00:00+08:00'));
   const requests = [];
@@ -2760,17 +2775,6 @@ test('學齡前（2027/1/2）：10 個月大的小芽把運勢三段和每個命
   const career = { targets: ['ai_eng', 'nurse', 'lawyer'], priority: 'income' };
   await seed(page, [{ ...SPROUT, fullName: '王小芽', bloodType: 'A', career }, ME, MOM]);
   await page.goto('/');
-  // 一點收成一行（標題＋怎麼做）：「為什麼」寫的是命理依據（財星代表薪水、客戶），不是叫孩子做的事，不看
-  const told = (root) => root.evaluate((el) => {
-    const out = [];
-    const TEACHER = '.story-lead, p.story-p, .master-verdict, .master-close, ol.master-sum > li, ol.points > li, ol.plan > li';
-    for (const n of el.querySelectorAll(`${TEACHER}, .cross-conclusion, .cross-advice > li, #fs-head > li`)) {
-      const c = n.cloneNode(true);
-      for (const p of c.querySelectorAll('.pt-line')) if (p.querySelector('.pt-k')?.textContent === '為什麼') p.remove();
-      out.push(c.textContent.replace(/\s+/g, ' ').trim());
-    }
-    return [...new Set(out)];
-  });
   const said = {};
   const today = page.locator('#view-today');
   for (const label of ['今天', '這個月', '今年']) {
@@ -2820,6 +2824,190 @@ test('學齡前（2027/1/2）：10 個月大的小芽把運勢三段和每個命
   await expect(dv.locator('#hours-clues, #guess-limits')).toHaveCount(0);
   await expect(dv.locator('#hours-help li')).toHaveCount(2);
   await expect(dv.locator('#hours-guess')).not.toContainText(/結婚|生小孩|換工作/);
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
+test('學齡前（2027/1/2）：孩子就是「我的」（第一個填的就是孩子）——看畫面的是大人，全 App 叫孩子的名字，不把大人當孩子寫「你」；名字沒改過的叫「孩子」；匿名的圖卡寫「孩子」；不連外', async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  await page.clock.setFixedTime(new Date('2027-01-02T10:00:00+08:00'));
+  const requests = [];
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  // 以前「你」只看是不是 App 主人：第一個就填孩子的人，滿頁都是「現在多陪你玩」「小芽睡不好…」混著「你」
+  const BABY = { ...SPROUT, id: ME.id, self: true, relation: '', fullName: '王小芽', bloodType: 'A' };
+  const MAMA = { ...MOM, fullName: '林小美', bloodType: 'O', relation: 'parent', raw: { ...MOM.raw, year: 81, month: 3, day: 9, time: '14:30' } };
+  const BRO = { ...ME, id: 'p-00000000000000a3', name: '小寶', fullName: '', self: false, relation: 'sibling', raw: { ...ME.raw, year: 109, month: 5, day: 5, time: '10:00' } };
+  await seed(page, [BABY, MAMA, BRO]);
+  await watchShare(page);
+  await page.goto('/');
+  const you = [];
+  const look = async (where, root) => {
+    const lines = await told(root);
+    expect(lines.length, where).toBeGreaterThan(2);
+    you.push(...lines.filter((t) => t.includes('你')).map((t) => `${where}：${t}`));
+  };
+
+  // 運勢三段：標題就是孩子的名字，老師說的字連引號裡都沒有「你」
+  const title = page.locator('#view-today h2').first();
+  for (const label of ['今天', '這個月', '今年']) {
+    await span(page, label);
+    await settled(page, 'today');
+    await expect(title).toHaveText(`小芽的${label}`);
+    await look(`運勢・${label}`, page.locator('#view-today'));
+  }
+  // 收著的推算過程由畫面層換名字：也換成孩子的名字
+  await span(page, '今天');
+  await openFold(page, 'today');
+  await settled(page, 'today');
+  await expect(page.locator('#fold-today')).toContainText('小芽');
+  await expect(page.locator('#view-today')).not.toContainText('你');
+
+  // 每個命盤工具（掌紋要先描線才有老師說的話）
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  await expect(tool).toBeVisible();
+  for (const [id, name] of await tool.locator('option').evaluateAll((os) => os.map((o) => [o.value, o.textContent]))) {
+    if (id === 'palm') continue;
+    await tool.selectOption(id);
+    await settled(page, 'destiny');
+    await look(name, dv);
+  }
+  expect(you, `${you.length} 句`).toEqual([]);
+
+  // 看媽媽的「我需要的人」：孩子都不列入，主人自己也寫名字（以前對著看畫面的大人寫「你和小寶未滿 18 歲，不列進這五種人」）
+  const who = page.getByRole('combobox', { name: '目前查看的人' });
+  await tool.selectOption('people');
+  await who.selectOption(MAMA.id);
+  await expect(dv.locator('#people-kids')).toHaveText('未滿 18 歲的孩子不列入：小芽、小寶。');
+  await who.selectOption(BABY.id);
+  // 孩子自己那一頁：點名字打開的卡片放在整頁「你是看的人」的範圍裡，卡片自己還是要換成孩子的名字
+  const roles = dv.locator('#people-roles');
+  await roles.getByRole('button', { name: '媽媽' }).click();
+  const inRoles = roles.getByRole('region', { name: '媽媽的卡片' });
+  await expect(inRoles.getByRole('heading', { name: '反過來：對媽媽來說，小芽是「跟她個性相近、像朋友的孩子」' })).toBeVisible();
+  await expect(inRoles).not.toContainText('你');
+
+  // 家人關係：從孩子的命盤看媽媽，寫的是怎麼陪、怎麼帶（以前「從你的命盤看母親」，大人的相處功課）
+  await tool.selectOption('family');
+  await settled(page, 'destiny');
+  const seen = dv.locator('h3', { hasText: '從小芽的命盤看母親' });
+  await expect(seen).toHaveCount(1);
+  expect(await seen.evaluate((el) => el.nextElementSibling.textContent)).not.toMatch(/你|界線|觀念|聚少離多|經營|強勢|主導|心結/);
+
+  // 加到手機行事曆：標題寫是誰的，跳通知時爸媽才不會當成在提醒自己
+  await tool.selectOption('liunian');
+  await settled(page, 'destiny');
+  const ics = dv.locator('#liunian-ics');
+  await ics.locator('summary').click();
+  await expect(ics.locator('.ics-count')).toHaveText(/共 \d+ 個提醒/);
+  for (const k of ['水星逆行', '日食']) {
+    const box = ics.locator('label.check', { hasText: k }).locator('input');
+    if (await box.count() && await box.isEnabled()) await box.uncheck();
+  }
+  await ics.getByRole('button', { name: '分享檔案' }).click();
+  await page.waitForFunction(() => window.__sent);
+  const cal = (await page.evaluate(() => window.__sent[0].text())).replace(/\r\n /g, '');
+  expect(cal).toContain('X-WR-CALNAME:星命玄境・小芽');
+  const heads = [...cal.matchAll(/^SUMMARY:(.*)$/gm)].map((m) => m[1]);
+  expect(heads.length).toBeGreaterThan(5);
+  expect(heads.filter((t) => !t.includes('（小芽）'))).toEqual([]);
+
+  // 一張圖看完：寫名字的寫「小芽」，匿名的寫「孩子」（以前匿名的對誰都寫「你」：「幫你把作息帶穩的人是最大的助力」）
+  await tool.selectOption('reading');
+  await settled(page, 'destiny');
+  const drawn = () => page.evaluate(() => window.__drawn.join('').replace(/\s/g, ''));
+  await dv.locator('#reading-overview').click();
+  const sheet = page.locator('.sheet');
+  await expect(sheet.locator('img.sheet-img')).toHaveCount(2);
+  expect(await drawn()).toContain('小芽');
+  expect(await drawn()).not.toContain('你');
+  await page.evaluate(() => { window.__drawn.length = 0; });
+  await sheet.getByRole('checkbox', { name: /^匿名/ }).check();
+  await expect(sheet.locator('img.sheet-img')).toHaveCount(1);
+  const anon = await drawn();
+  expect(anon).toContain('孩子');
+  expect(anon).not.toMatch(/你|小芽/);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+
+  // 其他圖卡的匿名版同一個叫法（以前寫「某人今天要守一點：作息照平常」）。匿名的勾選會記住，打開就是匿名的
+  await tab(page, 'today');
+  await settled(page, 'today');
+  await page.evaluate(() => { window.__drawn.length = 0; });
+  await page.locator('#today-hero').getByRole('button', { name: '存成圖卡' }).click();
+  // 關掉的面板裡還留著上一張圖：要等面板打開，只數圖會馬上成立
+  await expect(sheet).toBeVisible();
+  expect(await drawn()).toContain('孩子今天');
+  expect(await drawn()).not.toMatch(/你|小芽|某人/);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+
+  // 「我的」：星盤說明是大人怎麼帶（以前寫大人自己的個性和工作：「有毅力、能堅持，但不喜歡改變」「工作日顧事業」）；媽媽的卡片第一段和「反過來」都講給大人聽
+  await tab(page, 'me');
+  const mv = page.locator('#view-me');
+  await settled(page, 'me');
+  const el = mv.locator('details', { has: page.locator(':scope > summary', { hasText: '元素與模式' }) });
+  await el.locator(':scope > summary').click();
+  await expect(el.locator('ul.plain > li')).toHaveText([
+    '最多的是風象、水象（各 4 個）：好奇、愛跟人互動，多陪著說話、念故事；感受細膩，大人的表情和語氣都看在眼裡。',
+    '模式以固定為主（6 個）：喜歡照舊，換東西、換地方先讓孩子看過。',
+  ]);
+  const asp = mv.locator('details', { has: page.locator(':scope > summary', { hasText: '主要相位' }) });
+  await asp.locator(':scope > summary').click();
+  await expect(asp.locator('ul.plain')).not.toContainText(/你|工作|逼/);
+  await mv.getByRole('button', { name: '她的卡片' }).click();
+  const card = mv.getByRole('region', { name: '媽媽的卡片' });
+  await expect(card.getByRole('heading', { name: '媽媽是「跟小芽一起玩的人」' })).toBeVisible();
+  await expect(card).toContainText('讓她多跟孩子一起玩，玩什麼都有伴。');
+  await expect(card).not.toContainText('你');
+
+  // 占卜：解惑問事的是大人，不拿孩子的性別當預設；樂透寫清楚是誰未滿 18 歲
+  await oracle(page, '解惑');
+  await settled(page, 'oracle');
+  await expect(page.locator('select[aria-label="問事的人"]')).toHaveValue('');
+  await oracle(page, '樂透');
+  await expect(page.locator('#lotto-young p.summary')).toHaveText('小芽未滿 18 歲，不看偏財走勢、不選幸運號碼：壓歲錢不是偏財，彩券也要滿 18 歲才能買。');
+
+  // 配對不算孩子：說明用名字，兩格空著
+  await oracle(page, '配對');
+  await settled(page, 'oracle');
+  const note = page.locator('#match-kid');
+  await expect(note).toContainText('頁首選的是小芽，未滿 18 歲：配對講的是大人的感情，下面先空著。');
+  await expect(note).not.toContainText('你');
+
+  // 名字還是預設的「我」：寫「孩子」，不寫「我的今天」「我未滿 18 歲」
+  await page.evaluate(() => {
+    const list = JSON.parse(localStorage.getItem('star.v1.people'));
+    localStorage.setItem('star.v1.people', JSON.stringify(list.map((p) => (p.self ? { ...p, name: '我' } : p))));
+  });
+  await page.reload();
+  await tab(page, 'today'); // 重新打開會停在上次的分頁
+  await settled(page, 'today');
+  await expect(title).toHaveText('孩子的今天');
+  await look('運勢・今天', page.locator('#view-today'));
+  expect(you).toEqual([]);
+  await oracle(page, '配對');
+  await expect(note).toContainText('頁首選的是孩子，未滿 18 歲');
+
+  // 頁首選媽媽，名字沒改過的孩子也寫「孩子」：以前寫「媽媽帶我容易累」「先把我放在安全的地方」，看畫面的媽媽會讀成自己
+  await tab(page, 'destiny');
+  await who.selectOption(MAMA.id);
+  await tool.selectOption('family');
+  await settled(page, 'destiny');
+  await expect(dv.locator('#family-master')).toContainText('媽媽帶孩子容易累');
+  await expect(dv.locator('#family-master')).not.toContainText('我');
+  await tool.selectOption('maya');
+  await settled(page, 'destiny');
+  await dv.locator('#maya-with').selectOption(BABY.id);
+  const pair = dv.locator('section.master').filter({ has: page.getByRole('heading', { name: '老師怎麼看（合盤）' }) });
+  await expect(pair.locator('.master-verdict')).toContainText('媽媽（黃太陽）和孩子（藍夜）');
+  await expect(pair).not.toContainText(/和我|對我|我是/);
+  await expect(dv.locator('#maya-pair .pair-row')).toContainText('孩子');
+  await tool.selectOption('blood');
+  await openFold(page, 'blood');
+  await expect(dv.locator('#blood-others')).toContainText('孩子（A 型）');
   const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
   expect(foreign, '不可連到其他網站').toEqual([]);
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);

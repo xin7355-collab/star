@@ -9,7 +9,8 @@ const ATTRS = ['aria-label', 'title'];
 export function watchYou(root, getWho) {
   const texts = new WeakMap();
   const attrs = new WeakMap();
-  const skipped = (el) => !!(el && el.closest(SKIP));
+  // 只看這個範圍裡面的：每個人的卡片會放進「我需要的人」（整塊 data-viewer），卡片自己另外掛一份
+  const skipped = (el) => { const s = el && el.closest(SKIP); return !!s && root.contains(s); };
   // 字還是上次換的樣子就從原文重換；被程式改過，現在的字就是新的原文
   const fixText = (n, who) => {
     const rec = texts.get(n);

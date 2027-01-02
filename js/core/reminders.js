@@ -7,7 +7,7 @@ import { lifeAt, isKid } from './age.js';
 import { retrogradePeriods, eclipsesBetween, monthChangesBetween } from './timing.js';
 import { mayaKin, nextKinDate } from './maya-kin.js';
 import { addDays, isoDate } from './date.js';
-import { youTo } from './you-name.js';
+import { callOf, youTo } from './you-name.js';
 import { isBad } from './levels.js';
 
 export const REMINDER_KINDS = [
@@ -35,18 +35,19 @@ export function lichunOf(year) {
  */
 export function reminderEvents({ bazi = null, ziwei = null, natal = null, birth, today, gender = '', personId = 'me', name = '', self = true, kinds = REMINDER_KINDS.map((k) => k.id), lifeline = null, months = null, mayaCount = 'dreamspell' }) {
   const want = new Set(kinds);
-  const who = self || !name ? '' : `（${name}）`;
+  // 提醒的做法照那一年的年紀講（孩子不寫「談加薪、簽約」，lifeline-texts.js）；年份以立春換年，和人生時間軸同一年
+  const lifeOf = (year) => lifeAt(birth ? birth.y : null, year);
+  // 看別人的盤：提醒內文原本寫給自己看（「這天沖你的生肖」），加到行事曆前換成名字（core/you-name.js）；畫面上的字由畫面層換。
+  // 標題也寫是誰的：手機跳通知時只看得到標題，不寫名字，爸媽會當成在提醒自己
+  const W = callOf({ name, self }, lifeOf(today.y));
+  const who = W === '你' ? '' : `（${W}）`;
   const todayIso = isoDate(today);
   const yearAhead = dayMs(today) + 370 * 86400000;
   const out = [];
-  // 看別人的盤：提醒內文原本寫給自己看（「這天沖你的生肖」），加到行事曆前換成名字（core/you-name.js）；畫面上的字由畫面層換
-  const W = self || !name ? '你' : name;
   const add = (kind, date, ev) => {
     if (isoDate(date) < todayIso) return;
     out.push({ id: `${personId}-${kind}-${isoDate(date)}`, kind, date, ...ev, title: youTo(ev.title, W), desc: youTo(ev.desc, W) });
   };
-  // 提醒的做法照那一年的年紀講（孩子不寫「談加薪、簽約」，lifeline-texts.js）；年份以立春換年，和人生時間軸同一年
-  const lifeOf = (year) => lifeAt(birth ? birth.y : null, year);
   const lifeOn = (d) => lifeOf(isoDate(d) < isoDate(lichunOf(d.y)) ? d.y - 1 : d.y);
 
   if (want.has('months') && bazi) {

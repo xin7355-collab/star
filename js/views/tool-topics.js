@@ -22,7 +22,7 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
   const [prof, T, SC, BV] = await Promise.all([
     loadProfile(ctx, p, input, opts, { withName: false }), import('../core/topics.js'), import('../ui/shishen-chart.js'),
     noTime ? import('../core/birth-variants.js') : null]);
-  const who = p.self ? '你' : p.name;
+  const who = ctx.callOf(p);
   const ya = (y) => yearAge(y, input.date.y);
   const C = await topicsOf(p, prof, input, opts);
   // 感情年份在各時辰的比例：只排八字（沒有時辰就沒有紫微），和專題同一套規則（topics.js 的 loveYears）。

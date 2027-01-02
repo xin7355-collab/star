@@ -70,7 +70,7 @@ export function mountToday(root, ctx) {
     // 一天從哪裡的半夜起算看使用者在哪裡（台灣），不看出生地的時區（core/verdict.js 同一條規則）
     const today = zoneToday(DEFAULT_TZ);
     const bazi = input ? buildBazi(input, { gender: person.gender || null, sect: settings.sect, solarTime: settings.solarTime, today }) : null;
-    const base = { ctx, person, input, natal, bazi, today, name: person && !person.self ? person.name : '你', signIndex: mainSunSign(natal) };
+    const base = { ctx, person, input, natal, bazi, today, name: ctx.callOf(person), signIndex: mainSunSign(natal) };
     const day = dayPanel(base);
     const pick = lazyFold({
       key: 'pick',

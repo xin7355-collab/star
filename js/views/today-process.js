@@ -29,7 +29,7 @@ const WINDFALL_LV = { 偏財旺: 'lv-high', 小有偏財: 'lv-high', 平穩: 'lv
  * @param {object} d day-panel.js 算好的那一天（verdict、factors、master、hours、windfall、lucky…、TITLE 卡名、say 換「這天」）
  */
 export function processCards(d, ctx) {
-  const { person, natal, date, birth } = d;
+  const { name, natal, date, birth } = d;
   return [
     // 有生日才有等級可以解釋；沒填生日只看吉時、幸運小物
     d.master && (() => daySides(d, ctx)),
@@ -38,7 +38,7 @@ export function processCards(d, ctx) {
     d.windfall && (() => luckCard(d, ctx)),
     () => luckyCard(d, ctx),
     () => mayaCard(d, ctx),
-    natal && (() => transitCard({ person, natal, unit: 'day', from: date, to: date, when: d.say('今天'), life: lifeAt(birth.y, date.y) })),
+    natal && (() => transitCard({ who: name, natal, unit: 'day', from: date, to: date, when: d.say('今天'), life: lifeAt(birth.y, date.y) })),
     d.now && (() => aiCard('today', d.signIndex)),
   ];
 }

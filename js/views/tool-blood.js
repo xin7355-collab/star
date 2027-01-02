@@ -43,7 +43,7 @@ export function drawBlood(p, { ctx, actions, life = 'work', lifeOf = () => 'work
     const b = bloodFor(type, life);
     const others = ctx.getPeople().filter((x) => x.id !== p.id && x.bloodType);
     // 換血型的選單和「存到紀錄」放同一排：平常看的是自己的血型，很少換，不必占一整列
-    const act = actions(p, 'blood', `${type} 型`, `${type} 型：${youTo(m.verdict, p.self ? '' : p.name)}`);
+    const act = actions(p, 'blood', `${type} 型`, `${type} 型：${youTo(m.verdict, ctx.callOf(p))}`);
     act.append(picker());
     fill(
       root,
@@ -76,7 +76,7 @@ export function drawBlood(p, { ctx, actions, life = 'work', lifeOf = () => 'work
           h('p', { class: 'hint', text: '血型性格源自日本，研究上沒有發現血型和個性有關；這裡只當作看自己的一個角度。綜合解讀時，只有和其他系統說法一致的特質才算共同點。' })),
         others.length ? h('section', { class: 'card', id: 'blood-others' },
           cardHead(h, 'twins', '和名單上的人', `${p.name}是 ${type} 型`),
-          h('ul', { class: 'reasons' }, others.map((o) => h('li', { class: 'tone-info', text: `${o.name}（${o.bloodType} 型）：${bloodMatch(type, o.bloodType, youngest([life, lifeOf(o)])).text}` })))) : null,
+          h('ul', { class: 'reasons' }, others.map((o) => h('li', { class: 'tone-info', text: `${ctx.nameOf(o)}（${o.bloodType} 型）：${bloodMatch(type, o.bloodType, youngest([life, lifeOf(o)])).text}` })))) : null,
       ], { key: 'blood', label: '看工作、感情和名單上的人', name: p.name }),
     );
   }

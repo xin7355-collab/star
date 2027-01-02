@@ -12,6 +12,7 @@
 import { lifeAt, withTot } from './age.js';
 import { topicBasis, workBasis } from './master-basis.js';
 import { buildOverview, nameIn } from './overview.js';
+import { callOf } from './you-name.js';
 import { basisText } from './sources.js';
 import { buildTopic } from './topics.js';
 import { mainSunSign, SIGNS } from './zodiac.js';
@@ -138,8 +139,8 @@ export function buildReport({ p, input, opts, prof, C, synOf, workOf, anon = fal
   const glance = buildOverview({ p, input, opts, prof, C, synOf, anon });
   if (!glance) return null;
   const { today } = opts;
-  const who = anon || p.self ? '你' : p.name;
   const life = lifeAt(input.date.y, today.y);
+  const who = callOf(p, life, anon);
   const syn = synOf(who);
   const work = workOf(who);
   // 貴人的瑪雅那一點只寫「這種個性的人最能補○○」，是哪一種個性寫在「為什麼」裡，報告沒有印，看不懂

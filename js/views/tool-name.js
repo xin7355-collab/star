@@ -37,7 +37,7 @@ export async function drawName(p, input, opts, { ctx, actions }) {
   const labelOf = (name) => {
     if (name === p.fullName) return '本名';
     const alt = alts.find((a) => a.name === name);
-    return alt ? alt.kind : name === p.name ? '' : `照${p.self ? '你' : p.name}的年紀和八字看`;
+    return alt ? alt.kind : name === p.name ? '' : `照${ctx.callOf(p)}的年紀和八字看`;
   };
   const teacher = (r) => {
     const m = nameMaster(r, { birthYear: input.date.y, year: opts.today.y, noHour: !input.time });

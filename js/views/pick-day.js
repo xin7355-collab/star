@@ -89,7 +89,7 @@ function remindBody(body, { input, bazi, today, signIndex }) {
 
 /** @param {number} off 看第幾天（0 是今天，-1 是昨天） */
 function almanacBody(body, base, off) {
-  const { person, input, bazi, today } = base;
+  const { name, input, bazi, today } = base;
   const day = addDays(today, off);
   const a = almanac(day);
   // 時辰的「適合做什麼」照查看的人那一天的年紀講（孩子不寫談錢、簽約）；上面的宜忌是農民曆原文，不換
@@ -120,7 +120,7 @@ function almanacBody(body, base, off) {
       h('button', { type: 'button', class: 'link', 'aria-label': '後一天', text: '後一天 ›', onclick: () => go(off + 1, '後一天') })),
     off ? h('div', { class: 'center' }, h('button', { type: 'button', class: 'link', text: '回到今天', onclick: () => go(0, '後一天') })) : null,
     a.festivals.length || a.jieqi ? h('p', { class: 'center festival', text: [a.jieqi, ...a.festivals].filter(Boolean).join('・') }) : null,
-    zodiac && a.chongShengXiao === zodiac ? h('p', { class: 'warn', text: `這天沖${zodiac}，${person.self ? '你' : person.name}屬${zodiac}，重要的事多留意、保持低調。` }) : null,
+    zodiac && a.chongShengXiao === zodiac ? h('p', { class: 'warn', text: `這天沖${zodiac}，${name}屬${zodiac}，重要的事多留意、保持低調。` }) : null,
     chipRow('宜', a.yi, 'yi'),
     chipRow('忌', a.ji, 'ji'),
     h('p', { text: `沖煞：沖${a.chong}・煞${a.sha}` }),

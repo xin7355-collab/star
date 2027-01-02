@@ -40,7 +40,7 @@ export async function spanPanel({ ctx, person, input, natal, bazi, today, name, 
       // 看別的月份寫「2 月」，不寫「這個月」：會看成現在這個月
       const when = unit === 'year' && i ? '這一年' : ownName(c, unit, i);
       return verdictCard({
-        title: spanTitle(person, ownName(c, unit, i)),
+        title: spanTitle(name, ownName(c, unit, i)),
         dateLine: unit === 'month' ? `${md(c.start)}–${md(c.end)}（照節氣換月）` : `${c.year}/${md(c.start)}–${c.year + 1}/${md(c.end)}（立春換年）・${c.age} 歲`,
         when: spaced(when),
         verdict: c.verdict,
@@ -67,7 +67,7 @@ export async function spanPanel({ ctx, person, input, natal, bazi, today, name, 
               h('button', { type: 'button', class: 'btn', text: '各系統逐項對照', onclick: () => ctx.go('destiny', { tool: 'cross' }) }),
             ],
           }),
-          natal && (() => P.transitCard({ person, natal, unit, from: c.start, to: c.end, when: ownName(c, unit, i), life: c.life })),
+          natal && (() => P.transitCard({ who: name, natal, unit, from: c.start, to: c.end, when: ownName(c, unit, i), life: c.life })),
           solar && solarCard,
           ai && (() => P.aiCard(unit, signIndex)),
         ]),
@@ -80,6 +80,6 @@ export async function spanPanel({ ctx, person, input, natal, bazi, today, name, 
     const { fillSolarReturn } = await import('./solar-return-card.js');
     const body = h('div');
     fillSolarReturn(body, { person, input, natal });
-    return h('section', { class: 'card', id: 'solar-return' }, cardHead(h, 'star', `${person.self ? '你' : person.name}的太陽回歸盤`, '太陽回到出生度數的那一刻排的盤，看生日到下一個生日這一年'), body);
+    return h('section', { class: 'card', id: 'solar-return' }, cardHead(h, 'star', `${name}的太陽回歸盤`, '太陽回到出生度數的那一刻排的盤，看生日到下一個生日這一年'), body);
   }
 }

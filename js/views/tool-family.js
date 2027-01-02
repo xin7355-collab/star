@@ -80,8 +80,8 @@ export async function drawFamily(p, input, opts, { ctx, actions }) {
     // year：今年未滿 18 歲、未滿 6 歲的人，和大人之間的相處、今年要注意的講法換成孩子的（family.js 的 KID_PAIR、TOT_PAIR）
     const m = FM.memberOf({ id: x.id, name: x.name, relation: x.relation || '', gender: x.gender || '', self: x.self, bazi, ys: B.yongShen(bazi), kua: F.personalDirections(inp.date, x.gender || null), year });
     // 圖上與句子裡的稱呼：自己用「你」，其他人用名字（太長就截短）；有填關係的加在名字後面
-    m.short = x.id === p.id && p.self ? '你' : x.name.slice(0, 4);
-    m.call = x.id === p.id && p.self ? '你' : x.name;
+    m.call = x.id === p.id ? ctx.callOf(p) : ctx.nameOf(x);
+    m.short = m.call.slice(0, 4);
     m.rel = x.self ? '' : relationLabel(x.relation, x.gender);
     members.push(m);
     if (!inp.time) untimed.push(m.call);
@@ -122,7 +122,7 @@ export async function drawFamily(p, input, opts, { ctx, actions }) {
   const mapCard = h(
     'section',
     { class: 'card feature' },
-    cardHead(h, 'twins', '家人關係圖', `${center.call === '你' ? '你' : center.call}和 ${others.length} 位家人・${year} 年`),
+    cardHead(h, 'twins', '家人關係圖', `${center.call}和 ${others.length} 位家人・${year} 年`),
     playWhenVisible(relationMap(center, others)),
     h('div', { class: 'fam-legend', 'aria-hidden': 'true' },
       h('span', { class: 'good', text: '互相加分、助力' }), h('span', { class: 'mid', text: '平穩或要磨合' }), h('span', { class: 'care', text: '容易摩擦' })),
@@ -159,7 +159,7 @@ export async function drawFamily(p, input, opts, { ctx, actions }) {
       basis: basisText(m.basis, settings),
       tail: actions(p, 'family', '家人關係', others.map((o) => `${o.call}：${o.pair.label}`).join('；')),
     }),
-    h('section', { class: 'card' }, cardHead(h, 'heart', `${center.call === '你' ? '你' : center.call}和每位家人`, '點開看互相影響、怎麼相處更好'),
+    h('section', { class: 'card' }, cardHead(h, 'heart', `${center.call}和每位家人`, '點開看互相影響、怎麼相處更好'),
       others.map(pairEl),
       p.self && others.some((o) => !o.relation) ? h('p', { class: 'hint', text: '在「我的」幫家人填上「和我的關係」，就會多一段「從你的命盤看父母、另一半、子女…」。' }) : null),
   ];

@@ -4,7 +4,7 @@
 import { h, clear, fill, segmented } from '../ui/dom.js';
 import { createBirthForm, describeRaw } from '../ui/birthform.js';
 import { buildNatal, describePlacement, describeBirth } from '../core/natal.js';
-import { SIGNS, ELEMENTS, MODALITIES, formatDegree, ASPECT_PLAIN, elementBalance } from '../core/zodiac.js';
+import { SIGNS, ELEMENTS, MODALITIES, formatDegree, ASPECT_PLAIN, ASPECT_TOT, elementBalance } from '../core/zodiac.js';
 import { BODY_NAME } from '../core/astro.js';
 import { newId, RELATIONS, relationLabel, ALT_NAME_KINDS, HISTORY_LABEL } from '../core/records.js';
 import { HOUR_SLOTS } from '../core/hour-windows.js';
@@ -14,6 +14,7 @@ import { inPlace } from '../ui/in-place.js';
 import { reloadCard } from '../ui/fold.js';
 import { failureText, STALE_TEXT } from '../ui/stale-module.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
+import { lifeAt } from '../core/life-stage.js';
 
 const HISTORY_SHOWN = 50;
 
@@ -281,8 +282,9 @@ export function mountMe(root, ctx) {
     );
   }
 
+  const isTot = (natal) => lifeAt(natal.date.y, zoneToday(DEFAULT_TZ).y) === 'tot';
   function renderBalance(natal) {
-    const b = elementBalance(natal);
+    const b = elementBalance(natal, isTot(natal));
     return h('details', { class: 'more' },
       h('summary', { text: `元素與模式（${Object.entries(b.el).map(([k, v]) => `${ELEMENTS[k].short} ${v}`).join('・')}）` }),
       h('ul', { class: 'plain' }, b.lines.map((t) => h('li', { text: t }))),
@@ -300,7 +302,8 @@ export function mountMe(root, ctx) {
   function renderAspects(natal) {
     const rank = (a) => Math.min(PERSONAL_RANK[a.a] ?? 9, PERSONAL_RANK[a.b] ?? 9);
     const personal = natal.aspects.filter((a) => rank(a) < 9).sort((x, y) => rank(x) - rank(y) || x.orb - y.orb);
-    const items = personal.slice(0, 12).map((a) => h('li', {}, h('b', { text: `${BODY_NAME[a.a]} ${a.name} ${BODY_NAME[a.b]}` }), h('span', { class: 'muted', text: `（容許度 ${a.orb.toFixed(1)}°）` }), h('div', { class: 'small', text: ASPECT_PLAIN[a.name] || '' })));
+    const plain = isTot(natal) ? { ...ASPECT_PLAIN, ...ASPECT_TOT } : ASPECT_PLAIN;
+    const items = personal.slice(0, 12).map((a) => h('li', {}, h('b', { text: `${BODY_NAME[a.a]} ${a.name} ${BODY_NAME[a.b]}` }), h('span', { class: 'muted', text: `（容許度 ${a.orb.toFixed(1)}°）` }), h('div', { class: 'small', text: plain[a.name] || '' })));
     return h('details', { class: 'more' }, h('summary', { text: `主要相位（${personal.length}）` }), h('ul', { class: 'plain' }, items),
       h('p', { class: 'hint', text: '只列太陽、月亮、水星、金星、火星參與的相位；外行星彼此之間的相位，同一年出生的人幾乎都一樣，所以不列。' }));
   }

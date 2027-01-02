@@ -43,14 +43,14 @@ function greeting() {
   return '晚安';
 }
 /** 自己的今天：「午安，小明」（有本名時取名字部分）；家人朋友：「媽媽的今天」 */
-function todayTitle(person) {
-  if (!person.self) return `${person.name}的今天`;
+function todayTitle(person, name) {
+  if (name !== '你') return `${name}的今天`;
   if (person.fullName) return `${greeting()}，${person.fullName.slice(person.fullName.length >= 3 ? 1 : 0)}`;
   return person.name && person.name !== '我' ? `${greeting()}，${person.name}` : greeting();
 }
 
 /** 別的日子、這個月、今年：自己「12/25 的運勢」，家人朋友「媽媽的 12/25」。寫「你的…」的話，存成圖卡傳給別人看不懂是誰 */
-export const spanTitle = (person, span) => (person.self ? `${span}${/\d$/.test(span) ? ' ' : ''}的運勢` : `${person.name}的${/^\d/.test(span) ? ' ' : ''}${span}`);
+export const spanTitle = (name, span) => (name === '你' ? `${span}${/\d$/.test(span) ? ' ' : ''}的運勢` : `${name}的${/^\d/.test(span) ? ' ' : ''}${span}`);
 
 /**
  * @param {{ctx:object, person:object|null, input:object|null, natal:object|null, bazi:object|null, today:{y,m,d}, name:string, signIndex:number|null}} base
@@ -76,7 +76,7 @@ export function dayPanel({ ctx, person, input, natal, bazi, today, name, signInd
     const master = bazi ? dailyMaster({ ...verdicts[i], factors }, { name, lucky, hours, birth, today: date }) : null;
     const story = master && todayStory({ factors, master, hours, windfall, lucky, name, noHour: !input.time });
     const data = {
-      person, input, natal, birth, today, date, now: !i, say, alm, factors, hours, hourLines, lucky, profile, signIndex,
+      person, name, input, natal, birth, today, date, now: !i, say, alm, factors, hours, hourLines, lucky, profile, signIndex,
       verdict: verdicts[i], windfall: say(windfall), master: say(master), story: say(story), TITLE: say(TITLE),
     };
     made.set(i, data);
@@ -94,7 +94,7 @@ export function dayPanel({ ctx, person, input, natal, bazi, today, name, signInd
     card(i) {
       const d = dataOf(i);
       return verdictCard({
-        title: i ? spanTitle(person, md(d.date)) : todayTitle(person),
+        title: i ? spanTitle(name, md(d.date)) : todayTitle(person, name),
         dateLine: d.say(dateLine(d.date, d.alm)),
         when: i ? '這天' : '今天',
         verdict: d.verdict,

@@ -17,7 +17,7 @@ import { youTo } from '../core/you-name.js';
 const STAGE = { 苦: ['辛苦', 'lv-poor'], 平: ['平穩', 'lv-flat'], 順: ['順利', 'lv-high'] };
 const STAGE_NAME = ['早年', '中年', '晚年'];
 
-export async function drawChenggu(p, input, opts, { actions, warnCard }) {
+export async function drawChenggu(p, input, opts, { ctx, actions, warnCard }) {
   const clk = baziClock(input, { solarTime: opts.solarTime });
   if (!clk.ok) return warnCard(clk.error, true);
   const b = buildBazi(input, opts);
@@ -34,7 +34,7 @@ export async function drawChenggu(p, input, opts, { actions, warnCard }) {
   // 骨重怎麼來：年、月、日、時各一段，長度照重量
   const parts = [['年', `${yearGz}年`, r.parts.year], ['月', `農曆${lunar.monthName}`, r.parts.month], ['日', lunar.dayName, r.parts.day], ['時', `${r.shichen}時`, r.parts.hour]];
   // 存紀錄、圖卡不經過畫面層，「你」要自己換成名字（.claude/rules/who-voice.md）
-  const said = youTo(m.verdict, p.self ? '' : p.name);
+  const said = youTo(m.verdict, ctx.callOf(p));
   const stages = pat.stages.map((k, i) => `${STAGE_NAME[i]}${STAGE[k][0]}`);
 
   const teacher = masterCard({

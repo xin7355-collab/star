@@ -3,7 +3,8 @@
 import { buildOverview } from '../../js/core/overview.js';
 import { buildNatal } from '../../js/core/natal.js';
 import { synthesize } from '../../js/core/synthesis.js';
-import { lateInYear } from '../../js/core/age.js';
+import { lateInYear, lifeAt } from '../../js/core/age.js';
+import { callOf } from '../../js/core/you-name.js';
 import { loadProfile, topicsOf } from '../../js/views/profile.js';
 import { PEOPLE, TZ } from './people.js';
 
@@ -36,5 +37,5 @@ export async function overviewOf(p, today) {
   const synOf = (name) => synthesize(prof.reading, { quiz: person.quiz || null, name, year: today.y, birthYear: p.date.y, noHour: !p.time, late: lateInYear(today, { year: today.y }) });
   const C = await topicsOf(person, prof, input, opts);
   const make = (anon) => buildOverview({ p: person, input, opts, prof, C, synOf, anon });
-  return { spec: make(false), anon: make(true), C, prof, syn: synOf(p.self ? '你' : p.name), input, person, opts, synOf };
+  return { spec: make(false), anon: make(true), C, prof, syn: synOf(callOf(p, lifeAt(p.date.y, today.y))), input, person, opts, synOf };
 }

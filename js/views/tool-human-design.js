@@ -32,7 +32,7 @@ const cellText = ({ gate, line }) => `${gate}.${line}`;
 const row = (k, v) => h('tr', {}, h('th', { scope: 'row', text: k }), h('td', { text: v }));
 const profileName = (profile) => `${profile}（${profile.split('/').map((n) => LINES[n - 1]).join('、')}）`;
 
-export async function drawHumanDesign(p, input, opts, { actions, warnCard }) {
+export async function drawHumanDesign(p, input, opts, { ctx, actions, warnCard }) {
   const natal = buildNatal(input);
   if (!natal.ok) return warnCard(natal.error, true);
   await loadStyle(new URL('../../css/bodygraph.css', import.meta.url));
@@ -48,7 +48,7 @@ export async function drawHumanDesign(p, input, opts, { actions, warnCard }) {
   const m = hdMaster({ chart, day, birthYear: input.date.y, year: opts.today.y, clock });
   const alert = chart ? hdNotice(chart, near, guess) : '';
   // 存紀錄、圖卡不經過畫面層，「你」要自己換成名字（.claude/rules/who-voice.md）
-  const named = (t) => youTo(t, p.self ? '' : p.name);
+  const named = (t) => youTo(t, ctx.callOf(p));
 
   const teacher = masterCard({
     id: 'hd-master',

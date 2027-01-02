@@ -45,16 +45,17 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
   if (!ys) return [h('section', { class: 'card' }, h('p', { class: 'warn', text: '這個人的八字排不出來（生日資料不完整）：到「我的」編輯後重新儲存。' }))];
 
   const year = opts.today.y;
-  const W = p.self ? '你' : p.name;
-  const P = p.self ? '你' : p.gender === '女' ? '她' : '他';
+  const W = ctx.callOf(p);
+  const P = W === '你' ? '你' : p.gender === '女' ? '她' : '他';
   const settings = ctx.getSettings();
   // 看別人的頁面：名單上的「我」是他的哪一種人（我的日主五行對他是哪一類，和每個人的卡片「反過來」同一個算法）。
-  // 名單上沒有「我」、或「我」的生日排不出來，就不寫那一行。「我」的年紀也帶進去：未滿 18 歲看大人用孩子的講法
+  // 名單上沒有「我」、或「我」的生日排不出來，就不寫那一行。「我」的年紀也帶進去：未滿 18 歲看大人用孩子的講法。
+  // 「我」是未滿 6 歲的孩子（第一位填的是寶寶）也不寫：看的人是爸媽，不是名單上的「我」
   let youDm = null;
   let youLife = null;
   if (!p.self) {
     const mine = ctx.getPeople().find((x) => x.self);
-    const myIn = mine ? ctx.inputOf(mine) : null;
+    const myIn = ctx.callOf(mine) === '你' ? ctx.inputOf(mine) : null;
     const mb = myIn ? B.buildBazi(myIn, { gender: null, sect: settings.sect, solarTime: settings.solarTime, today: opts.today }) : null;
     if (mb && mb.ok) {
       youDm = mb.dayMaster.wx;
@@ -87,7 +88,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
   }
 
   const master = masterCard({
-    title: p.self ? '我需要哪些人' : `${p.name}需要哪些人`,
+    title: W === '你' ? '我需要哪些人' : `${W}需要哪些人`,
     sub: '人生最需要哪一種人',
     badge: { text: m.badge, cls: 'good' },
     lead: m.lead ? [h('p', { class: 'need-you', text: m.lead })] : [],
@@ -329,8 +330,9 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
       }
       const hisLife = N.lifeOf(b, year);
       if (N.kidOf(hisLife, life)) {
-        if (x.self) youKid = true;
-        else kids.push(x.name);
+        const call = ctx.callOf(x);
+        if (call === '你') youKid = true;
+        else kids.push(call);
         continue;
       }
       const r = N.matchPerson(me, N.personOf(b), levels, tianyi);
@@ -377,10 +379,10 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     fill(tail,
       h('p', { class: 'say', text: `貴人生肖（${tianyi.animals.join('、')}）：名單上${tyNames.length ? `是${tyNames.join('、')}` : '還沒有'}。` }),
       !others.length ? [
-        h('p', { class: 'hint', text: `名單上只有${p.self ? '你自己' : p.name}：到「我的」新增家人朋友（填生日），這裡就會標出誰是哪一種人。` }),
+        h('p', { class: 'hint', text: `名單上只有${W === '你' ? '你自己' : W}：到「我的」新增家人朋友（填生日），這裡就會標出誰是哪一種人。` }),
         h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small', text: '去新增', onclick: () => ctx.go('me') })),
       ] : null,
-      kids.length || youKid ? h('p', { class: 'muted small', id: 'people-kids', text: T.KID_SKIP(kids, p.self, youKid) }) : null,
+      kids.length || youKid ? h('p', { class: 'muted small', id: 'people-kids', text: T.KID_SKIP(kids, W === '你', youKid) }) : null,
       skipped.length ? h('p', { class: 'muted small', text: `沒有列入：${skipped.join('、')}（生日資料不完整，到「我的」補上）。` }) : null,
       // 沒填出生時間的註明在第一輪就放（以前第二輪算完才補）：第二輪不再往這張卡底下插字，
       // 不會把已經捲到下面幾張卡的人、或剛拿到焦點的按鈕往下推（2026-12-18 wide-people-1440 被推到分頁列後面）

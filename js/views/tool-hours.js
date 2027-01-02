@@ -53,7 +53,7 @@ export async function drawHours(p, guessedInput, opts, { ctx, focus = () => {}, 
   const known = H.knownSlot(input, { solarTime: opts.solarTime });
   const guess = !known && p.hourGuess ? p.hourGuess : null;
   const slotOf = (id) => HW.HOUR_SLOTS.find((x) => x.id === id);
-  const who = p.self ? '你' : p.name;
+  const who = ctx.callOf(p);
   const age = ageToday(input.date, opts.today);
   const quizLater = Number.isInteger(age) && age < QUIZ_AGE;
   const risingOf = H.HOUR_FIELDS.find((f) => f.key === 'rising').get;

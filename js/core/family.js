@@ -318,14 +318,29 @@ const MUTAGEN_TOT = {
   化忌: ['bad', '有化忌：牽掛多，容易為孩子操心。'],
 };
 
+// 「我」自己就是學齡前的孩子（第一位填的是寶寶，2027-01-02）：反過來看爸媽、長輩、兄弟姊妹，講給大人聽，寫怎麼陪、怎麼帶。
+// 以前照大人的講法寫「容易為父親操心、有壓力，界線要清楚」「觀念差異大」「你想主導這段關係」。who 是這位家人
+const SEEN_TOT = {
+  hidden: '感情在心裡，多抱、多說話才看得出來。',
+  faint: '多在一起，感情才會親。',
+  strain: (who) => `你和${who}在一起容易鬧脾氣，先抱一抱、講話放慢。`,
+  apart: (who) => `和${who}相處的時間容易少：固定留一段在一起的時間。`,
+  fallen: '有星曜落陷：這些特質比較容易變成缺點，在孩子面前多留意。',
+  化祿: ['good', '有化祿：緣分深，感情很親。'],
+  化權: ['info', '有化權：對方管得比較多，規矩先講好、語氣放軟。'],
+  化忌: ['bad', '有化忌：牽掛多，離開前先抱一抱、說好什麼時候回來。'],
+};
+
 /**
  * 從「我」的命盤看這位家人：六親星、宮位（含今年流年有沒有沖到）、紫微對應宮。
  * @param me memberOf(我)；relation、gender 是這位家人的；ziwei 是我的紫微盤（可為 null）；
- *   young、tot：這位家人未滿 18 歲、未滿 6 歲（memberOf 的 young、tot），紫微那一行星的白話用孩子的講法；學齡前不寫「界線要清楚」「多溝通」
+ *   young、tot：這位家人未滿 18 歲、未滿 6 歲（memberOf 的 young、tot），紫微那一行星的白話用孩子的講法；學齡前不寫「界線要清楚」「多溝通」。
+ *   「我」未滿 6 歲（me.tot）用 SEEN_TOT，不看另一半和子女：那是大人照自己的關係填的，不是這個孩子的
  */
 export function seenFromMe(me, relation, gender, { myGender = me.gender, ziwei = null, year, young = false, tot = false }) {
-  const role = roleOf(relation, gender, myGender);
+  const role = me.tot && (relation === 'spouse' || relation === 'child') ? null : roleOf(relation, gender, myGender);
   if (!role) return null;
+  const T = me.tot ? SEEN_TOT : null;
   const lines = [];
   const { bazi, ys } = me;
   const pillars = bazi.pillars;
@@ -339,11 +354,11 @@ export function seenFromMe(me, relation, gender, { myGender = me.gender, ziwei =
     }
     const name = `${role.who}星（${role.stars.join('、')}）`;
     if (tou) lines.push({ tone: 'info', text: `${name}透出天干：${role.who}在你生命中的存在感強、影響大。` });
-    else if (cang) lines.push({ tone: 'info', text: `${name}藏在地支裡：關係比較含蓄，心裡在意，但不常說出口。` });
-    else lines.push({ tone: 'info', text: `命盤上的${name}不明顯：彼此比較獨立，緣分要靠經營。` });
+    else if (cang) lines.push({ tone: 'info', text: `${name}藏在地支裡：${T ? T.hidden : '關係比較含蓄，心裡在意，但不常說出口。'}` });
+    else lines.push({ tone: 'info', text: `命盤上的${name}不明顯：${T ? T.faint : '彼此比較獨立，緣分要靠經營。'}` });
     const wx = STAR_WX(bazi.dayMaster.wx, role.stars[0]);
     if (needs(me, wx)) lines.push({ tone: 'good', text: `${role.who}星屬${wx}，正好是你的喜用：${role.who}是你的助力，越親近越順。` });
-    else if (dislikes(me, wx)) lines.push({ tone: 'bad', text: `${role.who}星屬${wx}，是你的忌：容易為${role.who}操心、有壓力${tot ? '；累了就找人換手，別一個人扛' : '，界線要清楚'}。` });
+    else if (dislikes(me, wx)) lines.push({ tone: 'bad', text: `${role.who}星屬${wx}，是你的忌：${T ? T.strain(role.who) : `容易為${role.who}操心、有壓力${tot ? '；累了就找人換手，別一個人扛' : '，界線要清楚'}。`}` });
   } else if (relation === 'spouse' || relation === 'child') {
     lines.push({ tone: 'info', text: `看${role.who}星要知道你的性別（男命、女命取法不同），到「我的」補上就會出現。` });
   }
@@ -354,10 +369,10 @@ export function seenFromMe(me, relation, gender, { myGender = me.gender, ziwei =
     } else {
       const zhi = p.zhi;
       const clashed = pillars.filter((q, i) => q && i !== role.pillar && branchRelations(zhi, q.zhi).includes('六沖'));
-      if (clashed.length) lines.push({ tone: 'bad', text: `${PILLAR_NAME[role.pillar]}被${clashed.map((q) => q.label).join('、')}沖：和${role.who}聚少離多，或觀念差異大。` });
+      if (clashed.length) lines.push({ tone: 'bad', text: `${PILLAR_NAME[role.pillar]}被${clashed.map((q) => q.label).join('、')}沖：${T ? T.apart(role.who) : `和${role.who}聚少離多，或觀念差異大。`}` });
       const yz = yearGanZhi(year)[1];
       const yr = branchRelations(zhi, yz);
-      if (yr.includes('六沖')) lines.push({ tone: 'bad', text: `今年（${year}）流年${yz}沖到${PILLAR_NAME[role.pillar]}：和${role.who}的關係今年有變動（${tot ? '搬家、換人照顧、作息改變），多陪著' : '搬家、工作、想法改變），多溝通'}。` });
+      if (yr.includes('六沖')) lines.push({ tone: 'bad', text: `今年（${year}）流年${yz}沖到${PILLAR_NAME[role.pillar]}：和${role.who}的關係今年有變動（${T || tot ? '搬家、換人照顧、作息改變），多陪著' : '搬家、工作、想法改變），多溝通'}。` });
       else if (yr.includes('六合') || yr.includes('半合')) lines.push({ tone: 'good', text: `今年（${year}）流年${yz}合到${PILLAR_NAME[role.pillar]}：和${role.who}的關係今年比較靠近。` });
     }
   }
@@ -370,10 +385,10 @@ export function seenFromMe(me, relation, gender, { myGender = me.gender, ziwei =
       const traits = majors.map((s) => starKeywords(s.name, tot ? 'tot' : young ? 'young' : 'work')).filter(Boolean);
       if (majors.length) {
         const fallen = majors.some((s) => s.brightness === '陷');
-        lines.push({ tone: 'info', text: `紫微${role.zw}宮${borrowed ? '（無主星，借對宮）' : ''}是${majors.map((s) => `${s.name}${s.brightness ? `（${s.brightness}）` : ''}`).join('、')}：你眼中的${role.who}${traits.join('，')}。${fallen ? '有星曜落陷：這些特質比較容易變成缺點，多一點包容。' : ''}` });
+        lines.push({ tone: 'info', text: `紫微${role.zw}宮${borrowed ? '（無主星，借對宮）' : ''}是${majors.map((s) => `${s.name}${s.brightness ? `（${s.brightness}）` : ''}`).join('、')}：你眼中的${role.who}${traits.join('，')}。${!fallen ? '' : T ? T.fallen : '有星曜落陷：這些特質比較容易變成缺點，多一點包容。'}` });
       }
       for (const s of [...pal.major, ...pal.minor]) {
-        const n = s.mutagen && ((tot && MUTAGEN_TOT[s.mutagen]) || MUTAGEN_NOTE[s.mutagen]);
+        const n = s.mutagen && ((T && T[s.mutagen]) || ((T || tot) && MUTAGEN_TOT[s.mutagen]) || MUTAGEN_NOTE[s.mutagen]);
         if (n) lines.push({ tone: n[0], text: `${role.zw}宮的${s.name}${n[1]}` });
       }
     }

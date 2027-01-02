@@ -131,7 +131,7 @@ test('每一張照年紀分的表都補了學齡前；程式不直接比「=== \
   assert.deepEqual(missing.sort(), [...NOT_TABLE].sort());
   // 直接比 'young' 的地方：isKid 與 withTot 本身、分成四段各走各的兩處、職業代碼 long: 'young'
   const direct = STATEMENTS.filter(([, , t]) => /[=!]== 'young'/.test(t)).map(([f, line]) => `${f} ${nameOf(line)}`);
-  assert.deepEqual(direct.sort(), ['core/age.js isKid', 'core/age.js withTot', 'core/jobs.js careerPlan', 'core/jobs.js totNotes', 'core/lifeline-texts.js yearOf', 'core/master-texts.js yunClosing']);
+  assert.deepEqual(direct.sort(), ['core/age.js withTot', 'core/jobs.js careerPlan', 'core/jobs.js totNotes', 'core/life-stage.js isKid', 'core/lifeline-texts.js yearOf', 'core/master-texts.js yunClosing']);
 });
 
 test('學齡前那幾份表的鍵都對得到原本的表：打錯字會默默用回原本那一句', () => {

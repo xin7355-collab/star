@@ -98,23 +98,24 @@
 
 | 關卡 | 指令 | 現在 |
 |---|---|---|
-| 單元測試＋測試數 | `npm run test:coverage` | 1,707 個全過（底線 812） |
-| 計算核心覆蓋率 | 同上（自己讀報表；Node 內建的門檻參數會捨去小數） | 行 99.79%、分支 97.17%、函式 99.62%（底線 98.5／90.5／97.5） |
-| E2E（iPhone 13 尺寸，Chromium；CI 另跑 WebKit） | `npm run test:e2e` | 每種瀏覽器 237 項，全過（WebKit 略過 1 項手部辨識：Linux 版沒有 WebGL，要用 iPhone 驗） |
+| 單元測試＋測試數 | `npm run test:coverage` | 1,717 個全過（底線 812） |
+| 計算核心覆蓋率 | 同上（自己讀報表；Node 內建的門檻參數會捨去小數） | 行 99.8%、分支 97.28%、函式 99.65%（底線 98.5／90.5／97.5） |
+| E2E（iPhone 13 尺寸，Chromium；CI 另跑 WebKit） | `npm run test:e2e` | 每種瀏覽器 238 項，全過（WebKit 略過 1 項手部辨識：Linux 版沒有 WebGL，要用 iPhone 驗） |
 | 版面稽核（對比、觸控大小、焦點、320／390／1440 寬） | `npm run qa:design` | 219 張快照全部 CLEAN |
 | 文案稽核（唸標題、結論和依據重複、術語沒白話、壞掉的字、老師口吻、對不上命盤等十類） | `npm run qa:copy` | 927 張卡 0 問題 |
 | 品質底線沒被放寬（刪測試、加 skip、斷言變少、放寬門檻） | `node scripts/floor-guard.mjs` | 通過 |
 | 金鑰掃描 | `secret_gate.py --range` | 乾淨 |
 | 套件漏洞 | `npm audit --audit-level=high` | 0 個 |
 | 程式碼弱點（Semgrep 1.187.0、規則固定 commit） | `node scripts/code-scan.mjs` | ERROR 0、WARNING 34（上限 34）、掃不了的 0（上限 0） |
-| 首次開啟下載量（gzip，上線的那一份） | `node scripts/perf-budget.mjs` | 268.1KB（上限 270KB；原始檔 356.1KB） |
+| 首次開啟下載量（gzip，上線的那一份） | `node scripts/perf-budget.mjs` | 269.2KB（上限 270KB；原始檔 359.7KB） |
 
 門檻只能往上調；要放寬得由使用者同意，並在 commit 說明寫「底線例外：規則名稱 原因」。
 GitHub Actions 的 action 都固定到 commit（不用版本標籤）。
 
 ## 效能現況
 
-- **第一次打開要下載**：55 個檔，gzip 後 268.1KB（2027-01-02 量 -92；上線的那一份，拿掉註解和空白，原始檔是 356.1KB）。
+- **第一次打開要下載**：56 個檔，gzip 後 269.2KB（2027-01-02 量 -93；上線的那一份，拿掉註解和空白，原始檔是 359.7KB）。
+  離上限只剩 0.8KB：再往一打開就載入的檔加東西，要先把用不到的搬走。
   2026-11-30 原始檔從 413.9KB 瘦下來：名單驗證原本引用整份職業目錄，改成只用代號清單。
   - **這個數字少算一段**：它只算 `index.html` 宣告的檔。「運勢」一打開還會接著動態載入 15 個檔、28.3KB（`today-master.js`、`sky-day.js`、`day-panel.js` 等），
     慢速網路下今天那一段要等它們到齊才畫得出來。`npm run check:perf` 會印這個數字，沒有設上限。
