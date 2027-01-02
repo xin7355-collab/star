@@ -26,20 +26,28 @@ export const STATUSES = [
 ];
 
 // 名單上「和我的關係」（records.js 的 RELATIONS）不是情侶的：配對的老師解盤只講情侶（要不要交往、走向婚姻），
-// 以前照樣套在家人身上，出現「我和媽媽先天拉扯多：…值不值得由你們決定」（2026-12-15）
+// 以前照樣套在家人身上，出現「我和媽媽先天拉扯多：…值不值得由你們決定」（2026-12-15）。
+// kind 也決定合盤的句子用哪一種講法（synastry.js 的 PAIR_TEXT_KIND）
 const NOT_COUPLE = { parent: 'family', child: 'family', sibling: 'family', elder: 'family', relative: 'family', friend: 'friend', colleague: 'work' };
+// 兩個都是家人（都不是我）時，只有這幾種組合會是一對：爸媽、阿公阿嬤、伯父伯母（填長輩或親戚）、大哥大嫂、女兒女婿、堂哥堂嫂
+const MAY_BE_PAIR = ['parent|parent', 'elder|elder', 'elder|relative', 'relative|sibling', 'child|relative', 'relative|relative'];
 
 /**
- * 兩個人是不是情侶以外的關係。關係欄位寫的是「和我」的關係，所以只有其中一個是自己時才說得準：
- * 我×媽媽是家人；爸爸×媽媽（兩個都填父母）多半是夫妻，不攔。
- * @param {{self?:boolean, relation?:string}} a
- * @param {{self?:boolean, relation?:string}} b
- * @returns {{kind:'family'|'friend'|'work', person:object}|null} person：不是自己的那一個
+ * 兩個人是不是情侶以外的關係。關係欄位寫的是「和我」的關係：
+ * - 其中一個是我，或是我的另一半：看另一個人（我×媽媽、老婆×媽媽是家人，老婆×阿傑是朋友）。
+ * - 兩個都不是：都是家人、又不會是一對的，就是一家人（2027-01-02：以前媽媽×大哥出「老師不會叫你們分開」「約會照排」）。
+ * - 爸爸×媽媽這種多半是夫妻的、朋友×朋友這種看不出來的，不攔。
+ * @param {{self?:boolean, relation?:string, name?:string}} a
+ * @param {{self?:boolean, relation?:string, name?:string}} b
+ * @returns {{kind:'family'|'friend'|'work', person:object|null, names:string[]}|null} person：和我有關係的那一個；兩個都是別人時是 null
  */
 export function notCouple(a, b) {
-  const other = a && a.self ? b : b && b.self ? a : null;
-  const kind = other ? NOT_COUPLE[other.relation] : undefined;
-  return kind ? { kind, person: other } : null;
+  const ours = (p) => Boolean(p && (p.self || p.relation === 'spouse'));
+  const names = [a, b].map((p) => p && p.name);
+  const other = ours(a) ? b : ours(b) ? a : null;
+  if (other) return NOT_COUPLE[other.relation] ? { kind: NOT_COUPLE[other.relation], person: other, names } : null;
+  const kin = [a, b].every((p) => p && NOT_COUPLE[p.relation] === 'family');
+  return kin && !MAY_BE_PAIR.includes([a.relation, b.relation].sort().join('|')) ? { kind: 'family', person: null, names } : null;
 }
 
 /** 未滿 18 歲（input 是排盤用的生日；快速模式只選星座、沒有生日的看不出來，當大人） */
@@ -74,14 +82,30 @@ export function minorNote(kids, kind = 'family') {
 /** 選了家人、朋友、同事時，老師解盤的位置改放這句話和去處（notCouple 的結果） */
 export function notCoupleNote(nc) {
   const g = ELSEWHERE[nc.kind];
-  const name = nc.person.name;
-  const label = relationLabel(nc.person.relation, nc.person.gender);
-  const how = typeof g.how === 'function' ? g.how(name) : g.how;
+  const label = nc.person ? relationLabel(nc.person.relation, nc.person.gender) : '';
+  const who = nc.person ? `${nc.person.name}是你的${label}` : `${nc.names.join('和')}是一家人`;
+  const how = typeof g.how === 'function' ? g.how(nc.person.name) : g.how;
   return {
-    text: `${name}是你的${label}：配對的老師解盤講的是情侶（要不要交往、走向婚姻），不套在${nc.kind === 'family' ? '家人' : label}身上。${how}`,
+    text: `${who}：配對的老師解盤講的是情侶（要不要交往、走向婚姻），不套在${nc.kind === 'family' ? '家人' : label}身上。${how}`,
     button: g.button,
     go: ['destiny', { tool: g.tool }],
   };
+}
+
+/**
+ * 照情侶講的時候，告訴不是情侶的人去哪裡換講法：關係填在名單上，配對頁看不到、也改不了。
+ * 有一個是我、另一個沒填關係才說（兩個都是別人時，填了也不一定換）。
+ * @param {{self?:boolean, relation?:string, name?:string, input?:object}[]} people 兩個人；快速模式只有名字和星座
+ * @returns {string} 空字串：不用說
+ */
+export function notLoversHint(people) {
+  const tail = '就換成家人、朋友的講法。';
+  if (!people.some((p) => p.input)) return `不是情侶？用「精準」從名單選人，填了「和我的關係」${tail}`;
+  const other = people.some((p) => p.self) ? people.find((p) => !p.self && !p.relation) : null;
+  if (!other) return '';
+  // 另外輸入生日的人不在名單上（沒有 relation 這個欄位），要先存
+  const how = other.relation === undefined ? `把${other.name}存進「我的」、填上「和我的關係」` : `到「我的」幫${other.name}填上「和我的關係」`;
+  return `不是情侶？${how}，再配一次${tail}`;
 }
 
 /**

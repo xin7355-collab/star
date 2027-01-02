@@ -3,6 +3,7 @@
 // 兩個人時，名字和分數下面就是「老師怎麼看」：依兩人的關係（還在認識／交往中／已婚）給斷語、化解、下一步、紅燈與專線；
 // 精準模式兩人都有生日時，併入八字合婚（日主生剋、喜用互補、生肖與日柱合沖、通關）和兩個人都順的日子。
 // 分數怎麼來的、兩張星盤的連線圖和逐條相位收進「看推算過程」（ui/fold.js），要看再打開。
+// 家人、朋友、同事（couple.js 的 notCouple）：分數一樣，句子、四項名稱、血型、圖上的線和圖卡都不照情侶講。
 
 import { h, s, clear, segmented, scoreClass, fill, nextId } from '../ui/dom.js';
 import { createBirthForm } from '../ui/birthform.js';
@@ -14,7 +15,7 @@ import { load, save } from '../ui/storage.js';
 import { masterCard } from '../ui/master.js';
 import { processFold } from '../ui/fold.js';
 import { cardHead } from '../ui/icons.js';
-import { coupleReading, sharedDays, STATUSES, RED_FLAGS, notCouple, notCoupleNote, isMinor, minorNote, defaultPartner } from '../core/couple.js';
+import { coupleReading, sharedDays, STATUSES, RED_FLAGS, notCouple, notCoupleNote, notLoversHint, isMinor, minorNote, defaultPartner } from '../core/couple.js';
 import { basisText } from '../core/sources.js';
 import { matchBasis } from '../core/master-basis.js';
 import { spanLine } from '../core/span.js';
@@ -236,22 +237,22 @@ export function mountMatch(root, ctx) {
     if (kids.length) {
       paintKids(people, kids);
     } else if (people.length === 2) {
-      const r = scorePair(people[0], people[1]);
+      const nc = notCouple(people[0], people[1]);
+      const r = scorePair(people[0], people[1], nc && nc.kind);
       const aspects = r.mode === 'aspects' ? r.aspects : [];
       const title = `${people[0].name} × ${people[1].name}`;
-      const nc = notCouple(people[0], people[1]);
-      const share = () => shareButton(title, r.total, r.label, aspects.length ? aspects.slice(0, 3).map((x) => `${x.title}（差 ${x.dev}°）`) : [r.story ? r.story.summary : '', ...(r.story ? r.story.tips : [])]);
+      const share = () => shareButton(title, r.total, r.label, aspects.length ? aspects.slice(0, 3).map((x) => `${x.title}（差 ${x.dev}°）`) : [r.story ? r.story.summary : '', ...(r.story ? r.story.tips : [])], nc ? '星盤合盤' : undefined);
       const ring = ringTo(h('div', { class: `score-ring ${scoreClass(r.total)}` }, h('b', { text: String(r.total) }), h('small', { text: r.label })), r.total);
       // 「紅線牽星」的圖（分數環就是中間的同心結）。情侶的結論是下面的老師解盤，這裡不再放一句；
       // 家人、朋友、同事沒有老師解盤，最關鍵的連結那句就是結論，留在圖下面
       const hero = h('div', { class: 'score-hero', style: { flexDirection: 'column', alignItems: 'stretch', gap: '6px' } },
-        fateFigure(people, r.total, ring),
+        fateFigure(people, r.total, ring, !nc),
         nc ? h('p', { class: 'summary', text: aspects.length ? `最關鍵的連結：${aspects[0].text}` : r.story ? `${r.story.summary}${r.story.flavor}` : '' }) : null);
       const card = h('section', { class: 'card' }, h('h2', { text: title }), hero, nc ? share() : null);
       // 結論先講（V2 U9）：以前連線圖、對照表、四項分數、相位清單和存成圖卡都疊在第一張卡，老師怎麼看排在它下面，
       // 390 寬按下「開始配對」還要再滑兩屏才看到結論。推算的部分拆成有標題的卡，收進最下面的摺疊
       const masterBox = h('div', { class: 'master-box' });
-      resultBox.append(...reveal([card, masterBox, processFold(processCards(people, r, aspects), { key: 'match' })]));
+      resultBox.append(...reveal([card, masterBox, processFold(processCards(people, r, aspects, nc && nc.kind), { key: 'match' })]));
       // 分數環轉完（1.3 秒）才亮一下分數那一塊；讀螢幕軟體念一次分數
       revealResult(hero, { delay: 1300 });
       announce(`${people[0].name}和${people[1].name}：${r.total} 分，${r.label}。`);
@@ -279,11 +280,11 @@ export function mountMatch(root, ctx) {
     }
   }
 
-  /** 推算過程的卡：分數怎麼來的、兩個人的星（精準模式有連線圖）、逐條相位（只有精準模式） */
-  function processCards(people, r, aspects) {
+  /** 推算過程的卡：分數怎麼來的、兩個人的星（精準模式有連線圖）、逐條相位（只有精準模式）。kind：notCouple 的 kind，情侶是 null */
+  function processCards(people, r, aspects, kind) {
     const [a, b] = people;
     // 兩人都在名單裡填了血型才加這一行；不計分（流行文化說法）。有孩子的不會走到這裡（paintKids）
-    const bm = bloodMatch(a.bloodType, b.bloodType);
+    const bm = bloodMatch(a.bloodType, b.bloodType, 'work', kind);
     const rows = (a.natal ? ROWS : ROWS.slice(0, 1)).map(([key, label]) =>
       h('tr', {}, h('th', { scope: 'row', text: label }), h('td', { text: signText(a, key) }), h('td', { text: signText(b, key) })),
     );
@@ -360,9 +361,11 @@ export function mountMatch(root, ctx) {
       },
     });
     const pathBody = h('div');
+    const notLovers = notLoversHint(people);
     const pathCard = h('section', { class: 'card', id: 'match-path' },
       cardHead(h, 'heart', '你們現在的關係', '選一個，下面的建議跟著換'),
       statusSeg,
+      notLovers ? h('p', { class: 'hint', text: notLovers }) : null,
       pathBody,
       h('details', { class: 'more red-flags' },
         h('summary', { text: RED_FLAGS.title }),
@@ -442,6 +445,7 @@ export function mountMatch(root, ctx) {
 
   /**
    * 兩人的「紅線牽星」：兩顆命星（名字、太陽星座）各牽一條月老紅線到中間的同心結——就是分數環；
+   * 月老紅線只牽情侶（lovers），家人、朋友、同事牽金線；
    * 分數越高線拉得越緊、越低垂得越鬆（幾何在 js/core/fate-thread.js）。
    * 樣式全寫在元素上、動畫借星盤連線圖現成的 fam-pop（星彈出來）和 fam-draw（線一路畫過去）：
    * 配對是用到才載入，app.css 是第一次打開就要下載的，不為一張圖加大。
@@ -449,8 +453,9 @@ export function mountMatch(root, ctx) {
    * 紅線畫到環的正中心、環鋪卡片底色蓋住線頭：環是固定 92px、圖跟著卡片寬度縮放，環邊在圖上的位置每支手機都不一樣，
    * 畫到中心才在任何寬度都剛好「牽進」環裡，不會差一截或露出一截。
    */
-  function fateFigure(people, total, ring) {
+  function fateFigure(people, total, ring, lovers) {
     const L = fateLayout(total);
+    const [line, haze] = lovers ? ['var(--fate-red)', 'var(--fate-glow)'] : ['var(--gold)', 'var(--accent-soft)'];
     const pct = (v, of) => `${(v / of) * 100}%`;
     Object.assign(ring.style, { position: 'absolute', left: pct(L.knot.x, L.w), top: pct(L.knot.y, L.h), transform: 'translate(-50%, -50%)', background: 'var(--card)' });
     ring.classList.add('fate-knot');
@@ -464,8 +469,8 @@ export function mountMatch(root, ctx) {
       s('circle', { cx: L.knot.x, cy: L.knot.y, r: L.halo, fill: `url(#${halo})`, class: 'fam-pop fate-halo', style: { animationDelay: '0.5s' } }),
       // 每條線兩層：底下寬而淡的一層是光暈（不用 filter 模糊：手機上很耗電），上面是線本身；兩條同時從星往結畫過去
       L.threads.map((t) => [
-        s('path', { d: t.d, pathLength: 1, class: 'fam-edge fate-thread glow', style: { fill: 'none', stroke: 'var(--fate-glow)', strokeWidth: '6' } }),
-        s('path', { d: t.d, pathLength: 1, class: 'fam-edge fate-thread', style: { fill: 'none', stroke: 'var(--fate-red)', strokeWidth: '2.2' } }),
+        s('path', { d: t.d, pathLength: 1, class: 'fam-edge fate-thread glow', style: { fill: 'none', stroke: haze, strokeWidth: '6' } }),
+        s('path', { d: t.d, pathLength: 1, class: 'fam-edge fate-thread', style: { fill: 'none', stroke: line, strokeWidth: '2.2' } }),
       ]),
       L.stars.map((p, i) => s('g', { class: 'fam-pop fate-star', style: { '--i': String(i) } },
         s('circle', { cx: p.x, cy: p.y, r: L.starR, fill: `url(#${glow})` }),
@@ -555,13 +560,13 @@ export function mountMatch(root, ctx) {
     );
   }
 
-  function shareButton(title, score, label, lines) {
+  function shareButton(title, score, label, lines, subtitle = '星座配對') {
     return h('div', { class: 'actions' }, h('button', {
       type: 'button',
       class: 'btn',
       text: '存成圖卡',
       // multi：匿名時每個人換成 A、B…（只換成「某人」會看不出相位是誰的行星）
-      onclick: () => ctx.share({ title, subtitle: '星座配對', big: String(score), bigScore: score, bigLabel: label, lines: lines.filter(Boolean), multi: true }, 'match.png'),
+      onclick: () => ctx.share({ title, subtitle, big: String(score), bigScore: score, bigLabel: label, lines: lines.filter(Boolean), multi: true }, 'match.png'),
     }));
   }
 

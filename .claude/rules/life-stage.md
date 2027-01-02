@@ -27,6 +27,7 @@ paths:
   - js/core/people-need.js
   - js/core/reminders.js
   - js/core/couple.js
+  - js/core/synastry.js
   - js/core/overview.js
   - js/core/report.js
   - js/views/match.js
@@ -73,4 +74,8 @@ paths:
 - 新的表沒包 `withTot` 也會紅。真的不會顯示給學齡前看的，加進 `tot-tables.test.js` 的 `NOT_SHOWN` 並寫原因。
 
 ## 配對
-有人未滿 18 歲就整個不算，只說原因和去處（`js/core/couple.js` 的 `minorNote`）：合盤的分數和句子是寫給情侶看的。
+- 有人未滿 18 歲就整個不算，只說原因和去處（`js/core/couple.js` 的 `minorNote`）：合盤的句子是寫給大人的。
+- 兩個大人有四種講法：情侶、家人、朋友、同事，只由 `couple.js` 的 `notCouple(a, b)` 決定，回傳的 `kind` 一路傳給
+  `scorePair`、`bloodMatch`、`mayaPairMaster`。換的只有句子，分數、相位、排序不准跟著變。
+- 在 `synastry.js` 加或改一句，四種一起想：情侶那句講給媽媽、同事聽會怪，就在 `PAIR_TEXT_KIND` 補；方向要和情侶那句一樣
+  （同一條相位，好的還是好的）。`tests/match-voice.test.js` 逐句檢查，情侶話的清單在 `tests/helpers/lovers.js`。

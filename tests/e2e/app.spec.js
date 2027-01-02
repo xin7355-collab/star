@@ -18,6 +18,7 @@ import { HD_BODIES, hdAcrossDay, humanDesign } from '../../js/core/human-design.
 import { figureOf } from '../../js/core/bodygraph.js';
 import { synthPalm, RIGHT } from '../helpers/synth-palm.js';
 import { schoolYears, totBad } from '../helpers/tot.js';
+import { LOVE } from '../helpers/lovers.js';
 
 const SERVE = fileURLToPath(new URL('../../scripts/serve.mjs', import.meta.url));
 
@@ -7750,6 +7751,111 @@ test('配對不算孩子（2027/1/2）：頁首選著小芽，兩格從自己和
   await expect(kid).toContainText('下面先空著');
   await expect(first).toHaveValue('manual');
   await expect(second).toHaveValue('manual');
+});
+
+/** 名單上的一個虛構的人（生日不是未成年就好） */
+const kinOf = (n, name, relation, gender, bloodType, year, month, day, time) => ({ ...MOM, id: `p-00000000000000${n}`, name, fullName: '', gender, bloodType, self: false, relation, raw: { ...MOM.raw, era: 'ad', year, month, day, time } });
+
+test('配對：家人、朋友、同事換講法（2027/1/2）——連推算過程都沒有情侶的話，牽的是金線、圖卡寫「星盤合盤」；媽媽和大哥是一家人；沒填關係的照講情侶，告訴去哪裡填，填好再配一次就換', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-01-02T10:00:00+08:00'));
+  // 以前配媽媽、朋友也寫「吸引力很強」「情緒和慾望綁在一起」；媽媽 × 大哥（兩個都不是「我」）更是整套情侶的老師解盤
+  await watchShare(page);
+  const mom = kinOf('c1', '媽媽', 'parent', '女', 'O', 1962, 11, 20, '09:00');
+  const bro = kinOf('c2', '大哥', 'sibling', '男', 'B', 1986, 5, 9, '11:00');
+  const pal = kinOf('c3', '阿傑', 'friend', '男', 'B', 1988, 3, 3, '10:00');
+  const mate = kinOf('c4', '小林', 'colleague', '女', 'B', 1994, 10, 2, '20:00');
+  const crush = kinOf('c5', '阿芳', '', '女', 'B', 1991, 6, 18, '08:00');
+  await seed(page, [{ ...ME, bloodType: 'B' }, mom, bro, pal, mate, crush, WIFE]);
+  await page.goto('/');
+  await oracle(page, '配對');
+  const mv = page.locator('#oracle-match');
+  const result = mv.locator('.match-result');
+  const pair = async (a, b) => {
+    await mv.locator('.seg label', { hasText: '精準' }).click();
+    await mv.getByRole('combobox', { name: '第 1 位' }).selectOption(a.id);
+    await mv.getByRole('combobox', { name: '第 2 位' }).selectOption(b.id);
+    await mv.getByRole('button', { name: '開始配對' }).click();
+    await expect(result.locator('h2').first()).toHaveText(`${a.name} × ${b.name}`);
+    await expect(mv.locator('#match-aspects ul.reasons li').first()).toHaveText(/°/);
+  };
+  /** 結果的每一個字（收起來的推算過程也算）；說明「為什麼不照情侶講」的那張卡本來就要提到情侶 */
+  const words = () => result.evaluate((el) => { const c = el.cloneNode(true); c.querySelector('#match-not-couple')?.remove(); return c.textContent; });
+  const threads = () => mv.locator('.fate-thread:not(.glow)').evaluateAll((e) => [...new Set(e.map((p) => getComputedStyle(p).stroke))]);
+  const cardSays = async (title) => {
+    await page.evaluate(() => { window.__drawn.length = 0; });
+    await result.getByRole('button', { name: '存成圖卡' }).click();
+    // 上一張圖還留在關掉的視窗裡：等這一組的圖出現，不然視窗還沒開就先按了關閉
+    await expect(page.locator('.sheet').getByRole('img', { name: title, exact: true })).toBeVisible();
+    const t = await page.evaluate(() => window.__drawn.join('|'));
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.sheet')).toBeHidden();
+    return t;
+  };
+  const [GOLD, RED] = ['rgb(233, 196, 106)', 'rgb(242, 61, 85)'];
+  for (const [a, b, said] of [[ME, mom, '媽媽是你的母親：'], [ME, pal, '阿傑是你的朋友：'], [ME, mate, '小林是你的同事、主管：'], [mom, bro, '媽媽和大哥是一家人：'], [WIFE, mom, '媽媽是你的母親：']]) {
+    await pair(a, b);
+    await expect(mv.locator('#match-not-couple')).toContainText(said);
+    await expect(mv.locator('section.master, #match-path')).toHaveCount(0);
+    await expect(mv.locator('#match-score')).toContainText('喜好與步調（金星、火星）');
+    expect(await words(), `${a.name} × ${b.name}`).not.toMatch(LOVE);
+    expect(await threads()).toEqual([GOLD]);
+  }
+  expect(await cardSays('老婆 × 媽媽')).toContain('|星盤合盤|');
+  await pair(ME, pal);
+  await expect(mv.locator('#match-score')).toContainText('B 型 × B 型：玩得來、話題多，但兩個都隨性，約好的事和誰負責什麼要先講清楚。');
+
+  // 配偶照舊：情侶的話、月老紅線、星座配對，也不問「不是情侶？」
+  await pair(ME, WIFE);
+  await expect(mv.locator('section.master').getByRole('heading', { name: '老師怎麼看' })).toBeVisible();
+  await expect(mv.locator('#match-score')).toContainText('吸引力（金星、火星）');
+  expect(await words()).toMatch(LOVE);
+  expect(await threads()).toEqual([RED]);
+  await expect(mv.locator('#match-path')).not.toContainText('不是情侶？');
+  expect(await cardSays('我 × 老婆')).toContain('|星座配對|');
+
+  // 沒填關係：照講情侶，告訴去哪裡填；真的去填、再配一次就換
+  await pair(ME, crush);
+  await expect(mv.locator('#match-path')).toContainText('不是情侶？到「我的」幫阿芳填上「和我的關係」，再配一次就換成家人、朋友的講法。');
+  await tab(page, 'me');
+  const me = page.locator('#view-me');
+  await me.locator('ul.people li', { hasText: '阿芳' }).getByRole('button', { name: '編輯' }).click();
+  await me.getByRole('combobox', { name: '和我的關係' }).selectOption('friend');
+  await me.getByRole('button', { name: '計算並儲存' }).click();
+  await expect(page.locator('#toast')).toBeVisible();
+  await oracle(page, '配對');
+  await pair(ME, crush);
+  await expect(mv.locator('#match-not-couple')).toContainText('阿芳是你的朋友：');
+  expect(await words()).not.toMatch(LOVE);
+
+  // 快速模式只選星座，看不出關係：指去「精準」
+  await mv.locator('.seg label', { hasText: '快速' }).click();
+  await mv.getByRole('button', { name: '開始配對' }).click();
+  await expect(mv.locator('#match-path')).toContainText('不是情侶？用「精準」從名單選人，填了「和我的關係」就換成家人、朋友的講法。');
+});
+
+test('配對的講法連到別頁也一致（2027/1/2）：血型工具的朋友不講家事和錢、大哥照講；瑪雅合盤看媽媽，去配對的那一行不寫合婚，看老婆照舊', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-01-02T10:00:00+08:00'));
+  const mom = kinOf('c1', '媽媽', 'parent', '女', 'O', 1962, 11, 20, '09:00');
+  const bro = kinOf('c2', '大哥', 'sibling', '男', 'B', 1986, 5, 9, '11:00');
+  const pal = kinOf('c3', '阿傑', 'friend', '男', 'B', 1988, 3, 3, '10:00');
+  await seed(page, [{ ...ME, bloodType: 'B' }, mom, bro, pal, WIFE]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  await tool.selectOption('blood');
+  await openFold(page, 'blood');
+  const blood = dv.locator('#blood-tool');
+  await expect(blood).toContainText('約好的事和誰負責什麼要先講清楚。');
+  await expect(blood).toContainText('家事和錢要先分工清楚。');
+  await tool.selectOption('maya');
+  const sel = page.locator('#maya-pair').getByRole('combobox', { name: '和誰合盤（銀河印記）' });
+  const master = dv.locator('section.master').filter({ has: page.getByRole('heading', { name: '老師怎麼看（合盤）' }) });
+  await sel.selectOption(mom.id);
+  await expect(master).toContainText('兩張星盤合不合：哪裡合得來、哪裡要磨合');
+  await expect(master).not.toContainText('合婚');
+  await sel.selectOption(WIFE.id);
+  await expect(master).toContainText('星盤＋八字合婚：感情相處的細節、兩人都順的日子');
 });
 
 test('配對：老師怎麼看——星盤＋八字合婚一起看，依關係（還在認識／交往中／已婚）換建議，有化解、兩人都順的日子、紅燈專線、搭配工具', async ({ page }) => {

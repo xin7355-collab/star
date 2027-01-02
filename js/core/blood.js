@@ -110,9 +110,13 @@ export function isBloodType(v) {
   return BLOOD_TYPES.includes(v);
 }
 
-/** 兩種血型的相處說明；任一方沒填就回傳 null。life：兩人裡最小那個的年紀段（有孩子就換孩子的講法） */
-export function bloodMatch(a, b, life = 'work') {
+/**
+ * 兩種血型的相處說明；任一方沒填就回傳 null。life：兩人裡最小那個的年紀段（有孩子就換孩子的講法）。
+ * kind：couple.js 的 notCouple().kind；朋友、同事不住在一起，B-B 不講「家事和錢」（和孩子那一句同一個講法，2027-01-02）
+ */
+export function bloodMatch(a, b, life = 'work', kind = null) {
   if (!isBloodType(a) || !isBloodType(b)) return null;
   const key = [a, b].sort().join('-');
-  return { pair: `${a} 型 × ${b} 型`, text: PAIR_TEXT_LIFE[life]?.[key] || PAIR_TEXT[key] };
+  const apart = kind === 'friend' || kind === 'work';
+  return { pair: `${a} 型 × ${b} 型`, text: PAIR_TEXT_LIFE[life]?.[key] || (apart && PAIR_TEXT_LIFE.young[key]) || PAIR_TEXT[key] };
 }

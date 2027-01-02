@@ -220,11 +220,11 @@ function pairClosing(sum, a, b) {
 /**
  * @param {{a:object, b:object, sum:object, code?:object|null, days?:object[]|null}} o
  *   a、b：kinInfo 再加上 name（看的人自己用「你」）、tot（未滿 6 歲：相處講大人怎麼帶，不叫孩子下決定）；sum：pairSummary(a.kin, b.kin)；code：瑪雅密碼的 explainCompare；days：sharedMayaDays；
- *   minor：其中一個未滿 18 歲，「搭配看」不放配對（couple.js 的 minorNote）
+ *   minor：其中一個未滿 18 歲，「搭配看」不放配對（couple.js 的 minorNote）；lovers：false 是家人、朋友、同事（notCouple），配對那頁沒有合婚，說明換一句
  * @returns 給 masterCard 用的 badge、head、verdict（一句話）、points（誰補誰、顏色分工、調性、瑪雅密碼）、
  *   why（細節：關係是怎麼算出來的）、remedies、boosts、days、combos
  */
-export function mayaPairMaster({ a, b, sum, code = null, days = null, minor = false }) {
+export function mayaPairMaster({ a, b, sum, code = null, days = null, minor = false, lovers = true }) {
   const sa = SEAL_TEXT[a.seal.n];
   const sb = SEAL_TEXT[b.seal.n];
   const M = PAIR_MAIN[sum.main];
@@ -264,7 +264,7 @@ export function mayaPairMaster({ a, b, sum, code = null, days = null, minor = fa
     boosts: days && days.length ? [tot ? '一起出門、慶生，排在兩個人都順的日子。' : '重要的事、要談的話，排在兩個人都順的日子。'] : [],
     days: days || [],
     combos: [
-      ...(minor ? [] : [{ label: '配對', why: '星盤＋八字合婚：感情相處的細節、兩人都順的日子', go: ['oracle', { panel: 'match' }] }]),
+      ...(minor ? [] : [{ label: '配對', why: lovers ? '星盤＋八字合婚：感情相處的細節、兩人都順的日子' : '兩張星盤合不合：哪裡合得來、哪裡要磨合', go: ['oracle', { panel: 'match' }] }]),
       { label: '家人關係', why: '家人之間誰幫誰、哪裡會摩擦、怎麼相處', go: ['destiny', { tool: 'family' }] },
       { label: '今天的運勢', why: '每天的瑪雅印記和你的關係', go: ['today', {}] },
     ],

@@ -1247,12 +1247,12 @@ export function mountDestiny(root, ctx) {
 
   // ── 瑪雅曆：上面是 13 月亮曆銀河印記，下面是瑪雅密碼 A～E（另一套算法，預設收起）
   async function drawMaya(p, input, opts) {
-    const [{ computeMaya, compareMaya, explainCompare }, { MAYA_POSITION_TEXT, MAYA_KEYWORD_TEXT }, MK, MT, MG, MM] = await Promise.all([
-      import('../core/maya.js'), import('../core/reading-texts.js'), import('../core/maya-kin.js'), import('../core/maya-texts.js'), import('../ui/maya-glyphs.js'), import('../core/maya-master.js')]);
+    const [{ computeMaya, compareMaya, explainCompare }, { MAYA_POSITION_TEXT, MAYA_KEYWORD_TEXT }, MK, MT, MG, MM, CP] = await Promise.all([
+      import('../core/maya.js'), import('../core/reading-texts.js'), import('../core/maya-kin.js'), import('../core/maya-texts.js'), import('../ui/maya-glyphs.js'), import('../core/maya-master.js'), import('../core/couple.js')]);
     const r = computeMaya(input.date, mayaTwinTime(p, input));
     // 合盤的老師解盤也看瑪雅密碼的同異（另一套算法，和下面的合盤表同一份結果）
     const codeOf = (other, oi) => explainCompare(compareMaya(r, computeMaya(oi.date)), ctx.nameOf(p), ctx.nameOf(other), MAYA_KEYWORD_TEXT);
-    const kinCards = mayaKinCards(p, input, MK, MT, MG, { MM, codeOf, count: opts.mayaCount, year: opts.today.y });
+    const kinCards = mayaKinCards(p, input, MK, MT, MG, { MM, codeOf, lovers: (other) => !CP.notCouple(p, other), count: opts.mayaCount, year: opts.today.y });
     const others = ctx.getPeople().filter((x) => x.id !== p.id);
     const twinBox = h('input', { type: 'checkbox', id: 'maya-twin', checked: r.twin, disabled: !input.time, onchange: (e) => { twinOverride.set(p.id, e.target.checked); redraw('#maya-twin'); } });
     let compareBlock = null;
@@ -1308,7 +1308,7 @@ export function mountDestiny(root, ctx) {
   }
 
   // ── 瑪雅曆（13 月亮曆）銀河印記：圖騰＋調性、五大神諭、波符與 260 格卓爾金曆、20 圖騰總覽
-  function mayaKinCards(p, input, MK, MT, MG, { MM, codeOf, count = 'dreamspell', year }) {
+  function mayaKinCards(p, input, MK, MT, MG, { MM, codeOf, lovers, count = 'dreamspell', year }) {
     const mine = MK.mayaKin(input.date, count);
     if (!mine) return [warnCard('生日不在 1800～2200 年之間，算不出瑪雅曆。')];
     // 老師怎麼看：主印記、調性、顏色、四個神諭位置、波符、流年印記合成一段（使用者回饋「沒有大師的說明、沒有整併」）
@@ -1405,6 +1405,7 @@ export function mountDestiny(root, ctx) {
           code,
           days: MM.sharedMayaDays(kin, theirs.kin, zoneToday(DEFAULT_TZ), { count }),
           minor: [input.date, oi.date].some((d) => isKid(lifeAt(d.y, year))),
+          lovers: lovers(other),
         });
         const kidPair = tot || isTot(oi.date);
         const figure = (x, label) => h('figure', { class: 'pair-kin' }, MG.mayaGlyph(x.seal.n, { tone: x.tone.n, label: `${label}：KIN ${x.kin} ${x.title}` }), h('figcaption', {}, h('b', { text: label }), h('span', { text: `KIN ${x.kin} ${x.title}` })));

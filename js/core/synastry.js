@@ -5,6 +5,7 @@
 //   依容許度與行星組合加權，分成情感默契、吸引力、溝通理解、長久穩定四項。星座相位只看「同一個星座範圍」，
 //   同是三分相，差 1° 和差 9° 的影響差很多，度數才是合盤的主流做法。
 // ・多人合盤一律取「人對均值」，2 人與 5 人的分數同一量尺、可直接比較。
+// ・家人、朋友、同事：分數、相位、排序和情侶完全一樣，只換句子（kind，見 PAIR_TEXT_KIND）。
 
 import { SIGNS, ELEMENTS, signDistance, SIGN_ASPECTS } from './zodiac.js';
 import { signOptions, natalPoints } from './natal.js';
@@ -45,9 +46,12 @@ function opts(person, key) {
   return null;
 }
 
-/** 兩人配對分數：兩人都有星盤就看度數相位，否則看太陽星座 */
-export function scorePair(a, b) {
-  if (a.natal && b.natal) return aspectPair(a, b);
+/**
+ * 兩人配對分數：兩人都有星盤就看度數相位，否則看太陽星座
+ * @param {'family'|'friend'|'work'|null} [kind] couple.js 的 notCouple().kind；只換句子，分數不變。沒有就照情侶講
+ */
+export function scorePair(a, b, kind = null) {
+  if (a.natal && b.natal) return aspectPair(a, b, kind);
   const bands = [];
   const add = (id, ratio) => {
     const band = BANDS.find((x) => x.id === id);
@@ -76,7 +80,7 @@ export function scorePair(a, b) {
     bands,
     basis: used.length === BANDS.length ? '完整四項' : `以 ${used.length} 項計算（缺資料的那幾項不計分）`,
     label: labelFor(total),
-    story: sunA && sunB ? relationStory(sunA[0], sunB[0]) : null,
+    story: sunA && sunB ? relationStory(sunA[0], sunB[0], kind) : null,
   };
 }
 
@@ -139,8 +143,17 @@ const ASPECT_STORY = {
   6: { summary: '對分相：互相吸引又互相拉扯，是彼此的鏡子。', tips: ['欣賞對方擁有你缺少的部分', '爭執時找第三種選擇，而不是比輸贏'] },
 };
 
+// 家人、朋友、同事不講「互相吸引」「互相點燃」（為什麼見 PAIR_TEXT_KIND）；沒列的照上面兩張表
+const SUN_KIND = {
+  flavor: {
+    'air-fire': '風助火勢：一方出點子、一方衝刺，很能互相帶動。',
+    'fire-water': '一個熱情、一個感性，都很重感情，但表達方式容易擦槍走火。',
+  },
+  summary: { 6: '對分相：個性剛好相反，互相拉扯也互相補足，是彼此的鏡子。' },
+};
+
 /** 依兩人太陽星座產生描述（資料驅動，取代 78 組手寫文案） */
-export function relationStory(a, b) {
+export function relationStory(a, b, kind = null) {
   const steps = signDistance(a, b);
   const ea = SIGNS[a].element;
   const eb = SIGNS[b].element;
@@ -149,8 +162,8 @@ export function relationStory(a, b) {
   return {
     aspect: SIGN_ASPECTS[steps].name,
     elements: `${ELEMENTS[ea].name} × ${ELEMENTS[eb].name}`,
-    summary: base.summary,
-    flavor: ELEMENT_FLAVOR[key],
+    summary: (kind && SUN_KIND.summary[steps]) || base.summary,
+    flavor: (kind && SUN_KIND.flavor[key]) || ELEMENT_FLAVOR[key],
     tips: base.tips,
   };
 }
@@ -197,6 +210,8 @@ export const THEMES = [
   { id: 'talk', label: '溝通理解（水星、太陽）' },
   { id: 'bond', label: '長久穩定（土星、木星）' },
 ];
+// 家人、朋友、同事的「吸引力」這一項：同樣是金星、火星的相位，講的是喜歡的東西、做事快慢合不合
+const THEME_KIND = { attraction: '喜好與步調（金星、火星）' };
 // 分數換算：四項各自從 55 起算；總分從 56 起算。3160 組隨機配對：總分平均約 65、標準差約 10
 const THEME_BASE = 55;
 const THEME_K = 2.2;
@@ -245,19 +260,76 @@ const PAIR_TEXT = {
 };
 const PLANET_MEANING = { Sun: '自我與目標', Moon: '情緒與安全感', Mercury: '想法與說話方式', Venus: '喜歡的方式與價值觀', Mars: '行動力與慾望', Jupiter: '信念與成長', Saturn: '責任與界線' };
 
-function aspectText(key, aspect, na, nb) {
-  const kind = aspect === '合相' ? 'conj' : aspect === '三分相' || aspect === '六分相' ? 'soft' : 'hard';
+// 家人、朋友、同事的講法（2027-01-02）：上面那張表是寫給情侶看的，以前配媽媽、朋友也照樣出現
+// 「吸引力自然…有火花」「就是這個人」——630 組虛構的大人，52% 第一張卡那句就是。
+// 只列要換的，沒列的句子本來就通用。any 是三種關係都能講；用字不同的才分 family／friend／work（沒分到的照上面那張表）。
+// 好壞要和情侶那一句同一個方向：分數、加分減分的顏色是同一份
+const PAIR_TEXT_KIND = {
+  'Sun|Moon': {
+    soft: { any: '{a}給方向、{b}給安全感，彼此合拍；傳統看兩個人合不合，最看重這一點。' },
+    conj: { any: '{a}的本性正是{b}需要的，{b}跟{a}相處最自在。', work: '{a}的作風正合{b}的需要，{b}跟{a}共事最安心。' },
+  },
+  'Moon|Moon': { hard: { work: '情緒反應不同步：一個需要說、一個需要靜；先講好要當場談，還是晚點談。' } },
+  'Moon|Mercury': { soft: { work: '{b}說話讓{a}聽了安心，兩個人好溝通。' } },
+  'Moon|Venus': {
+    soft: { friend: '{b}待人體貼，{a}有心事會想找{b}說。', work: '{b}待人體貼，{a}跟{b}共事很放鬆。' },
+    conj: { family: '{b}很懂得疼{a}，兩個人的感情特別親。', friend: '{b}對{a}特別貼心，交情好得像一家人。', work: '{b}對{a}特別貼心，共事起來像老朋友。' },
+    hard: { any: '關心人的方式不同，{a}偶爾覺得{b}不夠體貼，其實只是習慣不一樣。' },
+  },
+  'Moon|Jupiter': {
+    conj: { any: '相處很開心、很放鬆，{b}很包容{a}。' },
+    hard: { any: '{b}答應得爽快，有時太隨性，{a}會覺得不牢靠；說好的事記下來。' },
+  },
+  'Venus|Mars': {
+    soft: { family: '{b}主動帶頭，剛好合{a}的意，一起出門、一起做事都順。', friend: '{b}提議的事，{a}剛好都喜歡，玩在一起很合拍。', work: '{b}帶頭的做法，{a}剛好喜歡，一起做事很順手。' },
+    conj: { family: '{b}一帶頭，{a}就想跟著做，湊在一起特別熱鬧。', friend: '{b}一提議，{a}馬上有興趣，聚在一起特別熱鬧。', work: '{b}一帶頭，{a}就想跟上，合作起來特別有勁。' },
+    hard: { family: '彼此在意，步調卻不一樣：{b}想衝、{a}想慢慢來，容易催出火氣；先講好什麼時候做。', friend: '玩得起來，步調卻不一樣：{b}說走就走、{a}想慢慢來；先把時間講好。', work: '做事都有熱情，步調卻不一樣：{b}想衝、{a}想慢慢來；先講好期限和分工。' },
+  },
+  'Sun|Venus': { conj: { family: '{b}打從心裡欣賞{a}，相處起來很親。', friend: '{b}很自然地喜歡{a}，好朋友常有這種緣分。', work: '{b}很自然地欣賞{a}，共事起來很愉快。' } },
+  'Venus|Venus': {
+    soft: { family: '品味和喜歡的生活方式相近，出門、花錢都容易有共識。', friend: '品味和喜歡的東西相近，吃飯、逛街、旅行都容易約成。', work: '眼光相近，選方案、花預算都容易有共識。' },
+    conj: { work: '眼光和價值觀很像，選東西常常選到同一個。' },
+  },
+  'Moon|Mars': {
+    soft: { any: '{b}的熱情能帶動{a}，相處有溫度。', work: '{b}的衝勁能帶動{a}，合作起來有活力。' },
+    conj: { any: '{b}一急，{a}的情緒就跟著上來：關心得快，火氣也來得快。', work: '{b}一急，{a}就跟著急：事情做得快，火氣也來得快。' },
+  },
+  'Sun|Saturn': {
+    soft: { family: '{b}給{a}穩定與支持，是長年靠得住的人。', friend: '{b}給{a}穩定與支持，是可以長久來往的朋友。', work: '{b}給{a}穩定與支持，是可以長期共事的人。' },
+    conj: { any: '責任感很重：{b}把{a}的事放在心上，也會給壓力。' },
+  },
+  'Moon|Saturn': {
+    soft: { friend: '{b}很穩，{a}有事會想找{b}商量。', work: '{b}很穩，{a}遇到難題會想找{b}商量。' },
+    conj: { family: '情分很牢，但{b}的冷靜會讓{a}覺得不夠溫暖。', friend: '交情很牢，但{b}的冷靜會讓{a}覺得不夠熱絡。', work: '是可靠的搭檔，但{b}的冷靜會讓{a}覺得有距離。' },
+  },
+  'Venus|Saturn': {
+    soft: { family: '感情很穩，兩個人都說話算話，越久越靠得住。', friend: '交情很穩，兩個人都說話算話，是走得長久的朋友。', work: '兩個人都說話算話，適合長期合作。' },
+    conj: { family: '好聽話說得少，心意是認真的，很可靠。', friend: '客氣話說得少，交情是認真的，很可靠。', work: '客套話說得少，做事認真，彼此靠得住。' },
+    hard: { family: '心裡關心，常被責任和現實壓著沒說出口；多說一句謝謝，找時間好好吃頓飯。', friend: '各忙各的，交情容易變淡；固定約一次見面，關心要說出口。', work: '常常只剩要求、少了肯定；對方做得好，當面說一聲。' },
+  },
+  'Sun|Jupiter': { soft: { any: '彼此帶來好運與信心，湊在一起更樂觀、更敢做夢。' } },
+  'Venus|Jupiter': {
+    conj: { friend: '{b}對{a}很大方，常一起吃喝玩樂。', work: '{b}對{a}很大方，合作起來很愉快。' },
+    hard: { any: '湊在一起容易花過頭、吃過頭，記得互相提醒。' },
+  },
+};
+const PLANET_KIND = { Mars: '行動力與衝勁' };
+
+function aspectText(key, aspect, na, nb, kind) {
+  const shape = aspect === '合相' ? 'conj' : aspect === '三分相' || aspect === '六分相' ? 'soft' : 'hard';
   const [x, y] = key.split('|');
-  const tpl = PAIR_TEXT[key]?.[kind] || {
-    soft: `{a}的${SYN_NAME[x]}（${PLANET_MEANING[x]}）和{b}的${SYN_NAME[y]}（${PLANET_MEANING[y]}）互相支持，這方面相處順。`,
-    conj: `{a}的${SYN_NAME[x]}和{b}的${SYN_NAME[y]}綁在一起：${PLANET_MEANING[x]}、${PLANET_MEANING[y]}的影響都被放大。`,
-    hard: `{a}的${SYN_NAME[x]}和{b}的${SYN_NAME[y]}有拉扯：${PLANET_MEANING[x]}、${PLANET_MEANING[y]}這兩方面要多溝通。`,
-  }[kind];
+  const alt = kind && PAIR_TEXT_KIND[key]?.[shape];
+  const mean = (p) => (kind && PLANET_KIND[p]) || PLANET_MEANING[p];
+  const tpl = (alt && (alt[kind] || alt.any)) || PAIR_TEXT[key]?.[shape] || {
+    soft: `{a}的${SYN_NAME[x]}（${mean(x)}）和{b}的${SYN_NAME[y]}（${mean(y)}）互相支持，這方面相處順。`,
+    conj: `{a}的${SYN_NAME[x]}和{b}的${SYN_NAME[y]}綁在一起：${mean(x)}、${mean(y)}的影響都被放大。`,
+    hard: `{a}的${SYN_NAME[x]}和{b}的${SYN_NAME[y]}有拉扯：${mean(x)}、${mean(y)}這兩方面要多溝通。`,
+  }[shape];
   return tpl.replaceAll('{a}', na).replaceAll('{b}', nb);
 }
 
-/** 兩張星盤之間的相位（A 的每顆行星對 B 的每顆行星），依影響大小排序 */
-export function crossAspects(a, b) {
+/** 兩張星盤之間的相位（A 的每顆行星對 B 的每顆行星），依影響大小排序；kind 只換白話那一句（scorePair 的說明） */
+export function crossAspects(a, b, kind = null) {
   const pa = natalPoints(a.natal, SYN_BODIES);
   const pb = natalPoints(b.natal, SYN_BODIES);
   const out = [];
@@ -286,34 +358,23 @@ export function crossAspects(a, b) {
         effect: w * nature * factor,
         tone: nature >= 0.5 ? 'good' : nature <= -0.3 ? 'hard' : 'mixed',
         title: `${a.name}的${SYN_NAME[x]} ${best.name} ${b.name}的${SYN_NAME[y]}`,
-        text: aspectText(key, best.name, na, nb),
+        text: aspectText(key, best.name, na, nb, kind),
       });
     }
   }
   return out.sort((p, q) => Math.abs(q.effect) - Math.abs(p.effect));
 }
 
-const THEME_NOTE = {
-  emotion: { strong: '情緒很合拍：彼此懂得對方需要什麼，是關係最好的地基。', weak: '情緒需要不同步：多問一句「你現在需要什麼」，先接住情緒再談事情。' },
-  attraction: { strong: '吸引力強：彼此有感覺、有火花。', weak: '火花較少：刻意安排約會和新鮮感，不要讓關係只剩生活瑣事。' },
-  talk: { strong: '溝通順：想法容易對上，討論事情有效率。', weak: '溝通容易誤會：重要的事寫下來，吵架時先複述對方的意思再回應。' },
-  bond: { strong: '長久穩定的條件好：責任感與承諾感相近。', weak: '長期關係有壓力：把責任分清楚、一起訂目標，壓力大時別把對方當出氣筒。' },
-};
-
-function aspectPair(a, b) {
-  const aspects = crossAspects(a, b);
+function aspectPair(a, b, kind) {
+  const aspects = crossAspects(a, b, kind);
   const bands = THEMES.map((t) => {
     const list = aspects.filter((x) => x.theme === t.id);
     const sum = list.reduce((acc, x) => acc + x.effect, 0);
     const score = Math.max(15, Math.min(98, Math.round(THEME_BASE + THEME_K * sum)));
-    return { id: t.id, label: t.label, score, max: 100, available: true, count: list.length };
+    return { id: t.id, label: (kind && THEME_KIND[t.id]) || t.label, score, max: 100, available: true, count: list.length };
   });
   // 總分看全部相位的加總（四項只是分類小計）：取四項平均會把好壞互相抵掉，九成的人都落在「需要磨合」
   const total = Math.max(15, Math.min(98, Math.round(TOTAL_BASE + aspects.reduce((acc, x) => acc + x.effect, 0))));
-  const sorted = [...bands].sort((x, y) => y.score - x.score);
-  const tips = [];
-  if (sorted[3].score < 60) tips.push(THEME_NOTE[sorted[3].id].weak);
-  if (sorted[0].score >= 60) tips.push(THEME_NOTE[sorted[0].id].strong);
   const dateOnly = [a, b].filter((p) => p.natal.mode !== 'timed').map((p) => p.name);
   const sunA = signOptions(a.natal, 'Sun');
   const sunB = signOptions(b.natal, 'Sun');
@@ -326,7 +387,6 @@ function aspectPair(a, b) {
     aspects,
     basis: `兩張星盤之間的 ${aspects.length} 個度數相位（日月容許 8°、個人行星 6°、木土 5°）${dateOnly.length ? `；${dateOnly.join('、')}沒有出生時間，用當天中間的位置，月亮可能差到 6° 左右，不確定的相位標「可能」、只算一半` : ''}`,
     label: labelFor(total),
-    tips,
-    story: sunA && sunB ? relationStory(sunA[0], sunB[0]) : null,
+    story: sunA && sunB ? relationStory(sunA[0], sunB[0], kind) : null,
   };
 }
