@@ -368,6 +368,38 @@ test('分享圖卡：先預覽，可以勾「匿名」拿掉名字和出生時�
   await expect(sheet.locator('img.sheet-img')).toHaveAttribute('alt', /^星盤：/);
 });
 
+test('八字圖卡：寫名字的有四柱和老師說的那幾句；勾匿名後名字、出生時間、四柱、歲數都不在圖上，字都畫得完', async ({ page }) => {
+  await seed(page, [ME, MOM]);
+  await watchShare(page);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(MOM.id);
+  const dv = page.locator('#view-destiny');
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('bazi');
+  const card = dv.locator('.card.master').first();
+  await expect(card.locator('.master-verdict')).toContainText('媽媽的命');
+  const said = (await card.locator('.master-sum .sum-claim').allTextContents()).map((t) => t.trim());
+  expect(said).toHaveLength(3);
+  await card.getByRole('button', { name: '存成圖卡' }).click();
+  const sheet = page.locator('.sheet');
+  const img = sheet.locator('img.sheet-img');
+  await expect(img).toHaveAttribute('alt', '媽媽的八字');
+  /** 圖上寫的字，換行和空白不算 */
+  const drawn = async () => (await page.evaluate(() => window.__drawn.join(''))).replace(/\s/g, '');
+  const named = await drawn();
+  for (const t of ['1962-11-20', '壬寅', '辛亥', ...said]) expect(named).toContain(t.replace(/\s/g, ''));
+  expect(named.replace(/「[^」]*」/g, '')).not.toContain('你');
+  expect(named).not.toContain('…');
+  await page.evaluate(() => { window.__drawn.length = 0; });
+  await sheet.getByRole('checkbox', { name: '匿名：不寫名字、出生時間、四柱和大運（看得出生日），只留共通的重點' }).check();
+  await expect(img).toHaveAttribute('alt', '八字');
+  const anon = await drawn();
+  expect(anon).not.toMatch(/媽媽|陳美玲|\d|[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]|十年|…/);
+  expect(anon).toContain('最需要');
+  await sheet.getByRole('button', { name: '分享／存到相簿' }).click();
+  expect(await page.evaluate(() => window.__shared)).toEqual({ keys: ['files'], files: [['bazi.png', 'image/png', true]] });
+});
+
 test('名單：編輯儲存不會洗掉掌紋結果和藝名；「我的」表單可以直接加、改、移除藝名', async ({ page }) => {
   const palm = { school: 'gender', dominant: 'right', left: {}, right: {} };
   await seed(page, [{ ...ME, palm, altNames: [{ kind: '藝名', name: '王明星' }] }]);

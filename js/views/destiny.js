@@ -20,7 +20,7 @@ import { scrollToSection } from '../ui/scroll-to.js';
 import { GUESS_BY } from '../core/hour-windows.js';
 import { yearAge, spanAge, ageToday, QUIZ_AGE, lifeAt, lateInYear, liunianWords, OLD_WORK } from '../core/age.js';
 import { buildBazi } from '../core/bazi.js';
-import { baziMaster, ziweiMaster, yearMaster, numerologyMaster } from '../core/master-texts.js';
+import { baziCard, baziCardAnon, baziMaster, ziweiMaster, yearMaster, numerologyMaster } from '../core/master-texts.js';
 import { ANIMAL_YEARS, MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS, ziweiMethod } from '../core/schools.js';
 import { basisText } from '../core/sources.js';
 import * as MB from '../core/master-basis.js';
@@ -539,12 +539,13 @@ export function mountDestiny(root, ctx) {
     const life = lifeAt(b.birthYear, opts.today.y);
     const curYun = b.yun ? b.yun.list.find((d) => d.current) : null;
     const nextYun = curYun ? b.yun.list[b.yun.list.indexOf(curYun) + 1] : null;
+    const image = DAYMASTER[b.dayMaster.gan].text.split('：')[0].replace(`${b.dayMaster.gan}${b.dayMaster.wx}`, '');
     // 老師怎麼看：讀盤版（日主像什麼、喜用是哪一種十神、十神最多的是幫手還是負擔、格局、換運）
     const bm = ys ? baziMaster({
       name: who, ys, gejuStatus: g ? g.status : null,
       // 交運日（起）到下一步交運日的前一天（訖）：「這十年」那一點的期間，和大運卡同一組日子
       dayun: curYun ? { ganzhi: curYun.ganzhi, tone: ganzhiTone(b, curYun.ganzhi), start: curYun.start, end: addDays(curYun.next, -1) } : null,
-      dm: b.dayMaster, image: DAYMASTER[b.dayMaster.gan].text.split('：')[0].replace(`${b.dayMaster.gan}${b.dayMaster.wx}`, ''),
+      dm: b.dayMaster, image,
       dom, geju: g, nextYun: nextYun ? { ganzhi: nextYun.ganzhi, startYear: nextYun.startYear, tone: ganzhiTone(b, nextYun.ganzhi) } : null, year: opts.today.y,
       birthYear: b.birthYear,
       life,
@@ -618,7 +619,10 @@ export function mountDestiny(root, ctx) {
       playWhenVisible(ssc),
       h('p', { class: 'muted small', text: `綠框是喜用（這一類多一點對${who}有幫助），紅框是忌神（太多反而是負擔）；「有幾份」是八字裡這一類字的數量，天干算 1、藏干算 0.5。` })) : null;
     // 外面只留老師怎麼看；十神圖、命盤、五行、格局、神煞、大運是推算過程（使用者 12/13：術語收起來，要看再打開）
-    const act = actions(p, 'bazi', '八字命盤', `${gz}；日主${b.dayMaster.gan}${b.dayMaster.wx}`, { title: `${p.name}的八字`, subtitle: b.clockText || '未填時間', private: ['subtitle'], lines: [gz, `日主 ${b.dayMaster.gan}${b.dayMaster.wx}`, b.wuxing.missing.length ? `缺 ${b.wuxing.missing.join('、')}` : '五行俱全'] });
+    const act = actions(p, 'bazi', '八字命盤', `${gz}；日主${b.dayMaster.gan}${b.dayMaster.wx}`, bm && baziCard(p, b, bm), [], {
+      anonymize: () => baziCardAnon({ ys, dm: b.dayMaster, image, life }),
+      anonLabel: '匿名：不寫名字、出生時間、四柱和大運（看得出生日），只留共通的重點',
+    });
     // 存檔和圖卡跟著老師卡留在外面；排不出喜用、沒有老師卡時整頁不收（splitProcess），留在命盤卡
     return [bm ? masterOf(bm, { tail: act, basis: basisText(bm.basis, opts) }) : null, ...[sscCard, h(
       'section',

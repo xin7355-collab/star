@@ -1,6 +1,6 @@
 # 給 Codex（或其他 AI）的檢查說明：星命玄境 PWA
 
-更新：2027-01-02（main 分支，版本 2026.12.18-90）。這份是給「幫忙找優化空間」的檢查者看的濃縮版。完整的規則在 `CLAUDE.md`、品質底線在 `CONSTRAINTS.md`、
+更新：2027-01-02（main 分支，版本 2026.12.18-91）。這份是給「幫忙找優化空間」的檢查者看的濃縮版。完整的規則在 `CLAUDE.md`、品質底線在 `CONSTRAINTS.md`、
 每個設計決定的來龍去脈在 `docs/DECISIONS.md`。
 
 ## 請你做什麼
@@ -51,11 +51,11 @@
 
 | 位置 | 檔案 | 行數 | 說明 |
 |---|---|---|---|
-| `js/core/` | 159 | 約 37,000 | 計算核心（最大的：`jobs.js` 145KB、`kangxi-data.js` 129KB 是產生的資料、`master-texts.js` 104KB、`topics.js` 94KB、`occupations.js` 80KB、`bazi.js` 54KB） |
+| `js/core/` | 159 | 約 37,000 | 計算核心（最大的：`jobs.js` 145KB、`kangxi-data.js` 129KB 是產生的資料、`master-texts.js` 106KB、`topics.js` 94KB、`occupations.js` 80KB、`bazi.js` 54KB） |
 | `js/views/` | 40 | 約 11,000 | 分頁與命盤工具（`destiny.js` 有 19 個工具） |
 | `js/ui/` | 48（含子資料夾 57） | 約 8,700 | DOM 小工具、圖卡、報告排版、人體圖、名詞白話、動畫、牌組倉庫、手部辨識 |
 | `css/` | 8 | 約 2,200 | `tokens.css`（顏色、字級、間距、時長的變數）、`app.css`（128KB，gzip 33KB）、6 個用到才載入的動畫與分頁樣式 |
-| `tests/` | 190 個單元測試檔＋1 個 E2E | 約 50,400 | 單元測試＋E2E（`tests/e2e/app.spec.js` 約 14,400 行） |
+| `tests/` | 191 個單元測試檔＋1 個 E2E | 約 50,500 | 單元測試＋E2E（`tests/e2e/app.spec.js` 約 14,400 行） |
 | `scripts/` | 29 | 約 6,400 | 產生檔、稽核、量測、CI 關卡 |
 
 ### 產生的檔案（改來源再重新產生，不要直接改）
@@ -91,16 +91,16 @@
   也會擋前端新增的 `fetch`、`sendBeacon`、`WebSocket`。
 - `index.html` 最前面有內容安全政策（CSP，`<meta>`）：只准自己的網站、不准行內程式和 eval，瀏覽器本身就會擋下往別的網站送資料。
   `tests/csp.test.js` 鎖住規則，floor-guard 的 `csp-loosened` 擋放寬，每個 E2E 都監聽違規事件。
-- 分享圖卡可以匿名（`js/core/privacy.js`）。
+- 分享圖卡可以匿名（`js/core/privacy.js`）。八字的匿名圖另外講一份，不寫四柱和大運（`js/core/master-texts.js` 的 `baziCardAnon`）；其他圖的內容還是照生日算的，量到的數字在 `docs/DECISIONS.md` 2027-01-02。
 - 網站有 `noindex`；repo 是公開的（Actions 分鐘數不限），所以文件不放個人資料。
 
 ## 品質關卡（`CONSTRAINTS.md`，CI 每次 push 都跑）
 
 | 關卡 | 指令 | 現在 |
 |---|---|---|
-| 單元測試＋測試數 | `npm run test:coverage` | 1,669 個全過（底線 812） |
-| 計算核心覆蓋率 | 同上（自己讀報表；Node 內建的門檻參數會捨去小數） | 行 99.77%、分支 97.13%、函式 99.6%（底線 98.5／90.5／97.5） |
-| E2E（iPhone 13 尺寸，Chromium；CI 另跑 WebKit） | `npm run test:e2e` | 每種瀏覽器 234 項，全過（WebKit 略過 1 項手部辨識：Linux 版沒有 WebGL，要用 iPhone 驗） |
+| 單元測試＋測試數 | `npm run test:coverage` | 1,672 個全過（底線 812） |
+| 計算核心覆蓋率 | 同上（自己讀報表；Node 內建的門檻參數會捨去小數） | 行 99.77%、分支 97.12%、函式 99.6%（底線 98.5／90.5／97.5） |
+| E2E（iPhone 13 尺寸，Chromium；CI 另跑 WebKit） | `npm run test:e2e` | 每種瀏覽器 235 項，全過（WebKit 略過 1 項手部辨識：Linux 版沒有 WebGL，要用 iPhone 驗） |
 | 版面稽核（對比、觸控大小、焦點、320／390／1440 寬） | `npm run qa:design` | 209 張快照全部 CLEAN |
 | 文案稽核（唸標題、結論和依據重複、術語沒白話、壞掉的字、老師口吻、對不上命盤等十類） | `npm run qa:copy` | 750 張卡 0 問題 |
 | 品質底線沒被放寬（刪測試、加 skip、斷言變少、放寬門檻） | `node scripts/floor-guard.mjs` | 通過 |
@@ -114,7 +114,7 @@ GitHub Actions 的 action 都固定到 commit（不用版本標籤）。
 
 ## 效能現況
 
-- **第一次打開要下載**：55 個檔，gzip 後 268.1KB（2027-01-02 量 -90；上線的那一份，拿掉註解和空白，原始檔是 356.1KB）。
+- **第一次打開要下載**：55 個檔，gzip 後 268.1KB（2027-01-02 量 -91；上線的那一份，拿掉註解和空白，原始檔是 356.1KB）。
   2026-11-30 原始檔從 413.9KB 瘦下來：名單驗證原本引用整份職業目錄，改成只用代號清單。
   - **這個數字少算一段**：它只算 `index.html` 宣告的檔。「運勢」一打開還會接著動態載入 15 個檔、25.1KB（`today-master.js`、`sky-day.js`、`day-panel.js` 等），
     慢速網路下今天那一段要等它們到齊才畫得出來。`npm run check:perf` 會印這個數字，沒有設上限。

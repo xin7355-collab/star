@@ -21,6 +21,7 @@ import { SHENGXIAO, ZHI } from './calendar.js';
 import { who, liuheAnimal, WX_BOOST } from './today-master.js';
 import { yearAge, yearsAge, spanAge, ageAt, OLD_WORK } from './age.js';
 import { pickTop } from './master-pick.js';
+import { youTo } from './you-name.js';
 import { natalSpan, decadeSpan, yearSpan, monthSpan, withSpan, calendarYear, YEAR_RULE } from './span.js';
 import { GAP_BAZI } from './data-gap.js';
 import { isGood, isBad } from './levels.js';
@@ -842,6 +843,47 @@ export function baziMaster({ name = '你', ys, gejuStatus = null, dayun = null, 
       { label: '人生時間軸', why: '哪幾年順、哪幾年要守', go: ['destiny', { tool: 'liunian' }] },
     ],
   };
+}
+
+/** 圖卡放的老師的話：斷語和畫面上那三句結論（連怎麼做） */
+const sayings = (m) => [m.verdict, ...pickTop(m.points).map((x) => `${x.claim}。${x.so}`)];
+
+/**
+ * 「八字命盤」的圖卡（ui/poster.js 畫）。以前只印四柱、日主、缺什麼，收到的人要懂八字才看得懂，所以放老師的話。
+ * @param {{name:string, self?:boolean}} p 圖卡寫誰的名字
+ * @param {object} b buildBazi 的結果
+ * @param {object} m 畫面上那張老師卡（baziMaster 的結果）
+ */
+export function baziCard(p, b, m) {
+  const { missing } = b.wuxing;
+  return {
+    title: `${p.name}的八字`,
+    subtitle: `${b.clockText || '未填時間'}　${b.pillars.filter(Boolean).map((c) => c.gan + c.zhi).join(' ')}`,
+    lines: [
+      `日主${b.dayMaster.gan}${b.dayMaster.wx}，${missing.length ? `五行缺${missing.join('、')}` : '五行俱全'}`,
+      // 圖卡不經過畫面，看別人時「你」要自己換成名字
+      ...sayings(m).map((t) => youTo(t, p.self ? '你' : p.name)),
+    ],
+  };
+}
+
+/**
+ * 勾了匿名的那一張。四柱查萬年曆就找得到生日和時辰，不寫。
+ * 只拿掉四柱還不夠：老師的話每一句都照命盤講，全部留著的話，知道是哪一年生的人拿這個 App 一天一天排，
+ * 一半的人剩 3 天以內。所以只傳日主、強弱、喜用進來講（一半的人剩 18 天以上）；
+ * 格局、十神、大運、缺什麼都不傳，以後老師卡加了新的重點也不會從這裡漏出去。
+ */
+export function baziCardAnon({ ys, dm, image, life }) {
+  const m = baziMaster({
+    // 外格、改選過取法的人很少，寫出來範圍就小了；取法的名稱收到的人也看不懂，只說這不是唯一的算法
+    ys: { ...ys, special: null, method: 'fuyi' },
+    agree: { short: '傳統算法之一', text: '', detail: '' },
+    dm,
+    image,
+    life,
+  });
+  // 字比較少，放得下喜用的大字（斷語裡本來就有，沒有多透露）；寫名字的那一張放大字會擠掉最後一句
+  return { title: '八字', big: m.badge, lines: sayings(m) };
 }
 
 // ── 紫微：化忌落在哪一宮，就是這一生最要用心的地方（流年化忌是今年要用心的地方）
