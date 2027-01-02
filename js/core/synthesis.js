@@ -13,17 +13,17 @@
 // 卡片上不寫「3 個系統」「各系統」這種講程式怎麼算的字，改成直接點名「八字、紫微、占星…三家同斷」；
 // 斷語不用「老師看你的…：」開場。規則（共識門檻、血型算半票、測驗當裁判）不變，只換講法。
 // 年份後面括號實歲（使用者：「年份會發生的事情，都括弧幾歲」）：birthYear 是國曆出生年，沒給就只寫年份、不猜歲數。
-// 看未滿 18 歲的孩子（2026-12-16）：判斷照舊，講法換成孩子的（synthesis-texts.js 的 YOUNG_SYN）。
+// 看未滿 18 歲的孩子（2026-12-16）：判斷照舊，講法換成孩子的（synthesis-texts.js 的 synOf；學齡前另一套，講給照顧的大人聽）。
 
 import { TAGS, tagLabel, tagLove, joinParts } from './reading-texts.js';
 import { verdictOf, TAG_CHECKS } from './trait-check.js';
 import { RIASEC, RIASEC_ORDER } from './quiz.js';
-import { yearAge, spanAge, lifeAt } from './age.js';
+import { yearAge, spanAge, lifeAt, isKid } from './age.js';
 import { pickTop } from './master-pick.js';
 import { natalSpan, decadeSpan, yearSpan, calendarYear, YEAR_RULE } from './span.js';
 import { systemRole, backedByMain } from './system-roles.js';
 import { combine, whyOf, sayOf, toneSide } from './levels.js';
-import { TRAIT_TEXT, TENSIONS, RIASEC_TAG, THEME_FIX, THEME_USE, YOUNG_SYN, OLD_SYN } from './synthesis-texts.js';
+import { TRAIT_TEXT, TENSIONS, RIASEC_TAG, THEME_FIX, THEME_USE, CLOSE, synOf } from './synthesis-texts.js';
 
 const TAG_ORDER = Object.keys(TAGS);
 // 血型性格沒有研究支持，只當流行文化參考：和一個系統一起說，還不夠算「好幾個系統一致」
@@ -124,8 +124,7 @@ const GUARD = {
   工作: '工作多確認一次', 錢: '錢守緊一點', 感情: '感情多溝通', 家庭: '多陪家人', 身體: '身體先顧好', 人際: '說話留三分',
   學習: '書照計畫讀', 變動: '大變動多準備', 表達: '話想過再說', 子女: '多聽孩子說', 自我: '別對自己太苛', 心情: '心情先顧好',
 };
-const GUARD_YOUNG = { ...GUARD, ...YOUNG_SYN.guard };
-const GUARD_OLD = { ...GUARD, ...OLD_SYN.guard };
+const guardOf = (theme, life) => synOf(life)?.guard[theme] || GUARD[theme] || '';
 
 /** 沒有哪件事被兩家以上點名時，今年那一點的怎麼做（老師叮嚀講的是另一句，不重複） */
 const YEAR_DO = { good: '計畫往前排一點', bad: '大事多準備、留餘地', mixed: '沒把握的事先試一小步', calm: '照平常的步調就好' };
@@ -155,41 +154,39 @@ const turnWhen = (nextYun, year, birthYear) => (!nextYun ? ''
  * 老師叮嚀（docs/specs/teacher-voice.md 的「收尾安撫」）：今年怎麼過、什麼時候換運。
  * 依今年怎麼看（yearView 的 overall、sure）、兩家以上點名要小心的事（hotBad）、三年內換大運（nextYun）組：
  * 壞的照講，叮嚀講怎麼守、哪一年轉；不是每個人都說「不用急」。
- * kid：看的是未滿 18 歲的孩子（不叫孩子「多存糧」「多聽孩子說」，改講功課、零用錢、基本功）；old：六十歲以上（講生活，不講存糧、工作）；
+ * life：age.js 的 lifeAt（孩子不講「多存糧」「多聽孩子說」，改講功課、零用錢、基本功；學齡前講作息和陪伴；長輩講生活，不講存糧、工作）；
  * late：今年的流年剩不到三個月（lateInYear，11 月初到年底）。各家的「今年」到立春或春節才換，月曆上卻只剩幾天：還叫人「趁今年做」
  * 等於沒講（2026-12-27 做圖卡時發現），改寫到過年前；後面接著講換運那一年的，寫「先…」「趁現在…」，中間那一年才不會漏掉
  */
-export function synthClosing({ overall, sure = 'high', hotBad = [], nextYun = null, birthYear = null, kid = false, old = false, year = null, late = false }) {
+export function synthClosing({ overall, sure = 'high', hotBad = [], nextYun = null, birthYear = null, life = 'work', year = null, late = false }) {
+  const AGE = synOf(life);
+  const S = (AGE && AGE.close) || CLOSE;
   const turn = nextYun ? nextYun.next.tone : null;
   const Y = turnWhen(nextYun, year, birthYear);
   const soon = Y.startsWith('今年');
-  const now = late ? '過年前' : '今年';
   // 只有一家這樣說（偏順、偏守）：做法講得輕一點，不叫人全力衝、也不叫人什麼都別做
   const half = sure !== 'high';
-  // 換運時已經 50 歲以上：不叫人「先把本事練好」（和八字、紫微的叮嚀同一個分法）
-  const under50 = !nextYun || !Number.isInteger(birthYear) || nextYun.next.startYear - birthYear < 50;
-  const guard = hotBad.length ? (kid ? GUARD_YOUNG : old ? GUARD_OLD : GUARD)[hotBad[0].theme] || '' : '';
-  const turnBad = (head) => `${head}${kid ? YOUNG_SYN.store : old ? OLD_SYN.store : '多存糧'}：${Y}起要開始守。`;
+  const guard = hotBad.length ? guardOf(hotBad[0].theme, life) : '';
+  // under50：換運時已經 50 歲以上就不叫人「先把本事練好」（和八字、紫微的叮嚀同一個分法）
+  const o = { guard, late, now: late ? '過年前' : '今年', Y, under50: !nextYun || !Number.isInteger(birthYear) || nextYun.next.startYear - birthYear < 50 };
+  const turnBad = (head) => `${head}${AGE ? AGE.store : '多存糧'}：${Y}起要開始守。`;
   // 今年的好壞已經寫在三行結論（「2026 年（36 歲）整體偏順，最該花心思的是「錢」」）：叮嚀不再從「今年順：」「今年最要緊的是…」
   // 判一次（12/13 截圖：同一年的好壞連看兩遍，只是換了講法），只講做法；換運那一年也只講到時候怎麼做，不再說「轉順」
   if (overall === 'bad') {
-    if (turn === 'good') return `${guard || (late ? '先穩著走' : '今年穩著走')}：守住就是贏，${Y}起再放手做。`;
+    if (turn === 'good') return S.badTurnGood(o);
     // 要守的一年後面接著要守的大運：叮嚀講哪一年起，三行結論就不用再寫一次（不然卡片超過 1.6 屏）
     if (turn === 'bad' && !guard) return turnBad(soon || late ? '趁現在' : '今年穩著走、');
-    // 不寫「大決定多想一步」：這十年宜守成那一點的做法就是「重大決定多想一步」，那點進三行結論時叮嚀會重講（2026-12-15 大範圍掃描）
-    return guard ? `${guard}：其他照步調走，守住就是贏。` : half ? `${now}穩著走：機會來了挑一件做，其餘守住。` : `${now}穩著走：不冒進、不硬撐，守住就是贏。`;
+    return guard ? S.badGuard(o) : half ? S.badHalf(o) : S.bad(o);
   }
-  if (overall === 'good') return turn === 'bad' ? (soon ? `想做的事趁${Y}前做：之後要開始守。` : `想做的事趁${late ? '現在' : '今年'}做：${Y}起要開始守。`)
-    : half ? `想做的事趁${now}做：一次做一件，留點餘力。` : `想做的事趁${now}做：拼一下就有成果。`;
+  if (overall === 'good') return turn === 'bad' ? (soon ? S.goodSoon(o) : S.goodTurnBad(o)) : half ? S.goodHalf(o) : S.good(o);
   if (overall === 'mixed') {
-    if (guard) return `${guard}：順的事趁勢做。`;
-    // 不寫「順的事趁今年做」：同一句有「今年」又有「順」等於再判一次今年（restatedYear 會擋）
-    if (turn === 'bad') return soon ? `推得動的事趁${Y}前做：之後要開始守。` : `推得動的事趁${late ? '現在' : '今年'}做：${Y}起要開始守。`;
-    return turn === 'good' ? `卡住的事先放慢：${Y}起再放手做。` : '順的事趁勢做，卡住的事先放慢。';
+    if (guard) return S.mixedGuard(o);
+    if (turn === 'bad') return soon ? S.mixedSoon(o) : S.mixedTurnBad(o);
+    return turn === 'good' ? S.mixedTurnGood(o) : S.mixed(o);
   }
-  if (turn === 'good') return under50 ? `先把本事練好：${Y}起就用得上。` : `照步調穩穩走：${Y}起再放手做。`;
+  if (turn === 'good') return S.calmTurnGood(o);
   if (turn === 'bad') return turnBad('趁現在');
-  return '把強項做深就好：不用急，穩穩累積。';
+  return S.calm(o);
 }
 
 /**
@@ -200,7 +197,7 @@ export function synthClosing({ overall, sure = 'high', hotBad = [], nextYun = nu
  * 方向相反的兩個特質（求穩／求變…）都過門檻時：有測驗就留測驗分數高的那一邊；沒有測驗兩邊都留，放在 tensions 交給呼叫的人照實講。
  * @param {{system:string, source?:string, tags:string[]}[]} said 每一家說了哪些特質
  * @param {object|null} quiz 興趣與性格測驗（sanitizeQuiz 過的）
- * @param {'young'|'work'|'old'} life 被看的人的年紀：只換特質名稱（label），哪幾項過門檻照算
+ * @param {'tot'|'young'|'work'|'old'} life 被看的人的年紀：只換特質名稱（label），哪幾項過門檻照算
  * @returns {{traits:object[], accepted:object[], contested:object[], tensions:{t:object, a:object, b:object, pick:object|null}[]}}
  *   traits：每個特質的票（含只有一家說的，綜合解讀列在「參考」）
  */
@@ -236,18 +233,20 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   // 看別人時，「說法不一致」的裁判是平常相處看到的樣子（以前寫死「以你自己的經驗為準」，看媽媽的盤也叫你用自己的經驗判斷）
   const judge = W === '你' ? '以你自己的經驗為準' : '以平常相處看到的為準';
   // 未滿 18 歲（今年的實歲，和人生專題、我需要的人同一條線）：講法換成孩子的；沒有今年或出生年就照大人版
-  const kid = Number.isInteger(year) && lifeAt(birthYear, year) === 'young';
+  const kid = Number.isInteger(year) && isKid(lifeAt(birthYear, year));
   // 六十歲以上（同一條線）：工作、錢、感情的做法換成生活上的（以前看 81 歲的阿嬤寫「宜做跟人打交道的工作」「專一是功課」）
   const old = Number.isInteger(year) && lifeAt(birthYear, year) === 'old';
-  const AGE = kid ? YOUNG_SYN : old ? OLD_SYN : null;
   // 特質名稱照年紀講（第二十二輪）：孩子不寫「有魅力、桃花多」「有財運、懂理財」，長輩不寫「桃花多」
-  const life = kid ? 'young' : old ? 'old' : 'work';
-  const FIX = kid ? YOUNG_SYN.fix : old ? { ...THEME_FIX, ...OLD_SYN.fix } : THEME_FIX;
-  const USE = kid ? YOUNG_SYN.use : old ? { ...THEME_USE, ...OLD_SYN.use } : THEME_USE;
-  const tn = (t) => (kid && YOUNG_SYN.theme[t]) || t;
+  const life = Number.isInteger(year) ? lifeAt(birthYear, year) : 'work';
+  const AGE = synOf(life);
+  const FIX = AGE ? { ...THEME_FIX, ...AGE.fix } : THEME_FIX;
+  const USE = AGE ? { ...THEME_USE, ...AGE.use } : THEME_USE;
+  const YEAR_SO = (AGE && AGE.yearDo) || YEAR_DO;
+  const tn = (t) => (AGE && AGE.theme && AGE.theme[t]) || t;
   const fixOf = (t) => FIX[t];
   const useOf = (t) => USE[t];
   const traitOf = (tag) => (AGE ? { ...TRAIT_TEXT[tag], ...AGE.trait[tag] } : TRAIT_TEXT[tag]);
+  const pullText = (t) => (AGE && AGE.tension && AGE.tension[`${t.a}-${t.b}`]) || t.text;
   const later = kid ? '長大後的' : '';
   // 時辰是用測驗推出來的：上升星座、紫微命宮是照測驗挑的，再拿來和測驗「互相證明」就是循環論證，整句不用
   const said = (reading.said || []).filter((x) => !(circular && x.hour));
@@ -256,7 +255,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
 
   // ── 1. 個性：好幾個系統一致、測驗不反對的才算（每個人的卡片挑優點也用這一套）
   const { traits, accepted, contested, tensions } = traitConsensus(said, quiz, life);
-  const conflicts = tensions.map(({ t, a, b, pick }) => `${t.text}（「${a.label}」：${a.systems.join('、')}；「${b.label}」：${b.systems.join('、')}）${pick ? `測驗比較偏「${pick.label}」，以它為主。` : `哪一邊比較像${W}，${judge}。`}`);
+  const conflicts = tensions.map(({ t, a, b, pick }) => `${pullText(t)}（「${a.label}」：${a.systems.join('、')}；「${b.label}」：${b.systems.join('、')}）${pick ? `測驗比較偏「${pick.label}」，以它為主。` : `哪一邊比較像${W}，${judge}。`}`);
   for (const e of contested) {
     conflicts.push(`命盤說${W}「${e.label}」（${e.systems.join('、')}），${checkText(e.check)}：這一面還沒發揮出來，或被環境收起來了；${W === '你' ? '以你自己的感覺為準' : '以平常相處看到的為準'}，不用硬套。`);
   }
@@ -337,7 +336,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   // 真正的原因要到依據裡才看得到。現在斷語只講結論，原因寫在每一點底下，依據只放細節。
   const yearLabel = year ? yearAge(year, birthYear, ' 年') : '今年';
   const yearWord = view.word;
-  // 長輩的魅力特質不寫「靠個人魅力的事」（第二十三輪，OLD_SYN.trait 的 job）
+  // 長輩的魅力特質不寫「靠個人魅力的事」（第二十三輪，synthesis-texts.js 長輩那份 trait 的 job）
   const jobs = (careerTop.length ? careerTop : lead).map((e) => traitOf(e.tag).job);
   // 孩子的工作是將來的事（以前看六歲小孩寫「宜做跟人打交道的工作」）；長輩講平常做的事（判斷同一組）
   const fit = old ? `平常宜多做${jobs.join('，或')}的事` : `${kid ? '將來' : ''}宜做${jobs.join('，或')}的工作`;
@@ -365,8 +364,8 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
   // 整本報告（core/report.js）的「個性」那一章用：長處、怎麼發揮、要防的、怎麼改，和老師卡、盲點那幾段同一份文字。
   // 大人怎麼發揮就是斷語的「宜做…的工作」，不重講；pull：兩股方向相反的力量都在
   const detail = {
-    traits: lead.map((e) => ({ label: e.label, edge: TRAIT_TEXT[e.tag].edge.replace(/你/g, W), use: AGE ? AGE.grow[e.tag] : '', risk: traitOf(e.tag).risk, fix: [...traitOf(e.tag).fix] })),
-    pull: tensions.map(({ t, pick }) => ({ text: t.text, pick: pick ? pick.label : '' })),
+    traits: lead.map((e) => ({ label: e.label, edge: traitOf(e.tag).edge.replace(/你/g, W), use: AGE ? AGE.grow[e.tag] : '', risk: traitOf(e.tag).risk, fix: [...traitOf(e.tag).fix] })),
+    pull: tensions.map(({ t, pick }) => ({ text: pullText(t), pick: pick ? pick.label : '' })),
   };
 
   // ── 重點：每一點是「結論＋為什麼（哪幾個系統、哪一項）＋怎麼做」
@@ -379,7 +378,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
       inVerdict: true,
       tone: 'good',
       claim: `最明顯的特質：「${e.label}」`,
-      because: `${agreeText(e)}${e.check ? `；${checkText(e.check)}` : ''}。好處是${TRAIT_TEXT[e.tag].edge.replace(/你/g, W)}。`,
+      because: `${agreeText(e)}${e.check ? `；${checkText(e.check)}` : ''}。好處是${traitOf(e.tag).edge.replace(/你/g, W)}。`,
       so: AGE ? AGE.grow[e.tag] : `工作挑「${TRAIT_TEXT[e.tag].job}」的，最能做出成績。`,
     });
   }
@@ -433,11 +432,11 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     const steps = [loveTop && (named ? loveRest.join('，') : TAGS[loveTop.tag].love), fate && LOVE_FATE[fate.level]].filter(Boolean);
     if (steps.length < 2) steps.push('兩個人合不合，用「占卜 → 配對」一起看');
     // 孩子：感情是長大以後的事（以前看六歲小孩寫「專一是功課；兩個人合不合，用「占卜 → 配對」一起看」）
-    const lead2 = kid ? YOUNG_SYN.love.lead : named ? '感情：' : '感情裡';
+    const lead2 = kid ? AGE.love.lead : named ? '感情：' : '感情裡';
     points.push({
       ...natalSpan(),
       tone: fate && fate.level === 'low' ? 'info' : 'good',
-      claim: style && fate ? `${lead2}${style}，${FATE_CLAIM[fate.level]}` : style ? `${lead2}${style}` : `${kid ? YOUNG_SYN.love.lead : '感情：'}${FATE_CLAIM[fate.level]}`,
+      claim: style && fate ? `${lead2}${style}，${FATE_CLAIM[fate.level]}` : style ? `${lead2}${style}` : `${kid ? AGE.love.lead : '感情：'}${FATE_CLAIM[fate.level]}`,
       because: `${[loveTop && `愛的方式：${spaceAfter(sourcesText(loveTop.sources))}都說到這一點`, fate && `緣分：${fate.by.map((f) => `${f.system}${f.source}`).join('、')}，${agree(fate.by.length)}`].filter(Boolean).join('；')}。`,
       so: AGE ? AGE.love.so : `${steps.join('；')}。`,
     });
@@ -473,15 +472,15 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
       tone: overall === 'good' || overall === 'bad' ? overall : 'info',
       claim: `${yearLabel}${yearWord}`,
       because: `${tones ? `${tones}。` : ''}${named.length ? `${named.join('；')}。` : quiet}`,
-      so: todoYear ? `${theme}。${todoYear}` : `${YEAR_DO[overall]}；每個月的起伏看「運勢」，逐年的細節看「人生時間軸」。`,
+      so: todoYear ? `${theme}。${todoYear}` : `${YEAR_SO[overall]}；每個月的起伏看「運勢」，逐年的細節看「人生時間軸」。`,
       // 外面三行的短版（sumSo）：去哪裡看細節留在完整解讀
-      ...(todoYear ? {} : { sumSo: `${YEAR_DO[overall]}。` }),
+      ...(todoYear ? {} : { sumSo: `${YEAR_SO[overall]}。` }),
       useTheme,
     };
     points.push(yearPoint);
   }
   // 老師叮嚀先組好：今年那一點併進換大運的做法時，要知道叮嚀是不是已經講了換運那一年
-  let closing = synthClosing({ overall, sure: view.sure, hotBad, nextYun, birthYear, kid, old, year, late });
+  let closing = synthClosing({ overall, sure: view.sure, hotBad, nextYun, birthYear, life, year, late });
   if (decade || nextYun) {
     const parts = [];
     const steps = [];
@@ -492,7 +491,8 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
     // 換大運的年份：年份後面寫那一年的實歲（和人生時間軸同一個算法），大運本身照傳統的虛歲另外標，這裡不混寫；今年交運寫月日
     const Y = turnWhen(nextYun, year, birthYear);
     const turnStep = !nextYun ? null : nextYun.next.tone === 'bad' ? (AGE ? AGE.turnBad(Y) : `${Y}前先存糧、打底：存好緊急預備金、把專業做穩`)
-      : nextYun.next.tone === 'good' ? `${Y}起運勢轉好：現在先準備，機會來了接得住` : `${Y}前把手上的事收好尾，換運時從容一點`;
+      : nextYun.next.tone === 'good' ? (AGE && AGE.turnGood ? AGE.turnGood(Y) : `${Y}起運勢轉好：現在先準備，機會來了接得住`)
+        : AGE && AGE.turnFlat ? AGE.turnFlat(Y) : `${Y}前把手上的事收好尾，換運時從容一點`;
     if (nextYun) {
       parts.push(`八字的大運是每 10 年換一次的運勢階段：現在這步大運${TONE_WORD[nextYun.tone]}，${Y}起換${yunName(nextYun.next.source)}，轉為${TONE_WORD[nextYun.next.tone]}`);
       steps.push(turnStep);
@@ -513,7 +513,7 @@ export function synthesize(reading, { quiz = null, name = '你', year = null, ci
       // 換大運這一點進了三行結論，換運那一年就看得到了：叮嚀改講今年怎麼做，不再報那一年
       // （2026-12-15 大範圍掃描：「2027 年（65 歲）起換大運，運勢轉順」下面叮嚀又是「…2027 年（65 歲）起再放手做」；
       // 特質那一點不進三行之後，換大運這一點更常進三行）。這一點只在完整解讀時，叮嚀照舊講那一年，寧可重複不漏講
-      if (nextYun && pickTop(points).includes(dp)) closing = synthClosing({ overall, sure: view.sure, hotBad, nextYun: null, birthYear, kid, old, year, late });
+      if (nextYun && pickTop(points).includes(dp)) closing = synthClosing({ overall, sure: view.sure, hotBad, nextYun: null, birthYear, life, year, late });
     } else {
       const sep = /[。！？]$/.test(yearPoint.so) ? '' : '。';
       // 外面三行只加換運那一年的一小句，老師叮嚀講過那一年就連這句也不加；這十年的做法、怎麼準備留在完整解讀。

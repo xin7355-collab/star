@@ -41,15 +41,17 @@ const raw = (year, month, day, time) => ({ calendar: 'solar', era: 'ad', year, m
 const answers = QUESTIONS.map(() => 4);
 for (const i of itemsOf('ri', 'I')) answers[i] = 5;
 for (const i of itemsOf('b5', 'C')) answers[i] = QUESTIONS[i].r ? 2 : 5;
-// 四種常見的人：有時間的男生（範例盤）、有時間的女生、不知道出生時間的長輩、未滿 18 歲的孩子
+// 五種常見的人：有時間的男生（範例盤）、有時間的女生、不知道出生時間的長輩、學齡前的孩子、上學的孩子
 const PEOPLE = [
   { id: `p-${hex(1)}`, name: '我', fullName: '王小明', gender: '男', bloodType: 'O', self: true, createdAt: '2026-11-24T00:00:00.000Z', raw: raw(1990, 8, 15, '06:20'), quiz: scoreQuiz(answers, '2026-11-20') },
   // 姊姊有存掌紋（和 design-qa 同一組）：掌紋的老師卡才有字可以稽核
   { id: `p-${hex(2)}`, name: '姊姊', fullName: '王小美', gender: '女', bloodType: 'A', relation: 'sibling', createdAt: '2026-11-24T00:00:00.000Z', raw: raw(1985, 1, 1, '10:00'),
     palm: { school: 'gender', dominant: '', right: { simian: 'half', life: 'double', head: 'fork', start: 'apart', heart: 'long-curve', fate: 'broken', shape: 'long-long', thick: 'thin' }, left: { simian: 'full', life: 'short', fate: 'none', shape: 'square-short', thick: 'thick' } } },
   { id: `p-${hex(3)}`, name: '爸爸', fullName: '王大同', gender: '男', bloodType: 'B', relation: 'parent', createdAt: '2026-11-24T00:00:00.000Z', raw: raw(1958, 3, 9, '') },
+  // 學齡前（9 個月大）另有一套講給照顧的大人聽的講法（2027-01-02）
+  { id: `p-${hex(5)}`, name: '小芽', fullName: '王小芽', gender: '女', bloodType: 'A', relation: 'child', createdAt: '2026-11-24T00:00:00.000Z', raw: raw(2026, 2, 10, '10:00') },
   // 孩子（6 歲）的專題、工作方向、我需要的人、卡片第一段都換孩子的講法（12/15）：這些字也要過口吻和術語的檢查。
-  // 放最後：PEOPLE[1] 是配對用的
+  // 放最後：PEOPLE[1] 是配對用的，樂透、配對的孩子那幾張看的是最後一位
   { id: `p-${hex(4)}`, name: '小寶', fullName: '王小寶', gender: '男', relation: 'child', createdAt: '2026-11-24T00:00:00.000Z', raw: raw(2020, 5, 5, '10:00') },
 ];
 
@@ -277,11 +279,26 @@ async function crawl() {
   await jh.getByRole('heading', { name: '從起卦紀錄打開', exact: true }).waitFor();
   await take('占卜｜解惑｜從起卦紀錄打開', 'oracle');
   await page.locator('#view-oracle .seg label', { hasText: '配對' }).click();
-  await page.locator('#oracle-match .seg label', { hasText: '精準' }).click();
-  await page.locator('#oracle-match select').nth(1).selectOption(PEOPLE[1].id);
-  await page.locator('#oracle-match').getByRole('button', { name: '開始配對' }).click();
-  await page.waitForSelector('#oracle-match .match-result h2');
-  await take('占卜｜配對', 'oracle');
+  // 頁首選的是小寶：孩子不配對（2027-01-02 起），第 1 位從「我」開始、第 2 位空著。三種結果的字都要抓：
+  // 情侶（另外輸入生日；以前抓的是小寶 × 姊姊，把孩子當情侶）、家人、有人未滿 18 歲
+  const mv = page.locator('#oracle-match');
+  await mv.locator('.seg label', { hasText: '精準' }).click();
+  const pair = async (where, ready) => {
+    await mv.getByRole('button', { name: '開始配對' }).click();
+    await page.waitForSelector(ready);
+    await settle(page);
+    await take(where, 'oracle');
+  };
+  const birth = mv.locator('.card.person').nth(1).locator('.birth-form');
+  await mv.locator('.card.person').nth(1).locator('input[inputmode="numeric"]').fill('81');
+  await birth.locator('select').nth(0).selectOption('3');
+  await birth.locator('select').nth(1).selectOption('9');
+  await pair('占卜｜配對', '#oracle-match section.master .master-verdict');
+  const second = mv.getByRole('combobox', { name: '第 2 位', exact: true });
+  await second.selectOption(PEOPLE[1].id);
+  await pair('占卜｜配對｜家人', '#match-not-couple');
+  await second.selectOption(PEOPLE[PEOPLE.length - 1].id);
+  await pair('占卜｜配對｜有孩子', '#match-minor');
   await page.locator('#view-oracle .seg label', { hasText: '塔羅' }).click();
   await page.locator('#oracle-tarot').getByRole('button', { name: '洗牌並抽牌' }).click();
   await page.waitForSelector('#tarot-result .master-verdict');
@@ -394,7 +411,7 @@ export function analyze(cards) {
   return issues;
 }
 
-/** J 類至少要核對到幾件（四個人合計，2026-12-22 是 740 多件）。掉到這條以下＝寫法改了、認不出來，不是沒有錯 */
+/** J 類至少要核對到幾件（2026-12-22 四個人合計是 740 多件）。掉到這條以下＝寫法改了、認不出來，不是沒有錯 */
 const FACTS_MIN = 600;
 /** J：每張卡看得到的句子和「為什麼」一句一句對回這個人的命盤 */
 export function factIssues(cards) {

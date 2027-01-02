@@ -81,7 +81,7 @@ function figureCard(chart, day, who, fig) {
   const { el, mark } = bodygraph(fig, { label, onCenter: (id) => pick({ center: id }) });
   const chips = channels.map((c) => h('button', { type: 'button', class: 'btn small', 'aria-pressed': 'false', 'data-channel': c.id, text: `通道 ${c.id}`, onclick: () => pick({ channel: c }) }));
   function pick({ center = '', channel = null }) {
-    show(channel ? channelSay(channel, chart) : centerSay(center, data, who));
+    show(channel ? channelSay(channel, chart, who) : centerSay(center, data, who));
     mark({ center, gates: channel ? channel.gates : [] });
     for (const b of chips) b.setAttribute('aria-pressed', String(Boolean(channel) && b.dataset.channel === channel.id));
   }

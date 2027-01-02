@@ -9,7 +9,7 @@
 // ・指到別頁的句子（「看「開運佈置」的個人吉方」）點不到，拿掉；
 // ・前面講過的「怎麼做」不再印第二次：頁面上收在摺疊裡，重複也看不出來，攤開印在一起就很明顯。
 
-import { lifeAt } from './age.js';
+import { lifeAt, withTot } from './age.js';
 import { topicBasis, workBasis } from './master-basis.js';
 import { buildOverview, nameIn } from './overview.js';
 import { basisText } from './sources.js';
@@ -18,11 +18,13 @@ import { mainSunSign, SIGNS } from './zodiac.js';
 
 // 哪些章、照什麼順序：大人先看工作和錢，孩子先看讀書（賺錢是長大以後的事，放最後並寫明），長輩先看健康。
 // 孩子的感情、置產從 18 歲起才排，離現在太遠，不印
-const CHAPTERS = {
+// 學齡前再排一次：先看身體和作息，不叫「讀書」
+const CHAPTERS = withTot({
+  tot: [['self', '個性'], ['health', '健康'], ['helpers', '貴人'], ['study', '學習'], ['work', '將來的工作'], ['money', '長大後的財運']],
   work: [['self', '個性與功課'], ['work', '工作'], ['money', '財運'], ['love', '感情'], ['helpers', '貴人'], ['home', '置產'], ['study', '考試與進修'], ['health', '健康']],
   young: [['self', '個性'], ['study', '讀書'], ['helpers', '貴人'], ['health', '健康'], ['work', '將來的工作'], ['money', '長大後的財運']],
   old: [['self', '個性'], ['health', '健康'], ['money', '財運'], ['love', '感情'], ['helpers', '貴人'], ['home', '居家'], ['study', '學習'], ['work', '適合做的事']],
-};
+});
 
 // 指到 App 別頁的小句：「看「開運佈置」的個人吉方和財位」「用「運勢 → 挑日子」挑順的」「從「綜合推薦」挑一兩個，加到想做的工作」
 // 「再讓小寶自己來做這份測驗」。寫法就這幾種，tests/report.test.js 拿找功能的清單（find-index.js）逐句核對沒有漏
@@ -93,7 +95,7 @@ function selfChapter(syn) {
 }
 
 // 長輩那一頁是「適合做的事」，不叫工作（第三十一輪起的講法）
-const JOBS_TITLE = { work: '具體的工作', young: '將來可以做的工作', old: '可以做的事' };
+const JOBS_TITLE = withTot({ work: '具體的工作', young: '將來可以做的工作', old: '可以做的事' });
 // 封面、10 年、命盤、依據各附一句怎麼看。
 // decade：整體是「守」的年份常常同時有旺的事（150 位隨機生日有六成，見 overview.js 的 TABLE_NOTE），不先講，同一列就像兩個答案打架；
 // 「留意」比後面各章點名的年份多（多出來的是太歲和神煞），也要講明哪些最要緊

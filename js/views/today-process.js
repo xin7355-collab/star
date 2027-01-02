@@ -140,6 +140,8 @@ function mayaCard(d, ctx) {
   const day = MK.kinInfo(dayKin);
   const st = MT.SEAL_TEXT[day.seal.n];
   const mine = d.birth ? MK.mayaKin(d.birth, count) : null;
+  // 學齡前：今天的圖騰講大人可以陪著做什麼，不叫孩子「問自己」
+  const tot = !!d.birth && lifeAt(d.birth.y, d.date.y) === 'tot';
   let relation = null;
   if (mine) {
     const type = MK.dayRelation(day.kin, mine.kin);
@@ -157,8 +159,8 @@ function mayaCard(d, ctx) {
       playWhenVisible(h('div', { class: 'kin-glyph' }, mayaGlyph(day.seal.n, { tone: day.tone.n, animate: true, label: `${say('今天')}的圖騰與調性：${day.title}（KIN ${day.kin}）` }))),
       h('div', { class: 'kin-meta' },
         h('div', { class: 'chips' }, st.keys.map((k) => h('span', { class: 'chip', text: k }))),
-        h('p', {}, h('b', { text: say('今天問自己：') }), h('span', { text: say(MT.TONE_TEXT[day.tone.n].q) })))),
-    h('p', { class: 'small', text: say(`今天的小行動：${st.tip}`) }),
+        h('p', {}, h('b', { text: say(tot ? '今天的問題：' : '今天問自己：') }), h('span', { text: say(MT.TONE_TEXT[day.tone.n].q) })))),
+    h('p', { class: 'small', text: say(`今天的小行動：${tot ? `${MT.SEAL_TOT[day.seal.n].practice}。` : st.tip}`) }),
     relation || h('p', { class: 'hint', text: '填生日後，會看到今天的圖騰和你的主印記是什麼關係。' }),
     mine ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: '看我的瑪雅曆', onclick: () => ctx.go('destiny', { tool: 'maya' }) })) : null);
 }

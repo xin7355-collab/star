@@ -10,17 +10,18 @@ import { buildLifeline, monthsAhead } from '../js/core/lifeline.js';
 import { buildZiwei } from '../js/core/ziwei.js';
 import { worstOf, bestOf, inOrder } from '../js/core/levels.js';
 import {
-  SHISHEN_YEAR, SHISHEN_YEAR_YOUNG, SHISHEN_YEAR_OLD, yearOf, ASPECTS, SPOUSE_NOTE, spouseNoteOf, TAISUI_TEXT, taisuiText,
+  SHISHEN_YEAR, SHISHEN_YEAR_TOT, SHISHEN_YEAR_YOUNG, SHISHEN_YEAR_OLD, yearOf, ASPECTS, SPOUSE_NOTE, spouseNoteOf, TAISUI_TEXT, taisuiText,
   RETURN_TEXT, returnText, LEVEL_TEXT, levelText, shishenTextOf, toneText, MONTH_NOTE, warnTextOf,
 } from '../js/core/lifeline-texts.js';
 import { focusAreas, focusWords, FOCUS, FOCUS_ORDER } from '../js/core/warning-focus.js';
 import { yearWarnings } from '../js/core/warnings.js';
-import { lifeAt, liunianWords, YOUNG_LIUNIAN, OLD_LIUNIAN } from '../js/core/age.js';
+import { lifeAt, isKid, liunianWords, YOUNG_LIUNIAN, OLD_LIUNIAN } from '../js/core/age.js';
 import { yearMaster } from '../js/core/master-texts.js';
 import { spanStory } from '../js/core/span-story.js';
 import { verdictOfYear } from '../js/core/verdict-span.js';
 import { reminderEvents } from '../js/core/reminders.js';
 import { lintMaster } from './helpers/copy-lint.js';
+import { totBad } from './helpers/tot.js';
 
 const TODAY = { y: 2026, m: 12, d: 17 };
 const ZHI = '子丑寅卯辰巳午未申酉戌亥';
@@ -29,7 +30,7 @@ const KID_BAD = /工作|加薪|升遷|投資|伴侶|另一半|作保|合夥|合�
 const OLD_BAD = /加薪|升遷|換跑道|創業|面試|提案|接案|業務|換工作|職位|上司|主管|同事|工作與兄弟/;
 // 定論式的字眼（「不一定」是保留的說法，不算）
 const BANNED = /(?<!不)一定|必有|必定|必然|注定|血光|車禍|車關|開刀|橫死|喪命|機率|%/;
-const badOf = (life) => (life === 'young' ? KID_BAD : life === 'old' ? OLD_BAD : null);
+const badOf = (life) => (isKid(life) ? KID_BAD : life === 'old' ? OLD_BAD : null);
 
 function person(date, time, gender, { natal: withNatal = true } = {}) {
   const input = { date, time, tz: 'Asia/Taipei', place: { lon: 121.5, lat: 25.04 }, fold: null };
@@ -41,6 +42,8 @@ function person(date, time, gender, { natal: withNatal = true } = {}) {
   return { date, gender, b, ziwei, natal, L, M, year: (y) => L.years.find((x) => x.year === y) };
 }
 const KID = person({ y: 2020, m: 5, d: 5 }, { h: 10, mi: 0 }, '男'); // 小寶：2026 年 6 歲，十年都未滿 18
+// 小芽：十個月大，2026～2031 年（0～5 歲）是學齡前，2032 年上小學（2027-01-02 起學齡前另外一套講法）
+const SPROUT = person({ y: 2026, m: 2, d: 10 }, { h: 10, mi: 0 }, '女');
 const TEEN = person({ y: 2011, m: 9, d: 9 }, { h: 8, mi: 0 }, '女'); // 小安：15 歲，2029 年滿 18
 const GRAN = person({ y: 1945, m: 2, d: 2 }, { h: 7, mi: 0 }, '女'); // 阿嬤：81 歲
 const DAD = person({ y: 1975, m: 4, d: 4 }, { h: 7, mi: 0 }, '男'); // 林大明：51 歲，2035 年滿 60
@@ -76,6 +79,7 @@ const noBad = (life, texts, where) => {
   const re = badOf(life);
   for (const t of texts) {
     if (re) assert.doesNotMatch(t, re, `${where}（${life}）`);
+    if (life === 'tot') assert.equal(totBad(t), null, `${where}（學齡前）：${t}`);
     assert.doesNotMatch(t, BANNED, where);
     assert.doesNotMatch(t, /undefined|null|NaN/, where);
   }
@@ -109,6 +113,34 @@ test('六歲的小寶：十年都用孩子的講法（學習、相處），不�
   const baihu = KID.year(2028).warnings.filter((w) => /^白虎/.test(w.trigger.type));
   assert.ok(baihu.length > 0);
   for (const w of baihu) assert.doesNotMatch(warnTextOf(w, 'young').advice, /照顧家中長輩/);
+});
+
+test('十個月大的小芽：上小學前那六年講學新東西、玩伴和家人，2032 年起照上學的孩子講；不寫功課、考試、同學', () => {
+  assert.deepEqual(SPROUT.L.years.map((y) => y.life), [...Array(6).fill('tot'), ...Array(4).fill('young')]);
+  for (const y of SPROUT.L.years) {
+    const bz = y.events.filter((e) => e.system === '八字').map((e) => e.text);
+    const sy = (y.life === 'tot' ? SHISHEN_YEAR_TOT : SHISHEN_YEAR_YOUNG)[y.shishen];
+    assert.ok(bz.includes(`學習：${sy.study}`) && bz.includes(`相處：${sy.people}`), String(y.year));
+    assert.ok(bz.includes(`${y.ganzhi}年是你的「${y.shishen}」年：${sy.theme}。`), String(y.year));
+    noBad(y.life, yearTexts(y), String(y.year));
+    for (const a of y.focus) assert.equal(a.label, focusWords(a.topic, y.life).label);
+  }
+  // 2028、2029 是財星年、2030、2031 是官殺年：女命的官殺星也不寫「代表伴侶」
+  for (const yr of [2030, 2031]) {
+    assert.ok(SPOUSE_NOTE.女.stars.includes(SPROUT.year(yr).shishen), String(yr));
+    assert.ok(!SPROUT.year(yr).events.some((e) => e.text.startsWith('傳統說法')), String(yr));
+  }
+  assert.equal(spouseNoteOf('女', '正官', 'tot'), null);
+});
+
+// 2027-01-02 重現（虛構的小芽，十個月大）：今年那一列寫「土星回歸」「木星回歸」——出生頭兩年行星還沒離開出生時的位置，不是繞回來
+test('剛出生頭幾年不算行星回歸：第一次木星回歸在 11 歲前後', () => {
+  const both = (L) => L.years.filter((y) => y.tags.some((t) => /回歸/.test(t))).map((y) => y.year);
+  assert.deepEqual(both(SPROUT.L), []);
+  const long = buildLifeline({ bazi: SPROUT.b, ziwei: SPROUT.ziwei, natal: SPROUT.natal, birth: SPROUT.date, today: TODAY, gender: '女', years: 20 });
+  assert.deepEqual(both(long), [2037], '2037 年 11 歲');
+  // 上了十歲的照舊：小寶 2032 年（12 歲）木星回歸
+  assert.ok(both(KID.L).includes(2032));
 });
 
 test('十五歲的小安：2026～2028 用孩子的講法，2029 年滿 18 起用大人的；配偶星的傳統說法只在大人那幾年', () => {
@@ -171,12 +203,14 @@ test('五十一歲的林大明：只有 2035 年（滿 60）那一年換長輩�
 });
 
 test('只換講法：同一張盤當成大人算，分數、等級、標籤、預警、太歲、注意哪些領域和依據都一樣', () => {
-  for (const p of [KID, TEEN, GRAN]) {
+  for (const p of [SPROUT, KID, TEEN, GRAN]) {
     // 出生年移到 1985（八字、星盤不變），每一年都是大人；生命靈數會跟著出生年變，所以不比「新循環」這個標籤
     const adult = buildLifeline({ bazi: p.b, ziwei: p.ziwei, natal: p.natal, birth: { ...p.date, y: 1985 }, today: TODAY, gender: p.gender });
     assert.ok(adult.years.every((y) => y.life === 'work'));
+    // 小芽的出生年移到 1985 就不是剛出生了，行星回歸那兩個標籤會跟著變（下面「剛出生頭幾年不算行星回歸」另外核對）
+    const aged = (t) => t === '新循環' || (p === SPROUT && /回歸/.test(t));
     const judge = (L) => L.years.map((y) => ({
-      year: y.year, score: y.score, level: y.level, tags: y.tags.filter((t) => t !== '新循環'), taisui: y.taisui,
+      year: y.year, score: y.score, level: y.level, tags: y.tags.filter((t) => !aged(t)), taisui: y.taisui,
       warnings: y.warnings.map((w) => [w.id, w.score, w.caution || false]), areas: y.focus.map((a) => [a.topic, a.basis]),
     }));
     assert.deepEqual(judge(p.L), judge(adult), String(p.date.y));
@@ -200,11 +234,19 @@ test('接下來 12 個月：孩子的流月講孩子的事（沖日支、合日�
   assert.ok(notes.includes(MONTH_NOTE.young.沖日支) && notes.includes(MONTH_NOTE.young.合日支));
   const merc = notes.filter((t) => t.startsWith('水星逆行'));
   assert.ok(merc.length > 0 && merc.every((t) => t.endsWith(MONTH_NOTE.young.水逆)));
+  assert.ok(SPROUT.M.every((m) => m.life === 'tot'));
+  for (const m of SPROUT.M) {
+    assert.equal(m.notes[0].text, `${m.shishen}月：${SHISHEN_YEAR_TOT[m.shishen].core}`);
+    noBad('tot', m.notes.map((n) => n.text), `小芽 ${m.ganzhi}月`);
+    noBad('tot', m.warnings.filter((w) => w.score === 0 && !w.sameAs).map((w) => warnTextOf(w, 'tot')).flatMap((w) => [w.position || '', w.explanation, w.advice]), `小芽 ${m.ganzhi}月其他`);
+  }
+  const tMerc = SPROUT.M.flatMap((m) => m.notes.map((n) => n.text)).filter((t) => t.startsWith('水星逆行'));
+  assert.ok(tMerc.length > 0 && tMerc.every((t) => t.endsWith(MONTH_NOTE.tot.水逆)));
   assert.ok(GRAN.M.every((m) => m.life === 'old'));
   const gNotes = GRAN.M.flatMap((m) => m.notes.map((n) => n.text));
   assert.ok(gNotes.includes(MONTH_NOTE.old.合日支));
   // 合日支大人版講「人緣、感情、合作」：孩子、長輩不講合作和感情
-  for (const life of ['young', 'old']) assert.doesNotMatch(MONTH_NOTE[life].合日支, /合作|感情/, life);
+  for (const life of ['tot', 'young', 'old']) assert.doesNotMatch(MONTH_NOTE[life].合日支, /合作|感情/, life);
   for (const m of GRAN.M) assert.equal(m.notes[0].text, `${m.shishen}月：${yearOf(m.shishen, 'old').core}`);
   // 大人的流月和以前一字不差
   const dadNotes = DAD.M.flatMap((m) => m.notes.map((n) => n.text));
@@ -215,8 +257,8 @@ test('接下來 12 個月：孩子的流月講孩子的事（沖日支、合日�
 
 test('其他傳統說法：孩子、長輩的各柱寫他那個年紀管的事，建議換講法；大人原樣不動', () => {
   let n = 0;
-  for (const [p, life, words] of [[KID, 'young', YOUNG_LIUNIAN], [GRAN, 'old', OLD_LIUNIAN]]) {
-    for (const y of p.L.years) {
+  for (const [p, life, words] of [[SPROUT, 'tot', liunianWords('tot')], [KID, 'young', YOUNG_LIUNIAN], [GRAN, 'old', OLD_LIUNIAN]]) {
+    for (const y of p.L.years.filter((x) => x.life === life)) {
       for (const w of y.warnings) {
         const t = warnTextOf(w, life);
         assert.equal(t.id, w.id);
@@ -234,10 +276,15 @@ test('其他傳統說法：孩子、長輩的各柱寫他那個年紀管的事�
   assert.equal(liunianWords('work'), undefined);
   assert.equal(liunianWords('young'), YOUNG_LIUNIAN);
   assert.equal(liunianWords('old'), OLD_LIUNIAN);
+  // 學齡前是另一套：哪一柱、哪一種沖照孩子的，各柱管的事不寫讀書、同學
+  const tot = liunianWords('tot');
+  assert.notEqual(tot, YOUNG_LIUNIAN);
+  assert.deepEqual(Object.keys(tot.scope).sort(), Object.keys(YOUNG_LIUNIAN.scope).sort());
+  noBad('tot', [...Object.values(tot.scope), tot.careful], '各柱管的事');
 });
 
 test('今年要注意：注意哪些領域、依據照算，名稱和做法照年紀；運勢「今年」和人生時間軸今年那一列一樣', () => {
-  for (const p of [KID, TEEN, GRAN, DAD]) {
+  for (const p of [SPROUT, KID, TEEN, GRAN, DAD]) {
     const y0 = p.L.years[0];
     const [ln] = liunian(p.b, [liChunYear(TODAY)]);
     const ws = yearWarnings(p.b, ln);
@@ -252,7 +299,7 @@ test('今年要注意：注意哪些領域、依據照算，名稱和做法照�
   const ws = KID.L.years[0].warnings;
   assert.deepEqual(focusAreas(ws, 'year', lifeAt(null, 2026)), focusAreas(ws));
   assert.notDeepEqual(focusAreas(ws, 'year', lifeAt(1945, 2026)), focusAreas(ws));
-  for (const life of ['young', 'old']) {
+  for (const life of ['tot', 'young', 'old']) {
     for (const t of FOCUS_ORDER) {
       const f = focusWords(t, life);
       assert.ok(f.label && f.advice, `${life} ${t}`);
@@ -263,6 +310,7 @@ test('今年要注意：注意哪些領域、依據照算，名稱和做法照�
   assert.equal(focusWords('money', 'young').label, '零用錢');
   assert.equal(focusWords('love', 'young').label, '心情');
   assert.equal(focusWords('career', 'young').label, '學業與同學');
+  assert.notEqual(focusWords('career', 'tot').label, focusWords('career', 'young').label);
   assert.equal(focusWords('career', 'old').label, '手上的事');
 });
 
@@ -273,10 +321,12 @@ test('白話表：大人照舊；孩子、長輩的十神、等級、太歲、�
     assert.equal(shishenTextOf(s, 'work'), null);
     const y = yearOf(s, 'young');
     noBad('young', ['core', 'theme', 'watch', ...ASPECTS.young.map(([, k]) => k)].map((k) => y[k]), `孩子 ${s}`);
+    assert.equal(yearOf(s, 'tot'), SHISHEN_YEAR_TOT[s]);
+    noBad('tot', ['core', 'theme', 'watch', ...ASPECTS.tot.map(([, k]) => k)].map((k) => SHISHEN_YEAR_TOT[s][k]), `學齡前 ${s}`);
     const o = yearOf(s, 'old');
     noBad('old', ['core', 'theme', 'watch', ...ASPECTS.old.map(([, k]) => k)].map((k) => o[k]), `長輩 ${s}`);
     assert.ok(SHISHEN_YEAR_OLD[s].life && SHISHEN_YEAR_OLD[s].family, s);
-    for (const life of ['young', 'old']) {
+    for (const life of ['tot', 'young', 'old']) {
       const t = shishenTextOf(s, life);
       if (t) noBad(life, [t], `流年說明 ${life} ${s}`);
     }
@@ -285,27 +335,30 @@ test('白話表：大人照舊；孩子、長輩的十神、等級、太歲、�
   for (const level of Object.keys(LEVEL_TEXT)) {
     assert.equal(levelText(level), LEVEL_TEXT[level]);
     noBad('young', [levelText(level, 'young')], level);
+    noBad('tot', [levelText(level, 'tot')], level);
     noBad('old', [levelText(level, 'old')], level);
   }
   for (const ts of Object.keys(TAISUI_TEXT)) {
     assert.equal(taisuiText(ts), TAISUI_TEXT[ts]);
     noBad('young', [taisuiText(ts, 'young')], ts);
+    noBad('tot', [taisuiText(ts, 'tot')], ts);
     noBad('old', [taisuiText(ts, 'old')], ts);
   }
   const jiji = { gan: '忌', zhi: '忌', text: '大人版' };
   assert.equal(toneText(jiji), '大人版');
   assert.notEqual(toneText(jiji, 'young'), '大人版');
+  noBad('tot', [toneText(jiji, 'tot')], '干支都忌');
   assert.notEqual(toneText(jiji, 'old'), '大人版');
   assert.equal(toneText({ gan: '喜', zhi: '忌', text: '一喜一忌' }, 'young'), '一喜一忌');
   for (const k of Object.keys(RETURN_TEXT)) assert.equal(returnText(k), RETURN_TEXT[k]);
   noBad('young', [returnText('jupiter', 'young')], '木星回歸');
   noBad('old', [returnText('saturn', 'old'), returnText('jupiter', 'old')], '回歸');
-  for (const life of ['young', 'old']) noBad(life, Object.values(MONTH_NOTE[life]), `流月 ${life}`);
+  for (const life of ['tot', 'young', 'old']) noBad(life, Object.values(MONTH_NOTE[life]), `流月 ${life}`);
   assert.equal(MONTH_NOTE.work.沖日支, '沖日支：自己與伴侶方面的事有變動，情緒容易起伏，重要的事先溝通。');
 });
 
 test('八字流年細節（近 5 年）：孩子、長輩那幾年的十神說明、喜忌、沖剋各柱管的事照年紀講', () => {
-  for (const [p, life] of [[KID, 'young'], [GRAN, 'old']]) {
+  for (const [p, life] of [[SPROUT, 'tot'], [KID, 'young'], [GRAN, 'old']]) {
     for (let yr = 2026; yr <= 2030; yr += 1) noBad(life, liunianTexts(p, yr), `${p.date.y} ${yr}`);
   }
   // 小安 2029 年滿 18：細節和大人一樣（liunian 不帶年紀的講法）
@@ -314,13 +367,13 @@ test('八字流年細節（近 5 年）：孩子、長輩那幾年的十神說�
 });
 
 test('流年老師卡：孩子不叫他換跑道、談加薪、面試、看房，長輩不叫她換工作；口吻、年份歲數檢查都過', () => {
-  for (const [p, name, life] of [[KID, '小寶', 'young'], [TEEN, '小安', 'young'], [GRAN, '阿嬤', 'old']]) {
+  for (const [p, name, life] of [[SPROUT, '小芽', 'tot'], [KID, '小寶', 'young'], [TEEN, '小安', 'young'], [GRAN, '阿嬤', 'old']]) {
     const m = masterOf(p, name);
     noBad(life, masterTexts(m), name);
     assert.deepEqual(lintMaster(m, { birthYear: p.b.birthYear, year: p.L.years[0].year }), [], name);
   }
-  // 每個等級、每種太歲、有沒有好月份好年份都跑一次（小寶屬鼠、阿嬤屬雞的盤）
-  for (const [life, birthYear, animal, zhi] of [['young', 2020, '鼠', '子'], ['old', 1945, '雞', '酉']]) {
+  // 每個等級、每種太歲、有沒有好月份好年份都跑一次（小豆屬兔、小寶屬鼠、阿嬤屬雞的盤）
+  for (const [life, birthYear, animal, zhi] of [['tot', 2023, '兔', '卯'], ['young', 2020, '鼠', '子'], ['old', 1945, '雞', '酉']]) {
     for (const level of ['順', '偏順', '平', '偏守', '守']) {
       for (const taisui of [[], ['值太歲'], ['沖太歲'], ['刑太歲'], ['害太歲'], ['破太歲'], ['沖太歲', '刑太歲']]) {
         for (const extra of [{}, { hardMonths: ['3/5～4/4'], goodMonths: ['6/5～7/6', '9/7～10/7'], goodYears: [2028, 2031] }, { goodYears: [2027] }]) {
@@ -352,6 +405,14 @@ test('行事曆提醒：孩子的年份等級、交大運的重心、水星逆�
   const yun = kid.find((e) => e.title.startsWith('交大運'));
   assert.ok(yun && yun.desc.includes(SHISHEN_YEAR_YOUNG[KID.b.yun.list.find((d) => d.startYear === 2030).shishen].core));
   assert.ok(kid.some((e) => e.kind === 'mercury' && e.desc.endsWith(MONTH_NOTE.young.水逆)));
+  // 學齡前：那一年上小學了（2032 年起）才照上學的孩子講
+  const sprout = reminderEvents({ bazi: SPROUT.b, birth: SPROUT.date, today: TODAY, gender: '女', name: '小芽', self: false, kinds: ['years', 'months', 'mercury'], lifeline: SPROUT.L, months: SPROUT.M });
+  assert.ok(sprout.length > 5);
+  for (const e of sprout) {
+    const y = Number((e.title.match(/^(\d{4}) 年/) || [])[1]) || 2027;
+    noBad(lifeAt(2026, y), [e.desc], e.title);
+  }
+  assert.ok(sprout.some((e) => e.kind === 'mercury' && e.desc.endsWith(MONTH_NOTE.tot.水逆)));
   const dad = reminderEvents({ bazi: DAD.b, birth: DAD.date, today: TODAY, gender: '男', kinds: ['years', 'mercury'], lifeline: DAD.L, months: DAD.M });
   for (const e of dad.filter((x) => x.kind === 'mercury')) assert.ok(e.desc.endsWith('重要文件多檢查、簽約多看一次。'));
   for (const e of dad.filter((x) => /^\d{4} 年/.test(x.title))) {
@@ -392,7 +453,7 @@ test('掃 1932～2026 年出生的虛構盤：孩子、長輩那幾年的時間�
     }
   }
   assert.ok(charts >= 250, `只掃到 ${charts} 張`);
-  assert.deepEqual([...lifes].sort(), ['old', 'work', 'young']);
+  assert.deepEqual([...lifes].sort(), ['old', 'tot', 'work', 'young']);
 });
 
 test('第十七輪：太歲、天剋地沖、沖大運的解讀和建議照年紀講（交叉分析每一筆預警都列，不只分數是 0 的）；名稱、條件、分數不變，大人原樣', () => {
@@ -400,20 +461,21 @@ test('第十七輪：太歲、天剋地沖、沖大運的解讀和建議照年�
   const KID_W = /換工作|工作|簽約|合約/;
   const OLD_W = /換工作|工作/;
   const seen = new Set();
-  for (const [p, life, bad] of [[KID, 'young', KID_W], [TEEN, 'young', KID_W], [GRAN, 'old', OLD_W]]) {
-    const years = Array.from({ length: 24 }, (_, i) => 2024 + i).filter((y) => lifeAt(p.date.y, y) === life);
+  for (const [p, life, bad] of [[SPROUT, 'tot', KID_W], [KID, 'tot', KID_W], [KID, 'young', KID_W], [TEEN, 'young', KID_W], [GRAN, 'old', OLD_W]]) {
+    const years = Array.from({ length: 27 }, (_, i) => 2021 + i).filter((y) => y >= p.date.y && lifeAt(p.date.y, y) === life);
     for (const ln of liunian(p.b, years)) {
       for (const w of yearWarnings(p.b, ln).filter((x) => ['taisui', 'ganzhi', 'cycle'].includes(x.category))) {
         const t = warnTextOf(w, life);
         assert.deepEqual([t.id, t.title, t.condition, t.score, t.trigger], [w.id, w.title, w.condition, w.score, w.trigger]);
         assert.doesNotMatch(`${t.explanation}${t.advice}`, bad, `${life} ${ln.year} ${w.title}：${t.explanation}${t.advice}`);
+        if (life === 'tot') assert.equal(totBad(`${t.explanation}${t.advice}`), null, `學齡前 ${ln.year} ${w.title}：${t.explanation}${t.advice}`);
         assert.equal(warnTextOf(w, 'work'), w, '大人原樣');
         seen.add(`${life}/${w.trigger.type}`);
       }
     }
   }
-  // 掃到的種類（孩子：沖、刑、害太歲；長輩：沖太歲、刑太歲）——少了代表這個測試沒測到東西
-  for (const k of ['young/沖太歲', 'young/刑太歲', 'young/害太歲', 'old/沖太歲', 'old/刑太歲']) assert.ok(seen.has(k), `沒掃到 ${k}（掃到 ${[...seen].join('、')}）`);
+  // 掃到的種類（學齡前：沖、刑、破太歲；孩子：沖、刑、害太歲；長輩：沖太歲、刑太歲）——少了代表這個測試沒測到東西
+  for (const k of ['tot/沖太歲', 'tot/刑太歲', 'tot/破太歲', 'young/沖太歲', 'young/刑太歲', 'young/害太歲', 'old/沖太歲', 'old/刑太歲']) assert.ok(seen.has(k), `沒掃到 ${k}（掃到 ${[...seen].join('、')}）`);
 });
 
 test('第十七輪：交叉分析零用錢那一列用的十神講錢的句子——只有財星有，孩子講零用錢', () => {
@@ -422,9 +484,13 @@ test('第十七輪：交叉分析零用錢那一列用的十神講錢的句子�
     if (['劫財', '偏財', '正財'].includes(ss)) {
       assert.match(m, /零用錢/, ss);
       noBad('young', [m], ss);
+      // 學齡前沒有零用錢，講東西、花費、壓歲錢
+      assert.match(SHISHEN_YEAR_TOT[ss].money, /玩具|花費|壓歲錢|東西/, ss);
+      noBad('tot', [SHISHEN_YEAR_TOT[ss].money], ss);
       assert.equal(yearOf(ss, 'young').money, m);
     } else {
       assert.equal(m, undefined, `${ss} 不是財星，交叉分析的零用錢那一列不會用到`);
+      assert.equal(SHISHEN_YEAR_TOT[ss].money, undefined, ss);
     }
   }
 });
@@ -440,7 +506,7 @@ test('伏吟那一句：柱位本來就以「事」結尾（長輩的月柱「�
   assert.equal(fu(MOM, 2031).text, '流年辛亥和月柱一模一樣（伏吟）：工作與兄弟同儕方面的事容易重複、反覆，宜靜不宜動。');
   assert.equal(fu(MOM, 2031, YOUNG_LIUNIAN).text, '流年辛亥和月柱一模一樣（伏吟）：讀書與兄弟、同學方面的事容易重複、反覆，宜靜不宜動。');
   // 每一套柱位講法、每一柱：伏吟、沖合、天剋地沖都不會出現「事方面的事」
-  for (const words of [undefined, YOUNG_LIUNIAN, OLD_LIUNIAN]) {
+  for (const words of [undefined, liunianWords('tot'), YOUNG_LIUNIAN, OLD_LIUNIAN]) {
     for (let y = 1963; y <= 2062; y += 1) {
       const [ln] = liunian(MOM.b, [y], words);
       for (const t of [...ln.triggers, ...ln.relations].map((x) => x.text)) assert.doesNotMatch(t, /事方面的事/, `${y}：${t}`);

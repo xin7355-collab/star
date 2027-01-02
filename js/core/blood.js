@@ -3,6 +3,8 @@
 // 所以畫面上一律標「流行文化說法」。為什麼還是做：使用者想從各種角度看自己，它和星座、八字放在一起時，
 // 只有「好幾個系統都這樣說」的特質才會被列為共同點，單看血型不會下定論。文字為本 App 撰寫。
 
+import { withTot } from './age.js';
+
 export const BLOOD_TYPES = ['A', 'B', 'O', 'AB'];
 
 export const BLOOD = {
@@ -57,13 +59,20 @@ export const BLOOD = {
 };
 
 // 照年紀換講法（第二十四輪）：只換句子，特質不變。
+// 學齡前（2027-01-02）：遇到困境和建議講大人怎麼幫，不叫孩子「把擔心寫下來」「給自己一個期限」；
 // 孩子：O 型的建議以前寫「學會授權」，是帶人做事的講法，換成在學校分組做得到的「分工」；
 // 長輩：感情不假設有沒有伴、不講追求，O 型以前寫「會主動追」（160 位虛構長輩裡 43 位是 O 型）
-const BLOOD_LIFE = {
+const BLOOD_LIFE = withTot({
+  tot: {
+    A: { stress: '不開心會悶著，睡不好、胃口變差的時候多留意。', cope: '先抱一抱，大人替孩子把擔心說出來，一次只處理一件。', advice: '做到一半也誇：先敢做，再慢慢做好。' },
+    B: { cope: '先陪著做第一步，做不下去就換個玩法再試。', advice: '喜歡的東西一次給一兩樣，玩夠了再換。' },
+    O: { cope: '先停下來抱一抱，挑一個做得到的小目標，陪著做完。', advice: '多玩輪流的遊戲，孩子會更有耐心。' },
+    AB: { cope: '坐到旁邊陪著，不急著問；靜下來了再聊。', advice: '給兩樣讓孩子選，選了就照著做。' },
+  },
   young: { O: { advice: '學會分工和傾聽，會讓你走得更遠。' } },
   old: { O: { love: '熱情、保護慾強，對在乎的人會主動付出；也要留空間讓對方表達意見。' } },
-};
-/** 某個血型的解讀，照年紀換講法（life：young／work／old）；不是 A、B、O、AB 就回傳 null */
+});
+/** 某個血型的解讀，照年紀換講法（life：tot／young／work／old）；不是 A、B、O、AB 就回傳 null */
 export function bloodFor(type, life = 'work') {
   if (!isBloodType(type)) return null;
   return { ...BLOOD[type], ...BLOOD_LIFE[life]?.[type] };
@@ -83,16 +92,27 @@ const PAIR_TEXT = {
   'AB-AB': '很能理解彼此，但都容易保留；多一點主動表達，關係會更近。',
 };
 // 兩人裡有孩子（未滿 18 歲）時的相處（第二十五輪）：B-B 的「家事和錢要先分工清楚」是一起過日子的大人講法，
-// 血型工具看 6 歲的小寶（虛構，B 型）和 B 型的爸爸也這樣寫。判斷不變（兩個都隨性，要先講好誰負責什麼）
-const PAIR_TEXT_YOUNG = { 'B-B': '玩得來、話題多，但兩個都隨性，約好的事和誰負責什麼要先講清楚。' };
+// 血型工具看 6 歲的小寶（虛構，B 型）和 B 型的爸爸也這樣寫。判斷不變（兩個都隨性，要先講好誰負責什麼）。
+// 有學齡前的孩子（2027-01-02）：約定、分工由大人先做好
+const PAIR_TEXT_LIFE = withTot({
+  tot: {
+    'A-A': '默契好、步調接近，但兩個都習慣悶著；大人先說出自己的心情，孩子就學得會。',
+    'B-B': '玩得來、花樣多，但兩個都隨性；作息和規矩由大人先定好。',
+    'B-O': '熱情加熱情、精力都旺；O 想主導、B 不想被管，輪流作主最公平。',
+    'AB-B': '有創意的組合，玩在一起點子最多；收玩具、收尾的事大人帶著做。',
+    'O-O': '都愛帶頭：合得來時很熱鬧，意見不同時互不相讓；輪流當帶頭的。',
+    'AB-AB': '很能理解彼此，但都習慣放在心裡；每天抱一抱、說說話，就更親。',
+  },
+  young: { 'B-B': '玩得來、話題多，但兩個都隨性，約好的事和誰負責什麼要先講清楚。' },
+});
 
 export function isBloodType(v) {
   return BLOOD_TYPES.includes(v);
 }
 
-/** 兩種血型的相處說明；任一方沒填就回傳 null。young：兩人裡有未滿 18 歲的（換孩子的講法） */
-export function bloodMatch(a, b, young = false) {
+/** 兩種血型的相處說明；任一方沒填就回傳 null。life：兩人裡最小那個的年紀段（有孩子就換孩子的講法） */
+export function bloodMatch(a, b, life = 'work') {
   if (!isBloodType(a) || !isBloodType(b)) return null;
   const key = [a, b].sort().join('-');
-  return { pair: `${a} 型 × ${b} 型`, text: (young && PAIR_TEXT_YOUNG[key]) || PAIR_TEXT[key] };
+  return { pair: `${a} 型 × ${b} 型`, text: PAIR_TEXT_LIFE[life]?.[key] || PAIR_TEXT[key] };
 }

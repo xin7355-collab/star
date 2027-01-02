@@ -13,6 +13,7 @@ import { loadProfile } from './profile.js';
 import { luopan, flightPath, FLY_ORDER } from '../ui/charts.js';
 import { openCompass, compassDenied } from '../ui/compass-live.js';
 import { askOrientation } from '../ui/orientation.js';
+import { lifeAt } from '../core/age.js';
 import { DIR_DEG, MOUNTAINS } from '../core/compass.js';
 import { basisText } from '../core/sources.js';
 import { fengshuiBasis } from '../core/master-basis.js';
@@ -167,7 +168,14 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
   const [prof, F, X, T] = await Promise.all([loadProfile(ctx, p, input, opts, { mayaTime, withName: false }), import('../core/fengshui.js'), import('../core/xuankong.js'), import('../core/tiaohou.js')]);
   let door = load('fsDoor', 'middle');
   if (!['left', 'middle', 'right'].includes(door)) door = 'middle';
-  const build = () => F.buildFengshui({ bazi: prof.bazi, ziwei: prof.ziwei, birth: input.date, gender: p.gender || null, today: opts.today, door });
+  // 學齡前的孩子：第一張卡、擺什麼、座位都換成孩子的房間。大人看自己的：名單上有未滿 6 歲的孩子（朋友、同事的不算）就多一行收好小東西
+  const life = lifeAt(input.date.y, opts.today.y);
+  const tot = life === 'tot';
+  const tiny = ctx.getPeople().some((x) => {
+    const i = ['friend', 'colleague'].includes(x.relation) ? null : ctx.inputOf(x);
+    return !!i && lifeAt(i.date.y, opts.today.y) === 'tot';
+  });
+  const build = () => F.buildFengshui({ bazi: prof.bazi, ziwei: prof.ziwei, birth: input.date, gender: p.gender || null, today: opts.today, door, life, tiny });
   let r = build();
 
   const planBox = h('ol', { class: 'plan' });
@@ -358,7 +366,15 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
     fixCard,
   ];
 
-  if (items) {
+  if (items && tot) {
+    cards.push(h('section', { class: 'card', id: 'fs-items' },
+      cardHead(h, 'sparkle', '孩子的房間用什麼', `主要補「${ys.primary}」，其次「${ys.secondary}」`),
+      tagRows([
+        { tag: '主要', text: `${r.room}。` },
+        { tag: '次要', text: `${F.totRoom(ys.secondary)}。` },
+        { tag: '先不擺', text: '水晶、植物、花、魚缸等孩子大一點再擺；家裡已經有的，移到孩子拿不到的地方。' },
+      ])));
+  } else if (items) {
     const crystals = [...items.primary.crystals, ...items.secondary.crystals.slice(0, 1)];
     // 以前最上面還有一格「有利方位」寫五行本來的方位（南），和重點卡今年改放的方位（東、東南）打架：放哪裡只在重點卡講
     cards.push(h(
@@ -389,11 +405,11 @@ export async function drawFengshui(p, input, opts, { ctx, actions, mayaTime }) {
   cards.push(h(
     'section',
     { class: 'card', id: 'fs-seat' },
-    cardHead(h, 'pen', '辦公室與座位', '面向、靠山、桌上擺什麼'),
+    tot ? cardHead(h, 'home', '孩子的床和房間', '床怎麼擺、哪些東西要收好') : cardHead(h, 'pen', '辦公室與座位', '面向、靠山、桌上擺什麼'),
     h('p', { text: r.deskLead }),
     h('details', { class: 'more', id: 'fs-seat-more' }, h('summary', { text: `${r.desk.length} 條原則，改不了怎麼辦` }),
       h('ul', { class: 'reasons' }, r.desk.map((t) => h('li', { class: 'tone-info' }, h('span', { text: t.rule }), t.fix ? h('span', { class: 'fix-alt' }, h('b', { text: '改不了：' }), t.fix) : null))),
-      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: '座位的其他狀況怎麼化解', onclick: () => gotoFix('office') }))),
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn', text: `${tot ? '臥室' : '座位'}的其他狀況怎麼化解`, onclick: () => gotoFix(tot ? 'bedroom' : 'office') }))),
     h('p', { class: 'hint', text: '風水是民俗說法，不是保證；真正改善處境的是行動。擺設當作提醒自己的儀式感就好，不需要花大錢買開運物。' }),
     actions(p, 'fengshui', '開運佈置', [r.head.lead, ...r.head.rows.map((x) => `${x.tag}：${x.text}`)].join(' ')),
   ));

@@ -2,7 +2,7 @@
 // 為什麼共用：以前整段寫在工作頁的畫面程式裡；報告要印同一批結論，各組一次很容易漏掉推測時辰、多胞胎借宮、
 // 立春前三個月不排今年這類細節，同一個人在頁面上和 PDF 上變成兩個升官年。
 
-import { ageToday, lifeAt, lateInYear, ADULT } from '../core/age.js';
+import { ageToday, lifeAt, lateInYear, ADULT, isKid } from '../core/age.js';
 import { careerMaster, careerPlan, sanitizeCareer } from '../core/jobs.js';
 import { workFitReport } from '../core/work-fit.js';
 import { ziweiOpts } from './profile.js';
@@ -29,13 +29,14 @@ export async function careerOf(p, profile, input, opts) {
   // 孩子版、大人版、長輩版看今年的年紀（年份相減）：和人生時間軸、人生專題、我需要的人同一條線。
   // 以前用今天的實歲，今年滿 60、生日還沒到的人時間軸照長輩講、老師總評照大人講（第三十三輪，虛構的三叔）
   const life = lifeAt(input.date.y, today.y);
-  const young = life === 'young';
+  const young = isKid(life);
+  const tot = life === 'tot'; // 學齡前：判斷和上學的孩子一樣，做法換成大人陪著玩什麼
   const old = life === 'old';
   // 孩子的工作運從 18 歲那年排起（和人生專題財運、感情、置產同一條線）
   const from = young ? input.date.y + ADULT : null;
   const who = p.self ? '你' : p.name;
   // byAge：前三年排到 60 歲以後的那幾年（快 60 歲的人）「這一年做什麼」照長輩講；60 歲前都是上班年紀，講法不變（第三十二輪）
-  const build = (name) => C.buildCareer({ natal, bazi, ziwei, birth: input.date, bloodType: p.bloodType || '', today, lifePathNumber, from, who: name, young, old, byAge: true });
+  const build = (name) => C.buildCareer({ natal, bazi, ziwei, birth: input.date, bloodType: p.bloodType || '', today, lifePathNumber, from, who: name, young, tot, old, byAge: true });
   const r = build(who);
   const ok = !!(bazi && bazi.ok);
   const ys = ok ? yongShen(bazi) : null;
@@ -84,7 +85,7 @@ export async function careerOf(p, profile, input, opts) {
     return x >= 0.995 ? line : `${line.replace(/。$/, '')}（${input.timeGuess ? '時辰是推測的' : '沒填出生時間'}，${BV.shareWord(x)}的時辰是這樣）。`;
   };
   return {
-    C, BV, age, life, young, old, from, who, r, timeline, late, shares, shareFailed, promo, promoLineOf,
+    C, BV, age, life, young, tot, old, from, who, r, timeline, late, shares, shareFailed, promo, promoLineOf,
     /** 換一個稱呼重排一次（報告的匿名版寫「你」） */
     build,
     /**
@@ -107,7 +108,7 @@ export function workOf(cr, p, name) {
   const plan = cr.planOf(savedCareer(p), { name, career: r });
   // 沒在上班（待業、學生、全職照顧家庭、退休）：不講升遷
   const status = plan.from && plan.from.status ? plan.from.id : '';
-  const fit = workFitReport({ career: r, quiz: p.quiz || null, pool: plan.pool, name, young: cr.young, old: cr.old, age: cr.age, status });
+  const fit = workFitReport({ career: r, quiz: p.quiz || null, pool: plan.pool, name, young: cr.young, tot: cr.tot, old: cr.old, age: cr.age, status });
   if (!fit) return null;
   const total = careerMaster(plan, r.natures);
   return {

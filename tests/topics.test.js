@@ -522,6 +522,8 @@ test('人生專題（未滿 18 歲）：財運、感情、置產的年份從 18 
         assert.doesNotMatch(m.verdict, /買房/, m.verdict);
       }
       if (id === 'love') {
+        // 「搭配看」不帶孩子去配對（那一頁講的是大人的感情），改看家人關係（2027-01-02）
+        assert.deepEqual(m.combos.map((c) => [c.label, c.go]), [['家人關係', ['destiny', { tool: 'family' }]]], tag);
         const so = m.points.map((p) => p.so).join('');
         if (so.includes('長大後把期待說出口')) seen.wifeJi += 1;
         if (so.includes('長大後固定安排')) seen.wifeBad += 1;

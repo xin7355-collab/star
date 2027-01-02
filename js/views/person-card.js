@@ -7,6 +7,7 @@
 
 import { h, fill } from '../ui/dom.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
+import { isKid } from '../core/age.js';
 
 /** 兩人都順的日子往後看幾天（和配對的「兩個人都順的日子」一樣長） */
 const DAYS = 45;
@@ -89,7 +90,7 @@ export async function drawPersonCard(el, given, ctx, { onClose = null, inRole = 
       when = C.birthdayLines(b, today, { lunarFirst: p.raw.calendar === 'lunar' });
       const ts = C.taisuiAhead(other.zodiacZhi, today);
       // 你或他未滿 18 歲：不寫「大事陪他商量」（大人陪 6 歲的孩子、15 歲的孩子陪爸爸商量大事都不像話）
-      const young = myLife === 'young' || hisLife === 'young';
+      const young = isKid(myLife) || isKid(hisLife);
       when.push(...(ts.length ? ts.map((x) => C.taisuiText(x, { birthYear: his.birthYear, other: O, young })) : ['今年和明年都沒有犯太歲。']));
     } catch {
       when = ['生日倒數和太歲這次沒算出來（日期超出農曆換算的範圍）；其他照常看。'];

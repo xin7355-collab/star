@@ -13,7 +13,15 @@ export const ADULT = 18;
 export const OLD_AGE = 60;
 
 /**
- * 年紀分三段，講法跟著換：young（未滿 18 歲）講讀書、才藝、交朋友；work（18–59 歲）講工作；
+ * 上小學的年紀：未滿 6 歲用學齡前（tot）的講法，講給照顧的大人聽（作息、陪伴、安全、學說話）。
+ * 2027-01-02 用虛構的小芽（10 個月大）重現：孩子的講法是寫給小學以上的人看的，20 頁裡有 12 頁的結論在講
+ * 功課、考試、同學，「怎麼做」幾乎每一條都叫孩子自己去做（問老師、約同學、存零用錢），十個月大的孩子用不上。
+ * 台灣滿 6 歲（到那年 9 月 1 日）上小學；這裡和 ADULT 同一種算法，用那一年生日過後的歲數，滿 6 歲那一年就照上學的孩子講。
+ */
+export const SCHOOL_AGE = 6;
+
+/**
+ * 年紀分四段，講法跟著換：tot（未滿 6 歲）講給照顧的大人聽；young（6–17 歲）講讀書、才藝、交朋友；work（18–59 歲）講工作；
  * old（六十歲以上）講生活上的做法，不叫七、八十歲的人跑客戶、跟主管要目標，也不說「長輩、老師是最大的助力」。
  * 以前只分 work 和 old，看六歲小孩也寫「有晚輩、學生聽他說」「多跑客戶、多接案子」「長輩的意見聽完，自己拍板」
  * （12/15 用虛構的六歲小孩重現）。貴人專題、綜合解讀、我需要的人用今年的年齡，人生時間軸用每一年的年齡，
@@ -23,8 +31,35 @@ export const OLD_AGE = 60;
 export const lifeAt = (birthYear, year) => {
   if (!Number.isInteger(birthYear)) return 'work';
   const age = year - birthYear;
-  return age < ADULT ? 'young' : age >= OLD_AGE ? 'old' : 'work';
+  return age < SCHOOL_AGE ? 'tot' : age < ADULT ? 'young' : age >= OLD_AGE ? 'old' : 'work';
 };
+
+/** 幾個人在一起時照最小的那個講：有學齡前就是 tot，有上學的孩子就是 young，都是大人照大人講 */
+export const youngest = (lives) => ['tot', 'young'].find((l) => lives.includes(l)) || 'work';
+
+/** 未滿 18 歲（學齡前或上學的孩子）：不講工作、買房、婚姻的判斷都用這個，不要直接比 'young'（tests/tot.test.js 會擋） */
+export const isKid = (life) => life === 'tot' || life === 'young';
+
+const plain = (x) => Boolean(x) && typeof x === 'object' && Object.getPrototypeOf(x) === Object.prototype;
+/** b 疊在 a 上面：物件一層一層疊，Map 逐鍵疊，其他（字串、函式、陣列）整個換掉；b 沒寫的沿用 a */
+function over(a, b) {
+  if (b === undefined) return a;
+  if (a instanceof Map && b instanceof Map) return new Map([...a, ...b]);
+  if (!plain(a) || !plain(b)) return b;
+  return Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => [k, over(a[k], b[k])]));
+}
+/**
+ * 把照年紀分的表補上學齡前：凡是有 young 的地方都補一個 tot，沒另外寫的沿用 young（上學的孩子）。
+ * 各處查表的寫法是「表[life]」找不到就用大人的；少補一張表，學齡前的孩子就會默默變回大人的講法（談薪水、簽約），
+ * 所以在表的定義補，不在一百多個查表的地方各補一次。
+ */
+export function withTot(t) {
+  if (Array.isArray(t)) return t.map(withTot);
+  if (!plain(t)) return t;
+  const out = Object.fromEntries(Object.entries(t).map(([k, v]) => [k, k === 'young' || k === 'tot' ? v : withTot(v)]));
+  if ('young' in t) out.tot = over(t.young, t.tot);
+  return out;
+}
 
 /**
  * 今年的流年快過完了（離下一個立春 90 天內，約立冬以後）：排「哪一年做」的建議（換工作、考證照、買房…）改從明年排。
@@ -79,8 +114,15 @@ export const OLD_LIUNIAN = {
   careful: '重大決定和家人商量',
 };
 
+/** 學齡前的流年沖剋（2027-01-02）：月柱在大一點的孩子是「讀書與兄弟、同學」，不到 6 歲講玩伴；沖哪一柱照算 */
+const TOT_LIUNIAN = {
+  scope: { 年柱: '家庭長輩與大環境', 月柱: '兄弟姊妹與玩伴', 日柱: '自己的生活與心情', 時柱: '將來的安排' },
+  careful: '家人多陪伴、多照應',
+};
+
+const LIUNIAN_WORDS = { tot: TOT_LIUNIAN, young: YOUNG_LIUNIAN, old: OLD_LIUNIAN };
 /** 那一年的年紀用哪一套流年講法（liunian 的第三個參數）：大人用 bazi.js 的預設，回 undefined */
-export const liunianWords = (life) => (life === 'young' ? YOUNG_LIUNIAN : life === 'old' ? OLD_LIUNIAN : undefined);
+export const liunianWords = (life) => LIUNIAN_WORDS[life];
 
 /**
  * 命盤財運那幾句（windfall.js natalWealth 的 lines）的長輩講法：六十歲以上不講正職、副業、求財，偏財星幾個、身強身弱照算。

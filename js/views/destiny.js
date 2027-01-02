@@ -18,7 +18,7 @@ import { inPlace } from '../ui/in-place.js';
 import { revealResult } from '../ui/reveal.js';
 import { scrollToSection } from '../ui/scroll-to.js';
 import { GUESS_BY } from '../core/hour-windows.js';
-import { yearAge, spanAge, ageToday, QUIZ_AGE, lifeAt, lateInYear, liunianWords, OLD_WORK } from '../core/age.js';
+import { yearAge, spanAge, ageToday, QUIZ_AGE, lifeAt, lateInYear, liunianWords, OLD_WORK, withTot, isKid } from '../core/age.js';
 import { buildBazi } from '../core/bazi.js';
 import { baziCard, baziCardAnon, baziMaster, ziweiMaster, yearMaster, numerologyMaster } from '../core/master-texts.js';
 import { ANIMAL_YEARS, MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS, ziweiMethod } from '../core/schools.js';
@@ -70,7 +70,7 @@ const PALACE_FIELD = { 命宮: 'ming', 官祿: 'career', 夫妻: 'love', 財帛:
 // 官祿、財帛那段白話講的是大人的工作和賺錢（「適合管理與領導職」「越努力越有錢」）：孩子和長輩的官祿、財帛
 // 改講「星的特質表現在這一宮管的事上」（讀書與學業、零用錢、手上的工作與活動、積蓄與花錢的方式）。2026-12-18 第十九輪：
 // 長輩的財帛宮說明講積蓄，星的白話卻寫「靠腦袋賺錢」「越努力越有錢」，同一格前後兩種年紀
-const FIELD_SKIP = { young: ['官祿', '財帛'], old: ['官祿', '財帛'] };
+const FIELD_SKIP = withTot({ young: ['官祿', '財帛'], old: ['官祿', '財帛'] });
 const WX_CLASS = { 木: 'wx-wood', 火: 'wx-fire', 土: 'wx-earth', 金: 'wx-metal', 水: 'wx-water' };
 const MUTAGEN_CLASS = { 化祿: 'mg-lu', 化權: 'mg-quan', 化科: 'mg-ke', 化忌: 'mg-ji' };
 const FLOW_VIEWS = [{ value: 'day', label: '今天' }, { value: 'month', label: '這個流月' }, { value: 'year', label: '今年' }];
@@ -526,7 +526,7 @@ export function mountDestiny(root, ctx) {
   }
 
   async function drawBazi(p, input, opts, kit) {
-    const [{ methodsBlock }, { agreementOf }, { WUXING, YS_METHOD, yongShen, ganzhiTone, shensha }, { dominantShishen }, { DAYMASTER, SHISHEN_GROUPS }, { geju, gejuInfoOf }, { shishenChart }, { tiaohou }, { lifeDirNote }] = await Promise.all([import('./ys-card.js'), import('../core/ys-methods.js'), import('../core/bazi.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/geju.js'), import('../ui/shishen-chart.js'), import('../core/tiaohou.js'), import('../core/year-sha.js')]);
+    const [{ methodsBlock }, { agreementOf }, { WUXING, YS_METHOD, yongShen, ganzhiTone, shensha }, { dominantShishen }, { DAYMASTER, SHISHEN_GROUPS }, { geju, gejuInfoOf, SHENSHA_TOT }, { shishenChart }, { tiaohou }, { lifeDirNote }] = await Promise.all([import('./ys-card.js'), import('../core/ys-methods.js'), import('../core/bazi.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/geju.js'), import('../ui/shishen-chart.js'), import('../core/tiaohou.js'), import('../core/year-sha.js')]);
     const b = buildBazi(input, opts);
     if (!b.ok) return warnCard(b.error, true);
     const dom = dominantShishen(b);
@@ -609,7 +609,7 @@ export function mountDestiny(root, ctx) {
     const ss = shensha(b);
     const shaCard = h('section', { class: 'card', id: 'bazi-shensha' },
       cardHead(h, 'shield', '神煞', ss.length ? `${who}的盤上有：${ss.map((x) => x.name).join('、')}` : '盤上沒有常見的神煞'),
-      ss.length ? h('ul', { class: 'reasons' }, ss.map((x) => h('li', { class: SHA.has(x.name) ? 'tone-info' : 'tone-good' }, h('b', { text: `${x.name}（${shaWhere(x)}）：` }), h('span', { text: x.text })))) : null,
+      ss.length ? h('ul', { class: 'reasons' }, ss.map((x) => h('li', { class: SHA.has(x.name) ? 'tone-info' : 'tone-good' }, h('b', { text: `${x.name}（${shaWhere(x)}）：` }), h('span', { text: (life === 'tot' && SHENSHA_TOT[x.name]) || x.text })))) : null,
       h('p', { class: 'hint', text: '神煞是輔助參考：天乙貴人、文昌看日干和年干，羊刃、飛刃看日干，桃花、驛馬、華蓋、劫煞、災煞看年支和日支。文昌兩種查法分開寫：子平看日干，年干查法依《三命通會》錄文推定（待考證）。羊刃、飛刃只論陽干（《三命通會・論陽刃》）。吉凶還是以日主強弱和喜用神為主，有吉神不代表都好、有凶神也不代表都壞。' }));
     const gz = cols.filter(Boolean).map((c) => c.gan + c.zhi).join(' ');
     // 十神關係圖：老師解盤講的「財、官、印、食傷、比劫」是哪一類字，一張圖看懂（使用者回饋：財星、喜用看字不懂）
@@ -786,7 +786,8 @@ export function mountDestiny(root, ctx) {
     const ya = (y) => yearAge(y, input.date.y);
     // 點開一年看到的面向照年紀（孩子學習、相處，長輩生活、財務、家人）；十年裡跨過 18 歲或 60 歲的人不列，免得講錯
     const lifes = [...new Set(L.years.map((y) => y.life))];
-    const aspects = lifes.length === 1 ? `（${ASPECTS[lifes[0]].map(([label]) => label).join('、')}）` : '';
+    const aspectNames = [...new Set(lifes.map((l) => ASPECTS[l].map(([label]) => label).join('、')))];
+    const aspects = aspectNames.length === 1 ? `（${aspectNames[0]}）` : '';
     const timeline = h('section', { class: 'card feature', id: 'life-line' },
       cardHead(h, 'calendar', `${p.name}的人生時間軸`, `未來 10 年（${spanAge(L.years[0].year, L.years[L.years.length - 1].year, input.date.y)}）每年的重點`),
       // 要注意的年份順便講最要注意哪一方面（最多兩項），不用點開就知道要防什麼
@@ -819,7 +820,7 @@ export function mountDestiny(root, ctx) {
             two(m) ? h('span', { class: 'two-sides small', text: sidesText(m.sides) }) : null),
           m.notes.length ? h('ul', { class: 'reasons small' }, m.notes.map((n) => h('li', { class: `tone-${n.tone}`, text: n.text }))) : null,
           extraWarnings(m.warnings.map((w) => warnTextOf(w, m.life)), src))))),
-      h('p', { class: 'hint', text: `點月份看那個月要注意什麼。流月以節氣換月（例如 12/7 大雪起是子月），和國曆、農曆的月份不一樣。「偏守」「守」的月份，${M.every((m) => m.life === 'young') ? '出遠門、搬家這類安排' : '重要的決定和簽約'}可以避開或多準備。` }));
+      h('p', { class: 'hint', text: `點月份看那個月要注意什麼。流月以節氣換月（例如 12/7 大雪起是子月），和國曆、農曆的月份不一樣。「偏守」「守」的月份，${M.every((m) => isKid(m.life)) ? '出遠門、搬家這類安排' : '重要的決定和簽約'}可以避開或多準備。` }));
     // 近 5 年的流年細節照每一年的年紀講（和人生時間軸同一套）：沖哪一柱照算，各柱管的事、十神那一句換成孩子或長輩的
     const lifeOfYear = (y) => lifeAt(input.date.y, y);
     const years = [y0, y0 + 1, y0 + 2, y0 + 3, y0 + 4].map((y) => liunian(b, [y], liunianWords(lifeOfYear(y)))[0]);
@@ -921,7 +922,7 @@ export function mountDestiny(root, ctx) {
     // 看孩子（未滿 18 歲）：宮管的事、生年四化、大限、流年、流月流日、老師卡講孩子會碰到的事；判斷不變（12/17）
     const life = lifeAt(input.date.y, opts.today.y);
     // 孩子的夫妻宮講的是長大以後的感情：今年、這個月走到這一宮時不叫孩子去看
-    const later = (palace) => life === 'young' && palace === '夫妻';
+    const later = (palace) => isKid(life) && palace === '夫妻';
     const zopts = { gender: p.gender, solarTime: opts.solarTime, at: opts.today, sect: opts.sect, school: opts.ziweiSchool, yearDivide: opts.ziweiYear };
     // 命盤卡和存紀錄標出排法（V2 B3）：切過設定之後的盤和以前存的紀錄才對得起來
     const method = `排法：${ziweiMethod(zopts)}`;
@@ -1080,7 +1081,7 @@ export function mountDestiny(root, ctx) {
       h('ul', { class: 'reasons' },
         h('li', { class: 'tone-good' }, h('b', { text: `命宮${S.ming.borrowed ? '（無主星，借對宮）' : ''}${S.ming.stars.join('、')}：` }), h('span', { text: S.ming.text })),
         // 孩子的身宮那句講長大以後和現在做得到的事（第十九輪），標題不寫「中年以後」
-        S.body ? h('li', { class: 'tone-info' }, h('b', { text: life === 'young' ? '身宮（將來的重心）：' : '身宮（中年以後的重心）：' }), h('span', { text: S.body.text })) : null,
+        S.body ? h('li', { class: 'tone-info' }, h('b', { text: isKid(life) ? '身宮（將來的重心）：' : '身宮（中年以後的重心）：' }), h('span', { text: S.body.text })) : null,
         S.soul.text || S.bodyStar.text ? h('li', { class: 'tone-info' }, h('b', { text: `命主${S.soul.star}・身主${S.bodyStar.star}：` }), h('span', { text: `${S.soul.text}${S.bodyStar.text}` })) : null),
       h('h3', { text: '生年四化：一生的福氣、主導權、名聲和功課' }),
       h('ul', { class: 'reasons' }, S.mutagens.map((m) => h('li', { class: m.mutagen === '化忌' ? 'tone-bad' : 'tone-good' }, h('b', { text: `${m.role}｜` }), h('span', { text: m.text })))),
@@ -1250,7 +1251,7 @@ export function mountDestiny(root, ctx) {
     const r = computeMaya(input.date, mayaTwinTime(p, input));
     // 合盤的老師解盤也看瑪雅密碼的同異（另一套算法，和下面的合盤表同一份結果）
     const codeOf = (other, oi) => explainCompare(compareMaya(r, computeMaya(oi.date)), p.name, other.name, MAYA_KEYWORD_TEXT);
-    const kinCards = mayaKinCards(p, input, MK, MT, MG, { MM, codeOf, count: opts.mayaCount });
+    const kinCards = mayaKinCards(p, input, MK, MT, MG, { MM, codeOf, count: opts.mayaCount, year: opts.today.y });
     const others = ctx.getPeople().filter((x) => x.id !== p.id);
     const twinBox = h('input', { type: 'checkbox', id: 'maya-twin', checked: r.twin, disabled: !input.time, onchange: (e) => { twinOverride.set(p.id, e.target.checked); redraw('#maya-twin'); } });
     let compareBlock = null;
@@ -1294,7 +1295,7 @@ export function mountDestiny(root, ctx) {
         h('div', { class: 'maya-grid' }, r.items.map((it) => h('div', { class: `maya-cell${it.key === 'C' ? ' wide' : ''}` }, h('div', { class: 'muted fine', text: it.label }), h('div', { class: 'maya-value', text: it.value === null ? '—' : String(it.value) }), h('div', { text: it.keyword ? `${it.value % 10}｜${it.keyword}` : '不適用' })))),
         r.exception ? h('p', { class: 'hint', text: '1910–1921、2010–2021 年出生：依規則 A、B 不適用，C 為 10。' }) : null,
         (() => {
-          const cm = MM.mayaCodeMaster(r, { name: p.self ? '你' : p.name });
+          const cm = MM.mayaCodeMaster(r, { name: p.self ? '你' : p.name, life: lifeAt(input.date.y, opts.today.y) });
           return masterCard({ title: '老師怎麼看（瑪雅密碼）', sub: '五個位置合起來看：主題、外表和內心、天生和課題', badge: cm.badge, verdict: cm.verdict, points: cm.points, why: cm.why, remedies: cm.remedies, remedyTitle: '卡關時怎麼辦', boosts: cm.boosts, basis: basisText(MB.mayaCodeBasis({ exception: r.exception }), opts), inline: true, id: 'maya-code-master' });
         })(),
         h('details', { class: 'more' }, h('summary', { text: '每個位置的定義（通用說明）' }), h('ul', { class: 'plain' }, r.items.map((it) => h('li', {}, h('b', { text: MAYA_POSITION_TEXT[it.key] }), it.keyword ? h('div', { class: 'muted', text: `你的數字 ${it.value}「${it.keyword}」：${MAYA_KEYWORD_TEXT[it.keyword]}` }) : null)))),
@@ -1306,14 +1307,18 @@ export function mountDestiny(root, ctx) {
   }
 
   // ── 瑪雅曆（13 月亮曆）銀河印記：圖騰＋調性、五大神諭、波符與 260 格卓爾金曆、20 圖騰總覽
-  function mayaKinCards(p, input, MK, MT, MG, { MM, codeOf, count = 'dreamspell' }) {
+  function mayaKinCards(p, input, MK, MT, MG, { MM, codeOf, count = 'dreamspell', year }) {
     const mine = MK.mayaKin(input.date, count);
     if (!mine) return [warnCard('生日不在 1800～2200 年之間，算不出瑪雅曆。')];
     // 老師怎麼看：主印記、調性、顏色、四個神諭位置、波符、流年印記合成一段（使用者回饋「沒有大師的說明、沒有整併」）
-    const sm = MM.mayaSelfMaster(mine, { name: p.self ? '你' : p.name, yearKin: MK.yearKin(input.date, zoneToday(DEFAULT_TZ), count) });
+    const sm = MM.mayaSelfMaster(mine, { name: p.self ? '你' : p.name, yearKin: MK.yearKin(input.date, zoneToday(DEFAULT_TZ), count), life: lifeAt(input.date.y, year) });
+    const isTot = (date) => lifeAt(date.y, year) === 'tot';
+    const tot = isTot(input.date);
+    // 學齡前：自己的圖騰「容易卡住」「小行動」講孩子鬧起來的樣子、大人怎麼陪（和老師卡同一份字）
+    const own = (t, n) => (tot ? { ...t, shadow: MT.SEAL_TOT[n].shadow, tip: `${MT.SEAL_TOT[n].practice}。` } : t);
     const { kin, seal, tone, oracle } = mine;
     const [base, ...otherCounts] = MK.kinByCount(input.date, count);
-    const ST = MT.SEAL_TEXT[seal.n];
+    const ST = own(MT.SEAL_TEXT[seal.n], seal.n);
     const TT = MT.TONE_TEXT[tone.n];
     const CT = MT.COLOR_TEXT[seal.color];
     const name = (k) => MK.kinInfo(k).title;
@@ -1362,7 +1367,7 @@ export function mountDestiny(root, ctx) {
         h('li', { class: 'tone-info' }, h('b', { text: '容易卡住：' }), h('span', { text: ST.shadow })),
         h('li', { class: 'tone-info' }, h('b', { text: '小行動：' }), h('span', { text: ST.tip }))),
       h('div', { class: 'kin-tone' }, MG.toneGlyph(tone.n),
-        h('div', {}, h('b', { text: `調性 ${tone.n}・${tone.name}：${TT.key}` }), h('div', { class: 'muted small', text: `問自己：${TT.q}` }), h('p', { text: TT.text }))),
+        h('div', {}, h('b', { text: `調性 ${tone.n}・${tone.name}：${TT.key}` }), h('div', { class: 'muted small', text: `${tot ? '這個調性在問' : '問自己'}：${TT.q}` }), h('p', { text: TT.text }))),
       h('p', {}, h('b', { text: `${CT.name}家族（${CT.key}）：` }), h('span', { text: CT.text })));
 
     // 五大神諭：十字排開（上引導、右支持、左挑戰、下隱藏推動），每張從中間飛到自己的位置
@@ -1392,12 +1397,14 @@ export function mountDestiny(root, ctx) {
         const sum = MK.pairSummary(kin, theirs.kin);
         const code = codeOf(other, oi);
         const m = MM.mayaPairMaster({
-          a: { ...mine, name: me },
-          b: { ...theirs, name: other.name },
+          a: { ...mine, name: me, tot },
+          b: { ...theirs, name: other.name, tot: isTot(oi.date) },
           sum,
           code,
           days: MM.sharedMayaDays(kin, theirs.kin, zoneToday(DEFAULT_TZ), { count }),
+          minor: [input.date, oi.date].some((d) => isKid(lifeAt(d.y, year))),
         });
+        const kidPair = tot || isTot(oi.date);
         const figure = (x, label) => h('figure', { class: 'pair-kin' }, MG.mayaGlyph(x.seal.n, { tone: x.tone.n, label: `${label}：KIN ${x.kin} ${x.title}` }), h('figcaption', {}, h('b', { text: label }), h('span', { text: `KIN ${x.kin} ${x.title}` })));
         body = [
           h('div', { class: 'pair-row' }, figure(mine, p.name), figure(theirs, other.name)),
@@ -1418,10 +1425,10 @@ export function mountDestiny(root, ctx) {
           remedyTitle: '卡住時怎麼辦',
           boosts: m.boosts,
           extra: [
-            h('h3', { text: '兩個人都順的日子（一起做事、談重要的話）' }),
+            h('h3', { text: `兩個人都順的日子（${kidPair ? '一起出門、慶生' : '一起做事、談重要的話'}）` }),
             m.days.length
               ? h('ul', { class: 'reasons' }, m.days.map((d) => h('li', { class: 'tone-good' }, h('b', { text: d.label }), h('span', { text: `　KIN ${d.kin} ${d.title}：對${me}是「${d.a}」、對${other.name}是「${d.b}」` }))))
-              : h('p', { class: 'muted small', text: '接下來 60 天沒有兩個人都順的日子：重要的事挑其中一人順的日子（「運勢」的推算過程看得到），另一人多包容。' }),
+              : h('p', { class: 'muted small', text: `接下來 60 天沒有兩個人都順的日子：${kidPair ? '要出門、要慶生' : '重要的事'}挑其中一人順的日子（「運勢」的推算過程看得到），另一人多包容。` }),
             h('p', { class: 'muted small', text: '看當天的圖騰落在兩個人五大神諭的哪個位置（銀河生日、支持、引導最順，隱藏推動、同圖騰、同色次之）；落在挑戰位的日子不列。' }),
           ],
           basis: basisText(MB.mayaPairBasis({ count, main: sum.main, code: !!code }), ctx.getSettings()),
@@ -1474,7 +1481,7 @@ export function mountDestiny(root, ctx) {
     const btns = [];
     function showSeal(n) {
       const sd = MK.SEALS[n - 1];
-      const t = MT.SEAL_TEXT[n];
+      const t = n === seal.n ? ST : MT.SEAL_TEXT[n];
       btns.forEach((b, i) => b.setAttribute('aria-pressed', i + 1 === n ? 'true' : 'false'));
       fill(detail,
         h('h3', { text: `${n}. ${sd.name}（${sd.maya}）${n === seal.n ? '・你的圖騰' : ''}` }),
@@ -1534,8 +1541,10 @@ export function mountDestiny(root, ctx) {
 
   // ── 生命靈數
   async function drawNumerology(p, input, opts) {
-    const [{ lifePath, birthdayNumber, grid, gridWithTalent, MEANINGS, MISSING_TEXT, MANY_TEXT }, { lifepathDetail }, { personalYearNumber, personalYearText }] = await Promise.all([import('../core/numerology.js'), import('../core/reading-texts.js'), import('../core/reading.js')]);
+    const [{ lifePath, birthdayNumber, grid, gridWithTalent, MEANINGS, MISSING_TEXT, MANY_TEXT }, { lifepathDetail, numberTexts }, { personalYearNumber, personalYearText }] = await Promise.all([import('../core/numerology.js'), import('../core/reading-texts.js'), import('../core/reading.js')]);
     const lp = lifePath(input.date);
+    // 學齡前：數字的意思、空缺、太多、連線的做法換成大人怎麼陪（同一份字給老師卡和九宮格說明）
+    const T = numberTexts(lifeAt(input.date.y, opts.today.y), { meanings: MEANINGS, missing: MISSING_TEXT, many: MANY_TEXT, lineText: (l) => l.text });
     const talentNums = lp.talent.filter((n) => MEANINGS[n]);
     const bd = birthdayNumber(input.date);
     const g = grid(input.date);
@@ -1554,19 +1563,19 @@ export function mountDestiny(root, ctx) {
       g.lines.map((l, i) => svg('line', { x1: POS[l.nums[0]][0], y1: POS[l.nums[0]][1], x2: POS[l.nums[2]][0], y2: POS[l.nums[2]][1], pathLength: 1, class: 'nine-line', style: { '--i': String(i) } })));
     const extraLines = alt.lines.filter((l) => !g.lines.includes(l));
     // 老師怎麼看：主命數、天賦數、連線、空缺、太多的數字、流年數合起來講（以前只有各項分開列）
-    const nm = numerologyMaster({ name: p.self ? '你' : p.name, lp, grid: g, py, year, birthYear: input.date.y, meanings: MEANINGS, missingText: MISSING_TEXT, manyText: MANY_TEXT, pyText: { [py]: pyLine }, detail: LIFEPATH_DETAIL, life });
-    const act = actions(p, 'numerology', '生命靈數', `${lp.label} ${lp.title}`, { title: `${p.name}的生命靈數`, big: lp.label, bigLabel: lp.title, lines: [lp.text, g.lines.length ? `連線：${g.lines.map((l) => l.name).join('、')}` : '', g.missing.length ? `空缺數：${g.missing.join('、')}` : ''].filter(Boolean) });
+    const nm = numerologyMaster({ name: p.self ? '你' : p.name, lp, grid: g, py, year, birthYear: input.date.y, meanings: T.meanings, missingText: T.missing, manyText: T.many, lineText: T.lineText, pyText: { [py]: pyLine }, detail: LIFEPATH_DETAIL, life });
+    const act = actions(p, 'numerology', '生命靈數', `${lp.label} ${lp.title}`, { title: `${p.name}的生命靈數`, big: lp.label, bigLabel: lp.title, lines: [T.meanings[lp.number].text, g.lines.length ? `連線：${g.lines.map((l) => l.name).join('、')}` : '', g.missing.length ? `空缺數：${g.missing.join('、')}` : ''].filter(Boolean) });
     return [masterOf(nm, { tail: act, basis: basisText(MB.numerologyBasis({ talent: lp.talent.length > 0 }), opts) }), asProcess(h(
       'section',
       { class: 'card' },
       h('h2', { text: `${p.name}的生命靈數` }),
       // 圓環只放主命數（最多兩位數）：整串「32／5」在 iPhone 的字型下比圓環內徑寬，會超出去
       h('div', { class: 'score-hero' }, ringTo(h('div', { class: 'score-ring lv-mid', role: 'img', 'aria-label': `主命數 ${lp.number}` }, h('b', { text: String(lp.number) }), h('small', { text: '主命數' })), 100),
-        h('div', {}, h('h3', { text: lp.title }), h('p', { class: 'muted small', text: `主命數也叫生命道路數，把生日每個數字加起來：${lp.label}` }), h('p', { text: lp.text }))),
+        h('div', {}, h('h3', { text: lp.title }), h('p', { class: 'muted small', text: `主命數也叫生命道路數，把生日每個數字加起來：${lp.label}` }), h('p', { text: T.meanings[lp.number].text }))),
       h('ul', { class: 'reasons' },
         // 長輩的事業標「擅長的領域」、補一句怎麼用（第二十五輪：以前七十六歲的人寫「事業：…」；和血型工具、綜合解讀同一套，age.js 的 OLD_WORK）
-        h('li', { class: 'tone-info', text: life === 'old' ? `${OLD_WORK.label}：${LIFEPATH_DETAIL[lp.number].career}${OLD_WORK.so}` : `${life === 'young' ? '將來的工作' : '事業'}：${LIFEPATH_DETAIL[lp.number].career}` }),
-        h('li', { class: 'tone-info', text: `${life === 'young' ? '長大後的感情' : '感情'}：${LIFEPATH_DETAIL[lp.number].love}` }),
+        h('li', { class: 'tone-info', text: life === 'old' ? `${OLD_WORK.label}：${LIFEPATH_DETAIL[lp.number].career}${OLD_WORK.so}` : `${isKid(life) ? '將來的工作' : '事業'}：${LIFEPATH_DETAIL[lp.number].career}` }),
+        h('li', { class: 'tone-info', text: `${isKid(life) ? '長大後的感情' : '感情'}：${LIFEPATH_DETAIL[lp.number].love}` }),
         // 天賦數的 0 沒有 1～9 的意思（加總 10、20、30、40，1930–2025 年約一成的生日）：只列 1～9。
         // 以前拿 0 去查意思，整個生命靈數工具都出錯（老師解盤、九宮格本來就略過 0）
         lp.talent.length ? h('li', { class: 'tone-good', text: `天賦數 ${lp.total}（${talentNums.map((n) => `${n} ${MEANINGS[n].title}`).join('、')}）：生日加總的兩位數，代表天生帶來、比較不費力的能力。` }) : null,
@@ -1579,10 +1588,10 @@ export function mountDestiny(root, ctx) {
           LAYOUT.map((n) => h('div', { class: `nine-cell${g.counts[n] ? ' on' : ''}${g.counts[n] >= 3 ? ' many' : ''}` }, h('b', { text: String(n) }), g.counts[n] > 1 ? h('small', { text: `×${g.counts[n]}` }) : null))))),
       h('p', { class: 'muted small center', text: '圈起來的是生日出現的數字；金線是完整的連線（三個數字都有）。' }),
       g.lines.length
-        ? h('ul', { class: 'reasons' }, g.lines.map((l) => h('li', { class: 'tone-good' }, h('b', { text: `${l.nums.join('-')} ${l.name}：` }), h('span', { text: l.text }))))
+        ? h('ul', { class: 'reasons' }, g.lines.map((l) => h('li', { class: 'tone-good' }, h('b', { text: `${l.nums.join('-')} ${l.name}：` }), h('span', { text: T.lineText(l) }))))
         : h('p', { text: '沒有完整的連線：特質比較分散、不偏向某一種，彈性大，也比較需要自己找方向。' }),
-      g.missing.length ? [h('h3', { text: `空缺數：${g.missing.join('、')}` }), h('ul', { class: 'reasons' }, g.missing.map((n) => h('li', { class: 'tone-info' }, h('b', { text: `缺 ${n}：` }), h('span', { text: MISSING_TEXT[n] }))))] : h('p', { text: '1 到 9 都有：沒有空缺數，各方面的特質都具備。' }),
-      g.many.length ? h('ul', { class: 'reasons' }, g.many.map((n) => h('li', { class: 'tone-bad' }, h('b', { text: `${n} 出現 ${g.counts[n]} 次：` }), h('span', { text: MANY_TEXT[n] })))) : null,
+      g.missing.length ? [h('h3', { text: `空缺數：${g.missing.join('、')}` }), h('ul', { class: 'reasons' }, g.missing.map((n) => h('li', { class: 'tone-info' }, h('b', { text: `缺 ${n}：` }), h('span', { text: T.missing[n] }))))] : h('p', { text: '1 到 9 都有：沒有空缺數，各方面的特質都具備。' }),
+      g.many.length ? h('ul', { class: 'reasons' }, g.many.map((n) => h('li', { class: 'tone-bad' }, h('b', { text: `${n} 出現 ${g.counts[n]} 次：` }), h('span', { text: T.many[n] })))) : null,
       lp.talent.length
         ? h('details', { class: 'more' },
           h('summary', { text: '另一派：天賦數、生命數也圈進去' }),
@@ -1619,7 +1628,7 @@ export function mountDestiny(root, ctx) {
     }
     // 特質名稱照年紀講（第二十二輪）：十五歲的孩子不寫「各系統說小安「有魅力、桃花多」」
     const c = TC.traitCheck(r.said, p.quiz, { circular, life });
-    const unmeasured = { young: '對錢的敏感、個人魅力', old: '財運、個人魅力' }[life] || '財運、桃花';
+    const unmeasured = { tot: '對錢的敏感、個人魅力', young: '對錢的敏感、個人魅力', old: '財運、個人魅力' }[life] || '財運、桃花';
     // 總句數連「不算」的一起數：只數其他的，加起來會對不上（例如「9 句裡…不算 4」）
     const total = c.counts.hit + c.counts.half + c.counts.miss + c.counts.na + c.counts.circ;
     const counts = (x) => `說中 ${x.hit}・一半 ${x.half}・不像 ${x.miss}${x.na ? `・測不到 ${x.na}` : ''}${x.circ ? `・不算 ${x.circ}` : ''}`;

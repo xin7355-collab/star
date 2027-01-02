@@ -159,12 +159,12 @@ function walkOf(extra, who) {
   return `；${avoid}，先不要特地往那邊`;
 }
 
-/** 開運：對這個人有幫助的五行（不講「喜用」兩個字）和做得到的小事 */
+/** 開運：對這個人有幫助的五行（不講「喜用」兩個字）和做得到的小事。extra.room：學齡前的孩子不叫他桌上放水晶、盆栽（fengshui.js 的 totRoom） */
 function luckyPara(extra) {
   if (!extra || !extra.ys || !extra.items) return null;
   const it = extra.items;
   const who = whoOf(extra);
-  return { k: '開運', tone: 'good', text: `對${who}有幫助的五行是「${extra.ys.primary}」：這段時間多用${it.colors}${walkOf(extra, who)}；桌上可以放${String(it.desk).split('、')[0]}。` };
+  return { k: '開運', tone: 'good', text: `對${who}有幫助的五行是「${extra.ys.primary}」：這段時間多用${it.colors}${walkOf(extra, who)}；${extra.room ? `孩子的房間用${extra.room}` : `桌上可以放${String(it.desk).split('、')[0]}`}。` };
 }
 
 /**

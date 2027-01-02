@@ -11,14 +11,14 @@ import { BLOOD_TYPES, bloodFor, bloodMatch } from '../core/blood.js';
 import { bloodMaster } from '../core/blood-master.js';
 import { basisText } from '../core/sources.js';
 import { youTo } from '../core/you-name.js';
-import { OLD_WORK } from '../core/age.js';
+import { OLD_WORK, isKid, youngest } from '../core/age.js';
 
 const chips = (list) => h('div', { class: 'chips' }, list.map((t) => h('span', { class: 'chip', text: t })));
 
-// life：今年的年紀（young／work／old，destiny.js 用 lifeAt 算）。孩子的工作是將來的事、感情是長大以後的事（和生命靈數工具同一套標法），
+// life：今年的年紀（tot／young／work／old，destiny.js 用 lifeAt 算）。孩子的工作是將來的事、感情是長大以後的事（和生命靈數工具同一套標法），
 // 句子照年紀換（bloodFor：孩子的建議不寫「授權」，長輩的感情不寫「會主動追」）。
 // 長輩的工作那一段標「擅長的領域」、補一句怎麼用，不列職業標籤（以前七十六歲的人底下一排「創業、軍警」；和綜合解讀長輩同一套，age.js 的 OLD_WORK）。
-// lifeOf(名單上的人)：那個人今年的年紀；兩人裡有孩子時，相處那一句用孩子的講法（bloodMatch 的 young）
+// lifeOf(名單上的人)：那個人今年的年紀；兩人裡有孩子時，相處那一句用孩子的講法（bloodMatch 的 life）
 export function drawBlood(p, { ctx, actions, life = 'work', lifeOf = () => 'work' }) {
   let type = p.bloodType || '';
   // 整個工具自己包一層：換血型只重畫這裡，外面的工具選單不動（摺疊也在裡面：還沒選血型時沒有東西可收）
@@ -61,10 +61,10 @@ export function drawBlood(p, { ctx, actions, life = 'work', lifeOf = () => 'work
       processFold([
         h('section', { class: 'card', id: 'blood-work' },
           cardHead(h, 'heart', '工作和感情', `${type} 型`),
-          h('h3', { text: life === 'young' ? '將來的工作' : life === 'old' ? OLD_WORK.label : '工作' }),
+          h('h3', { text: isKid(life) ? '將來的工作' : life === 'old' ? OLD_WORK.label : '工作' }),
           h('p', { text: b.work }),
           life === 'old' ? h('p', { text: OLD_WORK.so }) : chips(b.jobs),
-          h('h3', { text: life === 'young' ? '長大後的感情' : '感情' }),
+          h('h3', { text: isKid(life) ? '長大後的感情' : '感情' }),
           h('p', { text: b.love })),
         h('section', { class: 'card', id: 'blood-says' },
           cardHead(h, 'book', '血型的說法', '流行的書怎麼寫這個血型'),
@@ -76,7 +76,7 @@ export function drawBlood(p, { ctx, actions, life = 'work', lifeOf = () => 'work
           h('p', { class: 'hint', text: '血型性格源自日本，研究上沒有發現血型和個性有關；這裡只當作看自己的一個角度。綜合解讀時，只有和其他系統說法一致的特質才算共同點。' })),
         others.length ? h('section', { class: 'card', id: 'blood-others' },
           cardHead(h, 'twins', '和名單上的人', `${p.name}是 ${type} 型`),
-          h('ul', { class: 'reasons' }, others.map((o) => h('li', { class: 'tone-info', text: `${o.name}（${o.bloodType} 型）：${bloodMatch(type, o.bloodType, life === 'young' || lifeOf(o) === 'young').text}` })))) : null,
+          h('ul', { class: 'reasons' }, others.map((o) => h('li', { class: 'tone-info', text: `${o.name}（${o.bloodType} 型）：${bloodMatch(type, o.bloodType, youngest([life, lifeOf(o)])).text}` })))) : null,
       ], { key: 'blood', label: '看工作、感情和名單上的人', name: p.name }),
     );
   }

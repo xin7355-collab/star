@@ -623,8 +623,8 @@ test('看孩子：主題換成孩子的叫法（工作是課業），今年那�
   // 沒給今年：不猜年紀，照大人版
   assert.equal(synthesize(fake(said, sig), { name: '小寶', birthYear: 2020 }).young, false);
   // 叮嚀：下一步大運轉辛苦時，孩子不講「存糧」
-  assert.equal(synthClosing({ overall: 'calm', nextYun: { next: { tone: 'bad', startYear: 2028 } }, birthYear: 2020, kid: true }), '趁現在把基本功打穩：2028 年（8 歲）起要開始守。');
-  assert.equal(synthClosing({ overall: 'bad', hotBad: [{ theme: '子女' }], birthYear: 2020, kid: true }), '對弟妹多包容：其他照步調走，守住就是贏。');
+  assert.equal(synthClosing({ overall: 'calm', nextYun: { next: { tone: 'bad', startYear: 2028 } }, birthYear: 2020, life: 'young' }), '趁現在把基本功打穩：2028 年（8 歲）起要開始守。');
+  assert.equal(synthClosing({ overall: 'bad', hotBad: [{ theme: '子女' }], birthYear: 2020, life: 'young' }), '對弟妹多包容：其他照步調走，守住就是贏。');
 });
 
 // ── 看六十歲以上的長輩（2026-12-16 用虛構的 81 歲阿嬤重現：斷語「宜做跟人打交道，或動腦分析、規劃的工作」、
@@ -702,8 +702,8 @@ test('看長輩：今年那一點、要注意、叮嚀、財運、這十年一�
   assert.equal(adult.closing, '工作多確認一次：其他照步調走，守住就是贏。');
   assert.deepEqual(judgment(adult), judgment(old));
   // 叮嚀：下一步大運轉辛苦時，長輩不講「存糧」；學習照長輩的講法
-  assert.equal(synthClosing({ overall: 'calm', nextYun: { next: { tone: 'bad', startYear: 2028 } }, birthYear: 1945, old: true }), '趁現在把生活安排穩：2028 年（83 歲）起要開始守。');
-  assert.equal(synthClosing({ overall: 'bad', hotBad: [{ theme: '學習' }], birthYear: 1945, old: true }), '想學的照計畫學：其他照步調走，守住就是贏。');
+  assert.equal(synthClosing({ overall: 'calm', nextYun: { next: { tone: 'bad', startYear: 2028 } }, birthYear: 1945, life: 'old' }), '趁現在把生活安排穩：2028 年（83 歲）起要開始守。');
+  assert.equal(synthClosing({ overall: 'bad', hotBad: [{ theme: '學習' }], birthYear: 1945, life: 'old' }), '想學的照計畫學：其他照步調走，守住就是贏。');
 });
 
 test('看別人：「說法不一致」不叫你用自己的經驗判斷對方，做法也不把對方寫成「你」（2026-12-16）', () => {

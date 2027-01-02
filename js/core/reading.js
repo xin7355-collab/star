@@ -22,13 +22,13 @@ import { geju } from './geju.js';
 import { bloodFor } from './blood.js';
 import { mayaKin, yearKin, kinInfo, dayRelation } from './maya-kin.js';
 import { sanFang, decadalNow, decadeSanFang } from './ziwei-pattern.js';
-import { GEJU_TAGS, PALACE_THEME, PILLAR_THEME, SHISHEN_YEAR, PERSONAL_YEAR_SIGNAL, YOUNG_SYN, OLD_SYN } from './synthesis-texts.js';
+import { GEJU_TAGS, PALACE_THEME, PILLAR_THEME, SHISHEN_YEAR, PERSONAL_YEAR_SIGNAL, synOf } from './synthesis-texts.js';
 import { SEAL_TEXT, TONE_TEXT } from './maya-texts.js';
 import { roleOf } from './master-texts.js';
 import { ROLE_PEOPLE, CROWDED_PEOPLE, say } from './people-texts.js';
-import { lifeAt, liunianWords, NATAL_WEALTH_OLD } from './age.js';
+import { lifeAt, liunianWords, NATAL_WEALTH_OLD, withTot, isKid } from './age.js';
 import { shishenTextOf } from './lifeline-texts.js';
-import { CHENGGU_PLAIN, DAYMASTER, LIFEPATH_DETAIL, MAYA_KEYWORD_TEXT, MOON_SIGN_TEXT, SEAL_TAGS, SHISHEN_GROUPS, SIGN_DETAIL, TAGS, tagLabel, tagStress, WUXING_HEALTH, ZIWEI_STARS, zwStar, starKeywords, onDomain, RISING_TEXT, mutagenIn, signLove, lifepathDetail } from './reading-texts.js';
+import { CHENGGU_PLAIN, DAYMASTER, LIFEPATH_DETAIL, MAYA_KEYWORD_TEXT, MOON_SIGN_TEXT, SEAL_TAGS, SHISHEN_GROUPS, shishenGroupText, SIGN_DETAIL, TAGS, tagLabel, tagStress, wuxingHealth, ZIWEI_STARS, zwStar, starKeywords, onDomain, RISING_TEXT, mutagenIn, signLove, lifepathDetail, numberTexts } from './reading-texts.js';
 
 const signName = (i) => SIGNS[i].name;
 const swapWords = (text, pairs) => pairs.reduce((t, [from, to]) => t.split(from).join(to), text);
@@ -137,7 +137,14 @@ export const PERSONAL_YEAR = {
  * 以前看六歲的小寶（虛構）寫「合作與耐心的一年：感情與夥伴關係是重點」、八十幾歲的人寫「也是升遷加薪的機會」（2026-12-16）。
  * 生命靈數工具、綜合解讀的原始資料、人生時間軸、交叉分析共用，同一個人同一年在各處講法一樣。
  */
-const PERSONAL_YEAR_LIFE = {
+const PERSONAL_YEAR_LIFE = withTot({
+  tot: {
+    1: '新循環的開始：適合認識新環境、學新東西。', 2: '合作與耐心的一年：和家人、玩伴的相處是重點，別急。',
+    3: '表達與社交的一年：多陪著說話、唱歌、塗鴉，人緣好。', 4: '打基礎的一年：作息和習慣慢慢養穩，辛苦但有回報。',
+    5: '變動的一年：新環境、出遊的機會多，作息盡量照舊。', 6: '家庭與責任的一年：家人的陪伴是主題。',
+    7: '沉澱學習的一年：愛看、愛想，多念故事，不急著教。', 8: '收成的一年：練過的慢慢都會了，做到就誇。',
+    9: '整理與告別的一年：收掉用不到的東西、慢慢改掉舊習慣，為下個階段騰出空間。',
+  },
   young: {
     1: '新循環的開始：適合立新目標、學新東西、主動嘗試。', 2: '合作與耐心的一年：和同學、朋友的相處是重點，別急。',
     3: '表達與社交的一年：多上台、多創作，人緣好。', 4: '打基礎的一年：功課和基本功踏實練、作息顧好，辛苦但有回報。',
@@ -149,7 +156,21 @@ const PERSONAL_YEAR_LIFE = {
     1: '新循環的開始：適合立新目標、學新東西、主動出擊。', 4: '打基礎的一年：生活踏實過、整理財務與健康，辛苦但有回報。',
     5: '變動的一年：搬家、旅行、新活動的機會多，保持彈性。', 8: '收成與財務的一年：累積的成果容易收進來，該辦的事今年辦好。',
   },
+});
+/** 今年木星、土星走到你的太陽哪裡的說法；學齡前（未滿 6 歲）講照顧的人怎麼安排，其他年紀共用一套 */
+const PLANET_YEAR = {
+  work: {
+    jupiter: '機會與貴人比較多，適合擴展。', jupiterNone: '好運要自己去創造，別只等機會。',
+    saturnStrong: '責任變重、考驗變多，也是成長最紮實的時候，穩紮穩打最重要。', saturn: '責任與考驗變多，穩紮穩打最重要。',
+    saturnEasy: '壓力可控，適合長期規劃、累積實力。', saturnNone: '影響不大，照自己的節奏走。',
+  },
+  tot: {
+    jupiter: '幫手多、機會多，適合帶出去認識新東西。', jupiterNone: '沒有特別的助力，照平常的安排就好。',
+    saturnStrong: '規矩變多、考驗變多，作息顧好最重要。', saturn: '容易累、容易鬧，行程排鬆一點。',
+    saturnEasy: '日子安穩，適合把習慣養起來。', saturnNone: '影響不大，照平常的步調走。',
+  },
 };
+
 /** 某一年的流年數說法；沒有出生年時照大人版 */
 export function personalYearText(py, birthYear, year) {
   const byAge = PERSONAL_YEAR_LIFE[lifeAt(birthYear, year)];
@@ -179,7 +200,7 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   // 解惑選這個人時，命盤那一段引的就是各面向的第一行和前幾點。各系統逐條的「適合…的工作」不換：講的是長大以後、這一型的人。
   // 特質名稱也照年紀（tagLabel，第二十二輪），所以在收集特質之前就要知道年紀
   const life = lifeAt(birth.y, today.y);
-  const AGE = life === 'young' ? YOUNG_SYN : life === 'old' ? OLD_SYN : null;
+  const AGE = synOf(life);
 
   // ── 1. 收集特質標籤（said：每個系統說了哪些特質，「說中與不像」拿來和測驗逐句對照）
   const votes = {};
@@ -234,11 +255,11 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
     moon !== null && { system: '占星', text: `月亮${signName(moon)}（內在情緒）：${MOON_SIGN_TEXT[moon]}` },
     natal && natal.rising !== undefined && natal.rising !== null && { system: '占星', text: `上升${signName(natal.rising)}（給人的第一印象）：${RISING_TEXT[natal.rising]}。` },
     bazi && bazi.ok && { system: '八字', text: DAYMASTER[bazi.dayMaster.gan].text },
-    dom && { system: '八字', text: SHISHEN_GROUPS[dom.group].text },
+    dom && { system: '八字', text: shishenGroupText(dom.group, life) },
     bazi && bazi.ok && { system: '八字', text: wuxingBalance(bazi) },
     // 命宮講的是現在的個性，照年紀講（第二十一輪：十五歲的小安寫「欲望也強，懂得享受」）；官祿、夫妻那兩行講長大以後，照原句
     zw && { system: '紫微', text: starLine(zw, '命宮', 'ming', life) },
-    { system: '生命靈數', text: `生命靈數 ${lp}（${MEANINGS[lp].title}）：${MEANINGS[lp].text}` },
+    { system: '生命靈數', text: `生命靈數 ${lp}（${MEANINGS[lp].title}）：${numberTexts(life, { meanings: MEANINGS }).meanings[lp].text}` },
     kin && { system: '瑪雅', text: kinLine(kin) },
     maya && { system: '瑪雅', text: mayaLine(maya) },
     name && name.ok && { system: '姓名', text: `人格 ${name.grids.人格.value}（${name.grids.人格.title}）：${name.grids.人格.text}` },
@@ -252,7 +273,7 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   const ge = bazi && bazi.ok ? geju(bazi) : null;
   const careers = top.map((t) => TAGS[t.tag].career).join('；');
   // 孩子講將來；長輩講擅長的領域、想找點事做時挑哪一類（和老師解盤的工作那一點同一套）
-  add('career', '事業', life === 'young' ? `${AGE.career.lead}${careers}。` : life === 'old' ? `${AGE.career.lead}${careers}。${AGE.career.so}` : `適合的方向：${careers}。`, [
+  add('career', '事業', isKid(life) ? `${AGE.career.lead}${careers}。` : life === 'old' ? `${AGE.career.lead}${careers}。${AGE.career.so}` : `適合的方向：${careers}。`, [
     sun !== null && { system: '占星', text: `太陽${signName(sun)}：${SIGN_DETAIL[sun].career}。` },
     mc !== null && { system: '占星', text: `天頂（社會角色）在${signName(mc)}：${SIGN_DETAIL[mc].career}。` },
     ge && { system: '八字', text: `格局是${ge.name}${ge.use ? `（${ge.use}）` : ''}、${ge.status}：一生的主軸在「${ge.info.core}」，適合${ge.info.work}` },
@@ -290,7 +311,7 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
   const desc = houseSign(natal, 7);
   const loves = top.map((t) => TAGS[t.tag].love).join('；');
   // 孩子：感情是長大以後的事；長輩：不假設有沒有伴、不講挑對象（「專一是功課」「選擇時多看人品」），特質照列（和老師解盤同一套）
-  add('love', '感情', life === 'young' ? `${AGE.love.lead}${loves}。` : life === 'old' ? `感情裡：「${top.map((t) => t.label).join('」「')}」。${AGE.love.so}` : `在感情裡：${loves}。`, [
+  add('love', '感情', isKid(life) ? `${AGE.love.lead}${loves}。` : life === 'old' ? `感情裡：「${top.map((t) => t.label).join('」「')}」。${AGE.love.so}` : `在感情裡：${loves}。`, [
     // 長輩的愛的方式不寫追求、找伴侶（signLove、lifepathDetail、bloodFor；第二十四輪），第七宮講合得來的人，不講被誰吸引
     venus !== null && { system: '占星', text: `金星${signName(venus)}（愛的方式）：${signLove(venus, life)}。` },
     desc !== null && { system: '占星', text: life === 'old' ? `第七宮（伴侶）在${signName(desc)}：和「${SIGN_DETAIL[desc].personality}」的人最合得來。` : `第七宮（伴侶）在${signName(desc)}：容易被「${SIGN_DETAIL[desc].personality}」的人吸引。` },
@@ -304,7 +325,7 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
 
   // ── 6. 健康
   add('health', '健康', '以下是命理上的提醒，不能取代醫療；身體不舒服請看醫生。', [
-    bazi && bazi.ok && { system: '八字', text: healthLine(bazi) },
+    bazi && bazi.ok && { system: '八字', text: healthLine(bazi, life) },
     sun !== null && { system: '占星', text: `太陽${signName(sun)}對應的身體部位：${SIGN_DETAIL[sun].body}。` },
     // 疾厄宮的星講壓力一大時的樣子（tagStress，第二十六輪）。以前列特質名稱「（有財運、懂理財、自律負責、守規矩；…）容易反映在身體上」：
     // 分不出是幾個特質，「有財運」也不是壓力下的樣子。兩顆星有同一個特質只講一次。沒有主星時借對宮的星，
@@ -401,10 +422,10 @@ export function buildReading({ natal = null, bazi = null, ziwei = null, birth, m
     // 木星合太陽是好事，土星合太陽（土星走到你的太陽星座）是傳統上最重的考驗之一，運勢計分也給負分：同一個「合」對兩顆星意思相反
     const lucky = (a) => a.tone === 'harmony' || a.tone === 'strong';
     const heavy = (a) => a.tone === 'tension' || a.tone === 'strong';
-    const jupiterText = (a) => (lucky(a) ? '機會與貴人比較多，適合擴展。' : '好運要自己去創造，別只等機會。');
-    const saturnText = (a) => (a.tone === 'strong' ? '土星走過你的太陽（約 29 年一次）：責任變重、考驗變多，也是成長最紮實的時候，穩紮穩打最重要。'
-      : heavy(a) ? '責任與考驗變多，穩紮穩打最重要。'
-        : a.tone === 'harmony' ? '壓力可控，適合長期規劃、累積實力。' : '影響不大，照自己的節奏走。');
+    const P = PLANET_YEAR[life] || PLANET_YEAR.work;
+    const jupiterText = (a) => (lucky(a) ? P.jupiter : P.jupiterNone);
+    const saturnText = (a) => (a.tone === 'strong' ? `土星走過你的太陽（約 29 年一次）：${P.saturnStrong}`
+      : heavy(a) ? P.saturn : a.tone === 'harmony' ? P.saturnEasy : P.saturnNone);
     // 同一個星座只講一次：逆行會退回前一座，「5/11–10/27、12/20 起在牡羊座」合成一句
     const bySign = (parts) => [...new Set(parts.map((x) => x.sign))].map((sign) => ({ sign, a: signAspect(sun, sign), when: partsLabel(parts.filter((x) => x.sign === sign)) }));
     const say = (name, parts, textOf) => bySign(parts).map(({ sign, a, when }, i) => `${i ? '' : name}${when ? `${i ? '' : ' '}${when}` : '整年'}在${signName(sign)}，${i ? '' : '和你的太陽'}成${a.name}：${textOf(a)}`).join('');
@@ -544,10 +565,10 @@ function spouseLine(bazi, gender, life = 'work') {
   return `${label}${base}在命盤裡${amount}。日支（配偶宮）是「${dayZhi}」，代表你心裡伴侶的位置。`;
 }
 
-function healthLine(bazi) {
+function healthLine(bazi, life) {
   // 同數時看份量再挑（wuxingExtremes）：和「人生專題・健康」挑同一行，兩個地方才不會一個說木、一個說火
   const { strong, weak } = wuxingExtremes(bazi);
-  return `五行最旺「${strong}」、最弱「${weak}」：太旺和太弱都容易反映在對應的部位。${strong}→${WUXING_HEALTH[strong]} ${weak}→${WUXING_HEALTH[weak]}`;
+  return `五行最旺「${strong}」、最弱「${weak}」：太旺和太弱都容易反映在對應的部位。${strong}→${wuxingHealth(strong, life)} ${weak}→${wuxingHealth(weak, life)}`;
 }
 
 // 2026-12-15 和人生專題「貴人」同一套（people-texts.js 開頭有來由）：最需要的人照喜用講。

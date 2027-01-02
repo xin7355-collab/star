@@ -9,8 +9,10 @@ import { bodyLongitude, BODY_NAME } from './astro.js';
 import { natalPoints } from './natal.js';
 import { localToUtcLenient, wallFields } from './tz.js';
 import { addDays } from './date.js';
+import { withTot } from './age.js';
 
 const DAY = 86400000;
+const YEAR = 365.25 * DAY;
 export const FAST_BODIES = ['Sun', 'Mercury', 'Venus', 'Mars'];
 export const SLOW_BODIES = ['Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto'];
 const NATAL_KEYS = ['Sun', 'Moon', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'];
@@ -60,11 +62,24 @@ const PHRASE = {
  * 沒寫的照大人版。2026-12-18 第十一輪：時運「老師說」看六歲的小寶（虛構）寫「事業、名聲和人生方向方面」
  * 「適合約會、社交、談合作」，看八十一歲的阿嬤寫「簽約付錢前多確認」。
  */
-const AREA_LIFE = {
+const AREA_LIFE = withTot({
+  tot: { Sun: '精神和活力', Mercury: '說話和學習', Venus: '人緣和喜歡的東西', Mars: '活動力和脾氣', Jupiter: '好運和成長', Saturn: '規矩和長期的習慣', ASC: '自己的狀態和給人的印象', MC: '學東西和將來的方向' },
   young: { Venus: '人緣、喜好和零用錢', Saturn: '責任、功課和長期計畫', MC: '學業、表現和將來的方向' },
   old: { Saturn: '責任、手上的事和長期計畫', MC: '名聲和生活重心' },
-};
-const PHRASE_LIFE = {
+});
+const PHRASE_LIFE = withTot({
+  // 學齡前（2027-01-02）：講大人這段時間怎麼帶。相位和好壞不變
+  tot: {
+    Sun: { soft: '精神好、討人喜歡，適合帶去見親友', conj: '這幾天是家裡的焦點，適合教一樣新東西', hard: '比較有自己的意見、容易唱反調，先抱一抱再說' },
+    Mercury: { soft: '愛說、愛聽，適合多念故事、多聊天', conj: '話多、問題多，問什麼都陪著找答案', hard: '說不清楚容易急，幫忙把想講的話說出來' },
+    Venus: { soft: '人緣好、心情好，適合找玩伴、見親友', conj: '人緣好、到哪裡都有人疼，收到的東西也變多', hard: '想要的拿不到容易鬧，答應的做到、不行的說清楚' },
+    Mars: { soft: '精神足、愛動，適合帶出去活動', conj: '活動力旺也容易急躁，出門抱好、牽好', hard: '容易碰傷、發脾氣，桌角、插座先顧好' },
+    Jupiter: { soft: '好事多、有人疼，學東西也快', conj: '開心的事多，行程容易排太滿', hard: '容易玩過頭，留時間休息' },
+    Saturn: { soft: '適合養成作息和習慣，天天做就會', conj: '規矩和要求變多，一次立一兩條就好', hard: '進步慢、不急，照孩子的速度來' },
+    Uranus: { soft: '有新鮮的事，適合試試新玩法', conj: '突然的變化多，作息先固定下來', hard: '計畫容易被打亂，出門多帶一套衣服' },
+    Neptune: { soft: '想像力豐富，適合畫畫、聽音樂、多休息', conj: '容易發呆、愛幻想，不用急著打斷', hard: '容易睡不安穩、沒安全感，睡前多抱一會' },
+    Pluto: { soft: '一下子長大很多，慢慢放手讓孩子試', conj: '變化比較大的時期，照顧的人和作息先固定', hard: '脾氣硬、不肯讓，大人先穩住，不硬碰硬' },
+  },
   young: {
     Mercury: { conj: '想法多、聯絡多，適合寫東西、做報告、查資料' },
     Venus: { soft: '人緣好、心情好，適合交朋友、參加活動', conj: '人緣好、受歡迎，花零用錢也容易變多', hard: '和朋友相處、零用錢上容易不滿足，別衝動亂買或賭氣' },
@@ -75,7 +90,7 @@ const PHRASE_LIFE = {
     Venus: { soft: '人緣好、心情好，適合聚會、拜訪親友', conj: '人緣好、心情好，花錢也容易變多', hard: '和家人相處、花錢上容易不滿足，別衝動消費或賭氣' },
     Neptune: { hard: '容易看不清、被誤導，簽名、付錢前先問過家人，留意詐騙' },
   },
-};
+});
 const areaOf = (key, life) => (AREA_LIFE[life] && AREA_LIFE[life][key]) || AREA[key];
 const phraseOf = (key, kind, life) => (PHRASE_LIFE[life] && PHRASE_LIFE[life][key] && PHRASE_LIFE[life][key][kind]) || PHRASE[key][kind];
 /**
@@ -93,7 +108,7 @@ const RETURNS = {
   Saturn: '土星回歸（約 29 到 30 歲、59 歲前後）：人生階段的大考，責任和方向重新洗牌，按部就班最穩。',
 };
 // 土星約 29.5 年繞一圈，八十八歲前後還有一次：大人版寫「29 到 30 歲、59 歲前後」對八十幾歲的人講錯了（人生時間軸 lifeline-texts.js 同一個理由）
-const RETURNS_LIFE = { old: { Saturn: '土星回歸（約每 29 年一次）：人生的又一次盤點，責任和現實的事變多，適合整理生活、把重要的事安排好。' } };
+const RETURNS_LIFE = { tot: { Sun: '太陽回到出生時的位置（生日前後）：新的一歲開始，替孩子拍張照、量量身高。' }, old: { Saturn: '土星回歸（約每 29 年一次）：人生的又一次盤點，責任和現實的事變多，適合整理生活、把重要的事安排好。' } };
 
 const norm180 = (x) => ((((x + 180) % 360) + 360) % 360) - 180;
 
@@ -160,6 +175,7 @@ export function natalTransits(natal, { from, to, bodies = [...FAST_BODIES, ...SL
   const end = localToUtcLenient({ ...addDays(to, 1), h: 0, mi: 0 }, tz);
   if (!(end > start)) throw new RangeError('期間的結束日不能早於開始日');
   const points = pointsOf(natal);
+  const born = natal.mode === 'timed' ? natal.utcMs : natal.dayStartUtc + DAY / 2;
   const hits = [];
   for (const key of bodies) {
     const step = STEP[key] * DAY;
@@ -189,6 +205,8 @@ export function natalTransits(natal, { from, to, bodies = [...FAST_BODIES, ...SL
           if (minDev > TRANSIT_ORB[key]) continue;
           const tone = asp.kind === 'soft' ? 'good' : asp.kind === 'hard' ? 'care' : CONJ_TONE[key];
           const isReturn = asp.angle === 0 && key === p.key && RETURNS[key];
+          // 剛出生頭兩年木星、土星還沒離開出生時的位置，不是繞了一圈回來（木星一圈快 12 年、土星 29 年）；太陽每年回來一次，照列
+          if (isReturn && key !== 'Sun' && start < born + 10 * YEAR) continue;
           hits.push({
             transit: key,
             point: p.key,

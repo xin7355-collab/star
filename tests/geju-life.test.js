@@ -15,6 +15,7 @@ import { DAYMASTER } from '../js/core/reading-texts.js';
 import { lifeAt } from '../js/core/age.js';
 import { voiceProblems } from '../scripts/copy-rules.mjs';
 import { lintMaster } from './helpers/copy-lint.js';
+import { totBad, totMaster } from './helpers/tot.js';
 
 const YEAR = 2026;
 const TODAY = { y: YEAR, m: 12, d: 17 };
@@ -45,29 +46,32 @@ function card(date, time, gender, life) {
 const gejuPoint = (m) => m.points.find((p) => p.because.startsWith('以月令'));
 const gapRemedy = (m) => m.remedies.find((r) => r.title === '化解：格局有缺口');
 
-test('格局卡的說明：孩子、長輩每一種格局都有自己的講法，開頭「月令是…」、主軸、適合的工作、喜忌和上班年紀一樣', () => {
+test('格局卡的說明：學齡前、孩子、長輩每一種格局都有自己的講法，開頭「月令是…」、主軸、適合的工作、喜忌和上班年紀一樣', () => {
   for (const kind of KINDS) {
     const work = gejuInfoOf(kind, 'work');
     assert.deepEqual(work, { ...GEJU_INFO[kind], workLabel: '適合：' }, `${kind}：上班年紀照原本的說明`);
-    for (const life of ['young', 'old']) {
+    for (const life of ['tot', 'young', 'old']) {
       const info = gejuInfoOf(kind, life);
       const label = `${kind}（${life}）`;
       for (const key of ['name', 'core', 'work', 'likes', 'fears']) assert.deepEqual(info[key], GEJU_INFO[kind][key], `${label}：${key} 不分年紀`);
       assert.equal(info.text.split('：')[0], GEJU_INFO[kind].text.split('：')[0], `${label}：開頭照原句`);
-      const no = life === 'young' ? KID_NO : OLD_NO;
+      const no = life === 'old' ? OLD_NO : KID_NO;
       for (const t of [info.text, info.caution]) {
         assert.doesNotMatch(t, no, `${label}：${t}`);
+        if (life === 'tot') assert.equal(totBad(t), null, `${label}：${t}`);
         assert.deepEqual(voiceProblems(t), [], `${label}：${t}`);
         assert.doesNotMatch(t, /你/, `${label}：不寫死「你」（看別人時畫面會換名字，引號外寫主詞容易講錯人）`);
       }
     }
     // 孩子的每一種都改寫（原句全是大人的處境）；長輩只改講到上司、體制、合夥、手藝吃飯的
     assert.ok(GEJU_LIFE.young[kind].text && GEJU_LIFE.young[kind].caution, `${kind}：孩子版要有說明和要小心`);
-    assert.match(GEJU_LIFE.young[kind].text, /從小/, `${kind}：孩子講從小看得到的樣子`);
-    // 老師卡講的天生樣子（「天生守規矩、有責任感」），格局卡的說明裡每一項都看得到：同一個孩子兩處講法一致
-    for (const part of GEJU_SAY_LIFE.young[kind].split('、')) assert.ok(GEJU_LIFE.young[kind].text.includes(part), `${kind}：格局卡說明要看得到「${part}」`);
+    for (const life of ['tot', 'young']) {
+      assert.match(GEJU_LIFE[life][kind].text, /從小/, `${kind}（${life}）：孩子講從小看得到的樣子`);
+      // 老師卡講的天生樣子（「天生守規矩、有責任感」），格局卡的說明裡每一項都看得到：同一個孩子兩處講法一致
+      for (const part of GEJU_SAY_LIFE[life][kind].split('、')) assert.ok(GEJU_LIFE[life][kind].text.includes(part), `${kind}（${life}）：格局卡說明要看得到「${part}」`);
+    }
   }
-  assert.deepEqual(Object.keys(GEJU_SAY_LIFE.young).sort(), [...KINDS].sort());
+  for (const life of ['tot', 'young']) assert.deepEqual(Object.keys(GEJU_SAY_LIFE[life]).sort(), [...KINDS].sort(), life);
   assert.deepEqual(Object.keys(GEJU_SAY_LIFE.old).sort(), [...KINDS].sort());
   assert.equal(gejuInfoOf('jianlu', 'young').workLabel, '將來適合：');
   assert.equal(gejuInfoOf('zhengguan', 'old').workLabel, '這一型適合的工作：');
@@ -118,8 +122,8 @@ test('八字老師卡格局那一點：小寶講天生的樣子和長大往哪�
   const an = gejuPoint(card({ y: 2011, m: 9, d: 9 }, { h: 8, mi: 0 }, '女', 'young').m);
   assert.equal(an.claim, '天生大方、人緣好、反應快，先天條件好');
   assert.equal(an.so, '從小把這一面養起來，長大往「機會、人脈與流動的財」的方向走，最順手。');
-  const dou = gejuPoint(card({ y: 2023, m: 8, d: 22 }, { h: 1, mi: 0 }, '男', 'young').m);
-  assert.equal(dou.claim, '天生有自己的想法、愛鑽研');
+  const dou = gejuPoint(card({ y: 2023, m: 8, d: 22 }, { h: 1, mi: 0 }, '男', 'tot').m);
+  assert.equal(dou.claim, '天生有自己的想法、愛自己摸索');
   assert.equal(dou.so, '從小把這一面養起來，長大順著「專精、偏門學問與獨到見解」的方向走。');
 });
 
@@ -127,14 +131,18 @@ test('八字老師卡格局那一點：小寶講天生的樣子和長大往哪�
 const KIDS = Array.from({ length: 17 * 8 }, (_, i) => [{ y: 2009 + (i % 17), m: 1 + ((i * 5) % 12), d: 1 + ((i * 7) % 28) }, { h: (i * 3) % 24, mi: 0 }, i % 2 ? '女' : '男']);
 const ELDERS = Array.from({ length: 36 * 4 }, (_, i) => [{ y: 1930 + (i % 36), m: 1 + ((i * 7) % 12), d: 1 + ((i * 11) % 28) }, { h: (i * 5) % 24, mi: 30 }, i % 2 ? '男' : '女']);
 
-test('孩子掃一批：格局那一點講天生的樣子、不講「發展」「守成」，好壞、判斷和大人版一樣，口吻檢查都過', () => {
+test('孩子（學齡前、上學的）掃一批：格局那一點講天生的樣子、不講「發展」「守成」，好壞、判斷和大人版一樣，口吻檢查都過', () => {
   const kinds = new Set();
+  const lives = new Set();
   const statuses = new Set();
   let money = 0;
   for (const [date, time, gender] of KIDS) {
     const label = `${date.y}/${date.m}/${date.d} ${time.h} 時`;
-    assert.equal(lifeAt(date.y, YEAR), 'young', label);
-    const { b, g, ys, m } = card(date, time, gender, 'young');
+    const life = lifeAt(date.y, YEAR);
+    assert.ok(life === 'tot' || life === 'young', label);
+    lives.add(life);
+    const { b, g, ys, m } = card(date, time, gender, life);
+    if (life === 'tot') assert.deepEqual(totMaster(m), [], label);
     const { m: w } = card(date, time, gender, 'work');
     assert.deepEqual(lintMaster(m, { birthYear: b.birthYear, year: YEAR }), [], label);
     assert.equal(m.verdict.split('——')[0], w.verdict.split('——')[0], `${label}：斷語的判斷不變`);
@@ -150,12 +158,13 @@ test('孩子掃一批：格局那一點講天生的樣子、不講「發展」�
     if (ys.primary && w.verdict.includes('——資源、金錢和實際成果')) {
       money += 1;
       // 可能是外格的盤（V2 A6）斷語後面接「；照外格看，反而要「X」。」，孩子版白話一樣要在
-      assert.match(m.verdict, /——資源和看得到的成果(。|；照外格看，(反而|一樣)要「.」。)$/, label);
+      assert.match(m.verdict, life === 'tot' ? /——固定的作息和看得到的成果(。|；照外格看，(反而|一樣)要「.」。)$/ : /——資源和看得到的成果(。|；照外格看，(反而|一樣)要「.」。)$/, label);
     }
   }
   assert.ok(kinds.size >= 9, `碰到的格局：${[...kinds].join('、')}`);
   assert.ok(['成格', '破格', '平常'].every((s) => statuses.has(s)), `碰到的成敗：${[...statuses].join('、')}`);
   assert.ok(money >= 5, `喜用是財的孩子 ${money} 個`);
+  assert.deepEqual([...lives].sort(), ['tot', 'young'], '學齡前、上學的都掃到');
 });
 
 test('長輩掃一批：格局那一點講晚年照這個長處過、不講「發展」「發揮期」，好壞、判斷和大人版一樣，口吻檢查都過', () => {

@@ -11,14 +11,14 @@
 
 import { SIGNS } from './zodiac.js';
 import { NATURES, GO_TAGS } from './jobs.js';
-import { emergingFit, AI_ADVICE, AI_ADVICE_YOUNG } from './emerging.js';
+import { emergingFit, AI_ADVICE, AI_ADVICE_YOUNG, AI_ADVICE_TOT } from './emerging.js';
 import { positionsAt } from './astro.js';
 import { liunian, yongShen, ganzhiTone, liChunYear, yunPending } from './bazi.js';
 import { geju } from './geju.js';
 import { dominantShishen, personalYearNumber, personalYearText } from './reading.js';
 import { SHISHEN_GROUPS, ZIWEI_STARS, LIFEPATH_DETAIL, SIGN_DETAIL, decadeFocus, joinParts } from './reading-texts.js';
 import { BLOOD } from './blood.js';
-import { lifeAt, liunianWords, yearAge, OLD_AGE } from './age.js';
+import { lifeAt, liunianWords, yearAge, OLD_AGE, withTot, isKid } from './age.js';
 import { decadalNow, sanFang } from './ziwei-pattern.js';
 import { yearOf, shishenTextOf, toneText } from './lifeline-texts.js';
 import { isGood, isBad } from './levels.js';
@@ -147,16 +147,16 @@ function transitHouses(natal, year) {
 }
 
 /**
- * @param {{natal?:object, bazi?:object, ziwei?:object, birth:{y,m,d}, bloodType?:string, today:{y,m,d}, lifePathNumber:number, from?:number|null, young?:boolean}} input
+ * @param {{natal?:object, bazi?:object, ziwei?:object, birth:{y,m,d}, bloodType?:string, today:{y,m,d}, lifePathNumber:number, from?:number|null, young?:boolean, tot?:boolean}} input
  *   from：工作運前三年的細節從哪一年起（不給是今年；看孩子是 18 歲那年，和工作時間軸同一組年份）
- *   young：未滿 18 歲，新興產業的「怎麼開始」和 AI 時代的建議用孩子版
+ *   young：未滿 18 歲，新興產業的「怎麼開始」和 AI 時代的建議用孩子版（tot：未滿 6 歲用學齡前那一套）
  *   ziwei 由呼叫端先處理好多胞胎借宮（和綜合解讀用同一張盤）
  */
 // who：看自己是「你」，看別人是名字（2026-12-16：看媽媽時「你日主身強」「是你的偏財年」會把媽媽的盤講成看的人的）
 // old：今天實歲 60 以上（age.js 的 OLD_AGE）。天賦、喜用、流年十神照算，只換講法：未來三年、大運照長輩的一年講
 // （第三十一輪：看 78 歲的長輩寫「現在走劫財大運：強化自己的不可取代性」「轉行也可以考慮 AI 工程師」）；
 // 新興產業、AI 時代的建議是找工作的人用的，長輩不給（回空的，畫面整段不出現）
-export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bloodType = '', today, lifePathNumber, from = null, who = '你', young = false, byAge = false, old = false }) {
+export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bloodType = '', today, lifePathNumber, from = null, who = '你', young = false, tot = false, byAge = false, old = false }) {
   const votes = {};
   const points = [];
   // 每一票記是哪個系統投的：「幾個系統」算系統不算票。以前紫微官祿宮兩顆星、占星天頂和太陽投到同一種，
@@ -234,22 +234,24 @@ export function buildCareer({ natal = null, bazi = null, ziwei = null, birth, bl
 
   // 新興產業（AI、半導體、資安、綠能、長照……）：工作性質票數＋喜用五行；AI 時代的建議看票數最多的工作性質
   // 看孩子（young）：判斷一樣，「怎麼開始」和 AI 時代的建議改講現在可以做的
-  const emerging = old ? [] : emergingFit({ ranked, ys, who, young });
-  const aiAdvice = ranked[0] && !old ? { nature: ranked[0].label, text: (young ? AI_ADVICE_YOUNG : AI_ADVICE)[ranked[0].key] } : null;
+  const emerging = old ? [] : emergingFit({ ranked, ys, who, young, tot });
+  const aiAdvice = ranked[0] && !old ? { nature: ranked[0].label, text: (tot ? AI_ADVICE_TOT : young ? AI_ADVICE_YOUNG : AI_ADVICE)[ranked[0].key] } : null;
   return { natures, ranked, consensus: consensus.length > 0, points, industries, emerging, aiAdvice, future: buildFuture({ natal, bazi, ziwei, birth, today, ys, from, who, byAge: byAge || old, old }) };
 }
 
 // 木星、土星走到第 10 宮那一行：照那一年的年紀講（byAge 才用到孩子版、長輩版）
-const JUPITER_10 = {
+const JUPITER_10 = withTot({
   work: '木星進事業宮：適合爭取升遷或曝光',
+  tot: '木星進事業宮：學會的本事家人都看得到，多讓孩子表演',
   young: '木星進事業宮：表現容易被看見，適合參加比賽、爭取當幹部',
   old: '木星進事業宮：在家裡、社區受人敬重，適合出面幫忙、傳承經驗',
-};
-const SATURN_10 = {
+});
+const SATURN_10 = withTot({
   work: '土星在事業宮：責任重、成果慢，但打下的基礎很穩',
+  tot: '土星在事業宮：學得慢、要多練幾次，不催、不比較',
   young: '土星在事業宮：要求變多、進步慢，基本功打穩最重要',
   old: '土星在事業宮：要扛的事變多，量力而為，別什麼都攬下來',
-};
+});
 
 /**
  * 未來三年（工作頁的工作運、解惑的「今年」）。
@@ -290,7 +292,7 @@ function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null, who = 
       } else {
         const t = yearOf(y.shishen, life);
         headline = t.theme;
-        doList.push((life === 'young' ? t.study : t.life).replace(/。$/, ''));
+        doList.push((isKid(life) ? t.study : t.life).replace(/。$/, ''));
         watchList.push(t.watch.replace(/。$/, ''));
       }
       if (y.taisui.length) watchList.push(`${y.taisui.join('、')}：${wordsAt(year)?.careful ?? '重大變動前多規劃'}`);
@@ -336,7 +338,7 @@ function buildFuture({ natal, bazi, ziwei, birth, today, ys, from = null, who = 
     const describe = (p, at) => p && { palace: p.name, ages: `虛歲 ${p.decadal[0]}–${p.decadal[1]} 歲`, focus: decadeFocus(p.name, p.decadal[0], at) };
     const life = lifeAt(birth.y, today.y);
     // work：這十年的四化對工作的影響，只給上班年紀的人看（孩子、長輩不講工作上的事）
-    decade = { current: cur && { ...describe(cur, life), work: life === 'work' ? decadeWork(ziwei) : '' }, next: describe(next) };
+    decade = { current: cur && { ...describe(cur, life), work: life === 'work' ? decadeWork(ziwei) : '' }, next: describe(next, life === 'tot' ? life : undefined) };
   }
   return { years: out, dayun, decade };
 }

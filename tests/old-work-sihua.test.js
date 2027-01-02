@@ -11,11 +11,12 @@ import { mutagenIn, palaceDomain, lifepathDetail, LIFEPATH_DETAIL } from '../js/
 import { PALACE_SEQ, PERSONAL_YEAR } from '../js/core/reading.js';
 import { youTo } from '../js/core/you-name.js';
 import { OLD_WORK } from '../js/core/age.js';
-import { OLD_SYN } from '../js/core/synthesis-texts.js';
+import { synOf } from '../js/core/synthesis-texts.js';
 import { numerologyMaster } from '../js/core/master-texts.js';
 import { lifePath, grid, MEANINGS, MISSING_TEXT, MANY_TEXT } from '../js/core/numerology.js';
 import { bloodMatch, BLOOD_TYPES } from '../js/core/blood.js';
 import { voiceProblems } from '../scripts/copy-rules.mjs';
+import { totBad } from './helpers/tot.js';
 
 const LIVES = ['young', 'work', 'old'];
 
@@ -70,6 +71,7 @@ test('其他宮的化祿、化科、化忌照舊（宮管的事接判斷，沒�
 });
 
 test('長輩的工作那一段：綜合解讀、血型工具、生命靈數工具同一套標題和說法', () => {
+  const OLD_SYN = synOf('old');
   assert.equal(OLD_WORK.label, '擅長的領域');
   assert.equal(OLD_SYN.career.lead, `${OLD_WORK.label}：`);
   assert.equal(OLD_SYN.career.so, OLD_WORK.so);
@@ -105,23 +107,27 @@ test('生命靈數 8 號：長輩的感情不講挑對象的「條件」，特�
   for (const [num, d] of Object.entries(lifepathDetail('old'))) assert.ok(!/只談條件|需要能一起玩的伴侶/.test(d.love), `${num}：${d.love}`);
 });
 
-test('血型相處：兩人裡有孩子時，B 和 B 不寫「家事和錢」，其他組合和大人一樣', () => {
-  const kid = bloodMatch('B', 'B', true);
+test('血型相處：兩人裡有孩子時，B 和 B 不寫「家事和錢」，其他組合和大人一樣；有學齡前的孩子照大人在旁邊陪的講法', () => {
+  const kid = bloodMatch('B', 'B', 'young');
   assert.ok(!/家事|錢/.test(kid.text), kid.text);
   assert.match(kid.text, /隨性/); // 判斷不變：兩個都隨性，要先講好
   assert.equal(kid.pair, 'B 型 × B 型');
   assert.deepEqual(voiceProblems(kid.text), [], kid.text);
-  // 大人照舊（預設、明講 false）
+  // 大人照舊（預設、明講 work）
   assert.equal(bloodMatch('B', 'B').text, '玩得來、話題多，但兩個都隨性，家事和錢要先分工清楚。');
-  assert.equal(bloodMatch('B', 'B', false).text, bloodMatch('B', 'B').text);
-  // 其他組合孩子和大人同一句（沒有大人才有的事）
+  assert.equal(bloodMatch('B', 'B', 'work').text, bloodMatch('B', 'B').text);
+  // 其他組合孩子和大人同一句（沒有大人才有的事）；學齡前每一種組合都過得了學齡前的檢查
   for (const a of BLOOD_TYPES) {
     for (const b of BLOOD_TYPES) {
-      const young = bloodMatch(a, b, true).text;
+      const tot = bloodMatch(a, b, 'tot').text;
+      assert.equal(totBad(tot), null, `${a}-${b}：${tot}`);
+      assert.ok(!/家事|錢|伴侶|婚/.test(tot), `${a}-${b}：${tot}`);
+      assert.deepEqual(voiceProblems(tot), [], tot);
+      const young = bloodMatch(a, b, 'young').text;
       assert.ok(!/家事|錢|伴侶|婚/.test(young), `${a}-${b}：${young}`);
       if (!(a === 'B' && b === 'B')) assert.equal(young, bloodMatch(a, b).text, `${a}-${b}`);
     }
   }
   // 沒填血型照舊不給
-  assert.equal(bloodMatch('B', '', true), null);
+  assert.equal(bloodMatch('B', '', 'young'), null);
 });

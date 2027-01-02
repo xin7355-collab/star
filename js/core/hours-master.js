@@ -7,6 +7,7 @@
 import { slotNames } from './hours.js';
 import { LUCKY_COLORS } from './daily.js';
 import { natalSpan as natal } from './span.js';
+import { withTot } from './age.js';
 
 const color = (el) => LUCKY_COLORS[el].name;
 const has = (list, key) => list.find((f) => f.key === key);
@@ -33,14 +34,14 @@ const TOP_VARY = [['ming', 'body', 'ju'], ['rising'], ['gu'], ['hour']];
 const varyText = (s) => TOP_VARY.map((keys) => keys.map((k) => has(s.vary, k)).find(Boolean)).filter(Boolean).slice(0, 2)
   .map((f) => `${f.system === f.label.slice(0, 2) ? '' : f.system}${f.label}：${f.groups.map((g) => `${slotNames(g.slots)}${g.value}`).join('、')}`).join('；');
 
-const HARD = { work: '紫微、晚年和孩子', young: '紫微和上升星座', old: '紫微和上升星座' };
+const HARD = withTot({ work: '紫微、晚年和孩子', young: '紫微和上升星座', old: '紫微和上升星座' });
 /** 沒填性別的人排不出紫微：不說「紫微先不要看」，沒算的東西不拿來講 */
 const hardOf = (life, s) => (s.vary.some((f) => f.system === '紫微') ? HARD[life] : HARD[life].replace(/^紫微[、和]/, ''));
-const FIND = {
+const FIND = withTot({
   work: ['真正的時間查得到', '打電話問當初辦出生登記的戶政，申請出生證明影本。', '出生證明書記到幾點幾分，正本留在當初辦出生登記的戶政事務所；也可以問當初接生的醫院。'],
   young: ['出生證明上就有時間', '翻出來照著填，整張命盤就能看。', '出生證明書記到幾點幾分；找不到的話，當初辦出生登記的戶政事務所留有正本。'],
   old: ['老一輩的時辰，寫在紅紙上', '翻合八字的紅紙、以前算命的命書，也問問兄姊。', '早年在家裡生、請產婆接生的，戶籍資料只有日期；結婚合八字的庚帖、命書上寫著時辰。'],
-};
+});
 
 /** 命宮、身宮、五行局是紫微的：第一個寫上「紫微的」，結論講「紫微先不要看」才對得到是哪幾樣 */
 const sayVary = (list) => list.map((f) => (f === list.find((x) => x.system === '紫微') ? `紫微的${f.label}` : f.label)).join('、');
@@ -135,7 +136,7 @@ function knownMaster({ near, nearCands, known, clock, adjust = '', margin, life 
 
 /**
  * @param {object} o
- * @param {'young'|'work'|'old'} [o.life]
+ * @param {'tot'|'young'|'work'|'old'} [o.life]
  * 沒有出生時間：cands（這個時段的候選）、s（summarizeHours）、narrowed（選了時段）、guess（採用的推測 {name, by}）、
  *   g（guessHours 的結果）、canGuess（給不給得出線索：未滿 12 歲的孩子不叫他推測，查出生證明最快）
  * 有出生時間：known（落在哪個時辰）、clock（排盤用的時、分）、adjust（和填的時間不同時的原因）、margin（離換時辰幾分鐘）、near／nearCands（前後三個時辰）

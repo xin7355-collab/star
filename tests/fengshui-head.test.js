@@ -3,7 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBazi } from '../js/core/bazi.js';
-import { buildFengshui, badDirs, ELEMENT_ITEMS } from '../js/core/fengshui.js';
+import { buildFengshui, badDirs, baziWealthStore, ELEMENT_ITEMS, totRoom } from '../js/core/fengshui.js';
+import { buildZiwei } from '../js/core/ziwei.js';
+import { totBad } from './helpers/tot.js';
 
 const make = (y, m, d, gender, today, h = 10) => {
   const birth = { y, m, d };
@@ -83,4 +85,61 @@ test('60 位虛構的人 × 18 年（立春前後各一天）：放的地方、�
     }
   }
   assert.ok(n > 1000 && wealth > 100, `只比了 ${n} 次、${wealth} 次有招財`);
+});
+
+// ── 學齡前（未滿 6 歲，2027-01-02）：以前十個月大的孩子（虛構）也叫他書桌面向哪裡、桌上放水晶、養魚招財
+const PLACE = { lon: 121.5, lat: 25.04 };
+const full = (date, { life = 'work', tiny = false, gender = '女', today = TODAY, h = 10 } = {}) => {
+  const input = { date, time: { h, mi: 0 }, tz: 'Asia/Taipei', place: PLACE, fold: null };
+  return buildFengshui({ bazi: buildBazi(input, { gender, today }), ziwei: buildZiwei(input, { gender, at: today }), birth: date, gender, today, life, tiny });
+};
+
+test('學齡前：擺什麼講孩子的房間、多一行「安全」、床不放哪裡；不叫他坐書桌、不養魚；財庫講壓歲錢先存，不講薪水與投資', () => {
+  const sprout = { y: 2026, m: 2, d: 10 };
+  const r = full(sprout, { life: 'tot' });
+  assert.equal(row(r, '擺什麼'), `孩子的房間用${r.room}。`);
+  assert.equal(row(r, '安全'), '水晶、小擺件、植物、魚缸都放在孩子拿不到的地方。');
+  assert.match(row(r, '坐哪裡'), /^孩子坐著吃飯、玩的時候面向「/);
+  assert.match(row(r, '睡哪裡'), /^孩子的床不要放在屋子的「/);
+  assert.equal(r.fish, null);
+  assert.doesNotMatch(JSON.stringify(r.head), /書桌|座位/);
+  // 沒填性別：不寫坐哪裡，床照通則講
+  const noSex = full(sprout, { life: 'tot', gender: null });
+  assert.equal(row(noSex, '坐哪裡'), '');
+  assert.match(row(noSex, '睡哪裡'), /^床頭靠實牆、不要正對房門。/);
+  // 方位的判斷和大人同一份：只換講法
+  assert.equal(r.head.lead, full(sprout).head.lead);
+  assert.equal(row(r, '別動工'), row(full(sprout), '別動工'));
+  // 財庫三種情況（沒有、有、沖開）和沖動的年份，紫微田宅宮的祿、忌、空劫
+  const seen = new Set();
+  for (let i = 0; i < 70; i += 1) {
+    const t = new Date(Date.UTC(2021, 0, 3 + i * 29));
+    const f = full({ y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate() }, { life: 'tot', gender: i % 2 ? '男' : '女', h: (i * 5) % 24 });
+    for (const line of [...f.store.bazi.lines, ...f.store.ziwei.lines]) {
+      assert.equal(totBad(line), null, line);
+      assert.doesNotMatch(line, /薪水|投資|置產|周轉/, line);
+      for (const k of ['沒有財庫', '還沒被沖開', '已經被沖開', '會沖動財庫', '有化忌', '錢容易被意外花掉']) if (line.includes(k)) seen.add(k);
+    }
+  }
+  assert.equal(seen.size, 6, [...seen].join('、'));
+  // 大人照舊
+  assert.match(baziWealthStore(buildBazi({ date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 0 }, tz: 'Asia/Taipei', place: PLACE, fold: null }, { gender: '男', today: TODAY }), 2026).lines.at(-1), /投資置產的機會/);
+});
+
+test('大人的名單上有未滿 6 歲的孩子：第一張卡多一行「安全」，其他一字不差；沒有就不寫', () => {
+  const ming = { y: 1990, m: 8, d: 15 };
+  const [plain, tiny] = [full(ming, { gender: '男' }), full(ming, { gender: '男', tiny: true })];
+  assert.equal(row(plain, '安全'), '');
+  assert.equal(row(tiny, '安全'), '家裡有小小孩的話，水晶、小擺件、植物、魚缸都放在孩子拿不到的地方。');
+  assert.deepEqual(tiny.head.rows.filter((x) => x.tag !== '安全'), plain.head.rows);
+  assert.ok(plain.fish && tiny.fish, '養魚的位置照舊');
+});
+
+test('學齡前的房間用什麼：五行各一份，都是不用看月齡的東西（沒有寢具、布偶、植物、水晶）', () => {
+  const rooms = [...'木火土金水'].map(totRoom);
+  assert.equal(new Set(rooms).size, 5);
+  for (const t of rooms) {
+    assert.equal(totBad(t), null, t);
+    assert.doesNotMatch(t, /水晶|植物|盆栽|魚缸|擺件/, t);
+  }
 });

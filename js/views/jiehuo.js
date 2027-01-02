@@ -17,7 +17,7 @@ import { revealResult, remaining, announce } from '../ui/reveal.js';
 import { askMotion } from '../ui/orientation.js';
 import { partsList } from '../ui/parts.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
-import { yearAge } from '../core/age.js';
+import { yearAge, lifeAt } from '../core/age.js';
 import { youTo } from '../core/you-name.js';
 import { TOPICS, WHOM, askerGender, overall, liuyaoVerdict } from '../core/jiehuo.js';
 import { basisText } from '../core/sources.js';
@@ -676,7 +676,7 @@ export function mountJiehuo(root, ctx) {
     const thisYear = career.future.years[0];
     const ys = prof.bazi ? (await import('../core/bazi.js')).yongShen(prof.bazi) : null;
     // walk：老師解卦「往哪個方位走走」避開這一年的煞位（和開運佈置同一張表，V2 第 1 輪 F2）
-    return { p, who, area, days, thisYear, noHour: !input.time, birthYear: input.date.y, blood: BLOOD[p.bloodType] || null, ys, items: ys ? F.ELEMENT_ITEMS[ys.primary] : null, walk: F.walkDirs(ys, today) };
+    return { p, who, area, days, thisYear, noHour: !input.time, birthYear: input.date.y, blood: BLOOD[p.bloodType] || null, ys, items: ys ? F.ELEMENT_ITEMS[ys.primary] : null, room: ys && lifeAt(input.date.y, today.y) === 'tot' ? F.totRoom(ys.primary) : '', walk: F.walkDirs(ys, today) };
   }
 
   /** 依據與限制：這個工具沒有老師卡，放在推算過程第一張的最後面（照哪一派起卦、斷吉凶，卦讀不到什麼） */

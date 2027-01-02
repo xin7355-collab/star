@@ -174,6 +174,35 @@ export const ELEMENT_ITEMS = {
     desk: '水耕小植物、玻璃或藍黑色系文具、黑曜石',
   },
 };
+// 學齡前（未滿 6 歲，2027-01-02）：孩子什麼都往嘴裡放、會拉會爬。水晶、小擺件會噎到，黃金葛這類植物的汁液碰到嘴巴會紅腫、肚子不舒服，
+// 魚缸會被拉倒。所以看孩子時不叫人擺這些，只用顏色和大件的東西補五行；家裡有小小孩的大人，第一張卡多一行提醒。
+// 出處見 docs/DECISIONS.md「學齡前的安全說法」。方位、哪裡不要動都不變
+const TOT_ROOM = {
+  木: '綠色的窗簾、地墊，木頭的玩具箱',
+  火: '紅色、橘色的窗簾、地墊或玩具箱',
+  土: '黃色、米色的窗簾、地墊，方形的玩具箱',
+  金: '白色、米白色的窗簾，圓形的地墊',
+  水: '深藍色的窗簾、地墊或玩具箱',
+};
+/** 孩子的房間用什麼補這個五行（解惑的「開運」也用這一份） */
+export const totRoom = (el) => TOT_ROOM[el] || '';
+const TOT_SAFE = '水晶、小擺件、植物、魚缸都放在孩子拿不到的地方';
+/** 八宅八個方位：大人的版本講辦公桌、約會、主臥；絕命「大破財、重病」也不拿來講孩子 */
+const KUA_TOT = {
+  生氣: { use: '活力、將來的財運', tip: '孩子坐著吃飯、玩的時候面向這裡最好', boost: '放綠色的東西或木頭的玩具箱加強' },
+  天醫: { tip: '適合放孩子的床', boost: '放黃色、米色的東西加強' },
+  延年: { use: '感情、人緣', tip: '適合全家一起待著的地方', boost: '放白色系的東西加強' },
+  伏位: { use: '穩定、靜心', tip: '適合念故事、安靜玩的角落' },
+  禍害: { cure: '用金來洩：放白色系的東西' },
+  六煞: { use: '人際糾紛', tip: '避免當孩子的房間', cure: '用木來洩：放綠色或木頭的東西' },
+  五鬼: { use: '口舌、意外', tip: '孩子不要長時間待在這裡，保持整潔', cure: '用土來洩：放黃色、米色的東西；不要放紅色、不要點燈' },
+  絕命: { use: '最要避開的一方', tip: '適合廁所、儲藏室，孩子的床不要放這裡', cure: '用水來洩：放深藍色、黑色的東西' },
+};
+const KUA_FACE_TOT = {
+  生氣: (here) => `孩子玩的地方放在這裡最好；${here}太歲所在，坐著時不要面向這裡`,
+  延年: (here) => `適合全家一起待著；${here}太歲所在，坐著時不要面向這裡`,
+};
+
 const HETU = { 水: [1, 6], 火: [2, 7], 木: [3, 8], 金: [4, 9], 土: [5, 10] };
 const FISH_BY_ELEMENT = {
   木: '綠色、藍色系的小型魚（孔雀魚、紅綠燈魚，群游的熱鬧感最好）',
@@ -214,8 +243,8 @@ const KU = { 水: ['辰'], 火: ['戌'], 金: ['丑'], 木: ['未'], 土: ['辰'
 const WEALTH_OF = { 木: '土', 火: '金', 土: '水', 金: '木', 水: '火' };
 const CLASH = { 辰: '戌', 戌: '辰', 丑: '未', 未: '丑' };
 
-/** 八字財庫：財星的庫在不在命盤裡、有沒有被沖開，以及接下來哪幾年會沖開 */
-export function baziWealthStore(bazi, fromYear) {
+/** 八字財庫：財星的庫在不在命盤裡、有沒有被沖開，以及接下來哪幾年會沖開。tot：學齡前，薪水、置產講成長大以後，現在先存壓歲錢 */
+export function baziWealthStore(bazi, fromYear, tot = false) {
   if (!bazi || !bazi.ok) return null;
   const dm = bazi.dayMaster.wx;
   const wealthWx = WEALTH_OF[dm];
@@ -230,18 +259,19 @@ export function baziWealthStore(bazi, fromYear) {
   }
   const lines = [`你的日主屬${dm}，財星是「${wealthWx}」，${wealthWx}的庫在「${kuList.join('、')}」${wealthWx === '土' ? '（土的庫兩派說法不同，都列出來）' : ''}。`];
   if (!have.length) {
-    lines.push('命盤裡沒有財庫：錢來得快也去得快。對你來說，「制度」就是財庫：薪水一進來就自動轉存、買保險或不動產，存得住比賺得多重要。');
+    lines.push(tot ? '命盤裡沒有財庫：長大後錢來得快也去得快，靠固定存才留得住。現在壓歲錢一收到就先存一筆，從小替孩子打底。'
+      : '命盤裡沒有財庫：錢來得快也去得快。對你來說，「制度」就是財庫：薪水一進來就自動轉存、買保險或不動產，存得住比賺得多重要。');
   } else if (opened.length) {
-    lines.push(`命盤裡有財庫（${have.join('、')}），而且已經被沖開：大進大出、敢花也會賺，一定要有固定的存錢規則，不然賺多少花多少。`);
+    lines.push(`命盤裡有財庫（${have.join('、')}），而且已經被沖開：${tot ? '長大後大進大出、敢花也會賺。壓歲錢固定存，從小養成先存再花的習慣' : '大進大出、敢花也會賺，一定要有固定的存錢規則，不然賺多少花多少'}。`);
   } else {
-    lines.push(`命盤裡有財庫（${have.join('、')}），還沒被沖開：你天生能存錢、守得住，屬於細水長流型，累積久了很可觀。`);
+    lines.push(`命盤裡有財庫（${have.join('、')}），還沒被沖開：${tot ? '天生守得住，長大後屬於細水長流型，累積久了很可觀。壓歲錢照樣先存一筆' : '你天生能存錢、守得住，屬於細水長流型，累積久了很可觀'}。`);
   }
-  if (openYears.length) lines.push(`接下來 ${openYears.join('、')} 年會沖動財庫：錢的進出會變大，是投資置產的機會，也要防一次大花費。`);
+  if (openYears.length) lines.push(`接下來 ${openYears.join('、')} 年會沖動財庫：${tot ? '紅包、禮物收得多，花得也快，爸媽先替孩子存起來' : '錢的進出會變大，是投資置產的機會，也要防一次大花費'}。`);
   return { wealthWx, kuList, have, opened, openYears, lines };
 }
 
 /** 紫微田宅宮（傳統稱為財庫）：主星、祿、忌、空劫 */
-export function ziweiWealthStore(ziwei) {
+export function ziweiWealthStore(ziwei, tot = false) {
   if (!ziwei || !ziwei.ok) return null;
   const p = ziwei.palaces.find((x) => x.name === '田宅');
   if (!p) return null;
@@ -259,11 +289,11 @@ export function ziweiWealthStore(ziwei) {
   }
   if (all.some((s) => s.mutagen === '化忌')) {
     tone -= 1;
-    lines.push('田宅宮有化忌：財庫容易有漏洞，買房、家用支出要多規劃，別借錢給家人以外的人周轉。');
+    lines.push(`田宅宮有化忌：財庫容易有漏洞，${tot ? '東西不用買多，壓歲錢固定存；長大後買房、家用再多規劃' : '買房、家用支出要多規劃，別借錢給家人以外的人周轉'}。`);
   }
   if (names.includes('地空') || names.includes('地劫')) {
     tone -= 1;
-    lines.push(`田宅宮有${names.filter((n) => n === '地空' || n === '地劫').join('、')}：存錢容易被意外花掉，緊急預備金要先存好。`);
+    lines.push(`田宅宮有${names.filter((n) => n === '地空' || n === '地劫').join('、')}：${tot ? '錢容易被意外花掉，壓歲錢一收到就先存' : '存錢容易被意外花掉，緊急預備金要先存好'}。`);
   }
   if (!tone && lines.length < 2) lines.push('田宅宮沒有明顯的祿或忌：財庫穩定，靠時間慢慢累積。');
   return { tone, lines };
@@ -353,13 +383,14 @@ function whereLong(spot, ys) {
  * 立春起碰上就先不加強，只有立春前碰上就立春後再加強。伏位的「加強」本來就是保持安靜整齊，沒有東西可以先不放、後再放。
  * @returns {Object<string,{tip?:string, boost?:string}>} 只列有變的吉方
  */
-function kuaNow({ personal, bad, nbad, facing }) {
+function kuaNow({ personal, bad, nbad, facing, tot = false }) {
   const out = {};
   if (!personal) return out;
+  const faceTip = tot ? KUA_FACE_TOT : KUA_FACE_TIP;
   for (const s of personal.stars.filter((x) => x.good)) {
     const w = badAt(bad, s.dir);
     const nw = nbad ? badAt(nbad, s.dir) : null;
-    const t = KUA_FACE_TIP[s.key] ? facing(s.dir) : null;
+    const t = faceTip[s.key] ? facing(s.dir) : null;
     if (!w && !nw && !t) continue;
     const add = s.boost.endsWith('加強');
     let boost = null;
@@ -372,7 +403,7 @@ function kuaNow({ personal, bad, nbad, facing }) {
       boost = `立春前這裡有${w.join('、')}：只做化解、保持安靜${add ? `；立春起再${s.boost}` : ''}`;
     }
     out[s.key] = {
-      ...(t ? { tip: KUA_FACE_TIP[s.key](t.here) } : {}),
+      ...(t ? { tip: faceTip[s.key](t.here) } : {}),
       ...(boost ? { boost } : {}),
     };
   }
@@ -441,9 +472,10 @@ function facesOf(personal, facing) {
  * 以前第一屏只看得到八條重點的第一條（找財位），真正要做的事要往下滑兩屏、自己從八條裡拼。
  * 方位和佈置重點（plan）、手機羅盤同一份（spotOf、badDirs、taisuiFacing），不另外算；為什麼是那個方位寫在完整的重點裡。
  * 隔年 1 月到立春前只剩一兩週就換方位：兩段時間各放哪裡都講（和 placeNote 同一套）。
+ * room：學齡前的孩子房間用什麼（TOT_ROOM）；safe：「安全」那一行，空字串不寫。
  * @returns {{lead:string, rows:{tag:string, text:string}[]}}
  */
-function headOf({ items, spot, next, before, fs, month, personal, facing }) {
+function headOf({ items, spot, next, before, fs, month, personal, facing, tot, room, safe }) {
   const when = before ? `立春（${before.m}/${before.d}）` : '';
   const at = (sp) => (sp.clash.length ? sp.to : items.primary.direction);
   // 財星（九紫、八白）也可以放開運的東西，碰上太歲、歲破的那一顆不放（和重點那一條同一套）；已經在上面那一句裡就不再寫一行
@@ -459,7 +491,8 @@ function headOf({ items, spot, next, before, fs, month, personal, facing }) {
   else if (!next) lead = `今年開運的東西放在屋子的「${at(spot)}」。`;
   else if (at(spot) === at(next.spot)) lead = `開運的東西放在屋子的「${at(spot)}」，${when}前後都一樣。`;
   else lead = `${when}前，開運的東西先放在屋子的「${at(spot)}」；立春起換到「${at(next.spot)}」。`;
-  const rows = [{ tag: '擺什麼', text: items ? `${items.primary.crystals[0].name}、${items.primary.plants[0]}，或${items.primary.colors}的東西。` : '黃水晶、圓葉植物。' }];
+  const rows = [{ tag: '擺什麼', text: tot ? `孩子的房間${room ? `用${room}` : '保持明亮、好整理'}。` : items ? `${items.primary.crystals[0].name}、${items.primary.plants[0]}，或${items.primary.colors}的東西。` : '黃水晶、圓葉植物。' }];
+  if (safe) rows.push({ tag: '安全', text: safe });
   if (items && wealthText && !(covered(wealth, spot) && (!next || covered(wealthNext, next.spot)))) rows.push({ tag: '招財', text: `${wealthText}：保持明亮乾淨，也可以放。` });
   const quakeOf = (f) => [...new Set([f.stars.find((s) => s.star === 5).dir, f.taisui.dir, f.taisui.breaker])].map(place);
   const quake = quakeOf(fs);
@@ -467,9 +500,10 @@ function headOf({ items, spot, next, before, fs, month, personal, facing }) {
   rows.push({ tag: '別動工', text: `「${quake.join('、')}」${before ? `${when}前` : '今年'}不要動土、裝修${next ? `，立春起換成「${quakeOf(next.flying).join('、')}」` : ''}${quake.includes(m5) ? '' : `；這個月「${m5}」也先不要`}。` });
   if (personal) {
     const d = (k) => personal.stars.find((s) => s.key === k).dir;
-    rows.push({ tag: '坐哪裡', text: `書桌、座位面向「${facesOf(personal, facing).find((f) => !f.t).dir}」。` },
-      { tag: '睡哪裡', text: `床頭和座位不要放在屋子的「${d('絕命')}、${d('五鬼')}」。` });
-  } else rows.push({ tag: '坐哪裡', text: '背後靠實牆、不要正對門口。到「我的」補上性別，就會算出適合面向哪一邊。' });
+    rows.push({ tag: '坐哪裡', text: `${tot ? '孩子坐著吃飯、玩的時候' : '書桌、座位'}面向「${facesOf(personal, facing).find((f) => !f.t).dir}」。` },
+      { tag: '睡哪裡', text: `${tot ? '孩子的床' : '床頭和座位'}不要放在屋子的「${d('絕命')}、${d('五鬼')}」。` });
+  } else if (tot) rows.push({ tag: '睡哪裡', text: '床頭靠實牆、不要正對房門。到「我的」補上性別，就會算出床不要放在哪一邊。' });
+  else rows.push({ tag: '坐哪裡', text: '背後靠實牆、不要正對門口。到「我的」補上性別，就會算出適合面向哪一邊。' });
   return { lead, rows };
 }
 
@@ -477,14 +511,19 @@ function headOf({ items, spot, next, before, fs, month, personal, facing }) {
  * 開運佈置總表。
  * 隔年 1 月到立春前（before）：年飛星照立春還是上一年的，講成「立春前」，另外列立春起換到哪裡——
  * 佈置是要準備的實際動作，兩週後就換方位，只講舊的會讓人擺好又得搬。
- * @param {{bazi?:object, ziwei?:object, birth:{y,m,d}, gender?:string, today:{y,m,d}, door?:'left'|'middle'|'right'}} input
+ * @param {{bazi?:object, ziwei?:object, birth:{y,m,d}, gender?:string, today:{y,m,d}, door?:'left'|'middle'|'right', life?:string, tiny?:boolean}} input
+ *   life：今年的年紀段（age.js 的 lifeAt），只有學齡前換講法；tiny：大人的名單上有未滿 6 歲的孩子，多一行收好小東西的提醒
  */
-export function buildFengshui({ bazi = null, ziwei = null, birth, gender = null, today, door = 'middle' }) {
+export function buildFengshui({ bazi = null, ziwei = null, birth, gender = null, today, door = 'middle', life = 'work', tiny = false }) {
+  const tot = life === 'tot';
   const ys = yongShen(bazi);
+  const room = tot && ys ? TOT_ROOM[ys.primary] : '';
+  const safe = tot ? `${TOT_SAFE}。` : tiny ? `家裡有小小孩的話，${TOT_SAFE}。` : '';
   const year = liChunYear(today);
   const fs = flyingStars(year);
   const before = beforeLiChun(today);
-  const personal = personalDirections(birth, gender);
+  const kua = personalDirections(birth, gender);
+  const personal = tot && kua ? { ...kua, stars: kua.stars.map((s) => ({ ...s, ...KUA_TOT[s.key] })) } : kua;
   const items = ys ? { primary: ELEMENT_ITEMS[ys.primary], secondary: ELEMENT_ITEMS[ys.secondary] } : null;
   const corner = wealthCorner(door);
   const month = monthlyStars(today);
@@ -508,7 +547,10 @@ export function buildFengshui({ bazi = null, ziwei = null, birth, gender = null,
   plan.push(`找財位：${corner.text}`);
   if (sheng) {
     const t = facing(sheng);
-    plan.push(t
+    if (tot) plan.push(t
+      ? `你的個人吉方（生氣方）在「${sheng}」，${t.also}太歲所在：孩子玩的地方可以放在屋子的${sheng}邊，${t.lead}坐著時不要面向${sheng}${t.back}。`
+      : `你的個人吉方（生氣方）在「${sheng}」：孩子坐著吃飯、玩的時候面向${sheng}，或把玩的地方放在屋子的${sheng}邊。`);
+    else plan.push(t
       // 可坐不可向：常坐的位置照樣可以在那一邊，只有面向不行
       ? `你的個人財位（生氣方）在「${sheng}」，${t.also}太歲所在：常坐的位置可以放在屋子的${sheng}邊，${t.lead}辦公桌不要面向${sheng}${t.back}。`
       : `你的個人財位（生氣方）在「${sheng}」：辦公桌面向${sheng}，或把常坐的位置放在屋子的${sheng}邊。`);
@@ -520,16 +562,18 @@ export function buildFengshui({ bazi = null, ziwei = null, birth, gender = null,
   const isAt = (s) => `「${place(s.dir)}」是${badAt(bad, s.dir).join('、')}`;
   let put = `，擺${thing}`;
   if (quiet.length === 1) put = `，${thing}擺在「${place([nine, eight].find((s) => s !== quiet[0]).dir)}」（${isAt(quiet[0])}所在，保持乾淨就好）`;
-  if (quiet.length === 2) put = `就好（${isAt(nine)}、${isAt(eight)}所在，不擺東西）`;
+  if (tot) put = '就好';
+  else if (quiet.length === 2) put = `就好（${isAt(nine)}、${isAt(eight)}所在，不擺東西）`;
   plan.push(`${before ? `立春（${before.m}/${before.d}）前還是 ${year} 年的財星` : `${year} 年的財星`}：九紫在「${place(nine.dir)}」、八白在「${place(eight.dir)}」，這兩個方位保持明亮乾淨${put}。`);
-  if (items) plan.push(`財位擺什麼：你的喜用是「${ys.primary}」，選${items.primary.colors}系、${items.primary.materials}材質的東西，例如${items.primary.crystals[0].name}、${items.primary.plants.slice(0, 2).join('或')}。`);
-  plan.push(`${before ? '立春前要避開' : `${year} 年要避開`}：五黃在「${place(five.dir)}」，那裡不要動土、不要放紅色或點燈，放銅葫蘆或金屬擺件；太歲在「${fs.taisui.dir}」、歲破在「${fs.taisui.breaker}」，避免在這兩個方位動土裝修。`);
+  if (room) plan.push(`孩子的房間用什麼：你的喜用是「${ys.primary}」，用${room}。`);
+  else if (items) plan.push(`財位擺什麼：你的喜用是「${ys.primary}」，選${items.primary.colors}系、${items.primary.materials}材質的東西，例如${items.primary.crystals[0].name}、${items.primary.plants.slice(0, 2).join('或')}。`);
+  plan.push(`${before ? '立春前要避開' : `${year} 年要避開`}：五黃在「${place(five.dir)}」，那裡不要動土、不要放紅色或點燈，${tot ? '保持安靜整齊就好' : '放銅葫蘆或金屬擺件'}；太歲在「${fs.taisui.dir}」、歲破在「${fs.taisui.breaker}」，避免在這兩個方位動土裝修。`);
   const spot = spotOf(fs, items);
   const { clash } = spot;
   if (clash.length) {
     const now = before ? '立春前還是' : '今年剛好是';
     // 每個方位後面都寫「所在」：以前接在最後，兩個方位時前一個讀起來是「「東北」今年剛好是歲破；…」
-    plan.push(`注意：你的有利方位${clash.map((c) => `「${c.dir}」${now}${c.what.join('、')}所在`).join('；')}。${before ? '立春前' : '今年'}那裡只做化解（金屬擺件、保持安靜），開運擺設${before ? '先' : '改'}放在${whereLong(spot, ys)}。`);
+    plan.push(`注意：你的有利方位${clash.map((c) => `「${c.dir}」${now}${c.what.join('、')}所在`).join('；')}。${before ? '立春前' : '今年'}那裡${tot ? '保持安靜就好' : '只做化解（金屬擺件、保持安靜）'}，開運擺設${before ? '先' : '改'}放在${whereLong(spot, ys)}。`);
   }
   let next = null;
   if (before) {
@@ -548,7 +592,9 @@ export function buildFengshui({ bazi = null, ziwei = null, birth, gender = null,
   // 2032 年 3 月九紫到西北，同一張表上面才寫「五黃在「西北」，不要放紅色或點燈」
   const w9 = badAt(bad, m9.dir);
   plan.push(`這個月（${month.from.m}/${month.from.d}–${month.to.m}/${month.to.d}）：五黃飛到「${place(m5.dir)}」，那裡這個月也不要動工；九紫到「${place(m9.dir)}」，${w9 ? `那裡${now}有${w9.join('、')}，保持乾淨就好、不加強擺設` : '可以加強擺設'}。`);
-  if (personal) plan.push(`床頭與辦公座位不要放在你的絕命方「${personal.stars.find((s) => s.key === '絕命').dir}」與五鬼方「${personal.stars.find((s) => s.key === '五鬼').dir}」。`);
+  if (personal) plan.push(`${tot ? '孩子的床和常坐的位置' : '床頭與辦公座位'}不要放在你的絕命方「${personal.stars.find((s) => s.key === '絕命').dir}」與五鬼方「${personal.stars.find((s) => s.key === '五鬼').dir}」。`);
+
+  if (safe) plan.push(`安全第一：${safe}`);
 
   return {
     ys,
@@ -561,14 +607,16 @@ export function buildFengshui({ bazi = null, ziwei = null, birth, gender = null,
     corner,
     rules: CORNER_RULES,
     items,
-    fish: fishAdvice(ys, before
+    room,
+    // 魚缸會被拉倒，等孩子大一點再說（畫面上學齡前不列養魚）
+    fish: tot ? null : fishAdvice(ys, before
       ? fishWhere({ sheng, fs: nfs, bad: badDirs(nfs), label: '立春起', prev: bad })
       : fishWhere({ sheng, fs, bad, label: '今年' })),
-    store: { bazi: baziWealthStore(bazi, today.y), ziwei: ziweiWealthStore(ziwei) },
-    desk: deskAdvice(personal, ys, facing),
+    store: { bazi: baziWealthStore(bazi, today.y, tot), ziwei: ziweiWealthStore(ziwei, tot) },
+    desk: tot ? bedAdvice(personal, facing) : deskAdvice(personal, ys, facing),
     // 座位卡外面那一句：面向哪裡在重點卡（head）講過，這裡只講靠山、門和桌面；每一條怎麼做、改不了怎麼辦在 desk
-    deskLead: `背後靠實牆、不正對門口、頭上沒有橫樑；桌面左高右低、保持清爽${ys ? `，放${ELEMENT_ITEMS[ys.primary].desk.split('、')[0]}` : ''}。`,
-    kuaNow: kuaNow({ personal, bad, nbad: before ? badDirs(nfs) : null, facing }),
+    deskLead: tot ? '床頭靠實牆、不正對房門、頭上沒有橫樑；櫃子固定在牆上，床離窗戶和窗簾繩遠一點。' : `背後靠實牆、不正對門口、頭上沒有橫樑；桌面左高右低、保持清爽${ys ? `，放${ELEMENT_ITEMS[ys.primary].desk.split('、')[0]}` : ''}。`,
+    kuaNow: kuaNow({ personal, bad, nbad: before ? badDirs(nfs) : null, facing, tot }),
     bad,
     clash,
     spot,
@@ -576,8 +624,39 @@ export function buildFengshui({ bazi = null, ziwei = null, birth, gender = null,
     next,
     placeNote: placeNote({ year, spot, items, before, next }),
     plan,
-    head: headOf({ items, spot, next, before, fs, month, personal, facing }),
+    head: headOf({ items, spot, next, before, fs, month, personal, facing, tot, room, safe }),
   };
+}
+
+/** 常坐的位置面向哪一邊最好、其次哪兩邊（座位卡和孩子的房間共用） */
+function faceRule(personal, facing) {
+  const d = (k) => personal.stars.find((s) => s.key === k).dir;
+  // 生氣、天醫、延年剛好是太歲時不叫人面向（可坐不可向）：拿掉那一個、寫出原因，其他照排
+  const face = facesOf(personal, facing);
+  const name = (f) => `${f.k === '生氣' ? '你的生氣方' : f.k}「${f.dir}」`;
+  const no = (f) => `${name(f)}${f.t.is}太歲所在，${f.t.lead}座位不要面向${f.dir}`;
+  const ok = face.filter((f) => !f.t);
+  const rest = face.slice(1).filter((f) => f.t).map((f) => `${no(f)}。`).join('');
+  let rule = `面向你的生氣方「${d('生氣')}」最好；其次是天醫「${d('天醫')}」或延年「${d('延年')}」。`;
+  if (face[0].t) rule = `${no(face[0])}，改面向${ok.map(name).join('或')}。${rest}`;
+  else if (rest) rule = `面向你的生氣方「${d('生氣')}」最好；其次是${ok.slice(1).map(name).join('或')}。${rest}`;
+  return rule;
+}
+
+/**
+ * 學齡前（未滿 6 歲）：孩子沒有辦公桌，這張卡改講床和房間。前兩條是方位，後面是會出事的地方（出處見 DECISIONS「學齡前的安全說法」）
+ * @returns {{rule:string, fix:string}[]}
+ */
+function bedAdvice(personal, facing = () => null) {
+  const d = (k) => personal.stars.find((s) => s.key === k).dir;
+  return [
+    { rule: '床頭靠實牆，不要正對房門，也不要在橫樑下面。', fix: '房門、橫樑躲不掉，就把床往旁邊挪。' },
+    personal ? { rule: `坐著吃飯、玩的位置：${faceRule(personal, facing)}`, fix: `至少不要面向絕命「${d('絕命')}」。` } : null,
+    { rule: '床不要靠窗，窗簾繩收到孩子碰不到的高度。', fix: '只能靠窗的話，窗戶裝安全鎖。' },
+    { rule: '櫃子、書架固定在牆上，桌角包起來，插座蓋好。', fix: '' },
+    { rule: '一歲前，床上不放枕頭、棉被和玩偶（國民健康署的安全睡眠建議）。', fix: '' },
+    { rule: '水晶、小擺件、電池、藥收進孩子打不開的櫃子；植物和魚缸等孩子大一點再擺。', fix: '' },
+  ].filter(Boolean);
 }
 
 /**
@@ -589,17 +668,8 @@ function deskAdvice(personal, ys, facing = () => null) {
   const deskItem = ys ? ELEMENT_ITEMS[ys.primary].desk.split('、')[0] : '圓葉小盆栽';
   if (personal) {
     const d = (k) => personal.stars.find((s) => s.key === k).dir;
-    // 生氣、天醫、延年剛好是太歲時不叫人面向（可坐不可向）：拿掉那一個、寫出原因，其他照排
-    const face = facesOf(personal, facing);
-    const name = (f) => `${f.k === '生氣' ? '你的生氣方' : f.k}「${f.dir}」`;
-    const no = (f) => `${name(f)}${f.t.is}太歲所在，${f.t.lead}座位不要面向${f.dir}`;
-    const ok = face.filter((f) => !f.t);
-    const rest = face.slice(1).filter((f) => f.t).map((f) => `${no(f)}。`).join('');
-    let rule = `面向你的生氣方「${d('生氣')}」最好；其次是天醫「${d('天醫')}」或延年「${d('延年')}」。`;
-    if (face[0].t) rule = `${no(face[0])}，改面向${ok.map(name).join('或')}。${rest}`;
-    else if (rest) rule = `面向你的生氣方「${d('生氣')}」最好；其次是${ok.slice(1).map(name).join('或')}。${rest}`;
     items.push({
-      rule,
+      rule: faceRule(personal, facing),
       fix: `至少不要面向絕命「${d('絕命')}」；在桌面靠${d('生氣')}的那一角放${deskItem}，手機、常用的文件也放那一側。`,
     });
   }

@@ -9,9 +9,10 @@ import { castByCoins } from '../js/core/iching-coins.js';
 import { analyzeLiuyao } from '../js/core/liuyao.js';
 import { interpret } from '../js/core/iching-interpret.js';
 import { TOPICS, overall, liuyaoVerdict } from '../js/core/jiehuo.js';
-import { ELEMENT_ITEMS, walkDirs } from '../js/core/fengshui.js';
+import { ELEMENT_ITEMS, totRoom, walkDirs } from '../js/core/fengshui.js';
 import { jargonIn, voiceProblems } from '../scripts/copy-rules.mjs';
 import { termsIn } from '../js/core/glossary.js';
+import { totBad } from './helpers/tot.js';
 
 const WHEN = { y: 2026, m: 12, d: 13, h: 10, mi: 0 };
 
@@ -238,4 +239,16 @@ test('每一卦（梅花 384 種、金錢卦 64 卦 × 14 種動法）看得到�
   }
   assert.equal(n, 384 + 64 * sets.length);
   assert.deepEqual(problems.slice(0, 5), []);
+});
+
+test('開運：學齡前的孩子寫房間用什麼，不叫他桌上放水晶、盆栽；其他年紀照舊', () => {
+  const d = { y: 2026, m: 12, d: 13 };
+  for (const el of Object.keys(ELEMENT_ITEMS)) {
+    const ys = { primary: el, secondary: el === '木' ? '火' : '木' };
+    const of = (room) => by(storyOf(castByTime(WHEN), 'work', { extra: { who: '小芽', ys, items: ELEMENT_ITEMS[el], walk: walkDirs(ys, d), ...(room && { room }) } })).開運.text;
+    const tot = of(totRoom(el));
+    assert.ok(tot.endsWith(`；孩子的房間用${totRoom(el)}。`), tot);
+    assert.equal(totBad(tot), null, tot);
+    assert.ok(of('').endsWith(`；桌上可以放${ELEMENT_ITEMS[el].desk.split('、')[0]}。`), el);
+  }
 });

@@ -7,6 +7,7 @@
 細節、化解、加分、搭配看的說明。產生這些字的模組：`topics.js`、`master-texts.js`、`today-master.js`、`synthesis.js`／`synthesis-texts.js`、`maya-master.js`、
 `couple.js`、`jobs.js`（careerMaster、careerPlan）、`work-fit.js`、`palm-texts.js`（palmMaster，2026-12-13 加），和它們引用的文字表。
 姓名分析分數旁的白話（`name.js` 的 `plain`，第一句是直講及不及格的斷語）也照這份寫。
+看別人時的「你」見 `.claude/rules/who-voice.md`；照年紀換講法（學齡前、上學的孩子、大人、長輩）見 `.claude/rules/life-stage.md`。
 2026-12-13 起也包括「老師說」的白話敘述：`today-story.js`（運勢的今天）、`span-story.js`（這個月、今年）、`jiehuo-story.js`（解惑的老師解卦）。
 
 自動檢查：`scripts/copy-rules.mjs` 的 `VOICE_RULES`、`yearsWithoutAge`、`JARGON`。單元測試的 `lintMaster`（`tests/helpers/copy-lint.js`）

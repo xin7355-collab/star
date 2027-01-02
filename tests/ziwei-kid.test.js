@@ -16,6 +16,7 @@ import { lifeAt } from '../js/core/age.js';
 import { buildCareer } from '../js/core/career.js';
 import { voiceProblems } from '../scripts/copy-rules.mjs';
 import { lintMaster } from './helpers/copy-lint.js';
+import { totBad } from './helpers/tot.js';
 
 const TODAY = { y: 2026, m: 12, d: 16 };
 // 孩子不會碰到的大人的事（宮管的事、做法、大限重點都不能出現）
@@ -204,12 +205,16 @@ test('還沒走第一步大限（童限）：不把別的宮標成「現在這�
 
 test('工作與未來方向的紫微大限：童限不標成現在，下一步是第一步大限；小時候那步講孩子的事，和紫微工具同一句', () => {
   const future = (date, h, gender) => buildCareer({ ziwei: chart(date, h, gender), birth: date, today: TODAY, lifePathNumber: 5 }).future.decade;
-  // 2023/8/22 01:00 男：虛歲 4 歲還在童限，以前會寫「現在大限（虛歲 26–35 歲）」
+  // 2023/8/22 01:00 男：虛歲 4 歲還在童限，以前會寫「現在大限（虛歲 26–35 歲）」。下一步從虛歲 6 歲起，講給現在未滿 6 歲的孩子聽，
+  // 照學齡前的講法（2027-01-02，和紫微工具同一句）
   const pre = future({ y: 2023, m: 8, d: 22 }, 1, '男');
   assert.equal(pre.current, null);
   assert.equal(pre.next.ages, '虛歲 6–15 歲');
-  assert.equal(pre.next.focus, decadeFocus(pre.next.palace, 6));
+  assert.equal(pre.next.focus, decadeFocus(pre.next.palace, 6, 'tot'));
+  const pz = ziweiSummary(chart({ y: 2023, m: 8, d: 22 }, 1, '男'), { life: 'tot' });
+  assert.equal(pre.next.focus, pz.decades[0].focus);
   assert.doesNotMatch(pre.next.focus, ADULT);
+  assert.equal(totBad(pre.next.focus), null, pre.next.focus);
   // 小寶：現在那步（6–15 歲）和紫微工具標的同一宮、同一句孩子的講法
   const z = chart({ y: 2020, m: 5, d: 5 }, 10, '男');
   const kid = future({ y: 2020, m: 5, d: 5 }, 10, '男');

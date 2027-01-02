@@ -1,7 +1,7 @@
 // 看小孩、看爸媽時的講法（2026-12-15 使用者：「修」——上一輪回報的兩點）：
 // 1. 以前未滿六十歲的人一律用上班族的講法，看六歲小孩也寫「有晚輩、學生聽他說」「多跑客戶、多接案子」「長輩的意見聽完，自己拍板」。
 // 2. 五種人的名字只有一套，看六歲小孩寫成「他帶的人、聽他說話的人」，看媽媽寫成「你是她的「跟她並肩打拚的人」：照平常來往就好」。
-// 現在分三種年紀（age.js 的 lifeAt）：未滿 18 歲 young、18–59 歲 work、六十歲以上 old。離線可跑。
+// 現在分四種年紀（age.js 的 lifeAt）：未滿 6 歲 tot（2027-01-02 加）、6–17 歲 young、18–59 歲 work、六十歲以上 old。離線可跑。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBazi, yongShen } from '../js/core/bazi.js';
@@ -13,6 +13,7 @@ import { ROLE_NAME, domainsFor, PEOPLE_DOMAINS, OLD_DOMAINS, KID_NAME, KID_TIP, 
 import { lifeAt } from '../js/core/age.js';
 import { backText, backNote } from '../js/core/person-card.js';
 import { lintMaster } from './helpers/copy-lint.js';
+import { totBad, totMaster } from './helpers/tot.js';
 import { pickTop } from '../js/ui/master.js';
 import { jargonIn, voiceProblems } from '../scripts/copy-rules.mjs';
 
@@ -22,7 +23,8 @@ const chart = (input, gender = '男') => {
   const bazi = buildBazi(input, { gender, today: TODAY });
   return { bazi, ys: yongShen(bazi) };
 };
-// 虛構人物：小寶（2020/5/5 10:00，男，6 歲）、小安（2011/9/9 08:00，女，15 歲）、媽媽陳美玲（民國 51/11/20 09:00，女，64 歲）
+// 虛構人物：小芽（2026/2/10 10:00，女，十個月大）、小寶（2020/5/5 10:00，男，6 歲）、小安（2011/9/9 08:00，女，15 歲）、媽媽陳美玲（民國 51/11/20 09:00，女，64 歲）
+const TOT = at(2026, 2, 10);
 const KID = at(2020, 5, 5);
 const TEEN = at(2011, 9, 9, { h: 8, mi: 0 });
 const MOM = at(1962, 11, 20, { h: 9, mi: 0 });
@@ -30,28 +32,34 @@ const MOM = at(1962, 11, 20, { h: 9, mi: 0 });
 const WORK_WORDS = /案子|主管|客戶|合夥|生意|作保|同事|求職|帶新人|教學生|晚輩|回診|人脈|帶的人|並肩打拚|自己拍板|參考就好|錢的事|介紹工作|寫文章/;
 const shown = (m) => [m.lead || '', m.verdict, ...m.points.flatMap((p) => [p.claim, p.so]), m.closing].join('｜');
 
-test('年紀分三段：未滿 18 歲 young、18–59 歲 work、六十歲以上 old；沒有出生年當 work', () => {
-  assert.equal(lifeAt(2020, 2026), 'young');
+test('年紀分四段：未滿 6 歲 tot、6–17 歲 young、18–59 歲 work、六十歲以上 old；沒有出生年當 work', () => {
+  assert.equal(lifeAt(2026, 2026), 'tot');
+  assert.equal(lifeAt(2021, 2026), 'tot'); // 今年 5 歲
+  assert.equal(lifeAt(2020, 2026), 'young'); // 今年 6 歲：上小學
   assert.equal(lifeAt(2009, 2026), 'young'); // 今年 17 歲
   assert.equal(lifeAt(2008, 2026), 'work'); // 今年 18 歲（台灣 18 歲成年）
   assert.equal(lifeAt(1967, 2026), 'work'); // 59 歲
   assert.equal(lifeAt(1966, 2026), 'old');
   assert.equal(lifeAt(null, 2026), 'work');
+  assert.equal(lifeOf(chart(TOT, '女').bazi, TODAY.y), 'tot');
   assert.equal(lifeOf(chart(KID).bazi, TODAY.y), 'young');
   assert.equal(lifeOf(chart(TEEN, '女').bazi, TODAY.y), 'young');
 });
 
-test('五種人的名字照年紀換：上班年紀照使用者確認的規格不動；看孩子、看爸媽各一套，名字都是「…的人」', () => {
+test('五種人的名字照年紀換：上班年紀照使用者確認的規格不動；看學齡前、看孩子、看爸媽各一套，名字都是「…的人」', () => {
   // 上班年紀：使用者確認過的規格
   assert.deepEqual(PEOPLE_ROLES.map((r) => say(ROLE_NAME[r], 'work', '你')),
     ['照顧你、指點你的人', '跟你並肩打拚的人', '你帶的人、聽你說話的人', '帶資源和機會給你的人', '給你目標、管得住你的人']);
   // 看六歲小孩：不寫「他帶的人」「跟他並肩打拚的人」
   assert.deepEqual(PEOPLE_ROLES.map((r) => say(ROLE_NAME[r], 'young', '他')),
     ['照顧他、教他的人', '跟他一起玩、一起學的人', '聽他說、看他表現的人', '帶他見世面、給他機會的人', '替他訂規矩、管得住他的人']);
+  // 看十個月大的孩子：還不會自己去學、去表現，講的是誰陪著、誰帶著
+  assert.deepEqual(PEOPLE_ROLES.map((r) => say(ROLE_NAME[r], 'tot', '她')),
+    ['照顧她、陪著她的人', '跟她一起玩的人', '看她表演、替她拍手的人', '帶她出去看新東西的人', '替她訂規矩、帶作息的人']);
   // 看媽媽：你是她的「陪她作伴的人」，不是「跟她並肩打拚的人」
   assert.deepEqual(PEOPLE_ROLES.map((r) => say(ROLE_NAME[r], 'old', '她')),
     ['照顧她、扶持她的人', '陪她作伴的人', '聽她說話、跟她學的人', '帶資源和機會給她的人', '督促她、管得住她的人']);
-  for (const life of ['work', 'old', 'young']) {
+  for (const life of ['work', 'old', 'young', 'tot']) {
     for (const r of PEOPLE_ROLES) {
       const n = say(ROLE_NAME[r], life, '她');
       assert.ok(n.endsWith('的人'), `${life} ${r}：${n}`);
@@ -103,7 +111,8 @@ test('看六歲的小寶：老師卡、五種人卡、人生階段、弱點、�
 });
 
 test('掃 340 個未滿 18 歲的生日：看得到的字都是孩子的講法、都過口吻檢查；卡關找誰不會落到適量就好；每一種分支都掃到', () => {
-  const seen = { much: 0, lack: 0, none: 0, enoughSpot: 0, enoughMany: 0, you: 0, other: 0 };
+  const each = () => ({ much: 0, lack: 0, none: 0, enoughSpot: 0, enoughMany: 0, you: 0, other: 0 });
+  const all = { tot: each(), young: each() };
   for (let i = 0; i < 340; i += 1) {
     const y = 2009 + (i % 17);
     const m = 1 + ((i * 5) % 12);
@@ -112,44 +121,54 @@ test('掃 340 個未滿 18 歲的生日：看得到的字都是孩子的講法�
     const { bazi, ys } = chart(at(y, m, d, { h: (i * 7) % 24, mi: 15 }), gender);
     const lv = needLevels(bazi.dayMaster.wx, ys);
     const tag = `${y}/${m}/${d}`;
+    // 2021 年起出生的今年未滿 6 歲：上學的講法也用不上（2027-01-02）
+    const life = lifeAt(y, TODAY.y);
+    const seen = all[life];
+    const fits = (t, at2) => { assert.doesNotMatch(t, WORK_WORDS, at2); if (life === 'tot') assert.equal(totBad(t), null, `${at2}：${t}`); };
     const self = peopleMaster(bazi, ys, { year: TODAY.y });
     const other = peopleMaster(bazi, ys, { name: '小寶', pron: gender === '女' ? '她' : '他', year: TODAY.y, youDm: ['木', '火', '土', '金', '水', null][i % 6] });
     for (const mm of [self, other]) {
-      assert.equal(mm.life, 'young', tag);
+      assert.equal(mm.life, life, tag);
       assert.doesNotMatch(shown(mm), WORK_WORDS, `${tag}：${shown(mm)}`);
+      if (life === 'tot') assert.deepEqual([...totMaster(mm), ...(totBad(mm.lead || '') ? [mm.lead] : [])], [], tag);
       assert.deepEqual(lintMaster(mm, { birthYear: y, year: TODAY.y }), [], tag);
       for (const p of pickTop(mm.points)) assert.deepEqual(voiceProblems(p.claim), [], p.claim);
     }
     if (other.lead) seen.you += 1;
     else seen.other += 1;
-    if (self.points.some((p) => /點子多、愛表現：|講義氣、出手大方：/.test(p.claim))) seen.enoughSpot += 1;
+    if (self.points.some((p) => (life === 'tot' ? /愛唱愛跳、愛表現：|喜歡跟大家玩在一起：/ : /點子多、愛表現：|講義氣、出手大方：/).test(p.claim))) seen.enoughSpot += 1;
     if (self.points.some((p) => p.tone === 'info' && /已經不少/.test(p.claim))) seen.enoughMany += 1;
     const spots = blindSpots(bazi, ys);
     if (!spots.length) seen.none += 1;
     for (const s of spots) {
       seen[s.kind] += 1;
-      const t = weakText(s, { pron: '她', life: 'young' });
-      assert.doesNotMatch(`${t.claim}｜${t.text}`, WORK_WORDS, `${tag}：${t.claim}`);
+      const t = weakText(s, { pron: '她', life });
+      fits(`${t.claim}｜${t.text}`, tag);
     }
-    for (const r of PEOPLE_ROLES) assert.doesNotMatch(helpLine(r, 'young'), WORK_WORDS, r);
-    for (const d of domainsFor('young')) assert.notEqual(stuckPick(d.id, lv, 'young').level, 'enough', `${tag} ${d.label}`);
+    for (const r of PEOPLE_ROLES) fits(helpLine(r, life), r);
+    for (const d of domainsFor(life)) assert.notEqual(stuckPick(d.id, lv, life).level, 'enough', `${tag} ${d.label}`);
   }
-  for (const [k, v] of Object.entries(seen)) assert.ok(v > 0, `${k} 沒有掃到`);
+  for (const [life, seen] of Object.entries(all)) for (const [k, v] of Object.entries(seen)) assert.ok(v > 0, `${life} ${k} 沒有掃到`);
 });
 
-test('卡關找誰（孩子）：每一類在每個領域做的事不重複，也不重講五種人名字裡的字；每一類至少出現在一個領域', () => {
-  const helps = PEOPLE_ROLES.flatMap((r) => helpsOf(r, 'young').map((x) => x.help));
-  assert.equal(new Set(helps).size, helps.length, helps.join('／'));
-  for (const r of PEOPLE_ROLES) assert.ok(helpsOf(r, 'young').length > 0, r);
+test('卡關找誰（孩子、學齡前）：每一類在每個領域做的事不重複，也不重講五種人名字裡的字；每一類至少出現在一個領域', () => {
   const grams = (t) => { const s = t.replace(/、/g, ''); return new Set([...s].slice(1).map((c, i) => s[i] + c)); };
-  for (const d of domainsFor('young')) {
-    for (const x of d.roles) {
-      for (const P of ['你', '她', '小寶']) {
-        const hit = [...grams(x.help)].filter((g) => grams(say(ROLE_NAME[x.role], 'young', P)).has(g));
-        assert.deepEqual(hit, [], `${d.label}・${x.role}：${x.help}`);
+  for (const life of ['young', 'tot']) {
+    const helps = PEOPLE_ROLES.flatMap((r) => helpsOf(r, life).map((x) => x.help));
+    assert.equal(new Set(helps).size, helps.length, helps.join('／'));
+    for (const r of PEOPLE_ROLES) assert.ok(helpsOf(r, life).length > 0, `${life} ${r}`);
+    for (const d of domainsFor(life)) {
+      for (const x of d.roles) {
+        for (const P of ['你', '她', '小寶']) {
+          const hit = [...grams(x.help)].filter((g) => grams(say(ROLE_NAME[x.role], life, P)).has(g));
+          assert.deepEqual(hit, [], `${life} ${d.label}・${x.role}：${x.help}`);
+        }
       }
     }
   }
+  // 學齡前的選單：沒有功課、考試那一類，每一項都是大人帶得到的事
+  for (const d of domainsFor('tot')) for (const t of [d.label, ...d.roles.map((x) => x.help)]) assert.equal(totBad(t), null, t);
+  assert.notDeepEqual(domainsFor('tot').map((d) => d.label), domainsFor('young').map((d) => d.label));
   // 上班年紀的領域不動；六十歲以上換掉「工作」那一項（下一個測試）
   assert.equal(domainsFor('work'), PEOPLE_DOMAINS);
   assert.equal(domainsFor('old'), OLD_DOMAINS);

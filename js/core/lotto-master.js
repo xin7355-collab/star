@@ -121,7 +121,7 @@ function because(d, which) {
  * @param {object} o
  * @param {object[]} o.list windfallOutlook().list（七天，第一天是今天）
  * @param {object|null} o.natal natalWealth(bazi)
- * @param {'young'|'work'|'old'} [o.life]
+ * @param {'tot'|'young'|'work'|'old'} [o.life]
  * @param {string} [o.natalText] 「天生靠哪一種財」的為什麼（長輩先換好講法）；沒給就用 natal.lines
  * @param {boolean} [o.noHour] 沒有出生時間：「換年換日」不講 23 點後出生算哪一天，外面多一行少看了什麼
  */

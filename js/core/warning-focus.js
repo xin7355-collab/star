@@ -7,6 +7,7 @@
 // 受傷，沒有特指交通；屬鼠碰午年，傳統第一句講的是沖太歲。所以改名「意外與出門安全」、寫出處，碰到太歲先講太歲。
 
 import { PILLAR_THEME } from './warning-texts.js';
+import { withTot } from './age.js';
 
 /**
  * 「今年要注意」的生活領域（代號和交叉分析的主題相同；整體狀態、學業沒有預警會對到，不列）。
@@ -34,7 +35,20 @@ export const FOCUS = {
  * 八十一歲的阿嬤寫「多關心家中長輩」。日柱在孩子是自己的生活與心情、月柱是讀書與同學（age.js 的 YOUNG_LIUNIAN），
  * 所以孩子的感情改「心情」、工作改「學業與同學」。
  */
-export const FOCUS_LIFE = {
+export const FOCUS_LIFE = withTot({
+  // 學齡前（2027-01-02）：注意的事由大人做。健兒門診、預防針照時間去，不挑日子
+  tot: {
+    travel: {
+      advice: '過馬路抱好、牽好，坐車坐安全座椅；家裡的桌角、插座包好，窗邊、樓梯口擋好。',
+      note: '出處：災煞古書又名白虎煞，主突發的意外；羊刃是剛強衝動、容易和人起衝突或受傷。古書沒有特指交通和居家，提醒安全座椅、包桌角是現代生活的套用。',
+    },
+    health: { advice: '作息固定，吃飽睡飽；不舒服早點看醫生，健兒門診、預防針照時間去。' },
+    family: { advice: '家裡有變動（搬家、換人照顧）時，作息先固定下來；家人多陪伴、多照應。' },
+    money: { label: '東西與花費', advice: '玩具、衣服夠用就好，壓歲錢爸媽先存好。' },
+    love: { advice: '心情起伏比較大，多抱一抱；大人先穩住，累了先睡。' },
+    career: { label: '學習與玩伴', advice: '換環境、換照顧的人要時間適應，先帶去看過，再慢慢加時間。' },
+    change: { advice: '搬家、換環境這類大事，先帶去看過；一次換一樣，不要同時來。' },
+  },
   young: {
     travel: {
       advice: '上下學、過馬路、騎腳踏車多留意，大人多陪同；運動、爬高、玩耍多留意。',
@@ -58,7 +72,7 @@ export const FOCUS_LIFE = {
     career: { label: '手上的事', advice: '手上的事和朋友來往容易有變動、摩擦，重要的事留文字紀錄，不急著做大改變。' },
     change: { advice: '搬家、大筆花費這類大決定先和家人商量、留退路，不要一次到位。' },
   },
-};
+});
 
 /** 某個領域照年紀的講法（label、advice、note）：孩子、長輩蓋在大人版上面 */
 export const focusWords = (topic, life = 'work') => ({ ...FOCUS[topic], ...((FOCUS_LIFE[life] && FOCUS_LIFE[life][topic]) || {}) });

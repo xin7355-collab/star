@@ -143,9 +143,10 @@ export function buildLifeline({ bazi = null, ziwei = null, natal = null, birth, 
       }
       add('八字', 'bad', `要注意：${sy.watch}`);
     }
-    // 行星回歸是占星：照列，不影響等級
+    // 行星回歸是占星：照列，不影響等級。十歲以前不可能有（木星一圈快 12 年、土星 29 年）：剛出生頭兩年行星還沒離開
+    // 出生時的位置，以前會算成回歸（十個月大的小芽，虛構：今年寫「土星回歸」「木星回歸」，2027-01-02 重現）
     const sky = [];
-    if (slow) {
+    if (slow && year - birth.y >= 10) {
       const r = returnsCached(natal, slow, year);
       for (const [hit, k, v] of [['saturn', '土星回歸', -1], ['jupiter', '木星回歸', 1], ['uranus', '天王星對分', -1]]) {
         if (!r[hit]) continue;

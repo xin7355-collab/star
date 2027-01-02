@@ -8,6 +8,7 @@ import { CENTER_STATE, centerSay, channelFact, channelSay, hdMaster, hdNotice, o
 import { pickTop } from '../js/core/master-pick.js';
 import { prng } from '../js/core/star-fall.js';
 import { lintMaster } from './helpers/copy-lint.js';
+import { totBad, totMaster } from './helpers/tot.js';
 import { restated } from '../scripts/copy-rules.mjs';
 
 const YEAR = 2026;
@@ -57,6 +58,14 @@ test('每一種盤都有字：36 條通道、13 種做決定、12 種人生角�
   }
   assert.deepEqual(Object.keys(texts.KID.decide).sort(), Object.keys(texts.DECIDE).sort(), '孩子做決定的做法每一種都要有');
   assert.deepEqual(Object.keys(texts.KID.open).sort(), Object.keys(texts.CENTER_SAY).sort());
+  // 學齡前（2027-01-02）：這一段的孩子不會自己做決定，每一種都要有大人怎麼做的講法；通道的做法也全部另寫
+  const T = texts.TOT;
+  assert.deepEqual(Object.keys(T.decide).sort(), [...Object.keys(texts.DECIDE), 'unsure'].sort());
+  assert.deepEqual(Object.keys(T.role).sort(), Object.keys(texts.PROFILES).sort());
+  assert.deepEqual(Object.keys(T.open).sort(), Object.keys(texts.CENTER_SAY).sort());
+  assert.deepEqual(Object.keys(T.use).sort(), Object.keys(texts.CHANNEL_SAY).sort());
+  assert.deepEqual(Object.keys(T.blocks), Object.keys(texts.BLOCKS).filter((k) => texts.BLOCKS[k]));
+  assert.deepEqual(Object.keys(T.closing).sort(), [...Object.keys(texts.CLOSING), 'any'].sort());
 });
 
 test('字過得了老師卡的共用檢查：孩子、大人、長輩、沒填出生時間都掃', () => {
@@ -87,7 +96,33 @@ test('共用的字不分年紀：六歲和八十歲都念得下去', () => {
   assert.ok(shared.length > 250);
   assert.deepEqual(shared.filter((x) => ONLY.test(x)), []);
   assert.deepEqual(flat(texts.KID).filter((x) => /主管|老闆|客戶|同事|創業|升遷|上班|薪水|投資|停損|桃花|戀愛|結婚|晚輩|孫/.test(x)), []);
+  // 學齡前那一份：不講上學、比賽、管錢，也不叫孩子自己去問、自己決定；不寫對小小孩有危險的事
+  const tot = flat(texts.TOT);
+  assert.ok(tot.length > 120, String(tot.length));
+  assert.deepEqual(tot.filter((x) => ONLY.test(x) || totBad(x)), []);
   assert.deepEqual(flat(texts.OLD).filter((x) => /主管|老闆|客戶|同事|創業|升遷|上班|薪水|投資|停損|桃花|戀愛|讀書|功課|考試|同學/.test(x)), []);
+});
+
+test('學齡前（未滿 6 歲）：整張卡都是大人怎麼帶的講法，過得了共用檢查；盤、斷語裡的通道和大人同一份', () => {
+  for (const t of moments(260, 2021, 2026, 2021)) {
+    const birthYear = new Date(t + TPE).getUTCFullYear();
+    const chart = humanDesign(t);
+    const m = hdMaster({ chart, birthYear, year: YEAR });
+    assert.deepEqual(totMaster(m), [], m.verdict);
+    assert.deepEqual(lintMaster(m, { birthYear, year: YEAR }), [], m.verdict);
+    assert.deepEqual(topRepeats(m), [], m.verdict);
+    assert.equal(new Set(m.points.map((p) => p.claim)).size, m.points.length, m.verdict);
+    const adult = hdMaster({ chart, birthYear: 1990, year: YEAR });
+    assert.equal(m.badge, adult.badge);
+    assert.deepEqual(m.points.filter((p) => p.inVerdict).map((p) => p.claim), adult.points.filter((p) => p.inVerdict).map((p) => p.claim));
+  }
+  // 沒填出生時間也一樣
+  for (const t of moments(20, 2021, 2026, 2022)) { const { m } = untimed(t); assert.deepEqual(totMaster(m), [], m.verdict); }
+  // 滿 6 歲那年起照上學的孩子講，5 歲還是學齡前
+  const chart = humanDesign(Date.UTC(2020, 4, 5, 2));
+  const so = (birthYear) => pickTop(hdMaster({ chart, birthYear, year: YEAR }).points)[0].so;
+  assert.notEqual(so(2021), so(2020));
+  assert.equal(so(2020), so(2012));
 });
 
 test('照年紀講：同一張盤，孩子、大人、長輩的做法不一樣，理由一樣', () => {

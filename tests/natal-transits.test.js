@@ -135,6 +135,25 @@ test('白話：順的相位＝好、不順的＝要小心、合相看行星性�
   assert.match(saturn.text, /^土星回歸/);
 });
 
+// 2027-01-02 重現（虛構的小芽，2026/2/10 10:00）：十個月大的行運寫「木星回歸（約每 12 年一次）」「土星回歸…人生階段的大考」——
+// 出生頭兩年木星、土星還在出生時的位置附近，不是繞了一圈回來
+test('剛出生頭兩年：木星、土星還沒離開出生時的位置，不列成回歸；太陽每年回來一次照列，十一歲前後的第一次木星回歸照列', () => {
+  const baby = natalOf({ y: 2026, m: 2, d: 10 }, 10, 0);
+  const noTime = natalOf({ y: 2026, m: 2, d: 10 }, null);
+  const SELF = ['木星', '土星'].map((n) => `行運${n} 合相 本命${n}`);
+  const seen = (natal, from, to) => natalTransits(natal, { from, to, bodies: SLOW_BODIES }, { tz: TZ, life: 'tot' }).aspects.map((a) => a.title).filter((t) => SELF.includes(t));
+  // 條件真的碰得到：同一段期間，木星、土星離出生時的位置在 2° 內
+  const now = Date.UTC(2026, 2, 1);
+  for (const k of ['Jupiter', 'Saturn']) assert.ok(sep(bodyLongitude(k, now), baby.positions[k].lon) < 3, k);
+  for (const n of [baby, noTime]) {
+    assert.deepEqual(seen(n, { y: 2026, m: 2, d: 11 }, { y: 2026, m: 3, d: 1 }), []);
+    assert.deepEqual(seen(n, { y: 2026, m: 1, d: 1 }, { y: 2027, m: 12, d: 31 }), []);
+  }
+  assert.deepEqual(seen(baby, { y: 2037, m: 1, d: 1 }, { y: 2037, m: 12, d: 31 }), ['行運木星 合相 本命木星']);
+  const birthday = natalTransits(baby, { from: { y: 2027, m: 2, d: 10 }, to: { y: 2027, m: 2, d: 10 }, bodies: FAST_BODIES }, { tz: TZ, life: 'tot' });
+  assert.match(find(birthday, '行運太陽 合相 本命太陽').text, /^太陽回到出生時的位置/);
+});
+
 test('資料不完整：沒有出生時間不看月亮、上升點、天頂；沒有出生地不看上升點、天頂；都會講清楚少看了什麼', () => {
   const today = { y: 2026, m: 12, d: 6 };
   const dateOnly = run(natalOf({ y: 1990, m: 8, d: 15 }, null), 'month', today);

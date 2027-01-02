@@ -13,6 +13,7 @@
 
 import { ACT_LIFE, WINDFALL_OLD } from './timing-life.js';
 import { GAP_DAY } from './data-gap.js';
+import { isKid } from './age.js';
 
 const AWAKE = (x) => x.start >= '07:00' && x.start <= '21:00';
 
@@ -68,7 +69,7 @@ function fromAreas(pts, windfall, areas, life) {
 
 /** 偏財的一句話（孩子不講）；「平穩」就是沒有訊號，不講。財神方位放在「時機」 */
 function fromWindfall(windfall, life) {
-  if (!windfall || life === 'young' || windfall.level === '平穩') return null;
+  if (!windfall || isKid(life) || windfall.level === '平穩') return null;
   return { tone: windfall.level === '保守為宜' ? 'bad' : 'good', text: end((life === 'old' && WINDFALL_OLD.get(windfall.level)) || windfall.advice) };
 }
 

@@ -1001,6 +1001,39 @@ async function tour(browser, width, prefix, opts) {
   return files;
 }
 
+/**
+ * 正在看的人是學齡前的孩子（2027-01-02 起另一套講給照顧的大人聽的字，配對整個不算）：名字 20 字，量字最長的樣子。
+ * 只走版面和大人不一樣的幾頁：運勢、綜合解讀、工作（沒有本事卡和時間軸）、開運佈置（多一行安全提醒）、配對（兩張說明卡）。
+ * 第一位是自己（App 從自己開始配），第二位選孩子才會出現「不算配對」那張，標題是「我 × 20 字的名字」
+ */
+const KID = { id: `p-${hex(51)}`, name: LONG_PEOPLE[1].name, fullName: '司馬諸葛小芽', bloodType: 'A', birthOrder: 1, gender: '女', self: false, relation: 'child', createdAt: '2026-11-24T00:00:00.000Z', raw: { ...rawOf(0), year: 2026, month: 2, day: 10, knowTime: true, time: '10:00' } };
+async function kidTour(browser, width, prefix) {
+  const files = [];
+  const { ctx, page } = await openApp(browser, width, { people: [ME, KID], activeIdx: 1, fixedTime: '2027-01-02T10:00:00+08:00' });
+  await page.waitForSelector('#today-hero');
+  await page.waitForSelector('#almanac .chip-row.yi .chip');
+  await page.waitForSelector('#choose-day .heat');
+  files.push(await snap(page, `${prefix}today`, width));
+  await tab(page, 'destiny');
+  await page.waitForSelector('#view-destiny details.area');
+  files.push(await snap(page, `${prefix}reading`, width));
+  await tool(page, 'career');
+  await page.waitForSelector('#job-master .master-verdict');
+  files.push(await snap(page, `${prefix}career`, width));
+  await tool(page, 'fengshui');
+  await page.waitForSelector('#view-destiny .luoshu');
+  files.push(await snap(page, `${prefix}fengshui`, width));
+  await oracle(page, '配對');
+  await page.waitForSelector('#match-kid');
+  await page.locator('#oracle-match .seg label', { hasText: '精準' }).click();
+  await page.locator('#oracle-match').getByRole('combobox', { name: '第 2 位', exact: true }).selectOption(KID.id);
+  await page.locator('#oracle-match').getByRole('button', { name: '開始配對' }).click();
+  await page.waitForSelector('#match-minor');
+  files.push(await snap(page, `${prefix}match`, width));
+  await ctx.close();
+  return files;
+}
+
 // 長內容組正在看的人（第 3 個）：有逐題答案的測驗（企業型都不喜歡、外向性正反題都選像我、情緒穩定都選中間）
 // 和三件人生大事——綜合解讀的「測驗和命盤不一樣」、時辰對照的推測排序才有內容可以量
 async function withQuizAndEvents(people) {
@@ -1031,7 +1064,10 @@ async function capture(browser, group) {
       files.push(...(await starTour(browser, width)));
     }
   } else if (group === 'long') {
-    for (const width of [320, 390]) files.push(...(await tour(browser, width, 'long-', { people: LONG, history: LONG_HISTORY, fixedTime: '2027-12-31T10:00:00+08:00', mockAi: true })));
+    for (const width of [320, 390]) {
+      files.push(...(await tour(browser, width, 'long-', { people: LONG, history: LONG_HISTORY, fixedTime: '2027-12-31T10:00:00+08:00', mockAi: true })));
+      files.push(...(await kidTour(browser, width, 'long-kid-')));
+    }
   } else if (group === 'wide') {
     files.push(...(await tour(browser, 1440, 'wide-', { people: LONG, history: LONG_HISTORY, fixedTime: '2027-12-31T10:00:00+08:00', mockAi: true })));
   } else {

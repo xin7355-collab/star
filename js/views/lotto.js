@@ -14,7 +14,7 @@ import { partsList } from '../ui/parts.js';
 import { masterCard } from '../ui/master.js';
 import { processFold, reloadCard } from '../ui/fold.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
-import { lifeAt } from '../core/age.js';
+import { lifeAt, isKid } from '../core/age.js';
 import { forOtherDay } from '../core/today-story.js';
 import { basisText } from '../core/sources.js';
 
@@ -46,7 +46,7 @@ export function mountLotto(root, ctx) {
     const today = zoneToday(DEFAULT_TZ);
     const life = lifeAt(input ? input.date.y : null, today.y);
     // 頁首選的是孩子：不算偏財走勢、不給號碼（運勢也不放孩子的偏財卡），只說為什麼、給一顆換回自己的按鈕
-    if (life === 'young') return [youngCard(person, today), oddsCard(W)];
+    if (isKid(life)) return [youngCard(person, today, life), oddsCard(W)];
     let bazi = null;
     if (input) {
       const b = buildBazi(input, { gender: person.gender || null, sect: settings.sect, solarTime: settings.solarTime, today });
@@ -78,15 +78,15 @@ export function mountLotto(root, ctx) {
   // 為什麼孩子不給號碼（第十三輪）：以前選到 6 歲的小寶（虛構），這裡照大人的講法寫「可以留意獎金、副業、投資機會」，
   // 還給一組「小寶的今日號碼」。零用錢不是偏財，彩券未滿 18 歲不能買；財運專題看孩子時也不列彩券。
   // 頁首選著孩子來這裡，多半是剛看完孩子的運勢、想看自己的號碼：自己滿 18 歲就給一顆按鈕換回自己（和頁首選單一樣，全 App 一起換）
-  function youngCard(person, today) {
+  function youngCard(person, today, life) {
     const me = ctx.getPeople().find((p) => p.self && p !== person);
     const meInput = me ? ctx.inputOf(me) : null;
-    const canSwitch = meInput && lifeAt(meInput.date.y, today.y) !== 'young';
+    const canSwitch = meInput && !isKid(lifeAt(meInput.date.y, today.y));
     return h(
       'section',
       { class: 'card', id: 'lotto-young' },
       cardHead(h, 'balls', '幸運號碼', '滿 18 歲才看'),
-      h('p', { class: 'summary', text: `${person.self ? '' : person.name}未滿 18 歲，不看偏財走勢、不選幸運號碼：零用錢不是偏財，彩券也要滿 18 歲才能買。` }),
+      h('p', { class: 'summary', text: `${person.self ? '' : person.name}未滿 18 歲，不看偏財走勢、不選幸運號碼：${life === 'tot' ? '壓歲錢' : '零用錢'}不是偏財，彩券也要滿 18 歲才能買。` }),
       canSwitch ? h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn primary', text: '看我的號碼', onclick: () => ctx.setActive(me.id) })) : null,
     );
   }

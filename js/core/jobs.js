@@ -21,7 +21,7 @@ import { interestFit, personalityFit, eiOf, hollandCode, RIASEC } from './quiz.j
 import {
   norm, readinessOf, aiEaseOf, MIL_CIVIL, pensionOf, SERVICE_OF, asksService, RANKS,
 } from './work-profile.js';
-import { ageAt, yearAge, lifeAt, ADULT, OLD_AGE, lateInYear } from './age.js';
+import { ageAt, yearAge, lifeAt, ADULT, OLD_AGE, SCHOOL_AGE, lateInYear, isKid, withTot } from './age.js';
 import { worstOf, inOrder } from './levels.js';
 import { natalSpan, yearSpan, withSpan, YEAR_RULE } from './span.js';
 
@@ -40,6 +40,24 @@ export const NATURES = {
   finance: { label: '理財經營型', desc: '跟錢、資源與數字打交道。', jobs: ['財務', '金融', '投資', '會計', '經營管理'], edge: '對數字敏感、懂得配置資源', trap: '太看重短期報酬' },
   mobile: { label: '變動移動型', desc: '常出差、換環境、跑外勤。', jobs: ['外勤業務', '旅遊業', '物流', '記者', '外派'], edge: '適應快、見識廣', trap: '定不下來，累積不夠' },
   public: { label: '公眾溝通型', desc: '面對群眾、建立形象。', jobs: ['公關', '媒體', '主持', '講師', '品牌經營'], edge: '表達力強、有舞台魅力', trap: '太在意別人的評價' },
+};
+
+/**
+ * 學齡前（未滿 6 歲）每一型平常陪著玩什麼：寫具體的一件事，不寫「用得到「邏輯清楚」的活動」這種爸媽不知道要做什麼的話。
+ * 10 個月和 5 歲都用得上：不寫只適合某個月齡的玩具；句尾不含句號（接在「平常陪著玩：」後面）
+ */
+export const TOT_PLAY = {
+  manage: '先玩哪一樣讓孩子選，玩的時候讓孩子帶頭、大人跟著做',
+  expert: '積木、套圈、配對這類動手的玩具',
+  create: '塗鴉、唱歌、編故事輪著來，畫好的貼在牆上',
+  sales: '常帶出門，跟鄰居、親友打招呼、說說話',
+  stable: '玩具有固定的家，玩完大人帶著一起放回去',
+  care: '請孩子幫忙拿東西、陪大人澆花，做到了就說謝謝',
+  research: '問什麼都陪著找答案，圖畫書多備幾本',
+  free: '玩什麼、怎麼玩都讓孩子自己來，大人在旁邊看著',
+  finance: '積木、水果拿來數一數、分一分',
+  mobile: '常帶去公園、動物園，沒去過的地方先繞一圈',
+  public: '唱歌、跳舞、說故事，家人當觀眾',
 };
 
 /**
@@ -765,6 +783,10 @@ function planOf(dist, { from, to, bridge, tenure }) {
 
 // 看孩子：不講應徵、兼職、存生活費，講現在能接觸什麼（大人的步驟對六歲小孩是「先用實習、兼職試水溫」）；
 // 要補的能力、怎麼入行在選項卡上另外列，這裡不重複
+const totPlanOf = (to) => [
+  `路上、圖畫書裡看到「${to.name}」這類的人，就講給孩子聽：在做什麼、幫了誰的忙。`,
+  '扮演、積木這類遊戲多陪著玩：真的喜歡，孩子會一玩再玩。',
+];
 const kidPlanOf = (to) => [
   `現在多接觸「${to.name}」：看相關的書和影片，參加營隊、社團或比賽。`,
   '做出一兩個小作品或比賽成果，留下來就是將來的作品集。',
@@ -827,7 +849,9 @@ export function careerPlan({
   const W = name && name !== '你' ? name : '你';
   // 年紀段和人生時間軸、其他分頁同一條線（年份相減）。第三十三輪以前工作頁用今天的實歲：今年滿 60、生日還沒到的人
   // 時間軸照長輩講，老師總評照大人講（2026-12-18 虛構的三叔：「2031（65 歲）是轉換的好時機」「面試、簽約、遞辭呈的日子…」）
-  const young = life ? life === 'young' : Number.isInteger(age) && age < ADULT;
+  const young = life ? isKid(life) : Number.isInteger(age) && age < ADULT;
+  // 學齡前（未滿 6 歲）：判斷和上學的孩子一樣，做法換成大人陪著玩什麼（KID_TOTAL、totPlanOf）
+  const tot = life ? life === 'tot' : young && age < SCHOOL_AGE;
   // 六十歲以上：不排轉換路線，也不從全部工作裡挑推薦（那是找工作的人用的）；還在上班、有想做的工作，照樣比（第三十一輪）
   const old = life ? life === 'old' : Number.isInteger(age) && age >= OLD_AGE;
   // 孩子還在讀書：存過的「現在的工作」、軍警身分、作息、想換的時間都不算（畫面上也不問）
@@ -875,7 +899,7 @@ export function careerPlan({
     if (ready && (dist === 'far' || dist === 'mid')) dist = dist === 'far' ? 'mid' : 'near';
     // 長輩不排跳板工作（「先到某某累積經驗再轉」是要轉職的人的做法）
     const bridge = dist === 'far' && !old ? bridgeOf(cur, to, { ranked, ys }) : null;
-    const plan = young ? kidPlanOf(to) : old ? [...oldPlanOf(to), ...lawOf(to)] : planOf(dist, { from: cur, to, bridge, tenure });
+    const plan = tot ? totPlanOf(to) : young ? kidPlanOf(to) : old ? [...oldPlanOf(to), ...lawOf(to)] : planOf(dist, { from: cur, to, bridge, tenure });
     if (stepUp(cur, to) >= 2 && !ready) {
       plan.unshift(old ? `「${to.name}」的門檻比現在的工作高（通常要相關學歷或證照）：先查清楚要哪些資格，挑門檻低的方式先接觸。`
         : `「${to.name}」的入行門檻比現在高（通常要相關學歷或證照）：先查清楚要哪些資格，用在職進修、夜間部或職訓補上。`);
@@ -988,7 +1012,7 @@ export function careerPlan({
   const ei = eiOf(quiz);
   for (const it of items) {
     const interest = it.overall.parts.find((x) => x.key === 'interest');
-    if (interest && interest.value <= 35) notes.push({ tone: 'info', text: `興趣測驗：「${it.job.name}」偏「${interest.detail}」，${W}對這幾型的興趣偏低（${interest.value}）：做得來，但成就感來得慢，${young ? '先用營隊、社團試試' : old ? '先用志工或短期課程試' : '先用副業或短期課程試'}。` });
+    if (interest && interest.value <= 35) notes.push({ tone: 'info', text: `興趣測驗：「${it.job.name}」偏「${interest.detail}」，${W}對這幾型的興趣偏低（${interest.value}）：做得來，但成就感來得慢，${tot ? '先用遊戲、圖畫書接觸看看' : young ? '先用營隊、社團試試' : old ? '先用志工或短期課程試' : '先用副業或短期課程試'}。` });
     else if (interest && interest.value >= 75) notes.push({ tone: 'good', text: `興趣測驗：「${it.job.name}」偏「${interest.detail}」，正是${W}喜歡的類型（${interest.value}）。` });
     const people = it.job.natures.some((k) => ['public', 'sales', 'care'].includes(k));
     const focus = !people && it.job.natures.some((k) => ['research', 'expert'].includes(k));
@@ -1039,7 +1063,7 @@ export function careerPlan({
   // late：今年的流年快過完了，長輩版「哪一年適合開始新的事」也從明年看
   // from 是現在的工作（以前的軍職是 null）；was 是填了、但已經是以前的工作（畫面摘要寫「以前：」、民間對應的工作照列）
   return { from: cur, was: cur === from ? null : from, curFit, curOverall, tenure, priority: pr && pr.value ? pr : null, runway, items, notes, timing, recommend, pool, path, name: W, pension, civil, ready, filled, service: svc, quiz: quizInfo,
-    birthYear: by, young, old, late, years: years.map((y) => ({ year: y.year, level: y.level, score: y.score, tags: y.tags, life: lifeOfYear(y) })) };
+    birthYear: by, young, tot, old, late, years: years.map((y) => ({ year: y.year, level: y.level, score: y.score, tags: y.tags, life: lifeOfYear(y) })) };
 }
 
 const LOW_TRAIT = {
@@ -1288,12 +1312,42 @@ function splitPoint(natures, so) {
 }
 
 /**
+ * 老師總評看孩子的做法：上學的孩子講社團、營隊、比賽；學齡前講玩什麼、看什麼，方向長大再定
+ * （2027-01-02 用虛構的小芽（10 個月大）重現：「社團、比賽、專題都是練習」「有興趣的先找相關的營隊、社團試試」「書桌照有利的方位擺：讀書更定心」）
+ */
+const KID_TOTAL = withTot({
+  tot: {
+    use: (n) => `平常陪著玩：${TOT_PLAY[n.key]}。`,
+    split: (W) => `玩具、圖畫書、遊戲輪著來，記下${W}玩得最起勁的是哪一類，方向慢慢看得出來。`,
+    more: '到「綜合推薦」看每一個在做什麼、收入多少：當作將來的參考，現在不用選。',
+    closing: (W) => [`方向長大再定：現在多陪${W}玩、多帶出門看，喜歡什麼自然看得出來。`],
+    steps: () => ['玩具、圖畫書、遊戲：不同類的輪著來，看孩子最常選哪一種。', '路上看到各種工作的人，就講給孩子聽：在做什麼、幫了誰的忙。'],
+    study: '學東西快不快、怎麼陪著學、哪幾年學得最順',
+    desk: '孩子睡的房間照有利的方位擺：睡得安穩',
+  },
+  young: {
+    use: (n) => `現在多做用得到「${n.edge}」的事：社團、比賽、專題都是練習。`,
+    split: (W) => `多接觸不同的活動，記下${W}做得最起勁的是哪一類，再定方向。`,
+    more: '到「綜合推薦」看每一個在做什麼、收入多少；有興趣的先找相關的營隊、社團試試。',
+    closing: (W, A) => [A && `先讓${W}多接觸「${A}」這一類的事：做得起勁，就是將來的路。`, '方向不用急著定：多接觸、多嘗試，做得起勁的那條就是路。'],
+    steps: (split) => [
+      // 沒有兩家同斷時沒有「天賦」可挑（第二十九輪）：不同類的都試，和天賦那一點的做法一致
+      split ? '社團、營隊、比賽：不同類的各試一種，玩一學期看看。' : '社團、營隊、比賽：挑用得到天賦的那一種，玩一學期看看。',
+      '有興趣的工作，找做這一行的親友聊一次：每天在做什麼、辛苦在哪裡。',
+    ],
+    study: '考運、讀書方法和適合考試的年份',
+    desk: '書桌照有利的方位擺：讀書更定心',
+  },
+});
+
+/**
  * 老師總評（看未滿 18 歲的孩子）：只講天賦和將來的方向，不講現況、轉換路線、哪一年動，也不叫人去擇日、起卦問要不要換。
  * 2026-12-15 用虛構的六歲小孩重現大人版：斷語「先填「小寶的狀況」（現在的工作…）」、三行結論「2031（11 歲）是轉換的好時機」
  * 「面試、簽約、遞辭呈的日子，用「運勢 → 挑日子」挑順的」、叮嚀「先拚「水電／冷氣技師」…方向定了就專心準備」。
  */
 function kidMaster(plan, natures) {
   const W = plan.name;
+  const K = KID_TOTAL[plan.tot ? 'tot' : 'young'];
   const { top, split } = talentOf(natures);
   const q = plan.quiz;
   const recs = (plan.recommend || []).slice(0, 3);
@@ -1311,10 +1365,10 @@ function kidMaster(plan, natures) {
       inVerdict: verdict.includes(`天賦屬${top.label}`),
       claim: `天賦：${top.label}`,
       because: `${top.sources && top.sources.length ? pointsTo(top) : '命理看工作性質偏這一型：'}${top.desc}`,
-      so: `現在多做用得到「${top.edge}」的事：社團、比賽、專題都是練習。`,
+      so: K.use(top),
     });
   } else if (split) {
-    points.push(splitPoint(natures, `多接觸不同的活動，記下${W}做得最起勁的是哪一類，再定方向。`));
+    points.push(splitPoint(natures, K.split(W)));
   }
   if (q) {
     points.push({
@@ -1326,9 +1380,10 @@ function kidMaster(plan, natures) {
   }
   if (mine.length) {
     const best = mine[0];
+    const want = plan.tot ? '想看' : '想做'; // 學齡前還說不出想做什麼，是大人想看看合不合（tool-career.js 的表單同一個說法）
     points.push({
       tone: best.fit.level === '要多花力氣' ? 'info' : 'good',
-      claim: [`想做的「${best.job.name}」：綜合 ${best.overall.score}`, `想做的工作：綜合最高 ${best.overall.score}`].find((t) => t.length <= 40),
+      claim: [`${want}的「${best.job.name}」：綜合 ${best.overall.score}`, `${want}的工作：綜合最高 ${best.overall.score}`].find((t) => t.length <= 40),
       because: `綜合看${best.overall.parts.map((x) => `${x.label} ${x.value}`).join('、')}；命理上屬「${best.fit.level}」。`,
       so: `到「${W}的選項比一比」看收入、將來怎麼入行、要補哪些能力。`,
     });
@@ -1341,28 +1396,23 @@ function kidMaster(plan, natures) {
       tone: 'good',
       claim: fits || '將來可以考慮的方向',
       because: recsWhy(recs, q),
-      so: '到「綜合推薦」看每一個在做什麼、收入多少；有興趣的先找相關的營隊、社團試試。',
+      so: K.more,
     });
   }
   const A = mine[0] ? mine[0].job.name : rec ? rec.job.name : '';
-  const closing = [A && `先讓${W}多接觸「${A}」這一類的事：做得起勁，就是將來的路。`, '方向不用急著定：多接觸、多嘗試，做得起勁的那條就是路。']
-    .filter(Boolean).find((v) => v.length <= 60);
+  const closing = K.closing(W, A).filter(Boolean).find((v) => v.length <= 60);
   return {
     badge: null,
     verdict,
     closing,
     points: withSpan(points, natalSpan()),
     why: plan.notes.slice(0, 5),
-    remedies: [{ title: '從小試試看', steps: [
-      // 沒有兩家同斷時沒有「天賦」可挑（第二十九輪）：不同類的都試，和天賦那一點的做法一致
-      split ? '社團、營隊、比賽：不同類的各試一種，玩一學期看看。' : '社團、營隊、比賽：挑用得到天賦的那一種，玩一學期看看。',
-      '有興趣的工作，找做這一行的親友聊一次：每天在做什麼、辛苦在哪裡。',
-    ] }],
+    remedies: [{ title: '從小試試看', steps: K.steps(split) }],
     boosts: [],
     combos: [
       { label: '人生時間軸', why: '每一年的運勢和要注意的月份', go: ['destiny', { tool: 'liunian' }] },
-      { label: '人生專題', why: '考運、讀書方法和適合考試的年份', go: ['destiny', { tool: 'topics', topic: 'study' }] },
-      { label: '開運佈置', why: '書桌照有利的方位擺：讀書更定心', go: ['destiny', { tool: 'fengshui' }] },
+      { label: '人生專題', why: K.study, go: ['destiny', { tool: 'topics', topic: 'study' }] },
+      { label: '開運佈置', why: K.desk, go: ['destiny', { tool: 'fengshui' }] },
     ],
   };
 }

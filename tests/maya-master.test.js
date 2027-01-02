@@ -239,6 +239,9 @@ test('老師叮嚀：合盤講兩個人怎麼說話（依主要關係換句子�
   assert.equal(mayaPairMaster({ a: person(57, '小華'), b: person(109, '你'), sum: pairSummary(57, 109) }).closing, '你有事先找小華商量：聽完意見，最後自己拍板。');
   // 叮嚀不重講斷語和三行結論（2026-12-13）：三個字的名字也要過——以前「王小明迷惘時」在結論和叮嚀各出現一次
   const named = mayaPairMaster({ a: person(109, '王小明'), b: person(57, '王小美'), sum: pairSummary(109, 57) });
+  // 有人未滿 18 歲：「搭配看」不帶去配對（那一頁講的是大人的感情），其他照舊
+  const kid = mayaPairMaster({ a: person(109, '你'), b: person(57, '小寶'), sum: pairSummary(109, 57), minor: true });
+  assert.deepEqual([named.combos.map((c) => c.label), kid.combos.map((c) => c.label)], [['配對', '家人關係', '今天的運勢'], ['家人關係', '今天的運勢']]);
   assert.match(named.points[0].claim, /^王小明迷惘時/);
   assert.deepEqual(lintMaster(named, { minPoints: 3 }), []);
 

@@ -10,18 +10,19 @@ import { addDays, isoDate } from '../js/core/date.js';
 import { lifeAt } from '../js/core/age.js';
 import { jargonIn, voiceProblems } from '../scripts/copy-rules.mjs';
 import { crowd, chartsOf } from './helpers/people.js';
+import { totBad } from './helpers/tot.js';
 
 const TODAY = { y: 2026, m: 12, d: 22 };
 const POINTS = ['Sun', 'Moon', 'ASC', 'MC', 'Mercury', 'Venus', 'Mars', 'Jupiter', 'Saturn'];
 const it = (point, v, body = 'Moon', angle = v > 0 ? 60 : 90) => ({ body, point, angle, v });
 const side = (dir, items, mixed = false) => ({ system: '占星', role: 'main', dir, mixed, score: 0, items });
 
-test('九個點、順的和有壓力的都有話講；每一句是老師口吻、沒有術語；孩子不講主管、感情、花錢，長輩不講約會、升遷', () => {
+test('九個點、順的和有壓力的都有話講；每一句是老師口吻、沒有術語；孩子不講主管、感情、花錢，學齡前也不講功課、考試，長輩不講約會、升遷', () => {
   const KID_NO = /主管|約會|感情|花錢|面談|合作|開車|事業|手續/;
   const OLD_NO = /主管|約會|升遷|面談|加薪|合作/;
-  assert.deepEqual(Object.keys(SKY_SAY), ['work', 'young', 'old']);
+  assert.deepEqual(Object.keys(SKY_SAY).sort(), ['old', 'tot', 'work', 'young']);
   let n = 0;
-  for (const life of ['work', 'young', 'old']) {
+  for (const life of ['work', 'tot', 'young', 'old']) {
     for (const tone of ['good', 'bad']) {
       for (const point of POINTS) {
         for (const push of [true, false]) {
@@ -31,7 +32,8 @@ test('九個點、順的和有壓力的都有話講；每一句是老師口吻�
           assert.ok(['work', 'love', 'care'].includes(p.topic), at);
           for (const t of [p.claim, p.so]) {
             assert.deepEqual([...voiceProblems(t), ...jargonIn(t)], [], `${at}：${t}`);
-            if (life === 'young') assert.doesNotMatch(t, KID_NO, `${at}：${t}`);
+            if (life === 'young' || life === 'tot') assert.doesNotMatch(t, KID_NO, `${at}：${t}`);
+            if (life === 'tot') assert.equal(totBad(t), null, `${at}：${t}`);
             if (life === 'old') assert.doesNotMatch(t, OLD_NO, `${at}：${t}`);
           }
           // 要小心的只講要防什麼，不講今天的精神、心情（八字已經講做事省不省力）
@@ -42,7 +44,7 @@ test('九個點、順的和有壓力的都有話講；每一句是老師口吻�
       }
     }
   }
-  assert.equal(n, 3 * 2 * 9 * 2);
+  assert.equal(n, 4 * 2 * 9 * 2);
 });
 
 test('只有一個方向講份量最重的那一條；好壞都有各講一條；沒有明顯的方向不講', () => {

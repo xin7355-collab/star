@@ -8,7 +8,7 @@
 //   和貴人專題同一張表）、生肖六合／半合／拱合。不給人貼負面標籤：適量就好的那幾類只講類別、不列名字（使用者 12/15 規格）。
 // ・人生階段看大運天干的十神（和八字卡「接下來十年的主題」同一個取法），大運歲數照傳統標虛歲。
 // ・五種人對生活領域、卡關先找誰是 App 整理的對照（people-texts.js 的 domainsFor：孩子另一張），畫面要標明；老師卡只講命理依據。
-// ・講法照被看的那個人的年紀（lifeOf：未滿 18 歲、上班年紀、六十歲以上三段）：五種人的名字、盲點、叮嚀都跟著換。
+// ・講法照被看的那個人的年紀（lifeOf：學齡前、上學的孩子、上班年紀、六十歲以上四段）：五種人的名字、盲點、叮嚀都跟著換。
 // ・弱點要誰補（#285）：命盤裡太多（又是忌神）、太少（又是喜用）的那一類就是盲點；盲點的白話、要找哪種個性是 App 整理，
 //   名單上誰補得到看對方的優點（strengthsOf，四家兩家以上同斷）和對方是哪一類（matchPerson）。
 // ・老師卡講這個人自己的事（12/15 使用者：「我怎麼覺得你每個人講的都差不多」）：判斷照舊，三行結論改講他的盲點、
@@ -20,15 +20,16 @@ import { ZHI, SHENGXIAO } from './calendar.js';
 import { SHISHEN_GROUPS, DAYMASTER, LIFEPATH_DETAIL, SEAL_TAGS, SIGN_DETAIL, tagLabel } from './reading-texts.js';
 import { dominantShishen } from './reading.js';
 import { traitConsensus, agree } from './synthesis.js';
-import { TRAIT_TEXT } from './synthesis-texts.js';
+import { TRAIT_TEXT, synOf } from './synthesis-texts.js';
 import { SIGNS, mainSunSign } from './zodiac.js';
 import { lifePath } from './numerology.js';
 import { mayaKin } from './maya-kin.js';
 import { BLOOD } from './blood.js';
-import { yearAge, spanAge, lifeAt } from './age.js';
+import { yearAge, spanAge, lifeAt, isKid } from './age.js';
 import { natalSpan, withSpan } from './span.js';
 import {
-  ROLE_PEOPLE, ROLE_NAME, ROLE_BRIEF, ROLE_GIVE, ENOUGH_PEOPLE, NEED_CLOSING, STAGE_TEXT, QUICK_TIP, LEVEL_TEXT, GAN_CARD, say, domainsFor, starOf, whoOf,
+  ROLE_PEOPLE, ROLE_NAME, ROLE_BRIEF, ROLE_GIVE, ENOUGH_PEOPLE, NEED_CLOSING, STAGE_TEXT, QUICK_TIP, LEVEL_TEXT, GAN_CARD, GAN_TOT, say, domainsFor, starOf, whoOf,
+  enoughBrief, enoughName,
   WEAK_MUCH, WEAK_LACK, WEAK_WANT, WEAK_DAYUN, FIX_GIVE, COUNT_SAID, HELP_OTHER, OTHER_CLOSING, YOU_CLOSING, YOU_LINE, GIVE_TIP, KID_NAME, KID_TIP,
   KID_GIVE, KID_HELP,
 } from './people-texts.js';
@@ -41,7 +42,7 @@ const WX5 = ['木', '火', '土', '金', '水'];
 const groupOf = (ss) => Object.keys(SHISHEN_GROUPS).find((g) => SHISHEN_GROUPS[g].members.includes(ss));
 
 /**
- * 這個人今年是哪一段年紀（age.js 的 lifeAt：未滿 18 歲 young、六十歲以上 old，其他 work；和貴人專題、綜合解讀同一條線）：
+ * 這個人今年是哪一段年紀（age.js 的 lifeAt：未滿 6 歲 tot、6–17 歲 young、六十歲以上 old，其他 work；和貴人專題、綜合解讀同一條線）：
  * 看孩子不叫他跑客戶、帶新人，看爸媽不叫他跟主管要目標
  */
 export const lifeOf = (bazi, year) => lifeAt(bazi.birthYear, year);
@@ -55,10 +56,10 @@ export const roleName = (role, P, life = 'work') => say(ROLE_NAME[role], life, P
  * 兩個都未滿 18 歲（青少年看同學、弟妹）照原本的五種人：同年紀的朋友、同學本來就互相幫忙。
  * 反過來用（kidOf(看的人, 對方)）：App 主人自己未滿 18 歲、看的是大人——卡片「反過來」、看大人的頁面最上面一行、
  * 怎麼做和叮嚀也用孩子的講法（12/17 第六輪）。
- * @param {'work'|'old'|'young'} otherLife 對方的年紀（lifeOf）
- * @param {'work'|'old'|'young'} life 被幫的那個人的年紀
+ * @param {'work'|'old'|'young'|'tot'} otherLife 對方的年紀（lifeOf）
+ * @param {'work'|'old'|'young'|'tot'} life 被幫的那個人的年紀
  */
-export const kidOf = (otherLife, life) => otherLife === 'young' && life !== 'young';
+export const kidOf = (otherLife, life) => isKid(otherLife) && !isKid(life);
 
 /** 一個人的八字裡，比對時要用的欄位（生肖和家人關係、太歲同一個；animalNote：兩種換年算法不一樣的人才有） */
 export function personOf(bazi) {
@@ -133,10 +134,10 @@ function ganCard(gan) {
 /** 天干的比喻、八字一家看的優點、說話方式兩句（O 是對方的代名詞：他、她、對方） */
 /**
  * up：看的人未滿 18 歲、對方已經成年（kidOf(看的人, 對方)）：說話方式裡叫人「不要管太細」的那種，換成孩子做得到的
- * （GAN_CARD 的 talk 第二個參數）
+ * （GAN_CARD 的 talk 第二個參數）；life：對方的年紀，未滿 6 歲用 GAN_TOT 的優點和說話方式
  */
-export function traitsOf(gan, O = '對方', { up = false } = {}) {
-  const g = ganCard(gan);
+export function traitsOf(gan, O = '對方', { up = false, life = 'work' } = {}) {
+  const g = life === 'tot' ? { ...ganCard(gan), ...GAN_TOT[gan] } : ganCard(gan);
   return { image: g.image, good: `${O}像${g.image}：${g.good.join('、')}。`, talk: g.talk.map((f) => f(O, up)) };
 }
 
@@ -205,7 +206,8 @@ function strengthWhy({ top, said, vetoed, life }) {
  * @param {{gan:string, lateGan?:string|null, natal?:object|null, date:{y,m,d}, mayaCount?:string, bloodType?:string, quiz?:object|null}} x
  *   lateGan：沒填出生時間時，晚上 11 點以後出生會換成的天干（quickLook 的 lateGan）；natal：拿太陽星座，換星座那天另一個也算一次；
  *   quiz：這個人做過興趣與性格測驗的話，測驗說不像的不算（和綜合解讀一樣）
- * @param {{other?:string, life?:'young'|'work'|'old'}} o other：對方的代名詞；life：對方的年紀（lifeOf），特質名稱照年紀講
+ * @param {{other?:string, life?:'tot'|'young'|'work'|'old'}} o other：對方的代名詞；life：對方的年紀（lifeOf），特質名稱照年紀講；
+ *   學齡前連長處那句也換（綜合解讀的 TOT_SYN.trait：同一個孩子兩頁說的長處一樣）
  * @returns {{lines:string[], top:{tag:string,label:string}[], late:string[]|null, cusp:string|null, why:string}}
  *   top：兩家以上同斷的長處（最多兩項，弱點要誰補拿來比對個性）；
  *   late：晚上 11 點以後出生時優點換成哪幾項（沒換是 null，quickText 寫進那一句）；cusp：換星座那天、優點會換時的註明
@@ -219,7 +221,7 @@ export function strengthsOf({ gan, lateGan = null, natal = null, date, mayaCount
   const cusp = alt ? pickStrengths(strengthSaid({ ...base, gan, sun: alt.sign }), quiz, life) : null;
   // 沒有一項過門檻：照實講是各家說法不一、還是測驗說不像，再給八字一家的看法當參考，不硬湊
   const lines = main.top.length
-    ? main.top.map((e) => `「${e.label}」：${TRAIT_TEXT[e.tag].edge.replace(/你/g, other)}（${agreeWho(e)}）。`)
+    ? main.top.map((e) => `「${e.label}」：${(life === 'tot' ? synOf(life).trait : TRAIT_TEXT)[e.tag].edge.replace(/你/g, other)}（${agreeWho(e)}）。`)
     : [`${main.vetoed.length ? `兩家以上同斷的「${main.vetoed.join('」「')}」，${other}的測驗說不像，先不算` : '各家說法不一，沒有兩家同斷的長處'}；只看八字的話，${traitsOf(gan, other).good}`];
   if (main.clash) lines.push(main.clash);
   return {
@@ -248,7 +250,7 @@ export function quickText(q, { pron = '你', other = '對方', name = '', lateGo
   const kid = kidOf(otherLife, life);
   const enough = q.level === 'enough';
   // 反過來：看的人未滿 18 歲、對方已經成年。名字、等級、幫得上照五種人（大人是孩子的幫手），說話方式和做法用孩子的講法
-  const t = traitsOf(q.gan, other, { up: kidOf(life, otherLife) });
+  const t = traitsOf(q.gan, other, { up: kidOf(life, otherLife), life: otherLife });
   const good = lateGood ? `，優點${goodChange(lateGood)}` : '';
   const nameOf = (role) => (kid ? say(KID_NAME, role, P) : roleName(role, P, life));
   return {
@@ -258,7 +260,7 @@ export function quickText(q, { pron = '你', other = '對方', name = '', lateGo
     marks: [q.tianyi && !kid ? ['貴人生肖', 'good'] : null, q.he ? [`生肖${q.he}`, 'alt'] : null].filter(Boolean),
     helps: kid ? '' : helpLine(q.role, life),
     // 「來往」對家人不自然（12/15 看媽媽的頁面），一律寫相處
-    tip: kid ? say(KID_TIP, q.role, P, other) : enough ? '照平常相處就好。' : say(QUICK_TIP, q.role, P, other, life),
+    tip: kid ? say(KID_TIP, q.role, P, other, otherLife) : enough ? '照平常相處就好。' : say(QUICK_TIP, q.role, P, other, life),
     talk: t.talk,
     late: q.late ? `晚上 11 點以後出生的話，${name || '對方'}是「${nameOf(q.late.role)}」，說話方式也換一型${good}：問到出生時間再查一次。`
       : q.lateGan ? `晚上 11 點以後出生的話，說話方式換成像${ganCard(q.lateGan).image}的那一型${good}：問到出生時間再查一次。` : null,
@@ -333,7 +335,7 @@ export function roleCards(levels, { name = '你', pron = '你', life = 'work' } 
   return byLevel(levels).map((role) => ({
     role,
     level: levels[role],
-    title: roleName(role, pron, life),
+    title: levels[role] === 'enough' ? enoughName(role, pron, life) : roleName(role, pron, life),
     helps: helpLine(role, life),
     find: say(ROLE_PEOPLE[role].find, life, name),
   }));
@@ -351,14 +353,15 @@ function enoughWhy(strength, role, W) {
  * 年份帶實歲（yearAge），和人生時間軸同一個算法；大運的虛歲只放在人生階段那張卡。
  * 沒選性別排不出大運（null）、大運走完了（空陣列）回傳 null，不寫這半句。
  * plenty：命盤裡這一類本來就不少（結論寫了「身邊本來就有這種人」），都沒走到時不能再叫他「自己去找」（12/15 試算時抓到兩句打架）
+ * life：這個人今年的年紀。學齡前的孩子不會「自己去找」，現在是爸媽安排；那段期間多半到三、四十歲，所以兩段都講
  * @returns {{when:'now'|'first'|'next'|'none', st:object|null, text:string}|null}
  */
-export function dayunWhen(role, stages, birthYear, plenty = false) {
+export function dayunWhen(role, stages, birthYear, plenty = false, life = 'work') {
   if (!stages || !stages.length) return null;
   const st = stages.find((x) => x.role === role);
   if (!st) {
     const end = yearAge(stages[stages.length - 1].endYear, birthYear);
-    return { when: 'none', st: null, text: plenty ? `到 ${end}這種人不會再多來，身邊的要顧好` : `到 ${end}都要自己去找這種人` };
+    return { when: 'none', st: null, text: plenty ? `到 ${end}這種人不會再多來，身邊的要顧好` : life === 'tot' ? `現在靠爸媽多安排，到 ${end}都要主動找這種人` : `到 ${end}都要自己去找這種人` };
   }
   const text = st.when === 'now' ? `到 ${yearAge(st.endYear, birthYear)}為止，正是遇到這種人的時候`
     : st.when === 'first' ? `${yearAge(st.startYear, birthYear)}起，就遇得到這種人`
@@ -419,7 +422,7 @@ export function peopleMaster(bazi, ys, { name = '你', pron = name === '你' ? '
     const key = s ? spotKey(s) : '';
     const give = s && FIX_GIVE[life].hasOwnProperty(key) ? say(FIX_GIVE[life], key, P) : say(ROLE_GIVE[r], life, P);
     const claim = s ? `${P}${spotShort(s, P, life)}：${give}` : `${give}；${say(COUNT_SAID, g[r] === 0 ? 'none' : g[r] < FEW ? 'few' : 'some', P)}`;
-    const when = dayunWhen(r, stages, by, g[r] >= FEW);
+    const when = dayunWhen(r, stages, by, g[r] >= FEW, life);
     // 兩類都要自己找時，「到哪一年都要自己找」只講一次（不然三行結論連兩行同一句開頭）
     const whenText = when && !(when.when === 'none' && noneSaid) ? when.text : '';
     if (when && when.when === 'none') noneSaid = true;
@@ -482,7 +485,7 @@ export function peopleMaster(bazi, ys, { name = '你', pron = name === '你' ? '
     lead: up ? `對${P}來說，你是「${say(KID_NAME, you.role, P)}」。` : you ? say(YOU_LINE, you.level, P, nm(you.role)) : null,
     badge: ROLE_PEOPLE[need].badge[life],
     // 忌神至少一類（身強、身弱各兩類，中和一類，都不會和喜用重疊），「適量就好」這半句一定有
-    verdict: `${W}最需要${brief(need)}，其次是${brief(also)}；${enough.map(brief).join('和')}適量就好。屬${ty.animals.join('、')}的人特別幫得上${P}。`,
+    verdict: `${W}最需要${brief(need)}，其次是${brief(also)}；${enough.map((r) => enoughBrief(r, life)).join('和')}適量就好。屬${ty.animals.join('、')}的人特別幫得上${P}。`,
     points: withSpan([first, second, ...rest], natalSpan()),
     // 叮嚀：自己的頁面照最需要的那一類；看別人的頁面對你說——你是他平常的那一類，講你能做的；
     // 你正是他需要的（做法已經寫在那一點），講常來往；名單上沒有你、或你是他適量就好的那一類，講幫他牽線。
@@ -559,7 +562,7 @@ export const blindKeys = (spots) => (spots.length ? spots.map(spotKey) : ['none'
 /** 盲點的白話（App 整理）：claim 放標題、text 先講好的那面再講盲點、want 是要找的個性；life 是這個人的年紀（孩子另有講法） */
 export function weakText(spot, { pron = '你', life = 'work' } = {}) {
   const t = say(spot.kind === 'much' ? WEAK_MUCH : WEAK_LACK, spot.role, pron, life);
-  return { claim: t.claim, text: t.text, want: WEAK_WANT[spot.fix].who(pron) };
+  return { claim: t.claim, text: t.text, want: WEAK_WANT[spot.fix].who(pron, life) };
 }
 
 /**

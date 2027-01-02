@@ -14,12 +14,11 @@ import { load, save } from '../ui/storage.js';
 import { masterCard } from '../ui/master.js';
 import { processFold } from '../ui/fold.js';
 import { cardHead } from '../ui/icons.js';
-import { coupleReading, sharedDays, STATUSES, RED_FLAGS, notCouple, notCoupleNote, defaultPartner } from '../core/couple.js';
+import { coupleReading, sharedDays, STATUSES, RED_FLAGS, notCouple, notCoupleNote, isMinor, minorNote, defaultPartner } from '../core/couple.js';
 import { basisText } from '../core/sources.js';
 import { matchBasis } from '../core/master-basis.js';
 import { spanLine } from '../core/span.js';
 import { zoneToday, DEFAULT_TZ } from '../core/tz.js';
-import { lifeAt } from '../core/age.js';
 import { ringTo, scrollToEl, reveal, playWhenVisible } from '../ui/motion.js';
 import { revealResult, announce } from '../ui/reveal.js';
 import { FATE, fateLayout, signLabel, sparklePath, constellation } from '../core/fate-thread.js';
@@ -43,25 +42,33 @@ export function mountMatch(root, ctx) {
   if (!STATUSES.some((x) => x.value === status)) status = 'couple';
   let masterToken = 0;
 
+  let kid = null; // 頁首選的人未滿 18 歲時是他，不是就 null
+
+  const thisYear = () => zoneToday(DEFAULT_TZ).y;
+
   function initPeople() {
-    const natal = ctx.getNatal();
     const active = ctx.getActive();
-    const mySign = mainSunSign(natal) ?? 0;
+    const adults = ctx.getPeople().filter((p) => !isMinor({ input: ctx.inputOf(p) }, thisYear()));
+    kid = active && !adults.includes(active) ? active : null;
+    // 頁首選著孩子：配對講的是大人的感情，兩格改從自己開始（自己也未滿 18 歲就留空，不幫他挑對象）
+    const first = kid ? adults.find((p) => p.self) || null : active;
+    const mySign = mainSunSign(ctx.natalOf(first)) ?? 0;
     quickPeople = [
-      { name: active ? active.name : 'A', sunSign: mySign },
+      { name: first ? first.name : 'A', sunSign: mySign },
       { name: 'B', sunSign: (mySign + 4) % 12 },
     ];
-    const people = ctx.getPeople();
     slots = [
-      { personId: active ? active.id : 'manual', form: null },
-      // 第二格先放配偶、伴侶或沒填關係的人；以前放名單上第一個別人（常是爸媽），老師解盤就把家人當情侶講
-      { personId: defaultPartner(people, active)?.id || 'manual', form: null },
+      { personId: first ? first.id : 'manual', form: null },
+      // 第二格先放配偶、伴侶或沒填關係的人；以前放名單上第一個別人（常是爸媽），老師解盤就把家人當情侶講。
+      // 孩子不當誰的預設對象
+      { personId: (kid && !first ? null : defaultPartner(adults, first))?.id || 'manual', form: null },
     ];
   }
 
   function render() {
     clear(root);
     root.append(
+      ...(kid ? [goCard('match-kid', `頁首選的是${kid.name}，未滿 18 歲：配對講的是大人的感情，下面先${slots[0].personId === 'manual' ? '空著' : '從你自己開始'}。想看${kid.name}和家人怎麼相處，到「家人關係」。`, minorNote([kid]))] : []),
       segmented({
         name: 'match-mode',
         label: '配對方式',
@@ -222,7 +229,10 @@ export function mountMatch(root, ctx) {
   }
 
   function paintResult(people) {
-    if (people.length === 2) {
+    const kids = people.filter((p) => isMinor(p, thisYear()));
+    if (kids.length) {
+      paintKids(people, kids);
+    } else if (people.length === 2) {
       const r = scorePair(people[0], people[1]);
       const aspects = r.mode === 'aspects' ? r.aspects : [];
       const title = `${people[0].name} × ${people[1].name}`;
@@ -269,10 +279,8 @@ export function mountMatch(root, ctx) {
   /** 推算過程的卡：分數怎麼來的、兩個人的星（精準模式有連線圖）、逐條相位（只有精準模式） */
   function processCards(people, r, aspects) {
     const [a, b] = people;
-    // 兩人都在名單裡填了血型才加這一行；不計分（流行文化說法）。
-    // 兩人裡有孩子（未滿 18 歲）時用孩子的講法（第二十五輪：B-B 以前寫「家事和錢要先分工清楚」，看爸爸和六歲的孩子也這樣寫）
-    const nowY = zoneToday(a.natal?.tz || DEFAULT_TZ).y;
-    const bm = bloodMatch(a.bloodType, b.bloodType, people.some((x) => x.input && lifeAt(x.input.date.y, nowY) === 'young'));
+    // 兩人都在名單裡填了血型才加這一行；不計分（流行文化說法）。有孩子的不會走到這裡（paintKids）
+    const bm = bloodMatch(a.bloodType, b.bloodType);
     const rows = (a.natal ? ROWS : ROWS.slice(0, 1)).map(([key, label]) =>
       h('tr', {}, h('th', { scope: 'row', text: label }), h('td', { text: signText(a, key) }), h('td', { text: signText(b, key) })),
     );
@@ -298,6 +306,12 @@ export function mountMatch(root, ctx) {
     ];
   }
 
+  /** 一句話＋帶去別頁的按鈕。上下排：放同一列的話，字多、按鈕在 390 寬被擠成一個字一行（2026-12-22 截圖） */
+  const goCard = (id, text, note, title = null) => h('section', { class: 'card', id },
+    title ? h('h2', { text: title }) : null,
+    h('p', { text }),
+    h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small', text: note.button, onclick: () => ctx.go(...note.go) })));
+
   /**
    * 選了自己和家人、朋友、同事：星盤分數照給，老師解盤（要不要交往、走向婚姻、約會告白的日子）不套上去，
    * 改說一聲去哪裡看。前一組還在算的八字合婚作廢（masterToken），不會晚一步畫上來
@@ -305,10 +319,16 @@ export function mountMatch(root, ctx) {
   function paintNotCouple(box, nc) {
     masterToken += 1;
     const note = notCoupleNote(nc);
-    // 上下排：放同一列的話，字多、按鈕在 390 寬被擠成一個字一行（2026-12-22 截圖）
-    fill(box, h('section', { class: 'card', id: 'match-not-couple' },
-      h('p', { text: note.text }),
-      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn small', text: note.button, onclick: () => ctx.go(...note.go) }))));
+    fill(box, goCard('match-not-couple', note.text, note));
+  }
+
+  /** 有人未滿 18 歲：不給分、不畫紅線、不列相位，也不記進查詢紀錄（為什麼見 couple.js 的 minorNote） */
+  function paintKids(people, kids) {
+    masterToken += 1;
+    const two = people.length === 2;
+    const note = minorNote(kids, (two && notCouple(people[0], people[1])?.kind) || 'family');
+    resultBox.append(...reveal([goCard('match-minor', note.text, note, two ? `${people[0].name} × ${people[1].name}` : `${people.length} 人合盤`)]));
+    announce(note.text);
   }
 
   /**

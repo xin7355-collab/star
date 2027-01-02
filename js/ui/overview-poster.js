@@ -271,7 +271,7 @@ function traitCard(ctx, spec) {
   return card(ctx, stack([
     heading(ctx, '天生的樣子'),
     stack([traits, para(ctx, spec.fit)], 2),
-    stack([labeled(ctx, '最大的功課　', spec.lesson, { weight: 700, labelColor: C.seal }), para(ctx, spec.fix)], 2),
+    stack([labeled(ctx, `${spec.lessonWord}　`, spec.lesson, { weight: 700, labelColor: C.seal }), para(ctx, spec.fix)], 2),
   ], 18));
 }
 

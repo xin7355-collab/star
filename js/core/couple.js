@@ -16,6 +16,7 @@ import { liuheAnimal } from './today-master.js';
 import { SIGN_ASPECTS } from './zodiac.js';
 import { isBad } from './levels.js';
 import { relationLabel } from './records.js';
+import { lifeAt, isKid } from './age.js';
 import { pairSpan, withSpan } from './span.js';
 
 export const STATUSES = [
@@ -41,12 +42,34 @@ export function notCouple(a, b) {
   return kind ? { kind, person: other } : null;
 }
 
+/** 未滿 18 歲（input 是排盤用的生日；快速模式只選星座、沒有生日的看不出來，當大人） */
+export const isMinor = (p, year) => Boolean(p && p.input && isKid(lifeAt(p.input.date.y, year)));
+
 // 不是情侶時改看哪裡：家人看「家人關係」（誰幫誰、相處、房間方位），朋友、同事看「我需要的人」
 const ELSEWHERE = {
   family: { tool: 'family', button: '看家人關係', how: '家人之間誰幫誰、哪裡容易起摩擦、怎麼相處，到「家人關係」看。' },
   friend: { tool: 'people', button: '看我需要的人', how: (n) => `${n}是你的哪一種人、什麼時候找${n}幫忙，到「我需要的人」看。` },
   work: { tool: 'people', button: '看我需要的人', how: (n) => `${n}是你的哪一種人、工作上什麼時候找${n}，到「我需要的人」看。` },
 };
+
+/**
+ * 有人未滿 18 歲：整個配對不算，只說原因和去處（2027-01-02）。
+ * 合盤的分數和句子是寫給情侶看的，以前照樣套在孩子身上：816 對虛構的大人和孩子，四分之一第一張卡就寫
+ * 「吸引力自然…」「一見就有感覺」，沒填關係的還有「要不要交往、走向婚姻」的老師解盤。
+ * @param {{name:string}[]} kids 未滿 18 歲的人（至少一個）
+ * @param {'family'|'friend'|'work'} [kind] notCouple 的 kind；朋友、同事的孩子去「我需要的人」看
+ */
+export function minorNote(kids, kind = 'family') {
+  const g = ELSEWHERE[kind];
+  const first = kids[0].name;
+  // 不寫「什麼時候找孩子幫忙」：我需要的人那一頁也不把孩子當大人的幫手
+  const how = kind === 'family' ? g.how : `${first}的個性、怎麼跟${first}說話，到「我需要的人」看。`;
+  return {
+    text: `${kids.map((k) => k.name).join('、')}未滿 18 歲：配對講的是大人的感情（吸引力、要不要交往、走向婚姻），不套在孩子身上。${how}`,
+    button: g.button,
+    go: ['destiny', { tool: g.tool }],
+  };
+}
 
 /** 選了家人、朋友、同事時，老師解盤的位置改放這句話和去處（notCouple 的結果） */
 export function notCoupleNote(nc) {

@@ -8,6 +8,7 @@ import { solarToLunar, leapMonthOf, lunarMonthDays, lunarToSolar } from './calen
 import { addDays } from './date.js';
 import { memo } from './memo.js';
 import { tw } from './zh.js';
+import { withTot } from './age.js';
 
 // 命盤格子位置：傳統排法，寅在左下、依逆時針排列地支；4×4 的外圈 12 格
 export const GRID = {
@@ -38,7 +39,12 @@ const STAR_TEXT = {
 // 看孩子、長輩時的講法（只換講法，星的特質不變）：「次桃花」講的是感情桃花，孩子和長輩不講（和第二十輪的雙星組合同一條線）；
 // 孩子也不講慾望、理財、長者風範。2026-12-18 第二十一輪用虛構的小寶（6 歲）重現：田宅「次桃花，…表現在家庭與居住環境上」、
 // 官祿「蔭星，有長者風範，…表現在讀書與學業上」、疾厄「慾望與好奇心強」
-const STAR_TEXT_LIFE = {
+const STAR_TEXT_LIFE = withTot({
+  tot: {
+    武曲: '將星與財星，性子直、說做就做，自己的東西守得緊。', 天府: '庫星，性子穩、愛收東西，重安全感。', 太陰: '溫柔細膩，戀家、黏家人，感受深。',
+    巨門: '愛說話、愛問為什麼，不高興也會直接說。', 天相: '印星，愛乾淨、重公平，會看大人的臉色。', 天梁: '蔭星，像個小大人，喜歡照顧人。',
+    七殺: '將星，膽子大、不怕生，敢衝敢爬。', 破軍: '好動、愛拆東西，什麼都想重新來過。',
+  },
   young: {
     廉貞: '精明有原則，情緒與能量都強烈。',
     太陰: '溫柔細膩，重家庭與內在感受，存錢有耐心。',
@@ -46,8 +52,8 @@ const STAR_TEXT_LIFE = {
     天梁: '蔭星，像個小大人，喜照顧人，重原則。',
   },
   old: { 廉貞: '精明有原則，情緒與能量都強烈。' },
-};
-/** 星曜一句白話，照被看的人的年紀換講法（life：young／work／old，見 age.js 的 lifeAt） */
+});
+/** 星曜一句白話，照被看的人的年紀換講法（life：tot／young／work／old，見 age.js 的 lifeAt） */
 export const starTextOf = (name, life = 'work') => STAR_TEXT_LIFE[life]?.[name] || STAR_TEXT[name] || '';
 
 const MUTAGEN_NAME = { 祿: '化祿', 權: '化權', 科: '化科', 忌: '化忌' };

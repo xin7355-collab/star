@@ -22,6 +22,7 @@ import { lifeAt } from '../js/core/age.js';
 import { YOUNG_LIUNIAN } from '../js/core/age.js';
 import { pickTop } from '../js/core/master-pick.js';
 import { lintMaster } from './helpers/copy-lint.js';
+import { totBad, totMaster } from './helpers/tot.js';
 
 const YEAR = 2026;
 const TODAY = { y: YEAR, m: 12, d: 16 };
@@ -44,16 +45,23 @@ const PEOPLE = [
   ['小樂', '男', { y: 2014, m: 6, d: 1 }, null],
 ];
 const M = Object.fromEntries(PEOPLE.map(([n, g, d, t]) => [n, member(n, g, d, t)]));
+// 學齡前（未滿 6 歲，2027-01-02）：三歲的小豆在上面，這裡多兩個——十個月大的小芽、三歲的小米
+const TOTS = [['小芽', '女', { y: 2026, m: 2, d: 10 }, { h: 10, mi: 0 }], ['小米', '男', { y: 2023, m: 7, d: 18 }, { h: 15, mi: 30 }]];
+for (const [n, g, d, t] of TOTS) M[n] = member(n, g, d, t);
 // 不給年份＝以前的做法（全部當大人）：拿來比「判斷不變」
-const OLD = Object.fromEntries(PEOPLE.map(([n, g, d, t]) => [n, member(n, g, d, t, null)]));
+const OLD = Object.fromEntries([...PEOPLE, ...TOTS].map(([n, g, d, t]) => [n, member(n, g, d, t, null)]));
 const pair = (x, y, P = M) => pairOf(P[x], P[y], x, y);
 const texts = (r) => [...r.notes.map((n) => n.text), ...r.tips];
 // 孩子聽不懂、做不到的大人講法（家人關係）
 const ADULT_PAIR = /買房|換工作|伴侶|互相吸引|重大決定|多問.{1,3}的想法|有不同意見要早點說|主動分擔|付出比較多|不必無限付出|比較強勢、主導，(你|媽媽|阿嬤|小美)容易覺得被管/;
 
-test('家人關係：誰未滿 18 歲照今年的實歲算；沒給年份當大人', () => {
+test('家人關係：誰未滿 18 歲、誰還沒上學照今年的實歲算；沒給年份當大人', () => {
   assert.deepEqual(PEOPLE.map(([n]) => M[n].young), [false, true, true, true, false, false, false, true]);
-  assert.ok(PEOPLE.every(([n]) => OLD[n].young === false));
+  assert.ok(PEOPLE.every(([n]) => OLD[n].young === false && OLD[n].tot === false));
+  assert.deepEqual([...PEOPLE, ...TOTS].filter(([n]) => M[n].tot).map(([n]) => n), ['小豆', '小芽', '小米']);
+  // 滿 6 歲那一年（2020 年生，2026 年 6 歲）就照上學的孩子講
+  assert.equal(member('六歲', '女', { y: 2020, m: 12, d: 31 }, null).tot, false);
+  assert.equal(member('五歲', '女', { y: 2021, m: 1, d: 1 }, null).tot, true);
   // 剛滿 18 歲（2008 年生，2026 年 18 歲）就是大人
   assert.equal(member('十八', '女', { y: 2008, m: 3, d: 3 }, null).young, false);
   assert.equal(member('十七', '女', { y: 2009, m: 3, d: 3 }, null).young, true);
@@ -68,14 +76,14 @@ test('大人和孩子之間：孩子剋大人講成有主見、大人剋孩子�
   assert.equal(an.notes[0].text, '你的水剋小安的火：你比較強勢、主導，小安容易覺得被管。');
   assert.ok(an.tips.includes('你說話放軟、多聽小安說；小安鬧脾氣或不說話時，先問原因，不要只下命令。'), an.tips.join('｜'));
   assert.ok(an.notes.some((n) => n.text === '日主壬、丁相合：彼此有默契、很投緣。'));
-  const dou = pair('你', '小豆');
-  assert.equal(dou.notes[0].text, '你和小豆的日主都屬水：個性很像，脾氣一來容易互不相讓。');
-  assert.equal(dou.tips[0], '同一型的人：你先退一步，等小豆冷靜下來再講道理。');
+  const le = pair('你', '小樂');
+  assert.equal(le.notes[0].text, '你和小樂的日主都屬水：個性很像，脾氣一來容易互不相讓。');
+  assert.equal(le.tips[0], '同一型的人：你先退一步，等小樂冷靜下來再講道理。');
   // 順序反過來（孩子寫在前面）講的是同一件事
   assert.equal(pair('小寶', '你').notes[0].text, '小寶的土剋你的水：小寶很有主見，你容易拗不過小寶。');
-  assert.equal(pair('小豆', '你').tips[0], '同一型的人：你先退一步，等小豆冷靜下來再講道理。');
+  assert.equal(pair('小樂', '你').tips[0], '同一型的人：你先退一步，等小樂冷靜下來再講道理。');
   assert.ok(pair('小安', '你').tips.includes('你說話放軟、多聽小安說；小安鬧脾氣或不說話時，先問原因，不要只下命令。'), pair('小安', '你').tips.join('｜'));
-  for (const [x, y] of [['你', '小寶'], ['你', '小安'], ['你', '小豆'], ['媽媽', '小寶'], ['阿嬤', '小安'], ['阿嬤', '小豆'], ['小美', '小寶']]) {
+  for (const [x, y] of [['你', '小寶'], ['你', '小安'], ['你', '小樂'], ['你', '小豆'], ['媽媽', '小寶'], ['阿嬤', '小安'], ['阿嬤', '小豆'], ['小美', '小寶']]) {
     for (const t of texts(pair(x, y))) assert.doesNotMatch(t, ADULT_PAIR, `${x}↔${y}：${t}`);
   }
 });
@@ -84,18 +92,17 @@ test('大人和孩子之間：大人生孩子講照顧之餘也顧自己，孩�
   const an = pair('小美', '小安');
   assert.equal(an.notes[0].text, '小美的木生小安的火：小美比較會照顧、付出給小安。');
   assert.equal(an.tips[0], '小美照顧小安之餘，也要照顧自己；教小安說謝謝、自己的事自己做。');
-  const dou = pair('小美', '小豆');
-  assert.equal(dou.notes[0].text, '小豆的水生小美的木：小豆是小美的開心果，常給小美力氣。');
-  assert.ok(dou.tips.includes('小美多陪小豆、多謝謝小豆的貼心，關係會更穩。'), dou.tips.join('｜'));
-  assert.equal(pair('小豆', '小美').notes[0].text, '小豆的水生小美的木：小豆是小美的開心果，常給小美力氣。');
+  const le = pair('小美', '小樂');
+  assert.equal(le.notes[0].text, '小樂的水生小美的木：小樂是小美的開心果，常給小美力氣。');
+  assert.ok(le.tips.includes('小美多陪小樂、多謝謝小樂的貼心，關係會更穩。'), le.tips.join('｜'));
+  assert.equal(pair('小樂', '小美').notes[0].text, '小樂的水生小美的木：小樂是小美的開心果，常給小美力氣。');
   assert.equal(pair('小安', '小美').tips[0], '小美照顧小安之餘，也要照顧自己；教小安說謝謝、自己的事自己做。');
 });
 
 test('兩個孩子之間照兄弟姊妹的講法，只有生肖相沖的做法換成孩子之間的', () => {
-  const r = pair('小寶', '小豆');
-  assert.equal(r.notes[0].text, '小寶的土剋小豆的水：小寶比較強勢、主導，小豆容易覺得被管。');
-  assert.ok(r.tips.includes('小寶說話放軟、多問小豆的想法；小豆有不同意見要早點說，不要悶著。'));
   const clash = pair('小寶', '小樂');
+  assert.equal(clash.notes[0].text, '小寶的土剋小樂的水：小寶比較強勢、主導，小樂容易覺得被管。');
+  assert.ok(clash.tips.includes('小寶說話放軟、多問小樂的想法；小樂有不同意見要早點說，不要悶著。'), clash.tips.join('｜'));
   assert.ok(clash.notes.some((n) => n.text.includes('生肖六沖')), clash.notes.map((n) => n.text).join('｜'));
   assert.ok(clash.tips.includes('生肖相沖：東西先講好怎麼分、怎麼輪流，吵起來先分開冷靜。'), clash.tips.join('｜'));
   assert.ok(!clash.tips.some((t) => /買房|換工作/.test(t)));
@@ -119,17 +126,30 @@ test('日柱天剋地沖：有孩子時不講「重大決定一定先溝通」�
   assert.equal(a.text, '日柱壬子和丙午天剋地沖：觀念差很多，重大決定一定先溝通。');
 });
 
-test('只換講法：每一對的結論、分數、通關、幾條依據都和不分年紀時一樣；兩個大人一字不差', () => {
-  const names = PEOPLE.map(([n]) => n);
+// 學齡前只有三句結論換說法：「要溝通」「各自獨立」「你要多體諒」對一歲的孩子說不通（好壞 tone、分數照算）
+const TOT_LABEL = [
+  [/^容易摩擦，要多溝通$/, /^步調不一樣，要多一點耐心$/],
+  [/^平穩，各自獨立$/, /^平穩，慢慢養感情$/],
+  [/^(.+)幫(.+)比較多，\2要多體諒\1/, /^(.+)幫(.+)比較多，\1也要有人(?:換手|疼)/],
+];
+test('只換講法：每一對的結論、分數、通關、幾條依據都和不分年紀時一樣（學齡前的結論只換三種說法）；兩個大人一字不差', () => {
+  const names = [...PEOPLE, ...TOTS].map(([n]) => n);
   let changed = 0;
+  const relabelled = new Set();
   for (const x of names) {
     for (const y of names) {
       if (x === y) continue;
       const now = pair(x, y);
       const before = pair(x, y, OLD);
-      assert.equal(now.label, before.label, `${x}↔${y}`);
+      if (now.label !== before.label) {
+        assert.ok(M[x].tot || M[y].tot, `${x}↔${y}：沒有學齡前的孩子，結論不能換字（${now.label}）`);
+        const k = TOT_LABEL.findIndex(([was, is]) => was.test(before.label) && is.test(now.label));
+        assert.ok(k >= 0, `${x}↔${y}：${before.label} → ${now.label}`);
+        relabelled.add(k);
+      }
       assert.equal(now.tone, before.tone, `${x}↔${y}`);
       assert.deepEqual(now.score, before.score, `${x}↔${y}`);
+      assert.deepEqual(now.facts, before.facts, `${x}↔${y}`);
       assert.equal(now.bridge, before.bridge, `${x}↔${y}`);
       assert.deepEqual(now.notes.map((n) => n.tone), before.notes.map((n) => n.tone), `${x}↔${y}`);
       assert.equal(now.tips.length, before.tips.length, `${x}↔${y}`);
@@ -138,6 +158,49 @@ test('只換講法：每一對的結論、分數、通關、幾條依據都和�
     }
   }
   assert.ok(changed >= 20, `有孩子的組合真的換了講法（${changed} 組）`);
+  assert.equal(relabelled.size, TOT_LABEL.length, `學齡前的三種說法都碰到（${[...relabelled].join('、')}）`);
+});
+
+// 2027-01-02 用虛構的小芽（十個月大）重現：「等小芽冷靜下來再講道理」「教小芽說謝謝、自己的事自己做」「小芽比較強勢、主導，小寶容易覺得被管」
+test('學齡前和大人之間：講大人怎麼抱、怎麼哄、怎麼換手，不叫孩子講道理、說謝謝、自己的事自己做', () => {
+  const same = pair('你', '小豆');
+  assert.equal(same.notes[0].text, '你和小豆的日主都屬水：個性很像，一個急起來，另一個也跟著急。');
+  assert.equal(same.tips[0], '同一型的人：你先靜下來，抱一抱、哄一哄，小豆就跟著靜下來。');
+  assert.equal(pair('小豆', '你').tips[0], same.tips[0], '順序反過來講的是同一件事');
+  assert.ok(pair('你', '小芽').tips.includes('你照顧小芽之餘，也要照顧自己：累了就換人接手，睡夠了再陪。'));
+  assert.ok(pair('小美', '小豆').tips.includes('小美每天留一段時間專心陪小豆，抱一抱、說說話，感情就是這樣養出來的。'));
+  const mi = pair('你', '小米');
+  assert.equal(mi.notes[0].text, '你的水剋小米的火：你比較急、比較主導，小米容易緊張。');
+  assert.ok(mi.tips.includes('你說話放軟；小米哭鬧的時候先抱起來，看看是餓了、累了還是不舒服，不急著糾正。'), mi.tips.join('｜'));
+  // 累到想發脾氣：先把孩子放在安全的地方，不是叫孩子冷靜
+  assert.ok(same.tips.includes('累到想發脾氣的時候，先把小豆放在安全的地方，喘口氣再回來抱。'), same.tips.join('｜'));
+});
+
+test('學齡前的兄弟姊妹：講給旁邊的大人聽；誰強誰讓照算，不寫「主導」「被管」，也不叫孩子「帶」', () => {
+  const r = pair('小寶', '小豆');
+  assert.equal(r.notes[0].text, '小寶的土剋小豆的水：小寶想要什麼比較堅持，小豆常常是讓的那個。');
+  assert.ok(r.tips.includes('小寶比較堅持：玩的時候大人在旁邊看著，小豆也要玩得到。'), r.tips.join('｜'));
+  assert.equal(pair('小樂', '小豆').tips[0], '同一型的孩子：玩具、點心各準備一份，大人不比較誰乖。');
+  assert.ok(pair('小米', '小芽').tips.includes('小芽常讓著小米：大人多疼小芽一點，不要每次都叫同一個讓。'));
+  assert.match(pair('小豆', '小米').label, /^小米幫小豆比較多，小米也要有人疼/);
+});
+
+test('學齡前的每一對：看得到的字都不寫孩子還做不到的事', () => {
+  const NO = /講道理|說謝謝|自己的事自己做|強勢、主導|被管|有不同意見|多問.{1,3}的想法|互相吸引|重大決定|溝通/;
+  const names = [...PEOPLE, ...TOTS].map(([n]) => n);
+  let n = 0;
+  for (const x of names) {
+    for (const y of names) {
+      if (x === y || !(M[x].tot || M[y].tot)) continue;
+      const r = pair(x, y);
+      for (const t of [r.label, ...texts(r)]) {
+        n += 1;
+        assert.equal(totBad(t), null, `${x}↔${y}：${t}`);
+        assert.doesNotMatch(t, NO, `${x}↔${y}：${t}`);
+      }
+    }
+  }
+  assert.ok(n > 300, `掃了 ${n} 句`);
 });
 
 test('今年家裡要注意：孩子的太歲和流年沖剋講家人多陪伴（不寫重大決定、伴侶），大人照原本的說法', () => {
@@ -203,23 +266,26 @@ const ELDERS = Array.from({ length: 36 }, (_, i) => [{ y: 1930 + i, m: 1 + ((i *
 const judged = (v) => v.split('——')[0];
 const meant = (v) => v.split('——')[1] || '';
 
-test('八字老師卡看孩子：怎麼補、化解、這十年怎麼走、叮嚀講孩子做得到的事；判斷（斷語、幾點、好壞、補什麼五行）和大人版一樣', () => {
-  const roles = new Set();
+test('八字老師卡看孩子（學齡前、上學的）：怎麼補、化解、這十年怎麼走、叮嚀講孩子做得到的事；判斷（斷語、幾點、好壞、補什麼五行）和大人版一樣', () => {
+  const roles = { tot: new Set(), young: new Set() };
   for (const [date, time, gender] of KIDS) {
     const label = `${date.y}/${date.m}/${date.d}`;
-    assert.equal(lifeAt(date.y, YEAR), 'young', label);
-    const { b, m } = card(date, time, gender, 'young');
+    const life = lifeAt(date.y, YEAR);
+    assert.equal(life, date.y > YEAR - 6 ? 'tot' : 'young', label);
+    const { b, m } = card(date, time, gender, life);
     const { m: w } = card(date, time, gender, 'work');
     for (const t of doTexts(m)) assert.doesNotMatch(t, KID_NO, `${label}：${t}`);
+    // 學齡前：整張卡看得到的字（含「為什麼」）也不寫功課、讀書、考試、同學、老師
+    if (life === 'tot') assert.deepEqual(totMaster(m), [], label);
     assert.deepEqual(lintMaster(m, { birthYear: b.birthYear, year: YEAR }), [], label);
     assert.equal(judged(m.verdict), judged(w.verdict), label);
     assert.doesNotMatch(meant(m.verdict), /金錢/, label);
     assert.equal(m.badge, w.badge, label);
     assert.deepEqual(m.points.map((p) => p.tone), w.points.map((p) => p.tone), label);
     assert.deepEqual(m.remedies.map((r) => r.title), w.remedies.map((r) => r.title), label);
-    roles.add(m.points[1].claim.split('：')[1]);
+    roles[life].add(m.points[1].claim.split('：')[1]);
   }
-  assert.ok(roles.size >= 4, `碰到的「怎麼補」走法：${[...roles].join('、')}`);
+  for (const [k, s] of Object.entries(roles)) assert.ok(s.size >= 4, `${k} 碰到的「怎麼補」走法：${[...s].join('、')}`);
 });
 
 test('八字老師卡看六十歲以上：不叫長輩進修考證照、出差找工作、創業換跑道，判斷和大人版一樣', () => {

@@ -17,6 +17,7 @@ import { speakable } from '../../js/core/speech.js';
 import { HD_BODIES, hdAcrossDay, humanDesign } from '../../js/core/human-design.js';
 import { figureOf } from '../../js/core/bodygraph.js';
 import { synthPalm, RIGHT } from '../helpers/synth-palm.js';
+import { schoolYears, totBad } from '../helpers/tot.js';
 
 const SERVE = fileURLToPath(new URL('../../scripts/serve.mjs', import.meta.url));
 
@@ -2708,14 +2709,15 @@ test('看孩子第七輪（12/17）：家人關係裡大人和孩子之間講大
   await expect(notes(an).filter({ hasText: '相合' })).toHaveText('日主壬、丁相合：彼此有默契、很投緣。');
   const dou = pairOf('小豆');
   await dou.locator('summary').click();
-  await expect(notes(dou).first()).toHaveText('你和小豆的日主都屬水：個性很像，脾氣一來容易互不相讓。');
-  await expect(dou.locator('ol.plan li', { hasText: '同一型的人' })).toHaveText('同一型的人：你先退一步，等小豆冷靜下來再講道理。');
+  // 三歲的小豆照學齡前的講法（2027-01-02）：先抱一抱、哄一哄，不講道理、不叫他冷靜
+  await expect(notes(dou).first()).toHaveText('你和小豆的日主都屬水：個性很像，一個急起來，另一個也跟著急。');
+  await expect(dou.locator('ol.plan li', { hasText: '同一型的人' })).toHaveText('同一型的人：你先靜下來，抱一抱、哄一哄，小豆就跟著靜下來。');
   for (const d of [bao, an, dou]) {
     for (const t of [...await notes(d).allTextContents(), ...await d.locator('ol.plan li').allTextContents()]) expect(t).not.toMatch(ADULT_PAIR);
   }
-  // 兩個孩子之間照兄弟姊妹的講法（誰比較強勢、有意見早點說）
+  // 兩個孩子之間照兄弟姊妹的講法；其中一個還沒上學，講誰比較堅持、誰常讓，不講「強勢、主導」
   const kids = dv.locator('details.fam-pair').filter({ has: page.locator('.fam-who', { hasText: /^小寶 ↔ 小豆$/ }) });
-  await expect(kids.locator('ul.reasons li').first()).toHaveText('小寶的土剋小豆的水：小寶比較強勢、主導，小豆容易覺得被管。');
+  await expect(kids.locator('ul.reasons li').first()).toHaveText('小寶的土剋小豆的水：小寶想要什麼比較堅持，小豆常常是讓的那個。');
   // 今年家裡要注意（收在摺疊裡）：孩子寫家人多陪伴，不寫伴侶、重大決定；大人照原本的說法
   await openFold(page, 'family');
   const watch = dv.locator('section.card').filter({ has: page.getByRole('heading', { name: '2026 年家裡要注意' }) });
@@ -2750,6 +2752,49 @@ test('看孩子第七輪（12/17）：家人關係裡大人和孩子之間講大
   expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
 });
 
+test('學齡前（2027/1/2）：10 個月大的小芽把運勢三段和每個命盤工具走一遍，老師的結論和怎麼做都講給照顧的大人聽，不講功課、考試、同學，不寫對小小孩有危險的事；不連外', async ({ page, baseURL }) => {
+  await page.clock.setFixedTime(new Date('2027-01-02T10:00:00+08:00'));
+  const requests = [];
+  page.context().on('request', (r) => requests.push({ url: r.url(), method: r.method() }));
+  await seed(page, [{ ...SPROUT, fullName: '王小芽', bloodType: 'A' }, ME, MOM]);
+  await page.goto('/');
+  // 一點收成一行（標題＋怎麼做）：「為什麼」寫的是命理依據（財星代表薪水、客戶），不是叫孩子做的事，不看
+  const told = (root) => root.evaluate((el) => {
+    const out = [];
+    const TEACHER = '.story-lead, p.story-p, .master-verdict, .master-close, ol.master-sum > li, ol.points > li, ol.plan > li';
+    for (const n of el.querySelectorAll(`${TEACHER}, .cross-conclusion, .cross-advice > li, #fs-head > li`)) {
+      const c = n.cloneNode(true);
+      for (const p of c.querySelectorAll('.pt-line')) if (p.querySelector('.pt-k')?.textContent === '為什麼') p.remove();
+      out.push(c.textContent.replace(/\s+/g, ' ').trim());
+    }
+    return [...new Set(out)];
+  });
+  const said = {};
+  const today = page.locator('#view-today');
+  for (const label of ['今天', '這個月', '今年']) {
+    await span(page, label);
+    await settled(page, 'today');
+    said[`運勢・${label}`] = await told(today);
+  }
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  await expect(tool).toBeVisible();
+  for (const [id, name] of await tool.locator('option').evaluateAll((os) => os.map((o) => [o.value, o.textContent]))) {
+    await tool.selectOption(id);
+    await settled(page, 'destiny');
+    said[name] = await told(dv);
+  }
+  // 掃得到字才算數：除了還沒描線的掌紋，每一頁至少三句（換了排版、選不到東西時，下面那條檢查會變成永遠都過）
+  expect(Object.entries(said).filter(([, t]) => t.length < 3).map(([w]) => w)).toEqual(['掌紋（含斷掌）']);
+  // 點名的年份都滿 6 歲的那幾點講的是上學以後，照 6 歲以上的講法
+  const bad = Object.entries(said).flatMap(([w, lines]) => lines.filter((t) => !schoolYears(t) && totBad(t)).map((t) => `${w}〔${totBad(t)}〕${t}`));
+  expect(bad, `${bad.length} 句`).toEqual([]);
+  const foreign = requests.filter((r) => !r.url.startsWith(baseURL) && !/^(blob|data):/.test(r.url));
+  expect(foreign, '不可連到其他網站').toEqual([]);
+  expect(requests.filter((r) => r.method !== 'GET'), '不可送出資料（只能有 GET）').toEqual([]);
+});
+
 test('看孩子第八輪（12/17）：人生時間軸、接下來 12 個月、八字流年細節、流年老師卡、運勢的今年照每一年的年紀講——6 歲的小寶講學習和相處、不叫他開車，81 歲的阿嬤講生活和家人；上班年紀照舊；不連外', async ({ page, baseURL }) => {
   await page.clock.setFixedTime(new Date('2026-12-17T10:00:00+08:00'));
   const requests = [];
@@ -2766,12 +2811,12 @@ test('看孩子第八輪（12/17）：人生時間軸、接下來 12 個月、�
   await seed(page, [ME, BAO, DOU, GRAN]);
   await page.goto('/');
   const who = page.getByRole('combobox', { name: '目前查看的人' });
-  // 運勢的今年：做法照今年的年紀講（三歲的小豆沒有感情、開車、財運），犯太歲照算
+  // 運勢的今年：做法照今年的年紀講（三歲的小豆沒有感情、開車、財運；2027-01-02 起學齡前講給照顧的大人聽，以前寫上下學、騎腳踏車），犯太歲照算
   await who.selectOption(DOU.id);
   await span(page, '今年');
   const story = page.locator('#today-hero .story-body');
-  await expect(story.locator('.story-lead')).toHaveText('小豆今年好壞都有：順的事照做，沒把握的先跟家人商量。');
-  await expect(story.locator('p.story-p', { hasText: /^要小心/ }).locator('span')).toHaveText('今年破太歲，最要注意意外與出門安全、身體健康。上下學、過馬路、騎腳踏車多留意，大人多陪同；運動、爬高、玩耍多留意。身體要顧。早睡、多喝水，不舒服先跟家人說。');
+  await expect(story.locator('.story-lead')).toHaveText('小豆今年好壞都有：順的照做，沒把握的先緩。');
+  await expect(story.locator('p.story-p', { hasText: /^要小心/ }).locator('span')).toHaveText('今年破太歲，最要注意意外與出門安全、身體健康。過馬路抱好、牽好，坐車坐安全座椅；家裡的桌角、插座包好，窗邊、樓梯口擋好。身體要顧。作息固定、勤洗手，不舒服就看醫生。');
   await expect(story).not.toContainText(/感情|伴侶|開車|財運|投資/);
   await tab(page, 'destiny');
   const dv = page.locator('#view-destiny');
@@ -4189,15 +4234,15 @@ test('第二十五輪（2026/12/18）：化權句先斷句再接名字、長輩�
   await expect(blood.getByRole('heading', { name: '工作', exact: true })).toBeVisible();
   await expect(blood.locator('#blood-work .chip').first()).toBeVisible();
 
-  // 配對（精準）：我和小寶用孩子的講法，我和阿傑照大人
+  // 配對（精準）：有孩子就不算（2027-01-02；以前我和小寶也給分數、列兩張星盤的戀人相位），我和阿傑照大人
   await oracle(page, '配對');
   const mv = page.locator('#oracle-match');
   await mv.locator('.seg label', { hasText: '精準' }).click();
   await mv.getByRole('combobox', { name: '第 2 位' }).selectOption(BAO.id);
   await mv.getByRole('button', { name: '開始配對' }).click();
-  await expect(mv.locator('.match-result h2').first()).toHaveText('我 × 小寶');
-  await expect(mv.locator('.match-result')).toContainText(`B 型 × B 型：${KID_BB}（流行文化說法，不計分）`);
-  await expect(mv.locator('.match-result')).not.toContainText('家事和錢');
+  await expect(mv.locator('#match-minor h2')).toHaveText('我 × 小寶');
+  await expect(mv.locator('.match-result section.card')).toHaveCount(1);
+  await expect(mv.locator('.match-result')).not.toContainText(/B 型|家事和錢/);
   await mv.getByRole('combobox', { name: '第 2 位' }).selectOption(AJ.id);
   await mv.getByRole('button', { name: '開始配對' }).click();
   await expect(mv.locator('.match-result h2').first()).toHaveText('我 × 阿傑');
@@ -7430,6 +7475,63 @@ test('配對不把家人當情侶（12/15）：精準配對第二格先放配偶
   await mv.getByRole('button', { name: '開始配對' }).click();
   await expect(mv.locator('section.master').getByRole('heading', { name: '老師怎麼看' })).toBeVisible();
   await expect(mv.locator('#match-not-couple')).toHaveCount(0);
+});
+
+test('配對不算孩子（2027/1/2）：頁首選著小芽，兩格從自己和配偶開始、最上面講原因；選了未滿 18 歲的人不給分、不列相位、不記查詢紀錄，帶去家人關係；自己也未滿 18 歲就空著', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-01-02T10:00:00+08:00'));
+  // 以前頁首選著孩子打開配對，第一格就是他、第二格是名單上的大人，按下去給分數、寫「吸引力自然」這類情侶的話
+  await seed(page, [SPROUT, ME, WIFE]);
+  await page.goto('/');
+  await oracle(page, '配對');
+  const mv = page.locator('#oracle-match');
+  const kid = mv.locator('#match-kid');
+  await expect(kid).toContainText('頁首選的是小芽，未滿 18 歲：配對講的是大人的感情，下面先從你自己開始。想看小芽和家人怎麼相處，到「家人關係」。');
+  await mv.locator('.seg label', { hasText: '精準' }).click();
+  const [first, second] = [mv.getByRole('combobox', { name: '第 1 位' }), mv.getByRole('combobox', { name: '第 2 位' })];
+  await expect(first).toHaveValue(ME.id);
+  await expect(second).toHaveValue(WIFE.id);
+  const start = mv.getByRole('button', { name: '開始配對' });
+  const history = () => page.evaluate(() => JSON.parse(localStorage.getItem('star.v1.history') || '[]').map((x) => x.title));
+  const minor = mv.locator('#match-minor');
+  const noScore = async (title, text) => {
+    await start.click();
+    await expect(minor.locator('h2')).toHaveText(title);
+    await expect(minor).toContainText(text);
+    await expect(mv.locator('.match-result section.card')).toHaveCount(1);
+    await expect(mv.locator('.match-result .score-ring, .match-result section.master, .match-result table')).toHaveCount(0);
+  };
+  // 我 × 小芽：不算；多一個人、裡面有孩子也整組不算
+  await second.selectOption(SPROUT.id);
+  await noScore('我 × 小芽', '小芽未滿 18 歲：配對講的是大人的感情（吸引力、要不要交往、走向婚姻），不套在孩子身上。');
+  await mv.getByRole('button', { name: '＋ 加一個人' }).click();
+  await mv.getByRole('combobox', { name: '第 3 位' }).selectOption(WIFE.id);
+  await noScore('3 人合盤', '小芽未滿 18 歲');
+  expect(await history(), '沒有算的不記進查詢紀錄').toEqual([]);
+  // 大人和大人照算、照記
+  await second.selectOption(WIFE.id);
+  await mv.locator('.person-head', { hasText: '第 3 位' }).getByRole('button', { name: '移除' }).click();
+  await start.click();
+  await expect(mv.locator('.match-result .score-ring b')).toHaveText(/^\d{1,3}$/);
+  await expect(minor).toHaveCount(0);
+  await expect.poll(history).toEqual(['我 × 老婆']);
+  // 帶去家人關係；頁首換回大人，提示就不見
+  await kid.getByRole('button', { name: '看家人關係' }).click();
+  await expect(page.locator('#view-destiny').getByRole('combobox', { name: '選擇命理工具' })).toHaveValue('family');
+  await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(ME.id);
+  await oracle(page, '配對');
+  await expect(mv.getByRole('button', { name: '開始配對' })).toBeVisible();
+  await expect(kid).toHaveCount(0);
+
+  // 拿手機的人自己也未滿 18 歲：不幫他挑對象，兩格都空著讓人自己填
+  await page.evaluate((p) => {
+    localStorage.setItem('star.v1.people', JSON.stringify(p));
+    localStorage.setItem('star.v1.settings', JSON.stringify({ sect: 1, solarTime: 'standard', activeId: p[0].id }));
+  }, [{ ...SPROUT, self: true, relation: '' }, WIFE]);
+  await page.reload();
+  await oracle(page, '配對');
+  await expect(kid).toContainText('下面先空著');
+  await expect(first).toHaveValue('manual');
+  await expect(second).toHaveValue('manual');
 });
 
 test('配對：老師怎麼看——星盤＋八字合婚一起看，依關係（還在認識／交往中／已婚）換建議，有化解、兩人都順的日子、紅燈專線、搭配工具', async ({ page }) => {

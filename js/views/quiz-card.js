@@ -25,14 +25,15 @@ let detailOpen = false;
 const isoDate = (t) => `${t.y}-${String(t.m).padStart(2, '0')}-${String(t.d).padStart(2, '0')}`;
 
 /**
- * @param {{p:object, who:string, ctx:object, today:{y:number,m:number,d:number}, age?:number|null, young?:boolean|null, old?:boolean|null, pendingCareer?:()=>object|null, focus?:(id:string)=>void}} o
+ * @param {{p:object, who:string, ctx:object, today:{y:number,m:number,d:number}, age?:number|null, young?:boolean|null, tot?:boolean, old?:boolean|null, pendingCareer?:()=>object|null, focus?:(id:string)=>void}} o
  *   age：今天的實歲。未滿 12 歲（QUIZ_AGE）不給開始測驗，改講怎麼觀察；以前做過的結果照常顯示（2026-12-17）
  *   young、old：工作頁傳今年的年紀段（age.js 的 lifeAt，和老師總評、時間軸同一條線）；沒傳才看 age。
+ *   tot：學齡前（未滿 6 歲），「現在先觀察」換成玩具、圖畫書、出門走走（閱讀、自然觀察對 1 歲的孩子說不通）
  *   第三十三輪以前這張卡看今天的實歲：今年滿 60、生日還沒到的人，整頁照長輩講，這張卡還寫「綜合推薦用的是上面的分數」（長輩的工作頁沒有綜合推薦）
  *   pendingCareer：工作表單有沒存的變更就回傳它（存測驗會讓整頁重畫，一起存才不會把剛選的工作洗掉）
  *   focus：存檔整頁重畫後捲回這個區塊
  */
-export function quizCard({ p, who, ctx, today, age = null, young: kid = null, old: elder = null, pendingCareer = () => null, focus = () => {} }) {
+export function quizCard({ p, who, ctx, today, age = null, young: kid = null, tot = false, old: elder = null, pendingCareer = () => null, focus = () => {} }) {
   const later = Number.isInteger(age) && age < QUIZ_AGE;
   const young = kid ?? (Number.isInteger(age) && age < ADULT);
   // 60 歲以上（第三十一輪）：工作頁不列綜合推薦，結果拿去和命盤的天賦對照；E／I 講想找點事做時挑什麼樣的事
@@ -70,8 +71,8 @@ export function quizCard({ p, who, ctx, today, age = null, young: kid = null, ol
       h('p', { text: `這份測驗的題目是給國中以上的人自己作答的（例如「處理公文、表單和行政事務」「在聚會裡，我常是炒熱氣氛的人」）；${who}還不到 ${QUIZ_AGE} 歲，題目不合用，大人代答量到的是大人的印象。` }),
       h('p', { text: '現在先觀察：' }),
       h('ul', { class: 'reasons' },
-        h('li', { class: 'tone-good', text: '多接觸不同的活動：運動、畫畫、音樂、積木、閱讀、自然觀察，各試一段時間。' }),
-        h('li', { class: 'tone-good', text: `記下${who}做得最起勁、會主動一做再做的是哪一類，那就是興趣的線索。` }),
+        h('li', { class: 'tone-good', text: tot ? '玩的、看的多換幾種：積木、塗鴉、唱歌、圖畫書、出門走走，輪著來。' : '多接觸不同的活動：運動、畫畫、音樂、積木、閱讀、自然觀察，各試一段時間。' }),
+        h('li', { class: 'tone-good', text: `記下${who}${tot ? '玩得最久、會自己回頭找的是哪一樣' : '做得最起勁、會主動一做再做的是哪一類'}，那就是興趣的線索。` }),
         h('li', { class: 'tone-good', text: '不急著定方向：這個年紀興趣常常換，多試是好事。' })),
       h('p', { class: 'muted small', text: `${QUIZ_AGE} 歲（上國中）以後，這裡會出現「開始測驗」，再讓${who}自己作答。` }),
       note());

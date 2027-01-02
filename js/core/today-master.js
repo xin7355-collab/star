@@ -8,7 +8,7 @@
 
 import { SHENGXIAO, ZHI } from './calendar.js';
 import { RELATION } from './warning-texts.js';
-import { lifeAt } from './age.js';
+import { lifeAt, withTot } from './age.js';
 import { daySpan, withSpan } from './span.js';
 import { isGood } from './levels.js';
 import { skyPoints } from './sky-day.js';
@@ -27,6 +27,21 @@ export const WX_BOOST = {
   水: { color: '藍色、黑色', dir: '北方', nums: '1、6', items: '魚缸、水耕植物、藍黑色系布置', act: '游泳、到海邊河邊走走、閱讀', habit: '多喝水、晚上好好休息' },
 };
 
+/**
+ * 學齡前的補運做法（2027-01-02）：顏色、方位、數字不變，只換擺設和活動。大人版對小孩子有危險：水晶、陶瓷、五帝錢這類小東西會吞，
+ * 魚缸、水耕植物搆得到，「多喝水」不適合還沒六個月的嬰兒，游泳、海邊要大人全程看著——所以這裡都是大人帶著做的事、大件的東西。
+ * 也不寫被子、枕頭、布偶：一歲前的床上不放鬆軟的東西（DECISIONS「學齡前的安全說法」有出處）
+ */
+const WX_BOOST_TOT = {
+  木: { items: '木頭玩具、綠色的床單', act: '早上帶去公園看樹、看草', habit: '早睡早起、多伸展' },
+  火: { items: '溫暖的小夜燈、紅色的收納箱', act: '早上到外面走走、聽熱鬧的兒歌', habit: '手腳保暖、睡前把燈調暗' },
+  土: { items: '黃色的地墊、大塊的積木', act: '在地墊上爬、滾、疊積木', habit: '三餐定時、作息固定' },
+  金: { items: '白色的床單、收玩具的大箱子', act: '玩完一起收玩具、聽鈴鼓', habit: '房間通風、常擦灰塵' },
+  水: { items: '藍色的床單、布書', act: '睡前念故事、聽流水聲', habit: '睡前洗溫水澡、早點睡' },
+};
+/** 某個五行怎麼補，照年紀換（學齡前用 WX_BOOST_TOT）；沒有這個五行回 undefined */
+export const boostFor = (wx, life = 'work') => WX_BOOST[wx] && (life === 'tot' ? { ...WX_BOOST[wx], ...WX_BOOST_TOT[wx] } : WX_BOOST[wx]);
+
 export const who = (name) => (name && name !== '你' ? name : '你');
 /** 斷語開頭的稱呼：看自己時不寫（「今天宜守不宜攻」比「你今天宜守不宜攻」像當面講），看家人朋友時帶名字 */
 export const lead = (name) => (who(name) === '你' ? '' : who(name));
@@ -40,7 +55,8 @@ export const lead = (name) => (who(name) === '你' ? '' : who(name));
  * @param {{big?:boolean, tired?:boolean, easy?:boolean, bad?:boolean}} o big：適合辦大事（農民曆不是凶日、沒沖生肖）；
  *   tired：做事費力（忌神日）；easy：做事省力（喜用日）；bad：重點裡有要小心的
  */
-function dayHead({ level, flat }, { big = true, tired = false, easy = false, bad = false }) {
+function dayHead({ level, flat }, { big = true, tired = false, easy = false, bad = false, life = 'work' }) {
+  if (life === 'tot') return totHead({ level, flat }, { big, tired, bad });
   if (level === '順') {
     if (!big) return `順，但不是辦大事的日子：${tired ? '挑幾件小事做就好' : '小事放手做'}。`;
     if (tired) return '順，只是力氣要省著用：挑最重要的先做。';
@@ -54,6 +70,18 @@ function dayHead({ level, flat }, { big = true, tired = false, easy = false, bad
   if (level === '守') return `宜守不宜攻：${easy ? '手上的事做得完，新的事先別開' : '少衝、少吵、多休息'}。`;
   // 平有兩種：真的沒什麼事，和順的、要守的都有。都寫「平平」會讓人以為今天沒有要防的
   return `${flat === 'calm' ? '沒有明顯的好壞：照平常過' : '好壞都有：順的事照做'}，重要的決定隔一晚再定。`;
+}
+/** 學齡前的斷語講給照顧的大人聽：排不排新的活動、作息怎麼走，不講「出手」「重要的決定」（十個月大的孩子沒有手上的事要顧） */
+function totHead({ level, flat }, { big, tired, bad }) {
+  if (level === '順') {
+    if (!big) return '順，但不排大活動：在熟悉的地方玩就好。';
+    if (tired) return '順，只是會累得快：玩一下就休息一下。';
+    return bad ? '順：該留意的先留意，其他照計畫排。' : '順，是出遊、學新東西的好日子。';
+  }
+  if (level === '偏順') return `偏順${big ? '' : '，但不排大活動'}：照平常的作息走，${tired ? '行程不排滿' : '多陪著玩、多說話'}。`;
+  if (level === '偏守') return '要守一點：作息照平常，新的安排緩一緩。';
+  if (level === '守') return '宜守：不排新的活動，多休息，大人多陪著。';
+  return flat === 'calm' ? '沒有明顯的好壞：照平常的作息過。' : '好壞都有：順的照做，該留意的先留意。';
 }
 /** 適不適合辦大事：農民曆凶日（大家都一樣）、沖生肖（個人）都不適合 */
 const bigDay = (f) => !f.black && !f.clash.includes('生肖');
@@ -78,7 +106,19 @@ const DAY_SHISHEN = {
 // 看 81 歲的長輩也一樣）。只換結論的字、怎麼做，孩子的正官、財、劫財另外換「代表什麼」（「代表制度和長官」對六歲的孩子不對）；
 // 好壞（tone）和十神是哪一種字（剋日主、生日主…）不變。沒列的照上班年紀講（例如長輩的偏印「查資料、做規劃」本來就適用）。
 // 面向（topic）跟著講法走：孩子的財星日講功課和人緣，不是錢；長輩的偏財日講找朋友
-const DAY_SHISHEN_LIFE = {
+const DAY_SHISHEN_LIFE = withTot({
+  tot: {
+    正印: { claim: '貴人到，宜教新東西', so: '多抱、多說話，新的歌、新的故事今天教。' },
+    偏印: { claim: '想像力多，宜安靜地玩', so: '留一段安靜的時間，讓孩子自己翻書、玩玩具。' },
+    正官: { claim: '宜照規矩，作息固定', role: '剋日主但有規矩的字，代表規矩和管教', so: '吃飯、睡覺照平常的時間，大人講好同一套規矩。' },
+    七殺: { claim: '防排太滿、逼太緊', so: '今天少學一樣，帶出去走走、透透氣。' },
+    正財: { topic: 'work', claim: '宜照平常的步調', role: '日主剋的字，代表穩定的資源和日常的事', so: '三餐、睡覺照時間，玩完一起收玩具。' },
+    偏財: { topic: 'love', claim: '人緣好，宜多見見人', role: '日主剋的字，代表人緣和機會', so: '帶去公園、親友家走走，和人打招呼。' },
+    食神: { claim: '心情好、愛玩', so: '一起唱歌、塗鴉，慢慢吃一餐。' },
+    傷官: { claim: '防哭鬧、唱反調', so: '先抱一抱，等安靜下來再慢慢說。' },
+    比肩: { topic: 'love', claim: '宜找玩伴一起玩', so: '約同齡的孩子，玩具多準備幾樣。' },
+    劫財: { topic: 'care', claim: '防搶玩具、防丟東西', role: '和日主同五行、會搶資源的字，代表競爭', so: '玩具分好；外出的東西收進包包再出門。' },
+  },
   young: {
     正印: { claim: '貴人到，宜請教、學習', so: '不懂的地方今天問老師或爸媽；讀書、練習排今天。' },
     偏印: { so: '看書、做手作、自己研究；想太多時先動手做一小步。' },
@@ -100,19 +140,38 @@ const DAY_SHISHEN_LIFE = {
     比肩: { claim: '宜找朋友一起做', so: '找人一起做，比一個人硬撐順。' },
     劫財: { so: '不借錢、不作保；要匯錢的電話、訊息，先問過家人。' },
   },
-};
+});
 /**
  * 今天的講法照年紀換：沖生肖時改期的事、出門的叮嚀、日支（上班年紀講「自己和另一半」）、逢合、黃道日、方位拿來做什麼、刑害。
  * areas：三個面向的小標（今天、這個月、今年共用，areasOf）：孩子叫學業、人緣，長輩叫辦事；孩子不講財運。
  * easySo：做事順手那天做什麼
  */
-const DAY_LIFE = {
+const DAY_LIFE = withTot({
   work: {
     areas: { work: '工作', money: '財運', love: '感情與人際' }, easySo: '手上的事趁今天做完，做起來快。',
     clashDo: '簽約、提案、告白能改期就改期', clashStep: '出門前把行程再確認一次，開車騎車放慢。',
     dayZhi: '自己和另一半的位置', dayZhiMain: '感情、情緒', dayZhiSo: '和另一半、家人說話放軟，不翻舊帳；心浮氣躁先停十秒再回話。',
+    dayZhiClaim: '防情緒起伏、和親近的人拌嘴', easyClaim: '今天做事順手、省力', harmonyClaim: '逢合，談事、求人都順',
+    tired: ['今天做事費力、易累', '重要的事排在精神最好的時段，做完再檢查一次。'], slow: '今天放慢',
+    charm: (animal) => `身上帶一個屬${animal}的小物`,
     harmonySo: '約人、談合作、請人幫忙，排今天。', goodDaySo: '送件、簽約、拜訪排今天。', dirUse: '談事情、見客戶',
     minor: {},
+  },
+  // 學齡前：講給照顧的大人聽。做得到的人是大人，所以不叫孩子「先停十秒」「把功課做完」
+  tot: {
+    areas: { work: '學習', love: '相處' }, easySo: '想教的新東西今天教。', easyClaim: '今天玩什麼、學什麼都順',
+    tired: ['今天容易累、沒耐心', '行程排鬆一點，想睡就讓孩子睡。'], slow: '今天步調放慢',
+    charm: (animal) => `衣服選有${animal}圖案的`, // 小吊飾會被放進嘴裡，不叫人掛在身上
+    clashDo: '出遠門、新的安排能改期就改期', clashStep: '出門前把東西再確認一次；過馬路抱好、牽好，眼睛不離開孩子。',
+    dayZhiClaim: '防情緒起伏、特別黏人', dayZhiSo: '大人先穩住，多抱一抱、慢慢說。',
+    harmonyClaim: '逢合，和人相處順', harmonySo: '約玩伴、拜訪親友，排今天。', goodDaySo: '出遊、拜訪親友排今天。', dirUse: '出門、出遊',
+    // 刑、害、破的字和人生時間軸同一句（lifeline-texts.js 的 WARN_LIFE.tot，單元測試比對）
+    minor: {
+      相刑: { claim: '防哭鬧、和玩伴搶玩具', explanation: '傳統說「刑」是摩擦與規範壓力：和玩伴容易起摩擦，規矩一多就鬧。', advice: '先抱開、安撫好，再慢慢說。' },
+      自刑: { claim: '防自己跟自己生氣', explanation: '傳統說「自刑」是自己和自己過不去：一時做不到就生氣。', advice: '陪著做一小步，做到就誇。' },
+      相害: { claim: '防說好的事被拖延', explanation: '傳統說「害」是暗中的阻礙：大人之間容易誤會，說好的事被拖延。', advice: '換人照顧時，把作息和要注意的事寫下來。' },
+      相破: { explanation: '傳統說「破」是計畫被打亂：排好的行程容易生變。', advice: '行程多留時間，帶一套備用的衣服。' },
+    },
   },
   young: {
     areas: { work: '學業', love: '人緣' }, easySo: '功課、練習趁今天做完，做起來快。',
@@ -131,7 +190,7 @@ const DAY_LIFE = {
     clashDo: '出遠門、辦大事能改期就改期', clashStep: '出門前把行程再確認一次；走路、上下樓梯、開車騎車都放慢。',
     harmonySo: '約朋友、請人幫忙，排今天。', goodDaySo: '辦手續、拜訪親友排今天。', dirUse: '出門走走、拜訪親友',
   },
-};
+});
 
 /** 三個面向的小標照年紀（今天、這個月、今年共用） */
 export const areasOf = (life = 'work') => DAY_LIFE[life].areas;
@@ -155,6 +214,7 @@ export function dailyMaster(day, { name = '你', lucky = null, hours = null, bir
   const W = who(name);
   const life = birth && today ? lifeAt(birth.y, today.y) : 'work';
   const L = { ...DAY_LIFE.work, ...DAY_LIFE[life] };
+  const boost = (wx) => boostFor(wx, life);
   const big = bigDay(f);
   // 適合主動出手的日子（順、偏順，又適合辦大事）才叫人推新的事；其他日子的好重點只講把手上的事做完、照說定的辦——
   // 以前「重要的決定隔一晚再定」下面接「想推的事今天推」「送件、簽約、拜訪排今天」，兩成的日子一頁兩種說法
@@ -178,22 +238,22 @@ export function dailyMaster(day, { name = '你', lucky = null, hours = null, bir
       title: `化解：沖生肖（屬${f.animal}）`,
       steps: [
         L.clashStep,
-        zhi ? `民俗做法：身上帶一個屬${liuheAnimal(zhi)}的小物（和屬${f.animal}六合），取「合」來緩和「沖」。` : null,
+        zhi ? `民俗做法：${L.charm(liuheAnimal(zhi))}（和屬${f.animal}六合），取「合」來緩和「沖」。` : null,
       ].filter(Boolean),
     });
   }
   const gan = gz ? gz[0] : '';
   if (f.avoid) {
     points.push({
-      tone: 'bad', topic: 'care', claim: '今天做事費力、易累',
+      tone: 'bad', topic: 'care', claim: L.tired[0],
       because: `今天日干${gan}屬${f.avoid}，是${W}的忌神（對${W}不利的五行）${f.primary ? `；${W}需要的是「${f.primary}」` : ''}，同樣的事要多花力氣。`,
-      so: '重要的事排在精神最好的時段，做完再檢查一次。',
+      so: L.tired[1],
     });
-    const b = f.primary ? WX_BOOST[f.primary] : null;
+    const b = f.primary ? boost(f.primary) : null;
     remedies.push({
       title: `化解：忌神日（${f.avoid}）`,
       steps: [
-        b ? `穿戴${W}的喜用色（${b.color}），提醒自己今天放慢。` : '今天放慢，重要的事多檢查一次。',
+        b ? `穿戴${W}的喜用色（${b.color}），提醒自己${L.slow}。` : `${L.slow}，重要的事多檢查一次。`,
         lucky ? `重要的事往今天的喜神方（${lucky.xi}）或財神方（${lucky.cai}）去辦。` : null,
         b ? `今天${b.habit}，身體是運的本錢。` : null,
       ].filter(Boolean),
@@ -201,7 +261,7 @@ export function dailyMaster(day, { name = '你', lucky = null, hours = null, bir
     });
   } else if (f.favor) {
     points.push({
-      tone: 'good', topic: 'work', claim: '今天做事順手、省力',
+      tone: 'good', topic: 'work', claim: L.easyClaim,
       because: `今天日干${gan}屬${f.favor}，正是${W}的喜用（對${W}有幫助的五行），做事省力。`,
       so: push && life === 'work' ? '想推的事今天推，想談的事今天談。' : L.easySo,
     });
@@ -212,7 +272,7 @@ export function dailyMaster(day, { name = '你', lucky = null, hours = null, bir
   }
   if (f.clash.includes('日支')) {
     points.push({
-      tone: 'bad', topic: 'love', claim: '防情緒起伏、和親近的人拌嘴',
+      tone: 'bad', topic: 'love', claim: L.dayZhiClaim,
       because: `今天${dayIs}沖${W}的日支（八字裡代表${L.dayZhi}），主${L.dayZhiMain}起波動。`,
       so: L.dayZhiSo,
     });
@@ -227,7 +287,7 @@ export function dailyMaster(day, { name = '你', lucky = null, hours = null, bir
   if (f.harmony.length) {
     const what = f.harmony.map((x) => (x === '日支' ? `日支（${L.dayZhi}）` : x)).join('、');
     // 「談合作」算辦大事：沖生肖、凶日那天不叫人排今天
-    points.push({ tone: 'good', topic: 'love', claim: '逢合，談事、求人都順', because: `今天${dayIs}和${W}的${what}相合（互相吸引的組合），人和事都好說話。`, so: big ? L.harmonySo : L.harmonySo.replace('談合作、', '') });
+    points.push({ tone: 'good', topic: 'love', claim: L.harmonyClaim, because: `今天${dayIs}和${W}的${what}相合（互相吸引的組合），人和事都好說話。`, so: big ? L.harmonySo : L.harmonySo.replace('談合作、', '') });
   }
   // 八字今天講情緒起伏、防口舌，占星就不挑講反話的那一點（月亮的「和家人好說話」、水星的「講話有條理」、金星的「人緣好」），換下一條講
   const except = [...(f.clash.includes('日支') ? ['Moon'] : []), ...(f.shishen === '傷官' ? ['Mercury', 'Venus'] : f.minor && f.minor.type === '相刑' ? ['Mercury'] : [])];
@@ -252,7 +312,7 @@ export function dailyMaster(day, { name = '你', lucky = null, hours = null, bir
     areas: L.areas,
     dirUse: L.dirUse,
     badge: day.level,
-    verdict: `${lead(name)}今天${dayHead(day, { big, tired: !!f.avoid, easy: !!f.favor, bad: points.some((p) => p.tone === 'bad') })}`,
+    verdict: `${lead(name)}今天${dayHead(day, { big, tired: !!f.avoid, easy: !!f.favor, bad: points.some((p) => p.tone === 'bad'), life })}`,
     points: withSpan(points, daySpan('今天', today)),
     why: [],
     remedies: remedies.slice(0, 3),

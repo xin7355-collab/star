@@ -3,7 +3,7 @@
 
 import { buildLifeline, monthsAhead, WARN_TAGS } from './lifeline.js';
 import { levelText, yearOf, MONTH_NOTE } from './lifeline-texts.js';
-import { lifeAt } from './age.js';
+import { lifeAt, isKid } from './age.js';
 import { retrogradePeriods, eclipsesBetween, monthChangesBetween } from './timing.js';
 import { mayaKin, nextKinDate } from './maya-kin.js';
 import { addDays, isoDate } from './date.js';
@@ -60,7 +60,8 @@ export function reminderEvents({ bazi = null, ziwei = null, natal = null, birth,
   if (want.has('mercury')) {
     for (const p of retrogradePeriods('Mercury', today, 370)) {
       const start = isoDate(p.start) < todayIso ? today : p.start;
-      const what = lifeOn(p.start) === 'young' ? MONTH_NOTE.young.水逆 : '溝通、合約、交通、3C 容易出包，重要文件多檢查、簽約多看一次。';
+      const L = lifeOn(p.start);
+      const what = isKid(L) ? MONTH_NOTE[L].水逆 : '溝通、合約、交通、3C 容易出包，重要文件多檢查、簽約多看一次。';
       add('mercury', start, { end: p.end, title: '水星逆行', desc: `${md(p.start)}～${md(p.end)}：${what}`, alarm: 'dayBefore' });
     }
   }

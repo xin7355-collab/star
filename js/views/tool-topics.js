@@ -10,7 +10,7 @@ import { masterCard } from '../ui/master.js';
 import { load, save } from '../ui/storage.js';
 import { loadProfile, topicsOf } from './profile.js';
 import { illustration } from '../ui/illustration.js';
-import { yearAge } from '../core/age.js';
+import { yearAge, isKid, lifeAt } from '../core/age.js';
 import { sidesText } from '../core/sides.js';
 import { basisText } from '../core/sources.js';
 import { topicBasis } from '../core/master-basis.js';
@@ -35,7 +35,7 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
       const raw = { ...input, time: null };
       delete raw.timeGuess;
       const vs = BV.birthVariants(raw, { gender: p.gender || null, sect: opts.sect, today: opts.today, window: p.hourWindow || '' });
-      const years = C.life === 'young' ? T.grownYears(prof.bazi.birthYear) : C.years;
+      const years = isKid(C.life) ? T.grownYears(prof.bazi.birthYear) : C.years;
       love = { ...BV.loveShares(vs, { gender: p.gender || '', today: opts.today, years }), window: vs.window };
     } catch (e) {
       loveFailed = true;
@@ -101,7 +101,8 @@ export async function drawTopics(p, input, opts, { ctx, onTool = null }) {
   function paint() {
     fill(illoSlot, illustration(topic));
     const m = T.buildTopic(topic, C, { name: who });
-    const label = T.TOPIC_LIST.find((t) => t.id === topic).label;
+    // 選單是工具的名字（考試與進修），卡片標題是這個孩子的：還沒上學，寫「學習」
+    const label = topic === 'study' && lifeAt(input.date.y, opts.today.y) === 'tot' ? '學習' : T.TOPIC_LIST.find((t) => t.id === topic).label;
     if (!m) {
       fill(out, h('section', { class: 'card' }, h('p', { class: 'warn', text: '這個人的八字排不出來（生日資料不完整）：到「我的」編輯後重新儲存。' })));
       return;

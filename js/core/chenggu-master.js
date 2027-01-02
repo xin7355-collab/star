@@ -5,7 +5,7 @@
 // 歌訣沒有寫幾歲算中年，這裡用 30、50 歲分，寫在「依據與限制」。純函式，可在 Node 測試（tests/chenggu-master.test.js）。
 
 import { patternOf } from './chenggu.js';
-import { ageAt, lifeAt } from './age.js';
+import { ageAt, lifeAt, isKid, withTot } from './age.js';
 import { natalSpan } from './span.js';
 
 /** 每種骨重的總評：[一般, 六十歲以上（「以後會怎樣」要改成已經走過來的講法；不用改的不寫）] */
@@ -64,8 +64,13 @@ const SONG = {
   72: ['古書說這種骨重少見，福氣和責任一樣重。'],
 };
 
-/** 看孩子：不講賺錢、中年，照整首歌訣的走勢（patternOf）講 */
-const SONG_KID = {
+/** 看孩子：不講賺錢、中年，照整首歌訣的走勢（patternOf）講。學齡前（2027-01-02）不叫孩子練、不提學校 */
+const SONG_KID = withTot({ tot: {
+  late: '慢熟型：別人先會不要緊，大了才看得出來。',
+  selfmade: '本事是自己練出來的，小時候就愛自己來。',
+  early: '小時候就順，正好趁現在把作息養好。',
+  hard: '歌訣寫得重，那是古時候的日子；現在有家人顧著，日子好過得多。',
+}, young: {
   steady: '底子厚、有人疼，最要緊的是學會珍惜。',
   midrise: '不是一開始就跑最快的那種，長大才看得出本事。',
   late: '慢熟型：現在多練，越大越看得到成果。',
@@ -73,28 +78,31 @@ const SONG_KID = {
   early: '小時候就順，正好趁現在養成好習慣。',
   flat: '穩穩長大的類型，不用跟別人比快慢。',
   hard: '歌訣寫得重，那是古時候的日子；現在有學校、有家人，路寬得多。',
-};
+} });
 
 /**
  * 三段各自的話 [怎麼樣, 怎麼做]。同一段「順」，還沒到、正在走、走過了，該做的事不一樣：
- * next 還沒到、now 正在走、past 走過了、old 六十歲以上回頭看（或正在走的最後一段）、kid 未滿 18 歲
+ * next 還沒到、now 正在走、past 走過了、old 六十歲以上回頭看（或正在走的最後一段）、kid 未滿 18 歲、tot 未滿 6 歲（大人怎麼帶）
  */
 const STAGE = [
   {
     苦: {
       kid: ['現在學東西要多練幾次才會', '每天固定練一點，不懂就問。'],
+      tot: ['現在學新東西，要多陪幾次才會', '每天陪著玩一樣的，熟了就會。'],
       now: ['三十歲以前，事情要多試幾次才成', '挑一樣手藝學到熟，別急著跟同學比。'],
       past: ['三十歲以前的辛苦，是在打底', '那時候練出來的本事，拿出來用。'],
       old: ['三十歲以前吃過苦，底子打得深', '那段日子怎麼熬過來的，講給晚輩聽。'],
     },
     平: {
       kid: ['現在不快不慢，穩穩地長', '喜歡什麼就多試幾樣，慢慢找。'],
+      tot: ['現在不快不慢，穩穩地長', '每天照同樣的作息過，就長得好。'],
       now: ['三十歲以前不快不慢，日子穩', '趁穩的時候多學一樣，存下第一筆錢。'],
       past: ['三十歲以前走得平穩，沒有大風浪', '那時候養成的好習慣，別丟掉。'],
       old: ['三十歲以前走得平穩，沒有大風浪', '老同學、老同事，有空約出來坐坐。'],
     },
     順: {
       kid: ['現在就有人疼、有人幫', '得到幫忙要說謝謝，也去幫別人一次。'],
+      tot: ['現在就有人疼、有人幫', '疼歸疼，作息和規矩一樣要有。'],
       now: ['三十歲以前起步順，有人肯帶你', '順的時候多學、多存，別把運氣當本事。'],
       past: ['三十歲以前起步順，有人肯帶你', '當時拉過你一把的人，記得回頭謝一聲。'],
       old: ['三十歲以前起步順，有人肯帶你', '當時幫過你的人，打個電話問候。'],
@@ -142,7 +150,15 @@ const STAGE_NAME = [['早年', '三十歲以前'], ['中年', '三、四十歲']
 const WORD = { 苦: '辛苦', 平: '平穩', 順: '順利' };
 
 /** 孩子的「長大以後」：中年、晚年還太遠，合成一句講 */
-const KID_LATER = {
+const KID_LATER = withTot({ tot: {
+  steady: ['長大以後一路平順', '從小養成收玩具、幫忙拿東西的習慣。'],
+  midrise: ['長大以後是收成的時候', '現在什麼都讓孩子試一點，不急著選。'],
+  late: ['越大越順，前面不用急', '學不會的先放著，過一陣子再試。'],
+  selfmade: ['長大靠自己，越過越穩', '自己的玩具自己收，從小事練起。'],
+  early: ['長大以後要會守', '壓歲錢爸媽先替孩子存起來。'],
+  flat: ['長大以後日子平穩', '每天固定念一本圖畫書。'],
+  hard: ['長大靠本事吃飯，路會越走越寬', '多帶去認識人，玩伴多、幫手就多。'],
+}, young: {
   steady: ['長大以後一路平順', '從小養成存零用錢、幫忙做家事的習慣。'],
   midrise: ['長大以後是收成的時候', '興趣先多試幾樣，挑一樣練到好。'],
   late: ['越大越順，前面不用急', '學不會的先放著，過一陣子再練。'],
@@ -150,7 +166,7 @@ const KID_LATER = {
   early: ['長大以後要會守', '壓歲錢存起來，學著自己記帳。'],
   flat: ['長大以後日子平穩', '養成每天看一點書的習慣。'],
   hard: ['長大靠本事吃飯，路會越走越寬', '多交幾個好朋友，有事就有人一起想。'],
-};
+} });
 
 /** 老師叮嚀：走勢 × 現在走到哪一段（孩子、三十歲以前、三十到五十歲、五十歲以後） */
 const CLOSE = {
@@ -161,6 +177,11 @@ const CLOSE = {
   early: ['小時候順，更要學會輸得起。', '好運來得早，要替以後留一份。', '守得住比賺得多更難，也更值錢。', '守住手上的，就是最大的福氣。'],
   flat: ['穩穩長大就是福氣，不用趕。', '細水才長流：一件事做滿三年，看得出差別。', '平平的日子最難得，別自己找事來折騰。', '日子平順，是多少人求不到的。'],
   hard: ['歌訣是古時候寫的，路是今天走的。', '石頭路走慣了，平地就跑得快。', '別一個人咬牙：找一個走過的人問路。', '苦日子熬得過的人，心最硬、也最軟。'],
+};
+/** 學齡前的叮嚀（講給照顧的大人聽）；沒寫的用上面孩子那一句 */
+const CLOSE_TOT = {
+  steady: '有福氣的孩子，大人先教會說謝謝。', midrise: '開花有早晚，不急著跟別的孩子比。', late: '慢熟的孩子要等，等到了就一直會。',
+  selfmade: '會做的讓孩子自己做，慢一點沒關係。', early: '小時候順，更要陪著學會輸了再來。',
 };
 
 /**
@@ -180,7 +201,8 @@ export function chengguMaster({ total, weight, poem, birthYear = null, year }) {
   const age = ageAt(year, birthYear);
   const at = age === null ? 1 : age < 30 ? 0 : age < 50 ? 1 : 2;
   const old = life === 'old';
-  const kid = life === 'young';
+  const kid = isKid(life);
+  const tot = life === 'tot';
   // 正在走的那一段寫走到哪一年；五十歲以後沒有「走完」，不寫
   const until = at < 2 && age !== null ? `，走到 ${birthYear + [30, 50][at]}（${[30, 50][at]} 歲）` : '';
   const because = (i) => `${i === 0 ? `骨重 ${weight}的歌訣：「${poem.replace(/。$/, '')}」。` : '四句合起來看，'}${STAGE_NAME[i][0]}這一段歸在「${WORD[pat.stages[i]]}」${i === at ? until : ''}。`;
@@ -191,22 +213,22 @@ export function chengguMaster({ total, weight, poem, birthYear = null, year }) {
   const points = kid
     ? [
       // 孩子不引用整首詩：骨頭輕的那幾首寫「短命」「行乞」，是寫給古時候的大人看的；想看原文在推算過程
-      { ...point(0, STAGE[0][pat.stages[0]].kid), because: `骨重 ${weight}的歌訣四句合起來看，早年這一段歸在「${WORD[pat.stages[0]]}」${until}。` },
-      { ...point(1, KID_LATER[pat.key]), because: `四句合起來看，中年歸在「${WORD[pat.stages[1]]}」、晚年歸在「${WORD[pat.stages[2]]}」。`, ...natalSpan('長大以後') },
+      { ...point(0, STAGE[0][pat.stages[0]][tot ? 'tot' : 'kid']), because: `骨重 ${weight}的歌訣四句合起來看，早年這一段歸在「${WORD[pat.stages[0]]}」${until}。` },
+      { ...point(1, KID_LATER[life][pat.key]), because: `四句合起來看，中年歸在「${WORD[pat.stages[1]]}」、晚年歸在「${WORD[pat.stages[2]]}」。`, ...natalSpan('長大以後') },
     ]
     : [0, 1, 2].map((i) => point(i, STAGE[i][pat.stages[i]][old ? 'old' : i < at ? 'past' : i === at ? 'now' : 'next']));
   // 骨頭輕的人看到的詩都很重（「短命」「行乞」）：先講清楚那是什麼年代寫的，不拿古詩嚇人
   if (total <= 30) {
     points.push({
-      tone: 'info', top: false, claim: '骨頭輕，不等於日子難過', so: kid ? '這首詩看過就好，功課照做、玩也照玩。' : old ? '這首詩看過就好，這麼多年都走過來了。' : '別拿這首詩嚇自己，照計畫過日子。',
-      because: '寫歌訣的年代靠體力和祖產過活，家裡沒有底的人才會寫得那麼苦；現在靠手藝、讀書都站得起來。',
+      tone: 'info', top: false, claim: '骨頭輕，不等於日子難過', so: tot ? '這首詩看過就好，孩子照樣吃、照樣玩。' : kid ? '這首詩看過就好，功課照做、玩也照玩。' : old ? '這首詩看過就好，這麼多年都走過來了。' : '別拿這首詩嚇自己，照計畫過日子。',
+      because: `寫歌訣的年代靠體力和祖產過活，家裡沒有底的人才會寫得那麼苦；現在${tot ? '學會一樣本事就站得起來' : '靠手藝、讀書都站得起來'}。`,
       ...natalSpan(),
     });
   }
   return {
-    verdict: kid ? SONG_KID[pat.key] : (old && SONG[total][1]) || SONG[total][0],
+    verdict: kid ? SONG_KID[life][pat.key] : (old && SONG[total][1]) || SONG[total][0],
     points,
-    closing: CLOSE[pat.key][kid ? 0 : at + 1],
+    closing: (tot && CLOSE_TOT[pat.key]) || CLOSE[pat.key][kid ? 0 : at + 1],
     now: STAGE_NAME[at][1],
     basis: {
       schools: ['chenggu'],

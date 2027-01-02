@@ -124,7 +124,7 @@ function glanceBlocks(ctx, r, tint) {
     verdict: r.traits.join('・') || r.traitText,
     more: [
       r.fit && nightText(ctx, r.fit),
-      r.lesson && nightLabel(ctx, '最大的功課', `${r.lesson}。${r.fix}`),
+      r.lesson && nightLabel(ctx, r.lessonWord, `${r.lesson}。${r.fix}`),
       // 沒填出生時間、性別：第一眼就要知道少看了什麼，不等到最後一頁
       r.gap && nightText(ctx, r.gap, { size: 28, lh: 40, color: C.nightSub }),
     ],

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { buildBazi, yongShen } from '../js/core/bazi.js';
 import { personalDirections } from '../js/core/fengshui.js';
 import { memberOf, pairOf, familyOverview, BRIDGE } from '../js/core/family.js';
-import { coupleReading, sharedDays, STATUSES, RED_FLAGS, LEVELS, notCouple, notCoupleNote, defaultPartner } from '../js/core/couple.js';
+import { coupleReading, sharedDays, STATUSES, RED_FLAGS, LEVELS, notCouple, notCoupleNote, defaultPartner, isMinor, minorNote } from '../js/core/couple.js';
 import { RELATIONS } from '../js/core/records.js';
 import { jargonIn, voiceProblems } from '../scripts/copy-rules.mjs';
 import { chooseDays } from '../js/core/choose-days.js';
@@ -213,6 +213,24 @@ test('配對不把家人當情侶：自己×家人、朋友、同事不給情侶
     assert.ok(!/undefined|null/.test(n.text), n.text);
     assert.equal(n.go[1].tool, ['friend', 'colleague'].includes(r.id) ? 'people' : 'family', r.id);
   }
+});
+
+test('未滿 18 歲不算配對，只說原因和去處（以前 816 對虛構的大人和孩子，四分之一第一張卡寫戀人的話，2027-01-02）', () => {
+  const born = (y) => ({ name: '小芽', input: { date: { y, m: 2, d: 10 } } });
+  assert.deepEqual([2026, 2009, 2008, 1990].map((y) => isMinor(born(y), 2026)), [true, true, false, false], '滿 18 歲那一年起算大人');
+  // 快速模式只選星座、沒有生日：看不出年紀，當大人
+  assert.deepEqual([isMinor({ name: 'A' }, 2026), isMinor(null, 2026)], [false, false]);
+  const fam = minorNote([{ name: '小芽' }, { name: '小寶' }]);
+  assert.equal(fam.text, '小芽、小寶未滿 18 歲：配對講的是大人的感情（吸引力、要不要交往、走向婚姻），不套在孩子身上。家人之間誰幫誰、哪裡容易起摩擦、怎麼相處，到「家人關係」看。');
+  assert.deepEqual([fam.button, fam.go], ['看家人關係', ['destiny', { tool: 'family' }]]);
+  // 朋友、同事的孩子：去「我需要的人」看個性和怎麼說話；不寫「什麼時候找小芽幫忙」，孩子不是大人的幫手
+  for (const kind of ['friend', 'work']) {
+    const n = minorNote([{ name: '小芽' }], kind);
+    assert.match(n.text, /小芽的個性、怎麼跟小芽說話，到「我需要的人」看。$/);
+    assert.doesNotMatch(n.text, /幫忙/);
+    assert.deepEqual(n.go, ['destiny', { tool: 'people' }]);
+  }
+  for (const n of [fam, minorNote([{ name: '小芽' }], 'friend')]) assert.deepEqual([...voiceProblems(n.text), ...jargonIn(n.text)], [], n.text);
 });
 
 test('精準配對第二格預設：配偶 → 沒填關係的人；家人、朋友、同事不預設（以前放名單第一個別人，常是爸媽）', () => {

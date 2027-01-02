@@ -4,18 +4,22 @@
 // 用字照 docs/specs/teacher-voice.md（單元測試逐句檢查）；好壞照 skyDay，不在這裡判斷。
 
 import { itemText } from './verdict-texts.js';
+import { withTot } from './age.js';
 
 // 每個點管什麼（放在「為什麼」）
 const ROLE = {
   Sun: '主自信和活力', Moon: '主心情', ASC: '主給人的印象', MC: '主工作的成果和名聲', Mercury: '主講話和文書',
   Venus: '主感情、人緣和花錢', Mars: '主衝勁和火氣', Jupiter: '主機會', Saturn: '主責任和壓力',
 };
-const ROLE_YOUNG = { MC: '主功課和表現', Venus: '主人緣和零用錢', Mercury: '主講話和學習' };
+const ROLE_LIFE = withTot({
+  young: { MC: '主功課和表現', Venus: '主人緣和零用錢', Mercury: '主講話和學習' },
+  tot: { MC: '主表現和成果', Venus: '主人緣和喜好' },
+});
 
 // [結論, 做法, 面向, 不適合推新的事時的做法]；面向：work 工作、love 感情與人際、care 要小心。
 // 結論只講能做什麼、要防什麼，不講今天的精神、心情好不好：八字那幾點已經講做事省不省力、情緒穩不穩，兩家各講一次會變成
 // 「精神好」配「易累」、「心情穩」配「情緒起伏」，同一張卡自己打架（60 天裡約一成的日子，tests/sky-day.test.js 守著）
-const SAY = {
+const SAY = withTot({
   work: {
     good: {
       Sun: ['有自信，宜露面', '想表現的事排今天。', 'work', '早就排定的報告、露面照做。'],
@@ -38,6 +42,31 @@ const SAY = {
       Mars: ['防急躁、防碰撞', '開車、動刀具放慢，不跟人硬碰。', 'care'],
       Jupiter: ['防答應太多', '先看手上的事排不排得下，再點頭。', 'work'],
       Saturn: ['防急著求快', '一件一件來，先把基本的做好。', 'work'],
+    },
+  },
+  // 學齡前講給照顧的大人聽：教什麼、怎麼陪、看好哪裡（2027-01-02）
+  tot: {
+    good: {
+      Sun: ['敢嘗試，宜玩新的東西', '新的玩具、新的遊戲今天試。', 'work', '玩熟悉的就好。'],
+      Moon: ['和家人親近', '多抱、多陪著說話。', 'love'],
+      ASC: ['討人喜歡', '帶去給親友看看，認識新玩伴。', 'love', '跟熟悉的人多互動。'],
+      MC: ['學的東西看得見成果', '會做的讓孩子自己做一次，做到就誇。', 'work'],
+      Mercury: ['學說話的好時候', '多念故事，指著東西教名字。', 'work'],
+      Venus: ['人緣好，宜和玩伴一起玩', '想約的玩伴今天約。', 'love'],
+      Mars: ['宜動一動', '爬、走、跑的遊戲排今天，大人在旁邊看著。', 'work'],
+      Jupiter: ['有人幫忙教', '想教的事，請拿手的家人一起來。', 'work'],
+      Saturn: ['定得下來', '念完一本書、學收玩具，慢慢來的事排今天。', 'work'],
+    },
+    bad: {
+      Sun: ['防玩過頭', '行程少排一項，早點睡。', 'care'],
+      Moon: ['防鬧脾氣', '累了先睡，睡飽再說。', 'love'],
+      ASC: ['防認生、怕陌生的地方', '先在旁邊看，熟了再加入。', 'care'],
+      MC: ['防逼太緊', '學不會先放著，改天再試。', 'work'],
+      Mercury: ['防聽不懂、講不通', '一次說一件事，看著孩子慢慢說。', 'work'],
+      Venus: ['防搶玩具、爭寵', '輪流玩，大人在旁邊看著。', 'love'],
+      Mars: ['防碰撞、跌倒', '桌角、窗邊、樓梯看好，出門抱好、牽好。', 'care'],
+      Jupiter: ['防排太滿', '一天一個活動就好，留時間睡覺。', 'work'],
+      Saturn: ['防大人心急', '一樣一樣來，不跟別人比。', 'work'],
     },
   },
   // 孩子講功課、上台、同學；長輩講要辦的事、聚會、防跌倒。沒寫的照上班年紀講
@@ -87,7 +116,7 @@ const SAY = {
       Saturn: ['防急著做完', '一件一件來，累了就休息。', 'work'],
     },
   },
-};
+});
 
 /**
  * 占星這一家今天要講的重點：有方向時講份量最重的那一條；好壞都有時，順的、要小心的各講一條；沒有明顯的方向就不講。
@@ -100,7 +129,7 @@ const SAY = {
 export function skyPoints(side, { life = 'work', push = false, W = '你', except = [] } = {}) {
   if (!side || (side.dir === 'flat' && !side.mixed)) return [];
   const words = SAY[life] || SAY.work;
-  const role = life === 'young' ? { ...ROLE, ...ROLE_YOUNG } : ROLE;
+  const role = { ...ROLE, ...ROLE_LIFE[life] };
   const bad = side.dir === 'good' ? null : side.items.find((x) => x.v < 0);
   const good = side.dir === 'bad' ? null : side.items.find((x) => x.v > 0 && !except.includes(x.point) && !(bad && bad.point === x.point));
   return [['good', good], ['bad', bad]].filter(([, x]) => x).map(([tone, x]) => {

@@ -20,8 +20,9 @@ import { RELATION } from '../js/core/warning-texts.js';
 import { GAP_DAY } from '../js/core/data-gap.js';
 import { jargonIn, voiceProblems } from '../scripts/copy-rules.mjs';
 import { lintMaster } from './helpers/copy-lint.js';
+import { totBad } from './helpers/tot.js';
 
-// 虛構的人（和其他測試同一組）：王小明 36 歲、阿傑 38 歲（沒填時間）照上班年紀；小寶 6 歲、小安 15 歲、小豆 3 歲；媽媽 64 歲、阿嬤 81 歲
+// 虛構的人（和其他測試同一組）：王小明 36 歲、阿傑 38 歲（沒填時間）照上班年紀；小寶 6 歲、小安 15 歲；小豆 3 歲（學齡前，2027-01-02 起另外一套講法）；媽媽 64 歲、阿嬤 81 歲
 const PEOPLE = {
   王小明: { date: { y: 1990, m: 8, d: 15 }, time: { h: 6, mi: 20 }, gender: '男', self: true },
   阿傑: { date: { y: 1988, m: 3, d: 3 }, time: null, gender: '男' },
@@ -31,7 +32,8 @@ const PEOPLE = {
   媽媽: { date: { y: 1962, m: 11, d: 20 }, time: { h: 9, mi: 0 }, gender: '女' },
   阿嬤: { date: { y: 1945, m: 2, d: 2 }, time: { h: 7, mi: 0 }, gender: '女' },
 };
-const KIDS = ['小寶', '小安', '小豆'];
+const KIDS = ['小寶', '小安'];
+const TOTS = ['小豆'];
 const ELDERS = ['媽媽', '阿嬤'];
 const WORKERS = ['王小明', '阿傑'];
 const DAYS = 120;
@@ -48,6 +50,8 @@ const KID_WHY_NO = /另一半|合約|長官|感情|機會財|穩定的錢|花錢
 const OLD_NO = /送件|開會|長官|下班|談價格|提案|告白|合作|客戶|副業|本業|獎金|面試|主管|婚事|提親|求子|招募|進貨|開張|出差|購物車|談錢|求財|升遷|同事|上班|老闆|業績|約會|醫美|閃婚|一份工作|同儕|前輩|機會就在人脈/;
 // 孩子吉時配的事只會是這些
 const KID_ACTS = new Set(['見老師、長輩', '出門', '搬家', '入厝', '報到', '拜拜祈福', '還願', '祭拜', '整理房間']);
+// 學齡前：沒有老師要見，也不用報到
+const TOT_ACTS = new Set(['見長輩', '出門', '搬家', '入厝', '拜拜祈福', '還願', '祭拜', '整理孩子的房間']);
 
 // 排盤、吉時、偏財、接下來的日子跟年紀無關，同一個人同一天算一次（整個檔從 19 秒降到幾秒）；老師卡和老師說今天每次重組
 const INPUTS = new Map();
@@ -106,6 +110,7 @@ function scan(list, no, whyNo, life) {
       assert.equal(day.master.life, life, at);
       for (const t of visible(day)) {
         assert.doesNotMatch(t, no, `${at}：${t}`);
+        if (life === 'tot') assert.equal(totBad(t), null, `${at}：${t}`);
         assert.deepEqual(voiceProblems(t), [], `${at}：${t}`);
       }
       for (const t of day.story.paras.map((p) => p.text)) assert.deepEqual(jargonIn(t), [], `${at}：${t}`);
@@ -130,16 +135,19 @@ function scan(list, no, whyNo, life) {
   return seen;
 }
 
-test(`看孩子：老師說今天和老師卡看得到的字沒有大人的處境（小寶、小安、小豆，2026-12-18 起 ${DAYS} 天）`, () => {
+test(`看孩子：老師說今天和老師卡看得到的字沒有大人的處境；學齡前（小豆 3 歲）也沒有功課、考試、同學（小寶、小安、小豆，2026-12-18 起 ${DAYS} 天）`, () => {
   const seen = scan(KIDS, KID_NO, KID_WHY_NO, 'young');
-  assert.ok(seen.minor.has('日支相刑') || seen.minor.has('生肖相刑'), [...seen.minor].join('、'));
-  assert.ok(seen.minor.has('日支相害') || seen.minor.has('生肖相害'), [...seen.minor].join('、'));
-  for (const who of KIDS) {
+  const tot = scan(TOTS, KID_NO, KID_WHY_NO, 'tot');
+  for (const { minor } of [seen, tot]) {
+    assert.ok(minor.has('日支相刑') || minor.has('生肖相刑'), [...minor].join('、'));
+    assert.ok(minor.has('日支相害') || minor.has('生肖相害'), [...minor].join('、'));
+  }
+  for (const who of [...KIDS, ...TOTS]) {
     for (let i = 0; i < DAYS; i += 1) {
       const { story } = dayOf(who, dayAt(i));
       // 財運孩子不講；吉時只配孩子會做的事
       assert.ok(!story.paras.some((p) => p.k === '財運'), `${who} ${i}`);
-      for (const a of hourActs(story)) assert.ok(KID_ACTS.has(a), `${who} ${i}：${a}`);
+      for (const a of hourActs(story)) assert.ok((TOTS.includes(who) ? TOT_ACTS : KID_ACTS).has(a), `${who} ${i}：${a}`);
     }
   }
 });
@@ -154,7 +162,7 @@ test(`看長輩：不講上班、見客戶、副業、本業，錢的事講穩�
 });
 
 test('判斷不變：孩子、長輩的等級、斷語、點數、好壞、化解標題、加分和不知道年紀時一樣', () => {
-  for (const who of [...KIDS, ...ELDERS]) {
+  for (const who of [...KIDS, ...TOTS, ...ELDERS]) {
     for (let i = 0; i < DAYS; i += 3) {
       const today = dayAt(i);
       const at = `${who} ${today.m}/${today.d}`;
@@ -162,7 +170,9 @@ test('判斷不變：孩子、長輩的等級、斷語、點數、好壞、化�
       const b = dayOf(who, today, { withAge: false });
       assert.equal(b.master.life, 'work', at);
       assert.equal(a.master.badge, b.master.badge, at);
-      assert.equal(a.master.verdict, b.master.verdict, at);
+      // 學齡前的斷語只換後半（大人怎麼帶：「照平常的作息走，多陪著玩」），前半「小豆今天偏順／宜守／好壞都有」一樣
+      if (TOTS.includes(who)) assert.ok(b.master.verdict.startsWith(a.master.verdict.split(/[，：]/)[0]), `${at}：${a.master.verdict}／${b.master.verdict}`);
+      else assert.equal(a.master.verdict, b.master.verdict, at);
       assert.deepEqual(a.master.points.map((p) => p.tone), b.master.points.map((p) => p.tone), at);
       // 「為什麼」的前半（今天哪一天、碰到哪個位置）一樣，只換括號裡的說明
       assert.deepEqual(a.master.points.map((p) => p.because.split(/（|；這個點/)[0]), b.master.points.map((p) => p.because.split(/（|；這個點/)[0]), at);

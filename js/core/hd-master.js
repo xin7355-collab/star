@@ -5,8 +5,8 @@
 // （類型和內在權威 13 種、人生角色 12 種、沒有定義的中心 9 個）。類型相同的家人，至少還有兩行不同。
 
 import { CENTERS, HD_BODIES } from './human-design.js';
-import { ALL_ON, AUTHORITIES, BLOCKS, CENTER_SAY, CHANNEL_SAY, CLOSING, DECIDE, DECIDE_ANY, KID, OLD, PROFILES, STAGES, TYPES } from './hd-texts.js';
-import { ageAt, lifeAt } from './age.js';
+import { ALL_ON, AUTHORITIES, BLOCKS, CENTER_SAY, CHANNEL_SAY, CLOSING, DECIDE, DECIDE_ANY, KID, OLD, PROFILES, STAGES, TOT, TYPES } from './hd-texts.js';
+import { ageAt, lifeAt, withTot } from './age.js';
 import { natalSpan } from './span.js';
 
 const SIDE = { p: '人格', d: '設計' };
@@ -47,12 +47,15 @@ const UNSEEN = '光看生日，還看不出你最突出的是哪一樣；出生�
 
 const point = ([claim, so, because], rest = {}) => ({ tone: 'info', claim, so, because, ...natalSpan(), ...rest });
 
-/** 孩子、長輩另有講法的換上去，為什麼不變。who：{ age 今年幾歲, life 年紀段 } */
-const VOICE = { young: KID, old: OLD };
+/** 孩子、長輩另有講法的換上去；為什麼多半不變，只有大人的事講不通的才另寫。who：{ age 今年幾歲, life 年紀段 } */
+const VOICE = withTot({ tot: TOT, young: KID, old: OLD });
 function aged([claim, so, because], kind, key, { life }) {
   const alt = VOICE[life]?.[kind]?.[key];
-  return alt ? [alt[0] || claim, alt[1], because] : [claim, so, because];
+  return alt ? [alt[0] || claim, alt[1], alt[2] || because] : [claim, so, because];
 }
+/** 通道的「怎麼做」：學齡前另有一套（大人怎麼帶），其他人共用 */
+const useOf = (id, { life }) => VOICE[life]?.use?.[id] || CHANNEL_SAY[id][2];
+const closingFor = ({ life }) => VOICE[life]?.closing || CLOSING;
 
 /** 人生角色那一點；有六爻的照年紀講現在這一段。沒有出生年就講中間那段 */
 function profileSay(profile, who) {
@@ -82,11 +85,11 @@ export function channelFact(c, chart) {
 }
 
 /** 完整解讀裡逐條講的通道；斷語用掉的兩條標 inVerdict（三行結論跳過），換另一種講法，不把斷語再唸一次 */
-function channelPoints(ranked, factOf) {
+function channelPoints(ranked, factOf, who) {
   return ranked.map((c, i) => {
-    const [main, short, use] = CHANNEL_SAY[c.id];
+    const [main, short] = CHANNEL_SAY[c.id];
     const because = `${factOf(c)}${i ? '' : '兩頭的閘門都啟動，通道才算接通，這個本事就一直都在。'}`;
-    return point([i ? main : short, use, because], { tone: 'good', inVerdict: i < 2 });
+    return point([i ? main : short, useOf(c.id, who), because], { tone: 'good', inVerdict: i < 2 });
   });
 }
 
@@ -102,11 +105,11 @@ function timedMaster(chart, who) {
     points: [
       point(aged(DECIDE[way], 'decide', way, who), { top: true }),
       point(role.say, { top: true, ...natalSpan(role.label) }),
-      point(open.length ? openPoint(open[0], chart.centers, chart.gates, who) : ALL_ON, { top: true }),
-      ...channelPoints(ranked, (c) => channelFact(c, chart)),
-      ...(chart.blocks ? [point(BLOCKS[chart.blocks])] : []),
+      point(open.length ? openPoint(open[0], chart.centers, chart.gates, who) : aged(ALL_ON, 'all', 'on', who), { top: true }),
+      ...channelPoints(ranked, (c) => channelFact(c, chart), who),
+      ...(chart.blocks ? [point(aged(BLOCKS[chart.blocks], 'blocks', chart.blocks, who))] : []),
     ],
-    closing: CLOSING[chart.type][Math.max(0, Math.min(chart.blocks, 3) - 1)],
+    closing: closingFor(who)[chart.type][Math.max(0, Math.min(chart.blocks, 3) - 1)],
   };
 }
 
@@ -127,7 +130,7 @@ function dayDecide(ways, clock, who) {
   if (kinds.length === 1) return aged(DECIDE[kinds[0][0]], 'decide', kinds[0][0], who);
   const by = [...new Set(kinds.map(([, c]) => c.authority))];
   const types = kinds.map(([v, c]) => `${whenOf(ways, v, clock)}是${TYPES[c.type].name}${by.length > 1 ? `，${AUTHORITIES[c.authority].plain}` : ''}`).join('；');
-  if (by.length > 1) return [`怎麼做決定要看幾點出生，有${count(kinds.length)}種`, '先照最穩的做：有人來問再答應，大事隔一晚。', `${types}。`];
+  if (by.length > 1) return aged([`怎麼做決定要看幾點出生，有${count(kinds.length)}種`, '先照最穩的做：有人來問再答應，大事隔一晚。', `${types}。`], 'decide', 'unsure', who);
   // 孩子版借類型一樣是「等別人來問」的那一句：生產者沒有直覺、意志力權威，改拿投射者的
   const kid = KID.decide[`generator/${by[0]}`] ? `generator/${by[0]}` : `projector/${by[0]}`;
   return aged([...DECIDE_ANY[by[0]], `這一天不管幾點出生，內在權威都是${AUTHORITIES[by[0]].name.slice(0, -2)}；類型要看時間：${types}。`], 'decide', kid, who);
@@ -156,10 +159,10 @@ function dayMaster(day, who, clock) {
       point(dayDecide(ways, clock, who), { top: true }),
       role,
       ...(open.length ? [point(openPoint(open[0], day.centers, new Set(day.gates), who), { top: true })] : []),
-      ...channelPoints(ranked, (c) => `通道 ${c.id} 接起${CENTER[c.centers[0]].name}和${CENTER[c.centers[1]].name}，這一天不管幾點出生都有。`),
-      ...(day.blocks ? [point(BLOCKS[day.blocks])] : []),
+      ...channelPoints(ranked, (c) => `通道 ${c.id} 接起${CENTER[c.centers[0]].name}和${CENTER[c.centers[1]].name}，這一天不管幾點出生都有。`, who),
+      ...(day.blocks ? [point(aged(BLOCKS[day.blocks], 'blocks', day.blocks, who))] : []),
     ],
-    closing: types.size === 1 ? CLOSING[type][0] : '不知道幾點生的也沒關係，照做起來最順手的那一種過日子。',
+    closing: types.size === 1 ? closingFor(who)[type][0] : closingFor(who).any || '不知道幾點生的也沒關係，照做起來最順手的那一種過日子。',
   };
 }
 
@@ -200,8 +203,9 @@ export function centerSay(id, { chart = null, day = null }, who) {
   return { title, claim, so, because };
 }
 /** 點通道：這個本事是什麼、怎麼用、由哪兩顆星接起來 */
-export function channelSay(c, chart = null) {
-  const [claim, , so] = CHANNEL_SAY[c.id];
+export function channelSay(c, chart = null, who = {}) {
+  const [claim] = CHANNEL_SAY[c.id];
+  const so = useOf(c.id, who);
   return { title: `通道 ${c.id}：${CENTER[c.centers[0]].name}接${CENTER[c.centers[1]].name}`, claim: `你${claim}`, so, because: chart ? channelFact(c, chart) : '這一天不管幾點出生都有。' };
 }
 

@@ -77,7 +77,7 @@ export async function drawFamily(p, input, opts, { ctx, actions }) {
       skipped.push(x.name);
       continue;
     }
-    // year：今年未滿 18 歲的人，和大人之間的相處、今年要注意的講法換成孩子的（family.js 的 KID_PAIR）
+    // year：今年未滿 18 歲、未滿 6 歲的人，和大人之間的相處、今年要注意的講法換成孩子的（family.js 的 KID_PAIR、TOT_PAIR）
     const m = FM.memberOf({ id: x.id, name: x.name, relation: x.relation || '', gender: x.gender || '', self: x.self, bazi, ys: B.yongShen(bazi), kua: F.personalDirections(inp.date, x.gender || null), year });
     // 圖上與句子裡的稱呼：自己用「你」，其他人用名字（太長就截短）；有填關係的加在名字後面
     m.short = x.id === p.id && p.self ? '你' : x.name.slice(0, 4);
@@ -143,7 +143,7 @@ export async function drawFamily(p, input, opts, { ctx, actions }) {
     h('ol', { class: 'plan' }, o.pair.tips.map((t) => h('li', { text: t }))),
     (() => {
       if (!p.self || !o.relation) return null;
-      const seen = FM.seenFromMe(center, o.relation, o.gender, { myGender: p.gender, ziwei: myZiwei, year, young: o.young });
+      const seen = FM.seenFromMe(center, o.relation, o.gender, { myGender: p.gender, ziwei: myZiwei, year, young: o.young, tot: o.tot });
       if (!seen || !seen.lines.length) return null;
       return [h('h3', { text: `從你的命盤看${seen.who}` }), h('ul', { class: 'reasons' }, seen.lines.map((n) => h('li', { class: TONE_LI[n.tone], text: n.text })))];
     })(),
