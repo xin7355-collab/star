@@ -7,6 +7,7 @@ import { baziClock, clockEdge, clockEdgeLead, hhmm } from './bazi.js';
 import { solarToLunar, leapMonthOf, lunarMonthDays, lunarToSolar } from './calendar.js';
 import { addDays } from './date.js';
 import { memo } from './memo.js';
+import { optionName, settingAsk } from './schools.js';
 import { tw } from './zh.js';
 import { withTot } from './age.js';
 
@@ -289,7 +290,8 @@ function flowsOf(chart, { from, to }, table) {
   return { months, days };
 }
 
-const SETTING_NAME = { normal: '農曆正月初一換年', exact: '立春換年', forward: '23 點換日', current: '0 點換日' };
+// 畫面上那一項、那個選項叫什麼照 schools.js：這裡自己寫一份的話，面板改了字，這句就會叫人去找不存在的選項
+const SETTING_NAME = { normal: optionName('ziweiYear', 'normal'), exact: optionName('ziweiYear', 'exact'), forward: optionName('sect', 1), current: optionName('sect', 2) };
 const mutagensOf = (c) => c.palaces.flatMap((p) => [...p.majorStars, ...p.minorStars].filter((s) => s.mutagen).map((s) => `${s.name}${s.mutagen}`)).sort().join();
 function stepOf(c) {
   const i = c.palaces.findIndex((p) => p.name === '命宮');
@@ -321,14 +323,14 @@ function settingEdges(chart, { y, m, d, h, gender, ming }) {
     const ny = yd === 'exact' ? 'normal' : 'exact';
     const alt = withOther({ yearDivide: ny }, () => solarChart(`${y}-${m}-${d}`, ti, gender));
     const list = what(alt, true);
-    if (list.length) out.push(`出生在立春和農曆新年之間，這張盤照「${SETTING_NAME[yd]}」排；改用「${SETTING_NAME[ny]}」（排盤設定的「紫微年分界」），${list.join('，')}。${tail}`);
+    if (list.length) out.push(`出生在立春和農曆新年之間，這張盤照「${SETTING_NAME[yd]}」排；改用「${SETTING_NAME[ny]}」（排盤設定的「${settingAsk('ziweiYear')}」），${list.join('，')}。${tail}`);
   }
   // 子時換日：23 點後出生差一天，命宮不同才提醒（同一個農曆年，四化不變）
   if (ti === 12) {
     const nd = dd === 'current' ? 'forward' : 'current';
     const alt = withOther({ dayDivide: nd }, () => solarChart(`${y}-${m}-${d}`, ti, gender));
     const list = what(alt, false);
-    if (list.length) out.push(`23 點後出生，這張盤照「${SETTING_NAME[dd]}」排；改用「${SETTING_NAME[nd]}」（排盤設定的「子時換日」），${list.join('，')}。${tail}`);
+    if (list.length) out.push(`23 點後出生，這張盤照「${SETTING_NAME[dd]}」排；改用「${SETTING_NAME[nd]}」（排盤設定的「${settingAsk('sect')}」），${list.join('，')}。${tail}`);
   }
   // 閏月上半月：iztro 以十五日為界算上個月；《全書》「閏月正月生者要在二月內起安身命」，整個閏月算下個月。
   // 日期用 iztro 實際排的那一天（23 點換日時晚子時已經算隔天），時辰就用早子時，免得再跨一次日。閏十二月沒有下個月，不比

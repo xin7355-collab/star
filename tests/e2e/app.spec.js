@@ -520,12 +520,17 @@ test('派別切換：合盤有算法對照（哪一種會被講成不合）；�
   await expect(methods.locator('.gold')).toContainText('多半是用了這幾種算法');
   // 排盤設定：切了整頁重畫，設定區要維持打開
   await dv.locator('#chart-settings > summary').click();
-  await dv.getByRole('radiogroup', { name: '瑪雅曆算法' }).locator('label', { hasText: '傳統馬雅曆' }).click();
+  await dv.getByRole('radiogroup', { name: '瑪雅曆用哪一種' }).locator('label', { hasText: '傳統馬雅曆' }).click();
   await expect(dv.locator('.kin-no')).toHaveText('KIN 56');
   await expect(dv.locator('.maya-kin')).toContainText('混合做法');
   await expect(dv.locator('#chart-settings')).toHaveAttribute('open', '');
+  // 紫微派別一般用不到，收在「進階」；改過以後整頁重畫，那一格要自己開著（不然剛按的那一排會從手指底下消失）
+  const advanced = dv.locator('#chart-settings-advanced');
+  await expect(advanced).not.toHaveAttribute('open', '');
+  await advanced.locator(':scope > summary').click();
   await dv.getByRole('radiogroup', { name: '紫微派別' }).locator('label', { hasText: '中州派' }).click();
-  await dv.getByRole('radiogroup', { name: '紫微年分界' }).locator('label', { hasText: '立春' }).click();
+  await expect(advanced).toHaveAttribute('open', '');
+  await dv.getByRole('radiogroup', { name: '紫微從哪天換年' }).locator('label', { hasText: '立春' }).click();
   const settings = await page.evaluate(() => JSON.parse(localStorage.getItem('star.v1.settings')));
   expect(settings).toMatchObject({ mayaCount: 'traditional', ziweiSchool: 'zhongzhou', ziweiYear: 'exact' });
   // 提示照實際影響寫（V2 B3）：中州派差的 8 顆雜曜都列出來、解讀不變；年分界整張盤都會變
@@ -569,7 +574,11 @@ test('生肖從哪天換：立春到過年之間出生的人，兩種算法都�
   const pick = (name) => set.getByRole('radiogroup', { name });
   await expect(set.getByRole('radiogroup').first()).toHaveAccessibleName('生肖從哪天換');
   await expect(pick('生肖從哪天換').getByRole('radio', { name: '立春' })).toBeChecked();
-  await expect(set.locator('.hint').first()).toHaveText(/^小芽屬馬（立春後、過年前出生，照過年算屬蛇）。只有在立春（2\/4 前後）和過年這兩天中間出生的人會不一樣/);
+  // 底下那一句點名名單上誰會不一樣、兩個答案各是什麼（不管現在選哪一種都寫同一句：選了哪個看上面那一排）
+  const WHO = '名單上會不一樣的：小芽（過年換屬蛇、立春換屬馬）。跟著換的有：犯太歲、沖生肖的日子、貴人生肖、家人和配對合不合。命盤不會變。';
+  await expect(set.locator('.hint').first()).toHaveText(WHO);
+  await expect(set.locator(':scope > summary')).toHaveText('排盤設定（2 項改過）');
+  await expect(set.locator('#chart-settings-now')).toHaveText('和預設不同的有 2 項：生肖（立春換）、紫微換年（立春換）。預設是多數老師和排盤軟體的排法，看不懂就用預設。');
 
   // 圖卡：印章和標籤照設定；另一種寫在有名字的那一張和面板上，匿名的圖不寫（等於說出生日在哪兩三個星期）
   const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
@@ -619,11 +628,13 @@ test('生肖從哪天換：立春到過年之間出生的人，兩種算法都�
 
   // 只換生肖：紫微年分界留在立春
   if (!(await set.evaluate((d) => d.open))) await set.locator(':scope > summary').click();
-  await pick('生肖從哪天換').locator('label', { hasText: '農曆正月初一' }).click();
-  await expect(set.locator('.hint').first()).toHaveText(/^小芽屬蛇（立春後、過年前出生，照立春算屬馬）。/);
+  await pick('生肖從哪天換').locator('label', { hasText: '過年換' }).click();
+  await expect(pick('生肖從哪天換').getByRole('radio', { name: '過年換' })).toBeChecked();
+  await expect(set.locator('.hint').first()).toHaveText(WHO);
+  await expect(set.locator('#chart-settings-now')).toContainText('和預設不同的有 1 項：紫微換年（立春換）。');
   await expect(taisui).toContainText('小芽屬蛇（立春後、過年前出生，照立春算屬馬）；生肖照農曆正月初一換');
   await expect(master).toContainText('小芽屬蛇（巳）：逢豬年巳亥相沖，叫沖太歲；逢蛇年是本命年，叫值太歲。下一次沖太歲是 2031 年（5 歲）');
-  await expect(pick('紫微年分界').getByRole('radio', { name: '立春' })).toBeChecked();
+  await expect(pick('紫微從哪天換年').getByRole('radio', { name: '立春' })).toBeChecked();
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('star.v1.settings')))).toMatchObject({ animalYear: 'normal', ziweiYear: 'exact' });
   await tab(page, 'me');
   await expect(lunar).toHaveText('農曆：乙巳年 臘月廿三・生肖蛇（立春後、過年前出生，照立春算屬馬）');
@@ -631,6 +642,110 @@ test('生肖從哪天換：立春到過年之間出生的人，兩種算法都�
   // 看別人（不在那兩天中間）：不多寫
   await page.locator('#view-me').getByRole('combobox', { name: '切換查看的人' }).selectOption(ME.id);
   await expect(lunar).toHaveText('農曆：庚午年 六月廿五・生肖馬');
+});
+
+test('排盤設定看得懂：最上面寫哪幾項改過；每一項點名名單上誰會不一樣；「改回預設」不動生肖、按錯可以復原；用不到的兩項收在進階', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-01-02T10:00:00+08:00'));
+  // 虛構的名單：阿夜晚上 11 點半出生、爸爸 9 點整出生（校正後掉到前一個時辰）、小芽在立春和過年中間出生
+  const NIGHT = { ...MOM, id: 'p-00000000000000c1', name: '阿夜', fullName: '', relation: 'friend', raw: { ...MOM.raw, year: 80, month: 6, day: 18, time: '23:30' } };
+  const DAD = { ...MOM, id: 'p-00000000000000c2', name: '爸爸', fullName: '', gender: '男', relation: 'parent', raw: { ...MOM.raw, year: 49, month: 3, day: 10, time: '09:00' } };
+  // 五項都切到不是預設的那一邊（看不懂、每一項都點過去的人會變成這樣）
+  const MINE = { animalYear: 'exact', sect: 2, solarTime: 'true', ziweiYear: 'exact', ziweiSchool: 'zhongzhou' };
+  await seed(page, [ME, NIGHT, DAD, SPROUT], MINE);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const set = dv.locator('#chart-settings');
+  const top = set.locator(':scope > summary');
+  const now = set.locator('#chart-settings-now');
+  const reset = set.locator('#chart-settings-reset');
+  const toast = page.locator('#toast');
+  const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem('star.v1.settings')));
+  const hint = (ask) => set.locator('p.field-label', { hasText: new RegExp(`^${ask}$`) }).locator('xpath=following-sibling::p[contains(@class,"hint")][1]');
+
+  // 沒打開就看得到改過幾項
+  await expect(top).toHaveText('排盤設定（5 項改過）');
+  await top.click();
+  await expect(now).toHaveText('和預設不同的有 5 項：生肖（立春換）、晚上 11 點後出生（算當天）、出生時間（照出生地校正）、紫微換年（立春換）、紫微派別（中州派）。預設是多數老師和排盤軟體的排法，看不懂就用預設。');
+  // 每一項是一個問句，選項是結果；前五項照這個順序
+  await expect(set.locator(':scope > p.field-label')).toHaveText(['生肖從哪天換', '晚上 11 點後出生，算哪一天', '出生時間要不要校正', '紫微從哪天換年', '瑪雅曆用哪一種']);
+  await expect(set.getByRole('radiogroup', { name: '晚上 11 點後出生，算哪一天' }).locator('label')).toHaveText(['算隔天（預設）', '算當天']);
+  // 點名：誰會不一樣、差在哪（粗體那一句）
+  await expect(hint('生肖從哪天換').locator('b')).toHaveText('名單上會不一樣的：小芽（過年換屬蛇、立春換屬馬）。');
+  await expect(hint('晚上 11 點後出生，算哪一天').locator('b')).toHaveText('名單上會不一樣的：阿夜（23:30 出生）。');
+  await expect(hint('出生時間要不要校正').locator('b')).toHaveText('名單上會不一樣的：爸爸（09:00 校正成 08:55，巳時變辰時）。');
+  await expect(hint('紫微從哪天換年').locator('b')).toHaveText('名單上會不一樣的：小芽。');
+  await expect(hint('瑪雅曆用哪一種')).toContainText('每個人的印記都會換：我用 13 月亮曆是「KIN 109 超頻紅月」，用傳統馬雅曆是「KIN 56 自我存在黃戰士」。');
+  // 點名的人真的不一樣：爸爸的八字時柱照校正是辰時（不校正是巳時）
+  await page.getByRole('combobox', { name: '目前查看的人' }).selectOption(DAD.id);
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('bazi');
+  await openFold(page, 'bazi');
+  const hourZhi = dv.locator('table.pillars tr.big').nth(1).locator('td').last();
+  await expect(hourZhi).toHaveText('辰');
+  // 改過的那一項（紫微派別）在進階裡，所以進階自己開著
+  const advanced = set.locator('#chart-settings-advanced');
+  await expect(advanced).toHaveAttribute('open', '');
+  await expect(advanced.locator(':scope > summary')).toHaveText('進階：多胞胎、紫微派別（一般用不到）');
+
+  // 改回預設：生肖不動（為了孩子屬什麼特地改的），其他四項一次改回
+  await expect(reset).toHaveText('其他 4 項改回預設（生肖不動）');
+  await reset.click();
+  expect(await stored()).toMatchObject({ animalYear: 'exact', sect: 1, solarTime: 'standard', ziweiYear: 'normal', ziweiSchool: 'default' });
+  await expect(top).toHaveText('排盤設定（1 項改過）');
+  await expect(now).toContainText('和預設不同的有 1 項：生肖（立春換）。');
+  await expect(reset).toHaveCount(0);
+  await expect(set).toHaveAttribute('open', '');
+  await expect(set.getByRole('radiogroup', { name: '生肖從哪天換' }).getByRole('radio', { name: '立春換' })).toBeChecked();
+  await expect(hourZhi).toHaveText('巳');
+  // 剛按的那一排不會從手指底下消失：進階還開著
+  await expect(advanced).toHaveAttribute('open', '');
+  // 按錯可以復原：一次回到剛才那五項
+  await expect(toast).toContainText('已改回預設：晚上 11 點後出生、出生時間、紫微換年、紫微派別。');
+  await toast.getByRole('button', { name: '復原' }).click();
+  await expect(toast).toBeHidden();
+  expect(await stored()).toMatchObject(MINE);
+  await expect(top).toHaveText('排盤設定（5 項改過）');
+  await expect(hourZhi).toHaveText('辰');
+
+  // 生肖也切回預設以後，剩下的就是「全部」；都改回去，最上面寫都是預設
+  await set.getByRole('radiogroup', { name: '生肖從哪天換' }).locator('label', { hasText: '過年換' }).click();
+  await expect(reset).toHaveText('4 項全部改回預設');
+  await reset.click();
+  await toast.getByRole('button', { name: '好' }).click();
+  await expect(toast).toBeHidden();
+  await expect(top).toHaveText('排盤設定（都是預設）');
+  await expect(now).toHaveText('七項都是預設，也就是多數老師和排盤軟體的排法。看不懂就不用動。');
+  await expect(reset).toHaveCount(0);
+  expect(await stored()).toMatchObject({ animalYear: 'normal', sect: 1, solarTime: 'standard', ziweiYear: 'normal', ziweiSchool: 'default', mayaCount: 'dreamspell', twinMethod: 'sibling' });
+});
+
+test('排盤設定：名單上沒有人受影響的項目直說「選哪個都一樣」；沒有人用得到的兩項平常收著', async ({ page }) => {
+  await seed(page, [ME, MOM]);
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const set = page.locator('#view-destiny #chart-settings');
+  await expect(set.locator(':scope > summary')).toHaveText('排盤設定（都是預設）');
+  await set.locator(':scope > summary').click();
+  await expect(set.locator(':scope > p.hint')).toHaveText([
+    '名單上沒有人在立春（2/4 前後）和過年中間出生：選哪個都一樣。',
+    '名單上沒有人在晚上 11 點後出生：每個人的命盤選哪個都一樣。奇門在晚上 11 點後起局也照這一項。',
+    /^名單上會不一樣的：媽媽（09:00 校正成 09:\d\d，|^名單上的人校正後四柱都一樣：選哪個，八字和紫微都不變。/,
+    /^名單上沒有人的紫微會因為這一項不一樣：選哪個都一樣。要在立春和過年中間出生、有填出生時間的人才會不一樣：改成立春，紫微盤幾乎整張換/,
+    /^每個人的印記都會換：我用 13 月亮曆是「KIN 109 超頻紅月」/,
+  ]);
+  await expect(set.locator(':scope > p.hint b')).toHaveCount(0);
+  await expect(set.locator('#chart-settings-reset')).toHaveCount(0);
+  // 進階平常收著；打開以後切一個選項整頁重畫，還是開著
+  const advanced = set.locator('#chart-settings-advanced');
+  await expect(advanced).not.toHaveAttribute('open', '');
+  await advanced.locator(':scope > summary').click();
+  await expect(advanced.locator('p.hint').first()).toHaveText('名單上沒有人填出生順序：用不到。雙胞胎、多胞胎到「我的」填第幾個出生才會用到。');
+  await set.getByRole('radiogroup', { name: '多胞胎的紫微怎麼看' }).locator('label', { hasText: '老二借遷移宮' }).click();
+  await expect(set.locator(':scope > summary')).toHaveText('排盤設定（1 項改過）');
+  await expect(advanced).toHaveAttribute('open', '');
+  await set.getByRole('radiogroup', { name: '多胞胎的紫微怎麼看' }).locator('label', { hasText: '弟妹借兄弟宮' }).click();
+  await expect(set.locator(':scope > summary')).toHaveText('排盤設定（都是預設）');
+  await expect(advanced).toHaveAttribute('open', '');
 });
 
 test('生肖照立春換時，沒存名單、臨時輸入的生日也照立春：剛認識的人、配對的兩個人是同一種算法', async ({ page }) => {
@@ -13177,8 +13292,8 @@ test('排盤設定改成 0 點換日，第二層「換年換日」跟著改（V2
   await expect(edge(dv)).toHaveText('換年換日：紫微・農曆正月初一換年、23 點後出生算隔天（排盤設定可改）');
   // 命盤的「排盤設定」就是那句話說的地方：兩個選項都在那裡
   await dv.locator('#chart-settings > summary').click();
-  await dv.getByRole('radiogroup', { name: '子時換日' }).locator('label', { hasText: '0 點換日' }).click();
-  await dv.getByRole('radiogroup', { name: '紫微年分界' }).locator('label', { hasText: '立春' }).click();
+  await dv.getByRole('radiogroup', { name: '晚上 11 點後出生，算哪一天' }).locator('label', { hasText: '算當天' }).click();
+  await dv.getByRole('radiogroup', { name: '紫微從哪天換年' }).locator('label', { hasText: '立春' }).click();
   await expect(edge(dv)).toHaveText('換年換日：紫微・農曆正月初一換年、本命盤改用立春換年、23 點後出生算當天（排盤設定可改）');
   for (const [id, text] of [
     ['bazi', '八字・立春換年、節氣換月、23 點後出生算當天（排盤設定可改）'],

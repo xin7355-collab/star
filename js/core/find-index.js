@@ -28,7 +28,7 @@ export const FEATURES = [
   { name: '健康保養', where: '命盤・人生專題', keys: ['健康', '身體', '保養', '生病', '養生'], go: { tool: 'topics', topic: 'health', focus: 'topic-master' } },
   { name: '交叉分析', where: '命盤', keys: ['交叉', '各系統比較', '並列', '同一段時間'], go: { tool: 'cross' } },
   // 排盤設定在每個工具上面都有：帶到分頁就好，不寫 tool，才不會把正在看的工具換掉
-  { name: '排盤設定（生肖從哪天換、派別）', where: '命盤', keys: ['排盤設定', '生肖', '屬什麼', '屬相', ...ANIMALS, '立春換年', '派別', '中州派', '換日', '子時', '真太陽時'], go: { view: 'destiny', focus: 'chart-settings' } },
+  { name: '排盤設定（生肖從哪天換、改回預設）', where: '命盤', keys: ['排盤設定', '生肖', '屬什麼', '屬相', ...ANIMALS, '立春換年', '派別', '中州派', '換日', '子時', '真太陽時', '校正', '預設'], go: { view: 'destiny', focus: 'chart-settings' } },
   // ── 命盤：工作
   { name: '工作與未來方向', where: '命盤', keys: ['工作', '事業', '換工作', '轉職', '轉行', '職業', '求職', '未來方向', '退伍', '軍職'], go: { tool: 'career' } },
   { name: '適合什麼工作', where: '命盤・工作與未來方向', keys: ['天賦', '適合的工作', '職業性向', '適合做什麼'], go: { tool: 'career', focus: 'job-talent' } },

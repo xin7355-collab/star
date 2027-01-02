@@ -9,7 +9,7 @@
 // 發佈新版時 VERSION 要跟 js/version.js 的 APP_VER、version.json 一致（tests/pwa.test.js 會檢查），
 // 舊快取會在新版啟用時清除。
 
-const VERSION = '2026.12.18-94';
+const VERSION = '2026.12.18-95';
 
 const ASSETS = [
   './',
@@ -83,6 +83,7 @@ const ASSETS = [
   './js/core/synthesis-texts.js',
   './js/core/maya-master.js',
   './js/core/schools.js',
+  './js/core/chart-settings.js',
   './js/core/master-texts.js',
   './js/core/today-master.js',
   './js/core/people-texts.js',
@@ -250,6 +251,7 @@ const ASSETS = [
   './js/ui/parts.js',
   './js/ui/verdict-card.js',
   './js/views/destiny.js',
+  './js/views/chart-settings.js',
   './js/views/ys-card.js',
   './js/views/match.js',
   './js/views/me.js',

@@ -51,11 +51,11 @@
 
 | 位置 | 檔案 | 行數 | 說明 |
 |---|---|---|---|
-| `js/core/` | 159 | 約 38,900 | 計算核心（最大的：`jobs.js` 149KB、`kangxi-data.js` 129KB 是產生的資料、`master-texts.js` 122KB、`topics.js` 96KB、`occupations.js` 81KB、`people-texts.js` 62KB） |
-| `js/views/` | 40 | 約 11,000 | 分頁與命盤工具（`destiny.js` 有 19 個工具） |
+| `js/core/` | 161 | 約 39,400 | 計算核心（最大的：`jobs.js` 149KB、`kangxi-data.js` 129KB 是產生的資料、`master-texts.js` 122KB、`topics.js` 96KB、`occupations.js` 81KB、`people-texts.js` 62KB） |
+| `js/views/` | 41 | 約 11,100 | 分頁與命盤工具（`destiny.js` 有 19 個工具） |
 | `js/ui/` | 48（含子資料夾 57） | 約 8,700 | DOM 小工具、圖卡、報告排版、人體圖、名詞白話、動畫、牌組倉庫、手部辨識 |
 | `css/` | 8 | 約 2,200 | `tokens.css`（顏色、字級、間距、時長的變數）、`app.css`（128KB，gzip 33KB）、6 個用到才載入的動畫與分頁樣式 |
-| `tests/` | 193 個單元測試檔＋1 個 E2E | 約 51,400 | 單元測試＋E2E（`tests/e2e/app.spec.js` 約 14,500 行） |
+| `tests/` | 196 個單元測試檔＋1 個 E2E | 約 52,800 | 單元測試＋E2E（`tests/e2e/app.spec.js` 約 15,000 行） |
 | `scripts/` | 29 | 約 6,400 | 產生檔、稽核、量測、CI 關卡 |
 
 ### 產生的檔案（改來源再重新產生，不要直接改）
@@ -98,9 +98,9 @@
 
 | 關卡 | 指令 | 現在 |
 |---|---|---|
-| 單元測試＋測試數 | `npm run test:coverage` | 1,726 個全過（底線 812） |
+| 單元測試＋測試數 | `npm run test:coverage` | 1,735 個全過（底線 812） |
 | 計算核心覆蓋率 | 同上（自己讀報表；Node 內建的門檻參數會捨去小數） | 行 99.8%、分支 97.31%、函式 99.65%（底線 98.5／90.5／97.5） |
-| E2E（iPhone 13 尺寸，Chromium；CI 另跑 WebKit） | `npm run test:e2e` | 每種瀏覽器 240 項，全過（WebKit 略過 1 項手部辨識：Linux 版沒有 WebGL，要用 iPhone 驗） |
+| E2E（iPhone 13 尺寸，Chromium；CI 另跑 WebKit） | `npm run test:e2e` | 每種瀏覽器 242 項，全過（WebKit 略過 1 項手部辨識：Linux 版沒有 WebGL，要用 iPhone 驗） |
 | 版面稽核（對比、觸控大小、焦點、320／390／1440 寬） | `npm run qa:design` | 219 張快照全部 CLEAN |
 | 文案稽核（唸標題、結論和依據重複、術語沒白話、壞掉的字、老師口吻、對不上命盤等十類） | `npm run qa:copy` | 927 張卡 0 問題 |
 | 品質底線沒被放寬（刪測試、加 skip、斷言變少、放寬門檻） | `node scripts/floor-guard.mjs` | 通過 |

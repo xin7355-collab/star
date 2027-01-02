@@ -9,6 +9,7 @@ import { isoWeekday, addDays } from '../core/date.js';
 import { cardHead } from '../ui/icons.js';
 import { reveal, order, ringTo, playWhenVisible, scrollToEl, motionPolicy } from '../ui/motion.js';
 import { loadProfile, ziweiOf } from './profile.js';
+import { settingsPanel } from './chart-settings.js';
 import { wuxingWheel, loader } from '../ui/charts.js';
 import { shareFile } from '../ui/poster.js';
 import { masterCard } from '../ui/master.js';
@@ -21,7 +22,7 @@ import { GUESS_BY } from '../core/hour-windows.js';
 import { yearAge, spanAge, ageToday, QUIZ_AGE, lifeAt, lateInYear, liunianWords, OLD_WORK, withTot, isKid } from '../core/age.js';
 import { buildBazi } from '../core/bazi.js';
 import { baziCard, baziCardAnon, baziMaster, ziweiMaster, yearMaster, numerologyMaster } from '../core/master-texts.js';
-import { ANIMAL_YEARS, MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS, ziweiMethod } from '../core/schools.js';
+import { optionName, settingAsk, ziweiMethod } from '../core/schools.js';
 import { basisText } from '../core/sources.js';
 import * as MB from '../core/master-basis.js';
 import { spanLine } from '../core/span.js';
@@ -238,15 +239,6 @@ export function mountDestiny(root, ctx) {
     else window.scrollTo(0, 0);
   };
 
-  /** 「生肖從哪天換」下面那一句：只有少數人兩種算法不一樣，正在看的人剛好是的話，把兩個答案都寫出來 */
-  function animalHint(p) {
-    const input = ctx.inputOf(p);
-    const zodiac = input ? buildBazi(input).zodiac : null;
-    return h('p', { class: 'hint' },
-      zodiac && zodiac.note ? h('b', { text: `${p.name}屬${zodiac.name}（${zodiac.note}）。` }) : null,
-      '只有在立春（2/4 前後）和過年這兩天中間出生的人會不一樣，其他人選哪一個都一樣。跟著換的有：犯太歲、沖生肖的日子、貴人生肖、家人和配對合不合。');
-  }
-
   // ── 找功能（12/8 介面盤點 #232）：打「大運」「農民曆」，點了直接帶到那一段（在別的分頁也會換過去）。
   // 放在工具格裡：工具格本來就是「不知道在哪」的人會打開的地方，第一屏不多佔一行。
   // 索引第一次打字才載入；打注音選字中（composition）不搜，不然每打一個符號就跳出「找不到」。
@@ -353,33 +345,7 @@ export function mountDestiny(root, ctx) {
             h('span', { class: 'tool-group-label', text: g.label }),
             h('div', { class: 'tool-chips' }, chips(g)))))),
         firstRow, // 放在工具格下面，打開時標題才不會跳走
-        h(
-          'details',
-          { class: 'more', id: 'chart-settings', open: settingsOpen, ontoggle: (e) => { settingsOpen = e.target.open; } },
-          h('summary', { text: '排盤設定（派別切換）' }),
-          // 放第一個：「屬什麼」是大家最先對的東西，和別人講的不一樣時會來這裡找
-          h('p', { class: 'field-label', text: '生肖從哪天換' }),
-          segmented({ name: 'animal-year', label: '生肖從哪天換', value: settings.animalYear, options: ANIMAL_YEARS, onChange: (v) => ctx.saveSettings({ animalYear: v }) }),
-          animalHint(p),
-          h('p', { class: 'field-label', text: '23 點後出生（子時）的日柱' }),
-          segmented({ name: 'sect', label: '子時換日', value: String(settings.sect), options: [{ value: '1', label: '23 點換日（預設）' }, { value: '2', label: '0 點換日' }], onChange: (v) => ctx.saveSettings({ sect: Number(v) }) }),
-          h('p', { class: 'field-label', text: '時間校正' }),
-          segmented({ name: 'solar', label: '時間校正', value: settings.solarTime, options: [{ value: 'standard', label: '標準時間（預設）' }, { value: 'true', label: '真太陽時' }], onChange: (v) => ctx.saveSettings({ solarTime: v }) }),
-          h('p', { class: 'hint', text: '日光節約時間出生會自動減回標準時間。真太陽時依出生地經度與均時差調整（需要出生地）。0 點換日時，23 點後的時柱依隔天日干起子時（lunar-typescript 的作法）。' }),
-          h('p', { class: 'field-label', text: '多胞胎的紫微借宮看法（在「我的」填出生順序才會用到）' }),
-          segmented({ name: 'twin', label: '借宮看法', value: settings.twinMethod, options: [{ value: 'sibling', label: '弟妹借兄弟宮' }, { value: 'travel', label: '老二借遷移宮' }], onChange: (v) => ctx.saveSettings({ twinMethod: v }) }),
-          // 派別切換（使用者想切換比較哪一派比較好）：切了整個 App 的結果一起換
-          h('p', { class: 'field-label', text: '紫微派別' }),
-          segmented({ name: 'ziwei-school', label: '紫微派別', value: settings.ziweiSchool, options: ZIWEI_SCHOOLS, onChange: (v) => ctx.saveSettings({ ziweiSchool: v }) }),
-          h('p', { class: 'field-label', text: '紫微年分界' }),
-          segmented({ name: 'ziwei-year', label: '紫微年分界', value: settings.ziweiYear, options: ZIWEI_YEARS, onChange: (v) => ctx.saveSettings({ ziweiYear: v }) }),
-          // 照實測寫會變多少（V2 B3）：以前寫「年分界…四化跟著變」，實際上整張盤都會變；中州派漏列截路、空亡，也沒說解讀不變
-          h('p', { class: 'hint', text: '中州派（iztro 的排法）主星、四化和通行版一樣，只差劫殺、截路、截空、空亡、龍德、大耗、天傷、天使 8 顆雜曜（命盤格子裡的小字）；本 App 的解讀不看這 8 顆，切換後解讀不變。紫微用農曆排，預設照正月初一換年；改成立春只影響立春到農曆新年之間出生的人，但整張盤都會變：年干支不同，四化、大限順逆、五行局一定換，主星位置多半跟著換。只是想換生肖的話，用最上面那一個，這裡不用動。紫微的子時跟著上面的「子時換日」：23 點後出生的人兩種設定差一天，主星位置多半不同。紫微命盤卡會標出用的是哪一種排法。' }),
-          h('p', { class: 'field-label', text: '瑪雅曆算法' }),
-          segmented({ name: 'maya-count', label: '瑪雅曆算法', value: settings.mayaCount, options: MAYA_COUNTS, onChange: (v) => ctx.saveSettings({ mayaCount: v }) }),
-          h('p', { class: 'hint', text: '13 月亮曆是台灣多數老師用的；傳統馬雅曆是瓜地馬拉 K\'iche\' 族的日曆，同一天的圖騰常不同。五大神諭、波符、流年印記、合盤是 13 月亮曆的規則，用傳統曆時是套用（混合做法）。運勢、人生時間軸、綜合解讀的瑪雅一起換。' }),
-          h('p', { class: 'muted small', text: '沒有哪一派被證明比較準：切換是為了看懂不同老師為什麼說法不同，不是挑一個說中自己想聽的。' }),
-        ),
+        settingsPanel(ctx, { p, people, open: settingsOpen, onToggle: (v) => { settingsOpen = v; } }),
       ),
     );
     const out = h('div', { class: 'destiny-out' }, h('div', { class: 'loader' }, loader('排盤中…'), h('span', { text: '排盤中…' })));
@@ -1538,7 +1504,7 @@ export function mountDestiny(root, ctx) {
           h('li', { text: '問對方給你們的 KIN 號碼或圖騰，和上面對照：一樣的那一列，就是對方用的算法。' }),
           h('li', { text: '圖騰和 13 月亮曆一樣、結論卻不同：差在解讀（例如把隱藏推動講成不合）。' }),
           h('li', { text: '都對不上：可能是用了農曆生日、別的對照常數，或其他老師自己的規則。' }),
-          h('li', { text: '想直接用傳統馬雅曆看全部的內容：到上面「排盤設定」把瑪雅曆算法切到「傳統馬雅曆」。' }))),
+          h('li', { text: `想直接用傳統馬雅曆看全部的內容：到上面「排盤設定」把「${settingAsk('mayaCount')}」切到「${optionName('mayaCount', 'traditional')}」。` }))),
       h('p', { class: 'hint', text: '沒有哪一種算法被證明比較準；13 月亮曆是 1987 年設計的現代曆法，傳統馬雅曆是瓜地馬拉 K\'iche\' 族至今使用的日曆，兩者本來就不同。' }));
   }
 
