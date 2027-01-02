@@ -60,7 +60,7 @@ export const roleName = (role, P, life = 'work') => say(ROLE_NAME[role], life, P
  */
 export const kidOf = (otherLife, life) => otherLife === 'young' && life !== 'young';
 
-/** 一個人的八字裡，比對時要用的欄位（生肖用民俗的農曆年，和家人關係、太歲同一個） */
+/** 一個人的八字裡，比對時要用的欄位（生肖和家人關係、太歲同一個；animalNote：兩種換年算法不一樣的人才有） */
 export function personOf(bazi) {
   return {
     dm: bazi.dayMaster.wx,
@@ -68,6 +68,7 @@ export function personOf(bazi) {
     yearGan: bazi.pillars[0].gan,
     zodiacZhi: ZHI[bazi.zodiac.index],
     animal: SHENGXIAO[bazi.zodiac.index],
+    animalNote: bazi.zodiac.note,
   };
 }
 
@@ -116,6 +117,7 @@ export function quickLook(me, levels, other, { tianyi = tianyiOf(me), late = nul
   return {
     ...r,
     animal: other.animal,
+    animalNote: other.animalNote,
     gan: other.dayGan,
     late: role && role !== r.role ? { role, level: levels[role] } : null,
     lateGan: late && late.dayGan !== other.dayGan ? late.dayGan : null,
@@ -252,7 +254,7 @@ export function quickText(q, { pron = '你', other = '對方', name = '', lateGo
   return {
     title: `${name || '對方'}是「${nameOf(q.role)}」`,
     badge: kid || enough ? null : LEVEL_TEXT[q.level],
-    animal: `屬${q.animal}`,
+    animal: `屬${q.animal}${q.animalNote ? `（${q.animalNote}）` : ''}`,
     marks: [q.tianyi && !kid ? ['貴人生肖', 'good'] : null, q.he ? [`生肖${q.he}`, 'alt'] : null].filter(Boolean),
     helps: kid ? '' : helpLine(q.role, life),
     // 「來往」對家人不自然（12/15 看媽媽的頁面），一律寫相處

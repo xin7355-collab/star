@@ -211,14 +211,15 @@ const fileNameOf = (title) => title.replace(/[\\/:*?"<>|]/g, '');
  * @param {object} spec 圖卡內容
  * @param {{filename?:string, sheet:object, anonymize?:(spec:object)=>object, notify?:(msg:string)=>void,
  *   render?:(spec:object)=>Iterable<{canvas:HTMLCanvasElement, title:string, links?:object[]}>, anonLabel?:string,
- *   pdf?:(pages:object[])=>Uint8Array[], onPage?:(n:number)=>void}} opts
+ *   pdf?:(pages:object[])=>Uint8Array[], onPage?:(n:number)=>void, note?:string}} opts
  *   render：預設畫一張 1080×1350；「一張圖看完」傳自己的，是一到兩張長圖；「整本報告」是產生器，轉好一頁的圖檔才要下一頁（同一張畫布重複用）；
  *   pdf：把全部的頁包成一個檔再分享（core/pdf.js 的 pdfParts），檔名用標題；不給就是一張一張的圖；
- *   onPage：面板打開前，每排好一頁呼叫一次（按鈕上寫排到第幾頁）；打開以後重排，進度寫在面板裡
+ *   onPage：面板打開前，每排好一頁呼叫一次（按鈕上寫排到第幾頁）；打開以後重排，進度寫在面板裡；
+ *   note：只寫在面板上、不印在圖上的一句說明
  */
 export async function sharePoster(spec, {
   filename = 'star.png', sheet, anonymize = null, notify = null, render = (s) => [{ canvas: renderPoster(s), title: s.title }],
-  anonLabel = '匿名：不顯示名字、出生時間和提問', pdf = null, onPage = null,
+  anonLabel = '匿名：不顯示名字、出生時間和提問', pdf = null, onPage = null, note = '',
 } = {}) {
   let anon = !!anonymize && load('shareAnon', false) === true;
   let shots = []; // 面板上預覽的圖
@@ -310,7 +311,8 @@ export async function sharePoster(spec, {
   await paint();
   opened = true;
   // 長圖、整本捲到底要好幾屏：按鈕放上面
-  fill(sheet.body, pdf || shots[0].tall ? [anonBox, acts, hint, pics] : [pics, anonBox, hint, acts]);
+  const tip = note ? h('p', { class: 'hint', text: note }) : null;
+  fill(sheet.body, pdf || shots[0].tall ? [anonBox, acts, hint, tip, pics] : [pics, anonBox, hint, tip, acts]);
   sheet.open(() => {
     turn += 1;
     drop(shots);

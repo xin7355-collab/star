@@ -3,7 +3,7 @@
 
 import { buildOverview } from '../core/overview.js';
 import { renderOverview } from '../ui/overview-poster.js';
-import { NO_BAZI, topicsOf } from './profile.js';
+import { NO_BAZI, animalNote, topicsOf } from './profile.js';
 
 /**
  * @param {object} ctx app.js 的 ctx
@@ -19,5 +19,6 @@ export async function shareOverview(ctx, { p, input, opts, prof, synOf }) {
     render: renderOverview,
     anonymize: () => make(true),
     anonLabel: '匿名：不寫名字，也不附命盤圖（那一張看得出生日和時辰）',
+    note: animalNote(p, prof),
   });
 }

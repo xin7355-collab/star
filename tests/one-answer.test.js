@@ -4,6 +4,7 @@
 // 哪一頁又自己另外算一份，這裡會紅。人物都是虛構的（tests/helpers/people.js）。離線可跑。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { crowd, chartsOf, TZ } from './helpers/people.js';
 import { verdictOfDay } from '../js/core/verdict.js';
 import { verdictOfYear, verdictOfMonth } from '../js/core/verdict-span.js';
@@ -114,4 +115,10 @@ test('這十年：綜合解讀和紫微老師卡的大限走勢同一個好壞�
   }
   assert.deepEqual([...seen].sort(), ['bad', 'good', 'mid']);
   assert.ok(differ >= 5, `大限四化會改變好壞的人要有幾位，才測得到有沒有算進去：${differ}`);
+});
+
+test('屬什麼生肖只有一個來源：其他檔案都跟 buildBazi 拿（bazi.zodiac），不自己照農曆年再算一次——以前擇日、「我的」各算一次，排盤設定改成照立春換也不會跟著換', () => {
+  const root = new URL('../js/', import.meta.url);
+  const own = readdirSync(root, { recursive: true }).filter((f) => f.endsWith('.js')).filter((f) => /folkZodiac\(|getYearShengXiao\(/.test(readFileSync(new URL(f.replaceAll('\\', '/'), root), 'utf8')));
+  assert.deepEqual(own.sort(), ['core/bazi.js', 'core/calendar.js']);
 });

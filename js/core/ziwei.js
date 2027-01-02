@@ -411,7 +411,6 @@ function chartOf(input, { gender, solarTime, at, school, flows = null, table }) 
     lunarDate: tw(chart.lunarDate),
     chineseDate: chart.chineseDate,
     time: `${chart.time}（${chart.timeRange}）`,
-    zodiac: chart.zodiac,
     soul: chart.soul,
     body: chart.body,
     fiveElementsClass: chart.fiveElementsClass,

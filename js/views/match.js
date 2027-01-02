@@ -199,7 +199,8 @@ export function mountMatch(root, ctx) {
         else ctx.toast(`第 ${i + 1} 位：${natal.error}`);
         return null;
       }
-      result.push({ name: r.value.name || `第 ${i + 1} 位`, natal, input: r.value, gender: r.value.gender || '' });
+      // 沒存名單的生日不經過 ctx.inputOf：生肖從哪天換要自己帶，兩個人才是同一種算法
+      result.push({ name: r.value.name || `第 ${i + 1} 位`, natal, input: { ...r.value, animalYear: ctx.getSettings().animalYear }, gender: r.value.gender || '' });
     }
     return result;
   }

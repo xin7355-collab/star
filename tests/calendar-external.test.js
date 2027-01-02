@@ -37,6 +37,31 @@ test('農曆：同一批日子，年、月、日和閏月都和外部曆法一�
   assert.ok(leap >= 3, `只有 ${leap} 天落在閏月`);
 });
 
+test('屬什麼生肖：同一批日子，照過年換的和外部曆法的農曆年一樣、照立春換的和外部曆法的年柱一樣；兩種不同的才有註記', () => {
+  const ANIMALS = '鼠牛虎兔龍蛇馬羊猴雞狗豬';
+  const ofYear = (y) => ANIMALS[(((y - 4) % 12) + 12) % 12];
+  const gap = { '立春後、過年前出生': 0, '過年後、立春前出生': 0 };
+  for (const [day, lunar, pillars] of DAYS) {
+    const at = (animalYear) => buildBazi({ date: dateOf(day), time: { h: 10, mi: 0 }, tz: 'Asia/Taipei', place: null, fold: null, animalYear }).zodiac;
+    const folk = ofYear(Number(lunar.split('/')[0]));
+    const solar = ANIMALS['子丑寅卯辰巳午未申酉戌亥'.indexOf(pillars[1])];
+    // 沒帶設定（舊的備份、測試）照過年，和 -90 以前一樣
+    for (const [rule, mine, way, other] of [[undefined, folk, '立春', solar], ['normal', folk, '立春', solar], ['exact', solar, '過年', folk]]) {
+      const z = at(rule);
+      assert.equal(z.name, mine, `${day}・${rule}`);
+      assert.equal(ANIMALS[z.index], z.name);
+      if (folk === solar) assert.deepEqual([z.alt, z.note], ['', ''], day);
+      else {
+        // 年柱已經是下一個生肖，是立春在過年前面的那種年；農曆年先換的，是過年在立春前面
+        const when = ofYear(Number(lunar.split('/')[0]) + 1) === solar ? '立春後、過年前出生' : '過年後、立春前出生';
+        assert.deepEqual([z.alt, z.note], [`照${way}算屬${other}`, `${when}，照${way}算屬${other}`], `${day}・${rule}`);
+        gap[when] += 1;
+      }
+    }
+  }
+  assert.ok(Object.values(gap).every((n) => n >= 90), `兩種夾法都要驗到：${JSON.stringify(gap)}`);
+});
+
 test('節氣：2020～2040 年換月的 252 個節，交接的時刻和外部曆法差不到一分鐘', () => {
   assert.equal(TERMS.length, 252);
   const simp = { 驚蟄: '惊蛰', 芒種: '芒种' };

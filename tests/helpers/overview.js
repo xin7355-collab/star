@@ -29,7 +29,7 @@ export const WHO = {
  *   spec：寫名字的；anon：匿名的；person、opts、synOf：餵給 buildOverview 的那一份（整本報告用同一份，見 helpers/report.js）
  */
 export async function overviewOf(p, today) {
-  const input = { date: p.date, time: p.time, tz: TZ, place: p.time ? PLACE : null, fold: null, ...(p.timeGuess ? { timeGuess: p.timeGuess } : {}) };
+  const input = { date: p.date, time: p.time, tz: TZ, place: p.time ? PLACE : null, fold: null, ...(p.timeGuess ? { timeGuess: p.timeGuess } : {}), ...(p.animalYear ? { animalYear: p.animalYear } : {}) };
   const opts = { gender: p.gender, sect: 1, solarTime: false, today, mayaCount: 'dreamspell', ziweiSchool: 'default', ziweiYear: 'normal' };
   const person = { bloodType: '', fullName: '', ...p };
   const prof = await loadProfile({ natalOf: () => buildNatal(input), getSettings: () => ({ twinMethod: 'none' }) }, person, input, opts, {});

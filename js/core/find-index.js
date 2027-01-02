@@ -11,6 +11,9 @@
 
 import { tw } from './zh.js';
 
+// 來找的人打的是「我不是屬兔嗎」，不是「生肖」。十二個字直接寫在這裡：為了它們去載 calendar.js 會帶進整套曆法（和那邊一不一樣由測試核對）
+const ANIMALS = [...'鼠牛虎兔龍蛇馬羊猴雞狗豬'].map((a) => `屬${a}`);
+
 export const FEATURES = [
   // ── 命盤：整體分析
   { name: '綜合解讀', where: '命盤', keys: ['綜合', '總覽', '整體', '多系統', '老師解盤', '解盤'], go: { tool: 'reading' } },
@@ -24,6 +27,8 @@ export const FEATURES = [
   { name: '考試與進修', where: '命盤・人生專題', keys: ['考試', '讀書', '唸書', '升學', '學業', '進修', '文昌', '國考'], go: { tool: 'topics', topic: 'study', focus: 'topic-master' } },
   { name: '健康保養', where: '命盤・人生專題', keys: ['健康', '身體', '保養', '生病', '養生'], go: { tool: 'topics', topic: 'health', focus: 'topic-master' } },
   { name: '交叉分析', where: '命盤', keys: ['交叉', '各系統比較', '並列', '同一段時間'], go: { tool: 'cross' } },
+  // 排盤設定在每個工具上面都有：帶到分頁就好，不寫 tool，才不會把正在看的工具換掉
+  { name: '排盤設定（生肖從哪天換、派別）', where: '命盤', keys: ['排盤設定', '生肖', '屬什麼', '屬相', ...ANIMALS, '立春換年', '派別', '中州派', '換日', '子時', '真太陽時'], go: { view: 'destiny', focus: 'chart-settings' } },
   // ── 命盤：工作
   { name: '工作與未來方向', where: '命盤', keys: ['工作', '事業', '換工作', '轉職', '轉行', '職業', '求職', '未來方向', '退伍', '軍職'], go: { tool: 'career' } },
   { name: '適合什麼工作', where: '命盤・工作與未來方向', keys: ['天賦', '適合的工作', '職業性向', '適合做什麼'], go: { tool: 'career', focus: 'job-talent' } },

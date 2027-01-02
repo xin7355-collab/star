@@ -74,7 +74,9 @@ test('匿名：沒有名字、生日、時辰，不附命盤；標籤合起來�
     // 和「看自己」排出來的同一份字：匿名不能把意思換掉
     const self = (await overviewOf({ ...p, self: true }, today)).spec;
     const { title, tags, chart, ...rest } = self;
-    assert.deepEqual(anon, { title: '命盤重點', tags: tags.slice(0, 2), chart: null, ...rest }, at);
+    // 立春到過年之間出生的人，生肖後面的另一種算法只寫在有名字的那一張：匿名的寫了，等於說生日在哪兩三個星期
+    assert.doesNotMatch(text, /照(過年|立春)算/, at);
+    assert.deepEqual(anon, { title: '命盤重點', tags: [tags[0].replace(/（照(過年|立春)算屬.）$/, ''), tags[1]], chart: null, ...rest }, at);
   }
 });
 
@@ -210,6 +212,20 @@ test('命盤那一張：四柱、五行、十二宮、姓名照實寫，凶就�
   assert.match(jie.chart.born, /沒填出生時間$/);
   assert.match(jie.gap, /^沒填出生時間：/);
   assert.ok(at('阿芳').spec.gap && !at('阿芳').spec.lucky.some((l) => l.label === '吉方'), '沒填性別算不出吉方，不猜');
+});
+
+test('立春到過年之間出生：印章、標籤照排盤設定的那一種；寫名字的那一張註明另一種，命盤上的農曆行不和印章打架', async () => {
+  const today = { y: 2027, m: 1, d: 2 };
+  const BABY = { date: { y: 2026, m: 2, d: 10 }, time: { h: 10, mi: 0 }, gender: '女', name: '小芽' };
+  for (const [animalYear, mine, other] of [['normal', '蛇', '照立春算屬馬'], ['exact', '馬', '照過年算屬蛇']]) {
+    const { spec, anon } = await overviewOf({ ...BABY, animalYear }, today);
+    assert.deepEqual([spec.seal, spec.tags[0], spec.chart.lunar], [mine, `屬${mine}（${other}）`, `農曆乙巳年臘月廿三・${other}`]);
+    assert.deepEqual([anon.seal, anon.tags], [mine, [`屬${mine}`, '水瓶座']]);
+    assert.ok(!JSON.stringify(anon).includes(other));
+  }
+  // 其他人照舊：農曆年後面寫那一年的生肖
+  const { spec } = await overviewOf({ ...WHO.王小明, animalYear: 'exact' }, today);
+  assert.deepEqual([spec.seal, spec.tags[0], spec.chart.lunar], ['馬', '屬馬', '農曆庚午年（馬）六月廿五']);
 });
 
 test('時辰是推測的：命盤上標出來，也寫只能參考', async () => {

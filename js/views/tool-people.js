@@ -179,10 +179,12 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     const r = await qForm.read();
     if (!r.ok) return fill(qOut, h('p', { class: 'warn', text: r.error }));
     const o = { gender: null, sect: settings.sect, solarTime: settings.solarTime, today: opts.today };
-    const b = B.buildBazi(r.value, o);
+    // 沒存名單的生日不經過 ctx.inputOf：生肖從哪天換要自己帶，和名單上的人才是同一種算法
+    const his = { ...r.value, animalYear: settings.animalYear };
+    const b = B.buildBazi(his, o);
     if (!b.ok) return fill(qOut, h('p', { class: 'warn', text: '這個生日排不出八字：檢查年、月、日再查一次。' }));
     // 沒填出生時間：另外照晚上 11 點排一次（照設定的子時派別），天生的五行換了一類才註明
-    const late = r.value.time ? null : B.buildBazi({ ...r.value, time: { h: 23, mi: 30 } }, o);
+    const late = his.time ? null : B.buildBazi({ ...his, time: { h: 23, mi: 30 } }, o);
     const q = N.quickLook(me, levels, N.personOf(b), { tianyi, late: late && late.ok ? N.personOf(late) : null });
     const natal = buildNatal(r.value);
     // 優點、怎麼說話（#284 加的，和「我的」每個人的卡片同一套）：優點看四家兩家以上同斷，說話方式看出生那天的天干。
@@ -302,7 +304,7 @@ export async function drawPeople(p, input, opts, { ctx, actions, onTool = null }
     stages && stages.length ? h('p', { class: 'small', text: `大運：${stages.map((st) => `${st.parts.map((x) => `${x.ganzhi}（天干${x.shishen}）`).join('、')} → ${T.whoOf(st.role, N.lifeOf(bazi, Math.max(year, st.startYear)))}`).join('；')}。` }) : null,
     h('p', { class: 'small', text: `天乙貴人：日干${me.dayGan}、年干${me.yearGan}查表，貴人在${tianyi.zhis.join('、')}（屬${tianyi.animals.join('、')}）。` }),
     h('p', { class: 'small', text: N.blindWhy(spots, bazi, ys, { name: W, life }) }),
-    h('p', { class: 'muted small', text: `名單比對：對方天生的五行（出生那天的天干）對${W}是哪一類；名字下面的優點是兩家以上同斷的長處（和每個人的卡片同一套）；生肖六合、半合、拱合用民俗的農曆生肖。沒填出生時間的人照出生那天排：晚上 11 點以後出生的人，是哪一類要看出生時間；生在太陽換星座那天的人，優點也要看出生時間。` }),
+    h('p', { class: 'muted small', text: `名單比對：對方天生的五行（出生那天的天干）對${W}是哪一類；名字下面的優點是兩家以上同斷的長處（和每個人的卡片同一套）；生肖六合、半合、拱合看兩個人屬什麼，從哪天換照排盤設定。沒填出生時間的人照出生那天排：晚上 11 點以後出生的人，是哪一類要看出生時間；生在太陽換星座那天的人，優點也要看出生時間。` }),
     h('p', { class: 'muted small', text: `「幫得上」、哪件事找哪一種人是 App 整理的生活經驗對照，不是古書原文；同一件事有好幾種人幫得上時，先找對${P}最重要的那一種。大運換到哪一類，那一類的人緣分就多。` })));
 
   // ── 名單比對：畫面出來之後才開始，一次 5 個人；換工具、換人（卡片不在畫面上了）就停

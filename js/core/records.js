@@ -239,6 +239,8 @@ export function sanitizeSettings(s) {
     solarTime: o.solarTime === 'true' ? 'true' : 'standard',
     // 多胞胎的紫微借宮看法：sibling＝弟妹依序借兄弟宮、travel＝老二借遷移宮
     twinMethod: o.twinMethod === 'travel' ? 'travel' : 'sibling',
+    // 生肖從哪天換（正月初一／立春）。這一欄 -90 才有：以前只有紫微年分界可以改成立春，改過的人就是要照立春換年，生肖跟著帶過來
+    animalYear: (o.animalYear === undefined ? o.ziweiYear : o.animalYear) === 'exact' ? 'exact' : 'normal',
     // 派別：瑪雅曆算法（13 月亮曆／傳統馬雅曆）、紫微派別（通行／中州派）、紫微年分界（正月初一／立春）
     mayaCount: o.mayaCount === 'traditional' ? 'traditional' : 'dreamspell',
     ziweiSchool: o.ziweiSchool === 'zhongzhou' ? 'zhongzhou' : 'default',

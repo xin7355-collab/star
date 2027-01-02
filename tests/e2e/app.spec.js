@@ -511,6 +511,124 @@ test('派別切換：合盤有算法對照（哪一種會被講成不合）；�
   await expect(page.locator('#today-maya')).toContainText('KIN 49・行星紅月');
 });
 
+/** 小芽（虛構）：2026/2/10 出生，在立春（2/4）之後、過年（2/17）之前——照過年算屬蛇，照立春算（和八字年柱丙午同一條線）屬馬 */
+const SPROUT = { ...ME, id: 'p-00000000000000a1', name: '小芽', fullName: '', gender: '女', self: false, relation: 'child', raw: { ...ME.raw, year: 115, month: 2, day: 10, time: '10:00' } };
+
+test('生肖從哪天換：立春到過年之間出生的人，兩種算法都寫出來；以前只能把紫微改成立春，改過的人更新後生肖跟著照立春；改回過年，紫微不動', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-01-02T10:00:00+08:00'));
+  // 手機裡存的是 -89 以前的設定：只有紫微年分界，沒有生肖這一欄。阿月屬牛，2027 羊年家裡有人犯太歲，家人那頁才會寫到太歲
+  const OX = { ...MOM, id: 'p-00000000000000a2', name: '阿月', fullName: '', relation: 'sibling', raw: { ...MOM.raw, year: 74, month: 11, day: 25, time: '20:00' } };
+  await seed(page, [SPROUT, ME, OX], { ziweiYear: 'exact' });
+  await watchShare(page);
+  await page.goto('/');
+  await tab(page, 'me');
+  const lunar = page.locator('#view-me li', { hasText: '農曆：' });
+  await expect(lunar).toHaveText('農曆：乙巳年 臘月廿三・生肖馬（立春後、過年前出生，照過年算屬蛇）');
+
+  // 找功能搜「生肖」帶得到，打開就是第一個
+  const { box, hits } = await findBox(page);
+  await box.fill('生肖');
+  await hits.first().click();
+  await landed(page, 'chart-settings');
+  const dv = page.locator('#view-destiny');
+  const set = dv.locator('#chart-settings');
+  const pick = (name) => set.getByRole('radiogroup', { name });
+  await expect(set.getByRole('radiogroup').first()).toHaveAccessibleName('生肖從哪天換');
+  await expect(pick('生肖從哪天換').getByRole('radio', { name: '立春' })).toBeChecked();
+  await expect(set.locator('.hint').first()).toHaveText(/^小芽屬馬（立春後、過年前出生，照過年算屬蛇）。只有在立春（2\/4 前後）和過年這兩天中間出生的人會不一樣/);
+
+  // 圖卡：印章和標籤照設定；另一種寫在有名字的那一張和面板上，匿名的圖不寫（等於說出生日在哪兩三個星期）
+  const tool = dv.getByRole('combobox', { name: '選擇命理工具' });
+  await tool.selectOption('reading');
+  const overview = dv.locator('#reading-overview');
+  const sheet = page.locator('.sheet');
+  const anon = sheet.getByRole('checkbox', { name: /^匿名/ });
+  const drawn = () => page.evaluate(() => window.__drawn.join('|'));
+  const NOTE = '小芽屬馬（立春後、過年前出生，照過年算屬蛇）。要換成另一種：命盤的「排盤設定」→「生肖從哪天換」。';
+  await overview.click();
+  await expect(sheet.locator('img.sheet-img')).toHaveCount(2);
+  await expect(sheet.getByText(NOTE, { exact: true })).toBeVisible();
+  expect(await drawn()).toContain('|屬馬（照過年算屬蛇）|');
+  expect(await drawn()).toContain('|農曆乙巳年臘月廿三・照過年算屬蛇|');
+  await page.evaluate(() => { window.__drawn.length = 0; });
+  await anon.check();
+  await expect(sheet.locator('img.sheet-img')).toHaveCount(1);
+  expect(await drawn()).toContain('|屬馬|');
+  expect(await drawn()).not.toMatch(/蛇|照過年算/);
+  await expect(sheet.getByText(NOTE, { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await dv.locator('#reading-report').click();
+  await expect(page.getByRole('dialog', { name: '分享整本報告' }).getByText(NOTE, { exact: true })).toBeVisible({ timeout: 30_000 });
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+
+  // 犯太歲跟著換：屬馬的沖鼠年（2032 壬子），屬蛇的沖豬年（2031 辛亥）
+  await tool.selectOption('liunian');
+  await openFold(page, 'liunian');
+  const taisui = dv.locator('#liunian-taisui');
+  const master = dv.locator('section.master').first();
+  await expect(taisui).toContainText('小芽屬馬（立春後、過年前出生，照過年算屬蛇）；生肖照立春換，可以在排盤設定改。');
+  await expect(master).toContainText('小芽屬馬（午）：逢鼠年子午相沖，叫沖太歲；逢馬年是本命年，叫值太歲。下一次沖太歲是 2032 年（6 歲）');
+  // 第二層「換年換日」會講到犯太歲的三個地方都跟著改：人生時間軸、家人關係、運勢的今年
+  const edge = (box) => box.locator('p', { hasText: /^換年換日：/ });
+  const BOTH = '犯太歲・今年、生肖都照立春換';
+  await expect(edge(dv)).toContainText(BOTH);
+  await tool.selectOption('family');
+  await expect(edge(dv)).toContainText(BOTH);
+  await tab(page, 'today');
+  await span(page, '今年');
+  await openFold(page, 'year');
+  await expect(edge(page.locator('#view-today'))).toContainText(BOTH);
+  await tab(page, 'destiny');
+  await tool.selectOption('liunian');
+
+  // 只換生肖：紫微年分界留在立春
+  if (!(await set.evaluate((d) => d.open))) await set.locator(':scope > summary').click();
+  await pick('生肖從哪天換').locator('label', { hasText: '農曆正月初一' }).click();
+  await expect(set.locator('.hint').first()).toHaveText(/^小芽屬蛇（立春後、過年前出生，照立春算屬馬）。/);
+  await expect(taisui).toContainText('小芽屬蛇（立春後、過年前出生，照立春算屬馬）；生肖照農曆正月初一換');
+  await expect(master).toContainText('小芽屬蛇（巳）：逢豬年巳亥相沖，叫沖太歲；逢蛇年是本命年，叫值太歲。下一次沖太歲是 2031 年（5 歲）');
+  await expect(pick('紫微年分界').getByRole('radio', { name: '立春' })).toBeChecked();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('star.v1.settings')))).toMatchObject({ animalYear: 'normal', ziweiYear: 'exact' });
+  await tab(page, 'me');
+  await expect(lunar).toHaveText('農曆：乙巳年 臘月廿三・生肖蛇（立春後、過年前出生，照立春算屬馬）');
+
+  // 看別人（不在那兩天中間）：不多寫
+  await page.locator('#view-me').getByRole('combobox', { name: '切換查看的人' }).selectOption(ME.id);
+  await expect(lunar).toHaveText('農曆：庚午年 六月廿五・生肖馬');
+});
+
+test('生肖照立春換時，沒存名單、臨時輸入的生日也照立春：剛認識的人、配對的兩個人是同一種算法', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-01-02T10:00:00+08:00'));
+  await seed(page, [ME], { animalYear: 'exact' });
+  await page.goto('/');
+  await tab(page, 'destiny');
+  const dv = page.locator('#view-destiny');
+  const fill = async (form, roc, m, d) => {
+    await form.locator('input[inputmode="numeric"]').fill(roc);
+    await form.locator('.birth-form select').nth(0).selectOption(m);
+    await form.locator('.birth-form select').nth(1).selectOption(d);
+  };
+  await dv.getByRole('combobox', { name: '選擇命理工具' }).selectOption('people');
+  const quick = dv.locator('#people-quick');
+  await quick.locator('summary').click();
+  // 虛構的民國 80 年 2 月 10 日：那年立春 2/4、過年 2/15，照立春算屬羊，和屬馬的「我」六合（照過年算屬馬就不是）
+  await fill(quick, '80', '2', '10');
+  await quick.getByRole('button', { name: '看是哪一種人' }).click();
+  await expect(quick.locator('.need-marks')).toContainText('屬羊（立春後、過年前出生，照過年算屬馬）');
+  await expect(quick.locator('.need-marks .badge', { hasText: '生肖六合' })).toBeVisible();
+
+  await oracle(page, '配對');
+  const mv = page.locator('#oracle-match');
+  await mv.getByRole('radiogroup', { name: '配對方式' }).locator('label', { hasText: '精準（生日）' }).click();
+  // 名單上只有自己：第 2 位本來就是另外輸入生日
+  await expect(mv.getByRole('combobox', { name: '第 2 位', exact: true })).toHaveValue('manual');
+  await fill(mv.locator('.card.person').nth(1), '80', '2', '10');
+  await mv.getByRole('button', { name: '開始配對' }).click();
+  await expect(mv.locator('.match-result')).toContainText('生肖六合');
+});
+
 test('姓名：藝名和本名並排比較（存在手機、可移除）；匿名試算不儲存、可比多個名字', async ({ page }) => {
   await seed(page);
   await page.goto('/');

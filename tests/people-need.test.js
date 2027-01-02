@@ -397,7 +397,7 @@ test('剛認識的人（#288）：只輸入生日，看對方是哪一種人；�
   const pOf = (input, sect = 1) => personOf(buildBazi(input, { gender: null, sect, today: TODAY }));
   // 虛構的阿傑 1988/3/3 丁火：對王小明的壬水是財，最需要；晚上 11 點出生時子時換日的派別算成隔天戊土：官殺
   const q = quickLook(me, lv, pOf(day(1988, 3, 3)), { late: pOf(day(1988, 3, 3, { h: 23, mi: 30 })) });
-  assert.deepEqual(q, { role: '財', level: 'need', tianyi: false, he: null, animal: '龍', gan: '丁', late: { role: '官殺', level: 'normal' }, lateGan: '戊' });
+  assert.deepEqual(q, { role: '財', level: 'need', tianyi: false, he: null, animal: '龍', animalNote: '', gan: '丁', late: { role: '官殺', level: 'normal' }, lateGan: '戊' });
   assert.deepEqual(quickText(q), {
     title: '對方是「帶資源和機會給你的人」', badge: '最需要', animal: '屬龍', marks: [], helps: '工作（牽線、介紹客戶）；錢（介紹生意、指點門路）',
     tip: '多聯絡、多交流：機會和資源常從這種人手上來。',
@@ -451,6 +451,15 @@ test('剛認識的人（#288）：只輸入生日，看對方是哪一種人；�
 });
 
 // ── 弱點要誰補（#285，規格第 4 次上線：「兩個盲點 → 互補個性 → 名單上誰是」）
+
+test('剛認識的人在立春到過年之間出生：生肖照排盤設定那一種，旁邊寫另一種；其他人只寫生肖', () => {
+  const { bazi, ys } = chart(XM);
+  const me = personOf(bazi);
+  const lv = needLevels(me.dm, ys);
+  const on = (m, d, animalYear) => quickText(quickLook(me, lv, personOf(buildBazi({ date: { y: 2026, m, d }, time: { h: 10, mi: 0 }, tz: 'Asia/Taipei', place: null, fold: null, animalYear }, { gender: null, sect: 1, today: TODAY })))).animal;
+  assert.deepEqual([on(2, 10, 'normal'), on(2, 10, 'exact')], ['屬蛇（立春後、過年前出生，照立春算屬馬）', '屬馬（立春後、過年前出生，照過年算屬蛇）']);
+  assert.deepEqual([on(1, 10, 'exact'), on(3, 10, 'exact')], ['屬蛇', '屬馬']);
+});
 
 test('弱點要誰補：太多又是忌神的找剋它的那一類、喜用太少的找同一類；太多的排前面，最多兩個，沒有就照實說沒有', () => {
   const { bazi, ys } = chart(XM);

@@ -1,6 +1,6 @@
 // 農曆與農民曆：國曆↔農曆換算（含閏月）、今日宜忌、沖煞、節氣、吉神方位。
 // 計算交給 lunar-typescript（MIT，6tail）；它的輸出是簡體，這裡一律經 tw() 轉台灣繁體。
-// 註：農曆年的生肖以「正月初一」為界（民俗用法）；八字年柱以「立春」為界，見 bazi.js。
+// 註：這裡的生肖是那個農曆年的，以「正月初一」為界；八字年柱以「立春」為界。一個人屬什麼看 bazi.js 的 animalOf（可以選哪一種）。
 
 import { Solar, Lunar, LunarYear, LunarMonth } from '../../vendor/lunar.js';
 import { tw, twList } from './zh.js';

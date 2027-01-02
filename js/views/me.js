@@ -187,10 +187,12 @@ export function mountMe(root, ctx) {
     const placements = [describePlacement('太陽', natal.sun), describePlacement('月亮', natal.moon)];
     if (natal.rising !== undefined) placements.push(`上升：${SIGNS[natal.rising].name}`);
     const lunarLine = h('li', { class: 'muted', text: '農曆：計算中…' });
-    import('../core/calendar.js')
-      .then(({ solarToLunar }) => {
+    Promise.all([import('../core/calendar.js'), import('../core/bazi.js')])
+      .then(([{ solarToLunar }, { buildBazi }]) => {
         const l = solarToLunar(natal.date);
-        lunarLine.textContent = `農曆：${l.yearGanZhi}年 ${l.monthName}${l.dayName}・生肖${l.zodiac}`;
+        // 屬什麼和每一頁同一個；立春到過年之間出生的人，第一次在這裡看到就把兩種算法講清楚
+        const { name, note } = buildBazi(ctx.inputOf(person)).zodiac;
+        lunarLine.textContent = `農曆：${l.yearGanZhi}年 ${l.monthName}${l.dayName}・生肖${name}${note && `（${note}）`}`;
         lunarLine.className = '';
       })
       .catch(() => {

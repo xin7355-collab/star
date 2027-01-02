@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { FEATURES, findFeatures } from '../js/core/find-index.js';
+import { SHENGXIAO } from '../js/core/calendar.js';
 import { TOPIC_LIST } from '../js/core/topics-texts.js';
 
 const names = (q, max) => findFeatures(q, max).map((f) => f.name);
@@ -49,6 +50,12 @@ test('打一句話也找得到：「我的大運」「今年財運如何」「O�
   assert.deepEqual(names('我的大運'), ['大運']);
   assert.equal(names('今年財運如何')[0], '財運（正財、偏財）');
   assert.equal(names('O型血')[0], '血型');
+});
+
+test('屬什麼生肖：大家會打的說法（「我不是屬兔嗎」）都帶到命盤的排盤設定', () => {
+  for (const q of ['我不是屬兔嗎', '生肖', '生肖不對', '我屬什麼', '屬相', '立春換年', '派別', '中州派', '子時換日', '真太陽時', ...SHENGXIAO.map((a) => `屬${a}`)]) {
+    assert.deepEqual(findFeatures(q)[0]?.go, { view: 'destiny', focus: 'chart-settings' }, q);
+  }
 });
 
 test('全形半形、大小寫、空白、標點都不算；函式庫的簡轉繁對照查得到的字也算', () => {

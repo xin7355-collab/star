@@ -5,7 +5,7 @@ import { pdfParts } from '../core/pdf.js';
 import { buildReport } from '../core/report.js';
 import { renderReport } from '../ui/report-pdf.js';
 import { careerOf, workOf } from './career-of.js';
-import { NO_BAZI, topicsOf } from './profile.js';
+import { NO_BAZI, animalNote, topicsOf } from './profile.js';
 
 /**
  * @param {object} ctx app.js 的 ctx
@@ -23,5 +23,6 @@ export async function shareReport(ctx, { p, input, opts, prof, synOf, onPage }) 
     onPage,
     anonymize: () => make(true),
     anonLabel: '匿名：不寫名字和生日，也不附命盤那一頁',
+    note: animalNote(p, prof),
   });
 }

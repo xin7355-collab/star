@@ -161,6 +161,10 @@ test('推算過程：五行生剋、喜用定重要度、天乙貴人、生肖�
   const ty = card(day(1985, 1, 9, { h: 10, mi: 0 })); // 戊土：第二喜用那一行
   const wy = cardWhy({ me: ME.p, other: ty.p, myYs: ME.ys, hisYs: ty.ys, fwd: quickLook(ME.p, levels, ty.p, { tianyi }), back: backOf(ME.p, ty.p, ty.ys), tianyi, name: '阿明' });
   assert.match(wy[1], /這一類對阿明是也需要（第二喜用「水」）。$/);
+  // 立春到過年之間出生：兩人合沖照的是哪一種生肖，這裡寫得出來
+  const ya = card({ ...day(2026, 2, 10, { h: 10, mi: 0 }), animalYear: 'exact' });
+  const yw = cardWhy({ me: ME.p, other: ya.p, myYs: ME.ys, hisYs: null, fwd: quickLook(ME.p, levels, ya.p, { tianyi }), back: null, tianyi, name: '小芽' });
+  assert.match(yw[1], /生肖：你屬馬、小芽屬馬（立春後、過年前出生，照過年算屬蛇）/);
   // 孩子（小安 2011/9/9，屬兔，在王小明的貴人表上）：第一段不標貴人生肖，這裡寫查到了、為什麼不標
   const an = card(day(2011, 9, 9, { h: 8, mi: 0 }));
   const kq = quickLook(ME.p, levels, an.p, { tianyi });

@@ -90,6 +90,17 @@ test('民俗生肖以正月初一為界：2026-02-16 還是蛇、2026-02-17 是�
   assert.equal(folkZodiac({ y: 2026, m: 2, d: 17 }).name, '馬');
 });
 
+test('立春當天出生：填了時間照那一刻換；沒填時間不說「立春後出生」，照實說要看幾點', () => {
+  const on = (y, m, d, time, animalYear = 'exact') => buildBazi({ date: { y, m, d }, time, tz: 'Asia/Taipei', place: null, fold: null, animalYear }).zodiac;
+  // 2026/2/4 04:02 立春：前一個小時還是蛇（兩種算法一樣，不用註記），後一個小時就是馬
+  assert.deepEqual([on(2026, 2, 4, { h: 3, mi: 0 }), on(2026, 2, 4, { h: 5, mi: 0 })].map((z) => [z.name, z.note]), [['蛇', ''], ['馬', '立春後、過年前出生，照過年算屬蛇']]);
+  const ask = '出生那天是立春，照立春算要看幾點出生';
+  assert.deepEqual([on(2026, 2, 4, null), on(2026, 2, 4, null, 'normal')].map((z) => [z.name, z.alt, z.note]), [['馬', '照立春算要看幾點出生', ask], ['蛇', '照立春算要看幾點出生', ask]]);
+  // 過年在立春前面的那種年（1990：過年 1/27、立春 2/4 10:14）：照中午排兩種剛好一樣，還是要講看幾點
+  assert.deepEqual([on(1990, 2, 4, null), on(1990, 2, 4, null, 'normal')].map((z) => [z.name, z.note]), [['馬', ask], ['馬', ask]]);
+  assert.deepEqual([on(2026, 2, 3, null), on(2026, 2, 5, null)].map((z) => z.note), ['', '立春後、過年前出生，照過年算屬蛇']);
+});
+
 test('十神：與 lunar-typescript 的對照表 100 組完全一致', () => {
   for (const a of GAN) for (const b of GAN) assert.equal(shiShen(a, b), tw(LunarUtil.SHI_SHEN[a + b]), `${a}${b}`);
 });

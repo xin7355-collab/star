@@ -19,8 +19,9 @@ import { revealResult } from '../ui/reveal.js';
 import { scrollToSection } from '../ui/scroll-to.js';
 import { GUESS_BY } from '../core/hour-windows.js';
 import { yearAge, spanAge, ageToday, QUIZ_AGE, lifeAt, lateInYear, liunianWords, OLD_WORK } from '../core/age.js';
+import { buildBazi } from '../core/bazi.js';
 import { baziMaster, ziweiMaster, yearMaster, numerologyMaster } from '../core/master-texts.js';
-import { MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS, ziweiMethod } from '../core/schools.js';
+import { ANIMAL_YEARS, MAYA_COUNTS, ZIWEI_SCHOOLS, ZIWEI_YEARS, ziweiMethod } from '../core/schools.js';
 import { basisText } from '../core/sources.js';
 import * as MB from '../core/master-basis.js';
 import { spanLine } from '../core/span.js';
@@ -237,6 +238,15 @@ export function mountDestiny(root, ctx) {
     else window.scrollTo(0, 0);
   };
 
+  /** 「生肖從哪天換」下面那一句：只有少數人兩種算法不一樣，正在看的人剛好是的話，把兩個答案都寫出來 */
+  function animalHint(p) {
+    const input = ctx.inputOf(p);
+    const zodiac = input ? buildBazi(input).zodiac : null;
+    return h('p', { class: 'hint' },
+      zodiac && zodiac.note ? h('b', { text: `${p.name}屬${zodiac.name}（${zodiac.note}）。` }) : null,
+      '只有在立春（2/4 前後）和過年這兩天中間出生的人會不一樣，其他人選哪一個都一樣。跟著換的有：犯太歲、沖生肖的日子、貴人生肖、家人和配對合不合。');
+  }
+
   // ── 找功能（12/8 介面盤點 #232）：打「大運」「農民曆」，點了直接帶到那一段（在別的分頁也會換過去）。
   // 放在工具格裡：工具格本來就是「不知道在哪」的人會打開的地方，第一屏不多佔一行。
   // 索引第一次打字才載入；打注音選字中（composition）不搜，不然每打一個符號就跳出「找不到」。
@@ -347,6 +357,10 @@ export function mountDestiny(root, ctx) {
           'details',
           { class: 'more', id: 'chart-settings', open: settingsOpen, ontoggle: (e) => { settingsOpen = e.target.open; } },
           h('summary', { text: '排盤設定（派別切換）' }),
+          // 放第一個：「屬什麼」是大家最先對的東西，和別人講的不一樣時會來這裡找
+          h('p', { class: 'field-label', text: '生肖從哪天換' }),
+          segmented({ name: 'animal-year', label: '生肖從哪天換', value: settings.animalYear, options: ANIMAL_YEARS, onChange: (v) => ctx.saveSettings({ animalYear: v }) }),
+          animalHint(p),
           h('p', { class: 'field-label', text: '23 點後出生（子時）的日柱' }),
           segmented({ name: 'sect', label: '子時換日', value: String(settings.sect), options: [{ value: '1', label: '23 點換日（預設）' }, { value: '2', label: '0 點換日' }], onChange: (v) => ctx.saveSettings({ sect: Number(v) }) }),
           h('p', { class: 'field-label', text: '時間校正' }),
@@ -360,7 +374,7 @@ export function mountDestiny(root, ctx) {
           h('p', { class: 'field-label', text: '紫微年分界' }),
           segmented({ name: 'ziwei-year', label: '紫微年分界', value: settings.ziweiYear, options: ZIWEI_YEARS, onChange: (v) => ctx.saveSettings({ ziweiYear: v }) }),
           // 照實測寫會變多少（V2 B3）：以前寫「年分界…四化跟著變」，實際上整張盤都會變；中州派漏列截路、空亡，也沒說解讀不變
-          h('p', { class: 'hint', text: '中州派（iztro 的排法）主星、四化和通行版一樣，只差劫殺、截路、截空、空亡、龍德、大耗、天傷、天使 8 顆雜曜（命盤格子裡的小字）；本 App 的解讀不看這 8 顆，切換後解讀不變。年分界只影響立春到農曆新年之間出生的人，但整張盤都會變：年干支不同，四化、大限順逆、五行局一定換，主星位置多半跟著換。紫微的子時跟著上面的「子時換日」：23 點後出生的人兩種設定差一天，主星位置多半不同。紫微命盤卡會標出用的是哪一種排法。' }),
+          h('p', { class: 'hint', text: '中州派（iztro 的排法）主星、四化和通行版一樣，只差劫殺、截路、截空、空亡、龍德、大耗、天傷、天使 8 顆雜曜（命盤格子裡的小字）；本 App 的解讀不看這 8 顆，切換後解讀不變。紫微用農曆排，預設照正月初一換年；改成立春只影響立春到農曆新年之間出生的人，但整張盤都會變：年干支不同，四化、大限順逆、五行局一定換，主星位置多半跟著換。只是想換生肖的話，用最上面那一個，這裡不用動。紫微的子時跟著上面的「子時換日」：23 點後出生的人兩種設定差一天，主星位置多半不同。紫微命盤卡會標出用的是哪一種排法。' }),
           h('p', { class: 'field-label', text: '瑪雅曆算法' }),
           segmented({ name: 'maya-count', label: '瑪雅曆算法', value: settings.mayaCount, options: MAYA_COUNTS, onChange: (v) => ctx.saveSettings({ mayaCount: v }) }),
           h('p', { class: 'hint', text: '13 月亮曆是台灣多數老師用的；傳統馬雅曆是瓜地馬拉 K\'iche\' 族的日曆，同一天的圖騰常不同。五大神諭、波符、流年印記、合盤是 13 月亮曆的規則，用傳統曆時是套用（混合做法）。運勢、人生時間軸、綜合解讀的瑪雅一起換。' }),
@@ -376,7 +390,7 @@ export function mountDestiny(root, ctx) {
       return;
     }
     // 派別設定一起帶：瑪雅曆算法、紫微派別與年分界（各工具、綜合解讀用同一份）
-    const opts = { gender: p.gender || null, sect: settings.sect, solarTime: settings.solarTime, today: zoneToday(DEFAULT_TZ), mayaCount: settings.mayaCount, ziweiSchool: settings.ziweiSchool, ziweiYear: settings.ziweiYear };
+    const opts = { gender: p.gender || null, sect: settings.sect, solarTime: settings.solarTime, today: zoneToday(DEFAULT_TZ), mayaCount: settings.mayaCount, ziweiSchool: settings.ziweiSchool, ziweiYear: settings.ziweiYear, animalYear: settings.animalYear };
     // 新工具放在各自的檔案，用到才載入；共用存紀錄按鈕與多胞胎瑪雅設定
     // focus：存檔會整頁重畫，畫完捲回這張卡；onTool：換到別的工具（例如「去做測驗」）
     const kit = { ctx, actions, warnCard, mayaTime: mayaTwinTime(p, input), focus: (id) => { focusAfter = { id, miss: null }; }, onTool: (id, f) => switchTool(id, f) };
@@ -512,7 +526,7 @@ export function mountDestiny(root, ctx) {
   }
 
   async function drawBazi(p, input, opts, kit) {
-    const [{ methodsBlock }, { agreementOf }, { buildBazi, WUXING, YS_METHOD, yongShen, ganzhiTone, shensha }, { dominantShishen }, { DAYMASTER, SHISHEN_GROUPS }, { geju, gejuInfoOf }, { shishenChart }, { tiaohou }, { lifeDirNote }] = await Promise.all([import('./ys-card.js'), import('../core/ys-methods.js'), import('../core/bazi.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/geju.js'), import('../ui/shishen-chart.js'), import('../core/tiaohou.js'), import('../core/year-sha.js')]);
+    const [{ methodsBlock }, { agreementOf }, { WUXING, YS_METHOD, yongShen, ganzhiTone, shensha }, { dominantShishen }, { DAYMASTER, SHISHEN_GROUPS }, { geju, gejuInfoOf }, { shishenChart }, { tiaohou }, { lifeDirNote }] = await Promise.all([import('./ys-card.js'), import('../core/ys-methods.js'), import('../core/bazi.js'), import('../core/reading.js'), import('../core/reading-texts.js'), import('../core/geju.js'), import('../ui/shishen-chart.js'), import('../core/tiaohou.js'), import('../core/year-sha.js')]);
     const b = buildBazi(input, opts);
     if (!b.ok) return warnCard(b.error, true);
     const dom = dominantShishen(b);
@@ -747,7 +761,7 @@ export function mountDestiny(root, ctx) {
 
   // ── 流年・大運・太歲
   async function drawLiunian(p, input, opts) {
-    const [{ buildBazi, liunian, taiSuiList, ZHI, liChunYear, yearGanZhi }, { buildLifeline, monthsAhead, WARN_TAGS, GOOD_TAGS }, { levelText, shishenTextOf, warnTextOf, toneText, ASPECTS, LIFELINE_NOTE }, { baiHu }, { SHENGXIAO }, { SCHOOLS, citeText }, { warnRule }, { sidesText }] = await Promise.all([
+    const [{ liunian, taiSuiList, ZHI, liChunYear, yearGanZhi }, { buildLifeline, monthsAhead, WARN_TAGS, GOOD_TAGS }, { levelText, shishenTextOf, warnTextOf, toneText, ASPECTS, LIFELINE_NOTE }, { baiHu }, { SHENGXIAO }, { SCHOOLS, citeText }, { warnRule }, { sidesText }] = await Promise.all([
       import('../core/bazi.js'), import('../core/lifeline.js'), import('../core/lifeline-texts.js'), import('../core/shensha-rules.js'), import('../core/calendar.js'), import('../core/sources.js'), import('../core/warnings.js'), import('../core/sides.js')]);
     const src = { SCHOOLS, citeText, warnRule };
     const b = buildBazi(input, opts);
@@ -860,7 +874,7 @@ export function mountDestiny(root, ctx) {
           })(),
         );
       }),
-      h('p', { class: 'hint', text: `${p.name}的生肖：${mine}（以農曆正月初一為界）。犯太歲、犯白虎都是民俗說法，可依習俗安太歲祈福，不必過度擔心。白虎的兩種算法：《協紀辨方書》寫白虎「常居歲後四辰」，坊間多數農民曆把十二歲神反方向排，所以生肖會不同，廟裡的公告多半照坊間的排法。` }),
+      h('p', { class: 'hint', text: `${p.name}屬${mine}${b.zodiac.note && `（${b.zodiac.note}）`}；生肖照${opts.animalYear === 'exact' ? '立春' : '農曆正月初一'}換，可以在排盤設定改。犯太歲、犯白虎都是民俗說法，可依習俗安太歲祈福，不必過度擔心。白虎的兩種算法：《協紀辨方書》寫白虎「常居歲後四辰」，坊間多數農民曆把十二歲神反方向排，所以生肖會不同，廟裡的公告多半照坊間的排法。` }),
     );
     const ym = yearMaster({
       name: p.self ? '你' : p.name,

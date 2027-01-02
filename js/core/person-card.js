@@ -126,7 +126,7 @@ export function birthdayLines(b, today, { lunarFirst = false } = {}) {
 
 /**
  * 今年、明年（立春換年，和流年同一套）有沒有犯太歲：本命年（值太歲）、沖、刑、害、破，
- * 和家人關係、人生時間軸同一張表（bazi.js 的 taiSui）。zhi：他的生肖地支（民俗的農曆生肖，personOf 的 zodiacZhi）
+ * 和家人關係、人生時間軸同一張表（bazi.js 的 taiSui）。zhi：他的生肖地支（personOf 的 zodiacZhi）
  */
 export function taisuiAhead(zhi, today) {
   const y0 = liChunYear(today);
@@ -164,8 +164,8 @@ export function cardWhy({ me, other, myYs, hisYs, fwd, back, tianyi, name, kid =
   return [
     `${name}出生那天的天干是${other.dayGan}（五行屬${other.dm}），對你的日主${me.dayGan}${me.dm}是「${fwd.role}」；這一類對你是${lv(myYs, fwd.level)}。`,
     hisYs ? `反過來：你的日主五行${me.dm}對${name}是「${back.role}」；這一類對${name}是${lv(hisYs, back.level)}${up ? '；你未滿 18 歲，畫面上用孩子的講法、不標這一級' : ''}。` : null,
-    `天乙貴人：你的日干${me.dayGan}、年干${me.yearGan}查表，貴人在${tianyi.zhis.join('、')}（屬${tianyi.animals.join('、')}）${!fwd.tianyi ? '' : kid ? `，${name}屬${other.animal}也在表上；貴人講的是幫得上你的人，看孩子不標` : `，${name}屬${other.animal}是貴人生肖`}。生肖：你屬${me.animal}、${name}屬${other.animal}${fwd.he ? `，兩人${fwd.he}` : ''}。`,
-    '優點、說話方式看出生那天的天干，比喻和八字卡同一組（甲大樹、乙藤蔓…）。犯太歲照農曆生肖對每一年的地支，立春換年。',
+    `天乙貴人：你的日干${me.dayGan}、年干${me.yearGan}查表，貴人在${tianyi.zhis.join('、')}（屬${tianyi.animals.join('、')}）${!fwd.tianyi ? '' : kid ? `，${name}屬${other.animal}也在表上；貴人講的是幫得上你的人，看孩子不標` : `，${name}屬${other.animal}是貴人生肖`}。生肖：你屬${me.animal}、${name}屬${other.animal}${other.animalNote ? `（${other.animalNote}）` : ''}${fwd.he ? `，兩人${fwd.he}` : ''}。`,
+    '優點、說話方式看出生那天的天干，比喻和八字卡同一組（甲大樹、乙藤蔓…）。犯太歲拿生肖對每一年的地支，立春換年；生肖從哪天換照排盤設定。',
     '兩人都順的日子：兩人各自照擇日的「見面、找人商量」排，挑兩人都沒碰到傳統要避開的日子、也都順的那幾天。',
   ].filter(Boolean);
 }

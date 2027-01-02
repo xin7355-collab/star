@@ -247,8 +247,26 @@ export function palacesOf(yearGan, monthGan, monthZhi, timeZhi) {
 export const chartKey = (pillars) => pillars.map((p) => (p ? p.gan + p.zhi : '－')).join('');
 
 /**
+ * 屬什麼生肖。從哪天換有兩種算法：一般人照過年（農曆正月初一，預設），八字照立春（和年柱同一條線）。
+ * 只有夾在這兩天中間出生的人會不一樣：以前一律照過年、也沒講另一種，2026 年立春後、過年前出生的人年柱是丙午，
+ * 畫面只寫「屬蛇」，看起來像算錯。alt 是另一種算法的答案（「照過年算屬蛇」），note 再加上為什麼；兩種一樣時都是空字串。
+ * byHour：沒填時間、出生那天就是立春——換年了沒有要看幾點，年柱先照中午排，這裡照實說，不寫成「立春後出生」
+ */
+function animalOf(date, zhi, { rule, byHour }) {
+  const folk = folkZodiac(date).index;
+  const solar = ZHI.indexOf(zhi);
+  const exact = rule === 'exact';
+  const index = exact ? solar : folk;
+  const other = folk === solar ? '' : `照${exact ? '過年' : '立春'}算屬${SHENGXIAO[exact ? folk : solar]}`;
+  const alt = byHour ? '照立春算要看幾點出生' : other;
+  // 年柱已經是下一個生肖：那年立春在過年之前
+  const when = (folk + 1) % 12 === solar ? '立春後、過年前出生' : '過年後、立春前出生';
+  return { name: SHENGXIAO[index], index, alt, note: alt && `${byHour ? '出生那天是立春' : when}，${alt}` };
+}
+
+/**
  * 八字命盤。
- * @param {{date, time, tz, place, fold, ys?}} input  與 natal.js 相同的出生資料
+ * @param {{date, time, tz, place, fold, ys?, animalYear?:'normal'|'exact'}} input  與 natal.js 相同的出生資料；animalYear 是生肖從哪天換
  * @param {{gender?:'男'|'女'|null, sect?:1|2, solarTime?:'standard'|'true', today?:{y,m,d}}} options
  */
 export function buildBazi(input, { gender = null, sect = 1, solarTime = 'standard', today = null } = {}) {
@@ -262,6 +280,7 @@ export function buildBazi(input, { gender = null, sect = 1, solarTime = 'standar
   // 交界：hour＝離換時辰的時刻很近；month＝離換月的節氣很近（byDay：沒填時間、出生當天交節氣）；
   // solar＝標準時間和真太陽時落在不同時辰；jst＝台灣日本時代減 1 小時排，日柱或時柱不同
   const edges = { hour: null, month: null, solar: false, jst: null };
+  let yearByHour = false; // 沒填時間、出生那天是立春：年柱是哪一年要看幾點
   if (input.time) {
     const clk = baziClock(input, { solarTime });
     if (!clk.ok) return clk;
@@ -317,7 +336,8 @@ export function buildBazi(input, { gender = null, sect = 1, solarTime = 'standar
       edges.month = { byDay: true, pillars: { 月柱: [early.getMonth(), late.getMonth()] } };
       uncertain.push(`出生當天交節氣，月柱可能是 ${early.getMonth()} 或 ${late.getMonth()}，補上出生時間才能確定。`);
     }
-    if (early.getYear() !== late.getYear()) uncertain.push(`出生當天是立春，年柱可能是 ${early.getYear()} 或 ${late.getYear()}。`);
+    yearByHour = early.getYear() !== late.getYear();
+    if (yearByHour) uncertain.push(`出生當天是立春，年柱可能是 ${early.getYear()} 或 ${late.getYear()}。`);
     notes.push('沒有出生時間：只排年、月、日三柱，時柱與起運歲數無法確定。');
   }
 
@@ -355,7 +375,7 @@ export function buildBazi(input, { gender = null, sect = 1, solarTime = 'standar
     pillars,
     dayMaster: { gan: dayGan, wx: GAN_WX[dayGan], yinYang: isYang(dayGan) ? '陽' : '陰', text: WX_TEXT[GAN_WX[dayGan]] },
     wuxing: { counts, withHidden, missing: WUXING.filter((w) => counts[w] === 0) },
-    zodiac: folkZodiac(input.date),
+    zodiac: animalOf(input.date, yearGz[1], { rule: input.animalYear, byHour: yearByHour }),
     // 年柱屬於哪一個立春年（和流年同一套換年）：算某個流年的虛歲用。年柱用出生那一刻排，
     // 國曆年頭到立春前出生的是前一年；時區換算跨過元旦的極端情形再往後找一年
     pillarYear: [input.date.y, input.date.y - 1, input.date.y + 1].find((y) => yearGanZhi(y) === yearGz) ?? input.date.y,
@@ -681,7 +701,7 @@ const RELATION_TEXT = {
 };
 
 /**
- * 犯太歲（民俗：以農曆生肖對照流年地支）
+ * 犯太歲（民俗：拿生肖對照流年地支）
  * @returns {string[]} 例如 ['值太歲','刑太歲']；空陣列 = 沒有犯太歲
  */
 export function taiSui(personZhi, yearZhi) {

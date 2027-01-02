@@ -30,7 +30,8 @@ const RULES = {
   almanac: { name: '農民曆', year: '農曆正月初一換年', day: MIDNIGHT },
   // 一張卡上每一家都看「今天」時，合成一句，不要每一家重複一次
   daily: { name: '每天', day: '每一家都從半夜 0 點換日' },
-  taisui: { name: '犯太歲', year: '今年照立春換、生肖照農曆正月初一換' },
+  // 生肖從哪天換是另一個設定（預設照過年），和子時換日在同一個地方改
+  taisui: { name: '犯太歲', year: (o) => (o.animalYear === 'exact' ? '今年、生肖都照立春換' : '今年照立春換、生肖照農曆正月初一換') },
   qimen: { name: '奇門', year: '出生年照立春換', month: '節氣照交接那一刻換', hour: (o) => `23 點後${after23(o)}` },
   meihua: { name: '梅花', year: '年照農曆正月初一換' },
   liuyao: { name: '六爻', month: '月照節氣換' },
@@ -62,7 +63,7 @@ function bySystem(codes, o) {
 /**
  * 「換年換日」那一行的內容，一個系統一段。
  * @param {string[]} codes 「系統.界線」，例如 ['bazi.year', 'bazi.birth', 'numerology.year']
- * @param {{sect?:1|2, ziweiYear?:'normal'|'exact'}} [o] 排盤設定（settings、opts 直接傳）
+ * @param {{sect?:1|2, ziweiYear?:'normal'|'exact', animalYear?:'normal'|'exact'}} [o] 排盤設定（settings、opts 直接傳）
  * @returns {string[]} 例如 ['八字・立春換年、23 點後出生算隔天（排盤設定可改）', '生命靈數・國曆 1 月 1 日換年']
  */
 export const dateLines = (codes, o = {}) => bySystem(codes, o).map(([name, text]) => `${name}・${text}`);

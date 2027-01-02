@@ -4,6 +4,11 @@ import { SIGNS, mainSunSign } from '../core/zodiac.js';
 
 /** 八字排不出來時，「一張圖看完」「整本報告」都做不出來，要說怎麼補 */
 export const NO_BAZI = '這個人的八字排不出來（生日資料不完整）：到「我的」編輯後重新儲存。';
+/**
+ * 分享面板上的一句話（不印在圖上）：立春和過年中間出生的人，圖上寫的生肖只是其中一種算法，
+ * 收到圖的人對不起來時，知道為什麼、去哪裡換。其他人是空字串
+ */
+export const animalNote = (p, { bazi }) => (bazi && bazi.zodiac.note ? `${p.name}屬${bazi.zodiac.name}（${bazi.zodiac.note}）。要換成另一種：命盤的「排盤設定」→「生肖從哪天換」。` : '');
 
 /** 紫微的派別設定（排盤設定裡選的）：子時換日和八字一致 */
 export const ziweiOpts = (opts) => ({ sect: opts.sect || 1, school: opts.ziweiSchool || 'default', yearDivide: opts.ziweiYear || 'normal' });

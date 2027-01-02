@@ -227,9 +227,12 @@ function chartOf({ input, prof, life, today }) {
   if (natal.moon && natal.moon.certain) sky.push(`月亮${signName(natal.moon.sign)}`);
   if (natal.angles) sky.push(`上升${signName(Math.floor(natal.angles.ASC / 30))}`);
   const now = ziwei ? decadalNow(ziwei) : null;
+  const l = solarToLunar(date);
+  const { alt } = bazi.zodiac;
   return {
     born: `${formatDate(date, 'ad')} ${clock}${input.timeGuess ? '（推測）' : ''}`,
-    lunar: `農曆${solarToLunar(date).text}`,
+    // 平常寫「庚午年（馬）」；立春到過年之間出生的人，括號裡的是農曆年的生肖，和印章上的會打架，改寫另一種算法是什麼
+    lunar: `農曆${alt ? `${l.yearGanZhi}年${l.monthName}${l.dayName}・${alt}` : l.text}`,
     sky: sky.join('・'),
     pillars: ['年', '月', '日', '時'].map((label, i) => {
       const p = bazi.pillars[i];
@@ -307,8 +310,9 @@ export function buildOverview({ p, input, opts, prof, C, synOf, anon = false }) 
     title: anon ? '命盤重點' : `${p.name}的命盤重點`,
     // 朱砂印寫生肖
     seal: bazi.zodiac.name,
-    // 匿名時不寫五行和生命靈數：生肖加歲數知道哪一年、星座知道哪個月，再加這兩樣，那個月只剩一兩天對得上
-    tags: [`屬${bazi.zodiac.name}`, sunText(natal), ...(anon ? [] : [`五行屬${bazi.dayMaster.wx}`, `生命靈數 ${C.lifePath}`])],
+    // 匿名時不寫五行和生命靈數：生肖加歲數知道哪一年、星座知道哪個月，再加這兩樣，那個月只剩一兩天對得上。
+    // 生肖的另一種算法也只有寫名字的那一張才註明：寫了等於說生日在立春和過年中間那兩三個星期
+    tags: [`屬${bazi.zodiac.name}${!anon && bazi.zodiac.alt ? `（${bazi.zodiac.alt}）` : ''}`, sunText(natal), ...(anon ? [] : [`五行屬${bazi.dayMaster.wx}`, `生命靈數 ${C.lifePath}`])],
     traits: brief.traits,
     // 沒有兩家同斷的特質時沒有「宜做…」「最大的功課」可講，照老師卡的斷語寫
     traitText: brief.traits.length ? '' : syn.verdict,

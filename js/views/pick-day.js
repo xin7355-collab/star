@@ -9,7 +9,7 @@ import { hourTimeline, timelineList, heatGrid } from '../ui/widgets.js';
 import { cardFailure } from '../ui/fold.js';
 import { addDays } from '../core/date.js';
 import { lifeAt } from '../core/age.js';
-import { almanac, folkZodiac } from '../core/calendar.js';
+import { almanac } from '../core/calendar.js';
 import { hourGuide, upcoming } from '../core/timing.js';
 import { ACTIVITIES, FIXED_DATE_FIX, chooseDays } from '../core/choose-days.js';
 import { activitiesFor, fixedDateFor, hoursFor, itemsFor } from '../core/timing-life.js';
@@ -89,12 +89,12 @@ function remindBody(body, { input, bazi, today, signIndex }) {
 
 /** @param {number} off 看第幾天（0 是今天，-1 是昨天） */
 function almanacBody(body, base, off) {
-  const { person, input, bazi, natal, today } = base;
+  const { person, input, bazi, today } = base;
   const day = addDays(today, off);
   const a = almanac(day);
   // 時辰的「適合做什麼」照查看的人那一天的年紀講（孩子不寫談錢、簽約）；上面的宜忌是農民曆原文，不換
   const hours = hoursFor(hourGuide(day, bazi), lifeAt(input ? input.date.y : null, day.y));
-  const zodiac = natal ? folkZodiac(natal.date).name : null;
+  const zodiac = bazi && bazi.ok ? bazi.zodiac.name : null;
   const go = (to, label) => {
     almanacBody(body, base, to);
     // 按過的鈕換了一顆新的：焦點接回同一顆，鍵盤才能連著往後翻

@@ -105,6 +105,12 @@ test('X6：從哪天換年——八字、稱骨、命卦、飛星、奇門年命
   assert.match(animal, /^生肖/);
   assert.deepEqual(changes((d) => yearGanZhi(liChunYear(d))), daysSaid(now, YEAR_EDGE));
   assert.deepEqual(changes((d) => folkZodiac(d).name), daysSaid(animal, YEAR_EDGE));
+  const born = (animalYear) => (d) => buildBazi({ ...at(d), animalYear }).zodiac.name;
+  assert.deepEqual(changes(born('normal')), daysSaid(animal, YEAR_EDGE));
+  // 排盤設定的「生肖從哪天換」改成立春：這一行跟著改，兩邊就是同一條線
+  const both = say('taisui.year', { animalYear: 'exact' });
+  assert.match(both, /^今年、生肖都照立春換/);
+  assert.deepEqual(changes(born('exact')), daysSaid(both, YEAR_EDGE));
   // 名片上的提醒看今年和明年：屬鼠的人 2026 沖太歲、2027 害太歲，2/4 立春那天起才輪到把 2027 當明年
   assert.deepEqual([D(2, 3), D(2, 4)].map((d) => taisuiAhead('子', d).map((x) => x.year)), [[2026], [2026, 2027]]);
   // 稱骨：1990/1/30 在春節（1/27）之後、立春（2/4）之前，年柱照立春還是己巳
